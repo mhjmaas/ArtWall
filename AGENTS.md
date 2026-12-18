@@ -1,0 +1,15 @@
+# Artwall
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues are tracked through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The repo uses the five canonical triage labels. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context layout: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
