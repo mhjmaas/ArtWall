@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { errorMessage, requestArtwork, type Artwork } from "./api";
+import FavoriteButton from "./FavoriteButton";
 import { isPlainLeftClick } from "./routing";
 
 const ORIGINAL_TIMEOUT_MS = 30_000;
@@ -9,6 +10,7 @@ type ImageStatus = "loading" | "loaded" | "error";
 interface ArtworkDetailProps {
   artworkId: string;
   onClose: () => void;
+  onFavoriteChange: (artwork: Artwork) => void;
 }
 
 function orientationLabel(artwork: Artwork): string {
@@ -60,6 +62,7 @@ function MetadataRow({ label, value }: { label: string; value: string }) {
 export default function ArtworkDetail({
   artworkId,
   onClose,
+  onFavoriteChange,
 }: ArtworkDetailProps) {
   const [artwork, setArtwork] = useState<Artwork | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -103,6 +106,11 @@ export default function ArtworkDetail({
   const retryOriginal = () => {
     setImageStatus("loading");
     setImageAttempt((attempt) => attempt + 1);
+  };
+
+  const favoriteChanged = (updated: Artwork) => {
+    setArtwork(updated);
+    onFavoriteChange(updated);
   };
 
   const dimensions =
@@ -185,9 +193,16 @@ export default function ArtworkDetail({
           </section>
 
           <aside className="min-w-0 border border-line bg-surface p-5 sm:p-6" aria-label="Artwork metadata">
-            <h1 className="m-0 text-[1.05rem] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere]">
-              {artwork.title}
-            </h1>
+            <div className="flex items-start justify-between gap-4">
+              <h1 className="m-0 text-[1.05rem] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere]">
+                {artwork.title}
+              </h1>
+              <FavoriteButton
+                artwork={artwork}
+                onChange={favoriteChanged}
+                className="flex-none"
+              />
+            </div>
             <dl className="mt-6">
               <MetadataRow label="Artist" value={artwork.artist ?? "Unknown"} />
               <MetadataRow label="Year" value={artwork.year?.toString() ?? "Unknown"} />

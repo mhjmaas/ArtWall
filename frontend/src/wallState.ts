@@ -9,6 +9,7 @@ export interface FilterState {
   query: string;
   selectedFolders: string[];
   selectedCollections: CollectionOption[];
+  favoritesOnly: boolean;
 }
 
 export interface WallState {
@@ -29,6 +30,7 @@ export const initialFilters: FilterState = {
   query: "",
   selectedFolders: [],
   selectedCollections: [],
+  favoritesOnly: false,
 };
 
 export const initialWallState: WallState = {
@@ -69,6 +71,33 @@ export function scanStatusLabel(status: ScanStatus | null): string {
     return `Scan complete — ${status.count} ${status.count === 1 ? "artwork" : "artworks"}`;
   }
   return "Catalog ready";
+}
+
+export function applyFavoriteUpdate(
+  previous: WallState,
+  updated: Artwork,
+  favoritesOnly: boolean,
+): WallState {
+  if (!previous.items.some((item) => item.id === updated.id)) {
+    return previous;
+  }
+  const remove = favoritesOnly && !updated.favorite;
+  let items = previous.items;
+  let total = previous.total;
+  let offset = previous.offset;
+  if (remove) {
+    items = previous.items.filter((item) => item.id !== updated.id);
+    total = Math.max(0, previous.total - 1);
+    offset = Math.max(0, previous.offset - 1);
+  } else {
+    items = previous.items.map((item) => {
+      if (item.id === updated.id) {
+        return updated;
+      }
+      return item;
+    });
+  }
+  return { ...previous, items, total, offset, error: null };
 }
 
 export function applyArtworkPage(

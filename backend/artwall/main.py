@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field, field_validator
 from artwall.catalog import Catalog, CollectionIdentity
 from artwall.collection_filters import InvalidCollectionFilter, parse_collection_filters
 from artwall.config import Settings
+from artwall.favorite_api import create_favorite_router
 from artwall.saved_searches import (
     DuplicateSavedSearchError,
     SavedSearch,
@@ -122,6 +123,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.catalog = catalog
     app.state.scan_manager = scan_manager
+    app.include_router(create_favorite_router(catalog, public_artwork))
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -173,10 +175,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q: str = Query(""),
         folder: Annotated[list[str] | None, Query()] = None,
         collection: Annotated[list[str] | None, Query()] = None,
+        favorite: bool | None = Query(None),
     ) -> dict[str, Any]:
         try:
             records, total, folders, collections = catalog.snapshot_page(
-                limit, offset, q, folder or [], collection or []
+                limit, offset, q, folder or [], collection or [], favorite=favorite
             )
         except InvalidCollectionFilter as error:
             raise HTTPException(status_code=422, detail=str(error)) from error

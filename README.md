@@ -41,6 +41,8 @@ The app scans on startup, when **Rescan art** is pressed, and automatically when
 - `GET /api/scan/status` reports queued, scanning, completed, and failed scan states, including the latest commit timestamp and trigger.
 - `GET /api/scan/events` streams those status and commit events over SSE for the wall, with heartbeat and reconnect support.
 - `GET /api/art?limit=48&offset=0` returns a deterministic catalog page with `items`, `total`, `next_offset`, and `has_more`.
+- `GET /api/art?favorite=true` returns only favorite artworks and composes with the existing text, folder, collection, and saved-search filters.
+- `PUT /api/art/{artwork_id}/favorite` accepts `{"favorite": true}` or `{"favorite": false}` and persists that attribute in the catalog.
 - `GET /api/saved-searches` lists named saved searches. `POST /api/saved-searches` creates one; `PUT` and `DELETE /api/saved-searches/{name}` update or remove it. Saved searches are stored in the catalog SQLite database.
 - A saved search accepts `name`, `query`, `folders`, and `collections`. Its collections use the existing source-qualified `sidecar:name` form. Selecting it as `collection=saved-search:name` evaluates its predicate against the current catalog.
 - `GET /api/art/{artwork_id}` returns one catalog entry. Artwork IDs contain the full source SHA-256 and normalized POSIX relative path.

@@ -8,6 +8,7 @@ interface WallFiltersProps {
   onQueryChange: (query: string) => void;
   onFolderToggle: (folder: string) => void;
   onCollectionToggle: (collection: CollectionOption) => void;
+  onFavoritesToggle: () => void;
 }
 
 const labelClasses = "mb-2 block text-[0.82rem] leading-[1.45] text-muted";
@@ -25,6 +26,7 @@ export default function WallFilters({
   onQueryChange,
   onFolderToggle,
   onCollectionToggle,
+  onFavoritesToggle,
 }: WallFiltersProps) {
   return (
     <section
@@ -44,6 +46,15 @@ export default function WallFilters({
             placeholder="Title, artist, or path"
             className={inputClasses}
           />
+          <label className="mt-3 flex cursor-pointer items-center gap-2 text-[0.82rem] leading-[1.45] text-ink">
+            <input
+              type="checkbox"
+              checked={filters.favoritesOnly}
+              onChange={onFavoritesToggle}
+              className="h-4 w-4 accent-accent"
+            />
+            <span>Favorites only</span>
+          </label>
         </div>
 
         <fieldset className="min-w-0">

@@ -30,6 +30,7 @@ CREATE TABLE IF NOT EXISTS artworks (
     year INTEGER,
     tags TEXT NOT NULL DEFAULT '[]',
     collections TEXT NOT NULL DEFAULT '[]',
+    favorite INTEGER NOT NULL DEFAULT 0,
     width INTEGER,
     height INTEGER,
     orientation INTEGER,
@@ -82,6 +83,15 @@ class Catalog:
                         f"ALTER TABLE artworks ADD COLUMN {column} "
                         "TEXT NOT NULL DEFAULT '[]'"
                     )
+            if "favorite" not in columns:
+                connection.execute(
+                    "ALTER TABLE artworks ADD COLUMN favorite "
+                    "INTEGER NOT NULL DEFAULT 0"
+                )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS artworks_favorite "
+                "ON artworks (favorite)"
+            )
 
     def replace_all(self, records: Sequence[ArtworkRecord]) -> None:
         """Atomically merge and replace the catalog snapshot."""
@@ -129,12 +139,13 @@ class Catalog:
         query: str = "",
         folders: Sequence[str] = (),
         collections: Sequence[str] = (),
+        favorite: bool | None = None,
     ) -> tuple[list[ArtworkRecord], int]:
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
             return self._list_page(
-                connection, limit, offset, query, folders, collections
+                connection, limit, offset, query, folders, collections, favorite
             )
 
     def _collection_options_from_connection(
@@ -173,13 +184,14 @@ class Catalog:
         query: str = "",
         folders: Sequence[str] = (),
         collections: Sequence[str] = (),
+        favorite: bool | None = None,
     ) -> tuple[list[ArtworkRecord], int, list[str], list[CollectionIdentity]]:
         """Return a page and filter options from one catalog snapshot."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
             records, total = self._list_page(
-                connection, limit, offset, query, folders, collections
+                connection, limit, offset, query, folders, collections, favorite
             )
             folder_options = self._folder_options_from_connection(connection)
             collection_options = self._collection_options_from_connection(connection)
@@ -193,6 +205,7 @@ class Catalog:
         query: str,
         folders: Sequence[str],
         collections: Sequence[str],
+        favorite: bool | None,
     ) -> tuple[list[ArtworkRecord], int]:
         text_terms = json.dumps(query.split())
         folder_values = json.dumps([folder for folder in folders if folder])
@@ -214,6 +227,7 @@ class Catalog:
             folder_values,
             collection_values,
             saved_search_values,
+            favorite=favorite,
         )
         rows = select_page(
             connection,
@@ -223,6 +237,7 @@ class Catalog:
             saved_search_values,
             limit,
             offset,
+            favorite=favorite,
         )
         return [self.record_from_row(row) for row in rows], total
 
@@ -232,12 +247,30 @@ class Catalog:
             row = connection.execute(
                 """
                 SELECT
-                    id, sha256, relative_path, title, artist, year, tags, collections,
+                    id, sha256, relative_path, title, artist, year, tags, collections, favorite,
                     width, height, orientation, format, file_size, modified_at
                 FROM artworks
                 WHERE id = ?
                 """,
                 (artwork_id,),
+            ).fetchone()
+        return self.record_from_row(row) if row is not None else None
+
+    def set_favorite(
+        self, artwork_id: str, favorite: bool
+    ) -> ArtworkRecord | None:
+        """Persist one artwork's favorite attribute and return the updated record."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            cursor = connection.execute(
+                "UPDATE artworks SET favorite = ? WHERE id = ?",
+                (favorite, artwork_id),
+            )
+            if cursor.rowcount == 0:
+                return None
+            row = connection.execute(
+                "SELECT * FROM artworks WHERE id = ?", (artwork_id,)
             ).fetchone()
         return self.record_from_row(row) if row is not None else None
 
@@ -253,6 +286,7 @@ class Catalog:
             year=row["year"],
             tags=_string_list(row["tags"]),
             collections=_string_list(row["collections"]),
+            favorite=bool(row["favorite"]),
             width=row["width"],
             height=row["height"],
             orientation=row["orientation"],

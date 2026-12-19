@@ -9,6 +9,7 @@ export interface Artwork {
   year: number | null;
   tags?: string[] | null;
   collections?: string[] | null;
+  favorite: boolean;
   width: number | null;
   height: number | null;
   orientation: number | null;
@@ -106,6 +107,7 @@ function isArtwork(value: unknown): value is Artwork {
     ) &&
     NULLABLE_NUMBER_FIELDS.every((field) => isNullableNumber(value[field])) &&
     NUMBER_FIELDS.every((field) => isFiniteNumber(value[field])) &&
+    typeof value.favorite === "boolean" &&
     isOptionalStringArray(value.tags) &&
     isOptionalStringArray(value.collections)
   );
@@ -194,8 +196,11 @@ async function requestValidated<T>(
   return payload;
 }
 
-export function requestArtwork(url: string): Promise<Artwork> {
-  return requestValidated(url, undefined, isArtwork);
+export function requestArtwork(
+  url: string,
+  options?: RequestInit,
+): Promise<Artwork> {
+  return requestValidated(url, options, isArtwork);
 }
 
 export function requestArtworkPage(

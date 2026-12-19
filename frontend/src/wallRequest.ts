@@ -14,6 +14,9 @@ export function artworkPageUrl(
   if (filters.query) {
     parameters.set("q", filters.query);
   }
+  if (filters.favoritesOnly) {
+    parameters.set("favorite", "true");
+  }
   for (const folder of filters.selectedFolders) {
     parameters.append("folder", folder);
   }
@@ -24,6 +27,10 @@ export function artworkPageUrl(
     );
   }
   return `/api/art?${parameters.toString()}`;
+}
+
+export function toggleFavorites(filters: FilterState): FilterState {
+  return { ...filters, favoritesOnly: !filters.favoritesOnly };
 }
 
 export function toggleFolder(

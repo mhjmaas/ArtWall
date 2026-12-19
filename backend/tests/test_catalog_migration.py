@@ -5,11 +5,14 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
+from conftest import make_image, wait_for_initial_scan
+
+# isort: split
 from fastapi.testclient import TestClient
 
+# isort: split
 from artwall.config import Settings
 from artwall.main import create_app
-from conftest import make_image, wait_for_initial_scan
 
 
 def test_existing_catalog_is_migrated_through_public_scan(
@@ -56,10 +59,12 @@ def test_existing_catalog_is_migrated_through_public_scan(
     assert items
     assert all(item["tags"] == [] for item in items)
     assert all(item["collections"] == [] for item in items)
+    assert all(item["favorite"] is False for item in items)
     migrated = next(item for item in items if item["relative_path"] == "Albums/One.jpg")
     assert migrated["title"] == "One"
     assert migrated["tags"] == []
     assert migrated["collections"] == []
+    assert migrated["favorite"] is False
 
 
 def test_existing_catalog_metadata_is_not_reimported_during_upgrade(
@@ -118,6 +123,7 @@ def test_existing_catalog_metadata_is_not_reimported_during_upgrade(
     assert item["year"] == 1999
     assert item["tags"] == []
     assert item["collections"] == []
+    assert item["favorite"] is False
     assert item["id"] == f"sha256:{item['sha256']}:{item['relative_path']}"
     assert old_detail.status_code == 404
     assert new_detail.status_code == 200

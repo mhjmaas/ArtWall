@@ -24,6 +24,7 @@ def merge_record(
         year=previous.year,
         tags=previous.tags,
         collections=previous.collections,
+        favorite=previous.favorite,
     )
 
 
@@ -43,9 +44,9 @@ def _stage_record(connection: sqlite3.Connection, record: ArtworkRecord) -> None
     connection.execute(
         """
         INSERT INTO temp.staged_artworks (
-            id, sha256, relative_path, title, artist, year, tags, collections,
+            id, sha256, relative_path, title, artist, year, tags, collections, favorite,
             width, height, orientation, format, file_size, modified_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             record.id,
@@ -56,6 +57,7 @@ def _stage_record(connection: sqlite3.Connection, record: ArtworkRecord) -> None
             record.year,
             json.dumps(list(record.tags)),
             json.dumps(list(record.collections)),
+            record.favorite,
             record.width,
             record.height,
             record.orientation,
@@ -88,11 +90,11 @@ def publish_staged_records(connection: sqlite3.Connection) -> None:
     connection.execute(
         """
         INSERT INTO artworks (
-            id, sha256, relative_path, title, artist, year, tags, collections,
+            id, sha256, relative_path, title, artist, year, tags, collections, favorite,
             width, height, orientation, format, file_size, modified_at
         )
         SELECT
-            id, sha256, relative_path, title, artist, year, tags, collections,
+            id, sha256, relative_path, title, artist, year, tags, collections, favorite,
             width, height, orientation, format, file_size, modified_at
         FROM temp.staged_artworks
         """

@@ -11,6 +11,7 @@ def count_page(
     folder_values: str,
     collection_values: str,
     saved_search_values: str,
+    favorite: bool | None = None,
 ) -> int:
     """Count artworks matching the supplied Active result filters."""
     total: int = connection.execute(
@@ -46,7 +47,8 @@ def count_page(
         )
         SELECT COUNT(*)
         FROM artworks
-        WHERE NOT EXISTS (
+        WHERE (? IS NULL OR artworks.favorite = ?)
+          AND NOT EXISTS (
             SELECT 1
             FROM text_terms
             WHERE instr(lower(title), lower(text_terms.term)) = 0
@@ -124,7 +126,14 @@ def count_page(
             )
         )
         """,
-        (text_terms, folder_values, collection_values, saved_search_values),
+        (
+            text_terms,
+            folder_values,
+            collection_values,
+            saved_search_values,
+            favorite,
+            favorite,
+        ),
     ).fetchone()[0]
     return total
 
@@ -137,6 +146,7 @@ def select_page(
     saved_search_values: str,
     limit: int,
     offset: int,
+    favorite: bool | None = None,
 ) -> list[sqlite3.Row]:
     """Select one ordered page matching the supplied Active result filters."""
     return connection.execute(
@@ -171,10 +181,11 @@ def select_page(
             FROM saved_search_values, json_each(saved_search_values.collection_values)
         )
         SELECT
-            id, sha256, relative_path, title, artist, year, tags, collections,
+            id, sha256, relative_path, title, artist, year, tags, collections, favorite,
             width, height, orientation, format, file_size, modified_at
         FROM artworks
-        WHERE NOT EXISTS (
+        WHERE (? IS NULL OR artworks.favorite = ?)
+          AND NOT EXISTS (
             SELECT 1
             FROM text_terms
             WHERE instr(lower(title), lower(text_terms.term)) = 0
@@ -259,6 +270,8 @@ def select_page(
             folder_values,
             collection_values,
             saved_search_values,
+            favorite,
+            favorite,
             limit,
             offset,
         ),

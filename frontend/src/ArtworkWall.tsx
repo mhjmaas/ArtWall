@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Artwork, CollectionOption } from "./api";
+import FavoriteButton from "./FavoriteButton";
 import { detailPath, isPlainLeftClick } from "./routing";
 import WallFilters from "./WallFilters";
 import type { FilterState, WallState } from "./wallState";
@@ -15,9 +16,11 @@ type ImageStatus = "loading" | "loaded" | "error";
 function ArtworkCard({
   artwork,
   onOpen,
+  onFavoriteChange,
 }: {
   artwork: Artwork;
   onOpen: (artworkId: string) => void;
+  onFavoriteChange: (artwork: Artwork) => void;
 }) {
   const [imageStatus, setImageStatus] = useState<ImageStatus>("loading");
 
@@ -30,7 +33,7 @@ function ArtworkCard({
 
   return (
     <article
-      className={`art-card min-w-0 overflow-hidden border border-line bg-surface shadow-[0_14px_28px_rgba(0,0,0,0.16)] ${imageStatus === "error" ? "has-error" : ""}`}
+      className={`art-card relative min-w-0 overflow-hidden border border-line bg-surface shadow-[0_14px_28px_rgba(0,0,0,0.16)] ${imageStatus === "error" ? "has-error" : ""}`}
       data-artwork-id={artwork.id}
     >
       <a
@@ -68,6 +71,11 @@ function ArtworkCard({
           </p>
         </div>
       </a>
+      <FavoriteButton
+        artwork={artwork}
+        onChange={onFavoriteChange}
+        className="absolute right-2 top-2 z-10"
+      />
     </article>
   );
 }
@@ -81,6 +89,8 @@ interface ArtworkWallProps {
   onQueryChange: (query: string) => void;
   onFolderToggle: (folder: string) => void;
   onCollectionToggle: (collection: CollectionOption) => void;
+  onFavoritesToggle: () => void;
+  onFavoriteChange: (artwork: Artwork) => void;
 }
 
 export default function ArtworkWall({
@@ -92,12 +102,15 @@ export default function ArtworkWall({
   onQueryChange,
   onFolderToggle,
   onCollectionToggle,
+  onFavoritesToggle,
+  onFavoriteChange,
 }: ArtworkWallProps) {
   const countLabel = `${state.total} ${state.total === 1 ? "artwork" : "artworks"}`;
   const hasActiveFilters =
     filters.query.length > 0 ||
     filters.selectedFolders.length > 0 ||
-    filters.selectedCollections.length > 0;
+    filters.selectedCollections.length > 0 ||
+    filters.favoritesOnly;
   const emptyMessage = hasActiveFilters
     ? "No artwork matches the current search and filters."
     : "No artwork found. Add images to the art root, then rescan.";
@@ -147,6 +160,7 @@ export default function ArtworkWall({
           onQueryChange={onQueryChange}
           onFolderToggle={onFolderToggle}
           onCollectionToggle={onCollectionToggle}
+          onFavoritesToggle={onFavoritesToggle}
         />
 
         <section
@@ -160,6 +174,7 @@ export default function ArtworkWall({
               key={`${artwork.id}:${artwork.thumbnail_url}`}
               artwork={artwork}
               onOpen={onOpenDetail}
+              onFavoriteChange={onFavoriteChange}
             />
           ))}
         </section>

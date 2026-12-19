@@ -5,6 +5,7 @@ import {
   errorMessage,
   requestArtworkPage,
   requestRescanPage,
+  type Artwork,
   type ArtworkPage,
 } from "./api";
 import {
@@ -12,9 +13,15 @@ import {
   detailPath,
   type DetailLocation,
 } from "./routing";
-import { artworkPageUrl, toggleCollection, toggleFolder } from "./wallRequest";
+import {
+  artworkPageUrl,
+  toggleCollection,
+  toggleFavorites,
+  toggleFolder,
+} from "./wallRequest";
 import {
   applyArtworkPage,
+  applyFavoriteUpdate,
   initialFilters,
   initialWallState,
   type FilterState,
@@ -25,6 +32,8 @@ import { useScanStatus } from "./useScanStatus";
 export default function App() {
   const [state, setState] = useState<WallState>(initialWallState);
   const [filters, setFilters] = useState<FilterState>(initialFilters);
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
   const [detailLocation, setDetailLocation] = useState<DetailLocation>(() =>
     detailLocationFromPath(window.location.pathname),
   );
@@ -126,6 +135,24 @@ export default function App() {
       }
     }
   }, [applyFirstPage, beginWallRequest, fetchFirstPage, setLoading]);
+
+  const loadFirstPageRef = useRef(loadFirstPage);
+  loadFirstPageRef.current = loadFirstPage;
+
+  const favoriteChanged = (updated: Artwork) => {
+    const refresh = loadingRef.current || filteringRef.current;
+    invalidateWallRequests();
+    setState((previous) =>
+      applyFavoriteUpdate(
+        previous,
+        updated,
+        filtersRef.current.favoritesOnly,
+      ),
+    );
+    if (refresh || filtersRef.current.favoritesOnly) {
+      void loadFirstPageRef.current();
+    }
+  };
 
   const loadMore = useCallback(async () => {
     if (loadingRef.current || filteringRef.current || !state.hasMore) {
@@ -280,6 +307,7 @@ export default function App() {
         key={detailId}
         artworkId={detailId}
         onClose={closeDetail}
+        onFavoriteChange={favoriteChanged}
       />
     );
   }
@@ -294,6 +322,8 @@ export default function App() {
       onQueryChange={(query) => changeFilters({ ...filters, query })}
       onFolderToggle={(folder) => changeFilters(toggleFolder(filters, folder))}
       onCollectionToggle={(collection) => changeFilters(toggleCollection(filters, collection))}
+      onFavoritesToggle={() => changeFilters(toggleFavorites(filters))}
+      onFavoriteChange={favoriteChanged}
     />
   );
 }

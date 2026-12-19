@@ -70,7 +70,7 @@ class CatalogMatcher:
         row = self.connection.execute(
             """
             SELECT
-                id, sha256, relative_path, title, artist, year, tags, collections,
+                id, sha256, relative_path, title, artist, year, tags, collections, favorite,
                 width, height, orientation, format, file_size, modified_at
             FROM artworks
             WHERE id = ?

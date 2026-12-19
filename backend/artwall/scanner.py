@@ -37,6 +37,7 @@ class ArtworkRecord:
     modified_at: float
     tags: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
+    favorite: bool = False
 
     def as_dict(self) -> dict[str, Any]:
         """Return JSON-serializable catalog and metadata fields."""
@@ -49,6 +50,7 @@ class ArtworkRecord:
             "year": self.year,
             "tags": list(self.tags),
             "collections": list(self.collections),
+            "favorite": self.favorite,
             "width": self.width,
             "height": self.height,
             "orientation": self.orientation,
@@ -134,6 +136,7 @@ def _read_record(path: Path, relative_path: str) -> ArtworkRecord:
         year=metadata.year,
         tags=metadata.tags,
         collections=(),
+        favorite=False,
         width=metadata.width,
         height=metadata.height,
         orientation=metadata.orientation,
@@ -151,6 +154,7 @@ def _preserve_metadata(record: ArtworkRecord, previous: ArtworkRecord) -> Artwor
         year=previous.year,
         tags=previous.tags,
         collections=previous.collections,
+        favorite=previous.favorite,
     )
 
 
