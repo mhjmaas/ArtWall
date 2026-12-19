@@ -7,7 +7,9 @@ from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
 from typing import TypedDict
 
+from artwall.catalog_matcher import CatalogMatcher
 from artwall.catalog_queries import count_page, select_page
+from artwall.catalog_snapshot import publish_staged_records, stage_records
 from artwall.scanner import ArtworkRecord
 
 SCHEMA = """
@@ -29,6 +31,8 @@ CREATE TABLE IF NOT EXISTS artworks (
 );
 CREATE INDEX IF NOT EXISTS artworks_path_order
     ON artworks (relative_path COLLATE NOCASE, id);
+CREATE INDEX IF NOT EXISTS artworks_sha256
+    ON artworks (sha256);
 """
 
 
@@ -83,8 +87,7 @@ class Catalog:
         with self.connect() as connection:
             connection.executescript(SCHEMA)
             columns = {
-                row["name"]
-                for row in connection.execute("PRAGMA table_info(artworks)")
+                row["name"] for row in connection.execute("PRAGMA table_info(artworks)")
             }
             for column in ("tags", "collections"):
                 if column not in columns:
@@ -94,31 +97,14 @@ class Catalog:
                     )
 
     def replace_all(self, records: Sequence[ArtworkRecord]) -> None:
-        """Atomically replace all catalog entries with scanned records."""
+        """Atomically merge and replace the catalog snapshot."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            connection.execute("DELETE FROM artworks")
-            for record in records:
-                connection.execute(
-                    "INSERT INTO artworks (id, sha256, relative_path, title, artist, year, tags, collections, width, height, orientation, format, file_size, modified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        record.id,
-                        record.sha256,
-                        record.relative_path,
-                        record.title,
-                        record.artist,
-                        record.year,
-                        json.dumps(list(record.tags)),
-                        json.dumps(list(record.collections)),
-                        record.width,
-                        record.height,
-                        record.orientation,
-                        record.format,
-                        record.file_size,
-                        record.modified_at,
-                    ),
-                )
+            matcher = CatalogMatcher(connection, self.record_from_row)
+            previous_ids = matcher.plan(records)
+            stage_records(connection, records, previous_ids, matcher.get)
+            publish_staged_records(connection)
         self._folder_options = self._find_folder_options(
             record.relative_path for record in records
         )
@@ -169,11 +155,7 @@ class Catalog:
         connection: sqlite3.Connection,
     ) -> list[CollectionIdentity]:
         rows = connection.execute("SELECT collections FROM artworks").fetchall()
-        names = {
-            name
-            for row in rows
-            for name in _string_list(row["collections"])
-        }
+        names = {name for row in rows for name in _string_list(row["collections"])}
         return [
             {"source": "sidecar", "name": name}
             for name in sorted(names, key=lambda name: (name.casefold(), name))
@@ -197,10 +179,7 @@ class Catalog:
                     f"Unsupported collection source: {source}"
                 )
             values.add((source, name))
-        return [
-            {"source": source, "name": name}
-            for source, name in sorted(values)
-        ]
+        return [{"source": source, "name": name} for source, name in sorted(values)]
 
     def snapshot_page(
         self,
@@ -209,9 +188,7 @@ class Catalog:
         query: str = "",
         folders: Sequence[str] = (),
         collections: Sequence[str] = (),
-    ) -> tuple[
-        list[ArtworkRecord], int, list[str], list[CollectionIdentity]
-    ]:
+    ) -> tuple[list[ArtworkRecord], int, list[str], list[CollectionIdentity]]:
         """Return a page and filter options from one catalog snapshot."""
         self.initialize()
         with self.connect() as connection:
@@ -235,9 +212,7 @@ class Catalog:
         text_terms = json.dumps(query.split())
         folder_values = json.dumps([folder for folder in folders if folder])
         collection_values = json.dumps(self._collection_filter_values(collections))
-        total = count_page(
-            connection, text_terms, folder_values, collection_values
-        )
+        total = count_page(connection, text_terms, folder_values, collection_values)
         rows = select_page(
             connection,
             text_terms,
@@ -246,7 +221,7 @@ class Catalog:
             limit,
             offset,
         )
-        return [self._from_row(row) for row in rows], total
+        return [self.record_from_row(row) for row in rows], total
 
     def get(self, artwork_id: str) -> ArtworkRecord | None:
         self.initialize()
@@ -261,10 +236,10 @@ class Catalog:
                 """,
                 (artwork_id,),
             ).fetchone()
-        return self._from_row(row) if row is not None else None
+        return self.record_from_row(row) if row is not None else None
 
     @staticmethod
-    def _from_row(row: sqlite3.Row) -> ArtworkRecord:
+    def record_from_row(row: sqlite3.Row) -> ArtworkRecord:
         """Build an artwork record from a catalog row."""
         return ArtworkRecord(
             id=row["id"],

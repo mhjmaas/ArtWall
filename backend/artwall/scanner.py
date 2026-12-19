@@ -3,10 +3,12 @@ from __future__ import annotations
 import hashlib
 import os
 import unicodedata
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator, Sequence
+from dataclasses import dataclass, replace
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from artwall.artwork_matching import match_previous_records
 from artwall.metadata import read_image_metadata, read_sidecar_metadata
 
 SUPPORTED_EXTENSIONS = frozenset(
@@ -80,16 +82,10 @@ def title_fallback(relative_path: str) -> str:
     return title or PurePosixPath(relative_path).name
 
 
-def scan_art_root(art_root: Path) -> list[ArtworkRecord]:
-    """Recursively hash supported images without writing to the art root."""
-    root = art_root.resolve()
-    if not root.exists():
-        raise FileNotFoundError(f"Art root does not exist: {root}")
-    if not root.is_dir():
-        raise NotADirectoryError(f"Art root is not a directory: {root}")
-
-    records: list[ArtworkRecord] = []
-    for directory, dirnames, filenames in os.walk(root, topdown=True, followlinks=False):
+def _iter_image_paths(root: Path) -> Iterator[tuple[Path, str]]:
+    for directory, dirnames, filenames in os.walk(
+        root, topdown=True, followlinks=False
+    ):
         current = Path(directory)
         kept_directories: list[str] = []
         for name in sorted(dirnames):
@@ -104,42 +100,108 @@ def scan_art_root(art_root: Path) -> list[ArtworkRecord]:
         dirnames[:] = kept_directories
 
         for name in sorted(filenames):
-            if name.startswith(".") or Path(name).suffix.casefold() not in SUPPORTED_EXTENSIONS:
+            if (
+                name.startswith(".")
+                or Path(name).suffix.casefold() not in SUPPORTED_EXTENSIONS
+            ):
                 continue
             path = current / name
             if path.is_symlink() or not path.is_file():
                 continue
-            relative_path = normalized_relative_path(path, root)
-            sha256 = file_sha256(path)
-            stat = path.stat()
-            metadata = read_image_metadata(path)
-            sidecar = read_sidecar_metadata(path.with_suffix(".json"))
-            records.append(
-                ArtworkRecord(
-                    id=make_artwork_id(sha256, relative_path),
-                    sha256=sha256,
-                    relative_path=relative_path,
-                    title=(
-                        sidecar.title
-                        if sidecar.title is not None
-                        else metadata.title or title_fallback(relative_path)
-                    ),
-                    artist=(
-                        sidecar.artist
-                        if sidecar.artist is not None
-                        else metadata.artist
-                    ),
-                    year=sidecar.year if sidecar.year is not None else metadata.year,
-                    tags=sidecar.tags or metadata.tags,
-                    collections=sidecar.collections,
-                    width=metadata.width,
-                    height=metadata.height,
-                    orientation=metadata.orientation,
-                    format=metadata.format,
-                    file_size=stat.st_size,
-                    modified_at=stat.st_mtime,
-                )
-            )
+            yield path, normalized_relative_path(path, root)
+
+
+def _source_path(root: Path, relative_path: str) -> Path:
+    """Resolve a cataloged relative path without escaping the art root."""
+    candidate = root.joinpath(*PurePosixPath(relative_path).parts).resolve()
+    try:
+        candidate.relative_to(root)
+    except ValueError as error:
+        raise ValueError("Artwork path escapes the art root") from error
+    return candidate
+
+
+def _read_record(path: Path, relative_path: str) -> ArtworkRecord:
+    sha256 = file_sha256(path)
+    stat = path.stat()
+    metadata = read_image_metadata(path)
+    return ArtworkRecord(
+        id=make_artwork_id(sha256, relative_path),
+        sha256=sha256,
+        relative_path=relative_path,
+        title=metadata.title or title_fallback(relative_path),
+        artist=metadata.artist,
+        year=metadata.year,
+        tags=metadata.tags,
+        collections=(),
+        width=metadata.width,
+        height=metadata.height,
+        orientation=metadata.orientation,
+        format=metadata.format,
+        file_size=stat.st_size,
+        modified_at=stat.st_mtime,
+    )
+
+
+def _preserve_metadata(record: ArtworkRecord, previous: ArtworkRecord) -> ArtworkRecord:
+    return replace(
+        record,
+        title=previous.title,
+        artist=previous.artist,
+        year=previous.year,
+        tags=previous.tags,
+        collections=previous.collections,
+    )
+
+
+def _import_sidecar(record: ArtworkRecord, path: Path) -> ArtworkRecord:
+    sidecar = read_sidecar_metadata(path.with_suffix(".json"))
+    return replace(
+        record,
+        title=sidecar.title if sidecar.title is not None else record.title,
+        artist=sidecar.artist if sidecar.artist is not None else record.artist,
+        year=sidecar.year if sidecar.year is not None else record.year,
+        tags=sidecar.tags or record.tags,
+        collections=sidecar.collections,
+    )
+
+
+def _previous_iterator(
+    records: list[ArtworkRecord],
+    previous_records: Sequence[ArtworkRecord],
+    match_plan: Callable[[Sequence[ArtworkRecord]], list[str | None]] | None,
+    load_record: Callable[[str], ArtworkRecord | None] | None,
+) -> Iterator[ArtworkRecord | None]:
+    if match_plan is None:
+        return iter(match_previous_records(previous_records, records))
+    if load_record is None:
+        raise RuntimeError("A record loader is required with match_plan")
+    previous_ids = match_plan(records)
+    return (
+        load_record(previous_id) if previous_id is not None else None
+        for previous_id in previous_ids
+    )
+
+
+def scan_art_root(
+    art_root: Path,
+    previous_records: Sequence[ArtworkRecord] = (),
+    *,
+    match_plan: Callable[[Sequence[ArtworkRecord]], list[str | None]] | None = None,
+    load_record: Callable[[str], ArtworkRecord | None] | None = None,
+) -> list[ArtworkRecord]:
+    """Hash images and import sidecars only for newly discovered artwork."""
+    if (match_plan is None) != (load_record is None):
+        raise ValueError("match_plan and load_record must be provided together")
+    root = art_root.resolve()
+    if not root.exists():
+        raise FileNotFoundError(f"Art root does not exist: {root}")
+    if not root.is_dir():
+        raise NotADirectoryError(f"Art root is not a directory: {root}")
+
+    records: list[ArtworkRecord] = []
+    for path, relative_path in _iter_image_paths(root):
+        records.append(_read_record(path, relative_path))
 
     records.sort(
         key=lambda record: (
@@ -148,4 +210,16 @@ def scan_art_root(art_root: Path) -> list[ArtworkRecord]:
             record.id,
         )
     )
+    previous_iterator = _previous_iterator(
+        records, previous_records, match_plan, load_record
+    )
+    for index, (record, previous) in enumerate(
+        zip(records, previous_iterator, strict=True)
+    ):
+        if previous is not None:
+            records[index] = _preserve_metadata(record, previous)
+            continue
+        records[index] = _import_sidecar(
+            record, _source_path(root, record.relative_path)
+        )
     return records

@@ -9,7 +9,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager, contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
 from typing import Any
@@ -22,6 +22,8 @@ from playwright.sync_api import Error as PlaywrightError
 
 from artwall.config import Settings
 from artwall.main import create_app
+
+ClientFactory = Callable[[], AbstractContextManager[TestClient]]
 
 
 def make_image(path: Path, color: tuple[int, int, int]) -> None:
@@ -120,10 +122,23 @@ def wait_for_initial_scan(client: TestClient) -> None:
 
 
 @pytest.fixture
-def client(settings: Settings):
+def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as test_client:
         wait_for_initial_scan(test_client)
         yield test_client
+
+
+@pytest.fixture
+def client_factory(settings: Settings) -> ClientFactory:
+    """Build a client after a test has prepared its artwork and sidecars."""
+
+    @contextmanager
+    def factory() -> Iterator[TestClient]:
+        with TestClient(create_app(settings)) as test_client:
+            wait_for_initial_scan(test_client)
+            yield test_client
+
+    return factory
 
 
 @pytest.fixture(scope="module")

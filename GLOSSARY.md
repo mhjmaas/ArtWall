@@ -5,7 +5,7 @@ Local-first personal artwork gallery context and vocabulary.
 ## Language
 
 **Artwork ID**:
-A full-file SHA-256 hash paired with the normalized relative path, keeping duplicate files distinct while preserving identity across renames.
+A full-file SHA-256 hash paired with the normalized relative path, keeping duplicate files distinct. The ID is regenerated from the current file identity, so content changes and renames or moves produce a new ID; catalog matching preserves metadata independently of ID changes.
 _Avoid_: filename, path only
 
 **Catalog freshness**:

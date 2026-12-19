@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conftest import make_image
 from fastapi.testclient import TestClient
 from httpx import Response
+
+from artwall.config import Settings
+from conftest import ClientFactory, make_image
 
 
 def artwork_paths(response: Response) -> list[str]:
@@ -99,7 +101,7 @@ def test_collection_filter_input_validation(client: TestClient) -> None:
 
 
 def test_sidecar_collection_filters_are_source_qualified(
-    client: TestClient, art_root: Path
+    settings: Settings, art_root: Path, client_factory: ClientFactory
 ) -> None:
     """Sidecar collections compose without conflating same-named folders."""
     (art_root / "Albums" / "Sunset_One.json").write_text(
@@ -109,47 +111,55 @@ def test_sidecar_collection_filters_are_source_qualified(
         '{"collections": ["Favorites"]}', encoding="utf-8"
     )
     make_image(art_root / "Favorites" / "Physical.jpg", (90, 40, 120))
-    assert client.post("/api/rescan").status_code == 200
 
-    payload = client.get("/api/art").json()
-    assert payload["collections"] == [
-        {"source": "sidecar", "name": "Favorites"},
-        {"source": "sidecar", "name": "Landscape"},
-    ]
+    with client_factory() as client:
+        assert client.post("/api/rescan").status_code == 200
 
-    selected = client.get(
-        "/api/art",
-        params=[
-            ("collection", "sidecar:Favorites"),
-            ("collection", "sidecar:Landscape"),
-        ],
-    )
-    assert artwork_paths(selected) == [
-        "Albums/Nested/Blue-Ray.png",
-        "Albums/Sunset_One.jpg",
-    ]
-    assert selected.json()["total"] == 2
-    assert len({item["id"] for item in selected.json()["items"]}) == 2
+        payload = client.get("/api/art").json()
+        assert payload["collections"] == [
+            {"source": "sidecar", "name": "Favorites"},
+            {"source": "sidecar", "name": "Landscape"},
+        ]
 
-    assert artwork_paths(
-        client.get("/api/art", params={"collection": "sidecar:Favorites", "q": "sunset"})
-    ) == ["Albums/Sunset_One.jpg"]
-    assert artwork_paths(
-        client.get(
+        selected = client.get(
             "/api/art",
-            params={
-                "collection": "sidecar:Favorites",
-                "folder": "Albums/Nested",
-            },
+            params=[
+                ("collection", "sidecar:Favorites"),
+                ("collection", "sidecar:Landscape"),
+            ],
         )
-    ) == ["Albums/Nested/Blue-Ray.png"]
+        assert artwork_paths(selected) == [
+            "Albums/Nested/Blue-Ray.png",
+            "Albums/Sunset_One.jpg",
+        ]
+        assert selected.json()["total"] == 2
+        assert len({item["id"] for item in selected.json()["items"]}) == 2
 
-    assert artwork_paths(
-        client.get("/api/art", params={"folder": "Favorites"})
-    ) == ["Favorites/Physical.jpg"]
-    assert artwork_paths(
-        client.get(
-            "/api/art",
-            params={"folder": "Favorites", "collection": "sidecar:Favorites"},
+        assert artwork_paths(
+            client.get(
+                "/api/art",
+                params={"collection": "sidecar:Favorites", "q": "sunset"},
+            )
+        ) == ["Albums/Sunset_One.jpg"]
+        assert artwork_paths(
+            client.get(
+                "/api/art",
+                params={
+                    "collection": "sidecar:Favorites",
+                    "folder": "Albums/Nested",
+                },
+            )
+        ) == ["Albums/Nested/Blue-Ray.png"]
+
+        assert artwork_paths(
+            client.get("/api/art", params={"folder": "Favorites"})
+        ) == ["Favorites/Physical.jpg"]
+        assert (
+            artwork_paths(
+                client.get(
+                    "/api/art",
+                    params={"folder": "Favorites", "collection": "sidecar:Favorites"},
+                )
+            )
+            == []
         )
-    ) == []

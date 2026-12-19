@@ -10,7 +10,8 @@ from typing import Any
 from artwall.catalog import Catalog
 from artwall.config import Settings
 from artwall.scan_execution import _ScanExecution
-from artwall.scanner import ArtworkRecord, scan_art_root
+from artwall.scan_runner import scan_with_catalog
+from artwall.scanner import ArtworkRecord
 from artwall.watch_supervisor import WatchSupervisor
 from artwall.watcher import ArtRootWatcher
 
@@ -28,7 +29,9 @@ class ScanManager:
         self.settings = settings
         self.catalog = catalog
         self.debounce_seconds = debounce_seconds
-        self.scanner = scanner or (lambda: scan_art_root(settings.art_root))
+        self.scanner = scanner or (
+            lambda: scan_with_catalog(self.catalog, settings.art_root)
+        )
         self._condition = threading.Condition()
         self._subscribers: dict[
             asyncio.Queue[dict[str, Any]], asyncio.AbstractEventLoop

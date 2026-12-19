@@ -5,10 +5,15 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import make_image
-from watchdog.events import DirCreatedEvent, DirDeletedEvent, DirMovedEvent
+from watchdog.events import (
+    DirCreatedEvent,
+    DirDeletedEvent,
+    DirMovedEvent,
+    FileModifiedEvent,
+)
 
 from artwall.watcher import ImageChangeHandler
+from conftest import make_image
 
 
 def test_sidecar_only_directory_events_do_not_notify(tmp_path: Path) -> None:
@@ -23,6 +28,18 @@ def test_sidecar_only_directory_events_do_not_notify(tmp_path: Path) -> None:
 
     handler.on_any_event(DirCreatedEvent(str(directory)))
     handler.on_any_event(DirDeletedEvent(str(directory)))
+
+    assert changes == []
+
+
+def test_sidecar_file_events_do_not_notify(tmp_path: Path) -> None:
+    """JSON sidecar changes are not artwork catalog changes."""
+    root = tmp_path / "art"
+    root.mkdir()
+    changes: list[str] = []
+    handler = ImageChangeHandler(root, lambda: changes.append("change"))
+
+    handler.on_any_event(FileModifiedEvent(str(root / "Artwork.json")))
 
     assert changes == []
 
