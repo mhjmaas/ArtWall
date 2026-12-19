@@ -37,6 +37,17 @@ export interface RescanPage extends ArtworkPage {
   committed_at: number;
 }
 
+export interface ScanStatus {
+  scan_id: number;
+  status: "idle" | "queued" | "scanning" | "completed" | "failed";
+  last_trigger: string | null;
+  error: string | null;
+  committed_at: number | null;
+  count: number;
+  scanned: number;
+  watch_error: string | null;
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
@@ -112,6 +123,28 @@ function isArtworkPage(value: unknown): value is ArtworkPage {
   );
 }
 
+const SCAN_STATUSES = ["idle", "queued", "scanning", "completed", "failed"] as const;
+
+function isNullableString(value: unknown): boolean {
+  return value === null || typeof value === "string";
+}
+
+function isScanStatus(value: unknown): value is ScanStatus {
+  if (!isRecord(value)) {
+    return false;
+  }
+  return (
+    isFiniteNumber(value.scan_id) &&
+    SCAN_STATUSES.some((status) => status === value.status) &&
+    isNullableString(value.last_trigger) &&
+    isNullableString(value.error) &&
+    (value.committed_at === null || isFiniteNumber(value.committed_at)) &&
+    isFiniteNumber(value.count) &&
+    isFiniteNumber(value.scanned) &&
+    isNullableString(value.watch_error)
+  );
+}
+
 function isRescanPage(value: unknown): value is RescanPage {
   if (!isArtworkPage(value) || !isRecord(value)) {
     return false;
@@ -161,6 +194,13 @@ export function requestRescanPage(
   options?: RequestInit,
 ): Promise<RescanPage> {
   return requestValidated(url, options, isRescanPage);
+}
+
+export function parseScanStatus(value: unknown): ScanStatus {
+  if (!isScanStatus(value)) {
+    throw new Error("Invalid scan status");
+  }
+  return value;
 }
 
 export function errorMessage(error: unknown): string {

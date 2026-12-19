@@ -15,7 +15,7 @@ def test_browser_scan_to_wall_and_read_only(
     before = file_snapshot(art_root)
     with running_server(art_root, tmp_path / "browser-private-data") as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
 
         assert page.locator(".art-card").count() == 3
@@ -126,7 +126,7 @@ def test_browser_detail_route_loads_original_and_metadata(
                 else None
             ),
         )
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
         assert original_requests == []
 
@@ -160,7 +160,7 @@ def test_browser_detail_route_loads_original_and_metadata(
         assert original_src.startswith("/api/art/original?")
         assert len(original_requests) == 1
 
-        page.reload(wait_until="networkidle")
+        page.reload(wait_until="domcontentloaded")
         page.get_by_role("heading", name="Sunset One", level=1).wait_for()
         assert page.get_by_role("img", name="Sunset One").is_visible()
 
@@ -192,7 +192,7 @@ def test_browser_detail_original_failure_and_retry(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.route("**/api/art/original*", original_response)
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
         card = page.locator(".art-card").filter(has_text="Sunset One")
         card.get_by_role("link").click()
@@ -225,7 +225,7 @@ def test_browser_detail_slow_original_times_out(
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.clock.install()
         page.route("**/api/art/original*", lambda route: None)
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
         card = page.locator(".art-card").filter(has_text="Sunset One")
         card.get_by_role("link").click()
@@ -255,7 +255,7 @@ def test_browser_detail_metadata_failure(
         art_root, tmp_path / "browser-detail-metadata-error-private-data"
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
         page.route(
             "**/api/art/sha256*",

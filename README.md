@@ -33,11 +33,13 @@ The command builds the frontend once before starting both servers. Open the Vite
 
 `ART_ROOT` is only read. SQLite and generated thumbnails are written below `DATA_DIR`; neither directory needs to be shared with Home Assistant. Real environment variables take precedence over `.env`.
 
-The app scans on startup and when **Rescan art** is pressed. The wall requests 48 entries at a time and uses lazy thumbnails and placeholders.
+The app scans on startup, when **Rescan art** is pressed, and automatically when supported image files are added, modified, or deleted. Filesystem events are debounced and coalesced into background single-flight scans; there is no periodic refresh timer. The wall requests 48 entries at a time and uses lazy thumbnails and placeholders. Sidecar-only changes do not trigger automatic scans.
 
 ## API
 
 - `POST /api/rescan` scans and atomically replaces the catalog snapshot, returning scan status and a bounded first batch.
+- `GET /api/scan/status` reports queued, scanning, completed, and failed scan states, including the latest commit timestamp and trigger.
+- `GET /api/scan/events` streams those status and commit events over SSE for the wall, with heartbeat and reconnect support.
 - `GET /api/art?limit=48&offset=0` returns a deterministic catalog page with `items`, `total`, `next_offset`, and `has_more`.
 - `GET /api/art/{artwork_id}` returns one catalog entry. Artwork IDs contain the full source SHA-256 and normalized POSIX relative path.
 - `GET /api/art/thumbnail?id=<artwork_id>` returns an on-demand WebP thumbnail.

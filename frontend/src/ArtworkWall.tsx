@@ -112,7 +112,7 @@ export default function ArtworkWall({
           className={primaryButtonClasses}
           type="button"
           onClick={onRescan}
-          disabled={state.loading && !state.filtering}
+          disabled={state.scanning || (state.loading && !state.filtering)}
         >
           Rescan art
         </button>
@@ -147,7 +147,7 @@ export default function ArtworkWall({
           id="wall"
           className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6"
           aria-label="Artwork wall"
-          aria-busy={state.loading}
+          aria-busy={state.loading || state.scanning}
         >
           {state.items.map((artwork) => (
             <ArtworkCard
@@ -161,7 +161,7 @@ export default function ArtworkWall({
         <p
           id="empty-state"
           className="my-7 border border-line p-[1.375rem] text-muted"
-          hidden={state.loading || state.total !== 0}
+          hidden={state.loading || state.scanning || state.total !== 0}
         >
           {emptyMessage}
         </p>

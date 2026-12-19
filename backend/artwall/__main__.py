@@ -10,6 +10,7 @@ def main() -> None:
         "artwall.main:app",
         host=os.environ.get("HOST", "127.0.0.1"),
         port=int(os.environ.get("PORT", "8080")),
+        timeout_graceful_shutdown=2,
     )
 
 

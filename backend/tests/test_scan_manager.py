@@ -1,0 +1,75 @@
+"""Concurrency tests for the background scan lifecycle."""
+
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+
+from conftest import make_image
+
+from artwall.catalog import Catalog
+from artwall.config import Settings
+from artwall.scan_lifecycle import ScanManager
+from artwall.scanner import scan_art_root
+
+
+def test_overlapping_requests_share_one_execution(tmp_path: Path) -> None:
+    """A second request coalesces with the active background execution."""
+    root = tmp_path / "art"
+    root.mkdir()
+    settings = Settings(art_root=root, data_dir=tmp_path / "data")
+    started = threading.Event()
+    release = threading.Event()
+
+    def scanner():
+        started.set()
+        assert release.wait(2)
+        return []
+
+    manager = ScanManager(settings, Catalog(settings.data_dir), scanner=scanner)
+    try:
+        manager.start()
+        assert started.wait(1)
+        execution = manager.request_execution("manual")
+        assert manager.request_execution("manual") is execution
+        release.set()
+        assert manager.wait_for_execution(execution, 2)["status"] == "completed"
+    finally:
+        release.set()
+        manager.close()
+
+
+def test_mid_scan_change_retries_same_execution(tmp_path: Path) -> None:
+    """A revision during scanning causes one retry without losing the waiter."""
+    root = tmp_path / "art"
+    make_image(root / "Original.png", (10, 20, 30))
+    settings = Settings(art_root=root, data_dir=tmp_path / "data")
+    started = threading.Event()
+    release = threading.Event()
+    calls = 0
+    manager: ScanManager
+
+    def scanner():
+        nonlocal calls
+        calls += 1
+        records = scan_art_root(root)
+        if calls == 1:
+            started.set()
+            assert release.wait(2)
+            make_image(root / "Added.png", (40, 50, 60))
+            manager.notify_image_change()
+        return records
+
+    manager = ScanManager(settings, Catalog(settings.data_dir), scanner=scanner)
+    try:
+        manager.start()
+        assert started.wait(1)
+        execution = manager.request_execution("manual")
+        release.set()
+        payload = manager.wait_for_execution(execution, 5)
+        assert payload["status"] == "completed"
+        assert calls >= 2
+        assert manager.catalog.list_page(10, 0)[1] == 2
+    finally:
+        release.set()
+        manager.close()

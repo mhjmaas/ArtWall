@@ -67,9 +67,25 @@ def settings(art_root: Path, tmp_path: Path) -> Settings:
     return Settings(art_root=art_root, data_dir=tmp_path / "private-data")
 
 
+def wait_for_initial_scan(client: TestClient) -> None:
+    """Wait for the startup scan through the public status endpoint."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        response = client.get("/api/scan/status")
+        assert response.status_code == 200
+        status = response.json()
+        if status["status"] == "completed":
+            return
+        if status["status"] == "failed":
+            pytest.fail(f"Initial scan failed: {status['error']}")
+        time.sleep(0.05)
+    pytest.fail("Initial scan did not complete")
+
+
 @pytest.fixture
 def client(settings: Settings):
     with TestClient(create_app(settings)) as test_client:
+        wait_for_initial_scan(test_client)
         yield test_client
 
 
@@ -84,6 +100,19 @@ def browser() -> Iterator[Browser]:
         else:
             yield browser
             browser.close()
+
+
+@pytest.fixture(autouse=True)
+def close_browser_pages(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Close pages with long-lived connections after each browser test."""
+    if "browser" not in request.node.fixturenames:
+        yield
+        return
+    browser = request.getfixturevalue("browser")
+    yield
+    for context in browser.contexts:
+        for page in context.pages:
+            page.close()
 
 
 def wait_for_server(process: subprocess.Popen[str], port: int) -> None:
@@ -131,9 +160,5 @@ def running_server(art_root: Path, data_dir: Path) -> Iterator[str]:
         wait_for_server(process, port)
         yield base_url
     finally:
-        process.terminate()
-        try:
-            process.wait(timeout=5)
-        except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=5)
+        process.kill()
+        process.wait(timeout=5)

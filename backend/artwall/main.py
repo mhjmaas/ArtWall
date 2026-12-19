@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import asyncio
+import json
 import mimetypes
-import threading
-import time
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
@@ -10,12 +10,13 @@ from typing import Annotated, Any
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from artwall.catalog import Catalog
 from artwall.config import Settings
-from artwall.scanner import ArtworkRecord, scan_art_root
+from artwall.scan_lifecycle import ScanManager
+from artwall.scanner import ArtworkRecord
 from artwall.thumbnails import ArtworkSourceNotFoundError, ThumbnailStore
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -60,37 +61,20 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
     catalog = Catalog(settings.data_dir)
     thumbnails = ThumbnailStore(settings.art_root, settings.data_dir)
-    scan_lock = threading.Lock()
-    scan_state: dict[str, str | None] = {"error": None}
-
-    def run_scan(limit: int = DEFAULT_PAGE_SIZE) -> dict[str, Any]:
-        with scan_lock:
-            records = scan_art_root(settings.art_root)
-            catalog.replace_all(records)
-            page_records, total = catalog.list_page(limit, 0)
-            scan_state["error"] = None
-            payload = page_payload(
-                page_records, total, limit, 0, catalog.folder_options()
-            )
-            payload.update(
-                status="completed",
-                count=total,
-                scanned=len(records),
-                committed_at=time.time(),
-            )
-            return payload
+    scan_manager = ScanManager(settings, catalog)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
+        scan_manager.start()
         try:
-            run_scan()
-        except Exception as error:  # noqa: BLE001 - retain last good catalog.
-            scan_state["error"] = str(error)
-        yield
+            yield
+        finally:
+            scan_manager.close()
 
     app = FastAPI(title="Artwall", lifespan=lifespan)
     app.state.settings = settings
     app.state.catalog = catalog
+    app.state.scan_manager = scan_manager
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -105,18 +89,66 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     ) -> dict[str, Any]:
         records, total = catalog.list_page(limit, offset, q, folder or [])
         payload = page_payload(records, total, limit, offset, catalog.folder_options())
-        if scan_state["error"] is not None:
-            payload["error"] = scan_state["error"]
+        scan_status = scan_manager.status()
+        if scan_status["error"] is not None:
+            payload["error"] = scan_status["error"]
         return payload
+
+    @app.get("/api/scan/status")
+    def scan_status() -> dict[str, Any]:
+        return scan_manager.status()
+
+    @app.get("/api/scan/events")
+    async def scan_events() -> StreamingResponse:
+        subscriber, unsubscribe = scan_manager.subscribe()
+
+        async def events():
+            try:
+                yield "retry: 3000\n\n"
+                while True:
+                    try:
+                        event = await asyncio.wait_for(subscriber.get(), timeout=15)
+                    except TimeoutError:
+                        yield ": heartbeat\n\n"
+                        continue
+                    if event["data"] is None:
+                        return
+                    yield f"data: {json.dumps(event['data'])}\n\n"
+            finally:
+                unsubscribe()
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     @app.post("/api/rescan")
     def rescan(
         limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
     ) -> dict[str, Any]:
-        try:
-            return run_scan(limit)
-        except (OSError, ValueError) as error:
-            raise HTTPException(status_code=400, detail=str(error)) from error
+        execution = scan_manager.request_execution("manual")
+        scan_status = scan_manager.wait_for_execution(execution)
+        if scan_status["status"] == "failed":
+            raise HTTPException(
+                status_code=400,
+                detail=scan_status["error"] or "Scan failed",
+            )
+        records, total = catalog.list_page(limit, 0)
+        payload = page_payload(records, total, limit, 0, catalog.folder_options())
+        payload.update(
+            status="completed",
+            count=total,
+            scanned=scan_status["scanned"],
+            committed_at=scan_status["committed_at"],
+            scan_id=scan_status["scan_id"],
+            last_trigger=scan_status["last_trigger"],
+        )
+        return payload
 
     @app.get("/api/art/thumbnail")
     def thumbnail(id: str = Query(..., min_length=1)) -> FileResponse:

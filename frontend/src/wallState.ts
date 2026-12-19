@@ -1,4 +1,4 @@
-import type { Artwork, ArtworkPage } from "./api";
+import type { Artwork, ArtworkPage, ScanStatus } from "./api";
 
 export interface FilterState {
   query: string;
@@ -13,6 +13,7 @@ export interface WallState {
   folderOptions: string[];
   loading: boolean;
   filtering: boolean;
+  scanning: boolean;
   scanStatus: string;
   error: string | null;
 }
@@ -30,9 +31,29 @@ export const initialWallState: WallState = {
   folderOptions: [],
   loading: false,
   filtering: false,
+  scanning: false,
   scanStatus: "Loading catalog…",
   error: null,
 };
+
+export function scanStatusLabel(status: ScanStatus | null): string {
+  if (status === null) {
+    return "Loading catalog…";
+  }
+  if (status.status === "queued") {
+    return "Changes detected — scan queued…";
+  }
+  if (status.status === "scanning") {
+    return "Scanning art root…";
+  }
+  if (status.status === "failed") {
+    return "Scan failed";
+  }
+  if (status.status === "completed") {
+    return `Scan complete — ${status.count} ${status.count === 1 ? "artwork" : "artworks"}`;
+  }
+  return "Catalog ready";
+}
 
 export function applyArtworkPage(
   previous: WallState,

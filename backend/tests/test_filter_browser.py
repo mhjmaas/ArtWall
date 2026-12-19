@@ -25,7 +25,7 @@ def test_browser_filters_replace_loaded_wall_and_reset_paging(
                 art_requests.append(request.url) if "/api/art?" in request.url else None
             ),
         )
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
         assert page.locator(".art-card").count() == 48
 
@@ -91,7 +91,7 @@ def test_browser_filter_reuses_loaded_preview_for_same_artwork(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.route("**/api/art/thumbnail*", hold_thumbnail)
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
 
         copy_card = page.locator(".art-card").filter(has_text="Copy.jpg")
@@ -147,8 +147,9 @@ def test_browser_filter_loading_keeps_chrome_and_wall_stable(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.route("**/api/art?*", delay_art)
-        page.goto(base_url, wait_until="networkidle")
+        page.goto(base_url, wait_until="domcontentloaded")
         page.wait_for_selector(".art-card")
+        page.wait_for_function("() => !document.querySelector('#rescan').disabled")
         page.evaluate(
             """() => {
                 const status = document.querySelector('#scan-status');
@@ -211,3 +212,27 @@ def test_browser_filter_loading_keeps_chrome_and_wall_stable(
         )
         assert all(item["count"] != "0 artworks" for item in transitions), transitions
         assert all(item["visibleCards"] > 0 for item in transitions), transitions
+
+
+def test_browser_automatic_image_addition_updates_wall(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """A watched image addition refreshes the open wall without manual input."""
+    with running_server(
+        art_root, tmp_path / "browser-automatic-private-data"
+    ) as base_url:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(base_url, wait_until="domcontentloaded")
+        page.wait_for_selector(".art-card")
+        assert page.locator(".art-card").count() == 3
+
+        make_image(art_root / "Albums" / "Automatic.png", (10, 120, 220))
+
+        page.wait_for_function(
+            """() => {
+                const cards = document.querySelectorAll('.art-card');
+                return cards.length === 4 &&
+                    [...cards].some((card) => card.textContent.includes('Automatic.png'));
+            }"""
+        )
+        assert "Scan complete" in (page.locator("#scan-status").text_content() or "")

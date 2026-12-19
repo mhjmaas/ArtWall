@@ -20,6 +20,7 @@ import {
   type FilterState,
   type WallState,
 } from "./wallState";
+import { useScanStatus } from "./useScanStatus";
 
 export default function App() {
   const [state, setState] = useState<WallState>(initialWallState);
@@ -30,7 +31,6 @@ export default function App() {
   const detailId = detailLocation.artworkId;
   const loadingRef = useRef(false);
   const filteringRef = useRef(false);
-  const catalogLoadedRef = useRef(false);
   const wallRequestRef = useRef(0);
   const wallAbortRef = useRef<AbortController | null>(null);
 
@@ -111,13 +111,6 @@ export default function App() {
         return;
       }
       applyFirstPage(payload);
-      if (!catalogLoadedRef.current) {
-        catalogLoadedRef.current = true;
-        setState((previous) => ({
-          ...previous,
-          scanStatus: `Scan complete — ${payload.total} ${payload.total === 1 ? "artwork" : "artworks"}`,
-        }));
-      }
     } catch (error) {
       if (requestId !== wallRequestRef.current || controller.signal.aborted) {
         return;
@@ -182,6 +175,12 @@ export default function App() {
     setFilters(next);
   };
 
+  const { markCommitHandled, setCommitPaused } = useScanStatus(loadFirstPage, {
+    detailId,
+    onStatusChange: (update) =>
+      setState((previous) => ({ ...previous, ...update })),
+  });
+
   const rescan = useCallback(async () => {
     if (loadingRef.current && !filteringRef.current) {
       return;
@@ -190,6 +189,7 @@ export default function App() {
       invalidateWallRequests();
     }
 
+    setCommitPaused(true);
     const requestId = ++wallRequestRef.current;
     const controller = beginWallRequest();
     setLoading(true);
@@ -206,6 +206,7 @@ export default function App() {
       if (requestId !== wallRequestRef.current) {
         return;
       }
+      markCommitHandled(payload.committed_at);
       const firstPage = await fetchFirstPage(controller.signal);
       if (requestId !== wallRequestRef.current) {
         return;
@@ -225,11 +226,12 @@ export default function App() {
         error: `The scan could not be completed. ${errorMessage(error)}`,
       }));
     } finally {
+      setCommitPaused(false);
       if (requestId === wallRequestRef.current) {
         setLoading(false);
       }
     }
-  }, [applyFirstPage, beginWallRequest, fetchFirstPage, setLoading]);
+  }, [applyFirstPage, beginWallRequest, fetchFirstPage, markCommitHandled, setCommitPaused, setLoading]);
 
   useEffect(() => {
     const handleLocationChange = () => {
