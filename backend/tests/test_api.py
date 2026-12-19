@@ -1,12 +1,16 @@
+"""Public API tests for catalog scanning and artwork routes."""
+
 from __future__ import annotations
 
 import hashlib
+import os
 from pathlib import Path
 from urllib.parse import quote
 
-from artwall.config import Settings
 from conftest import file_snapshot, make_image
 from fastapi.testclient import TestClient
+
+from artwall.config import Settings
 
 
 def test_scan_catalogs_supported_artwork_without_modifying_originals(
@@ -51,6 +55,34 @@ def test_scan_catalogs_supported_artwork_without_modifying_originals(
     assert (art_root / "thumbnails" / "cached.jpg").stat().st_mtime_ns == before[
         "thumbnails/cached.jpg"
     ][1]
+
+
+def test_rescan_rehashes_files_with_unchanged_size_and_mtime(
+    client: TestClient, art_root: Path
+) -> None:
+    """Content identity is refreshed even when file metadata looks unchanged."""
+    source = art_root / "Albums" / "Sunset_One.jpg"
+    original_bytes = source.read_bytes()
+    original_stat = source.stat()
+    original_hash = hashlib.sha256(original_bytes).hexdigest()
+    changed_bytes = bytes([original_bytes[0] ^ 0xFF]) + original_bytes[1:]
+    source.write_bytes(changed_bytes)
+    os.utime(
+        source,
+        ns=(original_stat.st_atime_ns, original_stat.st_mtime_ns),
+    )
+    assert source.stat().st_size == original_stat.st_size
+    assert source.stat().st_mtime_ns == original_stat.st_mtime_ns
+
+    response = client.post("/api/rescan")
+    assert response.status_code == 200
+    item = next(
+        item
+        for item in response.json()["items"]
+        if item["relative_path"] == "Albums/Sunset_One.jpg"
+    )
+    assert item["sha256"] == hashlib.sha256(changed_bytes).hexdigest()
+    assert item["sha256"] != original_hash
 
 
 def test_rescan_is_stable_and_art_list_is_bounded(

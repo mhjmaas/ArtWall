@@ -3,30 +3,13 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Callable
 from pathlib import Path
-from typing import Any
 
-from conftest import make_image
+from conftest import make_image, wait_for_art, wait_for_scan_status
 from fastapi.testclient import TestClient
 
-
-def wait_for_art(
-    client: TestClient,
-    predicate: Callable[[dict[str, Any]], bool],
-    timeout: float = 5,
-) -> dict[str, Any]:
-    """Poll the public artwork API until the expected snapshot is visible."""
-    deadline = time.monotonic() + timeout
-    latest: dict[str, Any] = {}
-    while time.monotonic() < deadline:
-        response = client.get("/api/art")
-        assert response.status_code == 200
-        latest = response.json()
-        if predicate(latest):
-            return latest
-        time.sleep(0.05)
-    raise AssertionError(f"Artwork snapshot did not reach expected state: {latest}")
+from artwall.config import Settings
+from artwall.main import create_app
 
 
 def test_image_addition_burst_automatically_refreshes_catalog(
@@ -98,3 +81,51 @@ def test_sidecar_change_does_not_trigger_automatic_scan(
     after = client.get("/api/scan/status").json()
     assert after["scan_id"] == before["scan_id"]
     assert after["committed_at"] == before["committed_at"]
+
+
+def test_root_deletion_retains_catalog_until_manual_retry(
+    client: TestClient, art_root: Path
+) -> None:
+    """Losing the art root fails safely and a manual retry can recover."""
+    wait_for_art(client, lambda payload: payload["total"] == 3)
+    initial_status = client.get("/api/scan/status").json()
+    missing_root = art_root.with_name("missing-art")
+    art_root.rename(missing_root)
+
+    status = wait_for_scan_status(
+        client, lambda payload: payload["status"] == "failed"
+    )
+    assert status["status"] == "failed", status
+    assert status["error"]
+    assert status["committed_at"] == initial_status["committed_at"]
+    assert status["count"] == initial_status["count"]
+
+    retained = client.get("/api/art").json()
+    assert retained["total"] == 3
+    assert retained["error"] == status["error"]
+
+    missing_root.rename(art_root)
+    make_image(art_root / "Recovered.png", (10, 20, 30))
+    response = client.post("/api/rescan")
+    assert response.status_code == 200
+    assert response.json()["total"] == 4
+
+
+def test_initial_scan_failure_can_be_retried(tmp_path: Path) -> None:
+    """A failed startup scan leaves an empty catalog and allows a manual retry."""
+    art_root = tmp_path / "missing-art"
+    settings = Settings(art_root=art_root, data_dir=tmp_path / "data")
+    with TestClient(create_app(settings)) as client:
+        status = wait_for_scan_status(
+            client, lambda payload: payload["status"] == "failed"
+        )
+        assert status["status"] == "failed", status
+        assert status["last_trigger"] == "startup"
+        assert client.get("/api/art").json()["total"] == 0
+
+        art_root.mkdir()
+        make_image(art_root / "Recovered.png", (10, 20, 30))
+        response = client.post("/api/rescan")
+        assert response.status_code == 200
+        assert response.json()["total"] == 1
+        assert response.json()["last_trigger"] == "manual"

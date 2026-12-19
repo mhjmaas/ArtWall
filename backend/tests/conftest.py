@@ -8,10 +8,11 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -65,6 +66,42 @@ def art_root(tmp_path: Path) -> Path:
 @pytest.fixture
 def settings(art_root: Path, tmp_path: Path) -> Settings:
     return Settings(art_root=art_root, data_dir=tmp_path / "private-data")
+
+
+def wait_for_art(
+    client: TestClient,
+    predicate: Callable[[dict[str, Any]], bool],
+    timeout: float = 5,
+) -> dict[str, Any]:
+    """Poll the public artwork API until the expected snapshot is visible."""
+    deadline = time.monotonic() + timeout
+    latest: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        response = client.get("/api/art")
+        assert response.status_code == 200
+        latest = response.json()
+        if predicate(latest):
+            return latest
+        time.sleep(0.05)
+    raise AssertionError(f"Artwork snapshot did not reach expected state: {latest}")
+
+
+def wait_for_scan_status(
+    client: TestClient,
+    predicate: Callable[[dict[str, Any]], bool],
+    timeout: float = 5,
+) -> dict[str, Any]:
+    """Poll public scan status until the expected state is visible."""
+    deadline = time.monotonic() + timeout
+    latest: dict[str, Any] = {}
+    while time.monotonic() < deadline:
+        response = client.get("/api/scan/status")
+        assert response.status_code == 200
+        latest = response.json()
+        if predicate(latest):
+            return latest
+        time.sleep(0.05)
+    raise AssertionError(f"Scan status did not reach expected state: {latest}")
 
 
 def wait_for_initial_scan(client: TestClient) -> None:

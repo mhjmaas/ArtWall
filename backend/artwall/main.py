@@ -87,8 +87,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         q: str = Query(""),
         folder: Annotated[list[str] | None, Query()] = None,
     ) -> dict[str, Any]:
-        records, total = catalog.list_page(limit, offset, q, folder or [])
-        payload = page_payload(records, total, limit, offset, catalog.folder_options())
+        records, total, folders = catalog.snapshot_page(
+            limit, offset, q, folder or []
+        )
+        payload = page_payload(records, total, limit, offset, folders)
         scan_status = scan_manager.status()
         if scan_status["error"] is not None:
             payload["error"] = scan_status["error"]
@@ -138,8 +140,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=400,
                 detail=scan_status["error"] or "Scan failed",
             )
-        records, total = catalog.list_page(limit, 0)
-        payload = page_payload(records, total, limit, 0, catalog.folder_options())
+        records, total, folders = catalog.snapshot_page(limit, 0)
+        payload = page_payload(records, total, limit, 0, folders)
         payload.update(
             status="completed",
             count=total,

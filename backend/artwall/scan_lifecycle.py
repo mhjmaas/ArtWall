@@ -5,36 +5,14 @@ import threading
 import time
 from collections.abc import Callable, Sequence
 from contextlib import suppress
-from dataclasses import dataclass, field
 from typing import Any
 
 from artwall.catalog import Catalog
 from artwall.config import Settings
+from artwall.scan_execution import _ScanExecution
 from artwall.scanner import ArtworkRecord, scan_art_root
+from artwall.watch_supervisor import WatchSupervisor
 from artwall.watcher import ArtRootWatcher
-
-
-@dataclass
-class _ScanExecution:
-    id: int
-    trigger: str
-    done: threading.Event = field(default_factory=threading.Event)
-    status: str = "queued"
-    error: str | None = None
-    committed_at: float | None = None
-    count: int = 0
-    scanned: int = 0
-
-    def payload(self) -> dict[str, Any]:
-        return {
-            "scan_id": self.id,
-            "status": self.status,
-            "last_trigger": self.trigger,
-            "error": self.error,
-            "committed_at": self.committed_at,
-            "count": self.count,
-            "scanned": self.scanned,
-        }
 
 
 class ScanManager:
@@ -63,13 +41,15 @@ class ScanManager:
         self._automatic_pending = False
         self._stop = False
         self._started = False
-        self._watch_error: str | None = None
         self._worker_thread = threading.Thread(
             target=self._worker,
             name="artwall-scan-lifecycle",
             daemon=True,
         )
         self._watcher = ArtRootWatcher(settings.art_root, self.notify_image_change)
+        self._watch_supervisor = WatchSupervisor(
+            lambda: self._refresh_watcher(notify=True)
+        )
 
     def start(self) -> None:
         """Start the worker and watcher, then request the startup scan."""
@@ -78,10 +58,8 @@ class ScanManager:
                 return
             self._started = True
         self._worker_thread.start()
-        try:
-            self._watcher.start()
-        except OSError as error:
-            self._watch_error = str(error)
+        self._watcher.start()
+        self._watch_supervisor.start()
         self.request_execution("startup")
 
     def close(self) -> None:
@@ -99,6 +77,7 @@ class ScanManager:
             self._active = None
             self._close_subscribers_locked()
             self._condition.notify_all()
+        self._watch_supervisor.close()
         self._watcher.close()
         if self._started:
             self._worker_thread.join(timeout=1)
@@ -154,7 +133,7 @@ class ScanManager:
                     "count": 0,
                     "scanned": 0,
                 }
-            payload["watch_error"] = self._watch_error
+            payload["watch_error"] = self._watcher.error
             return payload
 
     def subscribe(
@@ -227,13 +206,28 @@ class ScanManager:
                 self._automatic_pending = True
                 execution.status = "queued"
             else:
+                execution.committed_at = self._last.committed_at if self._last else None
+                execution.count = self._last.count if self._last else 0
                 execution.status = "failed"
-                execution.error = str(error)
+                execution.error = str(error) or "Scan failed"
                 execution.done.set()
                 self._active = None
                 self._last = execution
             self._publish_locked()
             self._condition.notify_all()
+
+    def _refresh_watcher(self, notify: bool = False) -> bool:
+        """Refresh watcher state, optionally scheduling a recovery scan."""
+        if self._stop:
+            return False
+        previous_error = self._watcher.error
+        restarted = self._watcher.start()
+        with self._condition:
+            if restarted or previous_error != self._watcher.error:
+                self._publish_locked()
+        if notify and restarted and self._watcher.error is None:
+            self.notify_image_change()
+        return True
 
     def _worker(self) -> None:
         while True:
@@ -269,6 +263,8 @@ class ScanManager:
                 self._publish_locked()
                 self._condition.notify_all()
 
+            if not self._refresh_watcher():
+                return
             try:
                 records = self.scanner()
                 with self._condition:

@@ -161,7 +161,12 @@ export default function ArtworkWall({
         <p
           id="empty-state"
           className="my-7 border border-line p-[1.375rem] text-muted"
-          hidden={state.loading || state.scanning || state.total !== 0}
+          hidden={
+            state.loading ||
+            state.scanning ||
+            state.total !== 0 ||
+            state.error !== null
+          }
         >
           {emptyMessage}
         </p>

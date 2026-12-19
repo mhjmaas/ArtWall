@@ -29,7 +29,7 @@ export const initialWallState: WallState = {
   total: 0,
   hasMore: false,
   folderOptions: [],
-  loading: false,
+  loading: true,
   filtering: false,
   scanning: false,
   scanStatus: "Loading catalog…",
