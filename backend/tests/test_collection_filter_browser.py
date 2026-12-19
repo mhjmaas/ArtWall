@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conftest import make_image, running_server
 from playwright.sync_api import Browser, Page
+
+from conftest import make_image, running_server
 
 
 def wait_for_titles(page: Page, titles: list[str]) -> None:
@@ -45,14 +46,10 @@ def test_browser_sidecar_collections_compose_with_other_filter_groups(
         sidecar_landscape = page.get_by_role(
             "checkbox", name="Sidecar: Landscape", exact=True
         )
-        folder_favorites = page.get_by_role(
-            "checkbox", name="Favorites", exact=True
-        )
-        nested_folder = page.get_by_role(
-            "checkbox", name="Albums/Nested", exact=True
-        )
+        folder_favorites = page.get_by_role("checkbox", name="Favorites", exact=True)
+        nested_folder = page.get_by_role("checkbox", name="Albums/Nested", exact=True)
 
-        assert page.get_by_role("group", name="Sidecar collections").is_visible()
+        assert page.get_by_role("group", name="Collections").is_visible()
         sidecar_favorites.focus()
         page.keyboard.press("Space")
         assert sidecar_favorites.is_checked()

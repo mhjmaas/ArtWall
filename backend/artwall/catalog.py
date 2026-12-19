@@ -2,15 +2,23 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable, Iterator, Sequence
-from contextlib import contextmanager
+from collections.abc import Iterable, Sequence
+from contextlib import AbstractContextManager
 from pathlib import Path, PurePosixPath
-from typing import TypedDict
 
 from artwall.catalog_matcher import CatalogMatcher
 from artwall.catalog_queries import count_page, select_page
 from artwall.catalog_snapshot import publish_staged_records, stage_records
+from artwall.collection_filters import (
+    CollectionIdentity,
+    InvalidCollectionFilter,
+    parse_collection_filters,
+)
+from artwall.database import connect_database
+from artwall.saved_searches import SAVED_SEARCH_SCHEMA, SavedSearchStore
 from artwall.scanner import ArtworkRecord
+
+__all__ = ["Catalog", "CollectionIdentity", "InvalidCollectionFilter"]
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -36,17 +44,6 @@ CREATE INDEX IF NOT EXISTS artworks_sha256
 """
 
 
-class CollectionIdentity(TypedDict):
-    """A source-qualified collection available as a filter option."""
-
-    source: str
-    name: str
-
-
-class InvalidCollectionFilter(ValueError):
-    """Raised when a collection filter is not explicitly source-qualified."""
-
-
 def _string_list(value: str) -> tuple[str, ...]:
     try:
         parsed = json.loads(value)
@@ -65,27 +62,17 @@ class Catalog:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
+        self.saved_searches = SavedSearchStore(data_dir)
         self._folder_options: tuple[str, ...] | None = None
 
-    @contextmanager
-    def connect(self) -> Iterator[sqlite3.Connection]:
-        self.data_dir.mkdir(parents=True, exist_ok=True)
-        connection = sqlite3.connect(self.db_path, timeout=30)
-        connection.row_factory = sqlite3.Row
-        connection.execute("PRAGMA busy_timeout = 5000")
-        try:
-            yield connection
-            connection.commit()
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            connection.close()
+    def connect(self) -> AbstractContextManager[sqlite3.Connection]:
+        """Open a transactional connection to the catalog database."""
+        return connect_database(self.data_dir, self.db_path)
 
     def initialize(self) -> None:
         """Create or migrate the catalog schema."""
         with self.connect() as connection:
-            connection.executescript(SCHEMA)
+            connection.executescript(SCHEMA + SAVED_SEARCH_SCHEMA)
             columns = {
                 row["name"] for row in connection.execute("PRAGMA table_info(artworks)")
             }
@@ -150,36 +137,34 @@ class Catalog:
                 connection, limit, offset, query, folders, collections
             )
 
-    @staticmethod
     def _collection_options_from_connection(
-        connection: sqlite3.Connection,
+        self, connection: sqlite3.Connection
     ) -> list[CollectionIdentity]:
         rows = connection.execute("SELECT collections FROM artworks").fetchall()
         names = {name for row in rows for name in _string_list(row["collections"])}
-        return [
-            {"source": "sidecar", "name": name}
-            for name in sorted(names, key=lambda name: (name.casefold(), name))
+        options: list[CollectionIdentity] = [
+            {"source": "sidecar", "name": name} for name in names
         ]
+        options.extend(
+            {"source": "saved-search", "name": search["name"]}
+            for search in self.saved_searches.list_from(connection)
+        )
+        return sorted(
+            options,
+            key=lambda option: (
+                option["source"],
+                option["name"].casefold(),
+                option["name"],
+            ),
+        )
 
     @staticmethod
     def _collection_filter_values(
         collections: Sequence[str],
     ) -> list[CollectionIdentity]:
-        values: set[tuple[str, str]] = set()
-        for value in collections:
-            if not value:
-                continue
-            source, separator, name = value.partition(":")
-            if not separator or not source or not name:
-                raise InvalidCollectionFilter(
-                    "Collection filters must use source:name with nonempty source and name"
-                )
-            if source != "sidecar":
-                raise InvalidCollectionFilter(
-                    f"Unsupported collection source: {source}"
-                )
-            values.add((source, name))
-        return [{"source": source, "name": name} for source, name in sorted(values)]
+        return parse_collection_filters(
+            collections, frozenset({"sidecar", "saved-search"})
+        )
 
     def snapshot_page(
         self,
@@ -211,13 +196,31 @@ class Catalog:
     ) -> tuple[list[ArtworkRecord], int]:
         text_terms = json.dumps(query.split())
         folder_values = json.dumps([folder for folder in folders if folder])
-        collection_values = json.dumps(self._collection_filter_values(collections))
-        total = count_page(connection, text_terms, folder_values, collection_values)
+        selected_collections = self._collection_filter_values(collections)
+        collection_values = json.dumps(selected_collections)
+        saved_search_values = json.dumps(
+            self.saved_searches.filter_values(
+                connection,
+                [
+                    option["name"]
+                    for option in selected_collections
+                    if option["source"] == "saved-search"
+                ],
+            )
+        )
+        total = count_page(
+            connection,
+            text_terms,
+            folder_values,
+            collection_values,
+            saved_search_values,
+        )
         rows = select_page(
             connection,
             text_terms,
             folder_values,
             collection_values,
+            saved_search_values,
             limit,
             offset,
         )

@@ -13,6 +13,10 @@ interface WallFiltersProps {
 const labelClasses = "mb-2 block text-[0.82rem] leading-[1.45] text-muted";
 const inputClasses =
   "w-full border border-line bg-surface px-3 py-2.5 text-ink placeholder:text-muted focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent";
+const collectionSourceLabels: Record<string, string> = {
+  sidecar: "Sidecar",
+  "saved-search": "Saved search",
+};
 
 export default function WallFilters({
   filters,
@@ -63,13 +67,11 @@ export default function WallFilters({
         </fieldset>
 
         <fieldset className="min-w-0">
-          <legend className={labelClasses}>Sidecar collections</legend>
+          <legend className={labelClasses}>Collections</legend>
           <div className="flex flex-wrap gap-x-4 gap-y-2">
             {collectionOptions.map((collection) => {
               const sourceLabel =
-                collection.source === "sidecar"
-                  ? "Sidecar"
-                  : collection.source;
+                collectionSourceLabels[collection.source] ?? collection.source;
               const isSelected = filters.selectedCollections.some((selected) =>
                 sameCollection(selected, collection),
               );

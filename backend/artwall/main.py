@@ -12,9 +12,16 @@ from urllib.parse import urlencode
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
 
-from artwall.catalog import Catalog, CollectionIdentity, InvalidCollectionFilter
+from artwall.catalog import Catalog, CollectionIdentity
+from artwall.collection_filters import InvalidCollectionFilter, parse_collection_filters
 from artwall.config import Settings
+from artwall.saved_searches import (
+    DuplicateSavedSearchError,
+    SavedSearch,
+    SavedSearchNotFoundError,
+)
 from artwall.scan_lifecycle import ScanManager
 from artwall.scanner import ArtworkRecord
 from artwall.thumbnails import ArtworkSourceNotFoundError, ThumbnailStore
@@ -22,6 +29,44 @@ from artwall.thumbnails import ArtworkSourceNotFoundError, ThumbnailStore
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_PAGE_SIZE = 48
 MAX_PAGE_SIZE = 100
+
+
+class SavedSearchInput(BaseModel):
+    """Validated public representation of a saved-search predicate."""
+
+    name: str = Field(min_length=1)
+    query: str = ""
+    folders: list[str] = Field(default_factory=list)
+    collections: list[str] = Field(default_factory=list)
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value: str) -> str:
+        """Normalize and validate the public saved-search name."""
+        name = value.strip()
+        if not name:
+            raise ValueError("Saved search name must not be empty")
+        return name
+
+    @field_validator("collections")
+    @classmethod
+    def validate_collections(cls, values: list[str]) -> list[str]:
+        """Validate source-qualified sidecar collection references."""
+        try:
+            parse_collection_filters(values, frozenset({"sidecar"}))
+        except InvalidCollectionFilter as error:
+            raise ValueError(str(error)) from error
+        return values
+
+
+def saved_search_record(search: SavedSearchInput) -> SavedSearch:
+    """Convert validated input to the saved-search storage record."""
+    return SavedSearch(
+        name=search.name,
+        query=search.query,
+        folders=search.folders,
+        collections=search.collections,
+    )
 
 
 def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
@@ -82,6 +127,45 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    @app.get("/api/saved-searches")
+    def list_saved_searches() -> dict[str, list[SavedSearch]]:
+        """List all saved-search predicates."""
+        return {"items": catalog.saved_searches.list()}
+
+    @app.post("/api/saved-searches", status_code=201)
+    def create_saved_search(search: SavedSearchInput) -> SavedSearch:
+        """Create a named saved-search predicate."""
+        try:
+            return catalog.saved_searches.create(saved_search_record(search))
+        except DuplicateSavedSearchError as error:
+            raise HTTPException(
+                status_code=409, detail="Saved search already exists"
+            ) from error
+
+    @app.put("/api/saved-searches/{name:path}")
+    def update_saved_search(name: str, search: SavedSearchInput) -> SavedSearch:
+        """Replace an existing saved-search predicate."""
+        if search.name != name:
+            raise HTTPException(
+                status_code=422, detail="Saved search name must match the URL"
+            )
+        try:
+            return catalog.saved_searches.update(name, saved_search_record(search))
+        except SavedSearchNotFoundError as error:
+            raise HTTPException(
+                status_code=404, detail="Saved search not found"
+            ) from error
+
+    @app.delete("/api/saved-searches/{name:path}", status_code=204)
+    def delete_saved_search(name: str) -> None:
+        """Delete a saved-search predicate by its full name."""
+        try:
+            catalog.saved_searches.delete(name)
+        except SavedSearchNotFoundError as error:
+            raise HTTPException(
+                status_code=404, detail="Saved search not found"
+            ) from error
+
     @app.get("/api/art")
     def list_artwork(
         limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
@@ -96,9 +180,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             )
         except InvalidCollectionFilter as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
-        payload = page_payload(
-            records, total, limit, offset, folders, collections
-        )
+        payload = page_payload(records, total, limit, offset, folders, collections)
         scan_status = scan_manager.status()
         if scan_status["error"] is not None:
             payload["error"] = scan_status["error"]
@@ -149,9 +231,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 detail=scan_status["error"] or "Scan failed",
             )
         records, total, folders, collections = catalog.snapshot_page(limit, 0)
-        payload = page_payload(
-            records, total, limit, 0, folders, collections
-        )
+        payload = page_payload(records, total, limit, 0, folders, collections)
         payload.update(
             status="completed",
             count=total,
