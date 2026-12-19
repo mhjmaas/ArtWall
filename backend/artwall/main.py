@@ -16,7 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from artwall.catalog import Catalog
 from artwall.config import Settings
 from artwall.scanner import ArtworkRecord, scan_art_root
-from artwall.thumbnails import ThumbnailStore
+from artwall.thumbnails import ArtworkSourceNotFoundError, ThumbnailStore
 
 STATIC_DIR = Path(__file__).parent / "static"
 DEFAULT_PAGE_SIZE = 48
@@ -110,11 +110,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(status_code=404, detail="Artwork not found")
         try:
             path = thumbnails.get(record)
-        except (OSError, ValueError, SyntaxError) as error:
+        except ArtworkSourceNotFoundError as error:
+            raise HTTPException(
+                status_code=404, detail="Thumbnail source not found"
+            ) from error
+        except (OSError, EOFError, ValueError, SyntaxError) as error:
             raise HTTPException(
                 status_code=422, detail="Thumbnail could not be generated"
             ) from error
-        return FileResponse(path, media_type="image/webp")
+        return FileResponse(
+            path, media_type="image/webp", headers={"Cache-Control": "no-cache"}
+        )
 
     @app.get("/api/art/original")
     def original(id: str = Query(..., min_length=1)) -> FileResponse:

@@ -27,6 +27,11 @@ def file_snapshot(root: Path) -> dict[str, tuple[str, int]]:
     }
 
 
+def cache_files(settings: Settings) -> list[Path]:
+    """Return generated and temporary WebP cache paths."""
+    return sorted((settings.data_dir / "thumbnails").glob("*.webp"))
+
+
 @pytest.fixture
 def art_root(tmp_path: Path) -> Path:
     root = tmp_path / "art"
