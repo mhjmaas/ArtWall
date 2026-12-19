@@ -16,6 +16,8 @@ CREATE TABLE IF NOT EXISTS artworks (
     title TEXT NOT NULL,
     artist TEXT,
     year INTEGER,
+    tags TEXT NOT NULL DEFAULT '[]',
+    collections TEXT NOT NULL DEFAULT '[]',
     width INTEGER,
     height INTEGER,
     orientation INTEGER,
@@ -26,6 +28,18 @@ CREATE TABLE IF NOT EXISTS artworks (
 CREATE INDEX IF NOT EXISTS artworks_path_order
     ON artworks (relative_path COLLATE NOCASE, id);
 """
+
+
+def _string_list(value: str) -> tuple[str, ...]:
+    try:
+        parsed = json.loads(value)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid string list in catalog") from error
+    if not isinstance(parsed, list) or not all(
+        isinstance(item, str) for item in parsed
+    ):
+        raise ValueError("Invalid string list in catalog")
+    return tuple(parsed)
 
 
 class Catalog:
@@ -52,17 +66,29 @@ class Catalog:
             connection.close()
 
     def initialize(self) -> None:
+        """Create or migrate the catalog schema."""
         with self.connect() as connection:
             connection.executescript(SCHEMA)
+            columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(artworks)")
+            }
+            for column in ("tags", "collections"):
+                if column not in columns:
+                    connection.execute(
+                        f"ALTER TABLE artworks ADD COLUMN {column} "
+                        "TEXT NOT NULL DEFAULT '[]'"
+                    )
 
     def replace_all(self, records: Sequence[ArtworkRecord]) -> None:
+        """Atomically replace all catalog entries with scanned records."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             connection.execute("DELETE FROM artworks")
             for record in records:
                 connection.execute(
-                    "INSERT INTO artworks (id, sha256, relative_path, title, artist, year, width, height, orientation, format, file_size, modified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    "INSERT INTO artworks (id, sha256, relative_path, title, artist, year, tags, collections, width, height, orientation, format, file_size, modified_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (
                         record.id,
                         record.sha256,
@@ -70,6 +96,8 @@ class Catalog:
                         record.title,
                         record.artist,
                         record.year,
+                        json.dumps(list(record.tags)),
+                        json.dumps(list(record.collections)),
                         record.width,
                         record.height,
                         record.orientation,
@@ -182,8 +210,8 @@ class Catalog:
                 SELECT value FROM json_each(?)
             )
             SELECT
-                id, sha256, relative_path, title, artist, year, width, height,
-                orientation, format, file_size, modified_at
+                id, sha256, relative_path, title, artist, year, tags, collections,
+                width, height, orientation, format, file_size, modified_at
             FROM artworks
             WHERE NOT EXISTS (
                 SELECT 1
@@ -213,8 +241,8 @@ class Catalog:
             row = connection.execute(
                 """
                 SELECT
-                    id, sha256, relative_path, title, artist, year, width, height,
-                    orientation, format, file_size, modified_at
+                    id, sha256, relative_path, title, artist, year, tags, collections,
+                    width, height, orientation, format, file_size, modified_at
                 FROM artworks
                 WHERE id = ?
                 """,
@@ -224,6 +252,7 @@ class Catalog:
 
     @staticmethod
     def _from_row(row: sqlite3.Row) -> ArtworkRecord:
+        """Build an artwork record from a catalog row."""
         return ArtworkRecord(
             id=row["id"],
             sha256=row["sha256"],
@@ -231,6 +260,8 @@ class Catalog:
             title=row["title"],
             artist=row["artist"],
             year=row["year"],
+            tags=_string_list(row["tags"]),
+            collections=_string_list(row["collections"]),
             width=row["width"],
             height=row["height"],
             orientation=row["orientation"],

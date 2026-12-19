@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import hashlib
 import os
-import re
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any
 
-from PIL import Image
+from artwall.metadata import read_image_metadata, read_sidecar_metadata
 
 SUPPORTED_EXTENSIONS = frozenset(
     {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
@@ -19,17 +18,9 @@ THUMBNAIL_DIRECTORIES = frozenset(
 
 
 @dataclass(frozen=True)
-class ImageMetadata:
-    width: int | None = None
-    height: int | None = None
-    orientation: int | None = None
-    format: str | None = None
-    artist: str | None = None
-    year: int | None = None
-
-
-@dataclass(frozen=True)
 class ArtworkRecord:
+    """Cataloged artwork; collections are sidecar names, not folder membership."""
+
     id: str
     sha256: str
     relative_path: str
@@ -42,8 +33,11 @@ class ArtworkRecord:
     format: str | None
     file_size: int
     modified_at: float
+    tags: tuple[str, ...] = ()
+    collections: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
+        """Return JSON-serializable catalog and metadata fields."""
         return {
             "id": self.id,
             "sha256": self.sha256,
@@ -51,6 +45,8 @@ class ArtworkRecord:
             "title": self.title,
             "artist": self.artist,
             "year": self.year,
+            "tags": list(self.tags),
+            "collections": list(self.collections),
             "width": self.width,
             "height": self.height,
             "orientation": self.orientation,
@@ -82,42 +78,6 @@ def title_fallback(relative_path: str) -> str:
     stem = PurePosixPath(relative_path).stem
     title = " ".join(stem.replace("_", " ").replace("-", " ").split())
     return title or PurePosixPath(relative_path).name
-
-
-def _text(value: object) -> str | None:
-    if isinstance(value, bytes):
-        value = value.decode("utf-8", errors="replace")
-    if not isinstance(value, str):
-        return None
-    return value.strip() or None
-
-
-def _year(value: object) -> int | None:
-    text = _text(value)
-    if text is None:
-        return None
-    match = re.match(r"\s*(\d{4})", text)
-    return int(match.group(1)) if match else None
-
-
-def read_image_metadata(path: Path) -> ImageMetadata:
-    """Read useful metadata when possible; a bad image remains cataloged."""
-    try:
-        with Image.open(path) as image:
-            exif = image.getexif()
-            orientation = exif.get(274)
-            artist = _text(exif.get(315))
-            year = _year(exif.get(36867)) or _year(exif.get(306))
-            return ImageMetadata(
-                width=image.width,
-                height=image.height,
-                orientation=orientation if isinstance(orientation, int) else None,
-                format=image.format,
-                artist=artist,
-                year=year,
-            )
-    except (OSError, ValueError, SyntaxError):
-        return ImageMetadata()
 
 
 def scan_art_root(art_root: Path) -> list[ArtworkRecord]:
@@ -153,14 +113,25 @@ def scan_art_root(art_root: Path) -> list[ArtworkRecord]:
             sha256 = file_sha256(path)
             stat = path.stat()
             metadata = read_image_metadata(path)
+            sidecar = read_sidecar_metadata(path.with_suffix(".json"))
             records.append(
                 ArtworkRecord(
                     id=make_artwork_id(sha256, relative_path),
                     sha256=sha256,
                     relative_path=relative_path,
-                    title=title_fallback(relative_path),
-                    artist=metadata.artist,
-                    year=metadata.year,
+                    title=(
+                        sidecar.title
+                        if sidecar.title is not None
+                        else metadata.title or title_fallback(relative_path)
+                    ),
+                    artist=(
+                        sidecar.artist
+                        if sidecar.artist is not None
+                        else metadata.artist
+                    ),
+                    year=sidecar.year if sidecar.year is not None else metadata.year,
+                    tags=sidecar.tags or metadata.tags,
+                    collections=sidecar.collections,
                     width=metadata.width,
                     height=metadata.height,
                     orientation=metadata.orientation,
