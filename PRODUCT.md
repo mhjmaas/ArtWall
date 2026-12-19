@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-FastAPI + plain web (confirmed): Python with FastAPI and a plain HTML, CSS, and JavaScript frontend. Later Home Assistant App packaging is planned, but the interface remains a web app.
+FastAPI + TypeScript/React/TailwindCSS (confirmed): Python with FastAPI and a TypeScript/React frontend styled with TailwindCSS. Vite builds the frontend assets with pnpm. Later Home Assistant App packaging is planned, but the interface remains a web app.
 
 ## Users
 
@@ -33,7 +33,7 @@ Confirmed for the first release:
 - Browse, search, and explore a local artwork collection.
 - Send selected artwork to a Frame TV through a separate Home Assistant integration.
 - Start as a standalone web app and later package it as a Home Assistant App.
-- Use FastAPI with plain HTML, CSS, and JavaScript.
+- Use FastAPI with TypeScript, React, and TailwindCSS, built with Vite and managed with pnpm.
 
 Open decisions and planning references:
 
@@ -42,14 +42,15 @@ Open decisions and planning references:
 
 ## Brand Commitments
 
-ArtWall is the product name. No visual direction, palette, typography, or brand assets have been confirmed.
+ArtWall is the product name. The initial wall has an approved Quiet Gallery direction: calm, precise, artwork-first presentation with muted olive surfaces and brass accents. Durable visual tokens and component guidance live in `DESIGN.md`.
 
 ## Evidence on Hand
 
 - `PLAN.md` — existing standalone-first architecture and phased implementation plan.
 - `GLOSSARY.md` — existing ArtWall vocabulary.
 - `docs/adr/0001-content-hash-artwork-identity.md` — existing artwork identity decision.
-- No visual implementation, `DESIGN.md`, or brand assets were present at initialization.
+- `frontend/` contains the React/TypeScript source; `backend/artwall/static/` contains the Vite-built assets served by FastAPI.
+- `DESIGN.md` — approved visual tokens, layout, and component guidance for the initial wall.
 
 ## Product Principles
 

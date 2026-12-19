@@ -1,0 +1,161 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-18T22:28:30Z",
+  "title": "Design System: Artwall",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Gallery Ground",
+        "canonical": "#151817",
+        "tonalRamp": ["#151817", "#252b28", "#363e39", "#49534c", "#5e6a61", "#788579", "#96a297", "#c3ccc2"]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface Olive",
+        "canonical": "#202521",
+        "tonalRamp": ["#202521", "#303832", "#414b43", "#536054", "#68766a", "#819083", "#a0ada1", "#c3cec2"]
+      },
+      "frame": {
+        "role": "neutral",
+        "displayName": "Frame Green",
+        "canonical": "#2c332e",
+        "tonalRamp": ["#2c332e", "#3d463f", "#505b52", "#657166", "#7d897d", "#98a498", "#b4bfb3", "#d0d8cd"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ivory Ink",
+        "canonical": "#f4f1e8",
+        "tonalRamp": ["#4a4a45", "#656560", "#82827b", "#9d9d95", "#b8b8af", "#d0d0c7", "#e2e2d9", "#f4f1e8"]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted Sage",
+        "canonical": "#bcc7bb",
+        "tonalRamp": ["#4b554c", "#626e63", "#7a877b", "#96a393", "#b0bcae", "#c5d0c4", "#d8e0d6", "#edf2eb"]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Line Green",
+        "canonical": "#46534a",
+        "tonalRamp": ["#46534a", "#58665b", "#6b796d", "#7f8d80", "#96a396", "#acb8ab", "#c2ccbf", "#d8e0d4"]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Brass Accent",
+        "canonical": "#e0bd78",
+        "tonalRamp": ["#3d3222", "#5a482d", "#765e38", "#927643", "#ad8c52", "#c3a365", "#d4b576", "#ead8a8"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The Artwall wordmark only."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Artwork titles and compact headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Supporting copy, metadata, and controls."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Compact button labels at the small breakpoint."
+      },
+      "placeholder": {
+        "displayName": "Placeholder",
+        "purpose": "Thumbnail loading and unavailable messages."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Artwork paths and compact metadata."
+      },
+      "status": {
+        "displayName": "Status",
+        "purpose": "Scan status and catalog counts."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-ambient",
+        "value": "0 14px 28px rgba(0, 0, 0, 0.16)",
+        "purpose": "Resting artwork cards; subtle depth without floating-modal elevation."
+      }
+    ],
+    "motion": [
+      {
+        "name": "thumbnail-fade",
+        "value": "opacity 200ms ease-out",
+        "purpose": "A restrained thumbnail reveal with reduced-motion support."
+      }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The primary Rescan art action.",
+      "html": "<button class=\"ds-button-primary\" type=\"button\">Rescan art</button>",
+      "css": ".ds-button-primary { background: var(--color-accent); color: var(--color-ground); border: 1px solid var(--color-accent); border-radius: 0; padding: 0.6875rem 1.0625rem; font-family: var(--font-sans); font-size: 1rem; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; } .ds-button-primary:hover { background: var(--color-ink); border-color: var(--color-ink); } .ds-button-primary:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; } .ds-button-primary:disabled { cursor: wait; opacity: 0.55; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "The secondary Load more artwork action.",
+      "html": "<button class=\"ds-button-secondary\" type=\"button\">Load more artwork</button>",
+      "css": ".ds-button-secondary { background: transparent; color: var(--color-ink); border: 1px solid var(--color-line); border-radius: 0; padding: 0.75rem 1rem; font-family: var(--font-sans); font-size: 1rem; font-weight: 600; cursor: pointer; transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease; } .ds-button-secondary:hover { color: var(--color-accent); border-color: var(--color-accent); background: var(--color-surface); } .ds-button-secondary:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; } .ds-button-secondary:disabled { cursor: wait; opacity: 0.55; }"
+    },
+    {
+      "name": "Artwork Card",
+      "kind": "card",
+      "refersTo": "artwork-card",
+      "description": "A square framed artwork preview with title and normalized path.",
+      "html": "<article class=\"ds-artwork-card\"><div class=\"ds-artwork-frame\"><div class=\"ds-artwork-placeholder\">Preview loading</div></div><div class=\"ds-artwork-copy\"><h2 class=\"ds-artwork-title\">Artwork title</h2><p class=\"ds-artwork-path\">Albums/Artwork.jpg</p></div></article>",
+      "css": ".ds-artwork-card { min-width: 0; overflow: hidden; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-line); border-radius: 0; box-shadow: 0 14px 28px rgba(0, 0, 0, 0.16); } .ds-artwork-frame { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--color-frame); } .ds-artwork-placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.25rem; color: var(--color-muted); text-align: center; font-size: 0.9rem; } .ds-artwork-copy { padding: 0.75rem; } .ds-artwork-title { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; overflow-wrap: anywhere; } .ds-artwork-path { margin: 0.5rem 0 0; color: var(--color-muted); font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere; }"
+    },
+    {
+      "name": "Scan Status",
+      "kind": "custom",
+      "refersTo": "scan-status",
+      "description": "Polite scan progress and completion feedback.",
+      "html": "<p class=\"ds-scan-status\" role=\"status\" aria-live=\"polite\">Scan complete — 3 artworks</p>",
+      "css": ".ds-scan-status { margin: 0; color: var(--color-muted); font-size: 0.95rem; line-height: 1.5; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Quiet Gallery",
+    "overview": "Artwall is a calm, precise local gallery: the artwork and the user's collection remain the focus, while the interface stays quiet enough to browse without distraction. Dark olive-charcoal surfaces and warm ivory typography create a low-light reading environment; brass is used sparingly for actions and focus.\n\nThe wall is compact and scannable, with framed image placeholders, clear titles, and restrained depth. It avoids decorative chrome and busy dashboard patterns so the collection feels personal rather than like a content-management tool.",
+    "keyCharacteristics": [
+      "Artwork-first hierarchy and generous visual breathing room.",
+      "Muted olive surfaces with warm brass accents.",
+      "Clean system sans typography and square, framed cards.",
+      "Soft ambient depth without heavy elevation."
+    ],
+    "rules": [
+      {
+        "name": "The Artwork First Rule",
+        "body": "The accent is reserved for actions and focus; it should not become a background wash or compete with the artwork.",
+        "section": "colors"
+      }
+    ],
+    "dos": [
+      "**Do** keep artwork previews and titles ahead of decorative interface elements.",
+      "**Do** use the brass accent sparingly for actions, focus, and selection.",
+      "**Do** preserve visible placeholders while thumbnails load or become unavailable.",
+      "**Do** retain square frames, thin borders, and soft ambient depth."
+    ],
+    "donts": [
+      "**Don't** add decorative chrome or dashboard-like density to the wall.",
+      "**Don't** use heavy shadows, large radii, or accent background washes that would change the approved quiet-gallery character.",
+      "**Don't** replace lazy thumbnail placeholders with full-resolution originals in the wall."
+    ]
+  }
+}

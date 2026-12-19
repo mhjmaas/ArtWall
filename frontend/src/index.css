@@ -1,0 +1,50 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ground: #151817;
+  --color-surface: #202521;
+  --color-frame: #2c332e;
+  --color-ink: #f4f1e8;
+  --color-muted: #bcc7bb;
+  --color-line: #46534a;
+  --color-accent: #e0bd78;
+  --font-sans: "Avenir Next", "Segoe UI", sans-serif;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+
+  button {
+    font: inherit;
+  }
+
+  button:focus-visible {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  ::selection {
+    background: var(--color-accent);
+    color: var(--color-ground);
+  }
+
+  noscript {
+    display: block;
+    padding: 24px;
+    color: var(--color-ink);
+  }
+}

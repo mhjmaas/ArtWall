@@ -1,0 +1,16 @@
+{
+  "name": "artwall",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --dir frontend dev",
+    "dev:full": "concurrently --kill-others --names api,web \"uv run --project backend uvicorn artwall.main:app --reload --port 8080\" \"pnpm dev -- --host 127.0.0.1\"",
+    "build": "pnpm --dir frontend build",
+    "preview": "pnpm --dir frontend preview",
+    "typecheck": "pnpm --dir frontend typecheck"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0"
+  }
+}

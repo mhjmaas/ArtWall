@@ -1,1 +1,16 @@
 /reference/
+/.venv/
+/backend/.venv/
+/node_modules/
+/frontend/node_modules/
+/*.egg-info/
+/backend/*.egg-info/
+/.pytest_cache/
+/backend/.pytest_cache/
+/.ruff_cache/
+/backend/.ruff_cache/
+__pycache__/
+*.py[cod]
+.env
+.env.*
+!.env.example

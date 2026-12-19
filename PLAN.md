@@ -38,7 +38,7 @@ Artwall application
 ├── Folder scanner
 ├── SQLite catalog + FTS5 search
 ├── Thumbnail generator and disk cache
-├── Web UI
+├── React + TypeScript UI
 └── Sender interface
     ├── MockSender           # local development
     ├── HomeAssistantSender  # later Home Assistant integration
@@ -47,12 +47,12 @@ Artwall application
 
 The important separation is between the gallery and the sending boundary. Browsing and searching do not require Home Assistant. Sending can be mocked locally and connected to Home Assistant later.
 
-## Proposed stack
+## Stack
 
 - **Backend:** Python with FastAPI.
 - **Catalog/search:** SQLite with FTS5.
 - **Images:** Pillow for metadata, orientation handling, and thumbnails.
-- **Frontend:** Plain HTML, CSS, and JavaScript initially, avoiding a frontend build step.
+- **Frontend:** TypeScript with React, styled with TailwindCSS, and built with Vite. pnpm manages frontend dependencies and builds.
 - **Local server:** Uvicorn.
 - **Later Home Assistant packaging:** Docker and the official Home Assistant App template.
 
@@ -61,31 +61,77 @@ SQLite and Pillow fit the existing FrameDeck repository's Python ecosystem, but 
 ## Suggested repository layout
 
 ```text
-artwall/
-├── artwall/
-│   ├── main.py          # HTTP routes and application setup
-│   ├── scanner.py       # Folder traversal and metadata extraction
-│   ├── catalog.py       # SQLite schema, search, and pagination
-│   ├── thumbnails.py    # Pillow thumbnail generation and caching
-│   ├── sender.py        # Sender interface and implementations
-│   └── static/          # HTML, CSS, and JavaScript
-├── tests/
-├── Dockerfile           # Added later for Home Assistant App packaging
-└── config.yaml          # Added later for Home Assistant App configuration
+.
+├── backend/
+│   ├── artwall/
+│   │   ├── __init__.py
+│   │   ├── __main__.py
+│   │   ├── catalog.py
+│   │   ├── config.py
+│   │   ├── main.py
+│   │   ├── scanner.py
+│   │   ├── thumbnails.py
+│   │   ├── sending/                 # Future sender boundary
+│   │   │   ├── base.py              # Sender protocol and types
+│   │   │   ├── mock.py              # Local MockSender
+│   │   │   ├── home_assistant.py    # Future HA sender
+│   │   │   └── direct_frame.py      # Optional experiment
+│   │   └── static/                  # Generated Vite output
+│   ├── tests/
+│   │   ├── conftest.py
+│   │   ├── test_api.py
+│   │   ├── test_browser.py          # Full-stack browser test
+│   │   ├── test_config.py
+│   │   └── ...                      # Scanner, catalog, thumbnail,
+│   │                                # sender, and performance tests
+│   ├── pyproject.toml
+│   └── uv.lock
+├── frontend/
+│   ├── src/
+│   │   ├── App.tsx
+│   │   ├── api.ts
+│   │   ├── index.css
+│   │   ├── main.tsx
+│   │   └── components/              # Future gallery UI components
+│   ├── tests/                       # Future React tests with mocked API
+│   ├── index.html
+│   ├── package.json
+│   ├── tsconfig.json
+│   └── vite.config.ts
+├── ha-app/                          # Future HA App packaging
+│   ├── Dockerfile
+│   └── config.yaml
+├── package.json                     # Root development/build scripts only
+├── pnpm-workspace.yaml
+├── pnpm-lock.yaml
+├── .env.example
+├── README.md
+├── PRODUCT.md
+├── DESIGN.md
+├── GLOSSARY.md
+├── AGENTS.md
+├── docs/
+└── reference/
 ```
+
+The key future boundary is `backend/artwall/sending/`: the UI should depend on the sender interface, not on Home Assistant or TV-specific logic. Home Assistant credentials and TV pairing data must remain server-side and outside source control.
+
+`backend/artwall/static/` remains generated output rather than hand-maintained frontend source.
 
 ## Implementation phases
 
 ### Phase 1: Standalone local skeleton
 
-Create a Python virtual environment and run the application locally:
+Create a Python virtual environment, build the React frontend with pnpm, and run the application locally:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install fastapi uvicorn pillow pytest httpx
+python3 -m venv backend/.venv
+source backend/.venv/bin/activate
+uv sync --project backend --extra test
+pnpm install --frozen-lockfile
+pnpm run build
 
-uvicorn artwall.main:app --reload --port 8080
+ART_ROOT=/path/to/your/art DATA_DIR="$HOME/.artwall" uv run --project backend python -m artwall
 ```
 
 Open `http://127.0.0.1:8080`.
@@ -106,11 +152,11 @@ Implement recursive scanning with:
 
 - Supported image-format filtering.
 - Hidden-file and thumbnail-directory exclusions.
-- Stable artwork IDs based on relative paths, with rename handling where practical.
+- Stable artwork IDs combining full-file SHA-256 and the normalized relative path.
 - Filename, folder, dimensions, orientation, file size, and modification time.
 - EXIF/IPTC metadata where available.
 - Optional sidecar JSON/CSV metadata for title, artist, year, and tags.
-- Incremental rescans using file size and modification time.
+- Full rescans that SHA-256 hash every cataloged file.
 
 Use SQLite tables for artwork metadata and FTS5 for full-text search. Search should support query terms, folder/collection filters, orientation, and pagination.
 
@@ -123,17 +169,16 @@ Generate small thumbnails on demand with Pillow and cache them in `DATA_DIR`. Ap
 Initial API endpoints:
 
 ```text
-GET  /api/art?query=&folder=&page=&limit=
+GET  /api/art?limit=&offset=
 GET  /api/art/{id}
-GET  /api/art/{id}/thumb
-GET  /api/art/{id}/original
+GET  /api/art/thumbnail?id=
+GET  /api/art/original?id=
 POST /api/rescan
-POST /api/send
 ```
 
 Return approximately 24–48 results per page. Do not send the entire collection to the browser.
 
-Build the first UI with:
+Build the first UI with TypeScript and React components, using TailwindCSS for styling and Vite for the production build. The #17 smoke slice starts with the responsive thumbnail grid and lazy placeholders; the remaining items are later-ticket additions:
 
 - Search field.
 - Folder and collection filters.
@@ -172,10 +217,10 @@ FrameDeck's `frame/tv.py` and `art/pipeline.py` are Home Assistant-independent, 
 
 Test without Home Assistant:
 
-1. Scanner and incremental rescan behavior.
+1. Scanner and full-rescan behavior.
 2. SQLite search and pagination.
 3. Thumbnail generation and caching.
-4. UI behavior with mocked API responses.
+4. React UI behavior with mocked API responses.
 5. Sender behavior with `MockSender`.
 6. Home Assistant request payloads against a mock HTTP server.
 7. Search and pagination performance with a generated large catalog.
@@ -235,7 +280,7 @@ Because the App and Home Assistant can both see the mounted media folder, a shar
 Security considerations:
 
 - The current Supervisor documentation says `homeassistant_api: true` makes the App act as a Home Assistant administrator through the proxy. Enable it only when needed and review the permission carefully.
-- If Artwall remains standalone rather than running as an App, use a server-side Home Assistant long-lived token instead. Never put that token in frontend JavaScript.
+- If Artwall remains standalone rather than running as an App, use a server-side Home Assistant long-lived token instead. Never put that token in browser code.
 - Ensure the source URL or path is reachable by Home Assistant. A path on the Mac is not sufficient unless Home Assistant can also access it.
 - Do not expose an unauthenticated App port. Use ingress or another authenticated deployment.
 

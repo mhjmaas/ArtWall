@@ -21,3 +21,7 @@ Use the `impeccable` skill for frontend UI design, refinement, and review. Produ
 ### Reference integration
 
 `reference/` contains `ha-framedeck`, a symlink to the sibling repository. This is the integration we should be able to send art to, and thus to the Frame TV.
+
+## Version control
+
+Do not commit or push changes without explicit approval from the user first.
