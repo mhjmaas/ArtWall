@@ -2,11 +2,11 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-
-from conftest import file_snapshot, make_image
-from fastapi.testclient import TestClient
+from urllib.parse import quote
 
 from artwall.config import Settings
+from conftest import file_snapshot, make_image
+from fastapi.testclient import TestClient
 
 
 def test_scan_catalogs_supported_artwork_without_modifying_originals(
@@ -36,9 +36,13 @@ def test_scan_catalogs_supported_artwork_without_modifying_originals(
         assert item["thumbnail_url"].startswith("/api/art/thumbnail?")
         assert item["original_url"].startswith("/api/art/original?")
 
-    copy = next(item for item in payload["items"] if item["relative_path"] == "Albums/Copy.jpg")
+    copy = next(
+        item for item in payload["items"] if item["relative_path"] == "Albums/Copy.jpg"
+    )
     sunset = next(
-        item for item in payload["items"] if item["relative_path"] == "Albums/Sunset_One.jpg"
+        item
+        for item in payload["items"]
+        if item["relative_path"] == "Albums/Sunset_One.jpg"
     )
     assert copy["sha256"] == sunset["sha256"]
     assert copy["id"] != sunset["id"]
@@ -101,11 +105,37 @@ def test_thumbnail_and_original_routes_keep_source_bytes(
     assert any(settings.data_dir.rglob("*.webp"))
 
 
-def test_detail_route_returns_one_catalog_entry(client: TestClient) -> None:
+def test_detail_route_returns_one_catalog_entry(
+    client: TestClient, art_root: Path
+) -> None:
+    """Return one catalog entry with its file and image metadata."""
     item = client.post("/api/rescan").json()["items"][0]
+    source = art_root / item["relative_path"]
 
     response = client.get(f"/api/art/{item['id']}")
 
     assert response.status_code == 200
-    assert response.json()["id"] == item["id"]
-    assert response.json()["relative_path"] == item["relative_path"]
+    payload = response.json()
+    assert payload["id"] == item["id"]
+    assert payload["relative_path"] == item["relative_path"]
+    assert payload["filename"] == source.name
+    assert payload["folder"] == source.parent.relative_to(art_root).as_posix()
+    assert payload["width"] == 32
+    assert payload["height"] == 24
+    assert payload["format"] == "JPEG"
+    assert payload["file_size"] == source.stat().st_size
+    assert payload["modified_at"] == source.stat().st_mtime
+    assert payload["original_url"].startswith("/api/art/original?")
+
+
+def test_detail_page_route_serves_app_for_direct_navigation(
+    client: TestClient,
+) -> None:
+    """Serve the app shell for a directly opened detail URL."""
+    item = client.post("/api/rescan").json()["items"][0]
+
+    response = client.get(f"/artwork/{quote(item['id'], safe='')}")
+
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("text/html")
+    assert '<div id="root"></div>' in response.text

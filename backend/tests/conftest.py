@@ -1,14 +1,21 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import socket
+import subprocess
+import sys
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from http.client import HTTPConnection
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
-from PIL import Image
-
 from artwall.config import Settings
 from artwall.main import create_app
+from fastapi.testclient import TestClient
+from PIL import Image
 
 
 def make_image(path: Path, color: tuple[int, int, int]) -> None:
@@ -59,3 +66,56 @@ def settings(art_root: Path, tmp_path: Path) -> Settings:
 def client(settings: Settings):
     with TestClient(create_app(settings)) as test_client:
         yield test_client
+
+
+def wait_for_server(process: subprocess.Popen[str], port: int) -> None:
+    """Wait until the standalone server answers health checks."""
+    deadline = time.monotonic() + 20
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            output = process.stdout.read() if process.stdout else ""
+            pytest.fail(f"Artwall server exited early:\n{output}")
+        connection = HTTPConnection("127.0.0.1", port, timeout=1)
+        try:
+            connection.request("GET", "/api/health")
+            response = connection.getresponse()
+            if response.status == 200:
+                return
+        except OSError:
+            time.sleep(0.1)
+        finally:
+            connection.close()
+    pytest.fail("Artwall server did not become ready")
+
+
+@contextmanager
+def running_server(art_root: Path, data_dir: Path) -> Iterator[str]:
+    """Run an isolated standalone server and return its base URL."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = sock.getsockname()[1]
+    base_url = f"http://127.0.0.1:{port}"
+    env = os.environ.copy()
+    env.update(
+        ART_ROOT=str(art_root),
+        DATA_DIR=str(data_dir),
+        PORT=str(port),
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-m", "artwall"],
+        cwd=Path(__file__).parents[1],
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        wait_for_server(process, port)
+        yield base_url
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)

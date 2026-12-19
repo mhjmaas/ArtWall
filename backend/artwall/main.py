@@ -5,7 +5,7 @@ import threading
 import time
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 from urllib.parse import urlencode
 
@@ -24,7 +24,13 @@ MAX_PAGE_SIZE = 100
 
 
 def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
+    """Serialize a catalog record with public file metadata and media URLs."""
     artwork = record.as_dict()
+    path = PurePosixPath(record.relative_path)
+    artwork["filename"] = path.name
+    artwork["folder"] = (
+        "" if path.parent == PurePosixPath(".") else path.parent.as_posix()
+    )
     artwork["thumbnail_url"] = "/api/art/thumbnail?" + urlencode({"id": record.id})
     artwork["original_url"] = "/api/art/original?" + urlencode({"id": record.id})
     return artwork
@@ -71,7 +77,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(_: FastAPI):
         try:
             run_scan()
-        except Exception as error:  # Keep the shell available for a manual retry.
+        except Exception as error:  # noqa: BLE001 - retain last good catalog.
             scan_state["error"] = str(error)
         yield
 
@@ -142,6 +148,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return public_artwork(record)
 
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.get("/artwork/{artwork_id:path}", include_in_schema=False)
+    def artwork_detail_page(artwork_id: str) -> FileResponse:
+        """Serve the app shell for direct artwork detail navigation."""
+        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:

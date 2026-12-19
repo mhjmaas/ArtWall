@@ -13,12 +13,13 @@ pnpm install --frozen-lockfile
 uv sync --project backend --extra test
 ```
 
-For a production-style build, run:
+For a production-style startup, run:
 
 ```bash
-pnpm run build
-uv run --project backend python -m artwall
+pnpm start
 ```
+
+This builds the frontend before starting the API server.
 
 Open `http://127.0.0.1:8080`.
 
@@ -28,7 +29,7 @@ For development with live reload, run both servers in one command:
 pnpm dev:full
 ```
 
-Open the Vite URL it prints (usually `http://127.0.0.1:5173`). Uvicorn reloads the backend and Vite hot-reloads the frontend; Vite proxies API requests to port `8080`.
+The command builds the frontend once before starting both servers. Open the Vite URL it prints (usually `http://127.0.0.1:5173`), or `http://127.0.0.1:8080` for the built UI. Uvicorn reloads the backend and Vite hot-reloads the frontend; Vite proxies API requests to port `8080`.
 
 `ART_ROOT` is only read. SQLite and generated thumbnails are written below `DATA_DIR`; neither directory needs to be shared with Home Assistant. Real environment variables take precedence over `.env`.
 
@@ -43,15 +44,25 @@ The app scans on startup and when **Rescan art** is pressed. The wall requests 4
 - `GET /api/art/original?id=<artwork_id>` returns the original bytes without modifying them.
 - `GET /api/health` is a lightweight launch check.
 
+## Package
+
+Build the frontend and Python distributions with:
+
+```bash
+pnpm run package
+```
+
+The Python distributions are written to `backend/dist/`.
+
 ## Tests
 
 ```bash
 pnpm install --frozen-lockfile
-pnpm run build
-uv run --project backend pytest backend/tests/test_api.py
-uv run --project backend pytest backend/tests/test_browser.py
-uv run --project backend pytest backend/tests
+uv sync --project backend --extra test
+pnpm run test:backend
 ```
+
+The test command builds the frontend first because the browser tests start the standalone server.
 
 Use `pnpm run typecheck` to check the TypeScript frontend without building it.
 
