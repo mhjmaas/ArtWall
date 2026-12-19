@@ -6,7 +6,7 @@ import time
 from collections.abc import Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query
@@ -37,7 +37,11 @@ def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
 
 
 def page_payload(
-    records: Sequence[ArtworkRecord], total: int, limit: int, offset: int
+    records: Sequence[ArtworkRecord],
+    total: int,
+    limit: int,
+    offset: int,
+    folders: Sequence[str] = (),
 ) -> dict[str, Any]:
     next_offset = offset + len(records) if offset + len(records) < total else None
     return {
@@ -47,6 +51,7 @@ def page_payload(
         "offset": offset,
         "next_offset": next_offset,
         "has_more": next_offset is not None,
+        "folders": list(folders),
     }
 
 
@@ -64,7 +69,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             catalog.replace_all(records)
             page_records, total = catalog.list_page(limit, 0)
             scan_state["error"] = None
-            payload = page_payload(page_records, total, limit, 0)
+            payload = page_payload(
+                page_records, total, limit, 0, catalog.folder_options()
+            )
             payload.update(
                 status="completed",
                 count=total,
@@ -93,9 +100,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def list_artwork(
         limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
         offset: int = Query(0, ge=0),
+        q: str = Query(""),
+        folder: Annotated[list[str] | None, Query()] = None,
     ) -> dict[str, Any]:
-        records, total = catalog.list_page(limit, offset)
-        payload = page_payload(records, total, limit, offset)
+        records, total = catalog.list_page(limit, offset, q, folder or [])
+        payload = page_payload(records, total, limit, offset, catalog.folder_options())
         if scan_state["error"] is not None:
             payload["error"] = scan_state["error"]
         return payload

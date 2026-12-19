@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import ArtworkDetail from "./ArtworkDetail";
-import ArtworkWall, { type WallState } from "./ArtworkWall";
+import ArtworkWall from "./ArtworkWall";
 import {
   errorMessage,
   requestArtworkPage,
@@ -12,32 +12,46 @@ import {
   detailPath,
   type DetailLocation,
 } from "./routing";
-
-const PAGE_SIZE = 48;
-
-const initialState: WallState = {
-  items: [],
-  offset: 0,
-  total: 0,
-  hasMore: false,
-  loading: false,
-  scanStatus: "Loading catalog…",
-  error: null,
-};
+import { artworkPageUrl, toggleFolder } from "./wallRequest";
+import {
+  applyArtworkPage,
+  initialFilters,
+  initialWallState,
+  type FilterState,
+  type WallState,
+} from "./wallState";
 
 export default function App() {
-  const [state, setState] = useState<WallState>(initialState);
+  const [state, setState] = useState<WallState>(initialWallState);
+  const [filters, setFilters] = useState<FilterState>(initialFilters);
   const [detailLocation, setDetailLocation] = useState<DetailLocation>(() =>
     detailLocationFromPath(window.location.pathname),
   );
   const detailId = detailLocation.artworkId;
   const loadingRef = useRef(false);
+  const filteringRef = useRef(false);
+  const catalogLoadedRef = useRef(false);
   const wallRequestRef = useRef(0);
+  const wallAbortRef = useRef<AbortController | null>(null);
+
+  const beginWallRequest = useCallback(() => {
+    wallAbortRef.current?.abort();
+    const controller = new AbortController();
+    wallAbortRef.current = controller;
+    return controller;
+  }, []);
 
   const invalidateWallRequests = useCallback(() => {
     wallRequestRef.current += 1;
+    wallAbortRef.current?.abort();
+    wallAbortRef.current = null;
     loadingRef.current = false;
-    setState((previous) => ({ ...previous, loading: false }));
+    filteringRef.current = false;
+    setState((previous) => ({
+      ...previous,
+      loading: false,
+      filtering: false,
+    }));
   }, []);
 
   const openDetail = (artworkId: string) => {
@@ -54,23 +68,24 @@ export default function App() {
 
   const setLoading = useCallback((loading: boolean) => {
     loadingRef.current = loading;
-    setState((previous) => ({ ...previous, loading }));
-  }, []);
-
-  const showPage = useCallback((payload: ArtworkPage, append = false) => {
+    if (!loading) {
+      filteringRef.current = false;
+    }
     setState((previous) => ({
       ...previous,
-      items: append ? [...previous.items, ...payload.items] : payload.items,
-      offset: payload.offset + payload.items.length,
-      total: payload.total,
-      hasMore: payload.has_more,
-      error: null,
+      loading,
+      filtering: loading ? previous.filtering : false,
     }));
   }, []);
 
+  const showPage = useCallback((payload: ArtworkPage, append = false) => {
+    setState((previous) => applyArtworkPage(previous, payload, append));
+  }, []);
+
   const fetchFirstPage = useCallback(
-    () => requestArtworkPage(`/api/art?limit=${PAGE_SIZE}&offset=0`),
-    [],
+    (signal: AbortSignal) =>
+      requestArtworkPage(artworkPageUrl(filters, 0), { signal }),
+    [filters],
   );
 
   const applyFirstPage = useCallback(
@@ -88,19 +103,23 @@ export default function App() {
 
   const loadFirstPage = useCallback(async () => {
     const requestId = ++wallRequestRef.current;
+    const controller = beginWallRequest();
     setLoading(true);
     try {
-      const payload = await fetchFirstPage();
+      const payload = await fetchFirstPage(controller.signal);
       if (requestId !== wallRequestRef.current) {
         return;
       }
       applyFirstPage(payload);
-      setState((previous) => ({
-        ...previous,
-        scanStatus: `Scan complete — ${payload.total} ${payload.total === 1 ? "artwork" : "artworks"}`,
-      }));
+      if (!catalogLoadedRef.current) {
+        catalogLoadedRef.current = true;
+        setState((previous) => ({
+          ...previous,
+          scanStatus: `Scan complete — ${payload.total} ${payload.total === 1 ? "artwork" : "artworks"}`,
+        }));
+      }
     } catch (error) {
-      if (requestId !== wallRequestRef.current) {
+      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
         return;
       }
       setState((previous) => ({
@@ -113,25 +132,27 @@ export default function App() {
         setLoading(false);
       }
     }
-  }, [applyFirstPage, fetchFirstPage, setLoading]);
+  }, [applyFirstPage, beginWallRequest, fetchFirstPage, setLoading]);
 
   const loadMore = useCallback(async () => {
-    if (loadingRef.current || !state.hasMore) {
+    if (loadingRef.current || filteringRef.current || !state.hasMore) {
       return;
     }
 
     const requestId = ++wallRequestRef.current;
+    const controller = beginWallRequest();
     setLoading(true);
     try {
       const payload = await requestArtworkPage(
-        `/api/art?limit=${PAGE_SIZE}&offset=${state.offset}`,
+        artworkPageUrl(filters, state.offset),
+        { signal: controller.signal },
       );
       if (requestId !== wallRequestRef.current) {
         return;
       }
       showPage(payload, true);
     } catch (error) {
-      if (requestId !== wallRequestRef.current) {
+      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
         return;
       }
       setState((previous) => ({
@@ -143,14 +164,34 @@ export default function App() {
         setLoading(false);
       }
     }
-  }, [setLoading, showPage, state.hasMore, state.offset]);
+  }, [beginWallRequest, filters, setLoading, showPage, state.hasMore, state.offset]);
+
+  const changeFilters = (next: FilterState) => {
+    invalidateWallRequests();
+    if (detailId !== null) {
+      window.history.pushState(null, "", "/");
+      setDetailLocation({ artworkId: null, error: null });
+    }
+    filteringRef.current = true;
+    setState((previous) => ({
+      ...previous,
+      loading: true,
+      filtering: true,
+      error: null,
+    }));
+    setFilters(next);
+  };
 
   const rescan = useCallback(async () => {
-    if (loadingRef.current) {
+    if (loadingRef.current && !filteringRef.current) {
       return;
+    }
+    if (filteringRef.current) {
+      invalidateWallRequests();
     }
 
     const requestId = ++wallRequestRef.current;
+    const controller = beginWallRequest();
     setLoading(true);
     setState((previous) => ({
       ...previous,
@@ -160,11 +201,12 @@ export default function App() {
     try {
       const payload = await requestRescanPage("/api/rescan", {
         method: "POST",
+        signal: controller.signal,
       });
       if (requestId !== wallRequestRef.current) {
         return;
       }
-      const firstPage = await fetchFirstPage();
+      const firstPage = await fetchFirstPage(controller.signal);
       if (requestId !== wallRequestRef.current) {
         return;
       }
@@ -174,7 +216,7 @@ export default function App() {
         scanStatus: `Scan complete — ${payload.count} ${payload.count === 1 ? "artwork" : "artworks"}`,
       }));
     } catch (error) {
-      if (requestId !== wallRequestRef.current) {
+      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
         return;
       }
       setState((previous) => ({
@@ -187,7 +229,7 @@ export default function App() {
         setLoading(false);
       }
     }
-  }, [applyFirstPage, fetchFirstPage, setLoading]);
+  }, [applyFirstPage, beginWallRequest, fetchFirstPage, setLoading]);
 
   useEffect(() => {
     const handleLocationChange = () => {
@@ -203,6 +245,11 @@ export default function App() {
       return;
     }
     void loadFirstPage();
+    return () => {
+      wallRequestRef.current += 1;
+      wallAbortRef.current?.abort();
+      loadingRef.current = false;
+    };
   }, [detailId, detailLocation.error, loadFirstPage]);
 
   if (detailLocation.error !== null) {
@@ -238,9 +285,14 @@ export default function App() {
   return (
     <ArtworkWall
       state={state}
+      filters={filters}
       onOpenDetail={openDetail}
       onRescan={() => void rescan()}
       onLoadMore={() => void loadMore()}
+      onQueryChange={(query) => changeFilters({ ...filters, query })}
+      onFolderToggle={(folder) =>
+        changeFilters(toggleFolder(filters, folder))
+      }
     />
   );
 }

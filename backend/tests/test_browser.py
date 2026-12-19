@@ -1,26 +1,11 @@
 from __future__ import annotations
 
 import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
 from conftest import file_snapshot, make_image, running_server
-from playwright.sync_api import Browser, Route, sync_playwright
-from playwright.sync_api import Error as PlaywrightError
-
-
-@pytest.fixture(scope="module")
-def browser() -> Iterator[Browser]:
-    """Provide a shared headless Chromium instance when available."""
-    with sync_playwright() as playwright:
-        try:
-            browser = playwright.chromium.launch(headless=True)
-        except PlaywrightError as error:
-            pytest.skip(f"Chromium is not available: {error}")
-        else:
-            yield browser
-            browser.close()
+from playwright.sync_api import Browser, Route
 
 
 def test_browser_scan_to_wall_and_read_only(

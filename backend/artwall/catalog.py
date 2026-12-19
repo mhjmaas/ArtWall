@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+import json
 import sqlite3
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from artwall.scanner import ArtworkRecord
 
@@ -26,12 +27,14 @@ CREATE INDEX IF NOT EXISTS artworks_path_order
     ON artworks (relative_path COLLATE NOCASE, id);
 """
 
+
 class Catalog:
     """A small SQLite catalog with atomic snapshot replacement."""
 
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
+        self._folder_options: tuple[str, ...] | None = None
 
     @contextmanager
     def connect(self) -> Iterator[sqlite3.Connection]:
@@ -75,21 +78,101 @@ class Catalog:
                         record.modified_at,
                     ),
                 )
+        self._folder_options = self._find_folder_options(
+            record.relative_path for record in records
+        )
 
-    def list_page(self, limit: int, offset: int) -> tuple[list[ArtworkRecord], int]:
+    @staticmethod
+    def _find_folder_options(paths: Iterable[str]) -> tuple[str, ...]:
+        folders = {
+            parent.as_posix()
+            for path in paths
+            for parent in PurePosixPath(path).parents
+            if parent != PurePosixPath(".")
+        }
+        return tuple(sorted(folders, key=lambda folder: (folder.casefold(), folder)))
+
+    def folder_options(self) -> list[str]:
+        """Return all physical folders, including ancestors of nested artwork."""
+        options = self._folder_options
+        if options is None:
+            self.initialize()
+            with self.connect() as connection:
+                rows = connection.execute(
+                    "SELECT relative_path FROM artworks"
+                ).fetchall()
+            options = self._find_folder_options(row["relative_path"] for row in rows)
+            self._folder_options = options
+        return list(options)
+
+    def list_page(
+        self,
+        limit: int,
+        offset: int,
+        query: str = "",
+        folders: Sequence[str] = (),
+    ) -> tuple[list[ArtworkRecord], int]:
         self.initialize()
+        text_terms = json.dumps(query.split())
+        folder_values = json.dumps([folder for folder in folders if folder])
         with self.connect() as connection:
-            total = connection.execute("SELECT COUNT(*) FROM artworks").fetchone()[0]
+            total = connection.execute(
+                """
+                WITH text_terms(term) AS (
+                    SELECT value FROM json_each(?)
+                ), folder_values(selected_folder) AS (
+                    SELECT value FROM json_each(?)
+                )
+                SELECT COUNT(*)
+                FROM artworks
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM text_terms
+                    WHERE instr(lower(title), lower(text_terms.term)) = 0
+                      AND instr(lower(coalesce(artist, '')), lower(text_terms.term)) = 0
+                      AND instr(lower(relative_path), lower(text_terms.term)) = 0
+                )
+                AND (
+                    NOT EXISTS (SELECT 1 FROM folder_values)
+                    OR EXISTS (
+                        SELECT 1 FROM folder_values
+                        WHERE substr(relative_path, 1, length(selected_folder) + 1)
+                              = selected_folder || '/'
+                    )
+                )
+                """,
+                (text_terms, folder_values),
+            ).fetchone()[0]
             rows = connection.execute(
                 """
+                WITH text_terms(term) AS (
+                    SELECT value FROM json_each(?)
+                ), folder_values(selected_folder) AS (
+                    SELECT value FROM json_each(?)
+                )
                 SELECT
                     id, sha256, relative_path, title, artist, year, width, height,
                     orientation, format, file_size, modified_at
                 FROM artworks
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM text_terms
+                    WHERE instr(lower(title), lower(text_terms.term)) = 0
+                      AND instr(lower(coalesce(artist, '')), lower(text_terms.term)) = 0
+                      AND instr(lower(relative_path), lower(text_terms.term)) = 0
+                )
+                AND (
+                    NOT EXISTS (SELECT 1 FROM folder_values)
+                    OR EXISTS (
+                        SELECT 1 FROM folder_values
+                        WHERE substr(relative_path, 1, length(selected_folder) + 1)
+                              = selected_folder || '/'
+                    )
+                )
                 ORDER BY relative_path COLLATE NOCASE, relative_path, id
                 LIMIT ? OFFSET ?
                 """,
-                (limit, offset),
+                (text_terms, folder_values, limit, offset),
             ).fetchall()
         return [self._from_row(row) for row in rows], int(total)
 

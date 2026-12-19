@@ -1,3 +1,5 @@
+"""Shared fixtures and helpers for Artwall's external tests."""
+
 from __future__ import annotations
 
 import hashlib
@@ -12,10 +14,13 @@ from http.client import HTTPConnection
 from pathlib import Path
 
 import pytest
-from artwall.config import Settings
-from artwall.main import create_app
 from fastapi.testclient import TestClient
 from PIL import Image
+from playwright.sync_api import Browser, sync_playwright
+from playwright.sync_api import Error as PlaywrightError
+
+from artwall.config import Settings
+from artwall.main import create_app
 
 
 def make_image(path: Path, color: tuple[int, int, int]) -> None:
@@ -66,6 +71,19 @@ def settings(art_root: Path, tmp_path: Path) -> Settings:
 def client(settings: Settings):
     with TestClient(create_app(settings)) as test_client:
         yield test_client
+
+
+@pytest.fixture(scope="module")
+def browser() -> Iterator[Browser]:
+    """Provide a shared headless Chromium instance when available."""
+    with sync_playwright() as playwright:
+        try:
+            browser = playwright.chromium.launch(headless=True)
+        except PlaywrightError as error:
+            pytest.skip(f"Chromium is not available: {error}")
+        else:
+            yield browser
+            browser.close()
 
 
 def wait_for_server(process: subprocess.Popen[str], port: int) -> None:

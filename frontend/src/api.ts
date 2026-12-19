@@ -26,6 +26,7 @@ export interface ArtworkPage {
   offset: number;
   next_offset: number | null;
   has_more: boolean;
+  folders: string[];
   error?: string;
 }
 
@@ -105,6 +106,8 @@ function isArtworkPage(value: unknown): value is ArtworkPage {
     isFiniteNumber(value.offset) &&
     (value.next_offset === null || isFiniteNumber(value.next_offset)) &&
     typeof value.has_more === "boolean" &&
+    Array.isArray(value.folders) &&
+    value.folders.every((folder: unknown) => typeof folder === "string") &&
     (value.error === undefined || typeof value.error === "string")
   );
 }
@@ -146,8 +149,11 @@ export function requestArtwork(url: string): Promise<Artwork> {
   return requestValidated(url, undefined, isArtwork);
 }
 
-export function requestArtworkPage(url: string): Promise<ArtworkPage> {
-  return requestValidated(url, undefined, isArtworkPage);
+export function requestArtworkPage(
+  url: string,
+  options?: RequestInit,
+): Promise<ArtworkPage> {
+  return requestValidated(url, options, isArtworkPage);
 }
 
 export function requestRescanPage(

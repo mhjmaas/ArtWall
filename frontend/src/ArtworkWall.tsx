@@ -1,22 +1,16 @@
 import { useState } from "react";
 import type { Artwork } from "./api";
 import { detailPath, isPlainLeftClick } from "./routing";
-
-export interface WallState {
-  items: Artwork[];
-  offset: number;
-  total: number;
-  hasMore: boolean;
-  loading: boolean;
-  scanStatus: string;
-  error: string | null;
-}
+import WallFilters from "./WallFilters";
+import type { FilterState, WallState } from "./wallState";
 
 const primaryButtonClasses =
   "flex-none cursor-pointer border border-accent bg-accent px-3 py-2.5 text-[0.85rem] font-semibold text-ground transition-colors motion-reduce:transition-none hover:border-ink hover:bg-ink focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-[0.55] sm:px-[1.0625rem] sm:py-[0.6875rem] sm:text-base";
 
 const secondaryButtonClasses =
   "flex-none cursor-pointer border border-line bg-transparent px-4 py-3 font-semibold text-ink transition-colors motion-reduce:transition-none hover:border-accent hover:bg-surface hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-[0.55]";
+
+type ImageStatus = "loading" | "loaded" | "error";
 
 function ArtworkCard({
   artwork,
@@ -25,9 +19,7 @@ function ArtworkCard({
   artwork: Artwork;
   onOpen: (artworkId: string) => void;
 }) {
-  const [imageStatus, setImageStatus] = useState<"loading" | "loaded" | "error">(
-    "loading",
-  );
+  const [imageStatus, setImageStatus] = useState<ImageStatus>("loading");
 
   let placeholderText = "";
   if (imageStatus === "loading") {
@@ -82,18 +74,29 @@ function ArtworkCard({
 
 interface ArtworkWallProps {
   state: WallState;
+  filters: FilterState;
   onOpenDetail: (artworkId: string) => void;
   onRescan: () => void;
   onLoadMore: () => void;
+  onQueryChange: (query: string) => void;
+  onFolderToggle: (folder: string) => void;
 }
 
 export default function ArtworkWall({
   state,
+  filters,
   onOpenDetail,
   onRescan,
   onLoadMore,
+  onQueryChange,
+  onFolderToggle,
 }: ArtworkWallProps) {
   const countLabel = `${state.total} ${state.total === 1 ? "artwork" : "artworks"}`;
+  const hasActiveFilters =
+    filters.query.length > 0 || filters.selectedFolders.length > 0;
+  const emptyMessage = hasActiveFilters
+    ? "No artwork matches the current search and filters."
+    : "No artwork found. Add images to the art root, then rescan.";
 
   return (
     <div className="min-h-screen bg-ground text-ink">
@@ -109,7 +112,7 @@ export default function ArtworkWall({
           className={primaryButtonClasses}
           type="button"
           onClick={onRescan}
-          disabled={state.loading}
+          disabled={state.loading && !state.filtering}
         >
           Rescan art
         </button>
@@ -133,14 +136,22 @@ export default function ArtworkWall({
           </p>
         </div>
 
+        <WallFilters
+          filters={filters}
+          folderOptions={state.folderOptions}
+          onQueryChange={onQueryChange}
+          onFolderToggle={onFolderToggle}
+        />
+
         <section
           id="wall"
           className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6"
           aria-label="Artwork wall"
+          aria-busy={state.loading}
         >
           {state.items.map((artwork) => (
             <ArtworkCard
-              key={artwork.id}
+              key={`${artwork.id}:${artwork.thumbnail_url}`}
               artwork={artwork}
               onOpen={onOpenDetail}
             />
@@ -152,7 +163,7 @@ export default function ArtworkWall({
           className="my-7 border border-line p-[1.375rem] text-muted"
           hidden={state.loading || state.total !== 0}
         >
-          No artwork found. Add images to the art root, then rescan.
+          {emptyMessage}
         </p>
         <p
           id="wall-error"
