@@ -19,6 +19,11 @@ export interface Artwork {
   original_url: string;
 }
 
+export interface CollectionOption {
+  source: string;
+  name: string;
+}
+
 export interface ArtworkPage {
   items: Artwork[];
   total: number;
@@ -27,6 +32,7 @@ export interface ArtworkPage {
   next_offset: number | null;
   has_more: boolean;
   folders: string[];
+  collections: CollectionOption[];
   error?: string;
 }
 
@@ -105,6 +111,14 @@ function isArtwork(value: unknown): value is Artwork {
   );
 }
 
+function isCollectionOption(value: unknown): value is CollectionOption {
+  return (
+    isRecord(value) &&
+    typeof value.source === "string" &&
+    typeof value.name === "string"
+  );
+}
+
 function isArtworkPage(value: unknown): value is ArtworkPage {
   if (!isRecord(value) || !Array.isArray(value.items)) {
     return false;
@@ -119,6 +133,8 @@ function isArtworkPage(value: unknown): value is ArtworkPage {
     typeof value.has_more === "boolean" &&
     Array.isArray(value.folders) &&
     value.folders.every((folder: unknown) => typeof folder === "string") &&
+    Array.isArray(value.collections) &&
+    value.collections.every(isCollectionOption) &&
     (value.error === undefined || typeof value.error === "string")
   );
 }

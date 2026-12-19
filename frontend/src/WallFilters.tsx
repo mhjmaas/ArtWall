@@ -1,10 +1,13 @@
-import type { FilterState } from "./wallState";
+import type { CollectionOption } from "./api";
+import { sameCollection, type FilterState } from "./wallState";
 
 interface WallFiltersProps {
   filters: FilterState;
   folderOptions: string[];
+  collectionOptions: CollectionOption[];
   onQueryChange: (query: string) => void;
   onFolderToggle: (folder: string) => void;
+  onCollectionToggle: (collection: CollectionOption) => void;
 }
 
 const labelClasses = "mb-2 block text-[0.82rem] leading-[1.45] text-muted";
@@ -14,8 +17,10 @@ const inputClasses =
 export default function WallFilters({
   filters,
   folderOptions,
+  collectionOptions,
   onQueryChange,
   onFolderToggle,
+  onCollectionToggle,
 }: WallFiltersProps) {
   return (
     <section
@@ -54,6 +59,37 @@ export default function WallFilters({
                 <span>{folder}</span>
               </label>
             ))}
+          </div>
+        </fieldset>
+
+        <fieldset className="min-w-0">
+          <legend className={labelClasses}>Sidecar collections</legend>
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {collectionOptions.map((collection) => {
+              const sourceLabel =
+                collection.source === "sidecar"
+                  ? "Sidecar"
+                  : collection.source;
+              const isSelected = filters.selectedCollections.some((selected) =>
+                sameCollection(selected, collection),
+              );
+              return (
+                <label
+                  key={`${collection.source}:${collection.name}`}
+                  className="flex cursor-pointer items-center gap-2 text-[0.82rem] leading-[1.45] text-ink"
+                >
+                  <input
+                    type="checkbox"
+                    checked={isSelected}
+                    onChange={() => onCollectionToggle(collection)}
+                    className="h-4 w-4 accent-accent"
+                  />
+                  <span>
+                    {sourceLabel}: {collection.name}
+                  </span>
+                </label>
+              );
+            })}
           </div>
         </fieldset>
       </div>

@@ -1,8 +1,14 @@
-import type { Artwork, ArtworkPage, ScanStatus } from "./api";
+import type {
+  Artwork,
+  ArtworkPage,
+  CollectionOption,
+  ScanStatus,
+} from "./api";
 
 export interface FilterState {
   query: string;
   selectedFolders: string[];
+  selectedCollections: CollectionOption[];
 }
 
 export interface WallState {
@@ -11,6 +17,7 @@ export interface WallState {
   total: number;
   hasMore: boolean;
   folderOptions: string[];
+  collectionOptions: CollectionOption[];
   loading: boolean;
   filtering: boolean;
   scanning: boolean;
@@ -21,6 +28,7 @@ export interface WallState {
 export const initialFilters: FilterState = {
   query: "",
   selectedFolders: [],
+  selectedCollections: [],
 };
 
 export const initialWallState: WallState = {
@@ -29,12 +37,20 @@ export const initialWallState: WallState = {
   total: 0,
   hasMore: false,
   folderOptions: [],
+  collectionOptions: [],
   loading: true,
   filtering: false,
   scanning: false,
   scanStatus: "Loading catalog…",
   error: null,
 };
+
+export function sameCollection(
+  left: CollectionOption,
+  right: CollectionOption,
+): boolean {
+  return left.source === right.source && left.name === right.name;
+}
 
 export function scanStatusLabel(status: ScanStatus | null): string {
   if (status === null) {
@@ -67,6 +83,7 @@ export function applyArtworkPage(
     total: payload.total,
     hasMore: payload.has_more,
     folderOptions: payload.folders,
+    collectionOptions: payload.collections,
     error: null,
   };
 }

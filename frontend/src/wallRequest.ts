@@ -1,4 +1,5 @@
-import type { FilterState } from "./wallState";
+import type { CollectionOption } from "./api";
+import { sameCollection, type FilterState } from "./wallState";
 
 const PAGE_SIZE = 48;
 
@@ -16,6 +17,12 @@ export function artworkPageUrl(
   for (const folder of filters.selectedFolders) {
     parameters.append("folder", folder);
   }
+  for (const collection of filters.selectedCollections) {
+    parameters.append(
+      "collection",
+      `${collection.source}:${collection.name}`,
+    );
+  }
   return `/api/art?${parameters.toString()}`;
 }
 
@@ -27,4 +34,19 @@ export function toggleFolder(
     ? filters.selectedFolders.filter((selected) => selected !== folder)
     : [...filters.selectedFolders, folder];
   return { ...filters, selectedFolders };
+}
+
+export function toggleCollection(
+  filters: FilterState,
+  collection: CollectionOption,
+): FilterState {
+  const isSelected = filters.selectedCollections.some((selected) =>
+    sameCollection(selected, collection),
+  );
+  const selectedCollections = isSelected
+    ? filters.selectedCollections.filter(
+        (selected) => !sameCollection(selected, collection),
+      )
+    : [...filters.selectedCollections, collection];
+  return { ...filters, selectedCollections };
 }

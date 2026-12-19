@@ -13,7 +13,7 @@ from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
-from artwall.catalog import Catalog
+from artwall.catalog import Catalog, CollectionIdentity, InvalidCollectionFilter
 from artwall.config import Settings
 from artwall.scan_lifecycle import ScanManager
 from artwall.scanner import ArtworkRecord
@@ -43,6 +43,7 @@ def page_payload(
     limit: int,
     offset: int,
     folders: Sequence[str] = (),
+    collections: Sequence[CollectionIdentity] = (),
 ) -> dict[str, Any]:
     next_offset = offset + len(records) if offset + len(records) < total else None
     return {
@@ -53,6 +54,7 @@ def page_payload(
         "next_offset": next_offset,
         "has_more": next_offset is not None,
         "folders": list(folders),
+        "collections": list(collections),
     }
 
 
@@ -86,11 +88,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         offset: int = Query(0, ge=0),
         q: str = Query(""),
         folder: Annotated[list[str] | None, Query()] = None,
+        collection: Annotated[list[str] | None, Query()] = None,
     ) -> dict[str, Any]:
-        records, total, folders = catalog.snapshot_page(
-            limit, offset, q, folder or []
+        try:
+            records, total, folders, collections = catalog.snapshot_page(
+                limit, offset, q, folder or [], collection or []
+            )
+        except InvalidCollectionFilter as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        payload = page_payload(
+            records, total, limit, offset, folders, collections
         )
-        payload = page_payload(records, total, limit, offset, folders)
         scan_status = scan_manager.status()
         if scan_status["error"] is not None:
             payload["error"] = scan_status["error"]
@@ -140,8 +148,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=400,
                 detail=scan_status["error"] or "Scan failed",
             )
-        records, total, folders = catalog.snapshot_page(limit, 0)
-        payload = page_payload(records, total, limit, 0, folders)
+        records, total, folders, collections = catalog.snapshot_page(limit, 0)
+        payload = page_payload(
+            records, total, limit, 0, folders, collections
+        )
         payload.update(
             status="completed",
             count=total,

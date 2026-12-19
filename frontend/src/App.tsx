@@ -12,7 +12,7 @@ import {
   detailPath,
   type DetailLocation,
 } from "./routing";
-import { artworkPageUrl, toggleFolder } from "./wallRequest";
+import { artworkPageUrl, toggleCollection, toggleFolder } from "./wallRequest";
 import {
   applyArtworkPage,
   initialFilters,
@@ -292,9 +292,8 @@ export default function App() {
       onRescan={() => void rescan()}
       onLoadMore={() => void loadMore()}
       onQueryChange={(query) => changeFilters({ ...filters, query })}
-      onFolderToggle={(folder) =>
-        changeFilters(toggleFolder(filters, folder))
-      }
+      onFolderToggle={(folder) => changeFilters(toggleFolder(filters, folder))}
+      onCollectionToggle={(collection) => changeFilters(toggleCollection(filters, collection))}
     />
   );
 }

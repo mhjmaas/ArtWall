@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { Artwork } from "./api";
+import type { Artwork, CollectionOption } from "./api";
 import { detailPath, isPlainLeftClick } from "./routing";
 import WallFilters from "./WallFilters";
 import type { FilterState, WallState } from "./wallState";
@@ -80,6 +80,7 @@ interface ArtworkWallProps {
   onLoadMore: () => void;
   onQueryChange: (query: string) => void;
   onFolderToggle: (folder: string) => void;
+  onCollectionToggle: (collection: CollectionOption) => void;
 }
 
 export default function ArtworkWall({
@@ -90,10 +91,13 @@ export default function ArtworkWall({
   onLoadMore,
   onQueryChange,
   onFolderToggle,
+  onCollectionToggle,
 }: ArtworkWallProps) {
   const countLabel = `${state.total} ${state.total === 1 ? "artwork" : "artworks"}`;
   const hasActiveFilters =
-    filters.query.length > 0 || filters.selectedFolders.length > 0;
+    filters.query.length > 0 ||
+    filters.selectedFolders.length > 0 ||
+    filters.selectedCollections.length > 0;
   const emptyMessage = hasActiveFilters
     ? "No artwork matches the current search and filters."
     : "No artwork found. Add images to the art root, then rescan.";
@@ -139,8 +143,10 @@ export default function ArtworkWall({
         <WallFilters
           filters={filters}
           folderOptions={state.folderOptions}
+          collectionOptions={state.collectionOptions}
           onQueryChange={onQueryChange}
           onFolderToggle={onFolderToggle}
+          onCollectionToggle={onCollectionToggle}
         />
 
         <section

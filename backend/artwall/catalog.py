@@ -5,7 +5,9 @@ import sqlite3
 from collections.abc import Iterable, Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
+from typing import TypedDict
 
+from artwall.catalog_queries import count_page, select_page
 from artwall.scanner import ArtworkRecord
 
 SCHEMA = """
@@ -28,6 +30,17 @@ CREATE TABLE IF NOT EXISTS artworks (
 CREATE INDEX IF NOT EXISTS artworks_path_order
     ON artworks (relative_path COLLATE NOCASE, id);
 """
+
+
+class CollectionIdentity(TypedDict):
+    """A source-qualified collection available as a filter option."""
+
+    source: str
+    name: str
+
+
+class InvalidCollectionFilter(ValueError):
+    """Raised when a collection filter is not explicitly source-qualified."""
 
 
 def _string_list(value: str) -> tuple[str, ...]:
@@ -142,11 +155,52 @@ class Catalog:
         offset: int,
         query: str = "",
         folders: Sequence[str] = (),
+        collections: Sequence[str] = (),
     ) -> tuple[list[ArtworkRecord], int]:
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
-            return self._list_page(connection, limit, offset, query, folders)
+            return self._list_page(
+                connection, limit, offset, query, folders, collections
+            )
+
+    @staticmethod
+    def _collection_options_from_connection(
+        connection: sqlite3.Connection,
+    ) -> list[CollectionIdentity]:
+        rows = connection.execute("SELECT collections FROM artworks").fetchall()
+        names = {
+            name
+            for row in rows
+            for name in _string_list(row["collections"])
+        }
+        return [
+            {"source": "sidecar", "name": name}
+            for name in sorted(names, key=lambda name: (name.casefold(), name))
+        ]
+
+    @staticmethod
+    def _collection_filter_values(
+        collections: Sequence[str],
+    ) -> list[CollectionIdentity]:
+        values: set[tuple[str, str]] = set()
+        for value in collections:
+            if not value:
+                continue
+            source, separator, name = value.partition(":")
+            if not separator or not source or not name:
+                raise InvalidCollectionFilter(
+                    "Collection filters must use source:name with nonempty source and name"
+                )
+            if source != "sidecar":
+                raise InvalidCollectionFilter(
+                    f"Unsupported collection source: {source}"
+                )
+            values.add((source, name))
+        return [
+            {"source": source, "name": name}
+            for source, name in sorted(values)
+        ]
 
     def snapshot_page(
         self,
@@ -154,16 +208,20 @@ class Catalog:
         offset: int,
         query: str = "",
         folders: Sequence[str] = (),
-    ) -> tuple[list[ArtworkRecord], int, list[str]]:
-        """Return a page and folder options from one catalog snapshot."""
+        collections: Sequence[str] = (),
+    ) -> tuple[
+        list[ArtworkRecord], int, list[str], list[CollectionIdentity]
+    ]:
+        """Return a page and filter options from one catalog snapshot."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
             records, total = self._list_page(
-                connection, limit, offset, query, folders
+                connection, limit, offset, query, folders, collections
             )
             folder_options = self._folder_options_from_connection(connection)
-            return records, total, list(folder_options)
+            collection_options = self._collection_options_from_connection(connection)
+            return records, total, list(folder_options), collection_options
 
     def _list_page(
         self,
@@ -172,68 +230,23 @@ class Catalog:
         offset: int,
         query: str,
         folders: Sequence[str],
+        collections: Sequence[str],
     ) -> tuple[list[ArtworkRecord], int]:
         text_terms = json.dumps(query.split())
         folder_values = json.dumps([folder for folder in folders if folder])
-        total = connection.execute(
-            """
-            WITH text_terms(term) AS (
-                SELECT value FROM json_each(?)
-            ), folder_values(selected_folder) AS (
-                SELECT value FROM json_each(?)
-            )
-            SELECT COUNT(*)
-            FROM artworks
-            WHERE NOT EXISTS (
-                SELECT 1
-                FROM text_terms
-                WHERE instr(lower(title), lower(text_terms.term)) = 0
-                  AND instr(lower(coalesce(artist, '')), lower(text_terms.term)) = 0
-                  AND instr(lower(relative_path), lower(text_terms.term)) = 0
-            )
-            AND (
-                NOT EXISTS (SELECT 1 FROM folder_values)
-                OR EXISTS (
-                    SELECT 1 FROM folder_values
-                    WHERE substr(relative_path, 1, length(selected_folder) + 1)
-                          = selected_folder || '/'
-                )
-            )
-            """,
-            (text_terms, folder_values),
-        ).fetchone()[0]
-        rows = connection.execute(
-            """
-            WITH text_terms(term) AS (
-                SELECT value FROM json_each(?)
-            ), folder_values(selected_folder) AS (
-                SELECT value FROM json_each(?)
-            )
-            SELECT
-                id, sha256, relative_path, title, artist, year, tags, collections,
-                width, height, orientation, format, file_size, modified_at
-            FROM artworks
-            WHERE NOT EXISTS (
-                SELECT 1
-                FROM text_terms
-                WHERE instr(lower(title), lower(text_terms.term)) = 0
-                  AND instr(lower(coalesce(artist, '')), lower(text_terms.term)) = 0
-                  AND instr(lower(relative_path), lower(text_terms.term)) = 0
-            )
-            AND (
-                NOT EXISTS (SELECT 1 FROM folder_values)
-                OR EXISTS (
-                    SELECT 1 FROM folder_values
-                    WHERE substr(relative_path, 1, length(selected_folder) + 1)
-                          = selected_folder || '/'
-                )
-            )
-            ORDER BY relative_path COLLATE NOCASE, relative_path, id
-            LIMIT ? OFFSET ?
-            """,
-            (text_terms, folder_values, limit, offset),
-        ).fetchall()
-        return [self._from_row(row) for row in rows], int(total)
+        collection_values = json.dumps(self._collection_filter_values(collections))
+        total = count_page(
+            connection, text_terms, folder_values, collection_values
+        )
+        rows = select_page(
+            connection,
+            text_terms,
+            folder_values,
+            collection_values,
+            limit,
+            offset,
+        )
+        return [self._from_row(row) for row in rows], total
 
     def get(self, artwork_id: str) -> ArtworkRecord | None:
         self.initialize()
