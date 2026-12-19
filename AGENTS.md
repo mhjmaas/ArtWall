@@ -24,6 +24,10 @@ Use the `impeccable` skill for frontend UI design, refinement, and review. Produ
 
 `reference/` contains `ha-framedeck`, a symlink to the sibling repository. This is the integration we should be able to send art to, and thus to the Frame TV.
 
+## Coding standards
+
+`CODING_STANDARDS.md` defines how first-party code is written. Follow it when writing or reviewing code.
+
 ## Version control
 
 Do not commit or push changes without explicit approval from the user first.
