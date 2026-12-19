@@ -6,6 +6,8 @@
 
 GitHub Issues are tracked through the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
+Before closing a ticket, add a comment summarizing the completed work and verification.
+
 ### Triage labels
 
 The repo uses the five canonical triage labels. See `docs/agents/triage-labels.md`.
