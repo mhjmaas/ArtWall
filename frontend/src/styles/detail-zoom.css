@@ -1,0 +1,129 @@
+/* Opening an artwork zooms in on it from the wall, and closing it zooms out again.
+   Its frame moves between its place on the wall and the detail page, and
+   detailZoom.ts moves the picture of the wall with it like a camera, so the
+   artworks around it go off at the sides and come back from there. The other
+   page fades in behind. The label grows out of the side towards the artwork
+   as the artwork comes closer. Closing, it shrinks back into that side first,
+   and the zoom follows a moment later, so that the artworks coming back do not
+   pass over it. The ledge stays where it is. detailZoom.ts sets data-zoom for as long as the zoom lasts. */
+
+@layer components {
+  :root[data-zoom] .detail-picture > .framed-picture {
+    view-transition-name: zoom-artwork;
+  }
+
+  :root[data-zoom] .detail-side {
+    view-transition-name: zoom-label;
+  }
+
+  :root[data-zoom] .wall-ledge {
+    view-transition-name: zoom-ledge;
+  }
+
+  :root[data-zoom]::view-transition-group(*) {
+    animation-duration: var(--duration-zoom);
+    animation-timing-function: var(--ease-settle);
+  }
+
+  /* Closing waits for the label to be mostly gone. detailZoom.ts reads it too. */
+  :root[data-zoom="out"] {
+    --zoom-wait: 140ms;
+  }
+
+  :root[data-zoom="out"]::view-transition-group(*),
+  :root[data-zoom="out"]::view-transition-image-pair(*),
+  :root[data-zoom="out"]::view-transition-old(*),
+  :root[data-zoom="out"]::view-transition-new(*) {
+    animation-delay: var(--zoom-wait);
+    animation-fill-mode: both;
+  }
+
+  /* The camera moves the wall. */
+  :root[data-zoom="in"]::view-transition-old(root),
+  :root[data-zoom="out"]::view-transition-new(root) {
+    animation: none;
+  }
+
+  :root[data-zoom="in"]::view-transition-new(root) {
+    animation: zoom-fade-in var(--duration-zoom) ease-out both;
+  }
+
+  :root[data-zoom="out"]::view-transition-old(root) {
+    animation: zoom-fade-out var(--duration-zoom) ease-out both;
+    animation-delay: var(--zoom-wait);
+  }
+
+  :root[data-zoom]::view-transition-new(zoom-label),
+  :root[data-zoom]::view-transition-old(zoom-label) {
+    /* Below the artwork, until there is room beside it. */
+    transform-origin: top center;
+  }
+
+  /* Along with the frame, a little after it starts. */
+  :root[data-zoom="in"]::view-transition-new(zoom-label) {
+    animation: zoom-label-grow var(--duration-zoom) var(--ease-settle) both;
+    animation-delay: 100ms;
+  }
+
+  :root[data-zoom="out"]::view-transition-old(zoom-label) {
+    animation: zoom-label-shrink 220ms cubic-bezier(0.5, 0, 0.75, 0) both;
+    animation-delay: 0s;
+  }
+
+  @media (width >= 75rem) and (height >= 40rem) {
+    :root[data-zoom]::view-transition-new(zoom-label),
+    :root[data-zoom]::view-transition-old(zoom-label) {
+      transform-origin: left top;
+    }
+  }
+
+  /* An artwork that is not on the screen of the wall comes from its middle. */
+  :root[data-zoom="in"]::view-transition-new(zoom-artwork):only-child {
+    animation: zoom-arrive var(--duration-zoom) var(--ease-settle) both;
+  }
+
+  :root[data-zoom="out"]::view-transition-old(zoom-artwork):only-child {
+    animation: zoom-leave var(--duration-zoom) var(--ease-settle) both;
+    animation-delay: var(--zoom-wait);
+  }
+
+  @keyframes zoom-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes zoom-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes zoom-label-grow {
+    from {
+      opacity: 0;
+      transform: scale(0.1);
+    }
+  }
+
+  @keyframes zoom-label-shrink {
+    to {
+      opacity: 0;
+      transform: scale(0.1);
+    }
+  }
+
+  @keyframes zoom-arrive {
+    from {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  }
+
+  @keyframes zoom-leave {
+    to {
+      opacity: 0;
+      transform: scale(0.4);
+    }
+  }
+}

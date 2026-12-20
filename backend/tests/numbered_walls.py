@@ -32,6 +32,12 @@ def wait_for_detail(page: Page, title: str) -> None:
     page.get_by_role("heading", level=1, name=title, exact=True).wait_for()
 
 
+def wait_for_zoom(page: Page) -> None:
+    """Wait until a zoom between the wall and an artwork is over. Until then the
+    browser shows pictures of the pages, which nothing can be clicked on."""
+    page.wait_for_function("document.documentElement.dataset.zoom === undefined")
+
+
 def fake_catalog(page: Page, sections: list[tuple[str, int]]) -> None:
     """Answer from a catalog too large to make on disk, by folder and count."""
     template = page.request.get("/api/art").json()["items"][0]

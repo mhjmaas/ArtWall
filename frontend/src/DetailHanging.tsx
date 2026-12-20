@@ -1,7 +1,8 @@
-import type { ComponentProps } from "react";
+import { useState, type ComponentProps } from "react";
 import type { Artwork } from "./api";
 import { Neighbor, type Side } from "./DetailNavigation";
 import { slideName } from "./detailSlide";
+import { isZooming } from "./detailZoom";
 import FramedPicture, {
   pictureRatio,
   type ScreenView,
@@ -51,6 +52,9 @@ export default function DetailHanging({
   filters,
   onMove,
 }: DetailHangingProps) {
+  // Coming from the wall, the zoom already brings the frame closer.
+  const [zoomed] = useState(isZooming);
+  const approaching = !moved && !zoomed;
   const ownShape = !screen && original.state !== "unavailable";
   return (
     <div
@@ -72,7 +76,7 @@ export default function DetailHanging({
         state={original.state}
         image={{ ...original.image, alt: artwork.title }}
         screen={screen}
-        className={`detail-picture ${moved ? "" : "detail-picture-opening"}`}
+        className={`detail-picture ${approaching ? "detail-picture-opening" : ""}`}
       />
       <Neighbor
         side="next"

@@ -66,6 +66,7 @@
   --duration-dim: 400ms;
   --duration-mat: 500ms;
   --duration-slide: 600ms;
+  --duration-zoom: 650ms;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   /* Starts gently, for what travels across the screen. */
   --ease-glide: cubic-bezier(0.5, 0, 0.2, 1);
@@ -110,6 +111,7 @@
       --duration-dim: 0s;
       --duration-mat: 0s;
       --duration-slide: 0s;
+      --duration-zoom: 0s;
       --hover-lift: 0px;
     }
   }

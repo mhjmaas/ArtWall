@@ -70,10 +70,10 @@ def test_random_opens_a_match_and_back_returns_to_the_wall(
         artwork_link(page, "Piece 100").wait_for()
 
 
-def test_random_far_away_keeps_the_place_on_the_wall(
+def test_random_far_away_brings_the_wall_along(
     browser: Browser, tmp_path: Path
 ) -> None:
-    """Random works replace each other, and Back goes to where the user left."""
+    """Random works replace each other, and Back shows the last one on the wall."""
     with numbered_wall(browser, tmp_path, 260, **CALM) as page:
         scroll_to(page, 900)
         choose(page, 200)
@@ -99,8 +99,12 @@ def test_random_far_away_keeps_the_place_on_the_wall(
         assert page.evaluate("history.length") == entries
 
         page.go_back()
-        wait_for_artwork(page)
-        assert page.evaluate(SCROLL_LEFT) == 900
+        last = artwork_link(page, "Piece 119")
+        last.wait_for()
+        box = last.bounding_box()
+        screen = page.viewport_size
+        assert box is not None and screen is not None
+        assert box["x"] >= 0 and box["x"] + box["width"] <= screen["width"]
 
 
 def test_two_matches_take_turns(browser: Browser, tmp_path: Path) -> None:

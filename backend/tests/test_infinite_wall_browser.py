@@ -13,7 +13,7 @@ from conftest import (
     wait_for_titles,
 )
 from filter_drawer import folder, open_filters, show
-from numbered_walls import numbered_wall
+from numbered_walls import numbered_wall, wait_for_zoom
 from playwright.sync_api import Browser, Page, Route, expect
 
 SCROLL_TO = """(x) => {
@@ -206,6 +206,7 @@ def test_detail_page_returns_to_the_same_place(
             page.get_by_role("heading", name="Piece 020", level=1).wait_for()
             leave()
             link.wait_for()
+            wait_for_zoom(page)
             returned = link.bounding_box()
             assert place is not None and returned is not None
             assert abs(returned["x"] - place["x"]) < 2

@@ -121,7 +121,8 @@ def test_address_leaves_out_what_makes_no_sense(
 def test_leaving_an_artwork_restores_the_wall(
     browser: Browser, tmp_path: Path, viewport: dict[str, int]
 ) -> None:
-    """Back, Wall, and Escape return to the same offset after Previous and Next."""
+    """Back, Wall, and Escape return to the same offset after Previous and Next,
+    when they end on an artwork that is still in view there."""
     with numbered_wall(browser, tmp_path, 200, viewport=viewport) as page:
         first = scroll_to(page, 2600)
         opened = first[0]
@@ -140,13 +141,16 @@ def test_leaving_an_artwork_restores_the_wall(
             for _ in range(3):
                 page.keyboard.press("ArrowRight")
             wait_for_detail(page, after)
+            for _ in range(3):
+                page.keyboard.press("ArrowLeft")
+            wait_for_detail(page, opened)
             leave()
             expect_anchor(page, first)
 
         page.go_forward()
-        wait_for_detail(page, after)
+        wait_for_detail(page, opened)
         page.reload()
-        wait_for_detail(page, after)
+        wait_for_detail(page, opened)
         page.go_back()
         expect_anchor(page, first)
         page.reload()

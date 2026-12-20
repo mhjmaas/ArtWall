@@ -75,6 +75,7 @@ export function useWallScroll(
   lowered: boolean,
   anchorMoves: number,
   anchorRef: RefObject<WallAnchor | null>,
+  revealRef: RefObject<number | null>,
   onAnchor: () => void,
 ): WallScroll {
   const [wall, setWall] = useState<HTMLElement | null>(null);
@@ -178,13 +179,23 @@ export function useWallScroll(
   };
 
   // A new hang, or another position for the anchored artwork, keeps what was on
-  // screen on screen.
+  // screen on screen. An artwork that has to be on it comes to the middle if not.
   useLayoutEffect(() => {
     if (hang && scroller) {
       const anchor = anchorRef.current;
-      placeRef.current(anchor ? hang.anchorX(anchor) : 0);
+      const x = anchor ? hang.anchorX(anchor) : 0;
+      const reveal = revealRef.current;
+      revealRef.current = null;
+      const shown =
+        reveal === null || reveal >= hang.count
+          ? x
+          : revealedX(x, hang.placeOf(reveal), screen);
+      placeRef.current(shown);
+      if (shown !== x) {
+        anchorTo(pendingXRef.current);
+      }
     }
-  }, [anchorRef, anchorMoves, hang, scroller]);
+  }, [anchorRef, revealRef, anchorMoves, hang, scroller]);
 
   useLayoutEffect(() => {
     if (scroller && pendingXRef.current !== null) {
@@ -248,6 +259,16 @@ export function useWallScroll(
     reveal,
     holdMiddle,
   };
+}
+
+/** Stay at x with half of a place on the screen, or bring it to the middle. */
+function revealedX(
+  x: number,
+  { x: left, width }: { x: number; width: number },
+  screen: number,
+): number {
+  const shown = Math.min(left + width, x + screen) - Math.max(left, x);
+  return shown >= width / 2 ? x : left + width / 2 - screen / 2;
 }
 
 /** Move by a share of the screen's width. */

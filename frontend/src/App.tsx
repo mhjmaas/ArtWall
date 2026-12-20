@@ -60,6 +60,7 @@ export default function App() {
         lights={lights}
         random={random}
         anchorRef={navigation.anchorRef}
+        revealRef={navigation.revealRef}
         onAnchor={navigation.saveWallSoon}
         closedNote={navigation.closedNote}
         onClosedNoteRead={navigation.forgetClosedNote}

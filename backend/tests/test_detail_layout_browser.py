@@ -150,10 +150,13 @@ def test_tall_artwork_is_shown_whole(
 def test_opening_moves_toward_the_artwork_when_motion_is_welcome(
     browser: Browser, art_root: Path, tmp_path: Path, motion: str
 ) -> None:
-    """The frame comes closer, or is simply there with reduced motion."""
+    """Opened by its address, the frame comes closer, or is simply there with
+    reduced motion. From the wall, the zoom brings it closer instead."""
     with opened_artwork(
         browser, art_root, tmp_path / "data", reduced_motion=motion
     ) as page:
+        page.reload()
+        page.locator(".detail-label[aria-busy='false']").wait_for()
         duration = page.locator(".detail-picture").evaluate(
             "(node) => parseFloat(getComputedStyle(node).animationDuration)"
         )

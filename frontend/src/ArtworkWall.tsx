@@ -41,6 +41,8 @@ interface ArtworkWallProps {
   lights: Lights;
   random: RandomWork;
   anchorRef: RefObject<WallAnchor | null>;
+  /** An artwork to bring onto the screen when the wall comes back, if it is not. */
+  revealRef: RefObject<number | null>;
   onAnchor: () => void;
   /** Why the detail page closed by itself, for a while after it did. */
   closedNote: string | null;
@@ -67,6 +69,7 @@ export default function ArtworkWall({
   lights,
   random,
   anchorRef,
+  revealRef,
   onAnchor,
   closedNote,
   onClosedNoteRead,
@@ -108,6 +111,7 @@ export default function ArtworkWall({
     drawer.open && !drawer.sheet,
     state.anchorMoves,
     anchorRef,
+    revealRef,
     onAnchor,
   );
   const { hang, scroller } = scroll;

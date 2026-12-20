@@ -15,6 +15,7 @@ import { useDetailCheck } from "./useDetailCheck";
 import { useFormEntry } from "./useFormEntry";
 import { useWallData } from "./useWallData";
 import { useWallEntry } from "./useWallEntry";
+import { useWallReturn } from "./useWallReturn";
 import { positionOf, type FilterState } from "./wallState";
 
 /**
@@ -47,6 +48,7 @@ export function useNavigation() {
   const formEntry = useFormEntry(filters);
   // What to do once Back has closed the filters.
   const afterSheetRef = useRef<(() => void) | undefined>(undefined);
+  const wallReturn = useWallReturn(view, filters, state.batches);
 
   const followHistory = () => {
     wallEntry.cancel();
@@ -86,10 +88,14 @@ export function useNavigation() {
   };
   const followHistoryRef = useRef(followHistory);
   followHistoryRef.current = followHistory;
+  const wallReturnRef = useRef(wallReturn);
+  wallReturnRef.current = wallReturn;
   useEffect(() => {
-    const follow = () => {
+    const follow = (event: PopStateEvent) => {
       if (!isMoveHeld()) {
-        followHistoryRef.current();
+        wallReturnRef.current.followHistory(event, () =>
+          followHistoryRef.current(),
+        );
       }
     };
     window.addEventListener("popstate", follow);
@@ -159,10 +165,13 @@ export function useNavigation() {
   };
 
   const openFromWall = (artworkId: string, chosen: RandomChoice | null) => {
+    // Now, as a key may still move the wall while the zoom starts.
     saveWall();
-    pairRef.current = {};
-    pushEntry({ openedFromWall: true }, detailPath(artworkId, filters));
-    showDetail(artworkId, false, chosen);
+    wallReturn.open(artworkId, () => {
+      pairRef.current = {};
+      pushEntry({ openedFromWall: true }, detailPath(artworkId, filters));
+      showDetail(artworkId, false, chosen);
+    });
   };
   const openDetail = (artworkId: string, chosen: RandomChoice | null = null) =>
     closeFilters(() => openFromWall(artworkId, chosen));
@@ -245,11 +254,16 @@ export function useNavigation() {
     const outside =
       !artworkId ||
       (loaded && positionOf(state.batches, artworkId, expected) === null);
+    const leave = () => {
+      pushEntry({ anchor: anchorRef.current }, wallPath(filters));
+      setView(WALL);
+    };
     if (outside) {
       anchorRef.current = null;
+      leave();
+    } else {
+      wallReturn.close(leave);
     }
-    pushEntry({ anchor: anchorRef.current }, wallPath(filters));
-    setView(WALL);
   };
 
   const missing = useDetailCheck({
@@ -281,6 +295,7 @@ export function useNavigation() {
     wall,
     view,
     anchorRef,
+    revealRef: wallReturn.revealRef,
     closedNote,
     forgetClosedNote: useCallback(() => setClosedNote(null), []),
     saveWallSoon: wallEntry.saveSoon,
