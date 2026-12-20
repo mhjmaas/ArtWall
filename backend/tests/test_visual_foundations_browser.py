@@ -14,13 +14,13 @@ from PIL import Image
 from playwright.sync_api import Browser, Page, Route
 from wall_menu import open_menu
 
-from conftest import (
+from support.browser import (
     artwork_link,
-    make_image,
     running_server,
     wait_for_artwork,
     wait_for_titles,
 )
+from support.files import make_image
 
 EVENING = "document.documentElement.dataset.light = 'evening'"
 

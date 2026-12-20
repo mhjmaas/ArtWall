@@ -9,12 +9,8 @@ from filter_drawer import folder, open_filters, show
 from numbered_walls import numbered_wall, wait_for_zoom
 from playwright.sync_api import Browser, Page, Route, expect
 
-from conftest import (
-    artwork_link,
-    make_image,
-    running_server,
-    wait_for_titles,
-)
+from support.browser import artwork_link, running_server, wait_for_titles
+from support.files import make_image
 
 SCROLL_TO = """(x) => {
     const wall = document.querySelector('.wall-scroller');

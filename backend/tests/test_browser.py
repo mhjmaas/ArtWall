@@ -7,14 +7,13 @@ import pytest
 from playwright.sync_api import Browser, Route
 from wall_menu import rescan_from_menu
 
-from conftest import (
+from support.browser import (
     artwork_link,
-    file_snapshot,
-    make_image,
     running_server,
     wait_for_artwork,
     wait_for_titles,
 )
+from support.files import file_snapshot, make_image
 
 
 def test_browser_scan_to_wall_and_read_only(

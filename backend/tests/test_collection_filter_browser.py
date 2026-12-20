@@ -7,12 +7,8 @@ from pathlib import Path
 from filter_drawer import collection, folder, open_filters
 from playwright.sync_api import Browser
 
-from conftest import (
-    make_image,
-    running_server,
-    wait_for_artwork,
-    wait_for_titles,
-)
+from support.browser import running_server, wait_for_artwork, wait_for_titles
+from support.files import make_image
 
 
 def test_browser_sidecar_collections_compose_with_other_filter_groups(

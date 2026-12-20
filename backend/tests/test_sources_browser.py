@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 from edit_form import button, count, question, text
-from fake_source import BEDROOM, Museum, open_museum
 from folder_walls import DESKTOP, PHONE, TABLET
 from playwright.sync_api import Browser, Locator, Page, expect
 from wall_menu import menu, open_menu
 
-from conftest import artwork_link, running_server, wait_for_artwork
+from support.browser import artwork_link, running_server, wait_for_artwork
+from support.fake_source import BEDROOM, Museum, open_museum
 
 SECRET = "s3cret-key-of-the-user"
 CHICAGO = "Art Institute of Chicago"

@@ -16,7 +16,7 @@ from folder_walls import PHONE, TABLET
 from numbered_walls import wait_for_detail
 from playwright.sync_api import Browser, Page, expect
 
-from conftest import artwork_link, wait_for_titles
+from support.browser import artwork_link, wait_for_titles
 
 FOLDERS = {"A": 2, "B": 1}
 ALL = ["A 000", "A 001", "B 000"]

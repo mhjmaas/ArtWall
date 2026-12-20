@@ -10,7 +10,8 @@ from urllib.parse import parse_qs, urlsplit
 from PIL import Image
 from playwright.sync_api import Browser, Page, Route
 
-from conftest import hang_pictures, running_server, wait_for_artwork
+from support.browser import running_server, wait_for_artwork
+from support.files import hang_pictures
 
 DESKTOP = {"width": 1440, "height": 900}
 THUMBNAILS = "**/api/art/thumbnail*"

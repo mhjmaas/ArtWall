@@ -9,7 +9,7 @@ from urllib.parse import urlsplit
 from numbered_walls import numbered_wall, wait_for_detail, wait_for_zoom
 from playwright.sync_api import Browser, Page
 
-from conftest import artwork_link
+from support.browser import artwork_link
 
 DESKTOP = {"width": 1440, "height": 900}
 

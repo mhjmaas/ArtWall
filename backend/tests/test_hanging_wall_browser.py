@@ -10,7 +10,8 @@ import pytest
 from PIL import Image
 from playwright.sync_api import Browser, Page
 
-from conftest import artwork_link, make_image, running_server, wait_for_artwork
+from support.browser import artwork_link, running_server, wait_for_artwork
+from support.files import make_image
 
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}

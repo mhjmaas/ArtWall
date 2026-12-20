@@ -19,7 +19,8 @@ from filter_drawer import (
 from folder_walls import DESKTOP, PHONE, fill_folders, heading_words
 from playwright.sync_api import Browser, Page, expect
 
-from conftest import artwork_link, put_in, wait_for_titles
+from support.browser import artwork_link, wait_for_titles
+from support.files import put_in
 
 
 def focused(page: Page) -> str:

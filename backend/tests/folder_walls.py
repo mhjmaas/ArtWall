@@ -8,7 +8,8 @@ from pathlib import Path
 
 from playwright.sync_api import Browser, Locator, Page
 
-from conftest import make_image, running_server, wait_for_artwork
+from support.browser import running_server, wait_for_artwork
+from support.files import make_image
 
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}

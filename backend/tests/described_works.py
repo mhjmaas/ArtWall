@@ -9,7 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Page
 
-from conftest import make_image
+from support.files import make_image
 
 COAST = {"tags": ["Sea"], "collections": ["Monet by the sea"]}
 WORKS: dict[str, dict[str, Any]] = {

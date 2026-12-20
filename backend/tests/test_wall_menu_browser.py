@@ -13,7 +13,8 @@ from folder_walls import DESKTOP, PHONE, TABLET
 from playwright.sync_api import Browser, Page, expect
 from wall_menu import menu, menu_button, open_menu
 
-from conftest import artwork_link, make_image, running_server, wait_for_artwork
+from support.browser import artwork_link, running_server, wait_for_artwork
+from support.files import make_image
 
 SMALL_PHONE = {"width": 360, "height": 640}
 LANDSCAPE_PHONE = {"width": 844, "height": 390}

@@ -9,7 +9,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from playwright.sync_api import Browser, Page, Route
 
-from conftest import make_image, running_server, wait_for_artwork
+from support.browser import running_server, wait_for_artwork
+from support.files import make_image
 
 
 @contextmanager

@@ -9,7 +9,7 @@ from pathlib import Path
 from filter_drawer import favorites, open_filters
 from playwright.sync_api import Browser, Page, Route, expect
 
-from conftest import (
+from support.browser import (
     artwork_link,
     running_server,
     wait_for_artwork,

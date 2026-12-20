@@ -19,7 +19,8 @@ from wall_steps import (
     scroll_to,
 )
 
-from conftest import artwork_link, make_image, wait_for_artwork
+from support.browser import artwork_link, wait_for_artwork
+from support.files import make_image
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, TABLET])

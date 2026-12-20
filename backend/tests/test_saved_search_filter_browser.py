@@ -9,12 +9,8 @@ from filter_drawer import close_filters, collection, folder, open_filters
 from playwright.sync_api import Browser
 from wall_menu import rescan_from_menu
 
-from conftest import (
-    make_image,
-    running_server,
-    wait_for_artwork,
-    wait_for_titles,
-)
+from support.browser import running_server, wait_for_artwork, wait_for_titles
+from support.files import make_image
 
 
 def test_browser_saved_searches_compose_and_follow_catalog_changes(

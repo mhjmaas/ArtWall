@@ -10,7 +10,8 @@ from edit_form import box, button, count, form, open_form, question, text
 from numbered_walls import numbered_wall, wait_for_detail
 from playwright.sync_api import Browser, Page, Route, expect
 
-from conftest import artwork_link, make_image, running_server, wait_for_artwork
+from support.browser import artwork_link, running_server, wait_for_artwork
+from support.files import make_image
 
 CALM: dict[str, Any] = {
     "reduced_motion": "reduce",

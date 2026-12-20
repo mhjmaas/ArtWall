@@ -17,7 +17,7 @@ from folder_walls import (
 )
 from playwright.sync_api import Browser, expect
 
-from conftest import wait_for_artwork
+from support.browser import wait_for_artwork
 
 LANDSCAPE = {"width": 844, "height": 390}
 

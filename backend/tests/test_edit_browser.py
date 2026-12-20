@@ -10,7 +10,7 @@ import pytest
 from edit_form import box, button, count, form, open_form, question, text
 from playwright.sync_api import Browser, Page, Route, expect
 
-from conftest import label_of, opened_artwork
+from support.browser import label_of, opened_artwork
 
 CALM: dict[str, Any] = {"reduced_motion": "reduce"}
 PHONE: dict[str, Any] = {

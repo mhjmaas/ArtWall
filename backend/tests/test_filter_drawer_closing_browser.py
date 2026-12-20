@@ -9,7 +9,7 @@ from folder_walls import PHONE
 from numbered_walls import wait_for_detail
 from playwright.sync_api import Browser, Locator, Page, expect
 
-from conftest import artwork_link, wait_for_titles
+from support.browser import artwork_link, wait_for_titles
 
 FOLDERS = {"A": 2, "B": 1}
 

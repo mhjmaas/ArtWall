@@ -19,7 +19,7 @@ from folder_walls import DESKTOP, PHONE, TABLET, heading_words
 from numbered_walls import wait_for_detail
 from playwright.sync_api import Browser, Route, expect
 
-from conftest import wait_for_titles
+from support.browser import wait_for_titles
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, TABLET, PHONE])

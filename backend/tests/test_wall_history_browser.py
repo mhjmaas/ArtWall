@@ -12,13 +12,13 @@ from filter_drawer import folder as folder_option
 from numbered_walls import numbered_wall, wait_for_detail
 from playwright.sync_api import Browser, Page, expect
 
-from conftest import (
+from support.browser import (
     artwork_link,
-    make_image,
     running_server,
     wait_for_artwork,
     wait_for_titles,
 )
+from support.files import make_image
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}

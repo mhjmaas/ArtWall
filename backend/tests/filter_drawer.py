@@ -10,7 +10,7 @@ from pathlib import Path
 from folder_walls import DESKTOP, fill_folders
 from playwright.sync_api import Browser, Locator, Page
 
-from conftest import running_server, wait_for_artwork
+from support.browser import running_server, wait_for_artwork
 
 
 def drawer(page: Page) -> Locator:

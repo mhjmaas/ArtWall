@@ -10,7 +10,6 @@ from typing import Any
 
 import pytest
 from edit_form import box, button, count, form, open_form, text
-from fake_source import BEDROOM, Answer, Museum
 from lookup_panel import (
     look_up_bedroom,
     opened_lookup_form,
@@ -20,11 +19,12 @@ from lookup_panel import (
     status,
     words,
 )
-from lookup_requests import PICTURE_PATH, picture
 from playwright.sync_api import Browser, Page, expect
 from test_edit_browser import stored
 
-from conftest import describe_sunset
+from support.fake_source import BEDROOM, Answer, Museum
+from support.files import describe_sunset
+from support.lookup_requests import PICTURE_PATH, picture
 
 DESCRIPTION = "His room in Arles & its bed.\n\nOne of 3."
 

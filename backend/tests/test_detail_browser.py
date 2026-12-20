@@ -8,15 +8,15 @@ import pytest
 from filter_drawer import collection, folder, open_filters
 from playwright.sync_api import Browser, Route, expect
 
-from conftest import (
+from support.browser import (
     artwork_link,
-    describe_sunset,
     label_of,
     opened_artwork,
     running_server,
     wait_for_artwork,
     wait_for_titles,
 )
+from support.files import describe_sunset
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}

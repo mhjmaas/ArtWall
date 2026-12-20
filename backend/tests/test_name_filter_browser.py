@@ -16,7 +16,7 @@ from filter_drawer import (
 from folder_walls import heading_words
 from playwright.sync_api import Browser, expect
 
-from conftest import artwork_link, wait_for_titles
+from support.browser import artwork_link, wait_for_titles
 
 
 def test_headings_and_saved_searches_know_every_kind(

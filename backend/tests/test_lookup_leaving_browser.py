@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 from edit_form import box, button, count, form, question, text
-from fake_source import BEDROOM, Museum
 from folder_walls import PHONE, TABLET
 from lookup_panel import (
     look_up_bedroom,
@@ -18,7 +17,8 @@ from lookup_panel import (
 )
 from playwright.sync_api import Browser, Locator, Page, expect
 
-from conftest import artwork_link
+from support.browser import artwork_link
+from support.fake_source import BEDROOM, Museum
 
 ADD = {"edit": "Add details"}
 

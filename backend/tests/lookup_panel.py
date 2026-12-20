@@ -8,12 +8,12 @@ from pathlib import Path
 from typing import Any
 
 from edit_form import button, open_form
-from fake_source import Museum
 from folder_walls import DESKTOP
-from lookup_requests import settings_with_pictures
 from playwright.sync_api import Browser, Locator, Page, expect
 
-from conftest import opened_artwork
+from support.browser import opened_artwork
+from support.fake_source import Museum
+from support.lookup_requests import settings_with_pictures
 
 
 def use_sources(page: Page, museum: Museum, **paths: str) -> None:

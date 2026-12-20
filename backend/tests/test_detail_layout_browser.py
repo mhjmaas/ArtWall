@@ -9,7 +9,8 @@ from numbered_walls import wait_for_detail
 from PIL import Image
 from playwright.sync_api import Browser, FloatRect, Locator, Page, expect
 
-from conftest import describe_sunset, label_of, opened_artwork
+from support.browser import label_of, opened_artwork
+from support.files import describe_sunset
 
 DESKTOP = {"width": 1440, "height": 900}
 SMALL_DESKTOP = {"width": 1280, "height": 660}

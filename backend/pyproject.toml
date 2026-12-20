@@ -31,10 +31,12 @@ artwall = ["static/*", "static/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = ["-ra", "--import-mode=importlib"]
+# Makes tests/support importable, and the browser helpers until they move to e2e/.
+pythonpath = ["tests"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["artwall", "conftest"]
+known-first-party = ["artwall", "support"]
 
 [tool.importlinter]
 root_package = "artwall"

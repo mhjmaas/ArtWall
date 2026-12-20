@@ -18,7 +18,8 @@ from numbered_walls import fake_catalog, numbered_wall, wait_for_detail
 from playwright.sync_api import Browser, expect
 from wall_steps import CALM, ROWS, back, closer
 
-from conftest import artwork_link, make_image, running_server, wait_for_artwork
+from support.browser import artwork_link, running_server, wait_for_artwork
+from support.files import make_image
 
 LANDSCAPE_PHONE = {"width": 844, "height": 390}
 # Labels that touch an artwork, another label, or an edge of the wall.

@@ -10,13 +10,13 @@ from numbered_walls import numbered_wall, wait_for_detail
 from playwright.sync_api import Browser, Page, expect
 from wall_menu import menu, menu_button, open_menu
 
-from conftest import (
+from support.browser import (
     artwork_link,
-    make_image,
     running_server,
     wait_for_artwork,
     wait_for_titles,
 )
+from support.files import make_image
 
 GONE = "no longer in your art folder"
 UNMATCHED = "no longer matches the search and filters"

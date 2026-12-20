@@ -13,7 +13,7 @@ from playwright.sync_api import Browser, Locator, Page, Route, expect
 from wall_menu import menu, open_menu
 from wall_steps import CALM, SCROLL_LEFT, scroll_to
 
-from conftest import artwork_link, wait_for_artwork
+from support.browser import artwork_link, wait_for_artwork
 
 RANDOM = "**/api/art/random?*"
 LANDSCAPE_PHONE = {"width": 844, "height": 390}

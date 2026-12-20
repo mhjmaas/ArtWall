@@ -18,7 +18,12 @@ from folder_walls import (
 from numbered_walls import fake_catalog
 from playwright.sync_api import Browser, Route, expect
 
-from conftest import artwork_link, running_server, wait_for_artwork, wait_for_titles
+from support.browser import (
+    artwork_link,
+    running_server,
+    wait_for_artwork,
+    wait_for_titles,
+)
 
 ALL_VISIBLE_HANG = """() => [...document.querySelectorAll('[data-empty-place]')]
     .every((place) => {

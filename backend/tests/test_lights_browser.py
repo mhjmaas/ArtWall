@@ -12,7 +12,7 @@ from PIL import Image
 from playwright.sync_api import Browser, BrowserContext, Page, expect
 from wall_menu import choose_light, menu, open_menu
 
-from conftest import artwork_link, running_server, wait_for_artwork
+from support.browser import artwork_link, running_server, wait_for_artwork
 
 DAYLIGHT = ("rgb(185, 195, 191)", "light", "#b9c3bf")
 EVENING = ("rgb(57, 66, 63)", "dark", "#39423f")

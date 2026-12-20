@@ -8,13 +8,13 @@ from pathlib import Path
 from filter_drawer import folder, open_filters, show
 from playwright.sync_api import Browser, Route, expect
 
-from conftest import (
+from support.browser import (
     artwork_link,
-    make_image,
     running_server,
     wait_for_artwork,
     wait_for_titles,
 )
+from support.files import make_image
 
 
 def test_browser_filters_replace_loaded_wall_and_reset_paging(
