@@ -1,0 +1,240 @@
+/* The filter drawer above the ledge. useFilterDrawer.ts has the same two media
+   queries: below 40rem wide it is as narrow as a phone, and there and below 40rem
+   high it is a sheet that covers the wall. */
+
+@layer components {
+  .wall-controls {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    flex: none;
+    flex-direction: column-reverse;
+    order: 1;
+    /* Above an on-screen keyboard. */
+    translate: 0 calc(-1 * var(--keyboard-height, 0px));
+  }
+
+  .wall-controls:has(.filter-drawer) {
+    --ledge-height: 72px;
+  }
+
+  .wall-ledge-finding {
+    position: relative;
+    height: calc(var(--ledge-height) - 1px);
+    border-top: 1px solid var(--color-ledge-line);
+    box-shadow: none;
+  }
+
+  .filter-drawer {
+    display: flex;
+    height: min(
+      clamp(330px, 46dvh, 424px),
+      var(--visible-height, 100dvh) - var(--ledge-height) - env(safe-area-inset-bottom)
+    );
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+    outline: none;
+    animation: drawer-rise var(--duration-lift) var(--ease-settle);
+  }
+
+  @keyframes drawer-rise {
+    from {
+      translate: 0 40px;
+    }
+  }
+
+  .drawer-rail {
+    flex: none;
+    overflow-y: auto;
+    width: 212px;
+    padding: 18px 0 8px 12px;
+  }
+
+  .drawer-tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .drawer-tab {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    height: 44px;
+    padding: 0 14px 1px 12px;
+    cursor: pointer;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .drawer-tab span {
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .drawer-tab[aria-selected="true"] {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .drawer-tab[aria-selected="true"] span {
+    color: inherit;
+  }
+
+  .drawer-tab:focus-visible {
+    outline-offset: -5px;
+  }
+
+  .drawer-tab[aria-selected="true"]:focus-visible {
+    outline-color: var(--surface-fill-ink);
+  }
+
+  .drawer-pane {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 18px 24px 12px 28px;
+  }
+
+  .drawer-bar,
+  .drawer-form {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 20px;
+    min-height: 44px;
+    outline: none;
+  }
+
+  .drawer-bar h2 {
+    flex: 1;
+    min-width: 9rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: 1.25rem;
+    line-height: 1.25;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+
+  .drawer-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 24px;
+  }
+
+  .drawer-note,
+  .drawer-form-note {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--surface-soft);
+  }
+
+  /* Under the button that it is about. */
+  .drawer-reason {
+    text-align: end;
+  }
+
+  .drawer-note:empty {
+    display: none;
+  }
+
+  .drawer-form {
+    gap: 8px 20px;
+  }
+
+  .drawer-form-name {
+    display: flex;
+    flex: 0 1 34rem;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    white-space: nowrap;
+  }
+
+  p.drawer-form-name {
+    display: block;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .drawer-tokens {
+    display: flex;
+    flex: none;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    overflow-y: auto;
+    max-height: 88px;
+  }
+
+  .drawer-message {
+    max-width: 40rem;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+    font-size: 1.0625rem;
+  }
+
+  @media (hover: hover) {
+    .drawer-tab:hover:not([aria-selected="true"]) {
+      background: var(--color-ledge-line);
+    }
+  }
+
+  @media (width < 40rem) or (height < 40rem) {
+    .filter-drawer {
+      position: absolute;
+      inset-inline: 0;
+      bottom: 100%;
+      height: calc(
+        var(--visible-height, 100dvh) - var(--ledge-height) - env(safe-area-inset-bottom)
+      );
+      border-top: 0;
+      padding-top: env(safe-area-inset-top);
+    }
+  }
+
+  @media (width < 40rem) {
+    .filter-drawer {
+      flex-direction: column;
+    }
+
+    .drawer-rail {
+      overflow: auto hidden;
+      width: auto;
+      padding: 14px 12px 0;
+      scrollbar-width: none;
+    }
+
+    .drawer-tabs {
+      flex-direction: row;
+      gap: 4px;
+    }
+
+    .drawer-pane {
+      gap: 8px;
+      min-height: 0;
+      padding: 6px 16px 0;
+    }
+
+    .drawer-bar:has(.drawer-actions > :nth-child(3)) h2 {
+      position: absolute;
+      clip-path: inset(50%);
+    }
+
+    .drawer-actions {
+      gap: 0 20px;
+    }
+
+    .drawer-actions:has(> :nth-child(3)) {
+      flex: 1;
+      justify-content: space-between;
+    }
+  }
+}

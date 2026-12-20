@@ -1,55 +1,69 @@
 from __future__ import annotations
 
-import json
+import random
 import sqlite3
 from collections.abc import Sequence
 from contextlib import AbstractContextManager
+from dataclasses import dataclass
 from pathlib import Path
 
-from artwall.catalog_codec import string_list
-from artwall.catalog_cursor import resolve_cursor_in_connection
+from artwall.active_filters import NO_FILTERS, ActiveFilters, filter_condition
+from artwall.artwork_edit import ArtworkEdit, apply_edit, with_known_collections
+from artwall.catalog_codec import detail_from_row, record_from_row, row_from_record
 from artwall.catalog_matcher import CatalogMatcher
-from artwall.catalog_options import (
-    collection_filter_values,
-    collection_options_from_connection,
-    find_folder_options,
-    folder_options_from_connection,
+from artwall.catalog_options import FilterOptions, FilterOptionsReader
+from artwall.catalog_queries import (
+    select_orders,
+    select_page,
+    select_position,
+    summarize_matches,
 )
-from artwall.catalog_order import assign_catalog_order
-from artwall.catalog_page import CatalogCursor, CatalogPage
-from artwall.catalog_queries import count_page, select_page
-from artwall.catalog_snapshot import publish_staged_records, stage_records
-from artwall.collection_filters import CollectionIdentity, InvalidCollectionFilter
+from artwall.catalog_schema import initialize_database
+from artwall.catalog_sections import FolderSections, folder_sections
+from artwall.catalog_snapshot import (
+    CatalogCommit,
+    NoArtFoundError,
+    advance_snapshot,
+    last_commit,
+    publish_staged_records,
+    remember_former_ids,
+    snapshot_version,
+    stage_records,
+)
 from artwall.database import connect_database
-from artwall.saved_searches import SAVED_SEARCH_SCHEMA, SavedSearchStore
-from artwall.scanner import ArtworkRecord
+from artwall.known_files import KnownFiles
+from artwall.saved_searches import SavedSearchStore
+from artwall.scanner import ArtworkRecord, ImageFile
+from artwall.snapshot_cache import SnapshotCache
+from artwall.styles import find_style
 
-__all__ = ["Catalog", "CollectionIdentity", "InvalidCollectionFilter"]
 
-SCHEMA = """
-CREATE TABLE IF NOT EXISTS artworks (
-    id TEXT PRIMARY KEY,
-    sha256 TEXT NOT NULL,
-    relative_path TEXT NOT NULL UNIQUE,
-    title TEXT NOT NULL,
-    artist TEXT,
-    year INTEGER,
-    tags TEXT NOT NULL DEFAULT '[]',
-    collections TEXT NOT NULL DEFAULT '[]',
-    favorite INTEGER NOT NULL DEFAULT 0,
-    width INTEGER,
-    height INTEGER,
-    orientation INTEGER,
-    format TEXT,
-    file_size INTEGER NOT NULL,
-    modified_at REAL NOT NULL,
-    catalog_order INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS artworks_path_order
-    ON artworks (relative_path COLLATE NOCASE, id);
-CREATE INDEX IF NOT EXISTS artworks_sha256
-    ON artworks (sha256);
-"""
+@dataclass(frozen=True)
+class CatalogPage:
+    """One bounded page of the Active result set, and the size of the whole set."""
+
+    records: list[ArtworkRecord]
+    total: int
+    snapshot: int
+
+
+@dataclass(frozen=True)
+class RandomChoice:
+    """An artwork chosen from the Active result set, and its position there."""
+
+    record: ArtworkRecord
+    position: int
+
+
+@dataclass(frozen=True)
+class ArtworkPlace:
+    """Where an artwork is in the Active result set of a catalog snapshot."""
+
+    # Its present Artwork ID, or None when it is gone.
+    id: str | None
+    # None when it does not match.
+    position: int | None
+    snapshot: int
 
 
 class Catalog:
@@ -59,190 +73,185 @@ class Catalog:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
         self.saved_searches = SavedSearchStore(data_dir)
-        self._folder_options: tuple[str, ...] | None = None
+        self._sections = SnapshotCache(folder_sections)
+        self._filter_options = FilterOptionsReader(self.saved_searches, self._sections)
 
     def connect(self) -> AbstractContextManager[sqlite3.Connection]:
         """Open a transactional connection to the catalog database."""
         return connect_database(self.data_dir, self.db_path)
 
     def initialize(self) -> None:
-        """Create or migrate the catalog schema."""
+        """Create the catalog when it is missing, or refuse one of another version."""
+        initialize_database(self.data_dir, self.db_path)
+
+    def match(self, records: Sequence[ArtworkRecord]) -> list[str | None]:
+        """Return the cataloged Artwork ID of each scanned record, or None if new."""
+        self.initialize()
         with self.connect() as connection:
-            connection.executescript(SCHEMA + SAVED_SEARCH_SCHEMA)
-            columns = {
-                row["name"] for row in connection.execute("PRAGMA table_info(artworks)")
-            }
-            for column in ("tags", "collections"):
-                if column not in columns:
-                    connection.execute(
-                        f"ALTER TABLE artworks ADD COLUMN {column} "
-                        "TEXT NOT NULL DEFAULT '[]'"
-                    )
-            if "favorite" not in columns:
-                connection.execute(
-                    "ALTER TABLE artworks ADD COLUMN favorite "
-                    "INTEGER NOT NULL DEFAULT 0"
-                )
-            if "catalog_order" not in columns:
-                connection.execute(
-                    "ALTER TABLE artworks ADD COLUMN catalog_order "
-                    "INTEGER NOT NULL DEFAULT 0"
-                )
-                assign_catalog_order(connection)
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS artworks_favorite "
-                "ON artworks (favorite)"
-            )
-            connection.execute(
-                "CREATE INDEX IF NOT EXISTS artworks_catalog_order "
-                "ON artworks (catalog_order, id)"
-            )
+            return CatalogMatcher(connection).plan(records)
 
     def replace_all(self, records: Sequence[ArtworkRecord]) -> None:
-        """Atomically merge and replace the catalog snapshot."""
+        """Atomically merge and replace the catalog snapshot.
+
+        No art at all more likely means that a drive is not connected than that
+        every artwork was deleted, so then the Favorites and edits stay.
+        """
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            matcher = CatalogMatcher(connection, self.record_from_row)
+            if not records and connection.execute("SELECT 1 FROM artworks").fetchone():
+                raise NoArtFoundError
+            matcher = CatalogMatcher(connection)
             previous_ids = matcher.plan(records)
             stage_records(connection, records, previous_ids, matcher.get)
             publish_staged_records(connection)
-        self._folder_options = find_folder_options(
-            record.relative_path for record in records
-        )
+            remember_former_ids(connection, records, previous_ids)
 
-    def folder_options(self) -> list[str]:
-        """Return all physical folders, including ancestors of nested artwork."""
-        options = self._folder_options
-        if options is None:
-            self.initialize()
-            with self.connect() as connection:
-                options = folder_options_from_connection(connection)
-            self._folder_options = options
-        return list(options)
-
-    def list_page(
-        self,
-        limit: int,
-        offset: int,
-        query: str = "",
-        folders: Sequence[str] = (),
-        collections: Sequence[str] = (),
-        favorite: bool | None = None,
-    ) -> tuple[list[ArtworkRecord], int]:
+    def last_commit(self) -> CatalogCommit | None:
+        """Return when the latest snapshot was published, or None without one."""
         self.initialize()
         with self.connect() as connection:
-            connection.execute("BEGIN")
-            page = self._list_page(
-                connection, limit, offset, query, folders, collections, favorite
+            return last_commit(connection)
+
+    def known_files(self) -> KnownFiles:
+        """Return the files that the current snapshot was made from."""
+        self.initialize()
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT relative_path, file_size, modified_at, sha256 FROM artworks"
             )
-            return page.records, page.total
+            return KnownFiles((ImageFile(*file), sha256) for *file, sha256 in rows)
 
     def snapshot_page(
         self,
         limit: int,
         offset: int | None,
-        query: str = "",
-        folders: Sequence[str] = (),
-        collections: Sequence[str] = (),
-        favorite: bool | None = None,
-        after: CatalogCursor | str | None = None,
-    ) -> tuple[CatalogPage, list[str], list[CollectionIdentity]]:
-        """Return a page and filter options from one catalog snapshot."""
+        filters: ActiveFilters = NO_FILTERS,
+        after: str | None = None,
+    ) -> CatalogPage:
+        """Return a page that starts at an offset, or after a given Artwork ID."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
-            resolved_after = resolve_cursor_in_connection(
-                connection, after, self.record_from_row
-            )
-            page = self._list_page(
-                connection,
-                limit,
-                offset,
-                query,
-                folders,
-                collections,
-                favorite,
-                resolved_after,
-            )
-            folder_options = folder_options_from_connection(connection)
-            collection_options = collection_options_from_connection(
-                connection, self.saved_searches
-            )
-            return page, list(folder_options), collection_options
-
-    def _list_page(
-        self,
-        connection: sqlite3.Connection,
-        limit: int,
-        offset: int | None,
-        query: str,
-        folders: Sequence[str],
-        collections: Sequence[str],
-        favorite: bool | None,
-        after: CatalogCursor | None = None,
-    ) -> CatalogPage:
-        text_terms = json.dumps(query.split())
-        folder_values = json.dumps([folder for folder in folders if folder])
-        selected_collections = collection_filter_values(collections)
-        collection_values = json.dumps(selected_collections)
-        saved_search_values = json.dumps(
-            self.saved_searches.filter_values(
-                connection,
-                [
-                    option["name"]
-                    for option in selected_collections
-                    if option["source"] == "saved-search"
-                ],
-            )
-        )
-        total = count_page(
-            connection,
-            text_terms,
-            folder_values,
-            collection_values,
-            saved_search_values,
-            favorite=favorite,
-        )
-        rows = select_page(
-            connection,
-            text_terms,
-            folder_values,
-            collection_values,
-            saved_search_values,
-            limit + 1,
-            offset if offset is not None else 0,
-            favorite=favorite,
-            after=after,
-        )
-        has_more = len(rows) > limit
-        records = [self.record_from_row(row) for row in rows[:limit]]
+            after_order = None
+            if after is not None:
+                after_order = self._order_of(connection, after)
+                if after_order is None:
+                    raise ValueError(
+                        "The artwork to continue after is not in the catalog"
+                    )
+            matching = filter_condition(connection, filters, self.saved_searches)
+            total = summarize_matches(connection, matching).count
+            rows = select_page(connection, matching, limit, offset or 0, after_order)
+            snapshot = snapshot_version(connection)
         return CatalogPage(
-            records,
-            total,
-            offset if offset is not None else 0,
-            has_more,
-            keyset=offset is None or after is not None,
+            records=[record_from_row(row) for row in rows],
+            total=total,
+            snapshot=snapshot,
         )
+
+    def filter_options(self) -> FilterOptions:
+        """Return every filter option of the current catalog snapshot."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN")
+            return self._filter_options.read(connection)
+
+    def sections(self) -> FolderSections:
+        """Return the folder sections of the current catalog snapshot."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN")
+            return FolderSections(
+                snapshot=snapshot_version(connection),
+                sections=self._sections.read(connection),
+            )
+
+    def place_of(self, artwork_id: str, filters: ActiveFilters) -> ArtworkPlace:
+        """Find an artwork in the Active result set, also by a former ID."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN")
+            matching = filter_condition(connection, filters, self.saved_searches)
+            row = self._find(connection, artwork_id)
+            snapshot = snapshot_version(connection)
+            if row is None:
+                return ArtworkPlace(None, None, snapshot)
+            position = select_position(connection, matching, row["catalog_order"])
+            return ArtworkPlace(row["id"], position, snapshot)
+
+    def choose_random(
+        self, filters: ActiveFilters, left_out: str | None = None
+    ) -> RandomChoice | None:
+        """Choose any match with the same chance, or None when nothing matches.
+
+        The artwork to leave out is only chosen when it is the only match.
+        """
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN")
+            matching = filter_condition(connection, filters, self.saved_searches)
+            orders = select_orders(connection, matching)
+            if not orders:
+                return None
+            left_out_order = None
+            if left_out is not None and len(orders) > 1:
+                left_out_order = self._order_of(connection, left_out)
+            position = random.randrange(len(orders))
+            while orders[position] == left_out_order:
+                position = random.randrange(len(orders))
+            row = connection.execute(
+                "SELECT * FROM artworks WHERE catalog_order = ?", (orders[position],)
+            ).fetchone()
+        return RandomChoice(record_from_row(row), position)
+
+    @staticmethod
+    def _find(connection: sqlite3.Connection, artwork_id: str) -> sqlite3.Row | None:
+        """Find an artwork by its Artwork ID, or by one that it had before."""
+        row: sqlite3.Row | None = connection.execute(
+            """
+            SELECT * FROM artworks WHERE id = coalesce(
+                (SELECT artwork_id FROM former_ids WHERE former_id = ?), ?
+            )
+            """,
+            (artwork_id, artwork_id),
+        ).fetchone()
+        return row
+
+    def _order_of(self, connection: sqlite3.Connection, artwork_id: str) -> int | None:
+        row = self._find(connection, artwork_id)
+        return None if row is None else row["catalog_order"]
 
     def get(self, artwork_id: str) -> ArtworkRecord | None:
+        """Return one artwork with everything that is stored about it."""
         self.initialize()
         with self.connect() as connection:
             row = connection.execute(
-                """
-                SELECT
-                    id, sha256, relative_path, title, artist, year, tags, collections, favorite,
-                    width, height, orientation, format, file_size, modified_at, catalog_order
-                FROM artworks
-                WHERE id = ?
-                """,
-                (artwork_id,),
+                "SELECT * FROM artworks WHERE id = ?", (artwork_id,)
             ).fetchone()
-        return self.record_from_row(row) if row is not None else None
+        return detail_from_row(row) if row is not None else None
 
-    def set_favorite(
-        self, artwork_id: str, favorite: bool
-    ) -> ArtworkRecord | None:
+    def find(self, artwork_id: str) -> ArtworkRecord | None:
+        """Return one artwork like get, also by an Artwork ID that it had before."""
+        self.initialize()
+        with self.connect() as connection:
+            row = self._find(connection, artwork_id)
+        return detail_from_row(row) if row is not None else None
+
+    def find_style(self, name: str) -> str | None:
+        """Return a style as it is spelled in the list, or None if it is not there."""
+        self.initialize()
+        with self.connect() as connection:
+            return find_style(connection, name)
+
+    def content_hashes(self) -> set[str]:
+        """Return the content hash of every artwork, once for duplicates."""
+        self.initialize()
+        with self.connect() as connection:
+            rows = connection.execute("SELECT DISTINCT sha256 FROM artworks")
+            return {row["sha256"] for row in rows}
+
+    def set_favorite(self, artwork_id: str, favorite: bool) -> ArtworkRecord | None:
         """Persist one artwork's favorite attribute and return the updated record."""
         self.initialize()
         with self.connect() as connection:
@@ -256,26 +265,26 @@ class Catalog:
             row = connection.execute(
                 "SELECT * FROM artworks WHERE id = ?", (artwork_id,)
             ).fetchone()
-        return self.record_from_row(row) if row is not None else None
+        return detail_from_row(row) if row is not None else None
 
-    @staticmethod
-    def record_from_row(row: sqlite3.Row) -> ArtworkRecord:
-        """Build an artwork record from a catalog row."""
-        return ArtworkRecord(
-            id=row["id"],
-            sha256=row["sha256"],
-            relative_path=row["relative_path"],
-            title=row["title"],
-            artist=row["artist"],
-            year=row["year"],
-            tags=string_list(row["tags"]),
-            collections=string_list(row["collections"]),
-            favorite=bool(row["favorite"]),
-            width=row["width"],
-            height=row["height"],
-            orientation=row["orientation"],
-            format=row["format"],
-            file_size=row["file_size"],
-            modified_at=row["modified_at"],
-            catalog_order=row["catalog_order"],
-        )
+    def save_edit(self, artwork_id: str, edit: ArtworkEdit) -> ArtworkRecord | None:
+        """Save what a user changed, and return the artwork, or None if unknown.
+
+        The file may have been renamed or changed since, so a former Artwork ID will
+        do. What is kept for each snapshot is worked out again when it is next read.
+        """
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self._find(connection, artwork_id)
+            if row is None:
+                return None
+            record = detail_from_row(row)
+            record = apply_edit(
+                record, with_known_collections(connection, record, edit)
+            )
+            values = row_from_record(record)
+            columns = ", ".join(f"{column} = :{column}" for column in values)
+            connection.execute(f"UPDATE artworks SET {columns} WHERE id = :id", values)
+            advance_snapshot(connection)
+        return record

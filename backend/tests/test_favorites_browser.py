@@ -1,163 +1,104 @@
-"""Browser coverage for favorite toggles and the Favorites filter."""
+"""Browser coverage for the favorite toggle and the Favorites filter."""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
-from playwright.sync_api import Browser, Page, Route
-
-# isort: split
-from conftest import running_server
-
-
-def wait_for_titles(page: Page, titles: list[str]) -> None:
-    """Wait until the visible wall contains exactly the expected titles."""
-    page.wait_for_function(
-        """(expected) => {
-            const actual = [...document.querySelectorAll('.art-card h2')]
-                .map((node) => node.textContent);
-            return JSON.stringify(actual) === JSON.stringify(expected);
-        }""",
-        arg=titles,
-    )
+from conftest import (
+    artwork_link,
+    running_server,
+    wait_for_artwork,
+    wait_for_titles,
+)
+from filter_drawer import favorites, open_filters
+from playwright.sync_api import Browser, Page, Route, expect
 
 
-def test_browser_favorite_toggle_filter_and_immediate_removal(
+@contextmanager
+def open_wall(browser: Browser, art_root: Path, data_dir: Path) -> Iterator[Page]:
+    """Open the wall of a fresh server once its artwork hangs."""
+    with running_server(art_root, data_dir) as base_url:
+        page = browser.new_page(
+            base_url=base_url, viewport={"width": 1280, "height": 900}
+        )
+        page.goto("/", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        yield page
+
+
+def open_detail(page: Page, title: str) -> None:
+    """Open an artwork's detail page from the wall."""
+    artwork_link(page, title).click()
+    page.get_by_role("heading", name=title, level=1).wait_for()
+
+
+def wait_until(page: Page, requests: list[object]) -> None:
+    """Wait until a route or request handler has collected something."""
+    for _ in range(100):
+        if requests:
+            return
+        page.wait_for_timeout(25)
+    raise AssertionError("Expected a request")
+
+
+def test_browser_favorites_filter_follows_the_detail_toggle(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Unfavoriting removes a card from Favorites without losing other views."""
-    with running_server(
-        art_root, tmp_path / "browser-favorites-private-data"
-    ) as base_url:
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
+    """Favorites are marked on the detail page and narrow the wall."""
+    with open_wall(browser, art_root, tmp_path / "data") as page:
+        assert page.locator("#wall").get_by_role("button").count() == 0
+        for title in ("Sunset One", "Blue Ray"):
+            open_detail(page, title)
+            page.get_by_role("button", name="Favorite", exact=True).click()
+            page.get_by_role("button", name="Favorited").wait_for()
+            page.get_by_role("link", name="Back to wall").click()
 
-        sunset = page.locator(".art-card").filter(has_text="Sunset One")
-        blue = page.locator(".art-card").filter(has_text="Blue Ray")
-        sunset.get_by_role(
-            "button", name="Favorite Sunset One", exact=True
-        ).focus()
+        open_filters(page)
+        favorites(page).focus()
         page.keyboard.press("Space")
-        blue.get_by_role("button", name="Favorite Blue Ray", exact=True).click()
-        sunset.get_by_role(
-            "button", name="Unfavorite Sunset One", exact=True
-        ).wait_for()
-        blue.get_by_role(
-            "button", name="Unfavorite Blue Ray", exact=True
-        ).wait_for()
+        wait_for_titles(page, ["Sunset One", "Blue Ray"])
 
-        favorites_filter = page.get_by_role(
-            "checkbox", name="Favorites only", exact=True
-        )
-        favorites_filter.focus()
-        page.keyboard.press("Space")
-        wait_for_titles(page, ["Blue Ray", "Sunset One"])
-
-        sunset.get_by_role(
-            "button", name="Unfavorite Sunset One", exact=True
-        ).click()
+        page.keyboard.press("Escape")
+        open_detail(page, "Sunset One")
+        page.get_by_role("button", name="Favorited").click()
+        page.get_by_role("button", name="Favorite", exact=True).wait_for()
+        page.go_back()
         wait_for_titles(page, ["Blue Ray"])
 
-        favorites_filter.uncheck()
-        wait_for_titles(
-            page, ["Copy", "Blue Ray", "Sunset One"]
-        )
-        assert sunset.get_by_role(
-            "button", name="Favorite Sunset One", exact=True
-        ).get_attribute("aria-pressed") == "false"
-        assert blue.get_by_role(
-            "button", name="Unfavorite Blue Ray", exact=True
-        ).get_attribute("aria-pressed") == "true"
+        open_filters(page)
+        favorites(page).uncheck()
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
 
 
-def test_browser_detail_favorite_toggle_updates_wall(
+def test_browser_newer_filter_wins_over_a_favorites_refresh(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """The detail toggle uses the same persisted artwork state as the wall."""
-    with running_server(
-        art_root, tmp_path / "browser-favorites-detail-private-data"
-    ) as base_url:
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        card = page.locator(".art-card").filter(has_text="Sunset One")
-        card.get_by_role("link").click()
-        page.get_by_role("heading", name="Sunset One", level=1).wait_for()
+    """A slow refresh after unfavoriting cannot replace a newer filtered wall."""
+    with open_wall(browser, art_root, tmp_path / "data") as page:
+        open_detail(page, "Blue Ray")
+        page.get_by_role("button", name="Favorite", exact=True).click()
+        page.get_by_role("button", name="Favorited").wait_for()
+        page.go_back()
+        open_filters(page)
+        favorites(page).check()
+        wait_for_titles(page, ["Blue Ray"])
+        page.keyboard.press("Escape")
+        open_detail(page, "Blue Ray")
 
-        page.get_by_role(
-            "button", name="Favorite Sunset One", exact=True
-        ).click()
-        page.get_by_role(
-            "button", name="Unfavorite Sunset One", exact=True
-        ).wait_for()
-        page.get_by_role("link", name="Back to wall").click()
-        page.wait_for_selector(".art-card")
+        held: list[Route] = []
+        page.route("**/api/art?*", held.append)
+        page.get_by_role("button", name="Favorited").click()
+        wait_until(page, held)
+        page.unroute("**/api/art?*")
 
-        card = page.locator(".art-card").filter(has_text="Sunset One")
-        assert card.get_by_role(
-            "button", name="Unfavorite Sunset One", exact=True
-        ).get_attribute("aria-pressed") == "true"
-
-
-def test_browser_unfavorite_during_filter_load_refreshes_active_results(
-    browser: Browser, art_root: Path, tmp_path: Path
-) -> None:
-    """A favorite refresh cannot overwrite a newer filtered wall."""
-    with running_server(
-        art_root, tmp_path / "browser-favorites-filter-race-private-data"
-    ) as base_url:
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        sunset = page.locator(".art-card").filter(has_text="Sunset One")
-        blue = page.locator(".art-card").filter(has_text="Blue Ray")
-        sunset.get_by_role(
-            "button", name="Favorite Sunset One", exact=True
-        ).click()
-        blue.get_by_role("button", name="Favorite Blue Ray", exact=True).click()
-        sunset.get_by_role(
-            "button", name="Unfavorite Sunset One", exact=True
-        ).wait_for()
-        blue.get_by_role(
-            "button", name="Unfavorite Blue Ray", exact=True
-        ).wait_for()
-        page.get_by_role(
-            "checkbox", name="Favorites only", exact=True
-        ).check()
-        wait_for_titles(page, ["Blue Ray", "Sunset One"])
-
-        held_routes: list[Route] = []
-        hold_next = True
-
-        def hold_first_favorites(route: Route) -> None:
-            nonlocal hold_next
-            if (
-                hold_next
-                and route.request.method == "GET"
-                and "favorite=true" in route.request.url
-            ):
-                hold_next = False
-                held_routes.append(route)
-                return
-            route.continue_()
-
-        page.route("**/api/art?*", hold_first_favorites)
-        blue.get_by_role(
-            "button", name="Unfavorite Blue Ray", exact=True
-        ).click()
-        for _ in range(100):
-            if held_routes:
-                break
-            page.wait_for_timeout(25)
-        assert held_routes
-
-        hold_next = False
+        page.go_back()
+        open_filters(page)
+        favorites(page).uncheck()
         page.get_by_role("searchbox", name="Search artwork").fill("sunset")
         wait_for_titles(page, ["Sunset One"])
-        page.wait_for_function(
-            "() => document.querySelector('#wall')?.getAttribute('aria-busy') === 'false'"
-        )
+        expect(page.locator("#wall")).to_have_attribute("aria-busy", "false")
         wait_for_titles(page, ["Sunset One"])
 
 
@@ -165,84 +106,51 @@ def test_browser_favorite_failure_can_be_retried(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     """A failed toggle preserves state and allows a successful retry."""
-    with running_server(
-        art_root, tmp_path / "browser-favorites-retry-private-data"
-    ) as base_url:
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        fail_favorite = True
-
-        def favorite_response(route: Route) -> None:
-            if fail_favorite:
-                route.fulfill(
-                    status=500,
-                    content_type="application/json",
-                    body='{"detail":"failed"}',
-                )
-            else:
-                route.continue_()
-
-        page.route("**/favorite", favorite_response)
-        page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        card = page.locator(".art-card").filter(has_text="Sunset One")
-        favorite = card.get_by_role(
-            "button", name="Favorite Sunset One", exact=True
-        )
+    with open_wall(browser, art_root, tmp_path / "data") as page:
+        open_detail(page, "Sunset One")
+        page.route("**/favorite", lambda route: route.fulfill(status=500))
+        favorite = page.get_by_role("button", name="Favorite", exact=True)
         favorite.click()
-        page.get_by_role("alert").filter(
+        failure = page.get_by_role("alert").filter(
             has_text="Favorite could not be updated"
-        ).wait_for()
+        )
+        failure.wait_for()
         assert favorite.get_attribute("aria-pressed") == "false"
 
-        fail_favorite = False
+        page.unroute("**/favorite")
         favorite.click()
-        card.get_by_role(
-            "button", name="Unfavorite Sunset One", exact=True
-        ).wait_for()
-        assert page.get_by_role("alert").filter(
-            has_text="Favorite could not be updated"
-        ).count() == 0
+        page.get_by_role("button", name="Favorited").wait_for()
+        assert failure.count() == 0
 
 
-def test_browser_favorite_request_aborts_on_navigation(
+def test_browser_favorite_change_finishes_after_leaving(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Leaving the wall cancels an in-flight favorite request."""
-    with running_server(
-        art_root, tmp_path / "browser-favorites-abort-private-data"
-    ) as base_url:
-        page = browser.new_page(viewport={"width": 1280, "height": 900})
-        held_routes: list[Route] = []
-        failed_requests: list[str] = []
+    """The wall learns the result of a change that the page did not wait for."""
+    with open_wall(browser, art_root, tmp_path / "data") as page:
+        open_detail(page, "Copy")
+        held: list[Route] = []
+        page.route("**/favorite", held.append)
+        page.get_by_role("button", name="Favorite", exact=True).click()
+        wait_until(page, held)
 
-        def hold_favorite(route: Route) -> None:
-            held_routes.append(route)
-
-        page.route("**/favorite", hold_favorite)
-        page.on(
-            "requestfailed",
-            lambda request: failed_requests.append(request.url)
-            if "/favorite" in request.url
-            else None,
-        )
-        page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        card = page.locator(".art-card").filter(has_text="Sunset One")
-        card.get_by_role(
-            "button", name="Favorite Sunset One", exact=True
-        ).click()
-        for _ in range(100):
-            if held_routes:
-                break
-            page.wait_for_timeout(25)
-        assert held_routes
-
-        card.get_by_role("link").click()
+        page.keyboard.press("ArrowRight")
         page.get_by_role("heading", name="Sunset One", level=1).wait_for()
-        for _ in range(100):
-            if failed_requests:
-                break
-            page.wait_for_timeout(25)
-        assert any("/favorite" in url for url in failed_requests)
-        for route in held_routes:
-            route.abort()
+        for route in held:
+            route.continue_()
+        page.keyboard.press("ArrowLeft")
+        page.get_by_role("button", name="Favorited").wait_for()
+
+        page.get_by_role("link", name="Back to wall").click()
+        open_filters(page)
+        favorites(page).check()
+        wait_for_titles(page, ["Copy"])
+        page.keyboard.press("Escape")
+        open_detail(page, "Copy")
+        held.clear()
+        page.get_by_role("button", name="Favorited").click()
+        wait_until(page, held)
+        page.keyboard.press("Escape")
+        wait_for_titles(page, ["Copy"])
+        held[0].continue_()
+        wait_for_titles(page, [])

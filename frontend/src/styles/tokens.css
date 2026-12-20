@@ -1,0 +1,112 @@
+/* Design tokens. DESIGN.md explains them. */
+
+@theme static {
+  --font-sans: "Ysabeau Office", "Gill Sans", "Optima", sans-serif;
+  --font-wall: "Ysabeau", "Gill Sans", "Optima", sans-serif;
+
+  --spacing-sm: 0.75rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
+
+  /* Same in every light. */
+  --color-ink: #161c1a;
+  --color-dot: #c8141f;
+  --color-frame-black: #211d1a;
+  --color-frame-walnut: #5a3a26;
+  --color-frame-oak: #b48a57;
+  --color-frame-white: #f3f2ee;
+  --color-picture-ground: #98a19d;
+  --color-picture-unavailable: #e9ece8;
+  --color-swatch-line: #9aa49f;
+  --color-swatch-picture: #6f8288;
+  --color-field: #ffffff;
+  --color-field-line: #828d88;
+  --color-note: #dfe7e3;
+
+  /* Daylight. */
+  --color-wall: #b9c3bf;
+  --color-on-wall: #161c1a;
+  --color-on-wall-soft: #37423e;
+  --color-ledge: #f4f6f3;
+  --color-ledge-lip: #ffffff;
+  --color-on-ledge: #161c1a;
+  --color-on-ledge-soft: #525c58;
+  --color-ledge-line: #cdd4cf;
+  --color-label: #fbfcfa;
+  --color-label-line: #d5dad6;
+  --color-picture-loading: #98a19d;
+  --color-on-label: #161c1a;
+  --color-on-label-soft: #525c58;
+  --color-shade: rgb(20 32 30);
+  --color-glow: rgb(255 255 255 / 0.42);
+  --color-spotlight: transparent;
+
+  /* With its lip, without the safe area under it. */
+  --ledge-height: 72px;
+
+  /* Evening replaces the daylight tokens of the same name below. */
+  --evening-wall: #39423f;
+  --evening-on-wall: #f1f4f1;
+  --evening-on-wall-soft: #c3ccc7;
+  --evening-ledge: #1f2523;
+  --evening-ledge-lip: #4b5551;
+  --evening-on-ledge: #f1f4f1;
+  --evening-on-ledge-soft: #c3ccc7;
+  --evening-ledge-line: #3d4743;
+  --evening-label: #e9ece8;
+  --evening-label-line: #c6ccc8;
+  --evening-picture-loading: #59635f;
+  --evening-shade: rgb(0 0 0);
+  --evening-glow: rgb(255 240 214 / 0.08);
+  --evening-spotlight: rgb(255 232 196 / 0.4);
+
+  --duration-quick: 150ms;
+  --duration-lift: 350ms;
+  --duration-approach: 600ms;
+  --duration-dim: 400ms;
+  --duration-mat: 500ms;
+  --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
+  --hover-lift: -3px;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  /* Set data-light="evening" on the root element to light the whole app. */
+  :root[data-light="evening"] {
+    color-scheme: dark;
+    --color-wall: var(--evening-wall);
+    --color-on-wall: var(--evening-on-wall);
+    --color-on-wall-soft: var(--evening-on-wall-soft);
+    --color-ledge: var(--evening-ledge);
+    --color-ledge-lip: var(--evening-ledge-lip);
+    --color-on-ledge: var(--evening-on-ledge);
+    --color-on-ledge-soft: var(--evening-on-ledge-soft);
+    --color-ledge-line: var(--evening-ledge-line);
+    --color-label: var(--evening-label);
+    --color-label-line: var(--evening-label-line);
+    --color-picture-loading: var(--evening-picture-loading);
+    --color-shade: var(--evening-shade);
+    --color-glow: var(--evening-glow);
+    --color-spotlight: var(--evening-spotlight);
+  }
+
+  @media (width >= 40rem) {
+    :root {
+      --ledge-height: 76px;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root {
+      --duration-quick: 0s;
+      --duration-lift: 0s;
+      --duration-approach: 0s;
+      --duration-dim: 0s;
+      --duration-mat: 0s;
+      --hover-lift: 0px;
+    }
+  }
+}

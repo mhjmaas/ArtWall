@@ -1,15 +1,18 @@
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
 import unicodedata
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path, PurePosixPath
-from typing import Any
+from typing import Any, Literal, NamedTuple
 
-from artwall.artwork_matching import match_previous_records
 from artwall.metadata import read_image_metadata, read_sidecar_metadata
+from artwall.origins import Origins
+
+logger = logging.getLogger(__name__)
 
 SUPPORTED_EXTENSIONS = frozenset(
     {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
@@ -19,9 +22,27 @@ THUMBNAIL_DIRECTORIES = frozenset(
 )
 
 
+ArtworkKind = Literal["art", "ai-image", "other"]
+CurationStatus = Literal[
+    "not-curated", "waiting", "curated", "unable-to-match", "checked-by-you"
+]
+
+
+class ImageFile(NamedTuple):
+    """What tells one state of an image file from another without reading it."""
+
+    relative_path: str
+    size: int
+    modified_at: float
+
+
 @dataclass(frozen=True)
 class ArtworkRecord:
-    """Cataloged artwork; collections are sidecar names, not folder membership."""
+    """Cataloged artwork; collections are sidecar names, not folder membership.
+
+    The wall loads records without the fields that follow Favorite, so there they
+    have their defaults.
+    """
 
     id: str
     sha256: str
@@ -38,10 +59,18 @@ class ArtworkRecord:
     tags: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
     favorite: bool = False
-    catalog_order: int = 0
+    description: str | None = None
+    style: str | None = None
+    kind: ArtworkKind = "other"
+    curation_status: CurationStatus = "not-curated"
+    curators_notes: str | None = None
+    origins: Origins = field(default_factory=Origins)
+    # What a user took off, so that nothing but a user adds it again.
+    removed_tags: tuple[str, ...] = ()
+    removed_collections: tuple[str, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
-        """Return JSON-serializable catalog and metadata fields."""
+        """Return the JSON-serializable fields that the wall and detail share."""
         return {
             "id": self.id,
             "sha256": self.sha256,
@@ -85,33 +114,53 @@ def title_fallback(relative_path: str) -> str:
     return title or PurePosixPath(relative_path).name
 
 
-def _iter_image_paths(root: Path) -> Iterator[tuple[Path, str]]:
-    for directory, dirnames, filenames in os.walk(
-        root, topdown=True, followlinks=False
-    ):
-        current = Path(directory)
-        kept_directories: list[str] = []
-        for name in sorted(dirnames):
-            candidate = current / name
-            if (
-                name.startswith(".")
-                or name.casefold() in THUMBNAIL_DIRECTORIES
-                or candidate.is_symlink()
-            ):
-                continue
-            kept_directories.append(name)
-        dirnames[:] = kept_directories
+def is_skipped_directory(name: str) -> bool:
+    """Tell whether a folder is hidden or holds another program's thumbnails."""
+    return name.startswith(".") or name.casefold() in THUMBNAIL_DIRECTORIES
 
-        for name in sorted(filenames):
-            if (
-                name.startswith(".")
-                or Path(name).suffix.casefold() not in SUPPORTED_EXTENSIONS
-            ):
-                continue
-            path = current / name
-            if path.is_symlink() or not path.is_file():
-                continue
-            yield path, normalized_relative_path(path, root)
+
+def has_image_name(path: Path) -> bool:
+    """Tell whether a path is named like a supported image that is not hidden."""
+    return (
+        not path.name.startswith(".") and path.suffix.casefold() in SUPPORTED_EXTENSIONS
+    )
+
+
+def _is_image(path: Path) -> bool:
+    return has_image_name(path) and not path.is_symlink() and path.is_file()
+
+
+def _report_unreadable(error: OSError) -> None:
+    # One closed folder should not keep all other art off the wall.
+    logger.warning("Skipping a folder that cannot be read: %s", error)
+
+
+def _iter_image_paths(directory: Path) -> Iterator[Path]:
+    for current, dirnames, filenames in os.walk(
+        directory, onerror=_report_unreadable
+    ):
+        folder = Path(current)
+        dirnames[:] = [
+            name
+            for name in sorted(dirnames)
+            if not is_skipped_directory(name) and not (folder / name).is_symlink()
+        ]
+        yield from filter(_is_image, (folder / name for name in sorted(filenames)))
+
+
+def find_images(path: Path, art_root: Path) -> Iterator[ImageFile]:
+    """Find the images at a path that may be a folder, a file, or nothing."""
+    if path.is_dir():
+        found = _iter_image_paths(path) if not path.is_symlink() else iter(())
+    else:
+        found = filter(_is_image, (path,))
+    for image in found:
+        try:
+            stat = image.stat()
+        except FileNotFoundError:  # Deleted in between.
+            continue
+        relative_path = normalized_relative_path(image, art_root)
+        yield ImageFile(relative_path, stat.st_size, stat.st_mtime)
 
 
 def _source_path(root: Path, relative_path: str) -> Path:
@@ -125,8 +174,9 @@ def _source_path(root: Path, relative_path: str) -> Path:
 
 
 def _read_record(path: Path, relative_path: str) -> ArtworkRecord:
-    sha256 = file_sha256(path)
+    # First, so that a file that changes while it is read differs from its record.
     stat = path.stat()
+    sha256 = file_sha256(path)
     metadata = read_image_metadata(path)
     return ArtworkRecord(
         id=make_artwork_id(sha256, relative_path),
@@ -147,18 +197,6 @@ def _read_record(path: Path, relative_path: str) -> ArtworkRecord:
     )
 
 
-def _preserve_metadata(record: ArtworkRecord, previous: ArtworkRecord) -> ArtworkRecord:
-    return replace(
-        record,
-        title=previous.title,
-        artist=previous.artist,
-        year=previous.year,
-        tags=previous.tags,
-        collections=previous.collections,
-        favorite=previous.favorite,
-    )
-
-
 def _import_sidecar(record: ArtworkRecord, path: Path) -> ArtworkRecord:
     sidecar = read_sidecar_metadata(path.with_suffix(".json"))
     return replace(
@@ -168,36 +206,23 @@ def _import_sidecar(record: ArtworkRecord, path: Path) -> ArtworkRecord:
         year=sidecar.year if sidecar.year is not None else record.year,
         tags=sidecar.tags or record.tags,
         collections=sidecar.collections,
-    )
-
-
-def _previous_iterator(
-    records: list[ArtworkRecord],
-    previous_records: Sequence[ArtworkRecord],
-    match_plan: Callable[[Sequence[ArtworkRecord]], list[str | None]] | None,
-    load_record: Callable[[str], ArtworkRecord | None] | None,
-) -> Iterator[ArtworkRecord | None]:
-    if match_plan is None:
-        return iter(match_previous_records(previous_records, records))
-    if load_record is None:
-        raise RuntimeError("A record loader is required with match_plan")
-    previous_ids = match_plan(records)
-    return (
-        load_record(previous_id) if previous_id is not None else None
-        for previous_id in previous_ids
+        description=sidecar.description,
     )
 
 
 def scan_art_root(
     art_root: Path,
-    previous_records: Sequence[ArtworkRecord] = (),
-    *,
-    match_plan: Callable[[Sequence[ArtworkRecord]], list[str | None]] | None = None,
-    load_record: Callable[[str], ArtworkRecord | None] | None = None,
+    match: Callable[[Sequence[ArtworkRecord]], Sequence[str | None]] | None = None,
+    on_progress: Callable[[int], None] = lambda scanned: None,
 ) -> list[ArtworkRecord]:
-    """Hash images and import sidecars only for newly discovered artwork."""
-    if (match_plan is None) != (load_record is None):
-        raise ValueError("match_plan and load_record must be provided together")
+    """Hash images and import sidecars only for newly discovered artwork.
+
+    The match callback returns the cataloged Artwork ID of each record, or None for
+    new artwork. Without it, everything is new. Records of artwork that is already
+    cataloged hold fresh file metadata; the catalog restores their stored metadata
+    when it publishes the snapshot. The progress callback gets the number of artworks
+    read so far.
+    """
     root = art_root.resolve()
     if not root.exists():
         raise FileNotFoundError(f"Art root does not exist: {root}")
@@ -205,8 +230,9 @@ def scan_art_root(
         raise NotADirectoryError(f"Art root is not a directory: {root}")
 
     records: list[ArtworkRecord] = []
-    for path, relative_path in _iter_image_paths(root):
-        records.append(_read_record(path, relative_path))
+    for path in _iter_image_paths(root):
+        records.append(_read_record(path, normalized_relative_path(path, root)))
+        on_progress(len(records))
 
     records.sort(
         key=lambda record: (
@@ -215,16 +241,10 @@ def scan_art_root(
             record.id,
         )
     )
-    previous_iterator = _previous_iterator(
-        records, previous_records, match_plan, load_record
-    )
-    for index, (record, previous) in enumerate(
-        zip(records, previous_iterator, strict=True)
-    ):
-        if previous is not None:
-            records[index] = _preserve_metadata(record, previous)
-            continue
-        records[index] = _import_sidecar(
-            record, _source_path(root, record.relative_path)
-        )
-    return records
+    previous_ids = match(records) if match is not None else [None] * len(records)
+    return [
+        _import_sidecar(record, _source_path(root, record.relative_path))
+        if previous_id is None
+        else record
+        for record, previous_id in zip(records, previous_ids, strict=True)
+    ]

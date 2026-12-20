@@ -5,8 +5,13 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from conftest import make_image, running_server
+from conftest import (
+    make_image,
+    running_server,
+    wait_for_titles,
+)
 from playwright.sync_api import Browser, Route
+from wall_menu import rescan_from_menu
 
 
 def test_browser_initial_scan_failure_allows_manual_retry(
@@ -21,25 +26,20 @@ def test_browser_initial_scan_failure_allows_manual_retry(
         page.wait_for_function(
             "() => document.querySelector('#scan-status')?.textContent === 'Scan failed'"
         )
-        assert page.locator(".art-card").count() == 0
-        assert page.locator("#wall-error").is_visible()
-        assert not page.locator("#empty-state").is_visible()
-        assert page.locator("#rescan").is_enabled()
+        wait_for_titles(page, [])
+        message = page.get_by_role("alert")
+        assert "Your art could not be scanned" in message.inner_text()
+        assert page.get_by_text("This wall is still empty").count() == 0
 
         art_root.mkdir()
         make_image(art_root / "Recovered.png", (10, 20, 30))
-        page.locator("#rescan").click()
+        message.get_by_role("button", name="Rescan art").click()
 
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 1 && "
-            "document.querySelector('#scan-status')?.textContent.includes('Scan complete')"
-        )
-        assert not page.locator("#wall-error").is_visible()
+        wait_for_titles(page, ["Recovered"])
+        assert message.count() == 0
 
         make_image(art_root / "Automatic.png", (40, 50, 60))
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 2"
-        )
+        wait_for_titles(page, ["Automatic", "Recovered"])
 
 
 def test_browser_scan_progress_keeps_loaded_wall_available(
@@ -59,18 +59,17 @@ def test_browser_scan_progress_keeps_loaded_wall_available(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 3"
-        )
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
         page.route("**/api/rescan", hold_rescan)
 
         try:
-            page.locator("#rescan").click()
+            rescan_from_menu(page)
             assert request_held.wait(2)
             page.wait_for_function(
                 "() => document.querySelector('#scan-status')?.textContent.includes('Scanning')"
             )
-            assert page.locator(".art-card").count() == 3
+            wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+            assert page.locator(".wall-notice").inner_text() == "Scanning art root…"
             assert page.locator("#wall").get_attribute("aria-busy") == "true"
         finally:
             for route in held_routes:
@@ -79,7 +78,7 @@ def test_browser_scan_progress_keeps_loaded_wall_available(
         page.wait_for_function(
             "() => document.querySelector('#scan-status')?.textContent.includes('Scan complete')"
         )
-        assert page.locator(".art-card").count() == 3
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
 
 
 def test_browser_failed_rescan_keeps_last_good_wall_and_retries(
@@ -91,24 +90,19 @@ def test_browser_failed_rescan_keeps_last_good_wall_and_retries(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 3"
-        )
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
 
         missing_root = art_root.with_name("missing-art")
         art_root.rename(missing_root)
         page.wait_for_function(
             "() => document.querySelector('#scan-status')?.textContent === 'Scan failed'"
         )
-        assert page.locator(".art-card").count() == 3
-        assert page.locator("#wall-error").is_visible()
-        assert page.locator("#rescan").is_enabled()
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        retry = page.get_by_role("alert").get_by_role("button", name="Rescan art")
+        assert retry.is_visible()
 
         missing_root.rename(art_root)
         make_image(art_root / "Recovered.png", (40, 50, 60))
-        page.locator("#rescan").click()
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 4 && "
-            "document.querySelector('#scan-status')?.textContent.includes('Scan complete')"
-        )
-        assert not page.locator("#wall-error").is_visible()
+        retry.click()
+        wait_for_titles(page, ["Recovered", "Copy", "Sunset One", "Blue Ray"])
+        page.get_by_role("alert").wait_for(state="detached")

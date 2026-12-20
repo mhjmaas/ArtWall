@@ -6,11 +6,13 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from conftest import cache_files, make_image
+from conftest import cache_files, make_image, rescan
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from artwall import thumbnails
 from artwall.config import Settings
+from artwall.thumbnail_files import ThumbnailFiles
 from artwall.thumbnails import ThumbnailStore
 
 
@@ -18,7 +20,7 @@ def test_missing_and_corrupt_cache_entries_regenerate(
     client: TestClient, settings: Settings
 ) -> None:
     """Missing and damaged cache files are regenerated from the source."""
-    item = client.post("/api/rescan").json()["items"][0]
+    item = rescan(client)["items"][0]
     first = client.get(item["thumbnail_url"])
     assert first.status_code == 200
     cached = cache_files(settings)[0]
@@ -42,43 +44,24 @@ def test_missing_and_corrupt_cache_entries_regenerate(
 def test_concurrent_misses_coalesce_generation(
     client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A miss barrier proves all callers share one renderer invocation."""
-    item = client.post("/api/rescan").json()["items"][0]
-    original_valid = ThumbnailStore._valid_cache_file
-    original_write = ThumbnailStore._write_thumbnail
-    generations = 0
-    misses = 0
-    lock = threading.Lock()
-    miss_barrier = threading.Barrier(6)
-    generation_started = threading.Event()
-    release_generation = threading.Event()
+    """Callers that miss the same thumbnail share one rendering."""
+    item = rescan(client)["items"][0]
+    original_render = thumbnails.render_webp
+    original_using = ThumbnailFiles.using
+    arrived = threading.Barrier(6)
+    renders = 0
 
-    def counting_miss(path: Path) -> bool:
-        nonlocal misses
-        valid = original_valid(path)
-        if valid:
-            return True
-        with lock:
-            misses += 1
-            initial_miss = misses <= 6
-        if initial_miss:
-            miss_barrier.wait(timeout=5)
-        return False
+    def use_together(files: ThumbnailFiles, sha256: str):
+        arrived.wait(timeout=5)
+        return original_using(files, sha256)
 
-    def controlled_write(source_file, temporary):
-        nonlocal generations
-        with lock:
-            generations += 1
-        generation_started.set()
-        assert release_generation.wait(timeout=5)
-        original_write(source_file, temporary)
+    def counting_render(opened: Image.Image, max_edge: int) -> bytes:
+        nonlocal renders
+        renders += 1
+        return original_render(opened, max_edge)
 
-    monkeypatch.setattr(
-        ThumbnailStore, "_valid_cache_file", staticmethod(counting_miss)
-    )
-    monkeypatch.setattr(
-        ThumbnailStore, "_write_thumbnail", staticmethod(controlled_write)
-    )
+    monkeypatch.setattr(ThumbnailFiles, "using", use_together)
+    monkeypatch.setattr(thumbnails, "render_webp", counting_render)
 
     def fetch(_: int):
         request_client = TestClient(client.app)
@@ -89,11 +72,9 @@ def test_concurrent_misses_coalesce_generation(
 
     with ThreadPoolExecutor(max_workers=6) as executor:
         futures = [executor.submit(fetch, index) for index in range(6)]
-        assert generation_started.wait(timeout=5)
-        release_generation.set()
         responses = [future.result(timeout=5) for future in futures]
 
-    assert generations == 1
+    assert renders == 1
     assert all(response.status_code == 200 for response in responses)
     assert len({response.content for response in responses}) == 1
     assert len(cache_files(settings)) == 1
@@ -107,7 +88,7 @@ def test_wrong_format_cache_entry_is_regenerated(
     client: TestClient, settings: Settings
 ) -> None:
     """A readable non-WebP cache file is treated as damaged."""
-    item = client.post("/api/rescan").json()["items"][0]
+    item = rescan(client)["items"][0]
     assert client.get(item["thumbnail_url"]).status_code == 200
     cached = cache_files(settings)[0]
     png = BytesIO()
@@ -131,7 +112,7 @@ def test_header_valid_corrupt_webp_cache_entry_is_regenerated(
     Image.new("RGB", (300, 200), (20, 100, 180)).save(source)
     item = next(
         item
-        for item in client.post("/api/rescan").json()["items"]
+        for item in rescan(client)["items"]
         if item["relative_path"] == "Corrupt.png"
     )
     assert client.get(item["thumbnail_url"]).status_code == 200
@@ -157,26 +138,24 @@ def test_cache_hit_rechecks_source_and_retries(
     """A source change during cache validation cannot return the old hit."""
     item = next(
         item
-        for item in client.post("/api/rescan").json()["items"]
+        for item in rescan(client)["items"]
         if item["relative_path"] == "Albums/Nested/Blue-Ray.png"
     )
     first = client.get(item["thumbnail_url"])
     assert first.status_code == 200
     source = art_root / item["relative_path"]
-    original_valid = ThumbnailStore._valid_cache_file
+    original_check = ThumbnailStore._is_intact
     changed = False
 
-    def change_after_valid_cache(path: Path) -> bool:
+    def change_after_check(content: bytes) -> bool:
         nonlocal changed
-        valid = original_valid(path)
-        if valid and not changed:
+        intact = original_check(content)
+        if intact and not changed:
             changed = True
             make_image(source, (200, 10, 20))
-        return valid
+        return intact
 
-    monkeypatch.setattr(
-        ThumbnailStore, "_valid_cache_file", staticmethod(change_after_valid_cache)
-    )
+    monkeypatch.setattr(ThumbnailStore, "_is_intact", staticmethod(change_after_check))
     response = client.get(item["thumbnail_url"])
 
     assert response.status_code == 200

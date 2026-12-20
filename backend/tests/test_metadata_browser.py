@@ -6,7 +6,8 @@ from pathlib import Path
 
 from playwright.sync_api import Browser
 
-from conftest import running_server
+from conftest import artwork_link, running_server, wait_for_artwork
+from wall_menu import rescan_from_menu
 
 
 def test_browser_detail_shows_sidecar_metadata_and_ignores_bad_sidecar(
@@ -15,6 +16,7 @@ def test_browser_detail_shows_sidecar_metadata_and_ignores_bad_sidecar(
     """Detail renders sidecar metadata and bad sidecars do not block scanning."""
     (art_root / "Albums" / "Sunset_One.json").write_text(
         '{"title": "Curated title", "artist": "Curated artist", "year": 2024, '
+        '"description": "A quiet harbor.\\n\\nPainted at dusk.", '
         '"tags": ["curated", "landscape"], "collections": ["Favorites"]}',
         encoding="utf-8",
     )
@@ -27,22 +29,26 @@ def test_browser_detail_shows_sidecar_metadata_and_ignores_bad_sidecar(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        assert page.locator(".art-card").count() == 3
+        wait_for_artwork(page)
 
-        card = page.locator(".art-card").filter(has_text="Curated title")
-        card.get_by_role("link").click()
+        card = artwork_link(page, "Curated title")
+        card.click()
         page.get_by_role("heading", name="Curated title", level=1).wait_for()
 
         assert page.get_by_text("Curated artist", exact=True).is_visible()
         assert page.get_by_text("2024", exact=True).is_visible()
-        assert page.get_by_text("curated, landscape", exact=True).is_visible()
+        assert page.get_by_text("landscape", exact=True).is_visible()
         assert page.get_by_text("Favorites", exact=True).is_visible()
-        assert page.get_by_text("Albums", exact=True).is_visible()
+
+        description = page.get_by_text("A quiet harbor.")
+        assert description.inner_text() == "A quiet harbor.\n\nPainted at dusk."
+        page.get_by_role("button", name="Favorite", exact=True).click()
+        page.get_by_role("button", name="Favorited").wait_for()
+        assert description.is_visible()
 
         page.get_by_role("link", name="Back to wall").click()
-        page.wait_for_selector(".art-card")
-        assert page.locator(".art-card").filter(has_text="Blue Ray").count() == 1
+        wait_for_artwork(page)
+        assert artwork_link(page, "Blue Ray").count() == 1
 
 
 def test_browser_detail_preserves_metadata_after_sidecar_edit(
@@ -62,15 +68,13 @@ def test_browser_detail_preserves_metadata_after_sidecar_edit(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        page.locator(".art-card").filter(has_text="Curated title").get_by_role(
-            "link"
-        ).click()
+        wait_for_artwork(page)
+        artwork_link(page, "Curated title").click()
         page.get_by_role("heading", name="Curated title", level=1).wait_for()
         detail_url = page.url
 
         page.get_by_role("link", name="Back to wall").click()
-        page.wait_for_selector(".art-card")
+        wait_for_artwork(page)
         sidecar.write_text('{"title":"Changed title"}', encoding="utf-8")
         with page.expect_response(
             lambda response: (
@@ -78,7 +82,7 @@ def test_browser_detail_preserves_metadata_after_sidecar_edit(
                 and response.url.endswith("/api/rescan")
             )
         ) as response_info:
-            page.locator("#rescan").click()
+            rescan_from_menu(page)
         assert response_info.value.status == 200
 
         page.goto(detail_url, wait_until="domcontentloaded")

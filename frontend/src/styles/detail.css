@@ -1,0 +1,265 @@
+/* One artwork on the wall with its label. The label hangs below the artwork and
+   the page scrolls, until the window has room for both side by side. */
+
+/* Registered, so that the picture's width is worked out once, on the wall, and
+   not again inside the container that the picture itself is. */
+@property --picture-width {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+
+@layer components {
+  /* What the page scrolls to must not stop behind the ledge. */
+  :root:has(.detail-page, .sources-page) {
+    scroll-padding-bottom: calc(
+      var(--ledge-height) + env(safe-area-inset-bottom) + 12px
+    );
+  }
+
+  .detail-page {
+    --wall-height: calc(
+      100dvh - var(--ledge-height) - env(safe-area-inset-bottom)
+    );
+
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  .detail-main {
+    --stack-space: 24px;
+    --picture-max-width: min(100cqi, 56rem);
+    --picture-max-height: min(var(--wall-height) - 2 * var(--stack-space), 65dvh);
+
+    position: relative;
+    container-type: inline-size;
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: safe center;
+    gap: 26px;
+    padding: var(--stack-space) max(18px, env(safe-area-inset-right)) 28px
+      max(18px, env(safe-area-inset-left));
+  }
+
+  /* The place has the artwork's own shape, with the frame around it. */
+  .detail-hanging {
+    position: relative;
+    --picture-width: min(
+      var(--picture-max-width),
+      var(--picture-max-height) * var(--picture-ratio)
+    );
+    --wall-frame-width: clamp(5px, var(--picture-width) * 0.0095, 11px);
+
+    flex: none;
+    width: var(--picture-width);
+    height: calc(
+      (var(--picture-width) - 2 * var(--wall-frame-width)) /
+        var(--picture-ratio) + 2 * var(--wall-frame-width)
+    );
+  }
+
+  .detail-picture {
+    width: 100%;
+    height: 100%;
+  }
+
+  .detail-picture-opening {
+    animation: detail-approach var(--duration-approach) var(--ease-settle);
+  }
+
+  @keyframes detail-approach {
+    from {
+      transform: scale(0.86);
+    }
+  }
+
+  /* This close, the frame stands further off the wall. */
+  .detail-hanging .framed-picture {
+    --frame-shadow:
+      0 2px 2px color-mix(in srgb, var(--color-shade) 35%, transparent),
+      5px 12px 16px color-mix(in srgb, var(--color-shade) 26%, transparent),
+      20px 48px 64px color-mix(in srgb, var(--color-shade) 36%, transparent);
+  }
+
+  /* Above the evening light that falls around the frame. */
+  .detail-side {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    max-width: 56rem;
+  }
+
+  .detail-label {
+    padding: 20px 20px 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .label-link {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    max-width: 100%;
+    min-height: 34px;
+    cursor: pointer;
+    font-size: 1.0625rem;
+    text-align: start;
+    text-decoration: underline;
+    text-decoration-color: color-mix(
+      in srgb,
+      var(--surface-soft) 60%,
+      var(--surface)
+    );
+    text-underline-offset: 4px;
+  }
+
+  /* The artist and the tags read as words first. */
+  .label-link-quiet {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    text-decoration-color: color-mix(in srgb, currentColor 35%, var(--surface));
+  }
+
+  .detail-actions,
+  .detail-neighbor {
+    display: none;
+  }
+
+  /* About what was sent, on the wall itself. */
+  .detail-sent {
+    flex: none;
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .detail-sent:empty {
+    position: absolute;
+  }
+
+  @media (hover: hover) {
+    .label-link:hover {
+      text-decoration-color: currentColor;
+      text-decoration-thickness: 2px;
+    }
+  }
+
+  @media (pointer: coarse), (width < 48rem) {
+    .label-link {
+      min-height: 44px;
+    }
+  }
+
+  @media (width >= 40rem) {
+    .detail-main {
+      --stack-space: clamp(20px, 5dvh, 56px);
+
+      padding-inline: max(60px, env(safe-area-inset-left))
+        max(60px, env(safe-area-inset-right));
+      padding-bottom: 40px;
+    }
+
+    .detail-label {
+      padding: 24px 26px 12px;
+    }
+  }
+
+  /* Side by side. 44px stays free at each edge for a neighboring artwork, with
+     the same space between all that hangs here. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .detail-page {
+      height: 100dvh;
+    }
+
+    .detail-main {
+      --hanging-space: 54px;
+      --label-width: clamp(336px, 21vw, 420px);
+      --picture-max-width: calc(
+        100cqi - 2 * 44px - 3 * var(--hanging-space) - var(--label-width)
+      );
+      --picture-max-height: calc(var(--wall-height) - 140px);
+
+      display: grid;
+      flex: 1 1 0;
+      grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / auto var(--label-width);
+      align-items: start;
+      justify-content: center;
+      gap: 0 var(--hanging-space);
+      min-height: 0;
+      /* The artworks at both sides go on beyond the screen. */
+      overflow: clip;
+      padding: 0 env(safe-area-inset-right) 24px env(safe-area-inset-left);
+    }
+
+    .detail-hanging {
+      grid-area: 2 / 1;
+    }
+
+    /* As high as the artwork between them, each in its own shape. */
+    .detail-neighbor {
+      position: absolute;
+      top: 0;
+      box-sizing: content-box;
+      display: block;
+      height: calc(100% - 2 * var(--wall-frame-width));
+      padding: var(--wall-frame-width);
+      aspect-ratio: var(--picture-ratio);
+    }
+
+    .detail-neighbor-previous {
+      right: calc(100% + var(--hanging-space));
+    }
+
+    .detail-neighbor-next {
+      left: calc(100% + 2 * var(--hanging-space) + var(--label-width));
+    }
+
+    /* From the top of the frame down to the ledge, if the words need it. */
+    .detail-side {
+      grid-area: 2 / 2 / 4;
+      max-height: 100%;
+    }
+
+    /* A long label scrolls. The shade at its foot goes away at the end. */
+    .detail-label {
+      overflow-y: auto;
+      flex: 0 1 auto;
+      min-height: 0;
+      background:
+        linear-gradient(transparent, var(--surface) 70%) bottom / 100% 48px
+          no-repeat local,
+        linear-gradient(
+            transparent,
+            color-mix(in srgb, var(--color-shade) 22%, transparent)
+          )
+          bottom / 100% 20px no-repeat,
+        var(--surface);
+      scrollbar-color: var(--surface-soft) transparent;
+      scrollbar-width: thin;
+    }
+
+    .detail-actions {
+      display: flex;
+      flex: none;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .detail-actions .button {
+      height: 52px;
+      border: 0;
+      outline-color: var(--color-on-wall);
+    }
+
+    .detail-actions .detail-notice {
+      position: static;
+      width: 100%;
+    }
+  }
+}

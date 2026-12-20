@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import fcntl
+import logging
 import os
+import sys
 import threading
 from collections.abc import Callable
 from pathlib import Path
@@ -18,7 +21,9 @@ from watchdog.events import (
 from watchdog.observers import Observer
 from watchdog.observers.api import BaseObserver
 
-from artwall.scanner import SUPPORTED_EXTENSIONS, THUMBNAIL_DIRECTORIES
+from artwall.scanner import has_image_name, is_skipped_directory
+
+logger = logging.getLogger(__name__)
 
 CONTENT_EVENT_TYPES = frozenset(
     {
@@ -28,144 +33,68 @@ CONTENT_EVENT_TYPES = frozenset(
         EVENT_TYPE_MOVED,
     }
 )
-ROOT_CHANGE_EVENT_TYPES = frozenset({EVENT_TYPE_DELETED, EVENT_TYPE_MOVED})
-DIRECTORY_CHANGE_EVENT_TYPES = frozenset(
-    {EVENT_TYPE_CREATED, EVENT_TYPE_MOVED}
-)
 
 
-def _raise_walk_error(error: OSError) -> None:
-    raise error
+def _path_as_spelled(path: Path) -> Path:
+    """Return a folder's path with the letters as the disk has them.
 
-
-def _find_image_files(root: Path) -> set[Path]:
-    """Return supported image files in root's subtree."""
-    images: set[Path] = set()
-    if not root.is_dir():
-        return images
-    for directory, dirnames, filenames in os.walk(
-        root, onerror=_raise_walk_error
-    ):
-        current = Path(directory)
-        dirnames[:] = [
-            name
-            for name in dirnames
-            if not name.startswith(".")
-            and name.casefold() not in THUMBNAIL_DIRECTORIES
-            and not (current / name).is_symlink()
-        ]
-        for name in filenames:
-            path = current / name
-            if (
-                not name.startswith(".")
-                and path.suffix.casefold() in SUPPORTED_EXTENSIONS
-                and not path.is_symlink()
-            ):
-                images.add(path)
-    return images
+    macOS finds folders whatever the letter case or the form of accents, but its
+    events have the path as it is on the disk.
+    """
+    if sys.platform != "darwin" or not path.exists():
+        return path
+    folder = os.open(path, os.O_RDONLY)
+    try:
+        spelled = fcntl.fcntl(folder, fcntl.F_GETPATH, bytes(1024))
+    finally:
+        os.close(folder)
+    return Path(os.fsdecode(spelled.rstrip(b"\0")))
 
 
 class ImageChangeHandler(FileSystemEventHandler):
-    """Translate relevant filesystem events into catalog-change notifications."""
+    """Report the paths where supported images may have changed.
 
-    def __init__(self, art_root: Path, on_change: Callable[[], None]) -> None:
-        self.art_root = art_root.resolve()
+    A folder is reported without looking at what it holds or held.
+    """
+
+    def __init__(self, art_root: Path, on_change: Callable[[Path], None]) -> None:
+        self.art_root = art_root
+        self._spelled_root = _path_as_spelled(art_root)
         self.on_change = on_change
-        self._image_files = _find_image_files(self.art_root)
 
     def on_any_event(self, event: FileSystemEvent) -> None:
-        """Notify only for relevant image or directory changes."""
+        """Report the paths of an event that can matter to the catalog."""
         if event.event_type not in CONTENT_EVENT_TYPES:
             return
+        # What changed in a folder has an event of its own.
         if event.is_directory and event.event_type == EVENT_TYPE_MODIFIED:
             return
-        paths = [event.src_path]
-        destination = getattr(event, "dest_path", None)
-        if destination is not None:
-            paths.append(destination)
-        relevant = [
-            self._is_relevant(path, event.is_directory, event.event_type)
-            for path in paths
-        ]
-        if any(relevant):
-            self.on_change()
+        for raw_path in (event.src_path, event.dest_path):
+            path = Path(os.fsdecode(raw_path))
+            if not raw_path or not path.is_relative_to(self._spelled_root):
+                continue
+            relative = path.relative_to(self._spelled_root)
+            if self._is_relevant(relative, event.is_directory):
+                self.on_change(self.art_root / relative)
 
-    def _is_relevant(
-        self,
-        raw_path: str | bytes,
-        is_directory: bool,
-        event_type: str,
-    ) -> bool:
-        if isinstance(raw_path, bytes):
-            raw_path = raw_path.decode("utf-8", errors="replace")
-        path = Path(raw_path)
-        try:
-            resolved_path = path.resolve()
-            relative = resolved_path.relative_to(self.art_root)
-        except (OSError, ValueError):
+    @staticmethod
+    def _is_relevant(path: Path, is_directory: bool) -> bool:
+        folders = path.parts if is_directory else path.parts[:-1]
+        if any(is_skipped_directory(name) for name in folders):
             return False
-        if relative == Path("."):
-            if is_directory and event_type in ROOT_CHANGE_EVENT_TYPES:
-                self._image_files.clear()
-                return True
-            return False
-        if any(
-            part.startswith(".") or part.casefold() in THUMBNAIL_DIRECTORIES
-            for part in relative.parts
-        ):
-            return False
-        if is_directory:
-            return self._directory_is_relevant(resolved_path, event_type)
-        if (
-            resolved_path.suffix.casefold() not in SUPPORTED_EXTENSIONS
-            or resolved_path.is_symlink()
-        ):
-            return False
-        if event_type == EVENT_TYPE_DELETED or (
-            event_type == EVENT_TYPE_MOVED and not resolved_path.exists()
-        ):
-            self._image_files.discard(resolved_path)
-        else:
-            self._image_files.add(resolved_path)
-        return True
-
-    def _directory_is_relevant(self, path: Path, event_type: str) -> bool:
-        if event_type in DIRECTORY_CHANGE_EVENT_TYPES:
-            if event_type == EVENT_TYPE_CREATED:
-                self._forget_files_under(path)
-            image_files = _find_image_files(path)
-            if image_files:
-                self._image_files.update(image_files)
-                return True
-            if event_type == EVENT_TYPE_MOVED and self._files_under(path):
-                self._forget_files_under(path)
-                return True
-            return False
-        if event_type == EVENT_TYPE_DELETED and self._files_under(path):
-            self._forget_files_under(path)
-            return True
-        return False
-
-    def _files_under(self, directory: Path) -> set[Path]:
-        return {
-            path
-            for path in self._image_files
-            if path == directory or directory in path.parents
-        }
-
-    def _forget_files_under(self, directory: Path) -> None:
-        self._image_files.difference_update(self._files_under(directory))
+        return is_directory or has_image_name(path)
 
 
 class ArtRootWatcher:
     """Own a recursive observer and restart it when the art root changes."""
 
-    def __init__(self, art_root: Path, on_change: Callable[[], None]) -> None:
+    def __init__(self, art_root: Path, on_change: Callable[[Path], None]) -> None:
         self.art_root = art_root.resolve()
         self.on_change = on_change
         self.error: str | None = None
         self._observer: BaseObserver | None = None
         self._root_id: tuple[int, int] | None = None
+        self._closed = False
         self._lock = threading.RLock()
 
     def _current_root_id(self) -> tuple[int, int] | None:
@@ -175,17 +104,26 @@ class ArtRootWatcher:
             return None
         return stat.st_dev, stat.st_ino
 
+    def _is_watching(self, root_id: tuple[int, int] | None) -> bool:
+        observer = self._observer
+        return (
+            observer is not None
+            and observer.is_alive()
+            # They stop by themselves when the root is moved, even for a moment.
+            and all(emitter.is_alive() for emitter in observer.emitters)
+            and self._root_id == root_id
+        )
+
     def start(self) -> bool:
-        """Start observation and report whether an observer was started."""
+        """Start observation unless it runs, and report whether it was started.
+
+        Where every folder is watched by itself, as on Linux, this takes a while.
+        """
         with self._lock:
             root_id = self._current_root_id()
-            if (
-                self._observer is not None
-                and self._observer.is_alive()
-                and self._root_id == root_id
-            ):
+            if self._closed or self._is_watching(root_id):
                 return False
-            self.close()
+            self._stop_observer()
             observer = Observer()
             try:
                 observer.schedule(
@@ -195,6 +133,8 @@ class ArtRootWatcher:
                 )
                 observer.start()
             except OSError as error:
+                if self.error is None:
+                    logger.warning("Cannot watch %s: %s", self.art_root, error)
                 self.error = str(error)
                 if observer.is_alive():
                     observer.stop()
@@ -206,11 +146,15 @@ class ArtRootWatcher:
             return True
 
     def close(self) -> None:
-        """Stop observation and release the observer thread."""
+        """Stop observation for good and release the observer thread."""
         with self._lock:
-            observer = self._observer
-            self._observer = None
-            self._root_id = None
-            if observer is not None:
-                observer.stop()
-                observer.join(timeout=1)
+            self._closed = True
+            self._stop_observer()
+
+    def _stop_observer(self) -> None:
+        observer = self._observer
+        self._observer = None
+        self._root_id = None
+        if observer is not None:
+            observer.stop()
+            observer.join(timeout=1)

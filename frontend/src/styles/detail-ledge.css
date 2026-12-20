@@ -1,0 +1,86 @@
+/* The ledge under one artwork. Its actions are here until the window has room for
+   them beside the artwork, see detail.css. */
+
+@layer components {
+  /* The way to the artworks beside this one stays in the middle. */
+  .detail-ledge {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .detail-ledge-end,
+  .detail-ledge-actions,
+  .detail-ledge-task {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .detail-ledge-end {
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .detail-navigation {
+    grid-column: 2;
+    display: flex;
+    align-items: center;
+  }
+
+  .detail-position {
+    display: none;
+    min-width: 170px;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+
+  .detail-notice {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    bottom: calc(100% + 8px);
+    inset-inline: max(12px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
+    margin: 0;
+    padding: 8px 14px 9px;
+  }
+
+  .detail-ledge-task {
+    grid-column: 1 / -1;
+  }
+
+  .detail-ledge-task .send-button {
+    flex: 1;
+  }
+
+  @media (width < 48rem) {
+    .detail-ledge,
+    .detail-ledge-actions {
+      gap: 6px;
+    }
+
+    .detail-ledge .button:not(.button-icon) {
+      padding-inline: 12px;
+    }
+  }
+
+  @media (width >= 40rem) {
+    .detail-position {
+      display: block;
+    }
+  }
+
+  @media (width >= 75rem) and (height >= 40rem) {
+    .detail-ledge-actions,
+    .detail-ledge-task {
+      display: none;
+    }
+  }
+
+  @media not all and (width >= 75rem) and (height >= 40rem) {
+    .detail-ledge:has(> .detail-ledge-task) > :not(.detail-ledge-task) {
+      display: none;
+    }
+  }
+}

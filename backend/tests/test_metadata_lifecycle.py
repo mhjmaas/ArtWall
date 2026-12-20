@@ -9,7 +9,7 @@ from typing import TypedDict, cast
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import make_image, wait_for_art
+from conftest import make_image, rescan, wait_for_art
 
 
 class ArtworkItem(TypedDict):
@@ -77,7 +77,7 @@ def test_existing_artwork_preserves_imported_metadata_after_sidecar_change(
         encoding="utf-8",
     )
 
-    first = client.post("/api/rescan").json()
+    first = rescan(client)
     first_item = _artwork(first, "Albums/Late.jpg")
     assert first_item["title"] == "Curated title"
 
@@ -86,7 +86,7 @@ def test_existing_artwork_preserves_imported_metadata_after_sidecar_change(
         '"tags":["changed"],"collections":["Changed"]}',
         encoding="utf-8",
     )
-    second = client.post("/api/rescan").json()
+    second = rescan(client)
     second_item = _artwork(second, "Albums/Late.jpg")
 
     assert second_item["title"] == "Curated title"
@@ -108,12 +108,12 @@ def test_changed_bytes_preserve_metadata_and_refresh_file_fields(
         '"tags":["curated"],"collections":["Favorites"]}',
         encoding="utf-8",
     )
-    first = client.post("/api/rescan").json()
+    first = rescan(client)
     first_item = _artwork(first, "Albums/Changed.jpg")
 
     make_image(source, (200, 100, 50))
     sidecar.write_text('{"title":"Changed title"}', encoding="utf-8")
-    second = client.post("/api/rescan").json()
+    second = rescan(client)
     second_item = _artwork(second, "Albums/Changed.jpg")
 
     assert second_item["sha256"] != first_item["sha256"]
@@ -141,10 +141,7 @@ def test_sidecar_added_after_discovery_is_not_read_on_rescan(
     caplog.clear()
 
     with caplog.at_level(logging.WARNING):
-        response = client.post("/api/rescan")
-
-    assert response.status_code == 200
-    after = _artwork(response.json(), "Albums/Sunset_One.jpg")
+        after = _artwork(rescan(client), "Albums/Sunset_One.jpg")
     assert after["title"] == before["title"]
     assert after["tags"] == before["tags"]
     assert "Ignoring sidecar" not in caplog.text
@@ -161,12 +158,12 @@ def test_rename_preserves_metadata_with_a_new_public_artwork_id(
         '"tags":["curated"],"collections":["Favorites"]}',
         encoding="utf-8",
     )
-    first = client.post("/api/rescan").json()
+    first = rescan(client)
     first_item = _artwork(first, "Albums/Move.jpg")
 
     moved = art_root / "Albums" / "Renamed.jpg"
     source.rename(moved)
-    second = client.post("/api/rescan").json()
+    second = rescan(client)
     moved_item = _artwork(second, "Albums/Renamed.jpg")
 
     assert moved_item["sha256"] == first_item["sha256"]
@@ -194,14 +191,14 @@ def test_duplicate_rename_preserves_the_matched_artworks_metadata(
     second_source.with_suffix(".json").write_text(
         '{"title":"B title"}', encoding="utf-8"
     )
-    first = client.post("/api/rescan").json()
+    first = rescan(client)
     first_a = _artwork(first, "Albums/DuplicateA.jpg")
     first_b = _artwork(first, "Albums/DuplicateB.jpg")
     assert first_a["sha256"] == first_b["sha256"]
 
     moved = art_root / "Albums" / "DuplicateC.jpg"
     second_source.rename(moved)
-    second = client.post("/api/rescan").json()
+    second = rescan(client)
     second_a = _artwork(second, "Albums/DuplicateA.jpg")
     second_c = _artwork(second, "Albums/DuplicateC.jpg")
 

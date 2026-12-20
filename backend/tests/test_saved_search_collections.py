@@ -30,14 +30,15 @@ def test_saved_search_selection_reevaluates_against_current_catalog(
         "query": "blue",
         "folders": [],
         "collections": [],
+        "artists": [],
+        "years": [],
+        "tags": [],
     }
 
     selected = client.get("/api/art", params={"collection": "saved-search:Blue"})
     assert artwork_paths(selected) == ["Albums/Nested/Blue-Ray.png"]
-    assert {
-        "source": "saved-search",
-        "name": "Blue",
-    } in selected.json()["collections"]
+    [option] = client.get("/api/art/options").json()["collections"]
+    assert (option["source"], option["name"]) == ("saved-search", "Blue")
 
     make_image(art_root / "Albums" / "Blue_New.png", (20, 60, 180))
     assert client.post("/api/rescan").status_code == 200
@@ -74,38 +75,29 @@ def test_saved_search_predicates_compose_and_keep_source_identity(
         ):
             assert client.post("/api/saved-searches", json=search).status_code == 201
 
-        options = client.get("/api/art").json()["collections"]
-        assert {
-            "source": "sidecar",
-            "name": "Favorites",
-        } in options
-        assert {
-            "source": "saved-search",
-            "name": "Favorites",
-        } in options
-        assert {
-            "source": "saved-search",
-            "name": "Curated",
-        } in options
-        assert {
-            "source": "saved-search",
-            "name": "NestedCurated",
-        } in options
+        options = client.get("/api/art/options").json()["collections"]
+        assert {(option["source"], option["name"]) for option in options} == {
+            ("sidecar", "Favorites"),
+            ("sidecar", "Landscape"),
+            ("saved-search", "Favorites"),
+            ("saved-search", "Curated"),
+            ("saved-search", "NestedCurated"),
+        }
 
         assert artwork_paths(
             client.get("/api/art", params={"collection": "saved-search:Favorites"})
         ) == ["Albums/Sunset_One.jpg"]
         assert artwork_paths(
             client.get("/api/art", params={"collection": "sidecar:Favorites"})
-        ) == ["Albums/Nested/Blue-Ray.png", "Albums/Sunset_One.jpg"]
+        ) == ["Albums/Sunset_One.jpg", "Albums/Nested/Blue-Ray.png"]
         assert artwork_paths(
             client.get("/api/art", params={"folder": "Favorites"})
         ) == ["Favorites/Physical.jpg"]
 
         curated = client.get("/api/art", params={"collection": "saved-search:Curated"})
         assert artwork_paths(curated) == [
-            "Albums/Nested/Blue-Ray.png",
             "Albums/Sunset_One.jpg",
+            "Albums/Nested/Blue-Ray.png",
         ]
         assert curated.json()["total"] == 2
         assert artwork_paths(
@@ -141,8 +133,8 @@ def test_saved_search_predicates_compose_and_keep_source_identity(
             ],
         )
         assert artwork_paths(combined) == [
-            "Albums/Nested/Blue-Ray.png",
             "Albums/Sunset_One.jpg",
+            "Albums/Nested/Blue-Ray.png",
         ]
         assert combined.json()["total"] == 2
 

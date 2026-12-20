@@ -12,9 +12,10 @@ from pathlib import Path
 def connect_database(data_dir: Path, db_path: Path) -> Iterator[sqlite3.Connection]:
     """Open a catalog database connection and commit or roll it back."""
     data_dir.mkdir(parents=True, exist_ok=True)
+    # Publishing a scan of a large library takes several seconds, and an edit that is
+    # saved meanwhile has to wait for it.
     connection = sqlite3.connect(db_path, timeout=30)
     connection.row_factory = sqlite3.Row
-    connection.execute("PRAGMA busy_timeout = 5000")
     try:
         yield connection
         connection.commit()

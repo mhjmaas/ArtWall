@@ -1,0 +1,194 @@
+/* Controls take their colors from the surface they sit on. */
+
+@layer components {
+  .button,
+  .filter-token,
+  .text-link {
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+      background-color var(--duration-quick),
+      color var(--duration-quick);
+  }
+
+  .button {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-width: 46px;
+    height: 46px;
+    padding: 0 16px 1px;
+    border: 1.5px solid var(--surface-ink);
+    color: var(--surface-ink);
+    font-weight: 700;
+  }
+
+  .button-icon {
+    position: relative;
+    width: 46px;
+    padding: 0;
+  }
+
+  .button-badge {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .button-filled {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .button:disabled,
+  .button[aria-disabled="true"],
+  .text-link:disabled,
+  .text-link[aria-disabled="true"],
+  .text-field:disabled {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .text-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--surface-ink);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+
+  /* The button is as high as its field, for a finger. The tag in it is smaller. */
+  .filter-token {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    max-width: 190px;
+    height: 44px;
+    color: var(--surface-fill-ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .filter-token > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 9px 1px;
+    background: var(--surface-ink);
+    transition: background-color var(--duration-quick);
+  }
+
+  .filter-token:focus-visible {
+    outline: none;
+  }
+
+  .filter-token:focus-visible > span {
+    outline: 3px solid var(--surface-ink);
+    outline-offset: 2px;
+  }
+
+  .text-field {
+    width: 100%;
+    height: 46px;
+    padding: 0 14px;
+    border: 1.5px solid var(--surface-ink);
+    background: transparent;
+    color: var(--surface-ink);
+    font-size: 1.0625rem;
+  }
+
+  /* A text field that holds filter tokens as well as words. */
+  .search-field {
+    display: flex;
+    flex: 0 1 28.75rem;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    height: 46px;
+    padding: 0 6px 0 13px;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .search-field input {
+    flex: 1;
+    width: 100%;
+    min-width: 70px;
+    height: 44px;
+    margin-block: -1px;
+    outline: none;
+    font-size: 1.0625rem;
+  }
+
+  .search-field:has(input:focus-visible) {
+    outline: 2px solid var(--surface-ink);
+  }
+
+  .text-field::placeholder,
+  .search-field input::placeholder {
+    color: var(--surface-soft);
+    opacity: 1;
+  }
+
+  .search-field input::-webkit-search-cancel-button {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-inline: 6px;
+    background: currentColor;
+    clip-path: polygon(
+      12% 0, 50% 38%, 88% 0, 100% 12%, 62% 50%, 100% 88%,
+      88% 100%, 50% 62%, 12% 100%, 0 88%, 38% 50%, 0 12%
+    );
+    cursor: pointer;
+  }
+
+  .text-field:focus-visible {
+    outline-width: 2px;
+    outline-offset: 0;
+  }
+
+  @media (hover: hover) {
+    .button:hover:not(:disabled, [aria-disabled="true"]) {
+      background: var(--surface-ink);
+      color: var(--surface-fill-ink);
+    }
+
+    .button-icon:hover:not(:disabled, [aria-disabled="true"]) {
+      background: color-mix(in srgb, var(--surface-ink) 14%, var(--surface));
+      color: var(--surface-ink);
+    }
+
+    .button-filled:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--surface-ink) 84%, var(--surface));
+      color: var(--surface-fill-ink);
+    }
+
+    .filter-token:hover > span {
+      background: color-mix(in srgb, var(--surface-ink) 84%, var(--surface));
+    }
+
+    .text-link:hover:not(:disabled, [aria-disabled="true"]) {
+      text-decoration-thickness: 3px;
+    }
+
+    .text-field:hover:not(:disabled) {
+      background: color-mix(in srgb, var(--surface-ink) 5%, var(--surface));
+    }
+  }
+}

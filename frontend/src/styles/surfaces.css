@@ -1,0 +1,70 @@
+/* The wall, the ledge, and the label. Each surface names its own colors, and the
+   text and controls on it follow: --surface is its background, --surface-ink and
+   --surface-soft its text, and --surface-fill-ink the text on an ink fill. */
+
+@layer components {
+  .wall-surface {
+    --surface: var(--color-wall);
+    --surface-ink: var(--color-on-wall);
+    --surface-soft: var(--color-on-wall-soft);
+    --surface-fill-ink: var(--color-ledge);
+
+    position: relative;
+    isolation: isolate;
+    /* Frame shadows and evening light must not widen the page. */
+    overflow-x: clip;
+    background-color: var(--surface);
+    background-image:
+      radial-gradient(120% 90% at 22% -10%, var(--color-glow), transparent 62%),
+      linear-gradient(
+        transparent 70%,
+        color-mix(in srgb, var(--color-shade) 10%, transparent)
+      ),
+      url("../assets/plaster.webp");
+    background-size:
+      auto,
+      auto,
+      512px 512px;
+    background-blend-mode: normal, normal, soft-light;
+    color: var(--surface-ink);
+  }
+
+  .wall-lettering {
+    margin: 0;
+    font-family: var(--font-wall);
+    font-size: clamp(2.75rem, 5.4vw, 4.875rem);
+    font-weight: 600;
+    font-variant-numeric: lining-nums;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    text-wrap: balance;
+  }
+
+  .ledge {
+    --surface: var(--color-ledge);
+    --surface-ink: var(--color-on-ledge);
+    --surface-soft: var(--color-on-ledge-soft);
+    --surface-fill-ink: var(--color-ledge);
+
+    border-top: 5px solid var(--color-ledge-lip);
+    background: var(--surface);
+    box-shadow:
+      0 -1px 0 color-mix(in srgb, var(--color-shade) 12%, transparent),
+      0 -14px 22px -12px color-mix(in srgb, var(--color-shade) 28%, transparent);
+    color: var(--surface-ink);
+  }
+
+  .label-card {
+    --surface: var(--color-label);
+    --surface-ink: var(--color-on-label);
+    --surface-soft: var(--color-on-label-soft);
+    --surface-fill-ink: var(--color-label);
+
+    color-scheme: light;
+    color: var(--surface-ink);
+    background: var(--surface);
+    box-shadow:
+      0 1px 1px color-mix(in srgb, var(--color-shade) 30%, transparent),
+      4px 10px 18px color-mix(in srgb, var(--color-shade) 24%, transparent);
+  }
+}

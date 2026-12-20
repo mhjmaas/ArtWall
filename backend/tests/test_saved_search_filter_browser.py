@@ -5,21 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 
 import httpx
-from playwright.sync_api import Browser, Page
+from playwright.sync_api import Browser
 
-from conftest import make_image, running_server
-
-
-def wait_for_titles(page: Page, titles: list[str]) -> None:
-    """Wait until the visible wall contains exactly the expected titles."""
-    page.wait_for_function(
-        """(expected) => {
-            const actual = [...document.querySelectorAll('.art-card h2')]
-                .map((node) => node.textContent);
-            return JSON.stringify(actual) === JSON.stringify(expected);
-        }""",
-        arg=titles,
-    )
+from conftest import (
+    make_image,
+    running_server,
+    wait_for_artwork,
+    wait_for_titles,
+)
+from filter_drawer import close_filters, collection, folder, open_filters
+from wall_menu import rescan_from_menu
 
 
 def test_browser_saved_searches_compose_and_follow_catalog_changes(
@@ -59,55 +54,39 @@ def test_browser_saved_searches_compose_and_follow_catalog_changes(
 
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        page.wait_for_function("() => !document.querySelector('#rescan').disabled")
+        wait_for_artwork(page)
+        open_filters(page)
+        page.locator("#wall[aria-busy='false']").wait_for()
 
-        saved_favorites = page.get_by_role(
-            "checkbox", name="Saved search: Favorites", exact=True
-        )
-        sidecar_favorites = page.get_by_role(
-            "checkbox", name="Sidecar: Favorites", exact=True
-        )
-        sidecar_landscape = page.get_by_role(
-            "checkbox", name="Sidecar: Landscape", exact=True
-        )
-        folder_favorites = page.get_by_role("checkbox", name="Favorites", exact=True)
-        curated = page.get_by_role("checkbox", name="Saved search: Curated", exact=True)
-        nested_folder = page.get_by_role("checkbox", name="Albums/Nested", exact=True)
-        assert folder_favorites.is_visible()
-
-        saved_favorites.check()
+        collection(page, "Favorites", saved=True).check()
         wait_for_titles(page, ["Sunset One"])
-        sidecar_favorites.check()
-        wait_for_titles(page, ["Blue Ray", "Sunset One"])
+        collection(page, "Favorites").check()
+        wait_for_titles(page, ["Sunset One", "Blue Ray"])
 
-        sidecar_favorites.uncheck()
-        saved_favorites.uncheck()
-        curated.check()
+        collection(page, "Favorites").uncheck()
+        collection(page, "Favorites", saved=True).uncheck()
+        collection(page, "Curated", saved=True).check()
         wait_for_titles(page, ["Sunset One"])
         search = page.get_by_role("searchbox", name="Search artwork")
         search.fill("blue")
-        page.get_by_text(
-            "No artwork matches the current search and filters.", exact=True
-        ).wait_for()
+        page.get_by_role("heading", name="Nothing here matches all of that").wait_for()
         search.fill("")
         wait_for_titles(page, ["Sunset One"])
-        nested_folder.check()
-        page.get_by_text(
-            "No artwork matches the current search and filters.", exact=True
-        ).wait_for()
-        nested_folder.uncheck()
+        folder(page, "Albums/Nested").check()
+        page.get_by_role("heading", name="Nothing here matches all of that").wait_for()
+        folder(page, "Albums/Nested").uncheck()
         wait_for_titles(page, ["Sunset One"])
-        curated.uncheck()
-        sidecar_landscape.check()
+        collection(page, "Curated", saved=True).uncheck()
+        collection(page, "Landscape").check()
         wait_for_titles(page, ["Sunset One"])
 
         sunset_sidecar.write_text('{"collections": ["Other"]}', encoding="utf-8")
+        close_filters(page)
         with (
             page.expect_response("**/api/rescan") as rescan_info,
             page.expect_response("**/api/art?*") as art_info,
         ):
-            page.locator("#rescan").click()
+            rescan_from_menu(page)
         assert rescan_info.value.status == 200
         assert art_info.value.status == 200
         page.wait_for_function(

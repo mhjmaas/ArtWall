@@ -1,165 +1,359 @@
 ---
 name: Artwall
-description: A quiet, artwork-first local gallery.
+description: A wall of framed art, with a ledge for controls and labels for words.
 colors:
-  ground: "#151817"
-  surface: "#202521"
-  frame: "#2c332e"
-  ink: "#f4f1e8"
-  muted: "#bcc7bb"
-  line: "#46534a"
-  accent: "#e0bd78"
+  wall: "#b9c3bf"
+  on-wall: "#161c1a"
+  on-wall-soft: "#37423e"
+  ledge: "#f4f6f3"
+  ledge-lip: "#ffffff"
+  on-ledge: "#161c1a"
+  on-ledge-soft: "#525c58"
+  ledge-line: "#cdd4cf"
+  label: "#fbfcfa"
+  label-line: "#d5dad6"
+  on-label: "#161c1a"
+  on-label-soft: "#525c58"
+  ink: "#161c1a"
+  dot: "#c8141f"
+  frame-black: "#211d1a"
+  frame-walnut: "#5a3a26"
+  frame-oak: "#b48a57"
+  frame-white: "#f3f2ee"
+  picture-loading: "#98a19d"
+  picture-unavailable: "#e9ece8"
+  evening-wall: "#39423f"
+  evening-on-wall: "#f1f4f1"
+  evening-on-wall-soft: "#c3ccc7"
+  evening-ledge: "#1f2523"
+  evening-ledge-lip: "#4b5551"
+  evening-on-ledge: "#f1f4f1"
+  evening-on-ledge-soft: "#c3ccc7"
+  evening-ledge-line: "#3d4743"
+  evening-label: "#e9ece8"
+  evening-label-line: "#c6ccc8"
+  evening-picture-loading: "#59635f"
 typography:
-  display:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
-    fontSize: "clamp(2.5rem, 7vw, 5rem)"
+  wall-lettering:
+    fontFamily: "Ysabeau, Gill Sans, Optima, sans-serif"
+    fontSize: "clamp(2.75rem, 5.4vw, 4.875rem)"
     fontWeight: 600
-    lineHeight: 0.95
-    letterSpacing: "-0.04em"
-  title:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
-    fontSize: "1.05rem"
-    fontWeight: 600
-    lineHeight: 1.3
+    lineHeight: 1
+    letterSpacing: "-0.02em"
+  label-title:
+    fontFamily: "Ysabeau Office, Gill Sans, Optima, sans-serif"
+    fontSize: "1.6875rem"
+    fontWeight: 700
+    lineHeight: 1.12
     letterSpacing: "-0.015em"
   body:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
+    fontFamily: "Ysabeau Office, Gill Sans, Optima, sans-serif"
     fontSize: "1rem"
-    fontWeight: 400
-    lineHeight: 1.5
-  button:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
-    fontSize: "0.85rem"
-    fontWeight: 600
-  placeholder:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
-    fontSize: "0.9rem"
-    fontWeight: 400
-  label:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
-    fontSize: "0.82rem"
-    fontWeight: 400
-    lineHeight: 1.45
-  status:
-    fontFamily: "Avenir Next, Segoe UI, sans-serif"
-    fontSize: "0.95rem"
-    fontWeight: 400
+    fontWeight: 500
+    lineHeight: 1.4
+  control:
+    fontFamily: "Ysabeau Office, Gill Sans, Optima, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 700
+  small:
+    fontFamily: "Ysabeau Office, Gill Sans, Optima, sans-serif"
+    fontSize: "0.9375rem"
+    fontWeight: 500
 rounded:
-  sm: "0px"
+  none: "0px"
 spacing:
   sm: "0.75rem"
   md: "1rem"
   lg: "1.5rem"
 components:
-  button-primary:
-    backgroundColor: "{colors.accent}"
-    textColor: "{colors.ground}"
-    rounded: "{rounded.sm}"
-    padding: "0.6875rem 1.0625rem"
-  button-secondary:
+  button:
     backgroundColor: "transparent"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "0.75rem 1rem"
-  artwork-card:
-    backgroundColor: "{colors.surface}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.sm}"
-    padding: "0.75rem"
+    textColor: "{colors.on-ledge}"
+    rounded: "{rounded.none}"
+    height: "46px"
+    padding: "0 16px"
+  button-filled:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ledge}"
+    rounded: "{rounded.none}"
+    height: "46px"
+    padding: "0 16px"
+  filter-token:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.ledge}"
+    rounded: "{rounded.none}"
+    height: "32px"
+    padding: "0 9px"
+  text-field:
+    backgroundColor: "transparent"
+    textColor: "{colors.on-ledge}"
+    rounded: "{rounded.none}"
+    height: "46px"
+    padding: "0 14px"
+  label-card:
+    backgroundColor: "{colors.label}"
+    textColor: "{colors.on-label}"
+    rounded: "{rounded.none}"
 ---
 
 # Design System: Artwall
 
 ## Overview
 
-**Creative North Star: "Quiet Gallery"**
+**Creative North Star: "A wall, a ledge, a label"**
 
-Artwall is a calm, precise local gallery: the artwork and the user's collection remain the focus, while the interface stays quiet enough to browse without distraction. Dark olive-charcoal surfaces and warm ivory typography create a low-light reading environment; brass is used sparingly for actions and focus.
+Artwall looks like a room with art in it. Pictures hang on the wall, controls sit on the ledge, and words about a picture go on its label. Nothing else is drawn on top of the art.
 
-The wall is compact and scannable, with framed image placeholders, clear titles, and restrained depth. It avoids decorative chrome and busy dashboard patterns so the collection feels personal rather than like a content-management tool.
+The wall is painted plaster in a cool gray-green, lit from the top left. Frames are real objects with thickness and shadow. The interface has no accent color, so the only strong color on screen is the art, and one red dot.
 
 **Key Characteristics:**
-- Artwork-first hierarchy and generous visual breathing room.
-- Muted olive surfaces with warm brass accents.
-- Clean system sans typography and square, framed cards.
-- Soft ambient depth without heavy elevation.
+- Art first. Interface is ink on paper-pale surfaces.
+- Two lights for the same room: daylight and evening.
+- Square corners everywhere except the red dot.
+- One type family with a gallery-signage character.
 
 ## Colors
 
-The palette is **Olive and brass**: deep muted green-charcoal surfaces, warm ivory text, and a restrained brass accent.
+Tokens live in `frontend/src/styles/tokens.css`. Components use the names without a prefix. The `--evening-*` values replace them when the root element has `data-light="evening"`; nothing else has to change.
 
-### Primary
-- **Brass Accent** (#e0bd78): primary actions, keyboard focus, and selection; its rarity keeps the artwork in charge.
+| Token | Daylight | Evening | Use |
+| --- | --- | --- | --- |
+| `wall` | `#b9c3bf` | `#39423f` | The wall behind the art |
+| `on-wall` | `#161c1a` | `#f1f4f1` | Text on the wall |
+| `on-wall-soft` | `#37423e` | `#c3ccc7` | Secondary text on the wall |
+| `ledge` | `#f4f6f3` | `#1f2523` | Surface for controls |
+| `ledge-lip` | `#ffffff` | `#4b5551` | The ledge's lit front edge |
+| `on-ledge` | `#161c1a` | `#f1f4f1` | Text and controls on the ledge |
+| `on-ledge-soft` | `#525c58` | `#c3ccc7` | Secondary text on the ledge |
+| `ledge-line` | `#cdd4cf` | `#3d4743` | Dividers and hover on the ledge |
+| `label` | `#fbfcfa` | `#e9ece8` | Surface for words about a picture |
+| `label-line` | `#d5dad6` | `#c6ccc8` | Dividers on a label |
+| `on-label` | `#161c1a` | `#161c1a` | Text on a label |
+| `on-label-soft` | `#525c58` | `#525c58` | Secondary text on a label |
+| `field` | `#ffffff` | `#ffffff` | The ground of a form field on a label |
+| `field-line` | `#828d88` | `#828d88` | Its border |
+| `note` | `#dfe7e3` | `#dfe7e3` | The ground of a note or a found value on a label |
+| `picture-loading` | `#98a19d` | `#59635f` | A picture that is still loading |
+| `dot` | `#c8141f` | `#c8141f` | The red dot |
 
-### Neutral
-- **Gallery Ground** (#151817): the page background.
-- **Surface Olive** (#202521): artwork cards and raised content surfaces.
-- **Frame Green** (#2c332e): image frames and placeholder fields.
-- **Ivory Ink** (#f4f1e8): primary text and high-contrast labels.
-- **Muted Sage** (#bcc7bb): secondary text, paths, and status copy.
-- **Line Green** (#46534a): borders and dividers.
+Behind transparent parts of an artwork is `picture-ground`, `#98a19d` in both lights, so the artwork never changes with the light.
 
-**The Artwork First Rule.** The accent is reserved for actions and focus; it should not become a background wash or compete with the artwork.
+`shade`, `glow`, and `spotlight` color the shadows, the daylight falling across the wall, and the evening light behind each frame.
+
+**The Red Dot Rule.** The dot is the gallery sticker. It marks the artwork on the Frame, the Send button, and the position marker on the wall map. It is never a general accent, a hover color, or an error color.
+
+**The Surface Rule.** `.wall-surface`, `.ledge`, and `.label-card` each set `--surface`, `--surface-ink`, `--surface-soft`, and `--surface-fill-ink`. Controls and text use those, so the same button works on every surface in both lights.
+
+All text meets 4.5:1 on its surface in both lights.
 
 ## Typography
 
-**Display Font:** Avenir Next with Segoe UI and sans-serif fallbacks
-**Body Font:** Avenir Next with Segoe UI and sans-serif fallbacks
+**Wall lettering:** Ysabeau 600, 44 to 78px. Words painted on the wall (40 to 52px on an empty wall), and the wordmark, which is 27px outside the wall's own heading.
+**Labels, lists, and controls:** Ysabeau Office 500, 600, and 700.
 
-**Character:** A clean, familiar system sans keeps metadata and controls legible without giving the gallery a corporate or editorial voice.
+Both are bundled with the app in their Latin and Latin Extended subsets and served by Artwall itself. Their license ships as `/static/ysabeau-OFL.txt`.
 
-### Hierarchy
-- **Display** (600, `clamp(2.5rem, 7vw, 5rem)`, 0.95 line height, -0.04em tracking): the Artwall wordmark.
-- **Title** (600, 1.05rem, 1.3 line height, -0.015em tracking): artwork titles.
-- **Body** (400, 1rem, 1.5 line height): descriptions and primary supporting copy.
-- **Label** (400, 0.82rem, 1.45 line height): paths, counts, and scan status.
+- **Wall lettering** (600, `clamp(2.75rem, 5.4vw, 4.875rem)`, line height 1, -0.02em): `.wall-lettering`.
+- **Label title** (700, 1.6875rem, 1.12, -0.015em): the artwork title on its detail label. Artist (600) and year (500) follow at 1.1875rem, and the style and the description at 1.0625rem.
+- **Body** (500, 1rem, 1.4): everything else, up to 1.125rem for fields and messages. Use 600 for secondary lines on the wall and 700 for controls and headings.
+- **Small** (500, 0.9375rem): paths, field names, and tokens.
+
+Nothing is smaller than 15px.
 
 ## Layout
 
-The page uses a full-height ground with a centered maximum width of 90rem. The header places the wordmark and primary rescan action at opposite ends; the wall sits below a compact status/count row.
+The wall fills the window above the ledge and moves sideways as one surface on every screen. It never scrolls up or down. Its height uses `dvh`, and the ledge keeps clear of safe areas.
 
-Below 768px, artwork cards use a vertical multi-column grid with 0.75rem gaps. At 768px and above, the wall uses horizontal scrolling rows with 1.5rem gaps. Image frames use a 4:3 aspect ratio and contain the image without cropping it. Large loaded walls virtualize offscreen cards and rows; thumbnails load lazily through a bounded in-memory LRU. A manual Load more control remains available as a fallback beside automatic edge prefetching.
+A picture's place on the wall is 16:9, the shape of the Frame. An artwork in another shape hangs whole and centered in its place, in a frame of its own shape. Art on the wall is never cropped.
+
+**The hang.** `frontend/src/hang.ts` works out every place from an artwork's position in the Active result set and the size of the wall, never from loaded artwork. The sizes of the sections count too. Artwork hangs in groups that repeat along the wall and start over in each section (`hangGroups.ts`). A large place is two small places and a gap wide, and spans two rows.
+
+| Wall height | Rows | Gap |
+| --- | ---: | ---: |
+| under 470px | 2 | 30px |
+| under 660px | 3 | 34px |
+| under 960px | 4 | 34px |
+| 960px and up | 5 | 24px |
+
+**Distance.** "Step closer" and "Step back" on the ledge hang from 2 to 6 rows instead. The chosen number of rows is remembered on the device and stays the same when the window changes. Until then the table applies. Phones keep their one layout, also on their side (a wall under 470px high), and have no such buttons.
+
+- **Closest**, 2 rows: a label hangs 14px below every frame. Artworks are 64px apart and rows 96px, and groups all hang at the same height.
+- **Furthest**, 6 rows: the gap is 24px, as with 5 rows.
+- While the filter drawer makes the wall lower, it hangs what the table says for that height, but never more rows than were chosen. The choice itself stays, and comes back with the height.
+- A place is at most as wide as the screen less 24px on either side. Where a large place would be wider, only groups without one hang.
+- The artwork nearest to the middle of the screen stays in view, unless the wall is at its start. Until the wall is scrolled, every step keeps that same artwork.
+
+Between groups the gap is 1.2 times as wide, and groups hang up to 1.6% of the wall's height higher or lower, so the wall never reads as a grid. Below 640px wide, a group is 82% of the screen (at most 420px), so the next one shows at the edge, and the gap is 14px.
+
+A last group with fewer artworks than places is as high as what hangs in it, in the middle of the wall.
+
+**Sections.** A heading stands before the first artwork of its section, in the middle of the wall's height: the name in wall lettering (8.8% of the wall's height, from 44 to 78px, and 44px on phones), and under it the parent folders and the number of works (600, 1.125rem). Artwork directly in the art root has no heading. With a search or filters there is one heading for all of it, worded by `describeFilters` in `wallSections.ts`.
+
+- **Width:** as wide as its words, at most 520px or 70% of the screen. `headingFit.ts` measures them once the fonts have loaded. A longer name wraps, and shrinks to no less than 24px when it takes more than three lines.
+- **Small sections**, under 8 works: 55% of that size and at most 300px wide, with the path wrapped at 150px, so that many small folders still read as a wall of art.
+- **Space:** 40px after a heading (22px on phones), and 70px more than between groups after a section (30px on phones).
+
+Only groups within a screen's width of the window are in the page. A place whose artwork is still loading shows an empty frame.
+
+**One artwork.** `styles/detail.css` places the artwork of the detail page and its label.
+
+- **Side by side**, from 1200px wide and 640px high: the label is 21% of the window, from 336 to 420px, and starts at the top of the frame. 54px separates everything that hangs here, and the artwork leaves 44px free at each edge, where the previous and next artworks hang partly in view. They are as high as the artwork between them, each in its own shape and frame. The page does not scroll. A label with more words than fit scrolls by itself, with a shade at its foot, and the actions below it stay in view.
+- **Stacked**, in smaller windows: the label hangs 26px below the artwork and the page scrolls above a ledge that stays. Both are at most 56rem wide, and the artwork at most 65% of the window's height, so it is always seen whole.
 
 ## Elevation & Depth
 
-The system is **layered and grounded**: tonal surfaces and thin borders establish hierarchy, while a soft ambient shadow gives cards a gentle physical presence. It does not use heavy drop shadows or floating modal-style elevation.
+Light falls from the top left, so every shadow falls down and to the right.
 
-### Shadow Vocabulary
-- **Card ambient** (`0 14px 28px rgba(0, 0, 0, 0.16)`): resting artwork cards only; subtle enough to preserve the quiet gallery mood.
+- **Frame:** a lit top-left edge, a dark bottom-right edge, and three soft shadows that reach 8px right and 22px down, or 20px and 48px on the detail page.
+- **Picture:** a faint inner shadow along the top and left, cast by the frame.
+- **Label:** one tight and one soft shadow, shallower than a frame's.
+- **Ledge:** a 5px lip and a soft shadow on the wall above it.
+- **Evening:** a warm light on the wall behind each frame.
+
+The plaster is a seamless 512px tile of fine, even grain (`frontend/src/assets/plaster.webp`). It is neutral gray and blended with soft light, so it takes the color of the wall. Keep it subtle: if the texture is noticed before the art, it is too strong.
 
 ## Shapes
 
-Cards, buttons, and image frames use square corners (0px radius). Thin 1px borders define containers, and the 4:3 image frame clips only the preview area while preserving the artwork's aspect ratio with `object-fit: contain`.
+Every corner is square except the red dot. Control borders are 1.5px of ink.
 
 ## Components
 
-### Buttons
-- **Shape:** Square corners (0px) with a 1px border.
-- **Primary:** Brass background with Gallery Ground text; compact vertical padding and generous horizontal padding.
-- **Secondary:** Transparent background with Ivory Ink text and Line Green border.
-- **Hover / Focus:** Primary hover moves to Ivory Ink; secondary hover uses the accent border and text. Both retain a visible 3px accent focus outline with 4px offset.
-- **Disabled:** Reduced opacity and a wait cursor while a request is in flight.
+### Framed picture
 
-### Cards / Containers
-- **Corner Style:** Square (0px).
-- **Background:** Surface Olive with a Line Green border.
-- **Shadow Strategy:** Card ambient shadow from Elevation & Depth.
-- **Internal Padding:** 0.75rem on small screens, with slightly larger horizontal padding at the small breakpoint.
-- **Preview:** Frame Green behind a lazy-loaded thumbnail, with explicit loading and unavailable placeholder states.
+`FramedPicture` draws an artwork in its frame and fits it into the place its class name sizes.
 
-### Status / Metadata
+- **Frames:** black ash, walnut, oak, and white. The artwork's content hash chooses, so an artwork keeps its frame wherever it hangs and duplicates match. Half of all frames are black, a fifth each walnut and oak, and a tenth white.
+- **Thickness:** 2% of the place's width, from 3 to 9px. On the wall every frame is as thick as a small one. On the detail page it is 0.95% of the width, from 5 to 11px.
+- **Sharpness:** the wall shows thumbnails of 1280px on the longest edge, enough for a large place on a high-density screen. The detail page shows the original, and thumbnails for its neighbors.
+- **Loading:** a calm solid color with no text or motion, or the thumbnail of the same artwork while its original loads.
+- **Unavailable:** "Picture unavailable" on a pale ground, in a 16:9 frame so the words fit.
+- **Hover and focus:** inside a link or button the frame lifts 3px and its shadow grows.
 
-Scan status and catalog count use Muted Sage, compact label typography, and a polite live region for scan feedback. Errors use the accent border and Ivory Ink text rather than introducing another color.
+### Label
+
+`.label-card` holds words about a picture, and messages. It stays pale in the evening.
+
+On the detail page, `ArtworkLabel` reads like a museum label: title, artist, year, style, description, collections, tags. A missing artist reads "Artist unknown"; anything else that is missing leaves no gap. Collections are underlined links to the wall. The artist and the tags are links too, with a fainter line, and tags are small. "File details" at its foot opens the facts about the file, and beside it "Edit", with a pencil, opens the form. It reads "Add details" when the artist is unknown.
+
+On the wall, `HangingLabel` shows the title and artist under an artwork that is pointed at or focused, and stays inside the screen. At the closest distance every artwork has one, at most as wide as its place, and pointing adds no other. `.wall-notice` is a small label by the ledge for a running scan or an error while artwork hangs. It also tells why an open artwork closed by itself, for 12 seconds.
+
+### Editing
+
+`EditForm` takes the label's place, and the ledge has nothing but "Cancel", the number of changes, and "Save details". From 1200px wide and 640px high the form is 440px wide, 34px beside the artwork, with both starting at the same height and no neighbors. It scrolls by itself when it does not fit. In smaller windows the artwork is 300px wide above the form, or 168px on phones.
+
+- **Field** (`EditField`): a small bold label above the control, and at the other end, in the soft color, where the value came from: "Your file", "You", "Curator", or the name of a source, which links to its page about the artwork. A field that nobody filled in has nothing there. A problem stands under the control in bold, whose border is 3px then. Problems never use color.
+- **Controls** (`.edit-input`): at least 44px high with a `field` ground and a thin `field-line` border, which becomes ink with the focus. Text is at least 16px, so phones do not zoom in. Fields that only take what is in a list have a small triangle.
+- **Suggestions** (`SuggestField`) open in a list under the field while typing, up to 50, those that start with the words first. The arrow keys move through them, and the field keeps the focus. Style shows all of its list when it is pressed, because only those will do.
+- **Tags and collections** (`NamesField`) are ink tags in the field, each with a cross that takes it off. The list ends with "Add tag “…”" for a new one.
+- **Unsaved changes:** every way out asks "Leave without saving?" on a small label above the ledge, over a dimmed page, with "Keep editing" as the main button. Only closing the tab shows the browser's own question. Keys and swipes do not go on to another artwork.
+- **After saving** the label returns, with "Details saved." under it in 600. A failed save says why above the ledge, and everything typed stays.
+
+### Lookup
+
+"Look it up" at the top of the form searches the metadata sources. From 1200px wide and 640px high, `LookupPanel` hangs beside the form: the artwork, the form (400 to 440px), and the results (344 to 384px), 34px apart. In smaller windows it takes the form's place, with only "Back" on the ledge, and picking a result leads back to the form.
+
+- **Results** (`ResultRow`): a 92x52px picture, cropped because it is only there to recognize the artwork, then the title on at most three lines, the artist and year, and "See it at" with the name of the source, which opens its own page in a new tab. Without a picture the place reads "No picture". The one that was picked is filled with ink.
+- **Status:** one small line tells what to do or which source is still searching. A source that failed is named in bold with its reason. Results of one source stay together, in search order.
+- **Found values** (`FoundRows`) hang right under their field on `note`, a pale green ground, with "Use". After that the line reads "From" and the source, with "Undo", and the origin above the field makes room for it. A long description scrolls. A style that is not in the list says so. Found tags are links with a plus, the first 12 and then all.
+- **Fill box** (`FillBox`): how many values differ, "Fill the 4 empty fields" as the main button, and "Use everything found". It stays at the foot of the results, or at the top of the form in smaller windows.
+- **Sources** opens the metadata sources over the form, which waits behind them. The way back reads "Back to editing".
+
+### Metadata sources
+
+`SourcesPage` is a page with two labels on the wall. The list is 350px wide and the form beside it at most 804px, 26px apart, from 1024px wide. In smaller windows the list is above the form, and opening a source brings its form into view. The ledge has "Back to the wall", a hint or the number of unsaved changes, and "Save source".
+
+- **List** (`SourceList`): rows of 64px with the name and whether it needs a key. The one in the form is filled with ink. Its switch (`.source-switch`) is a 46x24px box with a square knob, pale at the left while off, and saves at once.
+- **Form** (`SourceForm`): the same fields as the form for an artwork. The details it maps have their names beside the field, in two columns from 640px wide. "Remove" at the top right asks first, in the same small label as the question about unsaved changes (`QuestionDialog`).
+- **Try it** (`SourceTester`): the result of a test is one sentence on a `note` ground.
+- **A stored key** shows only as "A key is stored" in an empty field, with "Remove the stored key" under it.
+
+### Sending
+
+"Send to Frame" is the main action for an artwork: an ink button with the red dot, 52px high beside the label and 48px on the ledge. Below 768px wide it reads "Send" there.
+
+`SendPanel` takes the label's place. "Send to Frame", or the name of the Frame where there is one, is its title. Under it are the mats, four to a row, each with its name and a 44px sample, first the types and then the colors. They are radio buttons, and the chosen one has an ink outline 2px away. Choosing a color while there is no mat also chooses one. "Send now" and "Cancel" are at its foot, or alone on the ledge while the panel hangs below the artwork. On a phone on its side the panel hangs beside the artwork.
+
+The artwork itself is the preview. It hangs in the Frame's 16:9 shape while the panel is open, whole, with the mat around it and a fine light line as the mat's cut edge. Without a mat the rest of the screen is black, as on the TV. Cancel brings back its own shape. A mat that was sent stays on view.
+
+After a send the label returns, with the sender's words about it under the label in 600. A practice send never puts the red dot by the artwork. While it sends, the mat cannot change. A failure keeps the panel and the mat, tells the sender's reason, and "Send now" becomes "Try again". Escape closes the panel before it leaves the artwork, and going on to another artwork closes it too.
+
+### Ledge
+
+`.ledge` holds controls. Under the wall it is 76px high, or 72px on phones, with the wordmark, the search field, and the Filters button from the left. Phones leave the wordmark out. The filter drawer opens above it. While it is open, the Filters button, the map, and the icon buttons make room for one filled button that counts the matches, "Show 3,902 works", and closes the drawer. The ledge is 72px high then, with a line instead of its lip.
+
+Under the detail page it holds the way back to the wall on the left, and the arrows to the previous and next artwork in the middle with the position between them, such as "12 of 745". Phones leave the position out. "Random work" stands at the right end: in words from 1200px wide, as an icon on tablets, and not on phones, where the wall offers it. The actions for the artwork, Favorite and Send to Frame, join on the right before it while the label hangs below the artwork, with Favorite as its heart alone, and otherwise hang under the label.
+
+The wall map fills the rest of the ledge from 900px wide. It has the section's path and the position, such as "47,781 of 80,214", above a strip with one segment for each section, sized by its works and 2px apart. Sections under 1/80 of the wall are drawn together. The current section is darker, and the red marker is at the position. An invisible range input over the strip takes the pointer and the keyboard: arrows go one artwork on, Page Up and Page Down one folder, or a tenth of a wall that is a single section. On narrower screens the headings are enough.
+
+Icon buttons stand together at the end of the ledge (`.wall-tools`): "Step closer" and "Step back", where the distance can change, "Random work", and last "Wall settings", three dots that open the menu on every screen. From 640px wide there is room for four. Phones and low walls have the menu alone, which then starts with "Open a random work".
+
+In the page the ledge comes before the wall, so the keyboard reaches its controls without passing every artwork.
+
+### Menu
+
+`WallMenu` holds what is needed now and then, on a label that rises 12px above the end of the ledge: 340px wide, or as wide as a phone. Each `MenuSection` has a title and its controls, 20px apart, and more sections only need to be put in. Escape, the button, and a press beside it close it, and the keyboard returns to the button. A press on the wall then does nothing else. Going on to another control closes it too. On a phone on its side the sections stand in two columns, so that all of it fits.
+
+- **Catalog:** the number of works and when they were last checked, such as "80,214 works, checked 12 minutes ago", and "Rescan art". While a scan runs, it counts the works so far. An error stands above the button, and so does that the catalog may be out of date. A running or failed scan shows on the wall too.
+- **Setup:** links to the pages with settings, such as "Metadata sources".
+- **Lights:** "Daylight", "Evening", and "Match device", which follows the device and is on until another is chosen. The choice is remembered on the device.
+
+`.segments` are a few choices of which one is on, side by side in one border, 44px high. The chosen one is filled with ink.
+
+`.button-badge` on the menu's button is a 16px square of ink with an exclamation mark, at its top right corner. It means "The catalog may be out of date", which is also the button's description. Changes that are cataloged within 10 seconds never show it, so it does not flicker.
+
+### Filter drawer
+
+`FilterDrawer` rises from the ledge with the Filters button, or as soon as the search field is used. It is 46% of the window's height, from 330 to 424px, and the wall above it hangs lower and shows the results of every choice. Below 640px wide or high it is a sheet that covers the wall, and "Show N works" tells the result. Back closes it.
+
+- **Tabs** stand at the left, 212px wide, and in a row at the top of a narrow sheet. Each has its number of options. A kind of filter is one entry in the list of tabs.
+- **Matches** (`MatchList`) is the first tab while there are words in the search field. Each kind with a match has a column of at least 204px, side by side, or below each other on a narrow sheet: a heading with the number of matches, and up to seven rows of 42px, or 48px for touch, the largest first. "All 23" goes on to the kind's own tab. Titles have twice the room and open their artwork. Choosing an option clears the words and goes on in the list of its kind, with the keyboard back in the field.
+- **Options** (`OptionList`) are rows of 44px, or 48px on a sheet: a checkbox, a cover, the name on at most two lines, and the count in the whole catalog. They fill columns of at least 244px that go on sideways, with the next one showing at the edge, or a single column that goes down. Only options near the screen are in the page. The list is one stop for Tab, and the arrow keys move inside it.
+- **Covers** are 46x28px. Beside the pictures of lookup results, they are the one place where art is cropped. They load after all artwork on the wall, two at a time.
+- **Favorites** stands above the collections, under a line of its own, with a heart.
+- **Saved searches** have a magnifier before their count. Nothing else names the source of a collection.
+- **Folders** (`FolderBrowser`) open level by level in columns side by side, and one level at a time on a narrow sheet. A folder around a selected one has a dash in its box. Everything inside a selected one has a pale tick, under "All included".
+- **Actions** are text links at the top right: the order, "Save as collection", and "Clear". A question, such as the name of a collection, takes their place.
+- **On-screen keyboard:** the ledge and the drawer move up above it. The Filters button does not focus the field on touch screens, so the keyboard appears only for typing.
+
+### Words on an empty wall
+
+`.wall-message` paints one heading (40 to 52px wall lettering), one sentence, and at most one button on the wall when no artwork hangs there: loading, a first scan with its count, an empty library, no match, a failed scan, or an Artwall that cannot be reached. `WallWords` draws it, also for an artwork that cannot be shown.
+
+### Buttons and links
+
+- **Button** (`.button`): 46px high with an ink border. Hover fills it with ink.
+- **Filled** (`.button-filled`): for the one main action in view.
+- **Icon** (`.button-icon`): 46px square. `IconButton` gives it an accessible name, which is also its tooltip.
+- **Text link** (`.text-link`): bold and underlined. Hover thickens the line.
+
+### Filter token
+
+`FilterTokens` are the filters that are on, as small ink tags with a cross that takes them off. The tag is 32px high and its target 44px. They stand in the search field before the words. What does not fit is counted, as in "+3", or "5 filters" when none fits, and that lists all of them in the drawer.
+
+### Text field
+
+`.text-field` is 46px high with an ink border and has a visible label. `.search-field` looks the same, and holds an icon, the filter tokens, and the words.
+
+### States
+
+- **Focus:** a 3px outline of the current ink, 3px away. Fields use 2px with no gap.
+- **Disabled:** 40% opacity. Icon buttons use `aria-disabled` at the first and last artwork or distance, so they keep the keyboard focus. "Random work" does too when nothing matches, and its tooltip then says why.
+- **Hover:** only where the pointer can hover, so touch leaves no stuck state.
+- **Touch:** targets are at least 44px on touch layouts.
+
+## Motion
+
+Frames settle in 350ms and controls change in 150ms. Opening an artwork brings its frame closer in 600ms, while its label is there to read at once. Going on to the next or a random artwork does not move anything. Stepping closer or back lets the artworks glide from their old places in 350ms, while new ones fade in. Another mat moves in around the artwork in 500ms. Changing the light fades the whole screen once in 400ms, like dimming a room, and the art does not change. The durations and the frame's lift are tokens that become zero under `prefers-reduced-motion`.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** keep artwork previews and titles ahead of decorative interface elements.
-- **Do** use the brass accent sparingly for actions, focus, and selection.
-- **Do** preserve visible placeholders while thumbnails load or become unavailable.
-- **Do** retain square frames, thin borders, and soft ambient depth.
+- **Do** put controls on the ledge and words on a label.
+- **Do** take colors from the surface instead of naming a light in a component.
+- **Do** show the whole artwork, in its own shape. Only the small covers of options and pictures of results are cropped.
 
 ### Don't:
-- **Don't** add decorative chrome or dashboard-like density to the wall.
-- **Don't** use heavy shadows, large radii, or accent background washes that would change the approved quiet-gallery character.
-- **Don't** replace lazy thumbnail placeholders with full-resolution originals in the wall.
+- **Don't** draw text, icons, or badges on top of the art.
+- **Don't** use the red dot's color for anything but the dot.
+- **Don't** round corners or add shadows that fall another way.
+- **Don't** set text below 15px.

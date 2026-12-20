@@ -5,8 +5,15 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
-from conftest import make_image, running_server
-from playwright.sync_api import Browser, Route
+from conftest import (
+    artwork_link,
+    make_image,
+    running_server,
+    wait_for_artwork,
+    wait_for_titles,
+)
+from filter_drawer import folder, open_filters, show
+from playwright.sync_api import Browser, Route, expect
 
 
 def test_browser_filters_replace_loaded_wall_and_reset_paging(
@@ -26,26 +33,16 @@ def test_browser_filters_replace_loaded_wall_and_reset_paging(
             ),
         )
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        assert page.locator(".art-card").count() == 48
-
-        page.locator("#load-more").click()
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 53"
-        )
+        wait_for_artwork(page)
+        open_filters(page)
+        expect(show(page)).to_have_text("Show 53 works")
         art_requests.clear()
 
         search = page.get_by_role("searchbox", name="Search artwork")
         search.focus()
         page.keyboard.type("blue")
-        page.wait_for_function(
-            """() => {
-                const cards = document.querySelectorAll('.art-card');
-                return cards.length === 1 &&
-                    cards[0].textContent.includes('Blue-Ray');
-            }"""
-        )
-        assert page.locator("#load-more").is_hidden()
+        wait_for_titles(page, ["Blue Ray"])
+        expect(show(page)).to_have_text("Show 1 work")
         assert any(
             "q=blue" in url
             and "offset=" not in url
@@ -53,29 +50,23 @@ def test_browser_filters_replace_loaded_wall_and_reset_paging(
             for url in art_requests
         )
 
-        nested_folder = page.get_by_role("checkbox", name="Albums/Nested", exact=True)
-        nested_folder.focus()
-        page.keyboard.press("Space")
-        album_folder = page.get_by_role("checkbox", name="Albums", exact=True)
-        album_folder.focus()
-        page.keyboard.press("Space")
         search.fill("")
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 3"
-        )
-        assert "Many/" not in "".join(page.locator(".art-card").all_text_contents())
+        folder(page, "Albums/Nested").focus()
+        page.keyboard.press("Space")
+        wait_for_titles(page, ["Blue Ray"])
+        folder(page, "Albums").focus()
+        page.keyboard.press("Space")
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
 
-        album_folder.uncheck()
-        nested_folder.uncheck()
-        page.wait_for_function(
-            "() => document.querySelectorAll('.art-card').length === 48"
-        )
-        assert page.locator("#load-more").is_visible()
+        folder(page, "Albums").uncheck()
+        expect(show(page)).to_have_text("Show 53 works")
 
         search.fill("no-match")
-        page.get_by_text(
-            "No artwork matches the current search and filters.", exact=True
-        ).wait_for()
+        page.get_by_role("heading", name="Nothing here matches all of that").wait_for()
+        page.get_by_role("button", name="Clear search and filters").click()
+        expect(show(page)).to_have_text("Show 53 works")
+        expect(search).to_have_value("")
+        page.get_by_role("button", name="Remove filter").wait_for(state="detached")
 
 
 def test_browser_filter_reuses_loaded_preview_for_same_artwork(
@@ -97,15 +88,14 @@ def test_browser_filter_reuses_loaded_preview_for_same_artwork(
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.route("**/api/art/thumbnail*", hold_thumbnail)
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
+        wait_for_artwork(page)
 
-        copy_card = page.locator(".art-card").filter(has_text="Copy.jpg")
-        copy_card.locator("img").scroll_into_view_if_needed()
+        copy_card = artwork_link(page, "Copy")
         page.wait_for_function(
             """() => {
-                const card = [...document.querySelectorAll('.art-card')]
-                    .find((element) => element.textContent.includes('Copy.jpg'));
-                return card?.querySelector('img')?.classList.contains('is-loaded');
+                const card = [...document.querySelectorAll('[data-artwork-id]')]
+                    .find((element) => element.ariaLabel.startsWith('Copy'));
+                return card?.querySelector('[data-picture]')?.dataset.picture === 'loaded';
             }"""
         )
         artwork_id = copy_card.get_attribute("data-artwork-id")
@@ -114,23 +104,14 @@ def test_browser_filter_reuses_loaded_preview_for_same_artwork(
         delay_thumbnails = True
         try:
             page.get_by_role("searchbox", name="Search artwork").fill("copy")
-            page.wait_for_function(
-                """() => {
-                    const cards = document.querySelectorAll('.art-card');
-                    return cards.length === 1 &&
-                        cards[0].textContent.includes('Copy.jpg');
-                }"""
-            )
+            wait_for_titles(page, ["Copy"])
 
-            filtered_card = page.locator(".art-card").first
+            filtered_card = artwork_link(page, "Copy")
             assert filtered_card.get_attribute("data-artwork-id") == artwork_id
-            image_classes = filtered_card.locator("img").get_attribute("class") or ""
-            assert "is-loaded" in image_classes
+            assert filtered_card.locator("[data-picture='loaded']").count() == 1
             assert filtered_card.locator("img").evaluate(
                 "image => image.naturalWidth > 0"
             )
-            placeholder = filtered_card.locator(".placeholder").text_content() or ""
-            assert "Preview loading" not in placeholder
         finally:
             for route in held_routes:
                 route.continue_()
@@ -153,13 +134,13 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.route("**/api/art?*", delay_art)
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        page.wait_for_function("() => !document.querySelector('#rescan').disabled")
+        wait_for_artwork(page)
+        open_filters(page)
+        page.locator("#wall[aria-busy='false']").wait_for()
         page.evaluate(
             """() => {
                 const status = document.querySelector('#scan-status');
-                const count = document.querySelector('#catalog-count');
-                const rescan = document.querySelector('#rescan');
+                const count = document.querySelector('[role="status"].sr-only:not(#scan-status)');
                 const wall = document.querySelector('#wall');
                 const transitions = [];
                 let previous = '';
@@ -167,8 +148,7 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
                     const current = {
                         status: status?.textContent ?? '',
                         count: count?.textContent ?? '',
-                        rescanDisabled: rescan?.disabled ?? false,
-                        visibleCards: [...wall.querySelectorAll('.art-card')]
+                        visibleCards: [...wall.querySelectorAll('[data-artwork-id]')]
                             .filter((card) => card.getClientRects().length > 0).length,
                     };
                     const serialized = JSON.stringify(current);
@@ -179,7 +159,7 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
                 };
                 record();
                 const observer = new MutationObserver(record);
-                for (const element of [status, count, rescan, wall]) {
+                for (const element of [status, count, wall]) {
                     if (element) {
                         observer.observe(element, {
                             attributes: true,
@@ -198,10 +178,9 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
         page.get_by_role("searchbox", name="Search artwork").fill("copy")
         page.wait_for_function(
             """() => {
-                const cards = document.querySelectorAll('.art-card');
+                const cards = document.querySelectorAll('[data-artwork-id]');
                 return cards.length === 1 &&
-                    cards[0].textContent.includes('Copy.jpg') &&
-                    !document.querySelector('#rescan').disabled;
+                    cards[0].ariaLabel.startsWith('Copy');
             }"""
         )
         transitions = page.evaluate(
@@ -211,11 +190,11 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
             }"""
         )
 
-        assert all(not item["rescanDisabled"] for item in transitions), transitions
-        assert all(item["status"] != "Loading artwork…" for item in transitions), (
+        assert all("Scan complete" in item["status"] for item in transitions), (
             transitions
         )
-        assert any(item["count"] == "0 artworks" for item in transitions), transitions
+        counts = {item["count"] for item in transitions}
+        assert counts == {"3 works", "1 work"}, transitions
         assert any(item["visibleCards"] == 0 for item in transitions), transitions
 
 
@@ -228,16 +207,10 @@ def test_browser_automatic_image_addition_updates_wall(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
-        assert page.locator(".art-card").count() == 3
+        wait_for_artwork(page)
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
 
         make_image(art_root / "Albums" / "Automatic.png", (10, 120, 220))
 
-        page.wait_for_function(
-            """() => {
-                const cards = document.querySelectorAll('.art-card');
-                return cards.length === 4 &&
-                    [...cards].some((card) => card.textContent.includes('Automatic.png'));
-            }"""
-        )
+        wait_for_titles(page, ["Automatic", "Copy", "Sunset One", "Blue Ray"])
         assert "Scan complete" in (page.locator("#scan-status").text_content() or "")

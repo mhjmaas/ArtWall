@@ -8,17 +8,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict
 
-from artwall.collection_filters import CollectionIdentity, parse_collection_filters
+from artwall.catalog_schema import initialize_database
 from artwall.database import connect_database
-
-SAVED_SEARCH_SCHEMA = """
-CREATE TABLE IF NOT EXISTS saved_searches (
-    name TEXT PRIMARY KEY,
-    text_query TEXT NOT NULL DEFAULT '',
-    folders TEXT NOT NULL DEFAULT '[]',
-    collections TEXT NOT NULL DEFAULT '[]'
-);
-"""
 
 
 class SavedSearch(TypedDict):
@@ -28,15 +19,9 @@ class SavedSearch(TypedDict):
     query: str
     folders: list[str]
     collections: list[str]
-
-
-class SavedSearchFilterValues(TypedDict):
-    """SQL-ready values for one selected saved-search predicate."""
-
-    name: str
-    text_terms: list[str]
-    folder_values: list[str]
-    collection_values: list[CollectionIdentity]
+    artists: list[str]
+    years: list[str]
+    tags: list[str]
 
 
 class DuplicateSavedSearchError(ValueError):
@@ -65,7 +50,23 @@ def _record_from_row(row: sqlite3.Row) -> SavedSearch:
         query=row["text_query"],
         folders=_string_list(row["folders"]),
         collections=_string_list(row["collections"]),
+        artists=_string_list(row["artists"]),
+        years=_string_list(row["years"]),
+        tags=_string_list(row["tags"]),
     )
+
+
+def _row_values(search: SavedSearch) -> dict[str, str]:
+    """Return what is bound to the columns of one row."""
+    return {
+        "name": search["name"],
+        "text_query": search["query"],
+        "folders": json.dumps(search["folders"]),
+        "collections": json.dumps(search["collections"]),
+        "artists": json.dumps(search["artists"]),
+        "years": json.dumps(search["years"]),
+        "tags": json.dumps(search["tags"]),
+    }
 
 
 class SavedSearchStore:
@@ -76,15 +77,12 @@ class SavedSearchStore:
         self.db_path = data_dir / "catalog.sqlite3"
 
     def initialize(self) -> None:
-        """Create the saved-search table without changing artwork metadata."""
-        with connect_database(self.data_dir, self.db_path) as connection:
-            connection.executescript(SAVED_SEARCH_SCHEMA)
+        """Create the catalog when it is missing, or refuse one of another version."""
+        initialize_database(self.data_dir, self.db_path)
 
     def list_from(self, connection: sqlite3.Connection) -> list[SavedSearch]:
         """List saved searches within an existing catalog transaction."""
-        rows = connection.execute(
-            "SELECT name, text_query, folders, collections FROM saved_searches"
-        ).fetchall()
+        rows = connection.execute("SELECT * FROM saved_searches").fetchall()
         records = [_record_from_row(row) for row in rows]
         return sorted(
             records, key=lambda record: (record["name"].casefold(), record["name"])
@@ -104,15 +102,13 @@ class SavedSearchStore:
                 connection.execute(
                     """
                     INSERT INTO saved_searches (
-                        name, text_query, folders, collections
-                    ) VALUES (?, ?, ?, ?)
+                        name, text_query, folders, collections, artists, years, tags
+                    ) VALUES (
+                        :name, :text_query, :folders, :collections, :artists, :years,
+                        :tags
+                    )
                     """,
-                    (
-                        search["name"],
-                        search["query"],
-                        json.dumps(search["folders"]),
-                        json.dumps(search["collections"]),
-                    ),
+                    _row_values(search),
                 )
             except sqlite3.IntegrityError as error:
                 raise DuplicateSavedSearchError(search["name"]) from error
@@ -125,15 +121,12 @@ class SavedSearchStore:
             cursor = connection.execute(
                 """
                 UPDATE saved_searches
-                SET text_query = ?, folders = ?, collections = ?
-                WHERE name = ?
+                SET text_query = :text_query, folders = :folders,
+                    collections = :collections, artists = :artists, years = :years,
+                    tags = :tags
+                WHERE name = :name
                 """,
-                (
-                    search["query"],
-                    json.dumps(search["folders"]),
-                    json.dumps(search["collections"]),
-                    name,
-                ),
+                {**_row_values(search), "name": name},
             )
             if cursor.rowcount == 0:
                 raise SavedSearchNotFoundError(name)
@@ -149,20 +142,10 @@ class SavedSearchStore:
             if cursor.rowcount == 0:
                 raise SavedSearchNotFoundError(name)
 
-    def filter_values(
+    def named(
         self, connection: sqlite3.Connection, names: Sequence[str]
-    ) -> list[SavedSearchFilterValues]:
-        """Build SQL-ready predicates for the selected saved searches."""
-        selected_names = set(names)
+    ) -> list[SavedSearch]:
+        """Return the saved searches with these names, leaving out unknown ones."""
         return [
-            SavedSearchFilterValues(
-                name=search["name"],
-                text_terms=search["query"].split(),
-                folder_values=[folder for folder in search["folders"] if folder],
-                collection_values=parse_collection_filters(
-                    search["collections"], frozenset({"sidecar"})
-                ),
-            )
-            for search in self.list_from(connection)
-            if search["name"] in selected_names
+            search for search in self.list_from(connection) if search["name"] in names
         ]

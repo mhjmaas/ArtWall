@@ -86,8 +86,8 @@ def test_favorites_filter_intersects_with_existing_filter_groups(
         favorites = client.get("/api/art", params={"favorite": "true"})
         assert favorites.status_code == 200
         assert _paths(favorites.json()) == [
-            "Albums/Nested/Blue-Ray.png",
             "Albums/Sunset_One.jpg",
+            "Albums/Nested/Blue-Ray.png",
         ]
         assert _paths(
             client.get("/api/art", params={"favorite": "true", "q": "sunset"}).json()
@@ -103,7 +103,7 @@ def test_favorites_filter_intersects_with_existing_filter_groups(
                 "/api/art",
                 params={"favorite": "true", "collection": "sidecar:Landscape"},
             ).json()
-        ) == ["Albums/Nested/Blue-Ray.png", "Albums/Sunset_One.jpg"]
+        ) == ["Albums/Sunset_One.jpg", "Albums/Nested/Blue-Ray.png"]
 
         assert client.post(
             "/api/saved-searches",

@@ -3,7 +3,7 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path
 
-from conftest import cache_files, make_image
+from conftest import cache_files, make_image, rescan
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -16,7 +16,7 @@ def test_thumbnail_uses_current_source_bytes_without_a_rescan(
     """A source edit creates a new key even before a catalog rescan."""
     item = next(
         item
-        for item in client.post("/api/rescan").json()["items"]
+        for item in rescan(client)["items"]
         if item["relative_path"] == "Albums/Nested/Blue-Ray.png"
     )
     source = art_root / item["relative_path"]
@@ -45,7 +45,7 @@ def test_removed_artwork_serves_no_thumbnail_while_duplicate_remains(
     client: TestClient, art_root: Path, settings: Settings
 ) -> None:
     """Removing one duplicate invalidates only its own Artwork ID."""
-    items = client.post("/api/rescan").json()["items"]
+    items = rescan(client)["items"]
     sunset = next(
         item for item in items if item["relative_path"] == "Albums/Sunset_One.jpg"
     )
@@ -68,7 +68,7 @@ def test_cache_reuses_content_across_duplicates_and_renames(
     client: TestClient, art_root: Path, settings: Settings
 ) -> None:
     """Identical bytes share a path-independent cache entry."""
-    items = client.post("/api/rescan").json()["items"]
+    items = rescan(client)["items"]
     sunset = next(
         item for item in items if item["relative_path"] == "Albums/Sunset_One.jpg"
     )
@@ -101,15 +101,15 @@ def test_cache_reuses_content_across_duplicates_and_renames(
     assert client.get(sunset["thumbnail_url"]).status_code == 404
 
 
-def test_thumbnail_generation_is_webp_with_768_pixel_longest_edge(
+def test_thumbnail_generation_is_webp_with_1280_pixel_longest_edge(
     client: TestClient, art_root: Path, settings: Settings
 ) -> None:
     """The API emits a bounded-edge WebP and cleans temporary files."""
     source = art_root / "Large.png"
-    Image.new("RGB", (1200, 600), (20, 100, 180)).save(source)
+    Image.new("RGB", (2000, 1000), (20, 100, 180)).save(source)
     item = next(
         item
-        for item in client.post("/api/rescan").json()["items"]
+        for item in rescan(client)["items"]
         if item["relative_path"] == "Large.png"
     )
 
@@ -120,18 +120,25 @@ def test_thumbnail_generation_is_webp_with_768_pixel_longest_edge(
     assert response.headers["cache-control"] == "no-cache"
     with Image.open(BytesIO(response.content)) as image:
         assert image.format == "WEBP"
-        assert image.size == (768, 384)
+        assert image.size == (1280, 640)
     assert len(cache_files(settings)) == 1
     assert not list((settings.data_dir / "thumbnails").glob(".thumbnail-*"))
+
+
+def test_thumbnail_never_enlarges_a_small_original(client: TestClient) -> None:
+    """A picture smaller than a thumbnail keeps its size."""
+    item = client.get("/api/art").json()["items"][0]
+    with Image.open(BytesIO(client.get(item["thumbnail_url"]).content)) as image:
+        assert image.size == (32, 24)
 
 
 def test_metadata_only_changes_do_not_invalidate_image_cache(
     client: TestClient, art_root: Path, settings: Settings
 ) -> None:
-    """Sidecar and timestamp changes retain the source-byte cache key."""
+    """Sidecar, favorite, and timestamp changes retain the source-byte cache key."""
     item = next(
         item
-        for item in client.post("/api/rescan").json()["items"]
+        for item in rescan(client)["items"]
         if item["relative_path"] == "Albums/Nested/Blue-Ray.png"
     )
     first = client.get(item["thumbnail_url"])
@@ -143,6 +150,8 @@ def test_metadata_only_changes_do_not_invalidate_image_cache(
         '{"title": "Curated title"}', encoding="utf-8"
     )
     source.touch()
+    favorited = client.put(f"/api/art/{item['id']}/favorite", json={"favorite": True})
+    assert favorited.status_code == 200
     assert client.post("/api/rescan").status_code == 200
     refreshed = next(
         item

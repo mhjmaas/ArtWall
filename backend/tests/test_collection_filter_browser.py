@@ -4,21 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from playwright.sync_api import Browser, Page
+from playwright.sync_api import Browser
 
-from conftest import make_image, running_server
-
-
-def wait_for_titles(page: Page, titles: list[str]) -> None:
-    """Wait until the visible wall contains exactly the expected titles."""
-    page.wait_for_function(
-        """(expected) => {
-            const actual = [...document.querySelectorAll('.art-card h2')]
-                .map((node) => node.textContent);
-            return JSON.stringify(actual) === JSON.stringify(expected);
-        }""",
-        arg=titles,
-    )
+from conftest import (
+    make_image,
+    running_server,
+    wait_for_artwork,
+    wait_for_titles,
+)
+from filter_drawer import collection, folder, open_filters
 
 
 def test_browser_sidecar_collections_compose_with_other_filter_groups(
@@ -38,41 +32,31 @@ def test_browser_sidecar_collections_compose_with_other_filter_groups(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        page.wait_for_selector(".art-card")
+        wait_for_artwork(page)
+        open_filters(page)
 
-        sidecar_favorites = page.get_by_role(
-            "checkbox", name="Sidecar: Favorites", exact=True
-        )
-        sidecar_landscape = page.get_by_role(
-            "checkbox", name="Sidecar: Landscape", exact=True
-        )
-        folder_favorites = page.get_by_role("checkbox", name="Favorites", exact=True)
-        nested_folder = page.get_by_role("checkbox", name="Albums/Nested", exact=True)
-
-        assert page.get_by_role("group", name="Collections").is_visible()
-        sidecar_favorites.focus()
+        favorites = collection(page, "Favorites")
+        favorites.focus()
         page.keyboard.press("Space")
-        assert sidecar_favorites.is_checked()
-        wait_for_titles(page, ["Blue Ray", "Sunset One"])
+        assert favorites.is_checked()
+        wait_for_titles(page, ["Sunset One", "Blue Ray"])
 
-        sidecar_landscape.check()
-        wait_for_titles(page, ["Blue Ray", "Sunset One"])
+        collection(page, "Landscape").check()
+        wait_for_titles(page, ["Sunset One", "Blue Ray"])
 
         search = page.get_by_role("searchbox", name="Search artwork")
         search.fill("sunset")
         wait_for_titles(page, ["Sunset One"])
 
         search.fill("")
-        nested_folder.check()
+        folder(page, "Albums/Nested").check()
         wait_for_titles(page, ["Blue Ray"])
 
-        nested_folder.uncheck()
-        sidecar_favorites.uncheck()
-        sidecar_landscape.uncheck()
-        folder_favorites.check()
+        folder(page, "Albums/Nested").uncheck()
+        collection(page, "Favorites").uncheck()
+        collection(page, "Landscape").uncheck()
+        folder(page, "Favorites").check()
         wait_for_titles(page, ["Physical"])
 
-        sidecar_favorites.check()
-        page.get_by_text(
-            "No artwork matches the current search and filters.", exact=True
-        ).wait_for()
+        collection(page, "Favorites").check()
+        page.get_by_role("heading", name="Nothing here matches all of that").wait_for()

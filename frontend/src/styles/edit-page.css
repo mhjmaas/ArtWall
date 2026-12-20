@@ -1,0 +1,113 @@
+/* The detail page around the form for its details: where the artwork hangs, the
+   ledge, and the question about unsaved changes. */
+
+@layer components {
+  /* The ledge has only the form's own controls. An on-screen keyboard moves it up. */
+  .detail-header {
+    position: sticky;
+    z-index: 10;
+    bottom: 0;
+    order: 1;
+    flex: none;
+    translate: 0 calc(-1 * var(--keyboard-height, 0px));
+  }
+
+  .form-ledge {
+    position: relative;
+  }
+
+  .edit-count {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    text-align: center;
+  }
+
+  /* What gets the focus stays clear of the ledge, and of a keyboard below it. */
+  :is(.edit-form, .lookup-panel, .source-card) :is(input, textarea, select, button, li) {
+    scroll-margin-block: 16px
+      calc(var(--keyboard-height, 0px) + var(--ledge-height) + 16px);
+  }
+
+  .question-dialog {
+    position: fixed;
+    inset: auto 12px
+      calc(var(--ledge-height) + env(safe-area-inset-bottom) + 12px);
+    width: min(23rem, 100% - 24px);
+    max-width: none;
+    margin: 0 auto;
+    padding: 20px 22px 22px;
+    border: 0;
+  }
+
+  .question-dialog::backdrop {
+    background: color-mix(in srgb, var(--color-shade) 28%, transparent);
+  }
+
+  .question-dialog h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+  }
+
+  .question-dialog p {
+    margin: 4px 0 16px;
+  }
+
+  /* The artwork is small and stays out of the way of the form. */
+  .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) {
+    --picture-max-width: 168px;
+
+    justify-content: flex-start;
+    gap: 18px;
+  }
+
+  .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) .detail-hanging {
+    align-self: flex-start;
+  }
+
+  @media (width < 40rem) {
+    .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) {
+      padding-inline: max(14px, env(safe-area-inset-left))
+        max(14px, env(safe-area-inset-right));
+    }
+  }
+
+  @media (width >= 40rem) {
+    .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) {
+      --picture-max-width: 300px;
+    }
+  }
+
+  @media (width >= 40rem) and (height < 40rem) {
+    .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) {
+      --picture-max-width: 168px;
+    }
+  }
+
+  /* Side by side, with the artwork and the form at the same height. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) {
+      --hanging-space: 34px;
+      --label-width: 440px;
+      --edit-top: max(20px, (var(--wall-height) - 742px) / 2);
+      --picture-max-width: calc(
+        100cqi - 2 * 76px - var(--hanging-space) - var(--label-width)
+      );
+      --picture-max-height: calc(var(--wall-height) - var(--edit-top) - 60px);
+
+      grid-template: minmax(0, 1fr) / auto var(--label-width);
+      gap: 0 var(--hanging-space);
+      justify-content: center;
+      padding-block: var(--edit-top) 20px;
+    }
+
+    .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) .detail-hanging {
+      grid-area: 1 / 1;
+    }
+
+    .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) .detail-side {
+      grid-area: 1 / 2;
+    }
+  }
+}

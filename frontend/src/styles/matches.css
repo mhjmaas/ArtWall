@@ -1,0 +1,85 @@
+/* What the words of a search find, as a column for every kind. */
+
+@layer components {
+  .match-columns {
+    display: flex;
+    flex: 1;
+    gap: 28px;
+    overflow: auto hidden;
+    min-height: 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-ink) transparent;
+  }
+
+  .match-column {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    overflow: hidden auto;
+    min-width: 204px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-ink) transparent;
+  }
+
+  .match-column[data-wide] {
+    flex-grow: 2;
+  }
+
+  .match-heading {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 10px;
+    min-height: 30px;
+    font-size: 0.9375rem;
+  }
+
+  .match-heading h3 {
+    margin: 0;
+    font-weight: 700;
+  }
+
+  .match-heading span {
+    color: var(--surface-soft);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .match-heading .text-link {
+    min-height: 30px;
+    font-size: inherit;
+  }
+
+  .match-rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .match-rows .option {
+    height: 42px;
+  }
+
+  @media (pointer: coarse), (width < 40rem), (height < 40rem) {
+    .match-heading,
+    .match-heading .text-link {
+      min-height: 44px;
+    }
+
+    .match-rows .option {
+      height: 48px;
+    }
+  }
+
+  @media (width < 40rem) {
+    .match-columns {
+      flex-direction: column;
+      overflow: hidden auto;
+      gap: 6px;
+    }
+
+    .match-column {
+      flex: none;
+      overflow: visible;
+    }
+  }
+}

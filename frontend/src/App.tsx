@@ -1,136 +1,124 @@
-import { useEffect, useState } from "react";
-import type { CollectionOption } from "./api";
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
-import DetailFilters from "./DetailFilters";
-import {
-  detailLocationFromPath,
-  detailPath,
-  type DetailLocation,
-} from "./routing";
-import { useWallData } from "./useWallData";
-import {
-  toggleCollection,
-  toggleFavorites,
-  toggleFolder,
-} from "./wallRequest";
-import type { FilterState } from "./wallState";
+import DetailPage from "./DetailPage";
+import { formBehindSources } from "./historyEntry";
+import { detailPath, sourcesPath, wallPath } from "./routing";
+import SourcesPage from "./SourcesPage";
+import { useNavigation } from "./useNavigation";
+import { WallWords } from "./WallMessage";
+import { useChosenRows } from "./useChosenRows";
+import { useLights } from "./useLights";
+import { useRandomWork } from "./useRandomWork";
+import { initialFilters, type FilterState } from "./wallState";
 
 export default function App() {
-  const [detailLocation, setDetailLocation] = useState<DetailLocation>(() =>
-    detailLocationFromPath(window.location.pathname),
-  );
-  const detailId = detailLocation.artworkId;
-  const {
-    state,
+  const navigation = useNavigation();
+  const { wall, changeFilters } = navigation;
+  const { state, filters } = wall;
+  const { detail, sources, moved, chosen, finding } = navigation.view;
+  const [chosenRows, chooseRows] = useChosenRows();
+  const lights = useLights();
+  const random = useRandomWork({
     filters,
-    cancelWallRequests,
-    invalidateWallRequests,
-    loadFirstPage,
-    loadMore,
-    changeFilters: resetWallFilters,
-    favoriteChanged,
-    rescan,
-  } = useWallData(detailId);
+    state,
+    view: navigation.view,
+    onOpen: navigation.openRandom,
+    onNothingLeft: () => void wall.reload(),
+  });
 
-  const showWall = () => {
-    window.history.pushState(null, "", "/");
-    setDetailLocation({ artworkId: null, error: null });
-  };
+  const openOnly = (chosen: Partial<FilterState>) =>
+    navigation.openWall({ ...initialFilters, ...chosen });
 
-  const openDetail = (artworkId: string) => {
-    invalidateWallRequests();
-    window.history.pushState(null, "", detailPath(artworkId));
-    setDetailLocation({ artworkId, error: null });
-  };
+  const formArtworkId = sources ? formBehindSources() : null;
+  const sourcesPage = sources && (
+    <SourcesPage
+      back={
+        formArtworkId === null
+          ? { label: "Back to the wall", href: wallPath(filters) }
+          : {
+              // After a reload, the form is not there any more.
+              label: navigation.view.editing
+                ? "Back to editing"
+                : "Back to the artwork",
+              href: detailPath(formArtworkId, filters),
+            }
+      }
+      onClose={navigation.closePage}
+    />
+  );
+  if (sourcesPage && !detail) {
+    return sourcesPage;
+  }
 
-  const closeDetail = () => {
-    invalidateWallRequests();
-    showWall();
-  };
-
-  const changeFilters = (next: FilterState) => {
-    resetWallFilters(next, detailId !== null ? showWall : undefined);
-  };
-  const queryChanged = (query: string) =>
-    changeFilters({ ...filters, query });
-  const folderToggled = (folder: string) =>
-    changeFilters(toggleFolder(filters, folder));
-  const collectionToggled = (collection: CollectionOption) =>
-    changeFilters(toggleCollection(filters, collection));
-  const favoritesToggled = () => changeFilters(toggleFavorites(filters));
-
-  useEffect(() => {
-    const handleLocationChange = () => {
-      invalidateWallRequests();
-      setDetailLocation(detailLocationFromPath(window.location.pathname));
-    };
-    window.addEventListener("popstate", handleLocationChange);
-    return () => window.removeEventListener("popstate", handleLocationChange);
-  }, [invalidateWallRequests]);
-
-  useEffect(() => {
-    if (detailLocation.error === null) {
-      void loadFirstPage();
-      return cancelWallRequests;
-    }
-    return undefined;
-  }, [detailId, detailLocation.error, loadFirstPage, cancelWallRequests]);
-
-  if (detailLocation.error !== null) {
+  if (!detail) {
     return (
-      <div className="min-h-screen bg-ground text-ink">
-        <header className="mx-auto flex w-full max-w-[90rem] items-center justify-between gap-6 px-3.5 py-7 sm:px-6 sm:py-10">
-          <a
-            href="/"
-            className="text-[0.95rem] font-semibold text-ink underline decoration-line underline-offset-4 transition-colors motion-reduce:transition-none hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent"
-          >
-            Back to wall
-          </a>
-        </header>
-        <main className="mx-auto w-full max-w-[90rem] px-3.5 sm:px-6">
-          <p role="alert" className="border border-accent p-6 text-ink">
-            {detailLocation.error}
-          </p>
-        </main>
-      </div>
+      <ArtworkWall
+        filters={filters}
+        state={state}
+        chosenRows={chosenRows}
+        onRowsChange={chooseRows}
+        lights={lights}
+        random={random}
+        anchorRef={navigation.anchorRef}
+        onAnchor={navigation.saveWallSoon}
+        closedNote={navigation.closedNote}
+        onClosedNoteRead={navigation.forgetClosedNote}
+        finding={finding}
+        onOpenFilters={navigation.openFilters}
+        onCloseFilters={() => navigation.closeFilters()}
+        onOpenDetail={navigation.openDetail}
+        sourcesHref={sourcesPath(filters)}
+        onOpenSources={navigation.openSources}
+        onShow={wall.showPositions}
+        onFiltersChange={changeFilters}
+        onRescan={() => void wall.rescan()}
+        onReload={() => void wall.reload()}
+      />
     );
   }
 
-  if (detailId !== null) {
+  if (detail.artworkId === null) {
     return (
-      <>
-        <DetailFilters
-          filters={filters}
-          folderOptions={state.folderOptions}
-          collectionOptions={state.collectionOptions}
-          onQueryChange={queryChanged}
-          onFolderToggle={folderToggled}
-          onCollectionToggle={collectionToggled}
-          onFavoritesToggle={favoritesToggled}
+      <DetailPage
+        wallHref={wallPath(filters)}
+        onClose={navigation.closePage}
+        random={random}
+      >
+        <WallWords
+          heading="h1"
+          role="alert"
+          title="This artwork could not be found"
+          text={detail.error ?? undefined}
         />
-        <ArtworkDetail
-          key={detailId}
-          artworkId={detailId}
-          onClose={closeDetail}
-          onFavoriteChange={favoriteChanged}
-        />
-      </>
+      </DetailPage>
     );
   }
 
   return (
-    <ArtworkWall
-      state={state}
-      filters={filters}
-      onOpenDetail={openDetail}
-      onRescan={() => void rescan()}
-      onLoadMore={() => void loadMore()}
-      onQueryChange={queryChanged}
-      onFolderToggle={folderToggled}
-      onCollectionToggle={collectionToggled}
-      onFavoritesToggle={favoritesToggled}
-      onFavoriteChange={favoriteChanged}
-    />
+    <>
+      <ArtworkDetail
+        artworkId={detail.artworkId}
+        moved={moved}
+        chosen={chosen}
+        random={random}
+        state={state}
+        filters={filters}
+        editingOpen={navigation.view.editing}
+        onEditingChange={navigation.changeEditing}
+        missing={navigation.missing}
+        onEdited={wall.artworkEdited}
+        onFollow={navigation.follow}
+        onMove={navigation.moveTo}
+        onShow={wall.showPositions}
+        onReload={() => void wall.reload()}
+        onClose={navigation.closePage}
+        onFavoriteChange={wall.favoriteChanged}
+        onOpenWall={openOnly}
+        covered={sources}
+        sourcesHref={sourcesPath(filters)}
+        onOpenSources={navigation.openSourcesFromForm}
+      />
+      {sourcesPage}
+    </>
   );
 }

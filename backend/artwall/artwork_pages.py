@@ -1,46 +1,99 @@
-"""Public artwork serialization and keyset page responses."""
+"""Public artwork serialization and page responses."""
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from dataclasses import asdict
 from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import urlencode
 
-from artwall.catalog_page import CatalogPage, encode_cursor
-from artwall.collection_filters import CollectionIdentity
+from artwall.catalog import CatalogPage, RandomChoice
+from artwall.catalog_options import FilterOptions
+from artwall.origins import FILE, NameOrigins, OriginField
 from artwall.scanner import ArtworkRecord
 
 
 def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
-    """Serialize a catalog record with public file metadata and media URLs."""
+    """Serialize a catalog record for the wall, without what only its own page tells."""
     artwork = record.as_dict()
     path = PurePosixPath(record.relative_path)
     artwork["filename"] = path.name
     artwork["folder"] = (
         "" if path.parent == PurePosixPath(".") else path.parent.as_posix()
     )
-    artwork["thumbnail_url"] = "/api/art/thumbnail?" + urlencode({"id": record.id})
+    artwork["thumbnail_url"] = _thumbnail_url(record.id)
     artwork["original_url"] = "/api/art/original?" + urlencode({"id": record.id})
     return artwork
 
 
-def page_payload(
-    page: CatalogPage,
-    limit: int,
-    folders: Sequence[str] = (),
-    collections: Sequence[CollectionIdentity] = (),
-) -> dict[str, Any]:
-    """Serialize a page with both keyset and legacy offset continuations."""
-    cursor = page.next_cursor
+def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
+    """Serialize everything that is stored about one artwork."""
+    return {
+        **public_artwork(record),
+        "description": record.description,
+        "style": record.style,
+        "kind": record.kind,
+        "curation_status": record.curation_status,
+        "curators_notes": record.curators_notes,
+        "origins": _origins_payload(record),
+        "removed_tags": list(record.removed_tags),
+        "removed_collections": list(record.removed_collections),
+    }
+
+
+def _origins_payload(record: ArtworkRecord) -> dict[str, Any]:
+    """Name the origin of every value; null is for what nobody has filled in."""
+    values: dict[OriginField, str | int | None] = {
+        "title": record.title,
+        "artist": record.artist,
+        "year": record.year,
+        "style": record.style,
+        # No file tells its kind, so this has an origin only once someone chose it.
+        "kind": None,
+        "description": record.description,
+    }
+    origins = record.origins
+    payload: dict[str, Any] = {}
+    for name, value in values.items():
+        origin = origins.fields.get(name, None if value is None else FILE)
+        payload[name] = origin and origin.as_dict()
+    payload["tags"] = _name_origins(record.tags, origins.tags)
+    payload["collections"] = _name_origins(record.collections, origins.collections)
+    return payload
+
+
+def _name_origins(
+    names: tuple[str, ...], origins: NameOrigins
+) -> dict[str, dict[str, str]]:
+    return {name: origins.get(name, FILE).as_dict() for name in names}
+
+
+def page_payload(page: CatalogPage) -> dict[str, Any]:
+    """Serialize one batch of the wall."""
     return {
         "items": [public_artwork(record) for record in page.records],
         "total": page.total,
-        "limit": limit,
-        "offset": page.offset,
-        "next_offset": page.next_offset,
-        "next_cursor": encode_cursor(cursor) if cursor is not None else None,
-        "has_more": page.has_more,
-        "folders": list(folders),
-        "collections": list(collections),
+        "snapshot": page.snapshot,
     }
+
+
+def random_payload(choice: RandomChoice | None) -> dict[str, Any] | None:
+    """Serialize a random artwork as the wall knows it, with its position."""
+    return choice and {
+        "artwork": public_artwork(choice.record),
+        "position": choice.position,
+    }
+
+
+def options_payload(options: FilterOptions) -> dict[str, Any]:
+    """Serialize the filter options, with the address of each cover's thumbnail."""
+    payload = asdict(options)
+    for option in (payload["favorites"], *payload["collections"]):
+        if option["cover"] is not None:
+            artwork_id = option["cover"].pop("id")
+            option["cover"]["thumbnail_url"] = _thumbnail_url(artwork_id)
+    return payload
+
+
+def _thumbnail_url(artwork_id: str) -> str:
+    return "/api/art/thumbnail?" + urlencode({"id": artwork_id})

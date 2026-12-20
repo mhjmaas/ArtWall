@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from PIL import Image, TiffImagePlugin
 
 from artwall.config import Settings
-from conftest import ClientFactory, make_image
+from conftest import ClientFactory, make_image, rescan
 
 
 def test_sidecar_scalars_override_exif_and_are_shared_by_stem(
@@ -31,10 +31,8 @@ def test_sidecar_scalars_override_exif_and_are_shared_by_stem(
     )
 
     with client_factory() as client:
-        response = client.post("/api/rescan")
-
-    assert response.status_code == 200
-    items = {item["relative_path"]: item for item in response.json()["items"]}
+        page = rescan(client)
+    items = {item["relative_path"]: item for item in page["items"]}
     for relative_path in ("Albums/Sunset_One.jpg", "Albums/Sunset_One.png"):
         assert items[relative_path]["title"] == "Curated title"
         assert items[relative_path]["artist"] == "Curated artist"
@@ -109,15 +107,14 @@ def test_sidecar_tags_and_collections_are_exposed_without_replacing_folder(
     )
 
     with client_factory() as client:
-        response = client.post("/api/rescan")
+        page = rescan(client)
         item = next(
             item
-            for item in response.json()["items"]
+            for item in page["items"]
             if item["relative_path"] == "Albums/Sunset_One.jpg"
         )
         detail_response = client.get(f"/api/art/{item['id']}")
 
-    assert response.status_code == 200
     assert item["tags"] == ["curated", "landscape"]
     assert item["collections"] == ["Favorites"]
     assert item["folder"] == "Albums"
@@ -138,12 +135,11 @@ def test_empty_sidecar_values_fall_back_to_embedded_metadata(
     )
 
     with client_factory() as client:
-        response = client.post("/api/rescan")
+        page = rescan(client)
 
-    assert response.status_code == 200
     item = next(
         item
-        for item in response.json()["items"]
+        for item in page["items"]
         if item["relative_path"] == "Albums/Embedded.tiff"
     )
     assert item["title"] == "IPTC title"
@@ -230,10 +226,8 @@ def test_filename_fallback_does_not_invent_artist_or_year(
     client: TestClient,
 ) -> None:
     """Filename fallback does not invent artist, year, tags, or collections."""
-    response = client.post("/api/rescan")
-
-    assert response.status_code == 200
-    items = {item["relative_path"]: item for item in response.json()["items"]}
+    page = rescan(client)
+    items = {item["relative_path"]: item for item in page["items"]}
     nested = items["Albums/Nested/Blue-Ray.png"]
     assert nested["title"] == "Blue Ray"
     assert nested["artist"] is None
@@ -250,12 +244,11 @@ def test_unreadable_image_metadata_is_reported_and_image_remains_cataloged(
     broken.write_bytes(b"not an image")
 
     with caplog.at_level(logging.WARNING):
-        response = client.post("/api/rescan")
+        page = rescan(client)
 
-    assert response.status_code == 200
     item = next(
         item
-        for item in response.json()["items"]
+        for item in page["items"]
         if item["relative_path"] == "Albums/Broken.jpg"
     )
     assert item["title"] == "Broken"

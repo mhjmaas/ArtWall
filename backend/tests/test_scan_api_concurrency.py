@@ -45,7 +45,7 @@ def test_mid_scan_change_never_publishes_a_partial_snapshot(
         with TestClient(app) as client:
             wait_for_snapshot(client, lambda payload: payload["total"] == 1)
             block_armed.set()
-            app.state.scan_manager.notify_image_change()
+            app.state.scan_manager.request_execution("manual")
             assert second_started.wait(2)
 
             old_snapshot = client.get("/api/art").json()
@@ -54,7 +54,7 @@ def test_mid_scan_change_never_publishes_a_partial_snapshot(
             } == {"Original.png"}
 
             make_image(art_root / "Added.png", (40, 50, 60))
-            app.state.scan_manager.notify_image_change()
+            app.state.scan_manager.note_change(art_root / "Added.png")
             release_second.set()
 
             allowed_snapshots = [
@@ -177,7 +177,7 @@ def test_catalog_publication_is_atomic_during_concurrent_reads(
                         assert payload["items"][0]["relative_path"].startswith("New/")
                 response = request.result(timeout=5)
             assert response.status_code == 200
-            assert response.json()["total"] == len(records)
+            assert response.json()["count"] == len(records)
     finally:
         release_scan.set()
 
@@ -263,4 +263,3 @@ def test_art_page_reads_one_catalog_snapshot(tmp_path: Path) -> None:
         assert {item["relative_path"] for item in payload["items"]} == {
             "Original.png"
         }
-        assert payload["folders"] == []

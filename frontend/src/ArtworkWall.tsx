@@ -1,173 +1,225 @@
-import { useEffect, useRef } from "react";
-import type { Artwork, CollectionOption } from "./api";
-import CompactWall from "./CompactWall";
-import VirtualWall from "./VirtualWall";
-import WallFilters from "./WallFilters";
-import type { FilterState, WallState } from "./wallState";
-import { VIRTUALIZATION_THRESHOLD } from "./virtualLayout";
+import { useMemo, useRef, type RefObject } from "react";
+import CatalogStatus from "./CatalogStatus";
+import FilterDrawer from "./FilterDrawer";
+import type { WallAnchor } from "./hang";
+import type { Rows } from "./hangGroups";
+import HangingWall from "./HangingWall";
+import LightsChoice from "./LightsChoice";
+import { RandomMenuSection, RandomNotice } from "./RandomWork";
+import SetupLinks from "./SetupLinks";
+import { animateStep } from "./stepMotion";
+import { useFilterDrawer } from "./useFilterDrawer";
+import { useFilterOptions } from "./useFilterOptions";
+import { useKeyboardSpace } from "./useKeyboardSpace";
+import type { Lights } from "./useLights";
+import type { RandomWork } from "./useRandomWork";
+import { useWallFonts } from "./useWallFonts";
+import { useWallScroll } from "./useWallScroll";
+import WallLedge from "./WallLedge";
+import WallMenu from "./WallMenu";
+import { EmptyWallMessage, PassingNotice, WallNotice } from "./WallMessage";
+import {
+  filteredSection,
+  wallSections,
+  type WallSection,
+} from "./wallSections";
+import {
+  initialFilters,
+  isFiltered,
+  isScanning,
+  type FilterState,
+  type WallState,
+} from "./wallState";
 
-const primaryButtonClasses =
-  "flex-none cursor-pointer border border-accent bg-accent px-3 py-2.5 text-[0.85rem] font-semibold text-ground transition-colors motion-reduce:transition-none hover:border-ink hover:bg-ink focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-[0.55] sm:px-[1.0625rem] sm:py-[0.6875rem] sm:text-base";
-
-const secondaryButtonClasses =
-  "flex-none cursor-pointer border border-line bg-transparent px-4 py-3 font-semibold text-ink transition-colors motion-reduce:transition-none hover:border-accent hover:bg-surface hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-[0.55]";
+const DRAWER_ID = "filter-drawer";
 
 interface ArtworkWallProps {
   state: WallState;
   filters: FilterState;
+  chosenRows: Rows | null;
+  onRowsChange: (rows: Rows) => void;
+  lights: Lights;
+  random: RandomWork;
+  anchorRef: RefObject<WallAnchor | null>;
+  onAnchor: () => void;
+  /** Why the detail page closed by itself, for a while after it did. */
+  closedNote: string | null;
+  onClosedNoteRead: () => void;
+  /** Whether the filter drawer is open. */
+  finding: boolean;
+  onOpenFilters: (covering: boolean) => void;
+  onCloseFilters: () => void;
   onOpenDetail: (artworkId: string) => void;
+  /** The address of the metadata sources. */
+  sourcesHref: string;
+  onOpenSources: () => void;
+  onShow: (start: number, end: number) => void;
+  onFiltersChange: (filters: FilterState) => void;
   onRescan: () => void;
-  onLoadMore: () => void;
-  onQueryChange: (query: string) => void;
-  onFolderToggle: (folder: string) => void;
-  onCollectionToggle: (collection: CollectionOption) => void;
-  onFavoritesToggle: () => void;
-  onFavoriteChange: (artwork: Artwork) => void;
+  onReload: () => void;
 }
 
 export default function ArtworkWall({
   state,
   filters,
+  chosenRows,
+  onRowsChange,
+  lights,
+  random,
+  anchorRef,
+  onAnchor,
+  closedNote,
+  onClosedNoteRead,
+  finding,
+  onOpenFilters,
+  onCloseFilters,
   onOpenDetail,
+  sourcesHref,
+  onOpenSources,
+  onShow,
+  onFiltersChange,
   onRescan,
-  onLoadMore,
-  onQueryChange,
-  onFolderToggle,
-  onCollectionToggle,
-  onFavoritesToggle,
-  onFavoriteChange,
+  onReload,
 }: ArtworkWallProps) {
-  const sentinelRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel || !state.hasMore) {
-      return;
+  const { total, folderSections } = state;
+  const fontsReady = useWallFonts();
+  const pageRef = useRef<HTMLDivElement>(null);
+  const drawer = useFilterDrawer({
+    open: finding,
+    hasWords: filters.query.trim() !== "",
+    onOpen: onOpenFilters,
+    onClose: onCloseFilters,
+  });
+  const covered = drawer.open && drawer.sheet;
+  const loadedOptions = useFilterOptions(drawer.open, state.snapshot);
+  const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
+  // Memoized, because hanging thousands of sections again takes a while.
+  const sections = useMemo((): WallSection[] => {
+    if (!fontsReady || total === 0) {
+      return [];
     }
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          onLoadMore();
-        }
-      },
-      { rootMargin: "200px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [onLoadMore, state.hasMore]);
+    return isFiltered(filters)
+      ? [filteredSection(filters, total)]
+      : wallSections(folderSections?.sections ?? []);
+  }, [fontsReady, filters, total, folderSections]);
+  const scroll = useWallScroll(
+    sections,
+    chosenRows,
+    drawer.open && !drawer.sheet,
+    state.anchorMoves,
+    anchorRef,
+    onAnchor,
+  );
+  const { hang, scroller } = scroll;
+  // Then the words on the empty wall are about that already.
+  const unloaded = state.disconnected || state.loadError !== null;
 
-  const countLabel = `${state.total} ${state.total === 1 ? "artwork" : "artworks"}`;
-  const hasActiveFilters =
-    filters.query.length > 0 ||
-    filters.selectedFolders.length > 0 ||
-    filters.selectedCollections.length > 0 ||
-    filters.favoritesOnly;
-  const emptyMessage = hasActiveFilters
-    ? "No artwork matches the current search and filters."
-    : "No artwork found. Add images to the art root, then rescan.";
-  const busy = state.loading || state.scanning;
+  const stepTo = (rows: Rows) => {
+    const hangAgain = () => {
+      scroll.holdMiddle();
+      onRowsChange(rows);
+    };
+    if (scroller) {
+      animateStep(scroller, hangAgain);
+    } else {
+      hangAgain();
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-ground text-ink">
-      <header className="mx-auto flex w-full max-w-[90rem] items-start justify-between gap-6 px-3.5 pb-[1.375rem] pt-7 sm:items-end sm:px-6 sm:pb-7 sm:pt-10">
-        <div>
-          <h1 className="m-0 text-[clamp(2.5rem,7vw,5rem)] font-semibold leading-[0.95] tracking-[-0.04em]">
-            Artwall
-          </h1>
-          <p className="mt-3 text-base text-muted">Your local gallery</p>
-        </div>
-        <button
-          id="rescan"
-          className={primaryButtonClasses}
-          type="button"
-          onClick={onRescan}
-          disabled={state.scanning || (state.loading && !state.filtering)}
-        >
-          Rescan art
-        </button>
-      </header>
-
-      <main className="mx-auto w-full max-w-[90rem] px-3.5 sm:px-6">
-        <div className="flex flex-col items-start gap-2 border-t border-line py-[1.125rem] sm:flex-row sm:items-baseline sm:justify-between sm:gap-5">
-          <p
-            id="scan-status"
-            role="status"
-            aria-live="polite"
-            className="m-0 text-[0.95rem] text-muted"
-          >
-            {state.scanStatus}
-          </p>
-          <p
-            id="catalog-count"
-            className="m-0 flex-none text-[0.95rem] tabular-nums text-muted"
-          >
-            {countLabel}
-          </p>
-        </div>
-
-        <WallFilters
+    <div
+      ref={pageRef}
+      className="wall-surface flex h-dvh flex-col overflow-clip"
+    >
+      {/* Before the wall in the page, so the keyboard reaches its controls without
+          passing every artwork. Only its look puts it below. */}
+      <header
+        ref={drawer.headerRef}
+        className="wall-controls"
+        style={keyboardSpace}
+      >
+        <WallLedge
+          state={state}
           filters={filters}
-          folderOptions={state.folderOptions}
-          collectionOptions={state.collectionOptions}
-          onQueryChange={onQueryChange}
-          onFolderToggle={onFolderToggle}
-          onCollectionToggle={onCollectionToggle}
-          onFavoritesToggle={onFavoritesToggle}
+          scroll={scroll}
+          random={random}
+          fontsReady={fontsReady}
+          drawerId={DRAWER_ID}
+          drawer={drawer}
+          menu={
+            <WallMenu
+              attention={
+                state.staleness && "The catalog may be out of date"
+              }
+            >
+              {!scroll.rows && <RandomMenuSection random={random} />}
+              <CatalogStatus state={state} onRescan={onRescan} />
+              <SetupLinks sourcesHref={sourcesHref} onOpenSources={onOpenSources} />
+              <LightsChoice lights={lights} />
+            </WallMenu>
+          }
+          onFiltersChange={onFiltersChange}
+          onHome={() => scroll.moveTo(0)}
+          onStep={stepTo}
         />
-
-        {state.items.length > VIRTUALIZATION_THRESHOLD ? (
-          <VirtualWall
-            items={state.items}
-            busy={busy}
-            hasMore={state.hasMore}
+        {drawer.open && (
+          <FilterDrawer
+            ref={drawer.drawerRef}
+            id={DRAWER_ID}
+            filters={filters}
+            loaded={loadedOptions}
+            view={drawer.view}
+            sheet={drawer.sheet}
+            narrow={drawer.narrow}
+            snapshot={state.snapshot}
+            onFiltersChange={onFiltersChange}
+            onViewChange={drawer.changeView}
+            onWordsUsed={drawer.focusStart}
             onOpenDetail={onOpenDetail}
-            onFavoriteChange={onFavoriteChange}
-            onLoadMore={onLoadMore}
-          />
-        ) : (
-          <CompactWall
-            items={state.items}
-            busy={busy}
-            hasMore={state.hasMore}
-            onOpenDetail={onOpenDetail}
-            onFavoriteChange={onFavoriteChange}
-            onLoadMore={onLoadMore}
           />
         )}
-        <div
-          ref={sentinelRef}
-          id="wall-sentinel"
-          className="h-px"
-          aria-hidden="true"
-        />
-
-        <p
-          id="empty-state"
-          className="my-7 border border-line p-[1.375rem] text-muted"
-          hidden={busy || state.total !== 0 || state.error !== null}
-        >
-          {emptyMessage}
+      </header>
+      <main className="relative min-h-0 flex-1" inert={covered}>
+        <h1 className="sr-only">Artwall</h1>
+        <p id="scan-status" role="status" className="sr-only">
+          {state.scanStatus}
         </p>
-        <p
-          id="wall-error"
-          className="my-7 border border-accent p-[1.375rem] text-ink"
-          role="alert"
-          hidden={state.error === null}
+        <section
+          ref={scroll.setWall}
+          id="wall"
+          className="absolute inset-0"
+          aria-label="Artwork wall"
+          aria-busy={state.loading || isScanning(state)}
         >
-          {state.error}
-        </p>
-        <div className="flex justify-center py-8 pb-12">
-          <button
-            id="load-more"
-            className={secondaryButtonClasses}
-            type="button"
-            onClick={onLoadMore}
-            disabled={state.loading}
-            hidden={!state.hasMore}
-          >
-            Load more artwork
-          </button>
-        </div>
+          {hang && (
+            <HangingWall
+              batches={state.batches}
+              filters={filters}
+              hang={hang}
+              scroll={scroll}
+              onOpenDetail={onOpenDetail}
+              onShow={onShow}
+            />
+          )}
+          {state.total === 0 && (
+            <EmptyWallMessage
+              state={state}
+              filters={filters}
+              onRescan={onRescan}
+              onReload={onReload}
+              onClearFilters={() => onFiltersChange(initialFilters)}
+            />
+          )}
+        </section>
+        {closedNote ? (
+          <PassingNotice text={closedNote} onPassed={onClosedNoteRead} />
+        ) : random.error && !random.reason ? (
+          <RandomNotice random={random} className="wall-notice" />
+        ) : (
+          (state.total > 0 || (isFiltered(filters) && !unloaded)) && (
+            <WallNotice state={state} onRescan={onRescan} onReload={onReload} />
+          )
+        )}
       </main>
     </div>
   );

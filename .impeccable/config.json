@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "organic-clip-path",
+        "value": "*",
+        "files": [
+          "backend/artwall/static/index.html"
+        ],
+        "createdAt": "2026-12-20T10:48:44.536Z",
+        "reason": "Claude, reviewed: the polygon is the geometric close icon on filter tokens, not an organic contour"
+      }
+    ]
+  }
+}

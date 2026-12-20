@@ -49,6 +49,7 @@ class SidecarMetadata:
     year: int | None = None
     tags: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
+    description: str | None = None
 
 
 def _decode_bytes(value: bytes) -> str:
@@ -155,6 +156,8 @@ def _sidecar_text(value: object, field: str) -> str | None:
         return None
     if not isinstance(value, str):
         raise ValueError(f"{field} must be a string")
+    # JSON can hold lone surrogates, which the catalog cannot store.
+    value.encode("utf-8")
     return _text(value)
 
 
@@ -176,29 +179,22 @@ def _sidecar_list(value: object, field: str) -> tuple[str, ...]:
     return tuple(item.strip() for item in value if item.strip())
 
 
-def _ignore_sidecar(path: Path, reason: object) -> SidecarMetadata:
-    logger.warning("Ignoring sidecar %s: %s", path, reason)
-    return SidecarMetadata()
-
-
 def read_sidecar_metadata(path: Path) -> SidecarMetadata:
     """Read one sidecar, reporting and ignoring invalid JSON or field types."""
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return SidecarMetadata()
-    except (OSError, UnicodeError, json.JSONDecodeError) as error:
-        return _ignore_sidecar(path, error)
-    if not isinstance(value, dict):
-        return _ignore_sidecar(path, "expected one JSON object")
-
-    try:
+        if not isinstance(value, dict):
+            raise ValueError("expected one JSON object")
         return SidecarMetadata(
             title=_sidecar_text(value.get("title"), "title"),
             artist=_sidecar_text(value.get("artist"), "artist"),
             year=_sidecar_year(value.get("year")),
             tags=_sidecar_list(value.get("tags"), "tags"),
             collections=_sidecar_list(value.get("collections"), "collections"),
+            description=_sidecar_text(value.get("description"), "description"),
         )
-    except ValueError as error:
-        return _ignore_sidecar(path, error)
+    except FileNotFoundError:
+        return SidecarMetadata()
+    except (OSError, ValueError) as error:
+        logger.warning("Ignoring sidecar %s: %s", path, error)
+        return SidecarMetadata()

@@ -3,21 +3,17 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 
+from artwall.catalog_codec import detail_from_row
 from artwall.scanner import ArtworkRecord
 
 
 class CatalogMatcher:
     """Match scanned records to catalog IDs using indexed SQLite lookups."""
 
-    def __init__(
-        self,
-        connection: sqlite3.Connection,
-        record_factory: Callable[[sqlite3.Row], ArtworkRecord],
-    ) -> None:
+    def __init__(self, connection: sqlite3.Connection) -> None:
         self.connection = connection
-        self.record_factory = record_factory
         self._matched_ids: set[str] = set()
 
     def plan(self, scanned_records: Sequence[ArtworkRecord]) -> list[str | None]:
@@ -68,16 +64,9 @@ class CatalogMatcher:
     def get(self, artwork_id: str) -> ArtworkRecord | None:
         """Load one previous record for metadata merging."""
         row = self.connection.execute(
-            """
-            SELECT
-                id, sha256, relative_path, title, artist, year, tags, collections, favorite,
-                width, height, orientation, format, file_size, modified_at, catalog_order
-            FROM artworks
-            WHERE id = ?
-            """,
-            (artwork_id,),
+            "SELECT * FROM artworks WHERE id = ?", (artwork_id,)
         ).fetchone()
-        return self.record_factory(row) if row is not None else None
+        return detail_from_row(row) if row is not None else None
 
     def _mark_matched(self, artwork_id: str) -> None:
         self._matched_ids.add(artwork_id)

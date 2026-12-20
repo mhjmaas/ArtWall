@@ -1,0 +1,107 @@
+import { memo, type FocusEvent, type PointerEvent } from "react";
+import type { Artwork } from "./api";
+import FramedPicture from "./FramedPicture";
+import HangingLabel from "./HangingLabel";
+import type { Place } from "./hangGroups";
+import { detailPath, isPlainLeftClick } from "./routing";
+import ThumbnailPicture from "./ThumbnailPicture";
+import type { FilterState } from "./wallState";
+
+const UNKNOWN_ARTWORK = {
+  sha256: "",
+  width: null,
+  height: null,
+  orientation: null,
+};
+
+interface HungArtworkProps extends Place {
+  /** Missing while it loads; an empty frame then holds its place. */
+  artwork: Artwork | undefined;
+  position: number;
+  /** Hang its label below it. */
+  labelled: boolean;
+  filters: FilterState;
+  onOpen: (artworkId: string) => void;
+  /** Pointing at the artwork, or reaching it with the keyboard. */
+  onPoint: (position: number, link: HTMLElement) => void;
+  onLeave: () => void;
+  onFocus: (position: number) => void;
+}
+
+/**
+ * One place on the wall, as a link to its artwork's detail page. The same element
+ * stays when the artwork arrives, so keyboard focus can wait for it there.
+ */
+export default memo(function HungArtwork({
+  artwork,
+  position,
+  labelled,
+  filters,
+  x,
+  y,
+  width,
+  height,
+  onOpen,
+  onPoint,
+  onLeave,
+  onFocus,
+}: HungArtworkProps) {
+  const link = artwork
+    ? {
+        href: detailPath(artwork.id, filters),
+        "aria-label": `${artwork.title}, ${artwork.artist ?? "artist unknown"}`,
+        "data-artwork-id": artwork.id,
+      }
+    : {
+        role: "link",
+        tabIndex: 0,
+        "aria-disabled": true,
+        "aria-label": "Artwork loading",
+        "data-empty-place": true,
+      };
+
+  return (
+    <a
+      {...link}
+      className="absolute"
+      style={{ left: x, top: y, width, height }}
+      draggable={false}
+      onClick={(event) => {
+        if (artwork && isPlainLeftClick(event)) {
+          event.preventDefault();
+          onOpen(artwork.id);
+        }
+      }}
+      onPointerEnter={(event: PointerEvent<HTMLAnchorElement>) => {
+        if (event.pointerType !== "touch") {
+          onPoint(position, event.currentTarget);
+        }
+      }}
+      onPointerLeave={onLeave}
+      onFocus={(event: FocusEvent<HTMLAnchorElement>) => {
+        onFocus(position);
+        if (event.currentTarget.matches(":focus-visible")) {
+          onPoint(position, event.currentTarget);
+        }
+      }}
+      onBlur={onLeave}
+    >
+      {artwork ? (
+        <ThumbnailPicture key={artwork.id} artwork={artwork}>
+          {labelled && (
+            <div className="framed-picture-label">
+              <HangingLabel artwork={artwork} />
+            </div>
+          )}
+        </ThumbnailPicture>
+      ) : (
+        <FramedPicture
+          artwork={UNKNOWN_ARTWORK}
+          state="loading"
+          image={{ alt: "" }}
+          className="size-full"
+        />
+      )}
+    </a>
+  );
+});

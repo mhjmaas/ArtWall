@@ -1,276 +1,278 @@
-import { useCallback, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
+import { flushSync } from "react-dom";
 import {
   errorMessage,
   requestArtworkPage,
-  requestRescanPage,
   type Artwork,
-  type ArtworkPage,
 } from "./api";
-import { useScanStatus } from "./useScanStatus";
-import { artworkPageUrl } from "./wallRequest";
+import { filterSearch } from "./filterParameters";
+import { createJumpPace } from "./jumpPace";
+import { useScans } from "./useScans";
 import {
-  applyArtworkPage,
-  applyFavoriteUpdate,
-  initialFilters,
+  checkAnchor,
+  followAnchor,
+  requestAnchorShift,
+  type ArtworkAnchor,
+} from "./wallAnchor";
+import {
+  batchesIn,
+  batchUrl,
+  PREFETCH,
+  rangeAround,
+  requestWall,
+  type PositionRange,
+} from "./wallRequest";
+import {
+  artworkAt,
+  BATCH_SIZE,
   initialWallState,
+  isFiltered,
+  withArtwork,
   type FilterState,
   type WallState,
 } from "./wallState";
 
-export function useWallData(detailId: string | null) {
+// A fast scroll passes many batches. Asking for a few at a time means the next
+// request is for where the wall is by then, not for everything it passed.
+const MAX_BATCH_REQUESTS = 2;
+
+/**
+ * Load the Active result set around the part of the wall being shown. New artwork
+ * can shift every position, so the anchor then follows its artwork.
+ */
+export function useWallData(
+  startFilters: FilterState,
+  anchorRef: RefObject<ArtworkAnchor | null>,
+) {
   const [state, setState] = useState<WallState>(initialWallState);
-  const [filters, setFilters] = useState<FilterState>(initialFilters);
+  const [filters, setFilters] = useState<FilterState>(startFilters);
+  // Requests finish between renders, so they work with the latest values.
+  const stateRef = useRef(state);
   const filtersRef = useRef(filters);
-  filtersRef.current = filters;
-  const loadingRef = useRef(false);
-  const filteringRef = useRef(false);
-  const wallRequestRef = useRef(0);
-  const wallAbortRef = useRef<AbortController | null>(null);
+  const shownRef = useRef<PositionRange>(rangeAround(anchorRef.current));
+  const requestsRef = useRef(new AbortController());
+  const pendingRef = useRef(new Set<number>());
 
-  const beginWallRequest = useCallback(() => {
-    wallAbortRef.current?.abort();
-    const controller = new AbortController();
-    wallAbortRef.current = controller;
-    return controller;
+  const update = useCallback((change: Partial<WallState>) => {
+    stateRef.current = { ...stateRef.current, ...change };
+    setState(stateRef.current);
   }, []);
 
-  const cancelWallRequests = useCallback(() => {
-    wallRequestRef.current += 1;
-    wallAbortRef.current?.abort();
-    wallAbortRef.current = null;
-    loadingRef.current = false;
-    filteringRef.current = false;
-  }, []);
-
-  const invalidateWallRequests = useCallback(() => {
-    cancelWallRequests();
-    setState((previous) => ({
-      ...previous,
-      loading: false,
-      filtering: false,
-    }));
-  }, [cancelWallRequests]);
-
-  const setLoading = useCallback((loading: boolean) => {
-    loadingRef.current = loading;
-    if (!loading) {
-      filteringRef.current = false;
-    }
-    setState((previous) => ({
-      ...previous,
-      loading,
-      filtering: loading ? previous.filtering : false,
-    }));
-  }, []);
-
-  const showPage = useCallback((payload: ArtworkPage, append = false) => {
-    setState((previous) => applyArtworkPage(previous, payload, append));
-  }, []);
-
-  const fetchFirstPage = useCallback(
-    (signal: AbortSignal) =>
-      requestArtworkPage(artworkPageUrl(filters), { signal }),
-    [filters],
-  );
-
-  const applyFirstPage = useCallback(
-    (payload: ArtworkPage) => {
-      showPage(payload);
-      if (payload.error) {
-        setState((previous) => ({
-          ...previous,
-          error: payload.error ?? null,
-        }));
-      }
-    },
-    [showPage],
-  );
-
-  const loadFirstPage = useCallback(async () => {
-    const requestId = ++wallRequestRef.current;
-    const controller = beginWallRequest();
-    setLoading(true);
+  /** Replace everything loaded, including the part of the wall being shown. */
+  const reload = useCallback(async () => {
+    requestsRef.current.abort();
+    const requests = new AbortController();
+    requestsRef.current = requests;
+    pendingRef.current.clear();
+    update({ loading: true });
+    const current = filtersRef.current;
     try {
-      const payload = await fetchFirstPage(controller.signal);
-      if (requestId !== wallRequestRef.current) {
+      const shift = await requestAnchorShift(
+        stateRef.current.batches,
+        anchorRef.current,
+        current,
+        requests.signal,
+      );
+      const shifted = ({ start, end }: PositionRange) =>
+        batchesIn({
+          start: start + shift.distance,
+          end: end + shift.distance,
+        });
+      // The anchor may be somewhere that was not shown yet.
+      const numbers = [
+        ...new Set([
+          0,
+          ...shifted(shownRef.current),
+          ...shifted(rangeAround(anchorRef.current)),
+        ]),
+      ];
+      const loaded = await requestWall(
+        current,
+        numbers,
+        stateRef.current.folderSections,
+        requests.signal,
+      );
+      if (requests.signal.aborted) {
         return;
       }
-      applyFirstPage(payload);
-    } catch (error) {
-      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
+      const { place } = shift;
+      const anchor = anchorRef.current;
+      const followed =
+        loaded &&
+        anchor &&
+        followAnchor(anchor, stateRef.current.batches, loaded.batches, shift);
+      if (
+        !loaded ||
+        (place && place.snapshot !== loaded.first.snapshot) ||
+        (anchor && !followed)
+      ) {
+        // A scan published or the user moved on in between, so what was loaded
+        // does not fit together.
+        void reload();
         return;
       }
-      setState((previous) => ({
-        ...previous,
-        scanStatus: "Catalog unavailable",
-        error: `The catalog could not be loaded. ${errorMessage(error)}`,
-      }));
-    } finally {
-      if (requestId === wallRequestRef.current) {
-        setLoading(false);
+      const { first, batches, folderSections } = loaded;
+      const { catalogTotal, anchorMoves } = stateRef.current;
+      const change: Partial<WallState> = {
+        batches,
+        total: first.total,
+        snapshot: first.snapshot,
+        folderSections,
+        catalogTotal: isFiltered(current) ? catalogTotal : first.total,
+        loading: false,
+        loadError: null,
+        anchorCheck: checkAnchor(stateRef.current, shift),
+      };
+      anchorRef.current = followed;
+      if (followed?.position !== anchor?.position) {
+        // At once, so that no scroll comes between the anchor and its new wall.
+        flushSync(() => update({ ...change, anchorMoves: anchorMoves + 1 }));
+      } else {
+        update(change);
+      }
+      fillRef.current();
+    } catch (error: unknown) {
+      if (!requests.signal.aborted) {
+        // Stop the other batches, but let scrolling load again.
+        requests.abort();
+        requestsRef.current = new AbortController();
+        update({
+          loading: false,
+          loadError: `The catalog could not be loaded. ${errorMessage(error)}`,
+        });
       }
     }
-  }, [applyFirstPage, beginWallRequest, fetchFirstPage, setLoading]);
+  }, [anchorRef, update]);
 
-  const loadFirstPageRef = useRef(loadFirstPage);
-  loadFirstPageRef.current = loadFirstPage;
+  const loadBatch = async (batch: number) => {
+    const { signal } = requestsRef.current;
+    const previous = stateRef.current.batches.get(batch - 1)?.at(-1);
+    pendingRef.current.add(batch);
+    try {
+      const page = await requestArtworkPage(
+        batchUrl(filtersRef.current, batch, previous?.id),
+        { signal },
+      );
+      if (signal.aborted) {
+        return;
+      }
+      pendingRef.current.delete(batch);
+      const { snapshot, total } = stateRef.current;
+      if (page.snapshot !== snapshot || page.total !== total) {
+        // Positions no longer mean the same artworks.
+        void reload();
+        return;
+      }
+      const batches = new Map(stateRef.current.batches).set(batch, page.items);
+      update({ batches, loadError: null });
+      fillRef.current();
+    } catch (error: unknown) {
+      if (!signal.aborted) {
+        pendingRef.current.delete(batch);
+        update({
+          loadError: `More artwork could not be loaded. ${errorMessage(error)}`,
+        });
+      }
+    }
+  };
+
+  /** Request what is missing from the part of the wall being shown. */
+  const fill = () => {
+    const { batches, loading, total } = stateRef.current;
+    if (loading || !pace.isResting()) {
+      return;
+    }
+    for (const batch of batchesIn(shownRef.current)) {
+      if (pendingRef.current.size >= MAX_BATCH_REQUESTS) {
+        return;
+      }
+      const exists = batch * BATCH_SIZE < total;
+      if (exists && !batches.has(batch) && !pendingRef.current.has(batch)) {
+        void loadBatch(batch);
+      }
+    }
+  };
+  const fillRef = useRef(fill);
+  fillRef.current = fill;
+  // Dragging along the wall map jumps again and again. Load only where it rests.
+  const [pace] = useState(() => createJumpPace(() => fillRef.current()));
+
+  const showPositions = useCallback((start: number, end: number) => {
+    const before = shownRef.current;
+    const shown = { start: Math.max(0, start - PREFETCH), end: end + PREFETCH };
+    shownRef.current = shown;
+    if (shown.start >= before.end || shown.end <= before.start) {
+      pace.jumped();
+    }
+    fillRef.current();
+  }, [pace]);
+
+  useEffect(() => {
+    void reload();
+    return () => {
+      requestsRef.current.abort();
+      pace.stop();
+    };
+  }, [pace, reload]);
+
+  /** Load the artworks that match the filters, around an anchor or the start. */
+  const restart = (next: FilterState, anchor: ArtworkAnchor | null) => {
+    filtersRef.current = next;
+    setFilters(next);
+    anchorRef.current = anchor;
+    shownRef.current = rangeAround(anchor);
+    update({ batches: new Map(), total: 0, loadError: null });
+    void reload();
+  };
+
+  /** Return to an anchor, loading only when what is there does not fit it. */
+  const returnTo = (next: FilterState, anchor: ArtworkAnchor | null) => {
+    const { batches, loading } = stateRef.current;
+    const inPlace =
+      !anchor?.artworkId ||
+      artworkAt(batches, anchor.position)?.id === anchor.artworkId;
+    if (!inPlace || filterSearch(next) !== filterSearch(filtersRef.current)) {
+      restart(next, anchor);
+      return;
+    }
+    anchorRef.current = anchor;
+    if (loading) {
+      // What is on its way may be for another part of the wall.
+      shownRef.current = rangeAround(anchor);
+      void reload();
+    }
+  };
 
   const favoriteChanged = (updated: Artwork) => {
-    const refresh = loadingRef.current || filteringRef.current;
-    invalidateWallRequests();
-    setState((previous) =>
-      applyFavoriteUpdate(
-        previous,
-        updated,
-        filtersRef.current.favoritesOnly,
-      ),
-    );
-    if (refresh || filtersRef.current.favoritesOnly) {
-      void loadFirstPageRef.current();
+    update({ batches: withArtwork(stateRef.current.batches, updated) });
+    if (stateRef.current.loading || filtersRef.current.favoritesOnly) {
+      void reload();
     }
   };
 
-  const loadMore = useCallback(async () => {
-    const cursor = state.nextCursor;
-    if (
-      loadingRef.current ||
-      filteringRef.current ||
-      !state.hasMore ||
-      !cursor
-    ) {
-      return;
-    }
-
-    const requestId = ++wallRequestRef.current;
-    const controller = beginWallRequest();
-    setLoading(true);
-    try {
-      const payload = await requestArtworkPage(
-        artworkPageUrl(filters, cursor),
-        { signal: controller.signal },
-      );
-      if (requestId !== wallRequestRef.current) {
-        return;
-      }
-      showPage(payload, true);
-    } catch (error) {
-      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
-        return;
-      }
-      setState((previous) => ({
-        ...previous,
-        error: `More artwork could not be loaded. ${errorMessage(error)}`,
-      }));
-    } finally {
-      if (requestId === wallRequestRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [
-    beginWallRequest,
-    filters,
-    setLoading,
-    showPage,
-    state.hasMore,
-    state.nextCursor,
-  ]);
-
-  const changeFilters = (
-    next: FilterState,
-    beforeReset?: () => void,
-  ) => {
-    invalidateWallRequests();
-    beforeReset?.();
-    filteringRef.current = true;
-    setState((previous) => ({
-      ...previous,
-      items: [],
-      offset: 0,
-      nextCursor: null,
-      total: 0,
-      hasMore: false,
-      loading: true,
-      filtering: true,
-      error: null,
-    }));
-    setFilters(next);
+  /** Show an edit at once, and what it does to the result set soon after. */
+  const artworkEdited = (updated: Artwork) => {
+    update({ batches: withArtwork(stateRef.current.batches, updated) });
+    void reload();
   };
 
-  const { markCommitHandled, setCommitPaused } = useScanStatus(loadFirstPage, {
-    detailId,
-    onStatusChange: (update) =>
-      setState((previous) => ({ ...previous, ...update })),
-  });
-
-  const rescan = useCallback(async () => {
-    if (loadingRef.current && !filteringRef.current) {
-      return;
-    }
-    if (filteringRef.current) {
-      invalidateWallRequests();
-    }
-
-    setCommitPaused(true);
-    const requestId = ++wallRequestRef.current;
-    const controller = beginWallRequest();
-    setLoading(true);
-    setState((previous) => ({
-      ...previous,
-      scanStatus: "Scanning art root…",
-      error: null,
-    }));
-    try {
-      const payload = await requestRescanPage("/api/rescan", {
-        method: "POST",
-        signal: controller.signal,
-      });
-      if (requestId !== wallRequestRef.current) {
-        return;
-      }
-      markCommitHandled(payload.committed_at);
-      const firstPage = await fetchFirstPage(controller.signal);
-      if (requestId !== wallRequestRef.current) {
-        return;
-      }
-      applyFirstPage(firstPage);
-      setState((previous) => ({
-        ...previous,
-        scanStatus: `Scan complete — ${payload.count} ${payload.count === 1 ? "artwork" : "artworks"}`,
-      }));
-    } catch (error) {
-      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
-        return;
-      }
-      setState((previous) => ({
-        ...previous,
-        scanStatus: "Scan failed",
-        error: `The scan could not be completed. ${errorMessage(error)}`,
-      }));
-    } finally {
-      setCommitPaused(false);
-      if (requestId === wallRequestRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [
-    applyFirstPage,
-    beginWallRequest,
-    fetchFirstPage,
-    markCommitHandled,
-    setCommitPaused,
-    setLoading,
-    invalidateWallRequests,
-  ]);
+  const rescan = useScans(stateRef, update, reload);
 
   return {
     state,
     filters,
-    cancelWallRequests,
-    invalidateWallRequests,
-    loadFirstPage,
-    loadMore,
-    changeFilters,
+    reload,
+    showPositions,
+    restart,
+    returnTo,
     favoriteChanged,
+    artworkEdited,
     rescan,
   };
 }

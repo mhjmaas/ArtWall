@@ -14,6 +14,12 @@ importers:
 
   frontend:
     dependencies:
+      '@fontsource-variable/ysabeau-office':
+        specifier: ^5.3.1
+        version: 5.3.1
+      '@fontsource/ysabeau':
+        specifier: ^5.3.1
+        version: 5.3.1
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -283,6 +289,12 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/ysabeau-office@5.3.1':
+    resolution: {integrity: sha512-e29UGn+ZQblGFaZYQPMtODObQ7p3EsNAm2x3B9lQ/8XDM3QbP0rYRfLlXLrv572XeplMxAE6AKEqL7ar/T5oHQ==}
+
+  '@fontsource/ysabeau@5.3.1':
+    resolution: {integrity: sha512-aocS3jJ+LTXkJRTpL/XygvbNISI+veWvSCpG02Sc/AL+9aw5ccFS3NzocJ0bGdxcJseOTALr52yg4ei+ZfkLhQ==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1120,6 +1132,10 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/ysabeau-office@5.3.1': {}
+
+  '@fontsource/ysabeau@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

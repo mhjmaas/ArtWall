@@ -1,0 +1,119 @@
+/* A text field that suggests names, and one that holds several of them. */
+
+@layer components {
+  /* The names stand in the field like filter tokens in the search field. */
+  .edit-names {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 6px;
+    padding: 2px 5px;
+  }
+
+  .edit-names[data-invalid="true"] {
+    padding-inline: 3.5px;
+  }
+
+  .edit-name {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    height: 38px;
+    cursor: pointer;
+    color: var(--surface-fill-ink);
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .edit-name > span {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 32px;
+    padding: 0 9px 1px;
+    background: var(--surface-ink);
+  }
+
+  .edit-name:focus-visible {
+    outline: none;
+  }
+
+  .edit-name:focus-visible > span {
+    outline: 2px solid var(--surface-ink);
+    outline-offset: 2px;
+  }
+
+  .edit-names .suggest-field {
+    position: static;
+    flex: 1;
+    min-width: 130px;
+  }
+
+  .edit-names input {
+    width: 100%;
+    height: 38px;
+    padding: 0 7px;
+    outline: none;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .suggest-field,
+  .edit-names {
+    position: relative;
+  }
+
+  /* Over the fields below it. */
+  .suggest-list {
+    position: absolute;
+    z-index: 2;
+    inset: calc(100% + 2px) -1.5px auto;
+    overflow-y: auto;
+    max-height: min(244px, 40dvh);
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    border: 1.5px solid var(--surface-ink);
+    background: var(--color-field);
+    box-shadow: 4px 10px 18px
+      color-mix(in srgb, var(--color-shade) 24%, transparent);
+    overscroll-behavior: contain;
+    scrollbar-color: var(--surface-soft) transparent;
+    scrollbar-width: thin;
+  }
+
+  .suggest-field > .suggest-list {
+    inset-inline: 0;
+  }
+
+  .suggest-list li {
+    padding: 7px 12px 8px;
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .suggest-list li[aria-selected="true"] {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  @media (hover: hover) {
+    .suggest-list li:not([aria-selected="true"]):hover {
+      background: color-mix(in srgb, var(--surface-ink) 8%, var(--color-field));
+    }
+  }
+
+  @media (pointer: coarse) {
+    .edit-name,
+    .edit-names input {
+      height: 44px;
+    }
+
+    .suggest-list li {
+      padding-block: 10px 11px;
+    }
+  }
+}

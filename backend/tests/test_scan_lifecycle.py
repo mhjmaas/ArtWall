@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from conftest import make_image, wait_for_art, wait_for_scan_status
+import pytest
+from conftest import make_image, rescan, wait_for_art, wait_for_scan_status
 from fastapi.testclient import TestClient
 
+from artwall import metadata, scanner
 from artwall.config import Settings
 from artwall.main import create_app
 
@@ -102,13 +106,10 @@ def test_root_deletion_retains_catalog_until_manual_retry(
 
     retained = client.get("/api/art").json()
     assert retained["total"] == 3
-    assert retained["error"] == status["error"]
 
     missing_root.rename(art_root)
     make_image(art_root / "Recovered.png", (10, 20, 30))
-    response = client.post("/api/rescan")
-    assert response.status_code == 200
-    assert response.json()["total"] == 4
+    assert rescan(client)["total"] == 4
 
 
 def test_initial_scan_failure_can_be_retried(tmp_path: Path) -> None:
@@ -127,5 +128,38 @@ def test_initial_scan_failure_can_be_retried(tmp_path: Path) -> None:
         make_image(art_root / "Recovered.png", (10, 20, 30))
         response = client.post("/api/rescan")
         assert response.status_code == 200
-        assert response.json()["total"] == 1
+        assert response.json()["count"] == 1
+        assert client.get("/api/art").json()["total"] == 1
         assert response.json()["last_trigger"] == "manual"
+
+
+def test_running_scan_reports_progress_and_the_last_commit(
+    client: TestClient, art_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """While a scan runs, its status counts artworks and keeps the last commit."""
+    before = client.get("/api/scan/status").json()
+    reading_last = threading.Event()
+    release = threading.Event()
+    read_metadata = scanner.read_image_metadata
+
+    def slow_read(path: Path) -> metadata.ImageMetadata:
+        if path.name == "Sunset_One.jpg":
+            reading_last.set()
+            assert release.wait(5)
+        return read_metadata(path)
+
+    monkeypatch.setattr(scanner, "read_image_metadata", slow_read)
+    with ThreadPoolExecutor() as executor:
+        finished = executor.submit(client.post, "/api/rescan")
+        try:
+            assert reading_last.wait(5)
+            running = client.get("/api/scan/status").json()
+        finally:
+            release.set()
+        assert finished.result(timeout=5).status_code == 200
+
+    assert running["status"] == "scanning"
+    assert running["scanned"] == 1
+    assert running["committed_at"] == before["committed_at"]
+    assert running["count"] == before["count"] == 3
+    assert client.get("/api/scan/status").json()["scanned"] == 0

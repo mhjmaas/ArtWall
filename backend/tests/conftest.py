@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -15,9 +17,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fake_source import Museum, open_museum
 from fastapi.testclient import TestClient
 from PIL import Image
-from playwright.sync_api import Browser, sync_playwright
+from playwright.sync_api import Browser, Locator, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
 from artwall.config import Settings
@@ -29,6 +32,13 @@ ClientFactory = Callable[[], AbstractContextManager[TestClient]]
 def make_image(path: Path, color: tuple[int, int, int]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (32, 24), color).save(path)
+
+
+def hang_pictures(art_root: Path, count: int) -> None:
+    """Add pictures that all differ to the Many folder."""
+    for index in range(count):
+        color = (index % 250, index // 250, 90)
+        make_image(art_root / "Many" / f"Work {index:03}.png", color)
 
 
 def file_snapshot(root: Path) -> dict[str, tuple[str, int]]:
@@ -68,6 +78,13 @@ def art_root(tmp_path: Path) -> Path:
 @pytest.fixture
 def settings(art_root: Path, tmp_path: Path) -> Settings:
     return Settings(art_root=art_root, data_dir=tmp_path / "private-data")
+
+
+def rescan(client: TestClient) -> dict[str, Any]:
+    """Run a manual scan and return the first batch of what it published."""
+    assert client.post("/api/rescan").status_code == 200
+    page: dict[str, Any] = client.get("/api/art").json()
+    return page
 
 
 def wait_for_art(
@@ -141,6 +158,13 @@ def client_factory(settings: Settings) -> ClientFactory:
     return factory
 
 
+@pytest.fixture
+def museum() -> Iterator[Museum]:
+    """Run a museum API on this computer."""
+    with open_museum() as museum:
+        yield museum
+
+
 @pytest.fixture(scope="module")
 def browser() -> Iterator[Browser]:
     """Provide a shared headless Chromium instance when available."""
@@ -167,13 +191,12 @@ def close_browser_pages(request: pytest.FixtureRequest) -> Iterator[None]:
             page.close()
 
 
-def wait_for_server(process: subprocess.Popen[str], port: int) -> None:
+def wait_for_server(process: subprocess.Popen[bytes], port: int) -> None:
     """Wait until the standalone server answers health checks."""
     deadline = time.monotonic() + 20
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            output = process.stdout.read() if process.stdout else ""
-            pytest.fail(f"Artwall server exited early:\n{output}")
+            pytest.fail("Artwall server exited early")
         connection = HTTPConnection("127.0.0.1", port, timeout=1)
         try:
             connection.request("GET", "/api/health")
@@ -189,28 +212,95 @@ def wait_for_server(process: subprocess.Popen[str], port: int) -> None:
 
 @contextmanager
 def running_server(art_root: Path, data_dir: Path) -> Iterator[str]:
-    """Run an isolated standalone server and return its base URL."""
+    """Run an isolated standalone server and return its base URL.
+
+    Its log goes to a file, because a pipe that nobody reads fills up and blocks the
+    server. A failing test prints the end of it.
+    """
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base_url = f"http://127.0.0.1:{port}"
-    env = os.environ.copy()
-    env.update(
-        ART_ROOT=str(art_root),
-        DATA_DIR=str(data_dir),
-        PORT=str(port),
-    )
-    process = subprocess.Popen(
-        [sys.executable, "-m", "artwall"],
-        cwd=Path(__file__).parents[1],
-        env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+    paths = {"ART_ROOT": str(art_root), "DATA_DIR": str(data_dir)}
+    log_path = data_dir.with_name(f"{data_dir.name}-server.log")
+    with log_path.open("ab") as log:
+        process = subprocess.Popen(
+            [sys.executable, "-m", "artwall"],
+            cwd=Path(__file__).parents[1],
+            env={**os.environ, **paths, "PORT": str(port)},
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
     try:
         wait_for_server(process, port)
         yield base_url
+    except BaseException:  # Also pytest.fail, which is not an Exception.
+        lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
+        print(f"End of {log_path}:", *lines[-100:], sep="\n")
+        raise
     finally:
         process.kill()
         process.wait(timeout=5)
+
+
+def artwork_link(page: Page, title: str) -> Locator:
+    """Find an artwork on the wall by its title."""
+    return page.locator("#wall").get_by_role(
+        "link", name=re.compile(f"^{re.escape(title)}, ")
+    )
+
+
+def wait_for_artwork(page: Page) -> None:
+    """Wait until artwork hangs on the wall."""
+    page.wait_for_selector("#wall [data-artwork-id]")
+
+
+def wait_for_titles(page: Page, titles: list[str]) -> None:
+    """Wait until exactly these titles hang on the wall, in reading order."""
+    page.wait_for_function(
+        """(expected) => {
+            const titles = [...document.querySelectorAll('#wall [data-artwork-id]')]
+                .map((link) => link.getAttribute('aria-label').replace(/, [^,]*$/, ''));
+            return JSON.stringify(titles) === JSON.stringify(expected);
+        }""",
+        arg=titles,
+    )
+
+
+def describe_sunset(art_root: Path, **fields: object) -> None:
+    """Describe the Sunset One artwork."""
+    (art_root / "Albums" / "Sunset_One.json").write_text(
+        json.dumps(fields), encoding="utf-8"
+    )
+
+
+def put_in(picture: Path, *collections: str) -> None:
+    """Put an artwork in collections through its sidecar."""
+    picture.with_suffix(".json").write_text(
+        json.dumps({"collections": collections}), encoding="utf-8"
+    )
+
+
+@contextmanager
+def opened_artwork(
+    browser: Browser,
+    art_root: Path,
+    data_dir: Path,
+    link_title: str = "Sunset One",
+    **options: object,
+) -> Iterator[Page]:
+    """Open an artwork of a fresh server from the wall."""
+    options.setdefault("viewport", {"width": 1440, "height": 900})
+    with running_server(art_root, data_dir) as base_url:
+        page = browser.new_page(base_url=base_url, **options)
+        page.goto("/", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        artwork_link(page, link_title).click()
+        page.get_by_role("heading", level=1, name=link_title).wait_for()
+        page.locator(".detail-label[aria-busy='false']").wait_for()
+        yield page
+
+
+def label_of(page: Page) -> Locator:
+    """Return the museum label."""
+    return page.get_by_role("region", name="Artwork label")

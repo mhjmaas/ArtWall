@@ -1,0 +1,112 @@
+/* What the result that was picked has for the fields of the form. */
+
+@layer components {
+  .fill-box {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 14px;
+    background: var(--color-note);
+  }
+
+  .fill-box p {
+    margin: 0;
+  }
+
+  /* What was found for a field hangs right under its control. */
+  .found-value {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 4px 7px 12px;
+    background: var(--color-note);
+  }
+
+  /* A long description scrolls, so that the form stays a form. */
+  .found-text {
+    overflow-y: auto;
+    min-width: 0;
+    max-height: 9.5rem;
+    padding: 3px 0;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+    scrollbar-color: var(--surface-soft) transparent;
+    scrollbar-width: thin;
+  }
+
+  .found-hint {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .found-from {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .found-from .found-action {
+    margin-inline: auto -8px;
+  }
+
+  .found-tags {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 0;
+    padding: 4px;
+  }
+
+  .found-action {
+    flex: none;
+    max-width: 100%;
+    min-height: 30px;
+    padding: 0 8px;
+    cursor: pointer;
+    color: var(--surface-ink);
+    font-size: 1rem;
+    font-weight: 700;
+    text-align: start;
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+
+  .found-action[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .found-from .found-action,
+  .found-tags .found-action {
+    font-size: 0.9375rem;
+  }
+
+  @media (hover: hover) {
+    .found-action:not([aria-disabled="true"]):hover {
+      text-decoration-thickness: 3px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    .found-action {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    .found-value {
+      padding-block: 2px;
+    }
+
+    .found-text {
+      padding-block: 10px;
+    }
+  }
+}

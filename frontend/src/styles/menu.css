@@ -1,0 +1,141 @@
+/* The menu of occasional controls, above the end of the ledge. */
+
+@layer components {
+  .wall-menu {
+    position: absolute;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(100% + 12px);
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    overflow-y: auto;
+    width: 340px;
+    max-width: calc(
+      100% - max(12px, env(safe-area-inset-left)) -
+        max(12px, env(safe-area-inset-right))
+    );
+    max-height: calc(
+      100dvh - var(--ledge-height) - env(safe-area-inset-bottom) -
+        env(safe-area-inset-top) - 24px
+    );
+    padding: 18px 22px 20px;
+    outline: none;
+    box-shadow:
+      0 1px 1px color-mix(in srgb, var(--color-shade) 30%, transparent),
+      6px 16px 34px color-mix(in srgb, var(--color-shade) 36%, transparent);
+  }
+
+  /* Over the wall, so that a press beside the menu only closes it. Without the
+     pointer, Safari on phones would not report the press. */
+  .menu-backdrop {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    height: 100dvh;
+    cursor: pointer;
+  }
+
+  .menu-section h2 {
+    margin: 0 0 8px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.4;
+  }
+
+  .menu-section p {
+    margin: -4px 0 12px;
+    color: var(--surface-soft);
+  }
+
+  .menu-section .menu-note {
+    margin-top: -6px;
+    overflow-wrap: anywhere;
+    color: var(--surface-ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* One choice out of a few, side by side. */
+  .segments {
+    display: flex;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .segments label {
+    position: relative;
+    display: grid;
+    flex: 1 1 auto;
+    place-items: center;
+    height: 44px;
+    padding: 0 6px 1px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition:
+      background-color var(--duration-quick),
+      color var(--duration-quick);
+  }
+
+  .segments label + label {
+    border-inline-start: 1.5px solid var(--surface-ink);
+  }
+
+  .segments label:has(:checked) {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .segments label:has(:focus-visible) {
+    outline: 3px solid var(--surface-ink);
+    outline-offset: 3px;
+  }
+
+  /* Over the whole segment, so that all of it is the target. */
+  .segments input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    outline: none;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .segments label:hover:not(:has(:checked)) {
+      background: color-mix(in srgb, var(--surface-ink) 14%, var(--surface));
+    }
+  }
+
+  @media (width >= 40rem) {
+    .wall-menu {
+      right: max(24px, env(safe-area-inset-right));
+    }
+  }
+
+  /* A phone on its side has room beside the sections, but not below them. */
+  @media (width >= 40rem) and (height < 30rem) {
+    .wall-menu {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 16px 24px;
+      width: 640px;
+    }
+  }
+
+  @media (width < 40rem) {
+    .wall-menu {
+      width: 100%;
+    }
+  }
+}
+
+/* Changing the light fades the whole screen, and nothing waits for it. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--duration-dim);
+}

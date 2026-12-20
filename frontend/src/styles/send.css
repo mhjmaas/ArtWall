@@ -1,0 +1,202 @@
+/* Sending an artwork: the button, the panel with the mats, and the artwork as the
+   Frame will show it. */
+
+/* Registered, so that the artwork makes room for another mat in one movement. */
+@property --mat-width {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
+@layer components {
+  .send-button {
+    height: 48px;
+    gap: 11px;
+    font-size: 1.125rem;
+  }
+
+  .send-dot {
+    flex: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--color-dot);
+    box-shadow: inset 1px 1px 1px rgb(255 255 255 / 0.4);
+  }
+
+  .detail-actions .send-button {
+    flex: 1;
+    box-shadow: 3px 8px 14px
+      color-mix(in srgb, var(--color-shade) 28%, transparent);
+  }
+
+  .send-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .send-choices {
+    padding: 20px 20px 24px;
+  }
+
+  .send-panel-actions {
+    display: none;
+  }
+
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    min-width: 0;
+    margin: 18px 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .swatches legend {
+    margin: 0 0 10px;
+    padding: 0;
+    font-weight: 700;
+  }
+
+  .swatch {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /* Over the whole swatch, so that what is pressed is the radio button itself. */
+  .swatch input {
+    position: absolute;
+    z-index: 1;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    cursor: inherit;
+    opacity: 0;
+  }
+
+  .swatch-sample {
+    position: relative;
+    height: 44px;
+    border: 1px solid var(--color-swatch-line);
+    background: var(--swatch-color);
+  }
+
+  /* Stands for the artwork within its mat. */
+  .swatch-picture::after {
+    content: "";
+    position: absolute;
+    inset: var(--swatch-mat, 0%);
+    background: var(--color-swatch-picture);
+  }
+
+  /* What is being sent does not change any more. */
+  .swatches:disabled .swatch {
+    cursor: default;
+  }
+
+  .swatches:disabled .swatch:not(:has(:checked)) {
+    opacity: 0.4;
+  }
+
+  .swatch input:checked + .swatch-sample {
+    outline: 2.5px solid var(--surface-ink);
+    outline-offset: 2px;
+  }
+
+  .swatch:has(input:focus-visible) {
+    outline: 3px solid var(--surface-ink);
+    outline-offset: 7px;
+  }
+
+  /* The Frame's screen, with the whole artwork in the middle of its mat. */
+  .picture-opening[data-screen] {
+    background: var(--mat-color, #000);
+    transition:
+      --mat-width var(--duration-mat) var(--ease-settle),
+      background-color var(--duration-mat);
+  }
+
+  .picture-opening[data-screen] img,
+  .picture-opening[data-screen]::after {
+    inset: 0;
+    width: calc(
+      (100% - 2 * var(--mat-width)) *
+        min(1, var(--artwork-ratio) / var(--picture-ratio))
+    );
+    height: calc(
+      (100% - 2 * var(--mat-width)) *
+        min(1, var(--picture-ratio) / var(--artwork-ratio))
+    );
+    margin: auto;
+  }
+
+  /* The cut edge of the mat, around the artwork. */
+  .picture-opening[data-screen="mat"]::after {
+    box-shadow:
+      inset 2px 3px 5px rgb(0 0 0 / 0.42),
+      inset 0 0 1px rgb(0 0 0 / 0.6),
+      0 0 0 2px rgb(255 255 255 / 0.75),
+      0 0 0 3px rgb(0 0 0 / 0.14);
+  }
+
+  @media (width >= 40rem) {
+    .send-choices {
+      padding: 24px 26px;
+    }
+  }
+
+  /* A phone on its side is too low for both. The panel scrolls past the artwork. */
+  @media (width >= 40rem) and (height < 40rem) {
+    .detail-main:has(> .detail-side > .send-panel) {
+      --panel-width: 21rem;
+      --picture-max-width: calc(100cqi - var(--panel-width) - 26px);
+
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--panel-width);
+      align-items: start;
+    }
+
+    .detail-main:has(> .detail-side > .send-panel) .detail-hanging {
+      position: sticky;
+      top: var(--stack-space);
+      justify-self: center;
+    }
+  }
+
+  /* Side by side the panel has its own buttons, which stay in view when the rest
+     has to scroll. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .send-choices {
+      overflow-y: auto;
+      min-height: 0;
+      padding-bottom: 12px;
+      scrollbar-color: var(--surface-soft) transparent;
+      scrollbar-width: thin;
+    }
+
+    .send-panel-actions {
+      display: flex;
+      flex: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 12px 26px 24px;
+    }
+
+    .send-panel-actions .button {
+      height: 52px;
+    }
+
+    .send-panel-actions .send-button {
+      flex: 1;
+    }
+  }
+}

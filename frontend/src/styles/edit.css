@@ -1,0 +1,168 @@
+/* The form for an artwork's details, in the place of its label. */
+
+@layer components {
+  .label-edit {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 8px;
+    min-width: 44px;
+    height: 46px;
+    padding-bottom: 1px;
+    cursor: pointer;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .label-edit[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.4;
+  }
+
+  .edit-form {
+    padding: 20px;
+  }
+
+  .edit-field {
+    min-width: 0;
+    margin-top: 13px;
+  }
+
+  .edit-field-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.9375rem;
+    line-height: 1.3;
+  }
+
+  .edit-field-head label {
+    flex: none;
+    font-weight: 700;
+  }
+
+  .edit-origin {
+    overflow: hidden;
+    color: var(--surface-soft);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .edit-origin a {
+    text-decoration: underline;
+    text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+    text-underline-offset: 3px;
+  }
+
+  .edit-row {
+    display: grid;
+    align-items: start;
+    gap: 0 14px;
+  }
+
+  .edit-row-year {
+    grid-template-columns: minmax(0, 1fr) 116px;
+  }
+
+  .edit-row-kind {
+    grid-template-columns: minmax(0, 1fr) 132px;
+  }
+
+  /* Never under 16px, because phones zoom in on smaller text. */
+  .edit-input {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 5px;
+    padding: 9px 12px;
+    border: 1.5px solid var(--color-field-line);
+    border-radius: 0;
+    background: var(--color-field);
+    color: var(--surface-ink);
+    font-family: inherit;
+    font-size: 1.0625rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  .edit-input::placeholder,
+  .edit-names input::placeholder {
+    color: var(--surface-soft);
+    opacity: 1;
+  }
+
+  .edit-input:focus,
+  .edit-names:focus-within {
+    border-color: var(--surface-ink);
+    outline: 2px solid var(--surface-ink);
+    outline-offset: 0;
+  }
+
+  .edit-input[aria-invalid="true"],
+  .edit-names[data-invalid="true"] {
+    border-color: var(--surface-ink);
+    border-width: 3px;
+    padding-inline: 10.5px;
+  }
+
+  textarea.edit-input {
+    resize: vertical;
+    font-size: 1rem;
+  }
+
+  .edit-choice {
+    appearance: none;
+    padding-inline-end: 34px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--surface-ink) 50%),
+      linear-gradient(135deg, var(--surface-ink) 50%, transparent 50%);
+    background-position:
+      right 17px center,
+      right 11px center;
+    background-repeat: no-repeat;
+    background-size: 6px 6px;
+    text-overflow: ellipsis;
+  }
+
+  .edit-problem {
+    margin: 4px 0 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.35;
+  }
+
+  .edit-note {
+    margin: 14px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  @media (hover: hover) {
+    .label-edit:not([aria-disabled="true"]):hover {
+      text-decoration: underline;
+      text-decoration-thickness: 2px;
+      text-underline-offset: 4px;
+    }
+  }
+
+  @media (width >= 40rem) {
+    .edit-form {
+      padding: 20px 26px;
+    }
+  }
+
+  /* Side by side, a form that does not fit scrolls by itself. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .edit-form {
+      overflow-y: auto;
+      flex: 0 1 auto;
+      min-height: 0;
+      scrollbar-color: var(--surface-soft) transparent;
+      scrollbar-width: thin;
+    }
+
+    .edit-form :is(input, textarea, select, button, li) {
+      scroll-margin-block: 16px;
+    }
+  }
+}

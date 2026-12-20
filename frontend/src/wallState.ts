@@ -1,53 +1,183 @@
 import type {
   Artwork,
-  ArtworkPage,
   CollectionOption,
-  ScanStatus,
+  FolderSections,
 } from "./api";
+import type { ScanStatus } from "./scanApi";
 
 export interface FilterState {
   query: string;
   selectedFolders: string[];
   selectedCollections: CollectionOption[];
+  selectedArtists: string[];
+  /** Periods, such as "1880s". */
+  selectedYears: string[];
+  selectedTags: string[];
   favoritesOnly: boolean;
 }
 
-export interface WallState {
-  items: Artwork[];
-  offset: number;
-  nextCursor: string | null;
-  total: number;
-  hasMore: boolean;
-  folderOptions: string[];
-  collectionOptions: CollectionOption[];
-  loading: boolean;
-  filtering: boolean;
+/** What an artwork without an artist has instead, also as a filter. */
+export const UNKNOWN_ARTIST = "Artist unknown";
+export const UNKNOWN_YEAR = "Year unknown";
+
+export const BATCH_SIZE = 48;
+
+/** What is known about scans of the art root. */
+export interface ScanState {
   scanning: boolean;
+  /** How many artworks the running scan has read. */
+  scanned: number;
   scanStatus: string;
-  error: string | null;
+  scanError: string | null;
+  /** The last scan that published a snapshot, with its time in milliseconds. */
+  lastScan: { count: number; at: number } | null;
+  /**
+   * Why the catalog may have missed something, if it may: it is behind on changes
+   * in the art root, or nobody watches for them.
+   */
+  staleness: "behind" | "unwatched" | null;
+  /** Artwall cannot be reached, which says nothing about scans. */
+  disconnected: boolean;
+}
+
+/** What became of an anchored artwork in a catalog snapshot. */
+export interface AnchorCheck {
+  /** The Artwork ID that it was anchored by. */
+  artworkId: string;
+  /** Its present one, or null when it is gone. */
+  currentId: string | null;
+  /** It belonged to the Active result set before, and does not any more. */
+  left: boolean;
+  /** The check is about another snapshot than the one before. */
+  newSnapshot: boolean;
+}
+
+export interface WallState extends ScanState {
+  /** Loaded artworks, by their batch's place in the Active result set. */
+  batches: ReadonlyMap<number, Artwork[]>;
+  total: number;
+  /** The catalog snapshot that the loaded artworks are from. */
+  snapshot: number | null;
+  /** With a search or filters on, these may be from an older snapshot. */
+  folderSections: FolderSections | null;
+  /** The size of the whole catalog, once known. */
+  catalogTotal: number | null;
+  loading: boolean;
+  rescanning: boolean;
+  loadError: string | null;
+  /** Counts how often new artwork gave the anchored one another position. */
+  anchorMoves: number;
+  /** What the last load found out about the anchored artwork. */
+  anchorCheck: AnchorCheck | null;
 }
 
 export const initialFilters: FilterState = {
   query: "",
   selectedFolders: [],
   selectedCollections: [],
+  selectedArtists: [],
+  selectedYears: [],
+  selectedTags: [],
   favoritesOnly: false,
 };
 
 export const initialWallState: WallState = {
-  items: [],
-  offset: 0,
-  nextCursor: null,
+  batches: new Map(),
   total: 0,
-  hasMore: false,
-  folderOptions: [],
-  collectionOptions: [],
+  snapshot: null,
+  folderSections: null,
+  catalogTotal: null,
   loading: true,
-  filtering: false,
+  rescanning: false,
   scanning: false,
+  scanned: 0,
   scanStatus: "Loading catalog…",
-  error: null,
+  loadError: null,
+  scanError: null,
+  lastScan: null,
+  staleness: null,
+  disconnected: false,
+  anchorMoves: 0,
+  anchorCheck: null,
 };
+
+/** Return the loaded artwork at a position in the Active result set. */
+export function artworkAt(
+  batches: WallState["batches"],
+  position: number,
+): Artwork | undefined {
+  return batches
+    .get(Math.floor(position / BATCH_SIZE))
+    ?.at(position % BATCH_SIZE);
+}
+
+/**
+ * Find the position of a loaded artwork, or null when it is not loaded. Where it is
+ * expected to be counts until that part of the wall has loaded.
+ */
+export function positionOf(
+  batches: WallState["batches"],
+  artworkId: string,
+  expected?: number,
+): number | null {
+  for (const [batch, items] of batches) {
+    const index = items.findIndex((item) => item.id === artworkId);
+    if (index >= 0) {
+      return batch * BATCH_SIZE + index;
+    }
+  }
+  return expected === undefined ||
+    batches.has(Math.floor(expected / BATCH_SIZE))
+    ? null
+    : expected;
+}
+
+/** Put a changed artwork in the place of the one with its ID. */
+export function withArtwork(
+  batches: WallState["batches"],
+  changed: Artwork,
+): WallState["batches"] {
+  return new Map(
+    [...batches].map(([batch, items]) => [
+      batch,
+      items.map((item) => (item.id === changed.id ? changed : item)),
+    ]),
+  );
+}
+
+export function isScanning(state: WallState): boolean {
+  return state.scanning || state.rescanning;
+}
+
+/** How many filters are on, leaving out the search. */
+export function activeFilterCount(filters: FilterState): number {
+  return (
+    filters.selectedFolders.length +
+    filters.selectedCollections.length +
+    filters.selectedArtists.length +
+    filters.selectedYears.length +
+    filters.selectedTags.length +
+    (filters.favoritesOnly ? 1 : 0)
+  );
+}
+
+export function isFiltered(filters: FilterState): boolean {
+  return filters.query.trim() !== "" || activeFilterCount(filters) > 0;
+}
+
+function countLabel(count: number): string {
+  return `${count.toLocaleString("en")} ${count === 1 ? "artwork" : "artworks"}`;
+}
+
+/** A count in the few words that fit on the wall. */
+export function worksLabel(count: number): string {
+  return `${count.toLocaleString("en")} ${count === 1 ? "work" : "works"}`;
+}
+
+/** Where an artwork is among the others, as in "12 of 745". */
+export function positionLabel(position: number, total: number): string {
+  return `${(position + 1).toLocaleString("en")} of ${total.toLocaleString("en")}`;
+}
 
 export function sameCollection(
   left: CollectionOption,
@@ -56,10 +186,16 @@ export function sameCollection(
   return left.source === right.source && left.name === right.name;
 }
 
-export function scanStatusLabel(status: ScanStatus | null): string {
-  if (status === null) {
-    return "Loading catalog…";
-  }
+export function scanCompleteLabel(count: number): string {
+  return `Scan complete — ${countLabel(count)}`;
+}
+
+/** How far a running scan is, or nothing before it has read any artwork. */
+export function scanProgress({ scanned }: ScanState): string {
+  return scanned > 0 ? `${worksLabel(scanned)} so far` : "";
+}
+
+export function scanStatusLabel(status: ScanStatus): string {
   if (status.status === "queued") {
     return "Changes detected — scan queued…";
   }
@@ -70,56 +206,7 @@ export function scanStatusLabel(status: ScanStatus | null): string {
     return "Scan failed";
   }
   if (status.status === "completed") {
-    return `Scan complete — ${status.count} ${status.count === 1 ? "artwork" : "artworks"}`;
+    return scanCompleteLabel(status.count);
   }
   return "Catalog ready";
-}
-
-export function applyFavoriteUpdate(
-  previous: WallState,
-  updated: Artwork,
-  favoritesOnly: boolean,
-): WallState {
-  if (!previous.items.some((item) => item.id === updated.id)) {
-    return previous;
-  }
-  const remove = favoritesOnly && !updated.favorite;
-  let items = previous.items;
-  let total = previous.total;
-  let offset = previous.offset;
-  if (remove) {
-    items = previous.items.filter((item) => item.id !== updated.id);
-    total = Math.max(0, previous.total - 1);
-    offset = Math.max(0, previous.offset - 1);
-  } else {
-    items = previous.items.map((item) => {
-      if (item.id === updated.id) {
-        return updated;
-      }
-      return item;
-    });
-  }
-  return { ...previous, items, total, offset, error: null };
-}
-
-export function applyArtworkPage(
-  previous: WallState,
-  payload: ArtworkPage,
-  append: boolean,
-): WallState {
-  return {
-    ...previous,
-    items: append ? [...previous.items, ...payload.items] : payload.items,
-    offset: append
-      ? previous.offset + payload.items.length
-      : payload.offset + payload.items.length,
-    nextCursor: payload.has_more
-      ? (payload.next_cursor ?? payload.items.at(-1)?.id ?? null)
-      : null,
-    total: payload.total,
-    hasMore: payload.has_more,
-    folderOptions: payload.folders,
-    collectionOptions: payload.collections,
-    error: null,
-  };
 }

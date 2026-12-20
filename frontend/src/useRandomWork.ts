@@ -1,0 +1,133 @@
+import { useEffect, useRef, useState } from "react";
+import { errorMessage, requestRandomChoice, type RandomChoice } from "./api";
+import type { View } from "./navigationView";
+import { usePreload } from "./usePreload";
+import { randomUrl } from "./wallRequest";
+import { isFiltered, type FilterState, type WallState } from "./wallState";
+
+const TIMEOUT_MS = 15_000;
+
+export interface RandomWork {
+  open: () => void;
+  /** Why there is nothing to choose from, or null when there is. */
+  reason: string | null;
+  error: string | null;
+}
+
+interface RandomWorkOptions {
+  filters: FilterState;
+  state: WallState;
+  view: View;
+  onOpen: (choice: RandomChoice) => void;
+  /** Nothing matches any more, so the wall shows something that is gone. */
+  onNothingLeft: () => void;
+}
+
+/**
+ * Open a random artwork of the Active result set. The next one is chosen ahead of
+ * time, so that its thumbnail is there at once. One that is not ready when the user
+ * asks for it opens as soon as it arrives, unless the user goes elsewhere first.
+ */
+export function useRandomWork({
+  filters,
+  state,
+  view: { detail, finding },
+  onOpen,
+  onNothingLeft,
+}: RandomWorkOptions): RandomWork {
+  const { total, snapshot, loading } = state;
+  // The artwork that was open last is not chosen again right after it.
+  const leftOutRef = useRef<string | null>(null);
+  leftOutRef.current = detail?.artworkId ?? leftOutRef.current;
+  const url = randomUrl(filters, leftOutRef.current);
+  const place = `${detail ? "detail" : "wall"} ${url}`;
+  const version = `${snapshot} ${total} ${place}`;
+
+  const [next, setNext] = useState<{ version: string; choice: RandomChoice }>();
+  const [failure, setFailure] = useState<{ place: string; text: string }>();
+  const requestRef = useRef<AbortController | null>(null);
+  const wantedRef = useRef(false);
+  const handlersRef = useRef({ onOpen, onNothingLeft });
+  handlersRef.current = { onOpen, onNothingLeft };
+  usePreload([next?.choice.artwork], true);
+
+  const request = async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    requestRef.current = controller;
+    const finish = (choice: RandomChoice | null, problem: string) => {
+      requestRef.current = null;
+      const wanted = wantedRef.current;
+      wantedRef.current = false;
+      if (choice) {
+        setNext({ version, choice });
+        setFailure(undefined);
+        if (wanted) {
+          handlersRef.current.onOpen(choice);
+        }
+      } else if (wanted) {
+        setFailure({ place, text: problem });
+      }
+      return wanted;
+    };
+    try {
+      const choice = await requestRandomChoice(url, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(TIMEOUT_MS)]),
+      });
+      if (signal.aborted) {
+        return;
+      }
+      const wanted = finish(choice, "There is no work to choose from any more.");
+      if (wanted && !choice) {
+        handlersRef.current.onNothingLeft();
+      }
+    } catch (error: unknown) {
+      if (!signal.aborted) {
+        finish(
+          null,
+          `A random work could not be chosen. ${errorMessage(error)}`,
+        );
+      }
+    }
+  };
+
+  // What was asked for in one place is not for another one.
+  useEffect(
+    () => () => {
+      wantedRef.current = false;
+    },
+    [place, finding],
+  );
+  useEffect(() => {
+    if (wantedRef.current || (!loading && total > 0)) {
+      void request();
+    }
+    return () => {
+      requestRef.current?.abort();
+      requestRef.current = null;
+    };
+  }, [version, loading]);
+
+  const open = () => {
+    if (next?.version === version) {
+      onOpen(next.choice);
+      return;
+    }
+    wantedRef.current = true;
+    if (!requestRef.current) {
+      void request();
+    }
+  };
+
+  const nothing =
+    total === 0 && !loading && !state.loadError && !state.disconnected;
+  return {
+    open,
+    reason: !nothing
+      ? null
+      : isFiltered(filters)
+        ? "Nothing matches the search and filters"
+        : "There is no artwork yet",
+    error: failure?.place === place ? failure.text : null,
+  };
+}

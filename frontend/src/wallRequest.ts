@@ -1,59 +1,112 @@
-import type { CollectionOption } from "./api";
-import { sameCollection, type FilterState } from "./wallState";
+import {
+  requestArtworkPage,
+  requestFolderSections,
+  type Artwork,
+  type ArtworkPage,
+  type FolderSections,
+} from "./api";
+import { filterParameters } from "./filterParameters";
+import type { WallAnchor } from "./hang";
+import { BATCH_SIZE, isFiltered, type FilterState } from "./wallState";
 
-const PAGE_SIZE = 48;
+/** Positions in the Active result set, up to but not including the end. */
+export interface PositionRange {
+  start: number;
+  end: number;
+}
 
-export function artworkPageUrl(
+/** Load this many artworks beyond those near the screen. */
+export const PREFETCH = BATCH_SIZE / 2;
+
+/** What to load before the wall or the detail page tells what it shows. */
+export function rangeAround(anchor: WallAnchor | null): PositionRange {
+  return anchor
+    ? { start: anchor.position - PREFETCH, end: anchor.position + PREFETCH }
+    : { start: 0, end: 0 };
+}
+
+/** The batches that hold a range of positions. */
+export function batchesIn({ start, end }: PositionRange): number[] {
+  const first = Math.floor(Math.max(0, start) / BATCH_SIZE);
+  const count = Math.max(0, Math.ceil(end / BATCH_SIZE) - first);
+  return Array.from({ length: count }, (_, index) => first + index);
+}
+
+/**
+ * The URL of one batch. It continues after the artwork before it when that one is
+ * known, and otherwise starts at the batch's position in the Active result set.
+ */
+export function batchUrl(
   filters: FilterState,
-  cursor: string | null = null,
+  batch: number,
+  previousId?: string,
 ): string {
-  const parameters = new URLSearchParams({ limit: String(PAGE_SIZE) });
-  if (cursor) {
-    parameters.set("after", cursor);
-  }
-  if (filters.query) {
-    parameters.set("q", filters.query);
-  }
-  if (filters.favoritesOnly) {
-    parameters.set("favorite", "true");
-  }
-  for (const folder of filters.selectedFolders) {
-    parameters.append("folder", folder);
-  }
-  for (const collection of filters.selectedCollections) {
-    parameters.append(
-      "collection",
-      `${collection.source}:${collection.name}`,
-    );
+  const parameters = filterParameters(filters);
+  parameters.set("limit", String(BATCH_SIZE));
+  if (previousId) {
+    parameters.set("after", previousId);
+  } else if (batch > 0) {
+    parameters.set("offset", String(batch * BATCH_SIZE));
   }
   return `/api/art?${parameters.toString()}`;
 }
 
-export function toggleFavorites(filters: FilterState): FilterState {
-  return { ...filters, favoritesOnly: !filters.favoritesOnly };
+/** Artwork and sections that belong to the same catalog snapshot. */
+interface LoadedWall {
+  first: ArtworkPage;
+  batches: Map<number, Artwork[]>;
+  folderSections: FolderSections | null;
 }
 
-export function toggleFolder(
+/**
+ * Request several batches, and the folder sections when the wall needs other ones
+ * than those known. Null means that a scan published a snapshot in between.
+ */
+export async function requestWall(
   filters: FilterState,
-  folder: string,
-): FilterState {
-  const selectedFolders = filters.selectedFolders.includes(folder)
-    ? filters.selectedFolders.filter((selected) => selected !== folder)
-    : [...filters.selectedFolders, folder];
-  return { ...filters, selectedFolders };
-}
-
-export function toggleCollection(
-  filters: FilterState,
-  collection: CollectionOption,
-): FilterState {
-  const isSelected = filters.selectedCollections.some((selected) =>
-    sameCollection(selected, collection),
+  numbers: number[],
+  known: FolderSections | null,
+  signal: AbortSignal,
+): Promise<LoadedWall | null> {
+  const pages = await Promise.all(
+    numbers.map((batch) =>
+      requestArtworkPage(batchUrl(filters, batch), { signal }),
+    ),
   );
-  const selectedCollections = isSelected
-    ? filters.selectedCollections.filter(
-        (selected) => !sameCollection(selected, collection),
-      )
-    : [...filters.selectedCollections, collection];
-  return { ...filters, selectedCollections };
+  const [first] = pages;
+  let folderSections = known;
+  if (!isFiltered(filters) && known?.snapshot !== first.snapshot) {
+    folderSections = await requestFolderSections({ signal });
+    if (folderSections.snapshot !== first.snapshot) {
+      return null;
+    }
+  }
+  return pages.every(({ snapshot }) => snapshot === first.snapshot)
+    ? {
+        first,
+        batches: new Map(
+          numbers.map((batch, index) => [batch, pages[index].items]),
+        ),
+        folderSections,
+      }
+    : null;
+}
+
+/** The URL that finds an artwork's position in the Active result set. */
+export function positionUrl(filters: FilterState, artworkId: string): string {
+  const parameters = filterParameters(filters);
+  parameters.set("id", artworkId);
+  return `/api/art/position?${parameters.toString()}`;
+}
+
+/** The URL that chooses a random artwork, leaving one out when there are others. */
+export function randomUrl(
+  filters: FilterState,
+  leftOut: string | null,
+): string {
+  const parameters = filterParameters(filters);
+  if (leftOut) {
+    parameters.set("leave_out", leftOut);
+  }
+  return `/api/art/random?${parameters.toString()}`;
 }

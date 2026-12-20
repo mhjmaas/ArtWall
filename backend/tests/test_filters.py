@@ -34,8 +34,8 @@ def test_folder_filters_compose_without_duplicate_artworks(
     """Descendants, ORed folders, and text constraints compose without duplicates."""
     all_paths = [
         "Albums/Copy.jpg",
-        "Albums/Nested/Blue-Ray.png",
         "Albums/Sunset_One.jpg",
+        "Albums/Nested/Blue-Ray.png",
     ]
 
     assert (
@@ -63,21 +63,12 @@ def test_folder_filters_compose_without_duplicate_artworks(
     assert artwork_paths(client.get("/api/art", params={"q": ""})) == all_paths
 
 
-def test_artwork_pages_include_physical_folder_choices(
-    client: TestClient,
-) -> None:
-    """Folder choices include direct and ancestor physical folders."""
-    payload = client.get("/api/art").json()
-
-    assert payload["folders"] == ["Albums", "Albums/Nested"]
-
-
 def test_empty_folder_values_are_ignored(client: TestClient) -> None:
     """Empty folder entries neither select the root nor override valid values."""
     all_paths = [
         "Albums/Copy.jpg",
-        "Albums/Nested/Blue-Ray.png",
         "Albums/Sunset_One.jpg",
+        "Albums/Nested/Blue-Ray.png",
     ]
 
     assert artwork_paths(client.get("/api/art", params={"folder": ""})) == all_paths
@@ -115,10 +106,10 @@ def test_sidecar_collection_filters_are_source_qualified(
     with client_factory() as client:
         assert client.post("/api/rescan").status_code == 200
 
-        payload = client.get("/api/art").json()
-        assert payload["collections"] == [
-            {"source": "sidecar", "name": "Favorites"},
-            {"source": "sidecar", "name": "Landscape"},
+        options = client.get("/api/art/options").json()["collections"]
+        assert [(option["source"], option["name"]) for option in options] == [
+            ("sidecar", "Favorites"),
+            ("sidecar", "Landscape"),
         ]
 
         selected = client.get(
@@ -129,8 +120,8 @@ def test_sidecar_collection_filters_are_source_qualified(
             ],
         )
         assert artwork_paths(selected) == [
-            "Albums/Nested/Blue-Ray.png",
             "Albums/Sunset_One.jpg",
+            "Albums/Nested/Blue-Ray.png",
         ]
         assert selected.json()["total"] == 2
         assert len({item["id"] for item in selected.json()["items"]}) == 2

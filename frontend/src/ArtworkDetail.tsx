@@ -1,228 +1,291 @@
-import { useEffect, useState } from "react";
-import { errorMessage, requestArtwork, type Artwork } from "./api";
+import { useId, useLayoutEffect, useRef } from "react";
+import type { Artwork, RandomChoice } from "./api";
+import ArtworkLabel from "./ArtworkLabel";
+import DetailHanging from "./DetailHanging";
+import type { CompleteArtwork } from "./completeArtwork";
+import { DetailNavigation } from "./DetailNavigation";
+import DetailPage from "./DetailPage";
+import EditLedge from "./EditLedge";
+import EditPanels from "./EditPanels";
 import FavoriteButton from "./FavoriteButton";
-import { isPlainLeftClick } from "./routing";
-
-const ORIGINAL_TIMEOUT_MS = 30_000;
-
-type ImageStatus = "loading" | "loaded" | "error";
+import OriginalProblem from "./OriginalProblem";
+import { wallPath } from "./routing";
+import { StartSendButton } from "./SendButton";
+import SendPanel, { SendLedge } from "./SendPanel";
+import { useArtwork } from "./useArtwork";
+import { useBehindSources } from "./useBehindSources";
+import { useDetailMoves } from "./useDetailMoves";
+import { useEditing } from "./useEditing";
+import { useFavorite } from "./useFavorite";
+import { useLookup } from "./useLookup";
+import { useOriginal } from "./useOriginal";
+import { usePanelFocus } from "./usePanelFocus";
+import { usePreload } from "./usePreload";
+import type { RandomWork } from "./useRandomWork";
+import { useSending } from "./useSending";
+import { ErrorNotice, WallWords } from "./WallMessage";
+import { positionLabel, type FilterState, type WallState } from "./wallState";
 
 interface ArtworkDetailProps {
   artworkId: string;
+  /** The artwork came after another one, and not from the wall or an address. */
+  moved: boolean;
+  /** What is known about it when it was chosen at random. */
+  chosen: RandomChoice | null;
+  random: RandomWork;
+  state: WallState;
+  filters: FilterState;
+  /** The form with its details is open. */
+  editingOpen: boolean;
+  onEditingChange: (open: boolean) => void;
+  /** It has gone from the catalog while the form is open. */
+  missing: boolean;
+  onEdited: (artwork: CompleteArtwork) => void;
+  /** Its file was renamed or changed, which gave it another Artwork ID. */
+  onFollow: (artworkId: string) => void;
+  onMove: (artworkId: string) => void;
+  onShow: (start: number, end: number) => void;
+  onReload: () => void;
   onClose: () => void;
   onFavoriteChange: (artwork: Artwork) => void;
+  /** Show everything that matches one filter. */
+  onOpenWall: (chosen: Partial<FilterState>) => void;
+  /** The metadata sources are open over the form. */
+  covered: boolean;
+  sourcesHref: string;
+  onOpenSources: (artworkId: string) => void;
 }
 
-function orientationLabel(artwork: Artwork): string {
-  if (artwork.width === null || artwork.height === null) {
-    return "Unknown";
-  }
-
-  const rotates = artwork.orientation !== null &&
-    artwork.orientation >= 5 &&
-    artwork.orientation <= 8;
-  const width = rotates ? artwork.height : artwork.width;
-  const height = rotates ? artwork.width : artwork.height;
-  if (width === height) {
-    return "Square";
-  }
-  return width > height ? "Landscape" : "Portrait";
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = bytes / 1024;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${value.toFixed(value >= 10 ? 1 : 2)} ${units[unit]}`;
-}
-
-function formatModifiedAt(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleString();
-}
-
-function MetadataRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 border-t border-line py-3">
-      <dt className="m-0 text-[0.82rem] leading-[1.45] text-muted">{label}</dt>
-      <dd className="m-0 break-words text-[0.95rem] leading-[1.45] text-ink">
-        {value}
-      </dd>
-    </div>
-  );
-}
-
+/** One artwork on the wall, between the ones before and after it. */
 export default function ArtworkDetail({
   artworkId,
+  moved,
+  chosen,
+  random,
+  state,
+  filters,
+  editingOpen,
+  onEditingChange,
+  missing,
+  onEdited,
+  onFollow,
+  onMove,
+  onShow,
+  onReload,
   onClose,
   onFavoriteChange,
+  onOpenWall,
+  covered,
+  sourcesHref,
+  onOpenSources,
 }: ArtworkDetailProps) {
-  const [artwork, setArtwork] = useState<Artwork | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [imageStatus, setImageStatus] = useState<ImageStatus>("loading");
-  const [imageAttempt, setImageAttempt] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    setArtwork(null);
-    setLoadError(null);
-    setImageStatus("loading");
-
-    requestArtwork(`/api/art/${encodeURIComponent(artworkId)}`)
-      .then((payload) => {
-        if (active) {
-          setArtwork(payload);
-        }
-      })
-      .catch((error: unknown) => {
-        if (active) {
-          setLoadError(`The artwork details could not be loaded. ${errorMessage(error)}`);
-        }
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [artworkId]);
-
-  useEffect(() => {
-    if (!artwork || imageStatus !== "loading") {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      setImageStatus("error");
-    }, ORIGINAL_TIMEOUT_MS);
-    return () => window.clearTimeout(timeout);
-  }, [artwork, imageAttempt, imageStatus]);
-
-  const retryOriginal = () => {
-    setImageStatus("loading");
-    setImageAttempt((attempt) => attempt + 1);
-  };
-
-  const favoriteChanged = (updated: Artwork) => {
-    setArtwork(updated);
+  const mainRef = useRef<HTMLElement>(null);
+  const sending = useSending(artworkId);
+  const { position, hungBeside, neighbors, isFirst, isLast, move, swipe } =
+    useDetailMoves({
+      artworkId,
+      moved,
+      chosen,
+      state,
+      sending: sending.open,
+      editing: editingOpen,
+      mainRef,
+      onMove,
+      onShow,
+    });
+  const { artwork, error, replace } = useArtwork(
+    artworkId,
+    hungBeside(0) ?? chosen?.artwork,
+    state.snapshot,
+  );
+  const editing = useEditing({
+    artworkId,
+    artwork,
+    snapshot: state.snapshot,
+    open: editingOpen,
+    missing,
+    onOpenChange: onEditingChange,
+    onSaved: (saved) => {
+      replace(saved);
+      onEdited(saved);
+    },
+    onFollow,
+  });
+  const { form } = editing;
+  const lookup = useLookup(editingOpen, covered);
+  const rememberPlace = useBehindSources(covered);
+  // The one in the form stays there, whatever becomes of it in the catalog.
+  const shown = artwork ?? form?.original ?? null;
+  const original = useOriginal(shown, moved);
+  const favorite = useFavorite(artwork, (updated) => {
+    replace(updated);
     onFavoriteChange(updated);
+  });
+  const sendFocus = usePanelFocus(sending.open, { subject: artworkId });
+  const editFocus = usePanelFocus(editingOpen, { startAtTop: true });
+  const formId = useId();
+  usePreload([neighbors.next, neighbors.previous, hungBeside(2)]);
+
+  const note = sending.open
+    ? null
+    : (editing.savedMessage ?? sending.sentMessage ?? sending.sendError);
+  const noteRef = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (note) {
+      noteRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [note]);
+  const startSending = () => {
+    editing.forgetSaved();
+    sending.start();
   };
 
-  const dimensions =
-    artwork && artwork.width !== null && artwork.height !== null
-      ? `${artwork.width} × ${artwork.height}`
-      : "Unknown";
+  const page = {
+    wallHref: wallPath(filters),
+    onClose,
+    onEscape: form
+      ? lookup.open
+        ? lookup.close
+        : form.guard.requestLeave
+      : sending.open && !error
+        ? sending.cancel
+        : undefined,
+    mainRef,
+    random,
+    covered,
+  };
+  if (!shown || (error && !form)) {
+    return (
+      <DetailPage {...page}>
+        {error ? (
+          <WallWords
+            heading="h1"
+            role="alert"
+            title="The artwork details could not be loaded"
+            text={error}
+          />
+        ) : (
+          <WallWords
+            heading="h1"
+            role="status"
+            title="Loading artwork…"
+            delayed
+          />
+        )}
+      </DetailPage>
+    );
+  }
 
+  const positionText =
+    position === null ? null : positionLabel(position, state.total);
+  const announcement = [
+    shown.title,
+    shown.artist ?? "artist unknown",
+    ...(positionText ? [positionText] : []),
+  ].join(", ");
+  const favoriteError = favorite.error && (
+    <p role="alert" className="detail-notice label-card">
+      {favorite.error}
+    </p>
+  );
   return (
-    <div className="min-h-screen bg-ground text-ink">
-      <header className="mx-auto flex w-full max-w-[90rem] items-center justify-between gap-6 px-3.5 py-7 sm:px-6 sm:py-10">
-        <a
-          href="/"
-          className="text-[0.95rem] font-semibold text-ink underline decoration-line underline-offset-4 transition-colors motion-reduce:transition-none hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent"
-          onClick={(event) => {
-            if (isPlainLeftClick(event)) {
-              event.preventDefault();
-              onClose();
-            }
-          }}
-        >
-          Back to wall
-        </a>
-        <span className="text-[0.95rem] text-muted">Artwall</span>
-      </header>
-
-      {loadError && (
-        <main className="mx-auto w-full max-w-[90rem] px-3.5 sm:px-6">
-          <p role="alert" className="border border-accent p-6 text-ink">
-            {loadError}
-          </p>
-        </main>
-      )}
-      {!loadError && !artwork && (
-        <main className="mx-auto w-full max-w-[90rem] px-3.5 sm:px-6">
-          <p role="status" className="text-muted">
-            Loading artwork…
-          </p>
-        </main>
-      )}
-      {!loadError && artwork && (
-        <main
-          id="artwork-detail"
-          className="mx-auto grid w-full max-w-[90rem] gap-6 px-3.5 pb-12 sm:px-6 lg:grid-cols-[minmax(0,2fr)_minmax(18rem,1fr)]"
-        >
-          <section aria-label="Original artwork" className="min-w-0">
-            <div className="relative h-[55vh] min-h-[18rem] overflow-hidden border border-line bg-frame">
-              {imageStatus !== "loaded" && (
-                <div className="absolute inset-0 grid place-items-center p-6 text-center text-[0.9rem] text-muted">
-                  {imageStatus === "loading"
-                    ? "Original loading…"
-                    : "Original unavailable"}
-                </div>
-              )}
-              {imageStatus !== "error" && (
-                <img
-                  key={`${artwork.id}:${imageAttempt}`}
-                  src={artwork.original_url}
-                  alt={artwork.title}
-                  decoding="async"
-                  className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ease-out motion-reduce:transition-none ${imageStatus === "loaded" ? "opacity-100" : "opacity-0"}`}
-                  onLoad={() => setImageStatus("loaded")}
-                  onError={() => setImageStatus("error")}
-                />
-              )}
-            </div>
-            {imageStatus === "error" && (
-              <div role="alert" className="mt-4 border border-accent p-4">
-                <p className="m-0 text-ink">
-                  The original could not be loaded. It may be too large, unsupported, or corrupt.
-                </p>
-                <button
-                  type="button"
-                  className="mt-4 cursor-pointer border border-line px-4 py-3 font-semibold text-ink transition-colors motion-reduce:transition-none hover:border-accent hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent"
-                  onClick={retryOriginal}
-                >
-                  Try again
-                </button>
-              </div>
-            )}
-          </section>
-
-          <aside className="min-w-0 border border-line bg-surface p-5 sm:p-6" aria-label="Artwork metadata">
-            <div className="flex items-start justify-between gap-4">
-              <h1 className="m-0 text-[1.05rem] font-semibold leading-tight tracking-[-0.02em] [overflow-wrap:anywhere]">
-                {artwork.title}
-              </h1>
-              <FavoriteButton
-                artwork={artwork}
-                onChange={favoriteChanged}
-                className="flex-none"
-              />
-            </div>
-            <dl className="mt-6">
-              <MetadataRow label="Artist" value={artwork.artist ?? "Unknown"} />
-              <MetadataRow label="Year" value={artwork.year?.toString() ?? "Unknown"} />
-              {artwork.tags && artwork.tags.length > 0 && (
-                <MetadataRow label="Tags" value={artwork.tags.join(", ")} />
-              )}
-              {artwork.collections && artwork.collections.length > 0 && (
-                <MetadataRow label="Collections" value={artwork.collections.join(", ")} />
-              )}
-              <MetadataRow label="Filename" value={artwork.filename} />
-              <MetadataRow label="Folder" value={artwork.folder || "Art root"} />
-              <MetadataRow label="Format" value={artwork.format ?? "Unknown"} />
-              <MetadataRow label="Dimensions" value={dimensions} />
-              <MetadataRow label="Orientation" value={orientationLabel(artwork)} />
-              <MetadataRow label="File size" value={formatFileSize(artwork.file_size)} />
-              <MetadataRow label="Modified" value={formatModifiedAt(artwork.modified_at)} />
-            </dl>
-          </aside>
-        </main>
-      )}
-    </div>
+    <DetailPage
+      {...page}
+      navigation={
+        positionText && (
+          <DetailNavigation
+            positionText={positionText}
+            isFirst={isFirst}
+            isLast={isLast}
+            onMove={move}
+          />
+        )
+      }
+      ledgeActions={
+        <>
+          <FavoriteButton favorite={favorite} compact />
+          {favoriteError}
+          <StartSendButton
+            ref={sendFocus.ledgeButtonRef}
+            onPress={startSending}
+            compact
+          />
+        </>
+      }
+      ledgeTask={sending.open && <SendLedge sending={sending} />}
+      formLedge={
+        form && (
+          <EditLedge
+            formId={formId}
+            form={form}
+            onBack={lookup.open && !lookup.beside ? lookup.close : null}
+          />
+        )
+      }
+      notice={
+        state.loadError && (
+          <ErrorNotice
+            className="detail-notice"
+            error={state.loadError}
+            retry={{ label: "Try again", run: onReload }}
+          />
+        )
+      }
+    >
+      <p role="status" className="sr-only">
+        {moved && !form && announcement}
+      </p>
+      <DetailHanging
+        artwork={shown}
+        original={original}
+        moved={moved}
+        screen={sending.screen}
+        neighbors={form ? {} : neighbors}
+        filters={filters}
+        onMove={move}
+        onSwipe={swipe}
+      />
+      <div className="detail-side">
+        <OriginalProblem original={original} mainRef={mainRef} />
+        {form ? (
+          <EditPanels
+            formId={formId}
+            form={form}
+            stops={editing.stops}
+            formRef={editFocus.panelRef}
+            lookup={lookup}
+            sourcesHref={sourcesHref}
+            onOpenSources={() => {
+              rememberPlace();
+              onOpenSources(artworkId);
+            }}
+          />
+        ) : sending.open ? (
+          <SendPanel ref={sendFocus.panelRef} sending={sending} />
+        ) : (
+          <ArtworkLabel
+            key={shown.id}
+            artwork={shown}
+            onOpenWall={onOpenWall}
+            onEdit={sending.pending ? null : editing.start}
+            editButtonRef={editFocus.sideButtonRef}
+          />
+        )}
+        {/* Always there, so that a new text in it is announced. */}
+        <p ref={noteRef} role="status" className="detail-sent">
+          {form ? null : note}
+        </p>
+        {!sending.open && !form && (
+          <div className="detail-actions">
+            <StartSendButton
+              ref={sendFocus.sideButtonRef}
+              onPress={startSending}
+            />
+            <FavoriteButton favorite={favorite} className="label-card" />
+            {favoriteError}
+          </div>
+        )}
+      </div>
+    </DetailPage>
   );
 }

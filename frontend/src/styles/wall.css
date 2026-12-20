@@ -1,0 +1,224 @@
+/* The wall's own furniture: the scrolling run, the ledge below it, and the few
+   words that hang between the pictures. */
+
+@layer components {
+  .wall-scroller {
+    position: absolute;
+    inset: 0;
+    overflow: auto hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .wall-ledge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-sizing: content-box;
+    height: calc(var(--ledge-height) - 5px);
+    padding-inline: max(12px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  .wordmark {
+    height: 46px;
+    cursor: pointer;
+    font-family: var(--font-wall);
+    font-size: 1.6875rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 44px;
+  }
+
+  /* Phones and tablets have no room for it. The media query at the end brings it
+     in. */
+  .wall-map {
+    position: relative;
+    display: none;
+    flex: 1 1 0;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 200px;
+  }
+
+  .wall-map-words {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 0;
+    font-size: 0.9375rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .wall-map-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .wall-map-strip {
+    position: relative;
+    height: 8px;
+  }
+
+  .wall-map:has(:focus-visible) {
+    outline: 3px solid var(--surface-ink);
+    outline-offset: 6px;
+  }
+
+  .wall-map-segment {
+    position: absolute;
+    inset-block: 0;
+    min-width: 1px;
+    background: var(--surface-ink);
+    opacity: 0.24;
+  }
+
+  .wall-map-here {
+    min-width: 2px;
+    opacity: 0.8;
+  }
+
+  .wall-map-marker {
+    position: absolute;
+    top: -5px;
+    width: 4px;
+    height: 18px;
+    margin-left: -2px;
+    background: var(--color-dot);
+  }
+
+  /* Invisible over the strip. It is wider by half a thumb on either side, so the
+     middle of the thumb is exactly where the marker is. */
+  .wall-map input {
+    appearance: none;
+    position: absolute;
+    bottom: -18px;
+    left: -8px;
+    width: calc(100% + 16px);
+    height: 44px;
+    margin: 0;
+    opacity: 0;
+    cursor: ew-resize;
+  }
+
+  .wall-map input::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 44px;
+  }
+
+  .wall-map input::-moz-range-thumb {
+    width: 16px;
+    height: 44px;
+    border: 0;
+  }
+
+  /* Icon buttons at the end of the ledge. */
+  .wall-tools {
+    display: flex;
+    flex: none;
+    margin-inline-start: auto;
+  }
+
+  .hung-heading {
+    position: absolute;
+    inset-block: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    overflow-wrap: anywhere;
+  }
+
+  /* Room for descenders, which the cut after the last line would take off. */
+  .hung-heading h2 {
+    display: -webkit-box;
+    overflow: hidden;
+    margin-bottom: -0.2em;
+    padding-bottom: 0.2em;
+    -webkit-box-orient: vertical;
+  }
+
+  .hung-heading p {
+    margin: 0;
+    color: var(--surface-soft);
+    font-size: 1.125rem;
+    font-weight: 600;
+    line-height: 1.35;
+  }
+
+  .wall-message {
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 8%;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    gap: 16px;
+    overflow-y: auto;
+    max-width: 620px;
+    overflow-wrap: anywhere;
+  }
+
+  .wall-message-delayed {
+    animation: wall-message-appear var(--duration-quick) 400ms ease-out backwards;
+  }
+
+  @keyframes wall-message-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .wall-notice {
+    position: absolute;
+    bottom: 8px;
+    left: max(12px, env(safe-area-inset-left));
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    max-width: min(46rem, 100% - 24px);
+    margin: 0;
+    padding: 8px 14px 9px;
+    overflow-wrap: anywhere;
+  }
+
+  /* The space before the label is as wide as the artwork's distance from the
+     screen's edge, and gives way when the label would not fit after it. */
+  .hanging-label-line {
+    position: absolute;
+    z-index: 1;
+    display: grid;
+    pointer-events: none;
+  }
+
+  .hanging-label {
+    grid-column: 2;
+    min-width: 150px;
+    max-width: 300px;
+    margin: 0;
+    padding: 8px 12px 9px;
+    line-height: 1.25;
+  }
+
+  @media (width >= 40rem) {
+    .wall-ledge {
+      gap: 20px;
+      padding-inline: max(24px, env(safe-area-inset-left))
+        max(24px, env(safe-area-inset-right));
+    }
+
+    .wall-tools {
+      margin-inline-end: -8px;
+    }
+  }
+
+  @media (width >= 900px) {
+    .wall-map {
+      display: flex;
+    }
+  }
+}

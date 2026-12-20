@@ -42,7 +42,7 @@ Open decisions and planning references:
 
 ## Brand Commitments
 
-ArtWall is the product name. The initial wall has an approved Quiet Gallery direction: calm, precise, artwork-first presentation with muted olive surfaces and brass accents. Durable visual tokens and component guidance live in `DESIGN.md`.
+ArtWall is the product name. The approved visual direction is "A wall, a ledge, a label": framed art on a painted plaster wall, controls on a ledge, words on labels, and one red dot for the artwork on the Frame. It comes in a daylight and an evening light. Durable visual tokens and component guidance live in `DESIGN.md`.
 
 ## Evidence on Hand
 
@@ -50,7 +50,7 @@ ArtWall is the product name. The initial wall has an approved Quiet Gallery dire
 - `GLOSSARY.md` — existing ArtWall vocabulary.
 - `docs/adr/0001-content-hash-artwork-identity.md` — existing artwork identity decision.
 - `frontend/` contains the React/TypeScript source; `backend/artwall/static/` contains the Vite-built assets served by FastAPI.
-- `DESIGN.md` — approved visual tokens, layout, and component guidance for the initial wall.
+- `DESIGN.md` — approved visual tokens, layout, and component guidance.
 
 ## Product Principles
 

@@ -1,0 +1,88 @@
+import type { ComponentProps } from "react";
+import type { Artwork } from "./api";
+import { Neighbor, type Side } from "./DetailNavigation";
+import FramedPicture, {
+  pictureRatio,
+  type ScreenView,
+} from "./FramedPicture";
+import type { Original } from "./useOriginal";
+import { useSwipe } from "./useSwipe";
+import { useThumbnail } from "./useThumbnail";
+import type { FilterState } from "./wallState";
+
+/** The original in its frame, with the thumbnail there until it arrives. */
+function HungOriginal({
+  artwork,
+  ...picture
+}: { artwork: Artwork } & Pick<
+  ComponentProps<typeof FramedPicture>,
+  "state" | "image" | "className" | "screen"
+>) {
+  const thumbnail = useThumbnail(artwork);
+  return (
+    <FramedPicture
+      {...picture}
+      ref={thumbnail.placeRef}
+      artwork={artwork}
+      preview={thumbnail.state === "unavailable" ? undefined : thumbnail.image}
+    />
+  );
+}
+
+interface DetailHangingProps {
+  artwork: Artwork;
+  original: Original;
+  /** The artwork came after another one, so its frame is simply there. */
+  moved: boolean;
+  /** How the Frame would show it, while that is what the page is about. */
+  screen: ScreenView | undefined;
+  neighbors: Partial<Record<Side, Artwork>>;
+  filters: FilterState;
+  onMove: (side: Side) => void;
+  onSwipe: (side: Side) => void;
+}
+
+/** The artwork in its frame, between the ones before and after it. */
+export default function DetailHanging({
+  artwork,
+  original,
+  moved,
+  screen,
+  neighbors,
+  filters,
+  onMove,
+  onSwipe,
+}: DetailHangingProps) {
+  const swipe = useSwipe((direction) =>
+    onSwipe(direction === "left" ? "next" : "previous"),
+  );
+  const ownShape = !screen && original.state !== "unavailable";
+  return (
+    <div
+      className="detail-hanging"
+      style={pictureRatio(ownShape ? artwork : null)}
+      {...swipe}
+    >
+      <Neighbor
+        side="previous"
+        artwork={neighbors.previous}
+        filters={filters}
+        onMove={onMove}
+      />
+      <HungOriginal
+        key={artwork.id}
+        artwork={artwork}
+        state={original.state}
+        image={{ ...original.image, alt: artwork.title }}
+        screen={screen}
+        className={`detail-picture ${moved ? "" : "detail-picture-opening"}`}
+      />
+      <Neighbor
+        side="next"
+        artwork={neighbors.next}
+        filters={filters}
+        onMove={onMove}
+      />
+    </div>
+  );
+}

@@ -57,7 +57,7 @@ def test_mid_scan_change_retries_same_execution(tmp_path: Path) -> None:
             started.set()
             assert release.wait(2)
             make_image(root / "Added.png", (40, 50, 60))
-            manager.notify_image_change()
+            manager.note_change(root / "Added.png")
         return records
 
     manager = ScanManager(settings, Catalog(settings.data_dir), scanner=scanner)
@@ -69,7 +69,7 @@ def test_mid_scan_change_retries_same_execution(tmp_path: Path) -> None:
         payload = manager.wait_for_execution(execution, 5)
         assert payload["status"] == "completed"
         assert calls >= 2
-        assert manager.catalog.list_page(10, 0)[1] == 2
+        assert manager.catalog.snapshot_page(10, 0).total == 2
     finally:
         release.set()
         manager.close()

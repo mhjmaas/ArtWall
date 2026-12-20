@@ -7,8 +7,8 @@ export interface Artwork {
   title: string;
   artist: string | null;
   year: number | null;
-  tags?: string[] | null;
-  collections?: string[] | null;
+  tags: string[];
+  collections: string[];
   favorite: boolean;
   width: number | null;
   height: number | null;
@@ -20,6 +20,7 @@ export interface Artwork {
   original_url: string;
 }
 
+/** Same-named collections from different sources are different ones. */
 export interface CollectionOption {
   source: string;
   name: string;
@@ -28,52 +29,53 @@ export interface CollectionOption {
 export interface ArtworkPage {
   items: Artwork[];
   total: number;
-  limit: number;
-  offset: number;
-  next_offset: number | null;
-  next_cursor?: string | null;
-  has_more: boolean;
-  folders: string[];
-  collections: CollectionOption[];
-  error?: string;
+  /** A number that changes whenever a scan publishes a catalog snapshot. */
+  snapshot: number;
 }
 
-export interface RescanPage extends ArtworkPage {
-  status: string;
+/** A folder that directly holds artwork. The art root's own is an empty name. */
+export interface FolderSection {
+  folder: string;
   count: number;
-  scanned: number;
-  committed_at: number;
 }
 
-export interface ScanStatus {
-  scan_id: number;
-  status: "idle" | "queued" | "scanning" | "completed" | "failed";
-  last_trigger: string | null;
-  error: string | null;
-  committed_at: number | null;
-  count: number;
-  scanned: number;
-  watch_error: string | null;
+/** Every folder section of a catalog snapshot, in the order of the wall. */
+export interface FolderSections {
+  snapshot: number;
+  sections: FolderSection[];
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+/** Where an artwork is in the Active result set of a catalog snapshot. */
+export interface ArtworkPlace {
+  /** Its present Artwork ID, which a changed file does not keep. Null: it is gone. */
+  id: string | null;
+  /** Null when it does not match. */
+  position: number | null;
+  snapshot: number;
+}
+
+/** An artwork chosen from the Active result set, and where it is there. */
+export interface RandomChoice {
+  artwork: Artwork;
+  position: number;
+}
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function isFiniteNumber(value: unknown): value is number {
+export function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-function isNullableNumber(value: unknown): value is number | null {
+export function isNullableNumber(value: unknown): value is number | null {
   return value === null || isFiniteNumber(value);
 }
 
-function isOptionalStringArray(value: unknown): boolean {
+export function isStringArray(value: unknown): value is string[] {
   return (
-    value === undefined ||
-    value === null ||
-    (Array.isArray(value) &&
-      value.every((item: unknown) => typeof item === "string"))
+    Array.isArray(value) &&
+    value.every((item: unknown) => typeof item === "string")
   );
 }
 
@@ -96,7 +98,7 @@ const NULLABLE_NUMBER_FIELDS = [
 ] as const;
 const NUMBER_FIELDS = ["file_size", "modified_at"] as const;
 
-function isArtwork(value: unknown): value is Artwork {
+export function isArtwork(value: unknown): value is Artwork {
   if (!isRecord(value)) {
     return false;
   }
@@ -109,16 +111,8 @@ function isArtwork(value: unknown): value is Artwork {
     NULLABLE_NUMBER_FIELDS.every((field) => isNullableNumber(value[field])) &&
     NUMBER_FIELDS.every((field) => isFiniteNumber(value[field])) &&
     typeof value.favorite === "boolean" &&
-    isOptionalStringArray(value.tags) &&
-    isOptionalStringArray(value.collections)
-  );
-}
-
-function isCollectionOption(value: unknown): value is CollectionOption {
-  return (
-    isRecord(value) &&
-    typeof value.source === "string" &&
-    typeof value.name === "string"
+    isStringArray(value.tags) &&
+    isStringArray(value.collections)
   );
 }
 
@@ -130,81 +124,114 @@ function isArtworkPage(value: unknown): value is ArtworkPage {
   return (
     value.items.every((item: unknown) => isArtwork(item)) &&
     isFiniteNumber(value.total) &&
-    isFiniteNumber(value.limit) &&
-    isFiniteNumber(value.offset) &&
-    (value.next_offset === null || isFiniteNumber(value.next_offset)) &&
-    (value.next_cursor === undefined ||
-      value.next_cursor === null ||
-      (typeof value.next_cursor === "string" && value.next_cursor.length > 0)) &&
-    typeof value.has_more === "boolean" &&
-    Array.isArray(value.folders) &&
-    value.folders.every((folder: unknown) => typeof folder === "string") &&
-    Array.isArray(value.collections) &&
-    value.collections.every(isCollectionOption) &&
-    (value.error === undefined || typeof value.error === "string")
+    isFiniteNumber(value.snapshot)
   );
 }
 
-const SCAN_STATUSES = ["idle", "queued", "scanning", "completed", "failed"] as const;
+function isFolderSection(value: unknown): value is FolderSection {
+  return (
+    isRecord(value) &&
+    typeof value.folder === "string" &&
+    isFiniteNumber(value.count) &&
+    value.count > 0
+  );
+}
 
-function isNullableString(value: unknown): boolean {
+function isFolderSections(value: unknown): value is FolderSections {
+  return (
+    isRecord(value) &&
+    isFiniteNumber(value.snapshot) &&
+    Array.isArray(value.sections) &&
+    value.sections.every(isFolderSection)
+  );
+}
+
+function isArtworkPlace(value: unknown): value is ArtworkPlace {
+  return (
+    isRecord(value) &&
+    isNullableString(value.id) &&
+    isNullableNumber(value.position) &&
+    isFiniteNumber(value.snapshot)
+  );
+}
+
+function isRandomChoice(value: unknown): value is RandomChoice | null {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      isArtwork(value.artwork) &&
+      isFiniteNumber(value.position))
+  );
+}
+
+export function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }
 
-function isScanStatus(value: unknown): value is ScanStatus {
-  if (!isRecord(value)) {
-    return false;
-  }
-  return (
-    isFiniteNumber(value.scan_id) &&
-    SCAN_STATUSES.some((status) => status === value.status) &&
-    isNullableString(value.last_trigger) &&
-    isNullableString(value.error) &&
-    (value.committed_at === null || isFiniteNumber(value.committed_at)) &&
-    isFiniteNumber(value.count) &&
-    isFiniteNumber(value.scanned) &&
-    isNullableString(value.watch_error)
-  );
-}
-
-function isRescanPage(value: unknown): value is RescanPage {
-  if (!isArtworkPage(value) || !isRecord(value)) {
-    return false;
+/** A request that the server answered with an error. */
+export class RequestError extends Error {
+  constructor(
+    readonly status: number,
+    /** What the server told about it: words, or a list of problems. */
+    readonly detail: unknown,
+  ) {
+    super(`Request failed (${status})`);
   }
 
-  return (
-    typeof value.status === "string" &&
-    isFiniteNumber(value.count) &&
-    isFiniteNumber(value.scanned) &&
-    isFiniteNumber(value.committed_at)
-  );
+  /** Why, in the server's words, if it told. */
+  get reason(): string | null {
+    return typeof this.detail === "string" ? this.detail : null;
+  }
 }
 
-async function fetchJson(url: string, options?: RequestInit): Promise<unknown> {
+/** Read what the server told about each field of a form that it did not accept. */
+export function fieldProblems(error: unknown): Partial<Record<string, string>> {
+  const problems: Partial<Record<string, string>> = {};
+  if (error instanceof RequestError && Array.isArray(error.detail)) {
+    for (const problem of error.detail as unknown[]) {
+      if (isRecord(problem) && Array.isArray(problem.loc)) {
+        const field: unknown = problem.loc.at(-1);
+        if (typeof field === "string" && typeof problem.msg === "string") {
+          problems[field] = problem.msg;
+        }
+      }
+    }
+  }
+  return problems;
+}
+
+async function failureDetail(response: Response): Promise<unknown> {
+  try {
+    const payload: unknown = await response.json();
+    return isRecord(payload) ? payload.detail : null;
+  } catch {
+    // Something between here and Artwall may answer with a page of its own.
+    return null;
+  }
+}
+
+export async function requestResponse(
+  url: string,
+  options?: RequestInit,
+): Promise<Response> {
   const response = await fetch(url, options);
   if (!response.ok) {
-    throw new Error(`Request failed (${response.status})`);
+    throw new RequestError(response.status, await failureDetail(response));
   }
-  return (await response.json()) as unknown;
+  return response;
 }
 
-async function requestValidated<T>(
+export async function requestValidated<T>(
   url: string,
   options: RequestInit | undefined,
   guard: (value: unknown) => value is T,
 ): Promise<T> {
-  const payload = await fetchJson(url, options);
+  const response = await requestResponse(url, options);
+  const payload: unknown = await response.json();
   if (!guard(payload)) {
     throw new Error("Invalid API response");
   }
   return payload;
-}
-
-export function requestArtwork(
-  url: string,
-  options?: RequestInit,
-): Promise<Artwork> {
-  return requestValidated(url, options, isArtwork);
 }
 
 export function requestArtworkPage(
@@ -214,18 +241,25 @@ export function requestArtworkPage(
   return requestValidated(url, options, isArtworkPage);
 }
 
-export function requestRescanPage(
-  url: string,
+export function requestFolderSections(
   options?: RequestInit,
-): Promise<RescanPage> {
-  return requestValidated(url, options, isRescanPage);
+): Promise<FolderSections> {
+  return requestValidated("/api/art/sections", options, isFolderSections);
 }
 
-export function parseScanStatus(value: unknown): ScanStatus {
-  if (!isScanStatus(value)) {
-    throw new Error("Invalid scan status");
-  }
-  return value;
+export function requestArtworkPlace(
+  url: string,
+  options?: RequestInit,
+): Promise<ArtworkPlace> {
+  return requestValidated(url, options, isArtworkPlace);
+}
+
+/** Null when nothing matches. */
+export function requestRandomChoice(
+  url: string,
+  options?: RequestInit,
+): Promise<RandomChoice | null> {
+  return requestValidated(url, options, isRandomChoice);
 }
 
 export function errorMessage(error: unknown): string {

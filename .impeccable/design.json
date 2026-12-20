@@ -1,169 +1,321 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-18T22:28:30Z",
+  "generatedAt": "2026-12-20T10:30:00Z",
   "title": "Design System: Artwall",
   "extensions": {
     "colorMeta": {
-      "ground": {
+      "wall": {
         "role": "neutral",
-        "displayName": "Gallery Ground",
-        "canonical": "#151817",
-        "tonalRamp": ["#151817", "#252b28", "#363e39", "#49534c", "#5e6a61", "#788579", "#96a297", "#c3ccc2"]
+        "displayName": "Wall",
+        "canonical": "#b9c3bf",
+        "evening": "#39423f",
+        "purpose": "The wall behind the art."
       },
-      "surface": {
+      "on-wall": {
         "role": "neutral",
-        "displayName": "Surface Olive",
-        "canonical": "#202521",
-        "tonalRamp": ["#202521", "#303832", "#414b43", "#536054", "#68766a", "#819083", "#a0ada1", "#c3cec2"]
+        "displayName": "Text on wall",
+        "canonical": "#161c1a",
+        "evening": "#f1f4f1",
+        "purpose": "Text and controls on the wall."
       },
-      "frame": {
+      "on-wall-soft": {
         "role": "neutral",
-        "displayName": "Frame Green",
-        "canonical": "#2c332e",
-        "tonalRamp": ["#2c332e", "#3d463f", "#505b52", "#657166", "#7d897d", "#98a498", "#b4bfb3", "#d0d8cd"]
+        "displayName": "Secondary text on wall",
+        "canonical": "#37423e",
+        "evening": "#c3ccc7",
+        "purpose": "Secondary text on the wall."
+      },
+      "ledge": {
+        "role": "neutral",
+        "displayName": "Ledge",
+        "canonical": "#f4f6f3",
+        "evening": "#1f2523",
+        "purpose": "Surface for controls."
+      },
+      "ledge-lip": {
+        "role": "neutral",
+        "displayName": "Ledge lip",
+        "canonical": "#ffffff",
+        "evening": "#4b5551",
+        "purpose": "The ledge's lit front edge."
+      },
+      "on-ledge": {
+        "role": "neutral",
+        "displayName": "Text on ledge",
+        "canonical": "#161c1a",
+        "evening": "#f1f4f1",
+        "purpose": "Text and controls on the ledge."
+      },
+      "on-ledge-soft": {
+        "role": "neutral",
+        "displayName": "Secondary text on ledge",
+        "canonical": "#525c58",
+        "evening": "#c3ccc7",
+        "purpose": "Secondary text on the ledge."
+      },
+      "ledge-line": {
+        "role": "neutral",
+        "displayName": "Line on ledge",
+        "canonical": "#cdd4cf",
+        "evening": "#3d4743",
+        "purpose": "Dividers and hover on the ledge."
+      },
+      "label": {
+        "role": "neutral",
+        "displayName": "Label",
+        "canonical": "#fbfcfa",
+        "evening": "#e9ece8",
+        "purpose": "Surface for words about a picture."
+      },
+      "label-line": {
+        "role": "neutral",
+        "displayName": "Label line",
+        "canonical": "#d5dad6",
+        "evening": "#c6ccc8",
+        "purpose": "Dividers on a label."
+      },
+      "on-label": {
+        "role": "neutral",
+        "displayName": "Text on label",
+        "canonical": "#161c1a",
+        "evening": "#161c1a",
+        "purpose": "Text and controls on a label."
+      },
+      "on-label-soft": {
+        "role": "neutral",
+        "displayName": "Secondary text on label",
+        "canonical": "#525c58",
+        "evening": "#525c58",
+        "purpose": "Secondary text on a label."
       },
       "ink": {
         "role": "neutral",
-        "displayName": "Ivory Ink",
-        "canonical": "#f4f1e8",
-        "tonalRamp": ["#4a4a45", "#656560", "#82827b", "#9d9d95", "#b8b8af", "#d0d0c7", "#e2e2d9", "#f4f1e8"]
+        "displayName": "Ink",
+        "canonical": "#161c1a",
+        "purpose": "Selection and text on pale picture states."
       },
-      "muted": {
-        "role": "neutral",
-        "displayName": "Muted Sage",
-        "canonical": "#bcc7bb",
-        "tonalRamp": ["#4b554c", "#626e63", "#7a877b", "#96a393", "#b0bcae", "#c5d0c4", "#d8e0d6", "#edf2eb"]
-      },
-      "line": {
-        "role": "neutral",
-        "displayName": "Line Green",
-        "canonical": "#46534a",
-        "tonalRamp": ["#46534a", "#58665b", "#6b796d", "#7f8d80", "#96a396", "#acb8ab", "#c2ccbf", "#d8e0d4"]
-      },
-      "accent": {
+      "dot": {
         "role": "primary",
-        "displayName": "Brass Accent",
-        "canonical": "#e0bd78",
-        "tonalRamp": ["#3d3222", "#5a482d", "#765e38", "#927643", "#ad8c52", "#c3a365", "#d4b576", "#ead8a8"]
+        "displayName": "Red dot",
+        "canonical": "#c8141f",
+        "evening": "#c8141f",
+        "purpose": "The artwork on the Frame, the Send button, and the wall map marker only."
+      },
+      "frame-black": {
+        "role": "neutral",
+        "displayName": "Black ash",
+        "canonical": "#211d1a",
+        "purpose": "Half of all frames."
+      },
+      "frame-walnut": {
+        "role": "neutral",
+        "displayName": "Walnut",
+        "canonical": "#5a3a26",
+        "purpose": "A fifth of all frames."
+      },
+      "frame-oak": {
+        "role": "neutral",
+        "displayName": "Oak",
+        "canonical": "#b48a57",
+        "purpose": "A fifth of all frames."
+      },
+      "frame-white": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "#f3f2ee",
+        "purpose": "A tenth of all frames."
+      },
+      "picture-loading": {
+        "role": "neutral",
+        "displayName": "Picture loading",
+        "canonical": "#98a19d",
+        "evening": "#59635f",
+        "purpose": "The calm color in a frame while its picture loads."
+      },
+      "picture-unavailable": {
+        "role": "neutral",
+        "displayName": "Picture unavailable",
+        "canonical": "#e9ece8",
+        "purpose": "The ground behind \"Picture unavailable\"."
+      }
+    },
+    "lights": {
+      "default": "daylight",
+      "evening": {
+        "selector": ":root[data-light=\"evening\"]",
+        "tokenPrefix": "--evening-"
       }
     },
     "typographyMeta": {
-      "display": {
-        "displayName": "Display",
-        "purpose": "The Artwall wordmark only."
+      "wall-lettering": {
+        "displayName": "Wall lettering",
+        "purpose": "Words painted on the wall, 44 to 78px."
       },
-      "title": {
-        "displayName": "Title",
-        "purpose": "Artwork titles and compact headings."
+      "label-title": {
+        "displayName": "Label title",
+        "purpose": "The artwork title on its detail label."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Supporting copy, metadata, and controls."
+        "purpose": "Labels, lists, and messages."
       },
-      "button": {
-        "displayName": "Button",
-        "purpose": "Compact button labels at the small breakpoint."
+      "control": {
+        "displayName": "Control",
+        "purpose": "Buttons, links, and field labels."
       },
-      "placeholder": {
-        "displayName": "Placeholder",
-        "purpose": "Thumbnail loading and unavailable messages."
-      },
-      "label": {
-        "displayName": "Label",
-        "purpose": "Artwork paths and compact metadata."
-      },
-      "status": {
-        "displayName": "Status",
-        "purpose": "Scan status and catalog counts."
+      "small": {
+        "displayName": "Small",
+        "purpose": "Paths, field names, and tokens. The smallest size allowed."
       }
     },
     "shadows": [
       {
-        "name": "card-ambient",
-        "value": "0 14px 28px rgba(0, 0, 0, 0.16)",
-        "purpose": "Resting artwork cards; subtle depth without floating-modal elevation."
+        "name": "frame",
+        "value": "inset 1px 1px 0 rgb(255 255 255 / 0.22), inset -1px -1px 0 rgb(0 0 0 / 0.45), 0 1px 1px color-mix(in srgb, var(--color-shade) 35%, transparent), 2px 5px 7px color-mix(in srgb, var(--color-shade) 26%, transparent), 8px 22px 30px color-mix(in srgb, var(--color-shade) 30%, transparent)",
+        "purpose": "A frame hanging on the wall, lit from the top left."
+      },
+      {
+        "name": "picture-inner",
+        "value": "inset 2px 3px 5px rgb(0 0 0 / 0.42), inset 0 0 1px rgb(0 0 0 / 0.6)",
+        "purpose": "The frame's shade on the edge of the picture."
+      },
+      {
+        "name": "label",
+        "value": "0 1px 1px color-mix(in srgb, var(--color-shade) 30%, transparent), 4px 10px 18px color-mix(in srgb, var(--color-shade) 24%, transparent)",
+        "purpose": "A label on the wall."
+      },
+      {
+        "name": "ledge",
+        "value": "0 -1px 0 color-mix(in srgb, var(--color-shade) 12%, transparent), 0 -14px 22px -12px color-mix(in srgb, var(--color-shade) 28%, transparent)",
+        "purpose": "The ledge's shade on the wall above it."
       }
     ],
     "motion": [
       {
-        "name": "thumbnail-fade",
-        "value": "opacity 200ms ease-out",
-        "purpose": "A restrained thumbnail reveal with reduced-motion support."
+        "name": "duration-quick",
+        "value": "150ms",
+        "purpose": "Control color changes and the picture reveal. Zero under reduced motion."
+      },
+      {
+        "name": "duration-lift",
+        "value": "350ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "A frame lifting 3px under the pointer. Zero, with no lift, under reduced motion."
+      },
+      {
+        "name": "duration-approach",
+        "value": "600ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The frame coming closer when an artwork opens. Zero under reduced motion."
+      },
+      {
+        "name": "duration-mat",
+        "value": "500ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Another mat moving in around the artwork. Zero under reduced motion."
       }
     ],
     "breakpoints": [
-      { "name": "sm", "value": "640px" },
-      { "name": "md", "value": "768px" }
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
     ]
   },
   "components": [
     {
-      "name": "Primary Button",
+      "name": "Button",
       "kind": "button",
-      "refersTo": "button-primary",
-      "description": "The primary Rescan art action.",
-      "html": "<button class=\"ds-button-primary\" type=\"button\">Rescan art</button>",
-      "css": ".ds-button-primary { background: var(--color-accent); color: var(--color-ground); border: 1px solid var(--color-accent); border-radius: 0; padding: 0.6875rem 1.0625rem; font-family: var(--font-sans); font-size: 1rem; font-weight: 600; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; } .ds-button-primary:hover { background: var(--color-ink); border-color: var(--color-ink); } .ds-button-primary:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; } .ds-button-primary:disabled { cursor: wait; opacity: 0.55; }"
+      "refersTo": "button",
+      "description": "An outlined action that fills with ink on hover.",
+      "html": "<button class=\"ds-button\" type=\"button\">Filters</button>",
+      "css": ".ds-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 46px; height: 46px; padding: 0 16px 1px; border: 1.5px solid var(--color-on-ledge); border-radius: 0; background: transparent; color: var(--color-on-ledge); font: 700 1rem/1.4 var(--font-sans); cursor: pointer; transition: background-color var(--duration-quick), color var(--duration-quick); } .ds-button:hover:not(:disabled) { background: var(--color-on-ledge); color: var(--color-ledge); } .ds-button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; } .ds-button:disabled { opacity: 0.4; cursor: default; }"
     },
     {
-      "name": "Secondary Button",
+      "name": "Filled Button",
       "kind": "button",
-      "refersTo": "button-secondary",
-      "description": "The secondary Load more artwork action.",
-      "html": "<button class=\"ds-button-secondary\" type=\"button\">Load more artwork</button>",
-      "css": ".ds-button-secondary { background: transparent; color: var(--color-ink); border: 1px solid var(--color-line); border-radius: 0; padding: 0.75rem 1rem; font-family: var(--font-sans); font-size: 1rem; font-weight: 600; cursor: pointer; transition: color 150ms ease, border-color 150ms ease, background-color 150ms ease; } .ds-button-secondary:hover { color: var(--color-accent); border-color: var(--color-accent); background: var(--color-surface); } .ds-button-secondary:focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; } .ds-button-secondary:disabled { cursor: wait; opacity: 0.55; }"
+      "refersTo": "button-filled",
+      "description": "The one main action in view.",
+      "html": "<button class=\"ds-button ds-button-filled\" type=\"button\">Rescan art</button>",
+      "css": ".ds-button { display: inline-flex; align-items: center; justify-content: center; gap: 9px; min-width: 46px; height: 46px; padding: 0 16px 1px; border: 1.5px solid var(--color-on-ledge); border-radius: 0; background: transparent; color: var(--color-on-ledge); font: 700 1rem/1.4 var(--font-sans); cursor: pointer; transition: background-color var(--duration-quick), color var(--duration-quick); } .ds-button:hover:not(:disabled) { background: var(--color-on-ledge); color: var(--color-ledge); } .ds-button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; } .ds-button:disabled { opacity: 0.4; cursor: default; } .ds-button-filled { background: var(--color-on-ledge); color: var(--color-ledge); } .ds-button-filled:hover:not(:disabled) { background: color-mix(in srgb, var(--color-on-ledge) 84%, var(--color-ledge)); }"
     },
     {
-      "name": "Artwork Card",
+      "name": "Filter Token",
+      "kind": "chip",
+      "refersTo": "filter-token",
+      "description": "A filter that is on, as an ink tag with a cross. Pressing it takes the filter off.",
+      "html": "<button class=\"ds-filter-token\" aria-label=\"Remove filter Seascapes\"><span>Seascapes <svg viewBox=\"0 0 10 10\" width=\"10\" height=\"10\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M1 1l8 8M9 1l-8 8\"/></svg></span></button>",
+      "css": ".ds-filter-token { display: inline-flex; align-items: center; height: 44px; padding: 0; border: 0; background: none; color: var(--color-ledge); font: 600 0.9375rem/1.4 var(--font-sans); cursor: pointer; } .ds-filter-token > span { display: flex; align-items: center; gap: 7px; height: 32px; padding: 0 9px 1px; background: var(--color-on-ledge); } .ds-filter-token:focus-visible { outline: none; } .ds-filter-token:focus-visible > span { outline: 3px solid var(--color-on-ledge); outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "text-field",
+      "description": "A search or text input with an ink border.",
+      "html": "<input class=\"ds-text-field\" type=\"search\" aria-label=\"Search artwork\" placeholder=\"Title, artist, or path\">",
+      "css": ".ds-text-field { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid var(--color-on-ledge); border-radius: 0; background: transparent; color: var(--color-on-ledge); font: 500 1.0625rem/1.4 var(--font-sans); } .ds-text-field::placeholder { color: var(--color-on-ledge-soft); opacity: 1; } .ds-text-field:focus-visible { outline: 2px solid var(--color-on-ledge); outline-offset: 0; } .ds-text-field:disabled { opacity: 0.4; }"
+    },
+    {
+      "name": "Framed Picture",
+      "kind": "custom",
+      "refersTo": "framed-picture",
+      "description": "An artwork in the frame its content hash chooses. Also shows loading and unavailable.",
+      "html": "<div class=\"ds-frame\"><div class=\"ds-opening\">Picture unavailable</div></div>",
+      "css": ".ds-frame { width: 268px; padding: 5px; background: var(--color-frame-black); box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.22), inset -1px -1px 0 rgb(0 0 0 / 0.45), 0 1px 1px color-mix(in srgb, var(--color-shade) 35%, transparent), 2px 5px 7px color-mix(in srgb, var(--color-shade) 26%, transparent), 8px 22px 30px color-mix(in srgb, var(--color-shade) 30%, transparent); } .ds-opening { display: grid; place-items: center; aspect-ratio: 16 / 9; background: var(--color-picture-unavailable); color: var(--color-ink); box-shadow: inset 2px 3px 5px rgb(0 0 0 / 0.42); font: 500 0.9375rem/1.2 var(--font-sans); }"
+    },
+    {
+      "name": "Label",
       "kind": "card",
-      "refersTo": "artwork-card",
-      "description": "A square framed artwork preview with title and normalized path.",
-      "html": "<article class=\"ds-artwork-card\"><div class=\"ds-artwork-frame\"><div class=\"ds-artwork-placeholder\">Preview loading</div></div><div class=\"ds-artwork-copy\"><h2 class=\"ds-artwork-title\">Artwork title</h2><p class=\"ds-artwork-path\">Albums/Artwork.jpg</p></div></article>",
-      "css": ".ds-artwork-card { min-width: 0; overflow: hidden; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-line); border-radius: 0; box-shadow: 0 14px 28px rgba(0, 0, 0, 0.16); } .ds-artwork-frame { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--color-frame); } .ds-artwork-placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.25rem; color: var(--color-muted); text-align: center; font-size: 0.9rem; } .ds-artwork-copy { padding: 0.75rem; } .ds-artwork-title { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; overflow-wrap: anywhere; } .ds-artwork-path { margin: 0.5rem 0 0; color: var(--color-muted); font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere; }"
+      "refersTo": "label-card",
+      "description": "Words about a picture.",
+      "html": "<div class=\"ds-label\"><strong>Evening</strong><span>Caspar David Friedrich</span></div>",
+      "css": ".ds-label { display: inline-grid; padding: 8px 12px 9px; background: var(--color-label); color: var(--color-on-label); box-shadow: 0 1px 1px color-mix(in srgb, var(--color-shade) 30%, transparent), 4px 10px 18px color-mix(in srgb, var(--color-shade) 24%, transparent); font: 500 1rem/1.25 var(--font-sans); } .ds-label span { color: var(--color-on-label-soft); font-size: 0.9375rem; }"
     },
     {
-      "name": "Artwork Wall",
+      "name": "Ledge",
       "kind": "custom",
-      "refersTo": "artwork-wall",
-      "description": "Vertical multi-column grid below 768px and row-major horizontal scrolling rows at 768px and above; large loaded walls are virtualized.",
-      "html": "<section class=\"ds-artwork-wall\" aria-label=\"Artwork wall\"><section class=\"ds-artwork-row\" aria-label=\"Artwork row 1\"><article class=\"ds-artwork-card\"><div class=\"ds-artwork-frame\"></div><div class=\"ds-artwork-copy\"><h2>Artwork title</h2></div></article></section></section>",
-      "css": ".ds-artwork-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-sm); } .ds-artwork-wall:focus-within, .ds-artwork-row:focus-within { outline: 3px solid var(--color-accent); outline-offset: 4px; } @media (min-width: 480px) and (max-width: 767px) { .ds-artwork-wall { grid-template-columns: repeat(3, minmax(0, 1fr)); } } @media (min-width: 768px) { .ds-artwork-wall { display: flex; flex-direction: column; gap: var(--spacing-lg); } .ds-artwork-row { display: flex; gap: var(--spacing-lg); overflow-x: auto; } .ds-artwork-row .ds-artwork-card { flex: 0 0 clamp(15rem, 28vw, 21.25rem); } }"
-    },
-    {
-      "name": "Scan Status",
-      "kind": "custom",
-      "refersTo": "scan-status",
-      "description": "Polite scan progress and completion feedback.",
-      "html": "<p class=\"ds-scan-status\" role=\"status\" aria-live=\"polite\">Scan complete — 3 artworks</p>",
-      "css": ".ds-scan-status { margin: 0; color: var(--color-muted); font-size: 0.95rem; line-height: 1.5; }"
+      "refersTo": "ledge",
+      "description": "The surface for controls.",
+      "html": "<div class=\"ds-ledge\">Search artwork</div>",
+      "css": ".ds-ledge { --surface: var(--color-ledge); --surface-ink: var(--color-on-ledge); --surface-soft: var(--color-on-ledge-soft); --surface-fill-ink: var(--color-ledge); padding: 20px 24px; border-top: 5px solid var(--color-ledge-lip); background: var(--surface); color: var(--surface-ink); font: 700 1rem/1.4 var(--font-sans); box-shadow: 0 -1px 0 color-mix(in srgb, var(--color-shade) 12%, transparent), 0 -14px 22px -12px color-mix(in srgb, var(--color-shade) 28%, transparent); }"
     }
   ],
   "narrative": {
-    "northStar": "Quiet Gallery",
-    "overview": "Artwall is a calm, precise local gallery: the artwork and the user's collection remain the focus, while the interface stays quiet enough to browse without distraction. Dark olive-charcoal surfaces and warm ivory typography create a low-light reading environment; brass is used sparingly for actions and focus.\n\nThe wall is compact and scannable, with framed image placeholders, clear titles, and restrained depth. It avoids decorative chrome and busy dashboard patterns so the collection feels personal rather than like a content-management tool.",
+    "northStar": "A wall, a ledge, a label",
+    "overview": "Artwall looks like a room with art in it. Pictures hang on the wall, controls sit on the ledge, and words about a picture go on its label. Nothing else is drawn on top of the art.\n\nThe wall is painted plaster in a cool gray-green, lit from the top left. Frames are real objects with thickness and shadow. The interface has no accent color, so the only strong color on screen is the art, and one red dot.",
     "keyCharacteristics": [
-      "Artwork-first hierarchy and generous visual breathing room.",
-      "Muted olive surfaces with warm brass accents.",
-      "Clean system sans typography and square, framed cards.",
-      "Soft ambient depth without heavy elevation."
+      "Art first. Interface is ink on paper-pale surfaces.",
+      "Two lights for the same room: daylight and evening.",
+      "Square corners everywhere except the red dot.",
+      "One type family with a gallery-signage character."
     ],
     "rules": [
       {
-        "name": "The Artwork First Rule",
-        "body": "The accent is reserved for actions and focus; it should not become a background wash or compete with the artwork.",
+        "name": "The Red Dot Rule",
+        "body": "The dot marks the artwork on the Frame, the Send button, and the position marker on the wall map. It is never a general accent, a hover color, or an error color.",
+        "section": "colors"
+      },
+      {
+        "name": "The Surface Rule",
+        "body": "The wall, the ledge, and the label set the colors. Controls and text take theirs from the surface they sit on.",
         "section": "colors"
       }
     ],
     "dos": [
-      "**Do** keep artwork previews and titles ahead of decorative interface elements.",
-      "**Do** use the brass accent sparingly for actions, focus, and selection.",
-      "**Do** preserve visible placeholders while thumbnails load or become unavailable.",
-      "**Do** retain square frames, thin borders, and soft ambient depth."
+      "**Do** put controls on the ledge and words on a label.",
+      "**Do** take colors from the surface instead of naming a light in a component.",
+      "**Do** show the whole artwork, in its own shape."
     ],
     "donts": [
-      "**Don't** add decorative chrome or dashboard-like density to the wall.",
-      "**Don't** use heavy shadows, large radii, or accent background washes that would change the approved quiet-gallery character.",
-      "**Don't** replace lazy thumbnail placeholders with full-resolution originals in the wall."
+      "**Don't** draw text, icons, or badges on top of the art.",
+      "**Don't** use the red dot's color for anything but the dot.",
+      "**Don't** round corners or add shadows that fall another way.",
+      "**Don't** set text below 15px."
     ]
   }
 }

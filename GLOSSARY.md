@@ -9,8 +9,12 @@ A full-file SHA-256 hash paired with the normalized relative path, keeping dupli
 _Avoid_: filename, path only
 
 **Catalog freshness**:
-The age of the last successfully committed catalog snapshot, rather than a guarantee that current artwork files are reflected.
+The age of the last scan that was committed to the catalog, rather than a guarantee that current artwork files are reflected.
 _Avoid_: real-time catalog
+
+**Stale catalog**:
+A catalog that may have missed changes to artwork, because the last scan failed, changes are waiting for longer than usual, or the art root is not watched. Sidecar changes never make it stale.
+_Avoid_: outdated index, dirty
 
 **Artwork**:
 An image file in the read-only art root, represented by a catalog entry.
@@ -20,17 +24,97 @@ _Avoid_: asset, media item
 The artworks matching the current text query and active filter groups, in deterministic catalog order.
 _Avoid_: current page
 
+**Random work**:
+Any artwork of the Active result set, each with the same chance, but not the one that was open last unless it is the only one.
+_Avoid_: shuffle, surprise me
+
 **Infinite artwork wall**:
 A continuously loaded browsing surface for an active result set, rather than a fixed paginated grid.
 _Avoid_: infinite feed
 
+**Section**:
+A stretch of the wall with a heading at its start. Without a search or filters, each folder that directly holds artwork is one; the art root's own artwork has no heading. Otherwise the Active result set is a single section.
+_Avoid_: room, group
+
+**Wall map**:
+The strip on the ledge that shows every section by its size and the position on the wall, and moves the wall there.
+_Avoid_: scrollbar, minimap
+
+**Filter drawer**:
+The surface that opens above the ledge to find and choose filters, with one tab for each kind.
+_Avoid_: filter panel, sidebar
+
+**Period**:
+A stretch of years that filters artwork as one option, such as "1600s" or "1880s": longer for early art and a decade from 1850 to 1949. Artwork without a year is in "Year unknown".
+_Avoid_: era, date range
+
+**Matches**:
+Everything that has the words of a search in its name, of every kind: artists, titles, collections, folders, years, and tags. The wall shows the Active result set for the same words.
+_Avoid_: suggestions, results
+
+**Cover**:
+The small picture of one artwork that stands for a collection among the filters.
+_Avoid_: icon, preview
+
+**Distance**:
+How far the viewer stands from the wall, as a number of rows: two when closest, six when furthest. A user steps closer or steps back.
+_Avoid_: zoom, density, grid size
+
+**Wall anchor**:
+The artwork that holds the wall in place, by Artwork ID, with where it is on the screen: the first visible one after scrolling, or the one in the middle after a step. It keeps the same artwork in view when the window, the catalog, or the page changes. A wall at its very start has none and stays at its start.
+_Avoid_: scroll position, page number
+
 **Sidecar**:
-A JSON metadata file associated with an artwork, optionally defining its title, artist, year, tags, and collections.
+A JSON metadata file associated with an artwork, optionally defining its title, artist, year, description, tags, and collections.
 _Avoid_: metadata file
+
+**Curator**:
+The optional language model that a user connects to fill in the details of artworks. It never changes what a user filled in, cleared, or removed.
+_Avoid_: AI, assistant, bot
+
+**Style**:
+The one art style of an artwork, such as "Impressionism", or none. Anything more is a tag.
+_Avoid_: movement, genre
+
+**Kind**:
+What a picture is: Art, AI image, or Other. It is Other until something says otherwise.
+_Avoid_: type, category
+
+**Curation status**:
+How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them.
+_Avoid_: state, progress
+
+**Origin**:
+Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin, not a value for each origin.
+_Avoid_: provenance, override
+
+**Source**:
+A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Its results only may be the right artwork.
+_Avoid_: provider, integration, plugin
+
+**Lookup**:
+Searching the sources for the details of the artwork in the edit form, for the user to pick a result and to choose which of its values to use.
+_Avoid_: match, import, autofill
+
+**Curator's notes**:
+The Curator's short explanation of what it found and why.
+_Avoid_: comments, log
 
 **Favorite**:
 An artwork marked as a personal shortcut, distinct from a collection.
 _Avoid_: bookmark, star
+
+**Mat**:
+The border that the Frame shows around a whole artwork, as a type and a color. Which ones exist differs per TV, so the sender tells. An artwork can also be sent without one.
+_Avoid_: matte, passe-partout, border
+
+**Sender**:
+What sends an artwork to one Frame. The interface only knows what the sender tells about itself: its target, its mats, and what came of a send.
+_Avoid_: integration, broker
+
+**Practice send**:
+A send that contacts no TV, for while no Frame is connected. Its result always says so, and it never marks the artwork as the one on the Frame.
+_Avoid_: demo, dry run
 
 **Collection**:
 A user-visible grouping of artworks. Artwall supports physical folders, sidecar-defined collections, and saved searches; collection identity includes its source and name, so same-named collections from different sources remain distinct.

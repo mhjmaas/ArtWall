@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
-from conftest import file_snapshot, make_image
+from conftest import file_snapshot, make_image, rescan
 from fastapi.testclient import TestClient
 
 from artwall.config import Settings
@@ -21,14 +21,15 @@ def test_scan_catalogs_supported_artwork_without_modifying_originals(
     response = client.post("/api/rescan")
 
     assert response.status_code == 200
-    payload = response.json()
-    assert payload["status"] == "completed"
-    assert payload["count"] == 3
+    status = response.json()
+    assert status["status"] == "completed"
+    assert status["count"] == 3
+    payload = client.get("/api/art").json()
     assert payload["total"] == 3
     assert {item["relative_path"] for item in payload["items"]} == {
         "Albums/Copy.jpg",
-        "Albums/Nested/Blue-Ray.png",
         "Albums/Sunset_One.jpg",
+        "Albums/Nested/Blue-Ray.png",
     }
 
     for item in payload["items"]:
@@ -74,11 +75,9 @@ def test_rescan_rehashes_files_with_unchanged_size_and_mtime(
     assert source.stat().st_size == original_stat.st_size
     assert source.stat().st_mtime_ns == original_stat.st_mtime_ns
 
-    response = client.post("/api/rescan")
-    assert response.status_code == 200
     item = next(
         item
-        for item in response.json()["items"]
+        for item in rescan(client)["items"]
         if item["relative_path"] == "Albums/Sunset_One.jpg"
     )
     assert item["sha256"] == hashlib.sha256(changed_bytes).hexdigest()
@@ -88,10 +87,10 @@ def test_rescan_rehashes_files_with_unchanged_size_and_mtime(
 def test_rescan_is_stable_and_art_list_is_bounded(
     client: TestClient, art_root: Path
 ) -> None:
-    first_scan = client.post("/api/rescan").json()
+    first_scan = rescan(client)
     first_ids = {item["id"] for item in first_scan["items"]}
 
-    second_scan = client.post("/api/rescan").json()
+    second_scan = rescan(client)
     assert {item["id"] for item in second_scan["items"]} == first_ids
 
     for index in range(50):
@@ -102,10 +101,6 @@ def test_rescan_is_stable_and_art_list_is_bounded(
     second_page = client.get("/api/art", params={"limit": 2, "offset": 2}).json()
 
     assert first_page["total"] == 53
-    assert first_page["limit"] == 2
-    assert first_page["offset"] == 0
-    assert first_page["next_offset"] == 2
-    assert first_page["has_more"] is True
     assert len(first_page["items"]) == 2
     assert len(second_page["items"]) == 2
     assert {item["id"] for item in first_page["items"]}.isdisjoint(
@@ -113,7 +108,6 @@ def test_rescan_is_stable_and_art_list_is_bounded(
     )
 
     default_page = client.get("/api/art").json()
-    assert default_page["limit"] == 48
     assert len(default_page["items"]) == 48
     assert default_page["total"] == 53
 
@@ -121,7 +115,7 @@ def test_rescan_is_stable_and_art_list_is_bounded(
 def test_thumbnail_and_original_routes_keep_source_bytes(
     client: TestClient, art_root: Path, settings: Settings
 ) -> None:
-    item = client.post("/api/rescan").json()["items"][0]
+    item = rescan(client)["items"][0]
     source = art_root / item["relative_path"]
     before = source.read_bytes()
 
@@ -141,7 +135,7 @@ def test_detail_route_returns_one_catalog_entry(
     client: TestClient, art_root: Path
 ) -> None:
     """Return one catalog entry with its file and image metadata."""
-    item = client.post("/api/rescan").json()["items"][0]
+    item = rescan(client)["items"][0]
     source = art_root / item["relative_path"]
 
     response = client.get(f"/api/art/{item['id']}")
@@ -164,7 +158,7 @@ def test_detail_page_route_serves_app_for_direct_navigation(
     client: TestClient,
 ) -> None:
     """Serve the app shell for a directly opened detail URL."""
-    item = client.post("/api/rescan").json()["items"][0]
+    item = rescan(client)["items"][0]
 
     response = client.get(f"/artwork/{quote(item['id'], safe='')}")
 

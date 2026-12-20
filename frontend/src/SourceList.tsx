@@ -1,0 +1,77 @@
+import type { Source } from "./sourceApi";
+
+/** What a user may want to know about a source before opening it. */
+function sourceNote(source: Source): string {
+  if (source.has_key) {
+    return "Has a key";
+  }
+  const needsKey = `${source.search_address}${source.details_address}`.includes(
+    "{key}",
+  );
+  return needsKey ? "Needs a key" : "Works without a key";
+}
+
+interface SourceListProps {
+  sources: Source[];
+  /** Null while a new source is in the form. */
+  openId: string | null;
+  onOpen: (source: Source | null) => void;
+  onSwitch: (source: Source, enabled: boolean) => void;
+}
+
+/** Every source in search order, with its switch. */
+export default function SourceList({
+  sources,
+  openId,
+  onOpen,
+  onSwitch,
+}: SourceListProps) {
+  return (
+    <section className="source-card source-list label-card">
+      <h1>Where details come from</h1>
+      <p className="source-hint">Searched from top to bottom.</p>
+      <ul>
+        {sources.map((source) => (
+          <li
+            key={source.id}
+            className="source-row"
+            data-open={source.id === openId || undefined}
+          >
+            <button
+              type="button"
+              className="source-pick"
+              aria-current={source.id === openId || undefined}
+              onClick={() => onOpen(source)}
+            >
+              <b>{source.name}</b>
+              <span>{sourceNote(source)}</span>
+            </button>
+            <button
+              type="button"
+              className="source-switch"
+              role="switch"
+              aria-checked={source.enabled}
+              aria-label={`Use ${source.name}`}
+              onClick={() => onSwitch(source, !source.enabled)}
+            />
+          </li>
+        ))}
+        {openId === null && (
+          <li className="source-row" data-open>
+            <p className="source-pick" aria-current>
+              <b>New source</b>
+              <span>Not saved yet</span>
+            </p>
+          </li>
+        )}
+      </ul>
+      <button
+        type="button"
+        className="button w-full"
+        onClick={() => onOpen(null)}
+      >
+        Add a source
+      </button>
+    </section>
+  );
+}
