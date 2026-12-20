@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conftest import make_image
 from fastapi.testclient import TestClient
+
+from conftest import make_image
 
 
 def test_active_results_use_natural_case_insensitive_order(

@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import make_image, put_in, rescan
 from fastapi.testclient import TestClient
+
+from conftest import make_image, put_in, rescan
 
 
 def choose(client: TestClient, **filters: str | list[str]) -> Any:

@@ -1,0 +1,166 @@
+"""Searching one source, which manual lookup and the Curator both do."""
+
+from __future__ import annotations
+
+import asyncio
+from dataclasses import dataclass
+
+from artwall.artworks.search_text import name_key
+from artwall.catalog.edit import MAX_LENGTHS
+from artwall.lookup.client import SourceClient, SourceError
+from artwall.lookup.found_text import (
+    clean_line,
+    clean_text,
+    parse_year,
+    shortened,
+    web_address,
+)
+from artwall.lookup.mapping import scalar_text, texts_for, values_at
+from artwall.lookup.source import Source
+
+MAX_RESULTS = 10
+DETAILS_AT_ONCE = 4
+MAX_TAGS = 50
+
+
+@dataclass(frozen=True)
+class SourceResult:
+    """What a source tells about an artwork that may be the right one."""
+
+    title: str | None
+    artist: str | None
+    year: int | None
+    style: str | None
+    description: str | None
+    tags: tuple[str, ...]
+    picture: str | None
+    """The address of a picture to recognize it by."""
+    link: str | None
+    """The page about it, for people."""
+
+
+async def search(source: Source, words: str) -> list[SourceResult]:
+    """Return up to ten results in the source's order. Raises SourceError.
+
+    A source also answers with works that do not match, so none is a match by itself.
+    """
+    if source.has_place_for_key and not source.key:
+        raise SourceError("key", "The address has a place for an API key. Enter one.")
+    async with SourceClient(source) as client:
+        answer = await client.fetch(source.search_url(words), "search")
+        results = _listed(source, answer)
+        if source.details_address:
+            results = await _with_details(source, client, results[:MAX_RESULTS])
+    found = [_found(source, result) for result in results[:MAX_RESULTS]]
+    if found and not any(one.title for one in found):
+        raise SourceError(
+            "mapping",
+            "The fields did not work: no result has a title at "
+            f"“{source.fields.title}”. {_names_in(results[0])}",
+        )
+    return found
+
+
+def _listed(source: Source, answer: object) -> list[object]:
+    """Return the results, or their IDs when there is a details address."""
+    path, _, inner = source.results_path.partition("[]")
+    at_path = values_at(answer, path) if path else [answer]
+    if at_path == [None]:
+        return []  # How The Met says that it found nothing.
+    if not at_path or not isinstance(at_path[0], list):
+        where = f"at “{path}”" if path else "in the answer itself"
+        raise SourceError(
+            "results",
+            f"The result list did not work: there is no list {where}. "
+            f"{_names_in(answer)}",
+        )
+    results = [
+        value
+        for item in at_path[0]
+        for value in (values_at(item, inner.lstrip(".")) if inner else [item])
+    ]
+    usable = [
+        result
+        for result in results
+        if (_id_of(result) if source.details_address else isinstance(result, dict))
+    ]
+    if results and not usable:
+        raise SourceError(
+            "results",
+            f"The result list did not work: the results at “{source.results_path}” "
+            + (
+                "have no ID for the details address."
+                if source.details_address
+                else "are not complete. If they are IDs, enter a details address."
+            ),
+        )
+    return usable
+
+
+def _id_of(result: object) -> str:
+    return scalar_text(result.get("id") if isinstance(result, dict) else result)
+
+
+def _names_in(value: object) -> str:
+    """Help to find the right name, by telling those that are there."""
+    names = [clean_line(name)[:40] for name in value] if isinstance(value, dict) else []
+    return f"It has: {', '.join(names[:30])}." if names else ""
+
+
+async def _with_details(
+    source: Source, client: SourceClient, results: list[object]
+) -> list[object]:
+    """Ask for each result, and leave out those that fail unless all of them do."""
+    turns = asyncio.Semaphore(DETAILS_AT_ONCE)
+
+    async def details(result: object) -> object:
+        async with turns:
+            try:
+                return await client.fetch(source.details_url(_id_of(result)), "details")
+            except SourceError as error:
+                return error
+
+    answers = await asyncio.gather(*map(details, results))
+    usable = [answer for answer in answers if isinstance(answer, dict)]
+    if answers and not usable:
+        for answer in answers:
+            if isinstance(answer, SourceError):
+                raise answer
+        raise SourceError(
+            "address", "The details address did not work: it does not lead to a result."
+        )
+    return usable
+
+
+def _found(source: Source, result: object) -> SourceResult:
+    """Read a result by the mapping. What is missing or of no use stays empty."""
+    fields = source.fields
+
+    def line(mapping: str, limit: int) -> str | None:
+        texts = (clean_line(text) for text in texts_for(result, mapping))
+        return shortened(next(filter(None, texts), ""), limit) or None
+
+    def address(mapping: str) -> str | None:
+        texts = texts_for(result, mapping)
+        return web_address(texts[0]) if texts else None
+
+    years = map(parse_year, map(clean_line, texts_for(result, fields.year)))
+    descriptions = map(clean_text, texts_for(result, fields.description))
+    tags: dict[str, str] = {}
+    for text in texts_for(result, fields.tags):
+        tag = clean_line(text)
+        if tag and len(tag) <= MAX_LENGTHS["tags"] and len(tags) < MAX_TAGS:
+            tags.setdefault(name_key(tag), tag)
+    return SourceResult(
+        title=line(fields.title, MAX_LENGTHS["title"]),
+        artist=line(fields.artist, MAX_LENGTHS["artist"]),
+        year=next(filter(None, years), None),
+        style=line(fields.style, MAX_LENGTHS["style"]),
+        description=shortened(
+            next(filter(None, descriptions), ""), MAX_LENGTHS["description"]
+        )
+        or None,
+        tags=tuple(tags.values()),
+        picture=address(fields.picture),
+        link=address(fields.link),
+    )

@@ -5,7 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import httpx
+from filter_drawer import close_filters, collection, folder, open_filters
 from playwright.sync_api import Browser
+from wall_menu import rescan_from_menu
 
 from conftest import (
     make_image,
@@ -13,8 +15,6 @@ from conftest import (
     wait_for_artwork,
     wait_for_titles,
 )
-from filter_drawer import close_filters, collection, folder, open_filters
-from wall_menu import rescan_from_menu
 
 
 def test_browser_saved_searches_compose_and_follow_catalog_changes(

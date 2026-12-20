@@ -3,11 +3,11 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path
 
-from conftest import cache_files, make_image, rescan
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from artwall.config import Settings
+from artwall.core.config import Settings
+from conftest import cache_files, make_image, rescan
 
 
 def test_thumbnail_uses_current_source_bytes_without_a_rescan(

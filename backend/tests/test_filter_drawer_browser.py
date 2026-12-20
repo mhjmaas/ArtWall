@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import artwork_link, put_in, wait_for_titles
 from filter_drawer import (
     collection,
     drawer,
@@ -19,6 +18,8 @@ from filter_drawer import (
 )
 from folder_walls import DESKTOP, PHONE, fill_folders, heading_words
 from playwright.sync_api import Browser, Page, expect
+
+from conftest import artwork_link, put_in, wait_for_titles
 
 
 def focused(page: Page) -> str:

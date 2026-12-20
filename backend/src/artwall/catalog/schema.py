@@ -1,0 +1,100 @@
+"""The structure of the catalog database, and its version."""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+from artwall.core.database import connect_database
+
+# Goes up with every change to the tables, or to what their values mean.
+STRUCTURE_VERSION = 1
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS artworks (
+    id TEXT PRIMARY KEY,
+    sha256 TEXT NOT NULL,
+    relative_path TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    artist TEXT,
+    year INTEGER,
+    tags TEXT NOT NULL,
+    collections TEXT NOT NULL,
+    favorite INTEGER NOT NULL,
+    width INTEGER,
+    height INTEGER,
+    orientation INTEGER,
+    format TEXT,
+    file_size INTEGER NOT NULL,
+    modified_at REAL NOT NULL,
+    catalog_order INTEGER NOT NULL DEFAULT 0,
+    artist_key TEXT NOT NULL,
+    period TEXT NOT NULL,
+    tag_keys TEXT NOT NULL,
+    search_text TEXT NOT NULL,
+    -- Last, because filters and the wall do not read what is below.
+    style TEXT,
+    kind TEXT NOT NULL,
+    curation_status TEXT NOT NULL,
+    removed_tags TEXT NOT NULL,
+    removed_collections TEXT NOT NULL,
+    origins TEXT NOT NULL,
+    curators_notes TEXT,
+    description TEXT
+);
+CREATE INDEX IF NOT EXISTS artworks_sha256
+    ON artworks (sha256);
+CREATE INDEX IF NOT EXISTS artworks_favorite
+    ON artworks (favorite);
+CREATE INDEX IF NOT EXISTS artworks_catalog_order
+    ON artworks (catalog_order, id);
+-- The Artwork IDs from before files were changed, renamed, or moved.
+CREATE TABLE IF NOT EXISTS former_ids (
+    former_id TEXT PRIMARY KEY,
+    artwork_id TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS former_ids_artwork_id
+    ON former_ids (artwork_id);
+-- One row, about the latest scan.
+CREATE TABLE IF NOT EXISTS catalog_commit (
+    committed_at REAL NOT NULL,
+    count INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS saved_searches (
+    name TEXT PRIMARY KEY,
+    text_query TEXT NOT NULL DEFAULT '',
+    folders TEXT NOT NULL DEFAULT '[]',
+    collections TEXT NOT NULL DEFAULT '[]',
+    artists TEXT NOT NULL DEFAULT '[]',
+    years TEXT NOT NULL DEFAULT '[]',
+    tags TEXT NOT NULL DEFAULT '[]'
+);
+"""
+
+
+class CatalogStructureError(RuntimeError):
+    """Raised for a catalog with another structure, which is left as it is."""
+
+    def __init__(self, data_dir: Path) -> None:
+        super().__init__(
+            f"The catalog in {data_dir} was made by another version of Artwall, and"
+            " this one cannot use it. Nothing in it was changed. Move or remove that"
+            " folder and start Artwall again to scan your art into a new catalog."
+            " Favorites, saved searches, and edits stay behind in the old one."
+        )
+
+
+def initialize_database(data_dir: Path, db_path: Path) -> None:
+    """Create the tables of a new catalog, or check the version of one that exists."""
+    with connect_database(data_dir, db_path) as connection:
+        # In this order, because another thread may be creating the tables.
+        exists = connection.execute("SELECT 1 FROM sqlite_master").fetchone()
+        # The application ID holds it, because the snapshot number has user_version.
+        version = connection.execute("PRAGMA application_id").fetchone()[0]
+        if exists and version != STRUCTURE_VERSION:
+            raise CatalogStructureError(data_dir)
+        if not exists:
+            connection.executescript(
+                f"BEGIN IMMEDIATE; {_SCHEMA}"
+                f" PRAGMA application_id = {STRUCTURE_VERSION}; COMMIT;"
+            )

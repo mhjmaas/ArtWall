@@ -6,14 +6,14 @@ from io import BytesIO
 from pathlib import Path
 
 import pytest
-from conftest import cache_files, make_image, rescan
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from artwall import thumbnails
-from artwall.config import Settings
-from artwall.thumbnail_files import ThumbnailFiles
-from artwall.thumbnails import ThumbnailStore
+from artwall.core.config import Settings
+from artwall.thumbnails import store as thumbnails
+from artwall.thumbnails.files import ThumbnailFiles
+from artwall.thumbnails.store import ThumbnailStore
+from conftest import cache_files, make_image, rescan
 
 
 def test_missing_and_corrupt_cache_entries_regenerate(

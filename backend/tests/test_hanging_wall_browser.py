@@ -7,9 +7,10 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from conftest import artwork_link, make_image, running_server, wait_for_artwork
 from PIL import Image
 from playwright.sync_api import Browser, Page
+
+from conftest import artwork_link, make_image, running_server, wait_for_artwork
 
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}

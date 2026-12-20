@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ClientFactory, file_snapshot, make_image, wait_for_art
 from fastapi.testclient import TestClient
 
-from artwall.config import Settings
-from artwall.main import create_app
+from artwall.app import create_app
+from artwall.core.config import Settings
+from conftest import ClientFactory, file_snapshot, make_image, wait_for_art
 
 # Longer than the pause before an automatic scan.
 SETTLED = 0.8

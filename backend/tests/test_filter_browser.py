@@ -5,6 +5,9 @@ from __future__ import annotations
 import time
 from pathlib import Path
 
+from filter_drawer import folder, open_filters, show
+from playwright.sync_api import Browser, Route, expect
+
 from conftest import (
     artwork_link,
     make_image,
@@ -12,8 +15,6 @@ from conftest import (
     wait_for_artwork,
     wait_for_titles,
 )
-from filter_drawer import folder, open_filters, show
-from playwright.sync_api import Browser, Route, expect
 
 
 def test_browser_filters_replace_loaded_wall_and_reset_paging(

@@ -8,12 +8,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
-from conftest import make_image, rescan, wait_for_art, wait_for_scan_status
 from fastapi.testclient import TestClient
 
-from artwall import metadata, scanner
-from artwall.config import Settings
-from artwall.main import create_app
+from artwall.app import create_app
+from artwall.art_root import metadata, scanner
+from artwall.core.config import Settings
+from conftest import make_image, rescan, wait_for_art, wait_for_scan_status
 
 
 def test_image_addition_burst_automatically_refreshes_catalog(

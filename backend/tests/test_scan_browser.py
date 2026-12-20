@@ -5,13 +5,14 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
+from playwright.sync_api import Browser, Route
+from wall_menu import rescan_from_menu
+
 from conftest import (
     make_image,
     running_server,
     wait_for_titles,
 )
-from playwright.sync_api import Browser, Route
-from wall_menu import rescan_from_menu
 
 
 def test_browser_initial_scan_failure_allows_manual_retry(

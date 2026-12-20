@@ -5,6 +5,11 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from folder_walls import DESKTOP, PHONE
+from numbered_walls import numbered_wall, wait_for_detail
+from playwright.sync_api import Browser, Page, expect
+from wall_menu import menu, menu_button, open_menu
+
 from conftest import (
     artwork_link,
     make_image,
@@ -12,10 +17,6 @@ from conftest import (
     wait_for_artwork,
     wait_for_titles,
 )
-from folder_walls import DESKTOP, PHONE
-from numbered_walls import numbered_wall, wait_for_detail
-from playwright.sync_api import Browser, Page, expect
-from wall_menu import menu, menu_button, open_menu
 
 GONE = "no longer in your art folder"
 UNMATCHED = "no longer matches the search and filters"

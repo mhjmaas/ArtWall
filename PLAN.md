@@ -114,7 +114,7 @@ SQLite and Pillow fit the existing FrameDeck repository's Python ecosystem, but 
 └── reference/
 ```
 
-The key future boundary is `backend/artwall/sending/`: the UI should depend on the sender interface, not on Home Assistant or TV-specific logic. Home Assistant credentials and TV pairing data must remain server-side and outside source control.
+The key future boundary is `backend/src/artwall/sending/`: the UI should depend on the sender interface, not on Home Assistant or TV-specific logic. Home Assistant credentials and TV pairing data must remain server-side and outside source control.
 
 `backend/artwall/static/` remains generated output rather than hand-maintained frontend source.
 

@@ -7,11 +7,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ClientFactory, make_image, wait_for_scan_status
 from fastapi.testclient import TestClient
 
-from artwall.config import Settings
-from artwall.main import create_app
+from artwall.app import create_app
+from artwall.core.config import Settings
+from conftest import ClientFactory, make_image, wait_for_scan_status
 
 REASON = "No art was found in your art folder, so the last catalog is kept."
 

@@ -7,10 +7,11 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from conftest import label_of, opened_artwork
 from numbered_walls import numbered_wall, wait_for_detail
 from PIL import Image
 from playwright.sync_api import Browser, FloatRect, Locator, Page, Route, expect
+
+from conftest import label_of, opened_artwork
 
 PRACTICE_MESSAGE = (
     "Practice send finished. No TV was contacted, because no Frame is connected yet."

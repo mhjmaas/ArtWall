@@ -10,13 +10,14 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-from conftest import make_image
-from conftest import wait_for_art as wait_for_snapshot
 from fastapi.testclient import TestClient
 
-from artwall.config import Settings
-from artwall.main import create_app
-from artwall.scanner import make_artwork_id, scan_art_root
+from artwall.app import create_app
+from artwall.art_root.scanner import scan_art_root
+from artwall.artworks.record import make_artwork_id
+from artwall.core.config import Settings
+from conftest import make_image
+from conftest import wait_for_art as wait_for_snapshot
 
 
 def test_mid_scan_change_never_publishes_a_partial_snapshot(

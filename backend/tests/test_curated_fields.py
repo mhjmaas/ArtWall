@@ -8,11 +8,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ClientFactory, make_image, rescan
 from fastapi.testclient import TestClient
 
-from artwall.artwork_edit import ArtworkEdit, EditedFields
-from artwall.origins import Origin, OriginField, Origins
+from artwall.artworks.origins import Origin, OriginField, Origins
+from artwall.catalog.edit import ArtworkEdit, EditedFields
+from conftest import ClientFactory, make_image, rescan
 
 SUNSET = "Albums/Sunset_One.jpg"
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"

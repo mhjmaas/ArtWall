@@ -9,12 +9,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ClientFactory, cache_files, hang_pictures, rescan
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from artwall import thumbnail_files
-from artwall.config import Settings
+from artwall.core.config import Settings
+from artwall.thumbnails import files as thumbnail_files
+from conftest import ClientFactory, cache_files, hang_pictures, rescan
 
 # A file that a crash left behind. Every cleanup removes it, which shows that one ran.
 UNFINISHED = ".unfinished.webp"

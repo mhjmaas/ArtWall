@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import artwork_link, make_image, wait_for_artwork
 from filter_drawer import close_filters, open_filters, show
 from folder_walls import DESKTOP, TABLET, open_folders
 from numbered_walls import numbered_wall, wait_for_detail
@@ -19,6 +18,8 @@ from wall_steps import (
     closer,
     scroll_to,
 )
+
+from conftest import artwork_link, make_image, wait_for_artwork
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, TABLET])

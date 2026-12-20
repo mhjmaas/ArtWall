@@ -6,8 +6,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from conftest import make_image, running_server, wait_for_artwork
 from playwright.sync_api import Browser, Locator, Page
+
+from conftest import make_image, running_server, wait_for_artwork
 
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}

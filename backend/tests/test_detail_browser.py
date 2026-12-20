@@ -5,6 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from filter_drawer import collection, folder, open_filters
+from playwright.sync_api import Browser, Route, expect
+
 from conftest import (
     artwork_link,
     describe_sunset,
@@ -14,8 +17,6 @@ from conftest import (
     wait_for_artwork,
     wait_for_titles,
 )
-from filter_drawer import collection, folder, open_filters
-from playwright.sync_api import Browser, Route, expect
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}

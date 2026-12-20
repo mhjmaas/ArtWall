@@ -11,7 +11,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    outDir: "../backend/artwall/static",
+    outDir: "../backend/src/artwall/static",
     emptyOutDir: true,
   },
 }));

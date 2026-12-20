@@ -1,0 +1,72 @@
+"""What a cataloged artwork is, and the ID that tells it apart."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Literal
+
+from artwall.artworks.origins import Origins
+
+ArtworkKind = Literal["art", "ai-image", "other"]
+CurationStatus = Literal[
+    "not-curated", "waiting", "curated", "unable-to-match", "checked-by-you"
+]
+
+
+@dataclass(frozen=True)
+class ArtworkRecord:
+    """Cataloged artwork; collections are sidecar names, not folder membership.
+
+    The wall loads records without the fields that follow Favorite, so there they
+    have their defaults.
+    """
+
+    id: str
+    sha256: str
+    relative_path: str
+    title: str
+    artist: str | None
+    year: int | None
+    width: int | None
+    height: int | None
+    orientation: int | None
+    format: str | None
+    file_size: int
+    modified_at: float
+    tags: tuple[str, ...] = ()
+    collections: tuple[str, ...] = ()
+    favorite: bool = False
+    description: str | None = None
+    style: str | None = None
+    kind: ArtworkKind = "other"
+    curation_status: CurationStatus = "not-curated"
+    curators_notes: str | None = None
+    origins: Origins = field(default_factory=Origins)
+    # What a user took off, so that nothing but a user adds it again.
+    removed_tags: tuple[str, ...] = ()
+    removed_collections: tuple[str, ...] = ()
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the JSON-serializable fields that the wall and detail share."""
+        return {
+            "id": self.id,
+            "sha256": self.sha256,
+            "relative_path": self.relative_path,
+            "title": self.title,
+            "artist": self.artist,
+            "year": self.year,
+            "tags": list(self.tags),
+            "collections": list(self.collections),
+            "favorite": self.favorite,
+            "width": self.width,
+            "height": self.height,
+            "orientation": self.orientation,
+            "format": self.format,
+            "file_size": self.file_size,
+            "modified_at": self.modified_at,
+        }
+
+
+def make_artwork_id(sha256: str, relative_path: str) -> str:
+    """Build an ID without losing either content identity or catalog location."""
+    return f"sha256:{sha256}:{relative_path}"

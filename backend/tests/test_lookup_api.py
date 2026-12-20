@@ -17,7 +17,7 @@ from lookup_requests import (
 )
 from PIL import Image
 
-from artwall.config import Settings
+from artwall.core.config import Settings
 from artwall.lookup import client as source_client
 
 

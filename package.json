@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --dir frontend dev",
-    "dev:full": "pnpm run build && concurrently --kill-others --names api,web \"uv run --project backend uvicorn artwall.main:app --reload --port 8080\" \"pnpm dev -- --host 127.0.0.1\"",
+    "dev:full": "pnpm run build && concurrently --kill-others --names api,web \"uv run --project backend uvicorn artwall.app:app --reload --port 8080\" \"pnpm dev -- --host 127.0.0.1\"",
     "build": "pnpm --dir frontend build",
     "start": "pnpm run build && uv run --project backend python -m artwall",
     "test:backend": "pnpm run build && uv run --project backend pytest backend/tests",

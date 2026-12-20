@@ -6,10 +6,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import artwork_link, make_image, running_server, wait_for_artwork
 from edit_form import box, button, count, form, open_form, question, text
 from numbered_walls import numbered_wall, wait_for_detail
 from playwright.sync_api import Browser, Page, Route, expect
+
+from conftest import artwork_link, make_image, running_server, wait_for_artwork
 
 CALM: dict[str, Any] = {
     "reduced_motion": "reduce",

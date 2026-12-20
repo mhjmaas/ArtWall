@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import put_in, wait_for_artwork, wait_for_titles
 from filter_drawer import (
     close_filters,
     drawer,
@@ -18,6 +17,8 @@ from filter_drawer import (
 from folder_walls import DESKTOP, PHONE, TABLET, fill_folders
 from playwright.sync_api import Browser, Route, expect
 from wall_steps import ROWS, scroll_to
+
+from conftest import put_in, wait_for_artwork, wait_for_titles
 
 LARGE = {"width": 1920, "height": 1080}
 LANDSCAPE_PHONE = {"width": 844, "height": 390}

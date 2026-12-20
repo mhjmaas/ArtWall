@@ -23,6 +23,7 @@ test = [
 ]
 
 [tool.setuptools.packages.find]
+where = ["src"]
 include = ["artwall*"]
 
 [tool.setuptools.package-data]
@@ -34,3 +35,20 @@ addopts = "-ra"
 
 [tool.ruff.lint.isort]
 known-first-party = ["artwall", "conftest"]
+
+[tool.importlinter]
+root_package = "artwall"
+
+[[tool.importlinter.contracts]]
+name = "Packages import only the layers below them"
+type = "layers"
+layers = [
+  "artwall.app",
+  "artwall.editing",
+  "artwall.lookup | artwall.wall | artwall.saved_searches | artwall.sending",
+  "artwall.scanning | artwall.thumbnails",
+  "artwall.catalog",
+  "artwall.art_root",
+  "artwall.artworks",
+  "artwall.core",
+]

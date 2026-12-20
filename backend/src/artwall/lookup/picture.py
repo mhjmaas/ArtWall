@@ -1,0 +1,47 @@
+"""Pictures of results, made again as small ones, so that nothing else comes along."""
+
+from __future__ import annotations
+
+from io import BytesIO
+
+from fastapi.concurrency import run_in_threadpool
+from PIL import Image
+
+from artwall.lookup.client import SourceClient
+from artwall.lookup.source import Source
+from artwall.thumbnails.store import render_webp
+
+MAX_EDGE = 400
+# A small file can hold a picture that takes gigabytes of memory.
+MAX_PIXELS = 40_000_000
+FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
+
+
+class UnusablePictureError(Exception):
+    """What a source has at a picture's address is no picture that can be shown."""
+
+
+async def fetch_small_picture(source: Source, address: str) -> bytes:
+    """Return the picture at an address as a small WebP file.
+
+    Raises SourceError or UnusablePictureError.
+    """
+    async with SourceClient(source) as client:
+        content = await client.fetch_picture(address)
+    return await run_in_threadpool(_small, content)
+
+
+def _small(content: bytes) -> bytes:
+    try:
+        with Image.open(BytesIO(content), formats=FORMATS) as image:
+            if image.width * image.height > MAX_PIXELS:
+                raise UnusablePictureError("The picture is too large.")
+            return render_webp(image, MAX_EDGE)
+    except (
+        OSError,
+        EOFError,
+        ValueError,
+        SyntaxError,
+        Image.DecompressionBombError,
+    ) as error:
+        raise UnusablePictureError("The picture could not be read.") from error

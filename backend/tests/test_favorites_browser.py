@@ -6,14 +6,15 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from filter_drawer import favorites, open_filters
+from playwright.sync_api import Browser, Page, Route, expect
+
 from conftest import (
     artwork_link,
     running_server,
     wait_for_artwork,
     wait_for_titles,
 )
-from filter_drawer import favorites, open_filters
-from playwright.sync_api import Browser, Page, Route, expect
 
 
 @contextmanager

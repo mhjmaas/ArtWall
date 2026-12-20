@@ -23,8 +23,8 @@ from PIL import Image
 from playwright.sync_api import Browser, Locator, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
-from artwall.config import Settings
-from artwall.main import create_app
+from artwall.app import create_app
+from artwall.core.config import Settings
 
 ClientFactory = Callable[[], AbstractContextManager[TestClient]]
 

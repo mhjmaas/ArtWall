@@ -7,8 +7,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from conftest import make_image, running_server, wait_for_artwork
 from playwright.sync_api import Browser, Page, Route
+
+from conftest import make_image, running_server, wait_for_artwork
 
 
 @contextmanager

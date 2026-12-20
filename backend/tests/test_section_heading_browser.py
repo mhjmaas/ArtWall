@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import wait_for_artwork
 from folder_walls import (
     DESKTOP,
     HEADING_PROBLEMS,
@@ -17,6 +16,8 @@ from folder_walls import (
     slider,
 )
 from playwright.sync_api import Browser, expect
+
+from conftest import wait_for_artwork
 
 LANDSCAPE = {"width": 844, "height": 390}
 

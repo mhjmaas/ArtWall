@@ -7,10 +7,10 @@ import os
 from pathlib import Path
 from urllib.parse import quote
 
-from conftest import file_snapshot, make_image, rescan
 from fastapi.testclient import TestClient
 
-from artwall.config import Settings
+from artwall.core.config import Settings
+from conftest import file_snapshot, make_image, rescan
 
 
 def test_scan_catalogs_supported_artwork_without_modifying_originals(

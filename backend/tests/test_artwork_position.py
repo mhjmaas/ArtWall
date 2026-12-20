@@ -6,8 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import make_image, rescan
 from fastapi.testclient import TestClient
+
+from conftest import make_image, rescan
 
 
 def position_of(

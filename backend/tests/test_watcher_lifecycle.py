@@ -8,6 +8,12 @@ import time
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
+from watchdog.observers.api import BaseObserver
+
+from artwall.app import create_app
+from artwall.core.config import Settings
+from artwall.scanning import lifecycle as scan_lifecycle
 from conftest import (
     ClientFactory,
     make_image,
@@ -15,12 +21,6 @@ from conftest import (
     wait_for_initial_scan,
     wait_for_scan_status,
 )
-from fastapi.testclient import TestClient
-from watchdog.observers.api import BaseObserver
-
-from artwall import scan_lifecycle
-from artwall.config import Settings
-from artwall.main import create_app
 
 
 def break_watching(monkeypatch: pytest.MonkeyPatch) -> threading.Event:

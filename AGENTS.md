@@ -34,20 +34,18 @@ Use the `impeccable` skill for frontend UI design, refinement, and review. Produ
 | `docs/` | ADRs and agent docs | Markdown |
 | `reference/` | `ha-framedeck`, linked from the sibling repository; not part of Artwall | — |
 
-The backend's packages in `backend/src/artwall/`, from top to bottom (`backend/pyproject.toml`'s import contract is the source of truth):
+The backend's packages in `backend/src/artwall/`, from top to bottom. A package imports only packages below it, and packages on one row do not import each other. The import-linter contract in `backend/pyproject.toml` is the source of truth.
 
 | Package | What it holds |
 | --- | --- |
 | `app.py` | `create_app`, which puts the packages together and includes their routers |
-| `artworks/` | The public form of an artwork, its pages, and editing and favoriting it |
-| `lookup/` | Searching sources for an artwork's details, and what came back |
-| `sending/` | Sending artwork to a Frame, and practice sends |
-| `sources/` | The metadata sources: their settings, keys, and the client that asks them |
-| `scanning/` | Scanning the art root, reading image metadata and sidecars, and watching for changes |
-| `thumbnails/` | Making and keeping thumbnails |
-| `saved_searches/` | The routes for saved searches. Their store stays with the catalog, whose filters read it |
-| `catalog/` | The SQLite catalog of artworks: schema, records, snapshots, order, sections, and the filters and options over it |
-| `core/` | Settings, the database connection, background work, the status feed, logging, and checking form input |
+| `editing/` | Saving what a user changed about an artwork |
+| `lookup/`, `wall/`, `saved_searches/`, `sending/` | The metadata sources and looking up an artwork in them; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; sending artwork to a Frame, and practice sends |
+| `scanning/`, `thumbnails/` | When the art root is scanned and what is known about it; making and keeping thumbnails |
+| `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, the Active result set with its filters and options, saved searches, and what saving an edit changes |
+| `art_root/` | Finding images in the art root, reading them and their sidecars, telling changed files, and watching it |
+| `artworks/` | What an artwork is: its record, origins, styles, and how names and words are compared |
+| `core/` | Settings, the database connection, background work, the status feed, logging, tidy text, and checking form input |
 
 The frontend's folders in `frontend/src/`:
 
@@ -64,7 +62,7 @@ The frontend's folders in `frontend/src/`:
 | `features/sending/` | The send panel and mats |
 | `components/`, `hooks/`, `lib/`, `styles/` | What more than one feature uses: shared components, hooks, the API client, and global CSS |
 
-These tables are the plan for the move to the layout in `CODING_STANDARDS.md` (Structure). The move may still change which packages and features there are and in what order, and each commit that moves code updates the tables to match.
+The frontend table is the plan for the move to the layout in `CODING_STANDARDS.md` (Structure). The move may still change which features there are, and the commit that moves the code updates the table to match.
 
 ## Coding standards
 

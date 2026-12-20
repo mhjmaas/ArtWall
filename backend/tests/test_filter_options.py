@@ -10,6 +10,11 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from fastapi.testclient import TestClient
+
+from artwall.app import create_app
+from artwall.catalog.store import Catalog
+from artwall.core.config import Settings
 from conftest import (
     ClientFactory,
     make_image,
@@ -17,11 +22,6 @@ from conftest import (
     rescan,
     wait_for_initial_scan,
 )
-from fastapi.testclient import TestClient
-
-from artwall.catalog import Catalog
-from artwall.config import Settings
-from artwall.main import create_app
 
 
 def options_of(client: TestClient) -> dict[str, Any]:
@@ -205,7 +205,7 @@ def test_options_are_prepared_at_startup_from_the_existing_catalog(
         raise OSError("The art root went away")
 
     monkeypatch.setattr(Catalog, "filter_options", note_options)
-    monkeypatch.setattr("artwall.scan_lifecycle.scan_art_root", scan_slowly)
+    monkeypatch.setattr("artwall.scanning.lifecycle.scan_art_root", scan_slowly)
     with TestClient(create_app(settings)):
         try:
             assert prepared.wait(5)

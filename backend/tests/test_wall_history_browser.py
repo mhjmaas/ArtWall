@@ -7,6 +7,11 @@ from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
+from filter_drawer import collection, open_filters
+from filter_drawer import folder as folder_option
+from numbered_walls import numbered_wall, wait_for_detail
+from playwright.sync_api import Browser, Page, expect
+
 from conftest import (
     artwork_link,
     make_image,
@@ -14,10 +19,6 @@ from conftest import (
     wait_for_artwork,
     wait_for_titles,
 )
-from filter_drawer import collection, open_filters
-from filter_drawer import folder as folder_option
-from numbered_walls import numbered_wall, wait_for_detail
-from playwright.sync_api import Browser, Page, expect
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}

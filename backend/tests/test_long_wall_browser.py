@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conftest import artwork_link, running_server, wait_for_artwork
 from numbered_walls import fake_catalog
 from playwright.sync_api import Browser
+
+from conftest import artwork_link, running_server, wait_for_artwork
 
 DESKTOP = {"width": 1440, "height": 900}
 SCROLL_LEFT = "document.querySelector('.wall-scroller').scrollLeft"

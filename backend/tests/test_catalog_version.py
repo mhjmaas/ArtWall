@@ -9,12 +9,12 @@ import sys
 from pathlib import Path
 
 import pytest
-from conftest import file_snapshot
 from fastapi.testclient import TestClient
 
-from artwall.catalog_schema import CatalogStructureError
-from artwall.config import Settings
-from artwall.main import create_app
+from artwall.app import create_app
+from artwall.catalog.schema import CatalogStructureError
+from artwall.core.config import Settings
+from conftest import file_snapshot
 
 
 def _set_version(settings: Settings, version: int) -> None:

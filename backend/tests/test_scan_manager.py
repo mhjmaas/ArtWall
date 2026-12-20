@@ -5,12 +5,11 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
+from artwall.art_root.scanner import scan_art_root
+from artwall.catalog.store import Catalog
+from artwall.core.config import Settings
+from artwall.scanning.lifecycle import ScanManager
 from conftest import make_image
-
-from artwall.catalog import Catalog
-from artwall.config import Settings
-from artwall.scan_lifecycle import ScanManager
-from artwall.scanner import scan_art_root
 
 
 def test_overlapping_requests_share_one_execution(tmp_path: Path) -> None:

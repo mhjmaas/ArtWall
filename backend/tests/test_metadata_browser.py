@@ -5,9 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 
 from playwright.sync_api import Browser
+from wall_menu import rescan_from_menu
 
 from conftest import artwork_link, running_server, wait_for_artwork
-from wall_menu import rescan_from_menu
 
 
 def test_browser_detail_shows_sidecar_metadata_and_ignores_bad_sidecar(

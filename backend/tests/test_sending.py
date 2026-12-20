@@ -6,19 +6,19 @@ import logging
 from typing import Any
 
 import pytest
-from conftest import wait_for_initial_scan
 from fastapi.testclient import TestClient
 
-from artwall.config import Settings
-from artwall.main import create_app
-from artwall.scanner import ArtworkRecord
+from artwall.app import create_app
+from artwall.artworks.record import ArtworkRecord
+from artwall.core.config import Settings
 from artwall.sending.mock import MockSender
 from artwall.sending.sender import (
-    SendError,
     SenderDescription,
+    SendError,
     SendOptions,
     SendResult,
 )
+from conftest import wait_for_initial_scan
 
 PRACTICE_MESSAGE = (
     "Practice send finished. No TV was contacted, because no Frame is connected yet."

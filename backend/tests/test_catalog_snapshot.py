@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-from artwall.artwork_edit import ArtworkEdit
-from artwall.catalog import Catalog
-from artwall.origins import Origin, Origins
-from artwall.scanner import ArtworkRecord, CurationStatus, make_artwork_id
+from artwall.artworks.origins import Origin, Origins
+from artwall.artworks.record import ArtworkRecord, CurationStatus, make_artwork_id
+from artwall.catalog.edit import ArtworkEdit
+from artwall.catalog.store import Catalog
 
 
 def _record(relative_path: str, title: str, sha256: str = "a" * 64) -> ArtworkRecord:

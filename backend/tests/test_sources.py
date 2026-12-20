@@ -7,11 +7,11 @@ import stat
 from typing import Any
 
 import pytest
-from conftest import ClientFactory, rescan
 from fake_source import Museum, open_museum
 from fastapi.testclient import TestClient
 
-from artwall.config import Settings
+from artwall.core.config import Settings
+from conftest import ClientFactory, rescan
 
 SECRET = "s3cret-key-of-the-user"
 

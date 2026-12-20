@@ -7,8 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ClientFactory, make_image, rescan
 from fastapi.testclient import TestClient
+
+from conftest import ClientFactory, make_image, rescan
 
 
 def sections_of(client: TestClient) -> dict[str, Any]:

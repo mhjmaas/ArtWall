@@ -6,14 +6,15 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
+from numbered_walls import numbered_wall, wait_for_detail
+from playwright.sync_api import Browser, Locator, Page, Route, expect
+
 from conftest import (
     artwork_link,
     make_image,
     opened_artwork,
     wait_for_titles,
 )
-from numbered_walls import numbered_wall, wait_for_detail
-from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}

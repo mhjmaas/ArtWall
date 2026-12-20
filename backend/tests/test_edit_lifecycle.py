@@ -10,11 +10,11 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ClientFactory, file_snapshot, make_image, rescan
 from edit_requests import SUNSET, USER, detail, save
 from fastapi.testclient import TestClient
 
-from artwall import scanner
+from artwall.art_root import scanner
+from conftest import ClientFactory, file_snapshot, make_image, rescan
 
 
 @pytest.fixture

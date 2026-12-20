@@ -8,9 +8,10 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from conftest import ClientFactory
 from edit_requests import SUNSET, USER, detail, save
 from fastapi.testclient import TestClient
+
+from conftest import ClientFactory
 
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
 FILE = {"type": "file"}

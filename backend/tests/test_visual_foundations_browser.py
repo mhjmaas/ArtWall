@@ -9,6 +9,11 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
+from filter_drawer import folder, open_filters
+from PIL import Image
+from playwright.sync_api import Browser, Page, Route
+from wall_menu import open_menu
+
 from conftest import (
     artwork_link,
     make_image,
@@ -16,10 +21,6 @@ from conftest import (
     wait_for_artwork,
     wait_for_titles,
 )
-from filter_drawer import folder, open_filters
-from PIL import Image
-from playwright.sync_api import Browser, Page, Route
-from wall_menu import open_menu
 
 EVENING = "document.documentElement.dataset.light = 'evening'"
 

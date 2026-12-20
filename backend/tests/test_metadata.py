@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, TiffImagePlugin
 
-from artwall.config import Settings
+from artwall.core.config import Settings
 from conftest import ClientFactory, make_image, rescan
 
 

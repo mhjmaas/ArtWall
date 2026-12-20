@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from httpx import Response
 
-from artwall.config import Settings
+from artwall.core.config import Settings
 from conftest import ClientFactory, make_image
 
 

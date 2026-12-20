@@ -9,10 +9,11 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from conftest import artwork_link, make_image, running_server, wait_for_artwork
 from folder_walls import DESKTOP, PHONE, TABLET
 from playwright.sync_api import Browser, Page, expect
 from wall_menu import menu, menu_button, open_menu
+
+from conftest import artwork_link, make_image, running_server, wait_for_artwork
 
 SMALL_PHONE = {"width": 360, "height": 640}
 LANDSCAPE_PHONE = {"width": 844, "height": 390}

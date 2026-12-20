@@ -1,0 +1,102 @@
+"""Artwork records as rows of the catalog."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Mapping
+from dataclasses import replace
+from typing import Any
+
+from artwall.artworks.origins import Origin, Origins
+from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.search_text import search_columns
+
+
+def string_list(value: str) -> tuple[str, ...]:
+    """Decode a catalog JSON string list."""
+    try:
+        parsed = json.loads(value)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid string list in catalog") from error
+    if not isinstance(parsed, list) or not all(
+        isinstance(item, str) for item in parsed
+    ):
+        raise ValueError("Invalid string list in catalog")
+    return tuple(parsed)
+
+
+def _encode_origins(origins: Origins) -> str:
+    groups = {
+        "fields": origins.fields,
+        "tags": origins.tags,
+        "collections": origins.collections,
+    }
+    return json.dumps(
+        {
+            group: {name: origin.as_dict() for name, origin in values.items()}
+            for group, values in groups.items()
+            if values
+        }
+    )
+
+
+def _decode_origins(value: str) -> Origins:
+    def decode(values: Mapping[str, dict[str, Any]]) -> dict[str, Origin]:
+        return {name: Origin(**origin) for name, origin in values.items()}
+
+    try:
+        return Origins(
+            **{group: decode(values) for group, values in json.loads(value).items()}
+        )
+    except (TypeError, AttributeError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid origins in catalog") from error
+
+
+def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
+    """Return every column of an artwork but its place in the catalog order."""
+    return {
+        **vars(record),
+        "tags": json.dumps(record.tags),
+        "collections": json.dumps(record.collections),
+        "removed_tags": json.dumps(record.removed_tags),
+        "removed_collections": json.dumps(record.removed_collections),
+        "origins": _encode_origins(record.origins),
+        **search_columns(record),
+    }
+
+
+def record_from_row(row: sqlite3.Row) -> ArtworkRecord:
+    """Build an artwork record with only the fields that the wall uses."""
+    return ArtworkRecord(
+        id=row["id"],
+        sha256=row["sha256"],
+        relative_path=row["relative_path"],
+        title=row["title"],
+        artist=row["artist"],
+        year=row["year"],
+        tags=string_list(row["tags"]),
+        collections=string_list(row["collections"]),
+        favorite=bool(row["favorite"]),
+        width=row["width"],
+        height=row["height"],
+        orientation=row["orientation"],
+        format=row["format"],
+        file_size=row["file_size"],
+        modified_at=row["modified_at"],
+    )
+
+
+def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
+    """Build a complete artwork record."""
+    return replace(
+        record_from_row(row),
+        description=row["description"],
+        style=row["style"],
+        kind=row["kind"],
+        curation_status=row["curation_status"],
+        curators_notes=row["curators_notes"],
+        origins=_decode_origins(row["origins"]),
+        removed_tags=string_list(row["removed_tags"]),
+        removed_collections=string_list(row["removed_collections"]),
+    )

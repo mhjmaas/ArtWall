@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from artwall.config import Settings
+from artwall.core.config import Settings
 
 
 def test_from_env_loads_missing_values_from_dotenv_without_overriding_environment(

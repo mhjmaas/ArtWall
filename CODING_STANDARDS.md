@@ -61,7 +61,7 @@ backend/src/artwall/
   __main__.py     starts the server
   app.py          create_app: builds the shared objects and includes every package's router; no routes of its own
   core/           what every package may use and that knows no domain: settings, the database connection, background work, the status feed, logging
-  <domain>/       one package per domain (catalog, scanning, thumbnails, lookup, sources, sending, …); the Layout table in AGENTS.md lists them
+  <domain>/       one package per domain (catalog, scanning, thumbnails, lookup, sending, …); the Layout table in AGENTS.md lists them
   static/         the built frontend: generated, not tracked
 ```
 

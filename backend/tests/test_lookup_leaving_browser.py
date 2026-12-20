@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from conftest import artwork_link
 from edit_form import box, button, count, form, question, text
 from fake_source import BEDROOM, Museum
 from folder_walls import PHONE, TABLET
@@ -18,6 +17,8 @@ from lookup_panel import (
     words,
 )
 from playwright.sync_api import Browser, Locator, Page, expect
+
+from conftest import artwork_link
 
 ADD = {"edit": "Add details"}
 

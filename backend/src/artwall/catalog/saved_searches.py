@@ -1,0 +1,151 @@
+"""SQLite persistence for named saved-search collection predicates."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Sequence
+from pathlib import Path
+from typing import TypedDict
+
+from artwall.catalog.schema import initialize_database
+from artwall.core.database import connect_database
+
+
+class SavedSearch(TypedDict):
+    """A named predicate that contributes a live saved-search collection."""
+
+    name: str
+    query: str
+    folders: list[str]
+    collections: list[str]
+    artists: list[str]
+    years: list[str]
+    tags: list[str]
+
+
+class DuplicateSavedSearchError(ValueError):
+    """Raised when creating a saved search with an existing name."""
+
+
+class SavedSearchNotFoundError(LookupError):
+    """Raised when updating or deleting an unknown saved search."""
+
+
+def _string_list(value: str) -> list[str]:
+    try:
+        parsed = json.loads(value)
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid string list in saved search") from error
+    if not isinstance(parsed, list) or not all(
+        isinstance(item, str) for item in parsed
+    ):
+        raise ValueError("Invalid string list in saved search")
+    return parsed
+
+
+def _record_from_row(row: sqlite3.Row) -> SavedSearch:
+    return SavedSearch(
+        name=row["name"],
+        query=row["text_query"],
+        folders=_string_list(row["folders"]),
+        collections=_string_list(row["collections"]),
+        artists=_string_list(row["artists"]),
+        years=_string_list(row["years"]),
+        tags=_string_list(row["tags"]),
+    )
+
+
+def _row_values(search: SavedSearch) -> dict[str, str]:
+    """Return what is bound to the columns of one row."""
+    return {
+        "name": search["name"],
+        "text_query": search["query"],
+        "folders": json.dumps(search["folders"]),
+        "collections": json.dumps(search["collections"]),
+        "artists": json.dumps(search["artists"]),
+        "years": json.dumps(search["years"]),
+        "tags": json.dumps(search["tags"]),
+    }
+
+
+class SavedSearchStore:
+    """Persist saved searches in the same SQLite database as the catalog."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.data_dir = data_dir
+        self.db_path = data_dir / "catalog.sqlite3"
+
+    def initialize(self) -> None:
+        """Create the catalog when it is missing, or refuse one of another version."""
+        initialize_database(self.data_dir, self.db_path)
+
+    def list_from(self, connection: sqlite3.Connection) -> list[SavedSearch]:
+        """List saved searches within an existing catalog transaction."""
+        rows = connection.execute("SELECT * FROM saved_searches").fetchall()
+        records = [_record_from_row(row) for row in rows]
+        return sorted(
+            records, key=lambda record: (record["name"].casefold(), record["name"])
+        )
+
+    def list(self) -> list[SavedSearch]:
+        """List all saved searches through a new database transaction."""
+        self.initialize()
+        with connect_database(self.data_dir, self.db_path) as connection:
+            return self.list_from(connection)
+
+    def create(self, search: SavedSearch) -> SavedSearch:
+        """Create a uniquely named saved search."""
+        self.initialize()
+        with connect_database(self.data_dir, self.db_path) as connection:
+            try:
+                connection.execute(
+                    """
+                    INSERT INTO saved_searches (
+                        name, text_query, folders, collections, artists, years, tags
+                    ) VALUES (
+                        :name, :text_query, :folders, :collections, :artists, :years,
+                        :tags
+                    )
+                    """,
+                    _row_values(search),
+                )
+            except sqlite3.IntegrityError as error:
+                raise DuplicateSavedSearchError(search["name"]) from error
+        return search
+
+    def update(self, name: str, search: SavedSearch) -> SavedSearch:
+        """Replace an existing saved search's predicate."""
+        self.initialize()
+        with connect_database(self.data_dir, self.db_path) as connection:
+            cursor = connection.execute(
+                """
+                UPDATE saved_searches
+                SET text_query = :text_query, folders = :folders,
+                    collections = :collections, artists = :artists, years = :years,
+                    tags = :tags
+                WHERE name = :name
+                """,
+                {**_row_values(search), "name": name},
+            )
+            if cursor.rowcount == 0:
+                raise SavedSearchNotFoundError(name)
+        return search
+
+    def delete(self, name: str) -> None:
+        """Delete a saved search by name."""
+        self.initialize()
+        with connect_database(self.data_dir, self.db_path) as connection:
+            cursor = connection.execute(
+                "DELETE FROM saved_searches WHERE name = ?", (name,)
+            )
+            if cursor.rowcount == 0:
+                raise SavedSearchNotFoundError(name)
+
+    def named(
+        self, connection: sqlite3.Connection, names: Sequence[str]
+    ) -> list[SavedSearch]:
+        """Return the saved searches with these names, leaving out unknown ones."""
+        return [
+            search for search in self.list_from(connection) if search["name"] in names
+        ]

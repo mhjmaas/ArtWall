@@ -6,13 +6,14 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from conftest import artwork_link, wait_for_artwork
 from filter_drawer import open_filters, show
 from folder_walls import DESKTOP, PHONE, TABLET
 from numbered_walls import numbered_wall, wait_for_detail
 from playwright.sync_api import Browser, Locator, Page, Route, expect
 from wall_menu import menu, open_menu
 from wall_steps import CALM, SCROLL_LEFT, scroll_to
+
+from conftest import artwork_link, wait_for_artwork
 
 RANDOM = "**/api/art/random?*"
 LANDSCAPE_PHONE = {"width": 844, "height": 390}

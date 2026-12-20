@@ -4,6 +4,9 @@ import time
 from pathlib import Path
 
 import pytest
+from playwright.sync_api import Browser, Route
+from wall_menu import rescan_from_menu
+
 from conftest import (
     artwork_link,
     file_snapshot,
@@ -12,8 +15,6 @@ from conftest import (
     wait_for_artwork,
     wait_for_titles,
 )
-from playwright.sync_api import Browser, Route
-from wall_menu import rescan_from_menu
 
 
 def test_browser_scan_to_wall_and_read_only(

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from conftest import put_in
 from filter_drawer import (
     collection,
     drawer,
@@ -16,6 +15,8 @@ from filter_drawer import (
 )
 from folder_walls import fill_folders
 from playwright.sync_api import Browser, expect
+
+from conftest import put_in
 
 
 def test_a_search_is_saved_replaced_and_deleted(

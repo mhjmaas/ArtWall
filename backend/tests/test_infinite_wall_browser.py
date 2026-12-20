@@ -5,16 +5,16 @@ from __future__ import annotations
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
+from filter_drawer import folder, open_filters, show
+from numbered_walls import numbered_wall, wait_for_zoom
+from playwright.sync_api import Browser, Page, Route, expect
+
 from conftest import (
     artwork_link,
     make_image,
     running_server,
-    wait_for_artwork,
     wait_for_titles,
 )
-from filter_drawer import folder, open_filters, show
-from numbered_walls import numbered_wall, wait_for_zoom
-from playwright.sync_api import Browser, Page, Route, expect
 
 SCROLL_TO = """(x) => {
     const wall = document.querySelector('.wall-scroller');
