@@ -110,7 +110,14 @@ pnpm run test:backend
 pnpm run test:e2e
 ```
 
-`backend/tests/` holds the backend's unit and API tests, grouped like the packages they test. `e2e/` holds the browser tests, a uv project of its own: each starts the real standalone server with a fixture art root and a temporary private data directory, then drives the app in Chromium. Both commands build the frontend first, because the server serves it.
+`backend/tests/` holds the backend's unit and API tests, grouped like the packages they test. `e2e/` holds the browser tests, a uv project of its own: each starts the real standalone server with a fixture art root and a temporary private data directory, then drives the app in Chromium. `test:e2e` builds the frontend first when it changed since the last build, because the server serves it.
+
+Both suites run on several cores with pytest-xdist: the backend tests on every core, the browser tests on at most six. To run tests one at a time, for `pdb` or `-s`, add `-n0`. To run only some of them, give pytest their folder or file:
+
+```bash
+uv run --project backend pytest backend/tests/lookup
+uv run --project e2e pytest e2e/detail/test_favorites.py
+```
 
 Use `pnpm run typecheck` to check the TypeScript frontend without building it.
 

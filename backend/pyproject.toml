@@ -19,6 +19,7 @@ dependencies = [
 [project.optional-dependencies]
 test = [
   "pytest>=8",
+  "pytest-xdist>=3.6",
 ]
 
 [tool.setuptools.packages.find]
@@ -30,7 +31,8 @@ artwall = ["static/*", "static/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-ra", "--import-mode=importlib"]
+# Tests run on every core. Pass -n0 to run in one process, as pdb and -s need.
+addopts = ["-ra", "--import-mode=importlib", "-n", "auto"]
 # Makes tests/support importable.
 pythonpath = ["tests"]
 

@@ -8,6 +8,7 @@ dependencies = [
   "pillow>=10",
   "playwright>=1.66.1",
   "pytest>=8",
+  "pytest-xdist>=3.6",
 ]
 
 [tool.uv]
@@ -18,7 +19,10 @@ package = false
 artwall = { path = "../backend", editable = true }
 
 [tool.pytest.ini_options]
-addopts = ["-ra", "--import-mode=importlib"]
+# Each worker runs its own Chromium and a server per test, so at most six of them
+# leave the computer room for anything else. Pass -n0 to run in one process, as
+# pdb and -s need.
+addopts = ["-ra", "--import-mode=importlib", "-n", "auto", "--maxprocesses", "6"]
 # Makes pages/ and support/ importable.
 pythonpath = ["."]
 

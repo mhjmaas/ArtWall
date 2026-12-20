@@ -110,7 +110,11 @@ def open_museum() -> Iterator[Museum]:
 
     server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
     museum.base = f"http://127.0.0.1:{server.server_port}"
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    # shutdown() waits for serve_forever to look again, every half second by
+    # default, which would add half a second to every test with a museum.
+    threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+    ).start()
     try:
         yield museum
     finally:

@@ -185,7 +185,9 @@ e2e/
   uv run --project e2e pytest e2e
   ```
 
-  The end-to-end tests run against the built frontend, so build first.
+  The end-to-end tests run against the built frontend, so build first. `pnpm run test:e2e` does that when the frontend changed since the last build.
+
+- Both suites run in parallel with pytest-xdist, so a test must not depend on another test or on running alone: it uses its own temporary files and a free port, never a fixed one. Add `-n0` to run tests one at a time.
 
 - Structure is checked by tooling once it is configured: import-linter's contract in `backend/pyproject.toml` for the backend's layers, and ESLint's `import/no-restricted-paths` zones for the frontend's features.
 - When adding tooling, prefer Ruff, one Python type checker (mypy strict or Pyright strict), typescript-eslint with type-aware linting plus the React Hooks ESLint plugin, whose `recommended` preset includes the React Compiler's checks, Prettier for TS/TSX/CSS, Stylelint for CSS, and Vitest with React Testing Library for frontend tests. These are proposed project tooling, not settings currently present in the repository. Keep formatting and linting separate, and run mechanical checks in CI once configured.
