@@ -1,4 +1,4 @@
-import { useMemo, useRef, type RefObject } from "react";
+import { useMemo, useRef, type MouseEvent, type RefObject } from "react";
 import CatalogStatus from "./CatalogStatus";
 import FilterDrawer from "./FilterDrawer";
 import type { WallAnchor } from "./hang";
@@ -6,6 +6,7 @@ import type { Rows } from "./hangGroups";
 import HangingWall from "./HangingWall";
 import LightsChoice from "./LightsChoice";
 import { RandomMenuSection, RandomNotice } from "./RandomWork";
+import { isPlainLeftClick } from "./routing";
 import SetupLinks from "./SetupLinks";
 import { animateStep } from "./stepMotion";
 import { useFilterDrawer } from "./useFilterDrawer";
@@ -94,6 +95,19 @@ export default function ArtworkWall({
     onClose: onCloseFilters,
   });
   const covered = drawer.open && drawer.sheet;
+  // Then the wall shows above the drawer, and a click on it closes the drawer.
+  const besideDrawer = drawer.open && !drawer.sheet;
+  const closeFromWall = (event: MouseEvent) => {
+    const control = (event.target as Element).closest("button, input");
+    // The keyboard and a click for a new tab open an artwork as ever, and the
+    // wall's own buttons work.
+    if (event.detail === 0 || !isPlainLeftClick(event) || control) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    drawer.close();
+  };
   const loadedOptions = useFilterOptions(drawer.open, state.snapshot);
   const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
   // Memoized, because hanging thousands of sections again takes a while.
@@ -180,6 +194,7 @@ export default function ArtworkWall({
             onViewChange={drawer.changeView}
             onWordsUsed={drawer.focusStart}
             onOpenDetail={onOpenDetail}
+            onClose={drawer.close}
           />
         )}
       </header>
@@ -191,7 +206,8 @@ export default function ArtworkWall({
         <section
           ref={scroll.setWall}
           id="wall"
-          className="absolute inset-0"
+          className={`absolute inset-0 ${besideDrawer ? "wall-beside-drawer" : ""}`}
+          onClickCapture={besideDrawer ? closeFromWall : undefined}
           aria-label="Artwork wall"
           aria-busy={state.loading || isScanning(state)}
         >

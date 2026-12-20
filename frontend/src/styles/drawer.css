@@ -102,6 +102,40 @@
     padding: 18px 24px 12px 28px;
   }
 
+  /* The bar, or a question in its place, and the close button at its end. */
+  .drawer-head {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .drawer-head > :first-child {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .drawer-close {
+    display: flex;
+    flex: none;
+    align-items: center;
+    min-height: 44px;
+    margin-inline-end: -12px;
+    padding-inline-start: 16px;
+    border-inline-start: 1px solid var(--color-ledge-line);
+  }
+
+  /* A click on the wall closes the drawer, and the wall says so. */
+  .wall-beside-drawer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in srgb, var(--color-shade) 7%, transparent);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--duration-lift) var(--ease-settle);
+  }
+
   .drawer-bar,
   .drawer-form {
     display: flex;
@@ -185,6 +219,10 @@
     .drawer-tab:hover:not([aria-selected="true"]) {
       background: var(--color-ledge-line);
     }
+
+    .wall-beside-drawer:hover::after {
+      opacity: 1;
+    }
   }
 
   @media (width < 40rem) or (height < 40rem) {
@@ -208,8 +246,22 @@
     .drawer-rail {
       overflow: auto hidden;
       width: auto;
-      padding: 14px 12px 0;
+      padding: 14px 60px 0 12px;
       scrollbar-width: none;
+    }
+
+    /* In the corner of the sheet, beside the tabs, which scroll under it. */
+    .drawer-close {
+      position: absolute;
+      inset-block-start: calc(env(safe-area-inset-top) + 14px);
+      inset-inline-end: max(6px, env(safe-area-inset-right));
+      min-height: 0;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      background: var(--surface);
+      /* The tabs fade out before they pass under it. */
+      box-shadow: -14px 0 12px var(--surface);
     }
 
     .drawer-tabs {

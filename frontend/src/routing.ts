@@ -58,7 +58,7 @@ function detailLocation(pathname: string): DetailLocation | null {
   return { artworkId: null, error: INVALID_DETAIL_MESSAGE };
 }
 
-export function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>): boolean {
+export function isPlainLeftClick(event: MouseEvent): boolean {
   return (
     event.button === 0 &&
     !event.metaKey &&

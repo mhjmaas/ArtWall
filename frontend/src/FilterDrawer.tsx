@@ -5,6 +5,7 @@ import DrawerTabs, { TAB_NAMES } from "./DrawerTabs";
 import type { DrawerView } from "./drawerView";
 import { activeFilterList } from "./filterChoices";
 import FilterTokens from "./FilterTokens";
+import IconButton from "./IconButton";
 import { MATCH_LIMIT } from "./MatchList";
 import type { LoadedOptions } from "./useFilterOptions";
 import { useOptionLists } from "./useOptionLists";
@@ -27,6 +28,7 @@ interface FilterDrawerProps {
   /** The words found an option, which is on now, and they are gone. */
   onWordsUsed: () => void;
   onOpenDetail: (artworkId: string) => void;
+  onClose: () => void;
   ref: RefObject<HTMLElement | null>;
 }
 
@@ -43,6 +45,7 @@ export default function FilterDrawer({
   onViewChange,
   onWordsUsed,
   onOpenDetail,
+  onClose,
   ref,
 }: FilterDrawerProps) {
   const { options, error, reload } = loaded;
@@ -110,27 +113,35 @@ export default function FilterDrawer({
         role={current && "tabpanel"}
         aria-labelledby={current && `${id}-${current.id}`}
       >
-        <DrawerBar
-          title={title}
-          filters={filters}
-          onFiltersChange={onFiltersChange}
-          onSavedSearchesChange={reload}
-        >
-          {current?.sortable && (
-            <button
-              type="button"
-              className="text-link"
-              onClick={() =>
-                onViewChange({
-                  order: view.order === "count" ? "name" : "count",
-                  startId: undefined,
-                })
-              }
-            >
-              {view.order === "count" ? "Most works first" : "Sorted A to Z"}
-            </button>
-          )}
-        </DrawerBar>
+        <div className="drawer-head">
+          <DrawerBar
+            title={title}
+            filters={filters}
+            onFiltersChange={onFiltersChange}
+            onSavedSearchesChange={reload}
+          >
+            {current?.sortable && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() =>
+                  onViewChange({
+                    order: view.order === "count" ? "name" : "count",
+                    startId: undefined,
+                  })
+                }
+              >
+                {view.order === "count" ? "Most works first" : "Sorted A to Z"}
+              </button>
+            )}
+          </DrawerBar>
+          {/* Beside the bar, because a question can take the bar's place. */}
+          <div className="drawer-close">
+            <IconButton name="Close filters" size={20} onPress={onClose}>
+              <path d="M4 4l12 12M16 4L4 16" />
+            </IconButton>
+          </div>
+        </div>
         {view.allFilters && active.length > 0 && (
           <div className="drawer-tokens" role="group" aria-label="Active filters">
             <FilterTokens
