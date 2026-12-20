@@ -1,0 +1,52 @@
+"""Browser test helpers for the form with an artwork's details."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from playwright.sync_api import Locator, Page, expect
+
+
+def button(page: Page, name: str) -> Locator:
+    """Return the button with exactly this name."""
+    return page.get_by_role("button", name=name, exact=True)
+
+
+def box(page: Page, name: str) -> Locator:
+    """Return a field that suggests names."""
+    return page.get_by_role("combobox", name=name, exact=True)
+
+
+def text(page: Page, name: str) -> Locator:
+    """Return a plain field."""
+    return page.get_by_role("textbox", name=name, exact=True)
+
+
+def form(page: Page) -> Locator:
+    """Return the form with its heading."""
+    return page.get_by_role("region", name="Edit details")
+
+
+def count(page: Page) -> Locator:
+    """Return the words about unsaved changes."""
+    return page.locator(".edit-count")
+
+
+def question(page: Page) -> Locator:
+    """Return the question about unsaved changes."""
+    return page.get_by_role("alertdialog", name="Leave without saving?")
+
+
+def open_form(page: Page, name: str = "Edit") -> None:
+    """Turn the label into the form."""
+    button(page, name).click()
+    expect(form(page)).to_be_focused()
+
+
+def stored(page: Page) -> dict[str, Any]:
+    """Return what the catalog has about the artwork that is open."""
+    artwork_id = page.evaluate(
+        "decodeURIComponent(location.pathname.replace('/artwork/', ''))"
+    )
+    detail: dict[str, Any] = page.request.get(f"/api/art/{artwork_id}").json()
+    return detail

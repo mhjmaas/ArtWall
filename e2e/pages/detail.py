@@ -1,0 +1,37 @@
+"""An artwork's page as a user sees it, opened from the wall."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from playwright.sync_api import Browser, Locator, Page
+
+from pages.wall import artwork_link, wait_for_artwork
+from support.server import running_server
+
+
+@contextmanager
+def opened_artwork(
+    browser: Browser,
+    art_root: Path,
+    data_dir: Path,
+    link_title: str = "Sunset One",
+    **options: object,
+) -> Iterator[Page]:
+    """Open an artwork of a fresh server from the wall."""
+    options.setdefault("viewport", {"width": 1440, "height": 900})
+    with running_server(art_root, data_dir) as base_url:
+        page = browser.new_page(base_url=base_url, **options)
+        page.goto("/", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        artwork_link(page, link_title).click()
+        page.get_by_role("heading", level=1, name=link_title).wait_for()
+        page.locator(".detail-label[aria-busy='false']").wait_for()
+        yield page
+
+
+def label_of(page: Page) -> Locator:
+    """Return the museum label."""
+    return page.get_by_role("region", name="Artwork label")

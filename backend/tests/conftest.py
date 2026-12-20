@@ -9,8 +9,6 @@ from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-from playwright.sync_api import Browser, sync_playwright
-from playwright.sync_api import Error as PlaywrightError
 
 from artwall.app import create_app
 from artwall.core.config import Settings
@@ -67,29 +65,3 @@ def museum() -> Iterator[Museum]:
     """Run a museum API on this computer."""
     with open_museum() as museum:
         yield museum
-
-
-@pytest.fixture(scope="module")
-def browser() -> Iterator[Browser]:
-    """Provide a shared headless Chromium instance when available."""
-    with sync_playwright() as playwright:
-        try:
-            browser = playwright.chromium.launch(headless=True)
-        except PlaywrightError as error:
-            pytest.skip(f"Chromium is not available: {error}")
-        else:
-            yield browser
-            browser.close()
-
-
-@pytest.fixture(autouse=True)
-def close_browser_pages(request: pytest.FixtureRequest) -> Iterator[None]:
-    """Close pages with long-lived connections after each browser test."""
-    if "browser" not in request.node.fixturenames:
-        yield
-        return
-    browser = request.getfixturevalue("browser")
-    yield
-    for context in browser.contexts:
-        for page in context.pages:
-            page.close()

@@ -9,6 +9,7 @@
     "build": "pnpm --dir frontend build",
     "start": "pnpm run build && uv run --project backend python -m artwall",
     "test:backend": "pnpm run build && uv run --project backend pytest backend/tests",
+    "test:e2e": "pnpm run build && uv run --project e2e pytest e2e",
     "preview": "pnpm run build && pnpm --dir frontend preview",
     "package": "pnpm run build && uv build backend",
     "typecheck": "pnpm --dir frontend typecheck"

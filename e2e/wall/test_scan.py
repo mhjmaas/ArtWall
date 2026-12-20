@@ -1,0 +1,107 @@
+"""Browser coverage for scan recovery and non-blocking progress."""
+
+from __future__ import annotations
+
+import threading
+from pathlib import Path
+
+from playwright.sync_api import Browser, Route
+
+from pages.wall import wait_for_titles
+from pages.wall_menu import rescan_from_menu
+from support.files import make_image
+from support.server import running_server
+
+
+def test_browser_initial_scan_failure_allows_manual_retry(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """A failed first scan leaves a recoverable error without partial artwork."""
+    art_root = tmp_path / "missing-art"
+    with running_server(art_root, tmp_path / "scan-first-run-data") as base_url:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(base_url, wait_until="domcontentloaded")
+
+        page.wait_for_function(
+            "() => document.querySelector('#scan-status')?.textContent === 'Scan failed'"
+        )
+        wait_for_titles(page, [])
+        message = page.get_by_role("alert")
+        assert "Your art could not be scanned" in message.inner_text()
+        assert page.get_by_text("This wall is still empty").count() == 0
+
+        art_root.mkdir()
+        make_image(art_root / "Recovered.png", (10, 20, 30))
+        message.get_by_role("button", name="Rescan art").click()
+
+        wait_for_titles(page, ["Recovered"])
+        assert message.count() == 0
+
+        make_image(art_root / "Automatic.png", (40, 50, 60))
+        wait_for_titles(page, ["Automatic", "Recovered"])
+
+
+def test_browser_scan_progress_keeps_loaded_wall_available(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """Scan progress does not replace or blank the last committed wall."""
+
+    held_routes: list[Route] = []
+    request_held = threading.Event()
+
+    def hold_rescan(route: Route) -> None:
+        held_routes.append(route)
+        request_held.set()
+
+    with running_server(
+        art_root, tmp_path / "scan-progress-data"
+    ) as base_url:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(base_url, wait_until="domcontentloaded")
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        page.route("**/api/rescan", hold_rescan)
+
+        try:
+            rescan_from_menu(page)
+            assert request_held.wait(2)
+            page.wait_for_function(
+                "() => document.querySelector('#scan-status')?.textContent.includes('Scanning')"
+            )
+            wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+            assert page.locator(".wall-notice").inner_text() == "Scanning art root…"
+            assert page.locator("#wall").get_attribute("aria-busy") == "true"
+        finally:
+            for route in held_routes:
+                route.continue_()
+
+        page.wait_for_function(
+            "() => document.querySelector('#scan-status')?.textContent.includes('Scan complete')"
+        )
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+
+
+def test_browser_failed_rescan_keeps_last_good_wall_and_retries(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """A failed rescan preserves the wall and can be retried after recovery."""
+    with running_server(
+        art_root, tmp_path / "scan-failure-retention-data"
+    ) as base_url:
+        page = browser.new_page(viewport={"width": 1280, "height": 900})
+        page.goto(base_url, wait_until="domcontentloaded")
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+
+        missing_root = art_root.with_name("missing-art")
+        art_root.rename(missing_root)
+        page.wait_for_function(
+            "() => document.querySelector('#scan-status')?.textContent === 'Scan failed'"
+        )
+        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        retry = page.get_by_role("alert").get_by_role("button", name="Rescan art")
+        assert retry.is_visible()
+
+        missing_root.rename(art_root)
+        make_image(art_root / "Recovered.png", (40, 50, 60))
+        retry.click()
+        wait_for_titles(page, ["Recovered", "Copy", "Sunset One", "Blue Ray"])
+        page.get_by_role("alert").wait_for(state="detached")

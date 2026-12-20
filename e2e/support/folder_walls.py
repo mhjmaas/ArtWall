@@ -1,0 +1,80 @@
+"""Browser test helpers for a wall with several folders."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from playwright.sync_api import Browser, Locator, Page
+
+from pages.wall import wait_for_artwork
+from support.files import make_image
+from support.server import running_server
+
+DESKTOP = {"width": 1440, "height": 900}
+TABLET = {"width": 820, "height": 1180}
+PHONE = {"width": 390, "height": 844}
+
+# Headings whose words leave their box, or that touch an artwork.
+HEADING_PROBLEMS = """() => {
+    const overlap = (a, b) => a.left < b.right && b.left < a.right &&
+        a.top < b.bottom && b.top < a.bottom;
+    const places = [...document.querySelectorAll('#wall a')]
+        .map((place) => place.getBoundingClientRect());
+    const wall = document.querySelector('#wall').getBoundingClientRect();
+    return [...document.querySelectorAll('.hung-heading')].flatMap((heading) => {
+        const words = document.createRange();
+        words.selectNodeContents(heading);
+        const inked = words.getBoundingClientRect();
+        const box = heading.getBoundingClientRect();
+        const fits = inked.right <= box.right + 1 && inked.top >= wall.top &&
+            inked.bottom <= wall.bottom && !places.some((place) => overlap(place, box));
+        return fits ? [] : [heading.textContent];
+    });
+}"""
+
+
+def fill_folders(art_root: Path, folders: dict[str, int]) -> None:
+    """Make folders of artworks that all differ, named after their folder."""
+    for number, (folder, count) in enumerate(folders.items()):
+        for index in range(count):
+            name = f"{folder.rpartition('/')[2]} {index:03d}.png"
+            make_image(art_root / folder / name, (index, number, 70))
+
+
+@contextmanager
+def open_folders(
+    browser: Browser,
+    tmp_path: Path,
+    folders: dict[str, int],
+    screen: dict[str, int] = DESKTOP,
+    path: str = "/",
+) -> Iterator[Page]:
+    """Open the wall of a library with these folders."""
+    fill_folders(tmp_path / "art", folders)
+    with running_server(tmp_path / "art", tmp_path / "data") as base_url:
+        page = browser.new_page(
+            base_url=base_url, viewport=screen, reduced_motion="reduce"
+        )
+        # The first scan may still be running, and its snapshots would add requests.
+        page.request.post("/api/rescan")
+        page.goto(path, wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        yield page
+
+
+def heading_words(page: Page) -> list[list[str]]:
+    """Return the lines of every heading in the page, in document order."""
+    return [
+        text.split("\n")
+        for text in page.locator(".hung-heading").evaluate_all(
+            "(all) => all.map((one) => [...one.children]"
+            ".map((line) => line.textContent).join('\\n'))"
+        )
+    ]
+
+
+def slider(page: Page) -> Locator:
+    """Return the wall map's control."""
+    return page.get_by_role("slider", name="Position along the wall")

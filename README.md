@@ -105,11 +105,13 @@ The Python distributions are written to `backend/dist/`.
 ```bash
 pnpm install --frozen-lockfile
 uv sync --project backend --extra test
+uv sync --project e2e
 pnpm run test:backend
+pnpm run test:e2e
 ```
 
-The test command builds the frontend first because the browser tests start the standalone server.
+`backend/tests/` holds the backend's unit and API tests, grouped like the packages they test. `e2e/` holds the browser tests, a uv project of its own: each starts the real standalone server with a fixture art root and a temporary private data directory, then drives the app in Chromium. Both commands build the frontend first, because the server serves it.
 
 Use `pnpm run typecheck` to check the TypeScript frontend without building it.
 
-The browser test starts the real standalone server with a fixture art root and a temporary private data directory, then drives the wall in Chromium. If Chromium is not installed, run `uv run --project backend playwright install chromium` first.
+If Chromium is not installed, run `uv run --project e2e playwright install chromium` first.
