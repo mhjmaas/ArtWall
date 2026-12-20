@@ -40,8 +40,8 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | --- | --- |
 | `app.py` | `create_app`, which puts the packages together and includes their routers |
 | `editing/` | Saving what a user changed about an artwork |
-| `lookup/`, `wall/`, `saved_searches/`, `sending/` | The metadata sources and looking up an artwork in them; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; sending artwork to a Frame, and practice sends |
-| `scanning/`, `thumbnails/` | When the art root is scanned and what is known about it; making and keeping thumbnails |
+| `lookup/`, `wall/`, `saved_searches/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; sending artwork to a Frame, and practice sends; the browser app's page at each of its addresses |
+| `scanning/`, `thumbnails/` | When the art root is scanned and what is known about it; making and keeping thumbnails, and serving them and the originals |
 | `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, the Active result set with its filters and options, saved searches, and what saving an edit changes |
 | `art_root/` | Finding images in the art root, reading them and their sidecars, telling changed files, and watching it |
 | `artworks/` | What an artwork is: its record, origins, styles, and how names and words are compared |

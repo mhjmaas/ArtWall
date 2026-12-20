@@ -1,13 +1,28 @@
-"""HTTP routes for persisted artwork favorite attributes."""
+"""HTTP routes for the wall and an artwork's page: pages of the Active result set,
+what can filter it, an artwork's place in it, random work, and Favorites."""
 
-from collections.abc import Callable
+from __future__ import annotations
+
+from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.active_filters import ActiveFilters
+from artwall.catalog.collection_filters import InvalidCollectionFilter
 from artwall.catalog.store import Catalog
+from artwall.wall.dependencies import active_filters
+from artwall.wall.pages import (
+    options_payload,
+    page_payload,
+    public_artwork_detail,
+    random_payload,
+)
+
+DEFAULT_PAGE_SIZE = 48
+MAX_PAGE_SIZE = 100
 
 
 class FavoriteInput(BaseModel):
@@ -16,11 +31,10 @@ class FavoriteInput(BaseModel):
     favorite: bool
 
 
-def create_favorite_router(
-    catalog: Catalog,
-    serialize: Callable[[ArtworkRecord], dict[str, Any]],
-) -> APIRouter:
-    """Build favorite routes using the application's artwork serializer."""
+def create_wall_router(catalog: Catalog) -> APIRouter:
+    """Build the routes of the wall. An artwork's details come last, because their
+    address takes any path under /api/art/, so include this router after the others
+    that read one."""
     router = APIRouter()
 
     @router.put("/api/art/{artwork_id:path}/favorite")
@@ -28,6 +42,65 @@ def create_favorite_router(
         record = catalog.set_favorite(artwork_id, payload.favorite)
         if record is None:
             raise HTTPException(status_code=404, detail="Artwork not found")
-        return serialize(record)
+        return public_artwork_detail(record)
+
+    @router.get("/api/art")
+    def list_artwork(
+        limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+        offset: int | None = Query(None, ge=0),
+        after: str | None = Query(None),
+        filters: ActiveFilters = Depends(active_filters),
+    ) -> dict[str, Any]:
+        if offset is not None and after is not None:
+            raise HTTPException(
+                status_code=422,
+                detail="Offset and after are mutually exclusive",
+            )
+        try:
+            page = catalog.snapshot_page(limit, offset, filters, after)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+        return page_payload(page)
+
+    @router.get("/api/art/options")
+    def filter_options() -> JSONResponse:
+        """List everything that can filter the wall, counted over the catalog."""
+        # As for the sections, there may be thousands.
+        return JSONResponse(options_payload(catalog.filter_options()))
+
+    @router.get("/api/art/position")
+    def artwork_position(
+        id: str = Query(..., min_length=1),
+        filters: ActiveFilters = Depends(active_filters),
+    ) -> dict[str, Any]:
+        """Find an artwork in the Active result set; null when it is not in it."""
+        try:
+            return asdict(catalog.place_of(id, filters))
+        except InvalidCollectionFilter as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @router.get("/api/art/random")
+    def random_artwork(
+        leave_out: str | None = Query(None),
+        filters: ActiveFilters = Depends(active_filters),
+    ) -> dict[str, Any] | None:
+        """Choose any artwork of the Active result set; null when it is empty."""
+        try:
+            return random_payload(catalog.choose_random(filters, leave_out))
+        except InvalidCollectionFilter as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
+
+    @router.get("/api/art/sections")
+    def artwork_sections() -> JSONResponse:
+        """List the folders that directly hold artwork, in wall order."""
+        # Skips FastAPI's encoder, which is slow for thousands of sections.
+        return JSONResponse(asdict(catalog.sections()))
+
+    @router.get("/api/art/{artwork_id:path}")
+    def artwork_detail(artwork_id: str) -> dict[str, Any]:
+        record = catalog.get(artwork_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Artwork not found")
+        return public_artwork_detail(record)
 
     return router
