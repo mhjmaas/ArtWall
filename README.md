@@ -33,14 +33,14 @@ The command builds the frontend once before starting both servers. Open the Vite
 
 `ART_ROOT` is only read. SQLite and generated thumbnails are written below `DATA_DIR`; neither directory needs to be shared with Home Assistant. Real environment variables take precedence over `.env`.
 
-The app scans on startup, when **Rescan art** is pressed, and automatically when supported image files are added, modified, or deleted. Filesystem events are debounced and coalesced into background single-flight scans; there is no periodic refresh timer. The wall requests 48 entries at a time and uses lazy thumbnails and placeholders. Sidecar-only changes do not trigger automatic scans.
+The app scans on startup, when **Rescan art** is pressed, and automatically when supported image files are added, modified, or deleted. Filesystem events are debounced and coalesced into background single-flight scans; there is no periodic refresh timer. The wall requests 48-entry natural-order keyset batches, prefetches near the scroll edge, virtualizes large loaded walls, and uses lazy thumbnails with a bounded in-memory LRU. It uses a vertical multi-column grid below 768px and horizontal scrolling rows above that breakpoint. Sidecar-only changes do not trigger automatic scans.
 
 ## API
 
 - `POST /api/rescan` scans and atomically replaces the catalog snapshot, returning scan status and a bounded first batch.
 - `GET /api/scan/status` reports queued, scanning, completed, and failed scan states, including the latest commit timestamp and trigger.
 - `GET /api/scan/events` streams those status and commit events over SSE for the wall, with heartbeat and reconnect support.
-- `GET /api/art?limit=48&offset=0` returns a deterministic catalog page with `items`, `total`, `next_offset`, and `has_more`.
+- `GET /api/art?limit=48` returns the first deterministic natural-order keyset batch with `items`, `total`, `next_cursor`, and `has_more`. Pass `after=<next_cursor>` (or a raw Artwork ID) for the next batch. Legacy `offset` requests remain supported and include `next_offset`.
 - `GET /api/art?favorite=true` returns only favorite artworks and composes with the existing text, folder, collection, and saved-search filters.
 - `PUT /api/art/{artwork_id}/favorite` accepts `{"favorite": true}` or `{"favorite": false}` and persists that attribute in the catalog.
 - `GET /api/saved-searches` lists named saved searches. `POST /api/saved-searches` creates one; `PUT` and `DELETE /api/saved-searches/{name}` update or remove it. Saved searches are stored in the catalog SQLite database.

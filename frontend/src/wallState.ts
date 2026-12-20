@@ -15,6 +15,7 @@ export interface FilterState {
 export interface WallState {
   items: Artwork[];
   offset: number;
+  nextCursor: string | null;
   total: number;
   hasMore: boolean;
   folderOptions: string[];
@@ -36,6 +37,7 @@ export const initialFilters: FilterState = {
 export const initialWallState: WallState = {
   items: [],
   offset: 0,
+  nextCursor: null,
   total: 0,
   hasMore: false,
   folderOptions: [],
@@ -108,7 +110,12 @@ export function applyArtworkPage(
   return {
     ...previous,
     items: append ? [...previous.items, ...payload.items] : payload.items,
-    offset: payload.offset + payload.items.length,
+    offset: append
+      ? previous.offset + payload.items.length
+      : payload.offset + payload.items.length,
+    nextCursor: payload.has_more
+      ? (payload.next_cursor ?? payload.items.at(-1)?.id ?? null)
+      : null,
     total: payload.total,
     hasMore: payload.has_more,
     folderOptions: payload.folders,

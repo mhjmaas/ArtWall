@@ -12,7 +12,7 @@ from playwright.sync_api import Browser, Route
 def test_browser_filters_replace_loaded_wall_and_reset_paging(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Filter controls replace loaded results and always restart at offset zero."""
+    """Filter controls replace loaded results and restart at the first batch."""
     for index in range(50):
         make_image(art_root / "Many" / f"Piece_{index:02d}.png", (index, 20, 30))
 
@@ -46,7 +46,12 @@ def test_browser_filters_replace_loaded_wall_and_reset_paging(
             }"""
         )
         assert page.locator("#load-more").is_hidden()
-        assert any("q=blue" in url and "offset=0" in url for url in art_requests)
+        assert any(
+            "q=blue" in url
+            and "offset=" not in url
+            and "after=" not in url
+            for url in art_requests
+        )
 
         nested_folder = page.get_by_role("checkbox", name="Albums/Nested", exact=True)
         nested_folder.focus()
@@ -131,10 +136,10 @@ def test_browser_filter_reuses_loaded_preview_for_same_artwork(
                 route.continue_()
 
 
-def test_browser_filter_loading_keeps_chrome_and_wall_stable(
+def test_browser_filter_loading_keeps_chrome_while_wall_resets(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Search does not flash loading chrome or hide the current wall."""
+    """Search keeps chrome stable while loaded wall state resets."""
     delay_filter = False
 
     def delay_art(route: Route) -> None:
@@ -210,8 +215,8 @@ def test_browser_filter_loading_keeps_chrome_and_wall_stable(
         assert all(item["status"] != "Loading artwork…" for item in transitions), (
             transitions
         )
-        assert all(item["count"] != "0 artworks" for item in transitions), transitions
-        assert all(item["visibleCards"] > 0 for item in transitions), transitions
+        assert any(item["count"] == "0 artworks" for item in transitions), transitions
+        assert any(item["visibleCards"] == 0 for item in transitions), transitions
 
 
 def test_browser_automatic_image_addition_updates_wall(

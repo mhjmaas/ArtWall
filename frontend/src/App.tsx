@@ -1,67 +1,42 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import type { CollectionOption } from "./api";
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
-import {
-  errorMessage,
-  requestArtworkPage,
-  requestRescanPage,
-  type Artwork,
-  type ArtworkPage,
-} from "./api";
+import DetailFilters from "./DetailFilters";
 import {
   detailLocationFromPath,
   detailPath,
   type DetailLocation,
 } from "./routing";
+import { useWallData } from "./useWallData";
 import {
-  artworkPageUrl,
   toggleCollection,
   toggleFavorites,
   toggleFolder,
 } from "./wallRequest";
-import {
-  applyArtworkPage,
-  applyFavoriteUpdate,
-  initialFilters,
-  initialWallState,
-  type FilterState,
-  type WallState,
-} from "./wallState";
-import { useScanStatus } from "./useScanStatus";
+import type { FilterState } from "./wallState";
 
 export default function App() {
-  const [state, setState] = useState<WallState>(initialWallState);
-  const [filters, setFilters] = useState<FilterState>(initialFilters);
-  const filtersRef = useRef(filters);
-  filtersRef.current = filters;
   const [detailLocation, setDetailLocation] = useState<DetailLocation>(() =>
     detailLocationFromPath(window.location.pathname),
   );
   const detailId = detailLocation.artworkId;
-  const loadingRef = useRef(false);
-  const filteringRef = useRef(false);
-  const wallRequestRef = useRef(0);
-  const wallAbortRef = useRef<AbortController | null>(null);
+  const {
+    state,
+    filters,
+    cancelWallRequests,
+    invalidateWallRequests,
+    loadFirstPage,
+    loadMore,
+    changeFilters: resetWallFilters,
+    favoriteChanged,
+    rescan,
+  } = useWallData(detailId);
 
-  const beginWallRequest = useCallback(() => {
-    wallAbortRef.current?.abort();
-    const controller = new AbortController();
-    wallAbortRef.current = controller;
-    return controller;
-  }, []);
-
-  const invalidateWallRequests = useCallback(() => {
-    wallRequestRef.current += 1;
-    wallAbortRef.current?.abort();
-    wallAbortRef.current = null;
-    loadingRef.current = false;
-    filteringRef.current = false;
-    setState((previous) => ({
-      ...previous,
-      loading: false,
-      filtering: false,
-    }));
-  }, []);
+  const showWall = () => {
+    window.history.pushState(null, "", "/");
+    setDetailLocation({ artworkId: null, error: null });
+  };
 
   const openDetail = (artworkId: string) => {
     invalidateWallRequests();
@@ -71,194 +46,19 @@ export default function App() {
 
   const closeDetail = () => {
     invalidateWallRequests();
-    window.history.pushState(null, "", "/");
-    setDetailLocation({ artworkId: null, error: null });
+    showWall();
   };
-
-  const setLoading = useCallback((loading: boolean) => {
-    loadingRef.current = loading;
-    if (!loading) {
-      filteringRef.current = false;
-    }
-    setState((previous) => ({
-      ...previous,
-      loading,
-      filtering: loading ? previous.filtering : false,
-    }));
-  }, []);
-
-  const showPage = useCallback((payload: ArtworkPage, append = false) => {
-    setState((previous) => applyArtworkPage(previous, payload, append));
-  }, []);
-
-  const fetchFirstPage = useCallback(
-    (signal: AbortSignal) =>
-      requestArtworkPage(artworkPageUrl(filters, 0), { signal }),
-    [filters],
-  );
-
-  const applyFirstPage = useCallback(
-    (payload: ArtworkPage) => {
-      showPage(payload);
-      if (payload.error) {
-        setState((previous) => ({
-          ...previous,
-          error: payload.error ?? null,
-        }));
-      }
-    },
-    [showPage],
-  );
-
-  const loadFirstPage = useCallback(async () => {
-    const requestId = ++wallRequestRef.current;
-    const controller = beginWallRequest();
-    setLoading(true);
-    try {
-      const payload = await fetchFirstPage(controller.signal);
-      if (requestId !== wallRequestRef.current) {
-        return;
-      }
-      applyFirstPage(payload);
-    } catch (error) {
-      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
-        return;
-      }
-      setState((previous) => ({
-        ...previous,
-        scanStatus: "Catalog unavailable",
-        error: `The catalog could not be loaded. ${errorMessage(error)}`,
-      }));
-    } finally {
-      if (requestId === wallRequestRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [applyFirstPage, beginWallRequest, fetchFirstPage, setLoading]);
-
-  const loadFirstPageRef = useRef(loadFirstPage);
-  loadFirstPageRef.current = loadFirstPage;
-
-  const favoriteChanged = (updated: Artwork) => {
-    const refresh = loadingRef.current || filteringRef.current;
-    invalidateWallRequests();
-    setState((previous) =>
-      applyFavoriteUpdate(
-        previous,
-        updated,
-        filtersRef.current.favoritesOnly,
-      ),
-    );
-    if (refresh || filtersRef.current.favoritesOnly) {
-      void loadFirstPageRef.current();
-    }
-  };
-
-  const loadMore = useCallback(async () => {
-    if (loadingRef.current || filteringRef.current || !state.hasMore) {
-      return;
-    }
-
-    const requestId = ++wallRequestRef.current;
-    const controller = beginWallRequest();
-    setLoading(true);
-    try {
-      const payload = await requestArtworkPage(
-        artworkPageUrl(filters, state.offset),
-        { signal: controller.signal },
-      );
-      if (requestId !== wallRequestRef.current) {
-        return;
-      }
-      showPage(payload, true);
-    } catch (error) {
-      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
-        return;
-      }
-      setState((previous) => ({
-        ...previous,
-        error: `More artwork could not be loaded. ${errorMessage(error)}`,
-      }));
-    } finally {
-      if (requestId === wallRequestRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [beginWallRequest, filters, setLoading, showPage, state.hasMore, state.offset]);
 
   const changeFilters = (next: FilterState) => {
-    invalidateWallRequests();
-    if (detailId !== null) {
-      window.history.pushState(null, "", "/");
-      setDetailLocation({ artworkId: null, error: null });
-    }
-    filteringRef.current = true;
-    setState((previous) => ({
-      ...previous,
-      loading: true,
-      filtering: true,
-      error: null,
-    }));
-    setFilters(next);
+    resetWallFilters(next, detailId !== null ? showWall : undefined);
   };
-
-  const { markCommitHandled, setCommitPaused } = useScanStatus(loadFirstPage, {
-    detailId,
-    onStatusChange: (update) =>
-      setState((previous) => ({ ...previous, ...update })),
-  });
-
-  const rescan = useCallback(async () => {
-    if (loadingRef.current && !filteringRef.current) {
-      return;
-    }
-    if (filteringRef.current) {
-      invalidateWallRequests();
-    }
-
-    setCommitPaused(true);
-    const requestId = ++wallRequestRef.current;
-    const controller = beginWallRequest();
-    setLoading(true);
-    setState((previous) => ({
-      ...previous,
-      scanStatus: "Scanning art root…",
-      error: null,
-    }));
-    try {
-      const payload = await requestRescanPage("/api/rescan", {
-        method: "POST",
-        signal: controller.signal,
-      });
-      if (requestId !== wallRequestRef.current) {
-        return;
-      }
-      markCommitHandled(payload.committed_at);
-      const firstPage = await fetchFirstPage(controller.signal);
-      if (requestId !== wallRequestRef.current) {
-        return;
-      }
-      applyFirstPage(firstPage);
-      setState((previous) => ({
-        ...previous,
-        scanStatus: `Scan complete — ${payload.count} ${payload.count === 1 ? "artwork" : "artworks"}`,
-      }));
-    } catch (error) {
-      if (requestId !== wallRequestRef.current || controller.signal.aborted) {
-        return;
-      }
-      setState((previous) => ({
-        ...previous,
-        scanStatus: "Scan failed",
-        error: `The scan could not be completed. ${errorMessage(error)}`,
-      }));
-    } finally {
-      setCommitPaused(false);
-      if (requestId === wallRequestRef.current) {
-        setLoading(false);
-      }
-    }
-  }, [applyFirstPage, beginWallRequest, fetchFirstPage, markCommitHandled, setCommitPaused, setLoading]);
+  const queryChanged = (query: string) =>
+    changeFilters({ ...filters, query });
+  const folderToggled = (folder: string) =>
+    changeFilters(toggleFolder(filters, folder));
+  const collectionToggled = (collection: CollectionOption) =>
+    changeFilters(toggleCollection(filters, collection));
+  const favoritesToggled = () => changeFilters(toggleFavorites(filters));
 
   useEffect(() => {
     const handleLocationChange = () => {
@@ -270,16 +70,12 @@ export default function App() {
   }, [invalidateWallRequests]);
 
   useEffect(() => {
-    if (detailId !== null || detailLocation.error !== null) {
-      return;
+    if (detailLocation.error === null) {
+      void loadFirstPage();
+      return cancelWallRequests;
     }
-    void loadFirstPage();
-    return () => {
-      wallRequestRef.current += 1;
-      wallAbortRef.current?.abort();
-      loadingRef.current = false;
-    };
-  }, [detailId, detailLocation.error, loadFirstPage]);
+    return undefined;
+  }, [detailId, detailLocation.error, loadFirstPage, cancelWallRequests]);
 
   if (detailLocation.error !== null) {
     return (
@@ -303,12 +99,23 @@ export default function App() {
 
   if (detailId !== null) {
     return (
-      <ArtworkDetail
-        key={detailId}
-        artworkId={detailId}
-        onClose={closeDetail}
-        onFavoriteChange={favoriteChanged}
-      />
+      <>
+        <DetailFilters
+          filters={filters}
+          folderOptions={state.folderOptions}
+          collectionOptions={state.collectionOptions}
+          onQueryChange={queryChanged}
+          onFolderToggle={folderToggled}
+          onCollectionToggle={collectionToggled}
+          onFavoritesToggle={favoritesToggled}
+        />
+        <ArtworkDetail
+          key={detailId}
+          artworkId={detailId}
+          onClose={closeDetail}
+          onFavoriteChange={favoriteChanged}
+        />
+      </>
     );
   }
 
@@ -319,10 +126,10 @@ export default function App() {
       onOpenDetail={openDetail}
       onRescan={() => void rescan()}
       onLoadMore={() => void loadMore()}
-      onQueryChange={(query) => changeFilters({ ...filters, query })}
-      onFolderToggle={(folder) => changeFilters(toggleFolder(filters, folder))}
-      onCollectionToggle={(collection) => changeFilters(toggleCollection(filters, collection))}
-      onFavoritesToggle={() => changeFilters(toggleFavorites(filters))}
+      onQueryChange={queryChanged}
+      onFolderToggle={folderToggled}
+      onCollectionToggle={collectionToggled}
+      onFavoritesToggle={favoritesToggled}
       onFavoriteChange={favoriteChanged}
     />
   );

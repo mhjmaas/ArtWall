@@ -9,6 +9,9 @@
   --color-line: #46534a;
   --color-accent: #e0bd78;
   --font-sans: "Avenir Next", "Segoe UI", sans-serif;
+  --spacing-sm: 0.75rem;
+  --spacing-md: 1rem;
+  --spacing-lg: 1.5rem;
 }
 
 @layer base {
@@ -46,5 +49,59 @@
     display: block;
     padding: 24px;
     color: var(--color-ink);
+  }
+}
+
+@layer components {
+  .art-wall-grid {
+    display: grid;
+    min-width: 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-sm);
+  }
+
+  .compact-wall-rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-lg);
+  }
+
+  .compact-wall-row,
+  .virtual-wall-row {
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-color: var(--color-line) var(--color-ground);
+    scrollbar-width: thin;
+  }
+
+  .compact-wall-row {
+    display: flex;
+    gap: var(--spacing-lg);
+  }
+
+  .compact-wall-row .art-card {
+    flex: 0 0 clamp(15rem, 28vw, 21.25rem);
+  }
+
+  .art-wall-grid:focus-within,
+  .compact-wall-row:focus-within,
+  .virtual-wall-row:focus-within {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 4px;
+  }
+
+  .virtual-card .art-card {
+    height: 100%;
+  }
+
+  .virtual-card .artwork-frame {
+    flex: none;
+  }
+
+  .virtual-card .card-copy {
+    height: 7rem;
+    overflow: hidden;
   }
 }

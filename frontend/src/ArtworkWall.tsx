@@ -1,84 +1,16 @@
-import { useState } from "react";
+import { useEffect, useRef } from "react";
 import type { Artwork, CollectionOption } from "./api";
-import FavoriteButton from "./FavoriteButton";
-import { detailPath, isPlainLeftClick } from "./routing";
+import CompactWall from "./CompactWall";
+import VirtualWall from "./VirtualWall";
 import WallFilters from "./WallFilters";
 import type { FilterState, WallState } from "./wallState";
+import { VIRTUALIZATION_THRESHOLD } from "./virtualLayout";
 
 const primaryButtonClasses =
   "flex-none cursor-pointer border border-accent bg-accent px-3 py-2.5 text-[0.85rem] font-semibold text-ground transition-colors motion-reduce:transition-none hover:border-ink hover:bg-ink focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-[0.55] sm:px-[1.0625rem] sm:py-[0.6875rem] sm:text-base";
 
 const secondaryButtonClasses =
   "flex-none cursor-pointer border border-line bg-transparent px-4 py-3 font-semibold text-ink transition-colors motion-reduce:transition-none hover:border-accent hover:bg-surface hover:text-accent focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent disabled:cursor-wait disabled:opacity-[0.55]";
-
-type ImageStatus = "loading" | "loaded" | "error";
-
-function ArtworkCard({
-  artwork,
-  onOpen,
-  onFavoriteChange,
-}: {
-  artwork: Artwork;
-  onOpen: (artworkId: string) => void;
-  onFavoriteChange: (artwork: Artwork) => void;
-}) {
-  const [imageStatus, setImageStatus] = useState<ImageStatus>("loading");
-
-  let placeholderText = "";
-  if (imageStatus === "loading") {
-    placeholderText = "Preview loading";
-  } else if (imageStatus === "error") {
-    placeholderText = "Preview unavailable";
-  }
-
-  return (
-    <article
-      className={`art-card relative min-w-0 overflow-hidden border border-line bg-surface shadow-[0_14px_28px_rgba(0,0,0,0.16)] ${imageStatus === "error" ? "has-error" : ""}`}
-      data-artwork-id={artwork.id}
-    >
-      <a
-        href={detailPath(artwork.id)}
-        className="block no-underline focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-accent"
-        onClick={(event) => {
-          if (isPlainLeftClick(event)) {
-            event.preventDefault();
-            onOpen(artwork.id);
-          }
-        }}
-      >
-        <div className="artwork-frame relative aspect-[4/3] overflow-hidden bg-frame">
-          <div
-            className={`placeholder absolute inset-0 grid place-items-center p-5 text-center text-[0.9rem] ${imageStatus === "error" ? "text-ink" : "text-muted"}`}
-          >
-            {placeholderText}
-          </div>
-          <img
-            src={artwork.thumbnail_url}
-            alt={artwork.title}
-            loading="lazy"
-            decoding="async"
-            className={`absolute inset-0 h-full w-full object-contain transition-opacity duration-200 ease-out motion-reduce:transition-none ${imageStatus === "loaded" ? "is-loaded opacity-100" : "opacity-0"}`}
-            onLoad={() => setImageStatus("loaded")}
-            onError={() => setImageStatus("error")}
-          />
-        </div>
-        <div className="card-copy p-3 sm:px-[1.0625rem] sm:py-4 sm:pb-[1.125rem]">
-          <h2 className="m-0 text-[1.05rem] font-semibold tracking-[-0.015em] [overflow-wrap:anywhere]">
-            {artwork.title}
-          </h2>
-          <p className="mt-2 text-[0.82rem] leading-[1.45] text-muted [overflow-wrap:anywhere]">
-            {artwork.relative_path}
-          </p>
-        </div>
-      </a>
-      <FavoriteButton
-        artwork={artwork}
-        onChange={onFavoriteChange}
-        className="absolute right-2 top-2 z-10"
-      />
-    </article>
-  );
-}
 
 interface ArtworkWallProps {
   state: WallState;
@@ -105,6 +37,25 @@ export default function ArtworkWall({
   onFavoritesToggle,
   onFavoriteChange,
 }: ArtworkWallProps) {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel || !state.hasMore) {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          onLoadMore();
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [onLoadMore, state.hasMore]);
+
   const countLabel = `${state.total} ${state.total === 1 ? "artwork" : "artworks"}`;
   const hasActiveFilters =
     filters.query.length > 0 ||
@@ -114,6 +65,7 @@ export default function ArtworkWall({
   const emptyMessage = hasActiveFilters
     ? "No artwork matches the current search and filters."
     : "No artwork found. Add images to the art root, then rescan.";
+  const busy = state.loading || state.scanning;
 
   return (
     <div className="min-h-screen bg-ground text-ink">
@@ -163,31 +115,36 @@ export default function ArtworkWall({
           onFavoritesToggle={onFavoritesToggle}
         />
 
-        <section
-          id="wall"
-          className="grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-6"
-          aria-label="Artwork wall"
-          aria-busy={state.loading || state.scanning}
-        >
-          {state.items.map((artwork) => (
-            <ArtworkCard
-              key={`${artwork.id}:${artwork.thumbnail_url}`}
-              artwork={artwork}
-              onOpen={onOpenDetail}
-              onFavoriteChange={onFavoriteChange}
-            />
-          ))}
-        </section>
+        {state.items.length > VIRTUALIZATION_THRESHOLD ? (
+          <VirtualWall
+            items={state.items}
+            busy={busy}
+            hasMore={state.hasMore}
+            onOpenDetail={onOpenDetail}
+            onFavoriteChange={onFavoriteChange}
+            onLoadMore={onLoadMore}
+          />
+        ) : (
+          <CompactWall
+            items={state.items}
+            busy={busy}
+            hasMore={state.hasMore}
+            onOpenDetail={onOpenDetail}
+            onFavoriteChange={onFavoriteChange}
+            onLoadMore={onLoadMore}
+          />
+        )}
+        <div
+          ref={sentinelRef}
+          id="wall-sentinel"
+          className="h-px"
+          aria-hidden="true"
+        />
 
         <p
           id="empty-state"
           className="my-7 border border-line p-[1.375rem] text-muted"
-          hidden={
-            state.loading ||
-            state.scanning ||
-            state.total !== 0 ||
-            state.error !== null
-          }
+          hidden={busy || state.total !== 0 || state.error !== null}
         >
           {emptyMessage}
         </p>

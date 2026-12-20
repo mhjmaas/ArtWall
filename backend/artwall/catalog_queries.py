@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import sqlite3
 
+from artwall.catalog_page import MAX_CATALOG_ORDER, CatalogCursor
+
 
 def count_page(
     connection: sqlite3.Connection,
@@ -147,8 +149,15 @@ def select_page(
     limit: int,
     offset: int,
     favorite: bool | None = None,
+    after: CatalogCursor | None = None,
 ) -> list[sqlite3.Row]:
     """Select one ordered page matching the supplied Active result filters."""
+    if after is not None and (
+        after.order < 0 or after.order > MAX_CATALOG_ORDER or not after.artwork_id
+    ):
+        raise ValueError("Invalid keyset cursor")
+    cursor_order = after.order if after is not None else None
+    cursor_id = after.artwork_id if after is not None else None
     return connection.execute(
         """
         WITH text_terms(term) AS (
@@ -182,7 +191,7 @@ def select_page(
         )
         SELECT
             id, sha256, relative_path, title, artist, year, tags, collections, favorite,
-            width, height, orientation, format, file_size, modified_at
+            width, height, orientation, format, file_size, modified_at, catalog_order
         FROM artworks
         WHERE (? IS NULL OR artworks.favorite = ?)
           AND NOT EXISTS (
@@ -262,7 +271,12 @@ def select_page(
                 )
             )
         )
-        ORDER BY relative_path COLLATE NOCASE, relative_path, id
+        AND (
+            ? IS NULL
+            OR catalog_order > ?
+            OR (catalog_order = ? AND id > ?)
+        )
+        ORDER BY catalog_order, id
         LIMIT ? OFFSET ?
         """,
         (
@@ -272,6 +286,10 @@ def select_page(
             saved_search_values,
             favorite,
             favorite,
+            cursor_order,
+            cursor_order,
+            cursor_order,
+            cursor_id,
             limit,
             offset,
         ),

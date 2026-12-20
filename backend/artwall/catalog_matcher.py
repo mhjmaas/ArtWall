@@ -71,7 +71,7 @@ class CatalogMatcher:
             """
             SELECT
                 id, sha256, relative_path, title, artist, year, tags, collections, favorite,
-                width, height, orientation, format, file_size, modified_at
+                width, height, orientation, format, file_size, modified_at, catalog_order
             FROM artworks
             WHERE id = ?
             """,

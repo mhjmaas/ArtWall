@@ -5,12 +5,12 @@ const PAGE_SIZE = 48;
 
 export function artworkPageUrl(
   filters: FilterState,
-  offset: number,
+  cursor: string | null = null,
 ): string {
-  const parameters = new URLSearchParams({
-    limit: String(PAGE_SIZE),
-    offset: String(offset),
-  });
+  const parameters = new URLSearchParams({ limit: String(PAGE_SIZE) });
+  if (cursor) {
+    parameters.set("after", cursor);
+  }
   if (filters.query) {
     parameters.set("q", filters.query);
   }

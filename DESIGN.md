@@ -118,7 +118,7 @@ The palette is **Olive and brass**: deep muted green-charcoal surfaces, warm ivo
 
 The page uses a full-height ground with a centered maximum width of 90rem. The header places the wordmark and primary rescan action at opposite ends; the wall sits below a compact status/count row.
 
-Artwork cards use a two-column grid on small screens and a four-column grid from the medium breakpoint (768px), with 0.75rem gaps on small screens and 1.5rem gaps at larger sizes. Image frames use a 4:3 aspect ratio and contain the image without cropping it. Pagination controls remain centered below the wall.
+Below 768px, artwork cards use a vertical multi-column grid with 0.75rem gaps. At 768px and above, the wall uses horizontal scrolling rows with 1.5rem gaps. Image frames use a 4:3 aspect ratio and contain the image without cropping it. Large loaded walls virtualize offscreen cards and rows; thumbnails load lazily through a bounded in-memory LRU. A manual Load more control remains available as a fallback beside automatic edge prefetching.
 
 ## Elevation & Depth
 

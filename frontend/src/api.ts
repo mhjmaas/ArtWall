@@ -31,6 +31,7 @@ export interface ArtworkPage {
   limit: number;
   offset: number;
   next_offset: number | null;
+  next_cursor?: string | null;
   has_more: boolean;
   folders: string[];
   collections: CollectionOption[];
@@ -132,6 +133,9 @@ function isArtworkPage(value: unknown): value is ArtworkPage {
     isFiniteNumber(value.limit) &&
     isFiniteNumber(value.offset) &&
     (value.next_offset === null || isFiniteNumber(value.next_offset)) &&
+    (value.next_cursor === undefined ||
+      value.next_cursor === null ||
+      (typeof value.next_cursor === "string" && value.next_cursor.length > 0)) &&
     typeof value.has_more === "boolean" &&
     Array.isArray(value.folders) &&
     value.folders.every((folder: unknown) => typeof folder === "string") &&

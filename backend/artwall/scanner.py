@@ -38,6 +38,7 @@ class ArtworkRecord:
     tags: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
     favorite: bool = False
+    catalog_order: int = 0
 
     def as_dict(self) -> dict[str, Any]:
         """Return JSON-serializable catalog and metadata fields."""

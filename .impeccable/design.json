@@ -122,6 +122,14 @@
       "css": ".ds-artwork-card { min-width: 0; overflow: hidden; background: var(--color-surface); color: var(--color-ink); border: 1px solid var(--color-line); border-radius: 0; box-shadow: 0 14px 28px rgba(0, 0, 0, 0.16); } .ds-artwork-frame { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: var(--color-frame); } .ds-artwork-placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 1.25rem; color: var(--color-muted); text-align: center; font-size: 0.9rem; } .ds-artwork-copy { padding: 0.75rem; } .ds-artwork-title { margin: 0; font-size: 1.05rem; font-weight: 600; line-height: 1.3; letter-spacing: -0.015em; overflow-wrap: anywhere; } .ds-artwork-path { margin: 0.5rem 0 0; color: var(--color-muted); font-size: 0.82rem; line-height: 1.45; overflow-wrap: anywhere; }"
     },
     {
+      "name": "Artwork Wall",
+      "kind": "custom",
+      "refersTo": "artwork-wall",
+      "description": "Vertical multi-column grid below 768px and row-major horizontal scrolling rows at 768px and above; large loaded walls are virtualized.",
+      "html": "<section class=\"ds-artwork-wall\" aria-label=\"Artwork wall\"><section class=\"ds-artwork-row\" aria-label=\"Artwork row 1\"><article class=\"ds-artwork-card\"><div class=\"ds-artwork-frame\"></div><div class=\"ds-artwork-copy\"><h2>Artwork title</h2></div></article></section></section>",
+      "css": ".ds-artwork-wall { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacing-sm); } .ds-artwork-wall:focus-within, .ds-artwork-row:focus-within { outline: 3px solid var(--color-accent); outline-offset: 4px; } @media (min-width: 480px) and (max-width: 767px) { .ds-artwork-wall { grid-template-columns: repeat(3, minmax(0, 1fr)); } } @media (min-width: 768px) { .ds-artwork-wall { display: flex; flex-direction: column; gap: var(--spacing-lg); } .ds-artwork-row { display: flex; gap: var(--spacing-lg); overflow-x: auto; } .ds-artwork-row .ds-artwork-card { flex: 0 0 clamp(15rem, 28vw, 21.25rem); } }"
+    },
+    {
       "name": "Scan Status",
       "kind": "custom",
       "refersTo": "scan-status",

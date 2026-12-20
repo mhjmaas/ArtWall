@@ -2,18 +2,24 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable, Sequence
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 
+from artwall.catalog_codec import string_list
+from artwall.catalog_cursor import resolve_cursor_in_connection
 from artwall.catalog_matcher import CatalogMatcher
+from artwall.catalog_options import (
+    collection_filter_values,
+    collection_options_from_connection,
+    find_folder_options,
+    folder_options_from_connection,
+)
+from artwall.catalog_order import assign_catalog_order
+from artwall.catalog_page import CatalogCursor, CatalogPage
 from artwall.catalog_queries import count_page, select_page
 from artwall.catalog_snapshot import publish_staged_records, stage_records
-from artwall.collection_filters import (
-    CollectionIdentity,
-    InvalidCollectionFilter,
-    parse_collection_filters,
-)
+from artwall.collection_filters import CollectionIdentity, InvalidCollectionFilter
 from artwall.database import connect_database
 from artwall.saved_searches import SAVED_SEARCH_SCHEMA, SavedSearchStore
 from artwall.scanner import ArtworkRecord
@@ -36,25 +42,14 @@ CREATE TABLE IF NOT EXISTS artworks (
     orientation INTEGER,
     format TEXT,
     file_size INTEGER NOT NULL,
-    modified_at REAL NOT NULL
+    modified_at REAL NOT NULL,
+    catalog_order INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS artworks_path_order
     ON artworks (relative_path COLLATE NOCASE, id);
 CREATE INDEX IF NOT EXISTS artworks_sha256
     ON artworks (sha256);
 """
-
-
-def _string_list(value: str) -> tuple[str, ...]:
-    try:
-        parsed = json.loads(value)
-    except (TypeError, json.JSONDecodeError) as error:
-        raise ValueError("Invalid string list in catalog") from error
-    if not isinstance(parsed, list) or not all(
-        isinstance(item, str) for item in parsed
-    ):
-        raise ValueError("Invalid string list in catalog")
-    return tuple(parsed)
 
 
 class Catalog:
@@ -88,9 +83,19 @@ class Catalog:
                     "ALTER TABLE artworks ADD COLUMN favorite "
                     "INTEGER NOT NULL DEFAULT 0"
                 )
+            if "catalog_order" not in columns:
+                connection.execute(
+                    "ALTER TABLE artworks ADD COLUMN catalog_order "
+                    "INTEGER NOT NULL DEFAULT 0"
+                )
+                assign_catalog_order(connection)
             connection.execute(
                 "CREATE INDEX IF NOT EXISTS artworks_favorite "
                 "ON artworks (favorite)"
+            )
+            connection.execute(
+                "CREATE INDEX IF NOT EXISTS artworks_catalog_order "
+                "ON artworks (catalog_order, id)"
             )
 
     def replace_all(self, records: Sequence[ArtworkRecord]) -> None:
@@ -102,25 +107,9 @@ class Catalog:
             previous_ids = matcher.plan(records)
             stage_records(connection, records, previous_ids, matcher.get)
             publish_staged_records(connection)
-        self._folder_options = self._find_folder_options(
+        self._folder_options = find_folder_options(
             record.relative_path for record in records
         )
-
-    @staticmethod
-    def _find_folder_options(paths: Iterable[str]) -> tuple[str, ...]:
-        folders = {
-            parent.as_posix()
-            for path in paths
-            for parent in PurePosixPath(path).parents
-            if parent != PurePosixPath(".")
-        }
-        return tuple(sorted(folders, key=lambda folder: (folder.casefold(), folder)))
-
-    def _folder_options_from_connection(
-        self, connection: sqlite3.Connection
-    ) -> tuple[str, ...]:
-        rows = connection.execute("SELECT relative_path FROM artworks").fetchall()
-        return self._find_folder_options(row["relative_path"] for row in rows)
 
     def folder_options(self) -> list[str]:
         """Return all physical folders, including ancestors of nested artwork."""
@@ -128,7 +117,7 @@ class Catalog:
         if options is None:
             self.initialize()
             with self.connect() as connection:
-                options = self._folder_options_from_connection(connection)
+                options = folder_options_from_connection(connection)
             self._folder_options = options
         return list(options)
 
@@ -144,72 +133,58 @@ class Catalog:
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
-            return self._list_page(
+            page = self._list_page(
                 connection, limit, offset, query, folders, collections, favorite
             )
-
-    def _collection_options_from_connection(
-        self, connection: sqlite3.Connection
-    ) -> list[CollectionIdentity]:
-        rows = connection.execute("SELECT collections FROM artworks").fetchall()
-        names = {name for row in rows for name in _string_list(row["collections"])}
-        options: list[CollectionIdentity] = [
-            {"source": "sidecar", "name": name} for name in names
-        ]
-        options.extend(
-            {"source": "saved-search", "name": search["name"]}
-            for search in self.saved_searches.list_from(connection)
-        )
-        return sorted(
-            options,
-            key=lambda option: (
-                option["source"],
-                option["name"].casefold(),
-                option["name"],
-            ),
-        )
-
-    @staticmethod
-    def _collection_filter_values(
-        collections: Sequence[str],
-    ) -> list[CollectionIdentity]:
-        return parse_collection_filters(
-            collections, frozenset({"sidecar", "saved-search"})
-        )
+            return page.records, page.total
 
     def snapshot_page(
         self,
         limit: int,
-        offset: int,
+        offset: int | None,
         query: str = "",
         folders: Sequence[str] = (),
         collections: Sequence[str] = (),
         favorite: bool | None = None,
-    ) -> tuple[list[ArtworkRecord], int, list[str], list[CollectionIdentity]]:
+        after: CatalogCursor | str | None = None,
+    ) -> tuple[CatalogPage, list[str], list[CollectionIdentity]]:
         """Return a page and filter options from one catalog snapshot."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
-            records, total = self._list_page(
-                connection, limit, offset, query, folders, collections, favorite
+            resolved_after = resolve_cursor_in_connection(
+                connection, after, self.record_from_row
             )
-            folder_options = self._folder_options_from_connection(connection)
-            collection_options = self._collection_options_from_connection(connection)
-            return records, total, list(folder_options), collection_options
+            page = self._list_page(
+                connection,
+                limit,
+                offset,
+                query,
+                folders,
+                collections,
+                favorite,
+                resolved_after,
+            )
+            folder_options = folder_options_from_connection(connection)
+            collection_options = collection_options_from_connection(
+                connection, self.saved_searches
+            )
+            return page, list(folder_options), collection_options
 
     def _list_page(
         self,
         connection: sqlite3.Connection,
         limit: int,
-        offset: int,
+        offset: int | None,
         query: str,
         folders: Sequence[str],
         collections: Sequence[str],
         favorite: bool | None,
-    ) -> tuple[list[ArtworkRecord], int]:
+        after: CatalogCursor | None = None,
+    ) -> CatalogPage:
         text_terms = json.dumps(query.split())
         folder_values = json.dumps([folder for folder in folders if folder])
-        selected_collections = self._collection_filter_values(collections)
+        selected_collections = collection_filter_values(collections)
         collection_values = json.dumps(selected_collections)
         saved_search_values = json.dumps(
             self.saved_searches.filter_values(
@@ -235,11 +210,20 @@ class Catalog:
             folder_values,
             collection_values,
             saved_search_values,
-            limit,
-            offset,
+            limit + 1,
+            offset if offset is not None else 0,
             favorite=favorite,
+            after=after,
         )
-        return [self.record_from_row(row) for row in rows], total
+        has_more = len(rows) > limit
+        records = [self.record_from_row(row) for row in rows[:limit]]
+        return CatalogPage(
+            records,
+            total,
+            offset if offset is not None else 0,
+            has_more,
+            keyset=offset is None or after is not None,
+        )
 
     def get(self, artwork_id: str) -> ArtworkRecord | None:
         self.initialize()
@@ -248,7 +232,7 @@ class Catalog:
                 """
                 SELECT
                     id, sha256, relative_path, title, artist, year, tags, collections, favorite,
-                    width, height, orientation, format, file_size, modified_at
+                    width, height, orientation, format, file_size, modified_at, catalog_order
                 FROM artworks
                 WHERE id = ?
                 """,
@@ -284,8 +268,8 @@ class Catalog:
             title=row["title"],
             artist=row["artist"],
             year=row["year"],
-            tags=_string_list(row["tags"]),
-            collections=_string_list(row["collections"]),
+            tags=string_list(row["tags"]),
+            collections=string_list(row["collections"]),
             favorite=bool(row["favorite"]),
             width=row["width"],
             height=row["height"],
@@ -293,4 +277,5 @@ class Catalog:
             format=row["format"],
             file_size=row["file_size"],
             modified_at=row["modified_at"],
+            catalog_order=row["catalog_order"],
         )

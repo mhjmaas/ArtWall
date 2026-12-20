@@ -8,6 +8,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import replace
 
 from artwall.artwork_matching import match_previous_records
+from artwall.catalog_order import assign_catalog_order
 from artwall.scanner import ArtworkRecord
 
 
@@ -99,4 +100,5 @@ def publish_staged_records(connection: sqlite3.Connection) -> None:
         FROM temp.staged_artworks
         """
     )
+    assign_catalog_order(connection)
     connection.execute("DROP TABLE temp.staged_artworks")

@@ -166,9 +166,18 @@ def test_browser_detail_route_loads_original_and_metadata(
 
         page.get_by_role("link", name="Back to wall").click()
         page.wait_for_selector(".art-card")
-        thumbnail_src = page.locator(".art-card img").first.get_attribute("src")
-        assert thumbnail_src is not None
-        assert thumbnail_src.startswith("/api/art/thumbnail?")
+        page.wait_for_function(
+            """() => {
+                const image = document.querySelector('.art-card img');
+                return image && (image.classList.contains('is-loaded') ||
+                    image.closest('.art-card').classList.contains('has-error'));
+            }"""
+        )
+        thumbnail_source = page.locator(".art-card img").first.get_attribute(
+            "data-thumbnail-url"
+        )
+        assert thumbnail_source is not None
+        assert thumbnail_source.startswith("/api/art/thumbnail?")
 
 
 def test_browser_detail_original_failure_and_retry(

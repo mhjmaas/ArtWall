@@ -3,18 +3,17 @@ from __future__ import annotations
 import asyncio
 import json
 import mimetypes
-from collections.abc import Sequence
 from contextlib import asynccontextmanager
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Annotated, Any
-from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
-from artwall.catalog import Catalog, CollectionIdentity
+from artwall.artwork_pages import page_payload, public_artwork
+from artwall.catalog import Catalog
 from artwall.collection_filters import InvalidCollectionFilter, parse_collection_filters
 from artwall.config import Settings
 from artwall.favorite_api import create_favorite_router
@@ -24,7 +23,6 @@ from artwall.saved_searches import (
     SavedSearchNotFoundError,
 )
 from artwall.scan_lifecycle import ScanManager
-from artwall.scanner import ArtworkRecord
 from artwall.thumbnails import ArtworkSourceNotFoundError, ThumbnailStore
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -68,40 +66,6 @@ def saved_search_record(search: SavedSearchInput) -> SavedSearch:
         folders=search.folders,
         collections=search.collections,
     )
-
-
-def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
-    """Serialize a catalog record with public file metadata and media URLs."""
-    artwork = record.as_dict()
-    path = PurePosixPath(record.relative_path)
-    artwork["filename"] = path.name
-    artwork["folder"] = (
-        "" if path.parent == PurePosixPath(".") else path.parent.as_posix()
-    )
-    artwork["thumbnail_url"] = "/api/art/thumbnail?" + urlencode({"id": record.id})
-    artwork["original_url"] = "/api/art/original?" + urlencode({"id": record.id})
-    return artwork
-
-
-def page_payload(
-    records: Sequence[ArtworkRecord],
-    total: int,
-    limit: int,
-    offset: int,
-    folders: Sequence[str] = (),
-    collections: Sequence[CollectionIdentity] = (),
-) -> dict[str, Any]:
-    next_offset = offset + len(records) if offset + len(records) < total else None
-    return {
-        "items": [public_artwork(record) for record in records],
-        "total": total,
-        "limit": limit,
-        "offset": offset,
-        "next_offset": next_offset,
-        "has_more": next_offset is not None,
-        "folders": list(folders),
-        "collections": list(collections),
-    }
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -171,19 +135,31 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @app.get("/api/art")
     def list_artwork(
         limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
-        offset: int = Query(0, ge=0),
+        offset: int | None = Query(None, ge=0),
+        after: str | None = Query(None),
         q: str = Query(""),
         folder: Annotated[list[str] | None, Query()] = None,
         collection: Annotated[list[str] | None, Query()] = None,
         favorite: bool | None = Query(None),
     ) -> dict[str, Any]:
-        try:
-            records, total, folders, collections = catalog.snapshot_page(
-                limit, offset, q, folder or [], collection or [], favorite=favorite
+        if offset is not None and after is not None:
+            raise HTTPException(
+                status_code=422,
+                detail="Offset and keyset cursor are mutually exclusive",
             )
-        except InvalidCollectionFilter as error:
+        try:
+            page, folders, collections = catalog.snapshot_page(
+                limit,
+                offset,
+                q,
+                folder or [],
+                collection or [],
+                favorite=favorite,
+                after=after,
+            )
+        except (InvalidCollectionFilter, ValueError) as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
-        payload = page_payload(records, total, limit, offset, folders, collections)
+        payload = page_payload(page, limit, folders, collections)
         scan_status = scan_manager.status()
         if scan_status["error"] is not None:
             payload["error"] = scan_status["error"]
@@ -233,11 +209,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 status_code=400,
                 detail=scan_status["error"] or "Scan failed",
             )
-        records, total, folders, collections = catalog.snapshot_page(limit, 0)
-        payload = page_payload(records, total, limit, 0, folders, collections)
+        page, folders, collections = catalog.snapshot_page(limit, 0)
+        payload = page_payload(page, limit, folders, collections)
         payload.update(
             status="completed",
-            count=total,
+            count=page.total,
             scanned=scan_status["scanned"],
             committed_at=scan_status["committed_at"],
             scan_id=scan_status["scan_id"],

@@ -103,7 +103,7 @@ def test_browser_detail_favorite_toggle_updates_wall(
 def test_browser_unfavorite_during_filter_load_refreshes_active_results(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """A favorite response cannot cancel a newer filtered page and leave stale cards."""
+    """A favorite refresh cannot overwrite a newer filtered wall."""
     with running_server(
         art_root, tmp_path / "browser-favorites-filter-race-private-data"
     ) as base_url:
@@ -122,41 +122,43 @@ def test_browser_unfavorite_during_filter_load_refreshes_active_results(
         blue.get_by_role(
             "button", name="Unfavorite Blue Ray", exact=True
         ).wait_for()
+        page.get_by_role(
+            "checkbox", name="Favorites only", exact=True
+        ).check()
+        wait_for_titles(page, ["Blue Ray", "Sunset One"])
 
         held_routes: list[Route] = []
-        favorite_requests = 0
+        hold_next = True
 
         def hold_first_favorites(route: Route) -> None:
-            nonlocal favorite_requests
+            nonlocal hold_next
             if (
-                route.request.method != "GET"
-                or "favorite=true" not in route.request.url
+                hold_next
+                and route.request.method == "GET"
+                and "favorite=true" in route.request.url
             ):
-                route.continue_()
-                return
-            favorite_requests += 1
-            if favorite_requests == 1:
+                hold_next = False
                 held_routes.append(route)
                 return
             route.continue_()
 
         page.route("**/api/art?*", hold_first_favorites)
-        page.get_by_role(
-            "checkbox", name="Favorites only", exact=True
-        ).check()
+        blue.get_by_role(
+            "button", name="Unfavorite Blue Ray", exact=True
+        ).click()
         for _ in range(100):
             if held_routes:
                 break
             page.wait_for_timeout(25)
         assert held_routes
-        sunset.get_by_role(
-            "button", name="Unfavorite Sunset One", exact=True
-        ).click()
 
+        hold_next = False
+        page.get_by_role("searchbox", name="Search artwork").fill("sunset")
+        wait_for_titles(page, ["Sunset One"])
         page.wait_for_function(
             "() => document.querySelector('#wall')?.getAttribute('aria-busy') === 'false'"
         )
-        wait_for_titles(page, ["Blue Ray"])
+        wait_for_titles(page, ["Sunset One"])
 
 
 def test_browser_favorite_failure_can_be_retried(
