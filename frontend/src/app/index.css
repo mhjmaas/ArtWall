@@ -1,0 +1,56 @@
+@import "tailwindcss";
+@import "../styles/fonts.css";
+@import "../styles/tokens.css";
+@import "../styles/surfaces.css";
+@import "../styles/controls.css";
+@import "../styles/framed-picture.css";
+@import "../features/wall/wall.css";
+@import "../features/filters/drawer.css";
+@import "../features/filters/options.css";
+@import "../features/filters/matches.css";
+@import "../features/detail/detail.css";
+@import "../features/detail/detail-ledge.css";
+@import "../features/detail/detail-slide.css";
+@import "../features/detail/detail-zoom.css";
+@import "../features/sending/send.css";
+@import "../features/edit/edit.css";
+@import "../features/edit/edit-page.css";
+@import "../features/edit/suggest.css";
+@import "../features/lookup/lookup.css";
+@import "../features/edit/found-values.css";
+@import "../features/wall/menu.css";
+@import "../features/lookup/sources.css";
+
+@layer base {
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--color-wall);
+    color: var(--color-on-wall);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+
+  button,
+  input {
+    font: inherit;
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: var(--color-ink);
+    color: var(--color-label);
+  }
+
+  noscript {
+    display: block;
+    padding: 24px;
+  }
+}

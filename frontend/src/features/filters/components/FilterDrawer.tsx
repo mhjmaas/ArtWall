@@ -1,0 +1,171 @@
+import { useState, type RefObject } from "react";
+import DrawerBar from "./DrawerBar";
+import { drawerTabs } from "./drawerTabContents";
+import DrawerTabs, { TAB_NAMES } from "./DrawerTabs";
+import type { DrawerView } from "@/features/filters/lib/drawerView";
+import { activeFilterList } from "@/features/filters/lib/filterChoices";
+import FilterTokens from "./FilterTokens";
+import IconButton from "@/components/IconButton";
+import { MATCH_LIMIT } from "./MatchList";
+import type { LoadedOptions } from "@/hooks/useFilterOptions";
+import { useOptionLists } from "@/features/filters/hooks/useOptionLists";
+import { useTitleMatches } from "@/features/filters/hooks/useTitleMatches";
+import { parentOf } from "@/lib/wallSections";
+import type { FilterState } from "@/lib/wallState";
+
+interface FilterDrawerProps {
+  id: string;
+  filters: FilterState;
+  loaded: LoadedOptions;
+  snapshot: number | null;
+  view: DrawerView;
+  /** The drawer covers the wall, on a small screen. */
+  sheet: boolean;
+  /** The drawer is as narrow as a phone. */
+  narrow: boolean;
+  onFiltersChange: (filters: FilterState) => void;
+  onViewChange: (change: Partial<DrawerView>) => void;
+  /** The words found an option, which is on now, and they are gone. */
+  onWordsUsed: () => void;
+  onOpenDetail: (artworkId: string) => void;
+  onClose: () => void;
+  ref: RefObject<HTMLElement | null>;
+}
+
+/** Find filters by tab, above the ledge, while the wall shows what they match. */
+export default function FilterDrawer({
+  id,
+  filters,
+  loaded,
+  snapshot,
+  view,
+  sheet,
+  narrow,
+  onFiltersChange,
+  onViewChange,
+  onWordsUsed,
+  onOpenDetail,
+  onClose,
+  ref,
+}: FilterDrawerProps) {
+  const { options, error, reload } = loaded;
+  const query = filters.query.trim();
+  const active = activeFilterList(filters);
+  // Only where to start: what is chosen after that must not move the folders.
+  const [startFolder] = useState(() =>
+    parentOf(filters.selectedFolders[0] ?? ""),
+  );
+  const lists = useOptionLists(options, filters, view.order);
+  const titles = useTitleMatches(filters, MATCH_LIMIT, snapshot);
+
+  const tabs =
+    options && lists
+      ? drawerTabs({
+          options,
+          lists,
+          titles,
+          filters,
+          view,
+          sheet,
+          narrow,
+          startFolder,
+          onFiltersChange,
+          onViewChange,
+          onWordsUsed,
+          onOpenDetail,
+        })
+      : [];
+  const currentId = query ? (view.wordsTab ?? "matches") : view.tab;
+  const current = tabs.find((tab) => tab.id === currentId);
+  const title = !current
+    ? "Filters"
+    : current.id === "matches"
+      ? `Anything matching “${query}”`
+      : TAB_NAMES[current.id];
+
+  return (
+    <section
+      ref={ref}
+      id={id}
+      className="filter-drawer ledge"
+      aria-label="Artwork filters"
+      tabIndex={-1}
+      data-own-keys
+    >
+      <div className="drawer-rail">
+        {current && (
+          <DrawerTabs
+            id={id}
+            tabs={tabs}
+            current={current.id}
+            narrow={narrow}
+            onOpen={(tab) =>
+              onViewChange(
+                query || tab === "matches" ? { wordsTab: tab } : { tab },
+              )
+            }
+          />
+        )}
+      </div>
+      <div
+        id={`${id}-panel`}
+        className="drawer-pane"
+        role={current && "tabpanel"}
+        aria-labelledby={current && `${id}-${current.id}`}
+      >
+        <div className="drawer-head">
+          <DrawerBar
+            title={title}
+            filters={filters}
+            onFiltersChange={onFiltersChange}
+            onSavedSearchesChange={reload}
+          >
+            {current?.sortable && (
+              <button
+                type="button"
+                className="text-link"
+                onClick={() =>
+                  onViewChange({
+                    order: view.order === "count" ? "name" : "count",
+                    startId: undefined,
+                  })
+                }
+              >
+                {view.order === "count" ? "Most works first" : "Sorted A to Z"}
+              </button>
+            )}
+          </DrawerBar>
+          {/* Beside the bar, because a question can take the bar's place. */}
+          <div className="drawer-close">
+            <IconButton name="Close filters" size={20} onPress={onClose}>
+              <path d="M4 4l12 12M16 4L4 16" />
+            </IconButton>
+          </div>
+        </div>
+        {view.allFilters && active.length > 0 && (
+          <div className="drawer-tokens" role="group" aria-label="Active filters">
+            <FilterTokens
+              active={active}
+              onFiltersChange={onFiltersChange}
+              onLastRemoved={() => ref.current?.focus()}
+            />
+          </div>
+        )}
+        {error && (
+          <p className="drawer-note" role="alert">
+            {error}{" "}
+            <button type="button" className="text-link" onClick={reload}>
+              Try again
+            </button>
+          </p>
+        )}
+        {current?.content}
+        {!options && !error && (
+          <p className="drawer-message" role="status">
+            Loading filters…
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}

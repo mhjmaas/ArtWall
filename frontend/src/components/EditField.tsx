@@ -1,0 +1,85 @@
+import { useId, type ReactNode } from "react";
+
+/** Where a value came from, as the form shows it. */
+export interface ShownOrigin {
+  name: string;
+  /** The source's own page about the artwork. */
+  link?: string;
+  /** It already stands under the field, so it is only for a screen reader. */
+  hidden?: boolean;
+}
+
+/** What a control needs to belong to its field. */
+export interface FieldControl {
+  id: string;
+  "aria-describedby": string | undefined;
+  "aria-invalid": boolean;
+}
+
+interface EditFieldProps {
+  label: string;
+  /** Where the value came from. */
+  origin: ShownOrigin | null;
+  problem: string | undefined;
+  /** The label names a group of controls, and not a single one. */
+  group?: boolean;
+  /** What a source has for it, right under the control. */
+  found?: ReactNode;
+  children: (control: FieldControl) => ReactNode;
+}
+
+/** One field of the form, with its label, the origin of its value, and a problem. */
+export default function EditField({
+  label,
+  origin,
+  problem,
+  group = false,
+  found,
+  children,
+}: EditFieldProps) {
+  const id = useId();
+  const originId = `${id}-origin`;
+  const problemId = `${id}-problem`;
+  const described = [problem && problemId, origin && originId].filter(Boolean);
+  return (
+    <div
+      className="edit-field"
+      role={group ? "group" : undefined}
+      aria-labelledby={group ? `${id}-label` : undefined}
+    >
+      <div className="edit-field-head">
+        <label id={`${id}-label`} htmlFor={id}>
+          {label}
+        </label>
+        {origin && (
+          <span id={originId} className={origin.hidden ? "sr-only" : "edit-origin"}>
+            <span className="sr-only">From: </span>
+            {origin.link ? (
+              <a
+                href={origin.link}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={`${origin.name}, opens in a new tab`}
+              >
+                {origin.name}
+              </a>
+            ) : (
+              origin.name
+            )}
+          </span>
+        )}
+      </div>
+      {children({
+        id,
+        "aria-describedby": described.join(" ") || undefined,
+        "aria-invalid": problem !== undefined,
+      })}
+      {found}
+      {problem && (
+        <p id={problemId} className="edit-problem">
+          {problem}
+        </p>
+      )}
+    </div>
+  );
+}

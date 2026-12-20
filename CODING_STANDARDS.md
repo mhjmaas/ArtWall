@@ -19,9 +19,9 @@ Apply these standards to new code and to refactors of existing code. Do not copy
 
 Where code lives, so that a file is found by its name and the folder it is in. The [Layout table in `AGENTS.md`](AGENTS.md#layout) says what each part of the repository holds. The [Python package layout](#package-layout) and the [React feature layout](#feature-layout) give each part's own rules.
 
-- **Group by feature, not by kind of file.** Code that changes together lives together: a backend package per domain and a frontend folder per feature, named with the terms in [`GLOSSARY.md`](GLOSSARY.md) (`lookup`, `sources`, `sending`, `saved_searches`). Folders such as `utils/` or `helpers/` that collect unrelated code are not allowed. A layer of shared code is allowed, and it holds only code that more than one feature uses.
+- **Group by feature, not by kind of file.** Code that changes together lives together: a backend package per domain and a frontend folder per feature, named with the terms in [`GLOSSARY.md`](GLOSSARY.md) (`lookup`, `sending`, `saved_searches`, `random-work`). Folders such as `utils/` or `helpers/` that collect unrelated code are not allowed. A layer of shared code is allowed, and it holds only code that more than one feature uses.
 - **A folder holds about 20 source files at most.** Past that it gets subfolders, named after its sub-features or, inside a frontend feature, after the kind of file (`components/`, `hooks/`, `lib/`). Do not add a subfolder for two or three files.
-- **The folder names the context, so the file name does not repeat it.** Write `catalog/codec.py` rather than `catalog/catalog_codec.py`, and `features/sources/api.ts` rather than `features/sources/sourceApi.ts`. A React component file keeps the component's name (`features/edit/EditForm.tsx`), because the file name matches what it exports.
+- **The folder names the context, so the file name does not repeat it.** Write `catalog/codec.py` rather than `catalog/catalog_codec.py`, and `features/sending/api.ts` rather than `features/sending/sendApi.ts`. A React component or hook file keeps the name of what it exports (`features/edit/EditForm.tsx`, `features/wall/hooks/useWallScroll.ts`).
 - **Dependencies point one way, and tooling checks it.** Shared code depends on no feature, and only the app layer puts features together. Frontend features never import one another. Backend packages may import only packages below them, in the order that the import contract declares. A cycle between packages or features is a structural bug. Fix it by moving the shared piece down, not by importing it inside a function.
 - **No barrel files.** An `__init__.py` holds only the package's docstring, and there is no `index.ts` that re-exports a folder. Import a module from the file that defines it.
 - **Tests mirror the code they test.** Backend unit and API tests sit in `backend/tests/<package>/`, and frontend tests sit next to their file. Browser tests that run the backend and the frontend together are a part of their own, in `e2e/` (see [End-to-end tests](#end-to-end-tests)).
@@ -112,11 +112,11 @@ React prescribes no folder structure. Artwall follows the feature-based layout o
 ```
 frontend/src/
   main.tsx        mounts the app
-  app/            the app shell: App, routing, browser history, and index.css, which imports every stylesheet in cascade order
-  features/       one folder per feature (wall, filters, detail, edit, lookup, sources, sending, …); the Layout table in AGENTS.md lists them
+  app/            App, the screens that put features together, and index.css, which imports every stylesheet in cascade order
+  features/       one folder per feature (wall, filters, detail, edit, lookup, sending, …); the Layout table in AGENTS.md lists them
   components/     components that more than one feature uses
   hooks/          hooks that more than one feature uses
-  lib/            shared code without React: the API client and its types, caches, text and keyboard helpers
+  lib/            shared code without React: the API client and its types, the address and browser history, caches, text and keyboard helpers
   styles/         global CSS: tokens, fonts, surfaces, and shared controls
 ```
 

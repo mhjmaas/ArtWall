@@ -1,0 +1,202 @@
+/** The tabs of the filter drawer, with the options in each. */
+
+import type { ReactNode } from "react";
+import { TAB_NAMES, type TabSummary } from "./DrawerTabs";
+import { folderOptions, type Option } from "@/features/filters/lib/drawerOptions";
+import type { DrawerView } from "@/features/filters/lib/drawerView";
+import {
+  activeFilterList,
+  toggleCollection,
+  toggleFavorites,
+  toggleFolder,
+  toggleName,
+  type FilterKind,
+  type NamedKind,
+} from "@/features/filters/lib/filterChoices";
+import type { CollectionChoice, FilterOptions } from "@/lib/filterOptions";
+import FolderBrowser from "./FolderBrowser";
+import { matchColumns } from "./matchColumns";
+import MatchList from "./MatchList";
+import OptionList from "./OptionList";
+import OptionRow from "./OptionRow";
+import type { OptionLists } from "@/features/filters/hooks/useOptionLists";
+import type { TitleMatches } from "@/features/filters/hooks/useTitleMatches";
+import { parentOf } from "@/lib/wallSections";
+import type { FilterState } from "@/lib/wallState";
+
+/** One kind of filter. Another kind needs one more of these. */
+export interface DrawerTab extends TabSummary {
+  sortable: boolean;
+  content: ReactNode;
+}
+
+interface TabsProps {
+  options: FilterOptions;
+  lists: OptionLists;
+  titles: TitleMatches;
+  filters: FilterState;
+  view: DrawerView;
+  sheet: boolean;
+  narrow: boolean;
+  /** The folder to open until another one is opened. */
+  startFolder: string;
+  onFiltersChange: (filters: FilterState) => void;
+  onViewChange: (change: Partial<DrawerView>) => void;
+  onWordsUsed: () => void;
+  onOpenDetail: (artworkId: string) => void;
+}
+
+/** List the tabs: one for each kind, after what the words match of all of them. */
+export function drawerTabs({
+  options,
+  lists,
+  titles,
+  filters,
+  view,
+  sheet,
+  narrow,
+  startFolder,
+  onFiltersChange,
+  onViewChange,
+  onWordsUsed,
+  onOpenDetail,
+}: TabsProps): DrawerTab[] {
+  const query = filters.query.trim();
+  const active = activeFilterList(filters);
+  const rowHeight = sheet ? 48 : 44;
+
+  /** Change a filter. Words that found an option have done their work then. */
+  const choose = (next: FilterState, change?: Partial<DrawerView>) => {
+    const chosen = activeFilterList(next).find((filter) =>
+      active.every((other) => other.id !== filter.id),
+    );
+    if (!query || !chosen) {
+      onFiltersChange(next);
+      return;
+    }
+    onFiltersChange({ ...next, query: "" });
+    onViewChange({
+      tab: chosen.kind,
+      wordsTab: null,
+      startId: chosen.id,
+      ...change,
+    });
+    onWordsUsed();
+  };
+  const toggles = {
+    favorites: () => choose(toggleFavorites(filters)),
+    collection: (collection: CollectionChoice) =>
+      choose(toggleCollection(filters, collection)),
+    folder: (folder: string) =>
+      choose(toggleFolder(filters, folder), { openFolder: parentOf(folder) }),
+    name: (kind: NamedKind) => (name: string) =>
+      choose(toggleName(filters, kind, name)),
+  };
+
+  const optionList = <T,>(
+    kind: FilterKind,
+    found: Option<T>[],
+    onToggle: (value: T) => void,
+  ) =>
+    found.length > 0 ? (
+      <OptionList
+        key={`${kind} ${view.order} ${query}`}
+        label={TAB_NAMES[kind]}
+        options={found}
+        rowHeight={rowHeight}
+        startId={view.startId}
+        onToggle={onToggle}
+      />
+    ) : (
+      <p className="drawer-message">
+        {query
+          ? `No ${TAB_NAMES[kind].toLowerCase()} match “${query}”. The wall still searches titles, artists, and folders.`
+          : `No ${TAB_NAMES[kind].toLowerCase()} yet.`}
+      </p>
+    );
+
+  const folderTab =
+    query || options.folders.length === 0 ? (
+      optionList(
+        "folders",
+        folderOptions(lists.folders, filters.selectedFolders, true),
+        toggles.folder,
+      )
+    ) : (
+      <FolderBrowser
+        folders={options.folders}
+        selected={filters.selectedFolders}
+        openFolder={view.openFolder ?? startFolder}
+        startId={view.startId}
+        narrow={narrow}
+        rowHeight={rowHeight}
+        onOpenFolder={(openFolder) => onViewChange({ openFolder })}
+        onToggle={toggles.folder}
+      />
+    );
+
+  const named = (kind: NamedKind, sortable: boolean): DrawerTab => ({
+    id: kind,
+    count: lists[kind].length,
+    sortable,
+    content: optionList(kind, lists[kind], toggles.name(kind)),
+  });
+  const kinds: DrawerTab[] = [
+    {
+      id: "collections",
+      count: lists.collections.length,
+      sortable: true,
+      content: (
+        <>
+          {lists.favorites && (
+            <div className="option favorites-option">
+              <OptionRow
+                option={lists.favorites}
+                onToggle={toggles.favorites}
+              />
+            </div>
+          )}
+          {optionList("collections", lists.collections, toggles.collection)}
+        </>
+      ),
+    },
+    {
+      id: "folders",
+      count: lists.folders.length,
+      sortable: false,
+      content: folderTab,
+    },
+    named("artists", true),
+    named("years", false),
+    named("tags", true),
+  ];
+  if (!query) {
+    return kinds;
+  }
+  const columns = matchColumns({
+    lists,
+    titles,
+    filters,
+    toggles,
+    onShowAll: (wordsTab) => onViewChange({ wordsTab }),
+    onOpenDetail,
+  });
+  return [
+    {
+      id: "matches",
+      count: columns.reduce((sum, { total }) => sum + total, 0),
+      sortable: false,
+      content:
+        columns.length > 0 ? (
+          <MatchList columns={columns} />
+        ) : (
+          <p className="drawer-message" role="status">
+            {titles.loading
+              ? "Looking for titles…"
+              : `Nothing is called “${query}”. The wall also looks in the names of files and folders.`}
+          </p>
+        ),
+    },
+    ...kinds,
+  ];
+}

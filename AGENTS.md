@@ -47,22 +47,21 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | `artworks/` | What an artwork is: its record, origins, styles, and how names and words are compared |
 | `core/` | Settings, the database connection, background work, the status feed, logging, tidy text, and checking form input |
 
-The frontend's folders in `frontend/src/`:
+The frontend's folders in `frontend/src/`. Shared folders import no feature, features import no other feature, and only `app/` puts features together.
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | The app shell, routing, browser history, and `index.css` |
-| `features/wall/` | The infinite artwork wall, its ledge, map, menu, lights, and random work |
-| `features/filters/` | The filter drawer, its options and matches, the search field, and the filter parameters |
-| `features/saved-searches/` | Saving a search as a collection |
-| `features/detail/` | An artwork's page: hanging, navigation, label, original, and favorite |
-| `features/edit/` | The edit form, its fields, found values, and leaving with unsaved changes |
-| `features/lookup/` | The lookup panel and its results |
-| `features/sources/` | The metadata sources page |
+| `app/` | `App`, the screens that put features together (the wall, an artwork's page, its edit panels, the ledge), the hooks that follow the address and history, and `index.css` |
+| `features/wall/` | The infinite artwork wall: its hang, map, menu, steps, lights, and scans |
+| `features/random-work/` | Random work, and loading its pictures ahead |
+| `features/filters/` | The filter drawer, its options and matches, the search field, and saving a search as a collection |
+| `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, and the zoom from the wall |
+| `features/edit/` | The edit form, its fields, found values, and saving them |
+| `features/lookup/` | The lookup panel and its results, and the metadata sources page |
 | `features/sending/` | The send panel and mats |
-| `components/`, `hooks/`, `lib/`, `styles/` | What more than one feature uses: shared components, hooks, the API client, and global CSS |
-
-The frontend table is the plan for the move to the layout in `CODING_STANDARDS.md` (Structure). The move may still change which features there are, and the commit that moves the code updates the table to match.
+| `components/`, `hooks/` | Components and hooks that more than one feature uses |
+| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address, browser history, and the wall's place |
+| `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |
 
 ## Coding standards
 

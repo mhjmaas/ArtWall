@@ -1,0 +1,157 @@
+import { useId, useState, type Ref } from "react";
+import type { Artwork } from "@/lib/api";
+import type { CompleteArtwork } from "@/lib/completeArtwork";
+import FileDetails from "./FileDetails";
+import { PencilIcon } from "@/components/icons";
+import { nameKey } from "@/lib/searchText";
+import { UNKNOWN_ARTIST, type FilterState } from "@/lib/wallState";
+
+interface ArtworkLabelProps {
+  artwork: Artwork | CompleteArtwork;
+  /** Show everything that matches one filter. */
+  onOpenWall: (chosen: Partial<FilterState>) => void;
+  /** Open the form. Null while that is not possible. */
+  onEdit: (() => void) | null;
+  editButtonRef?: Ref<HTMLButtonElement>;
+}
+
+/** Sidecars may repeat a name. */
+function distinct(names: string[]): string[] {
+  return [...new Set(names)];
+}
+
+/** Tags that only differ in letter case or spaces are the same filter. */
+function distinctTags(tags: string[]): string[] {
+  const byKey = new Map(tags.map((tag) => [nameKey(tag), tag]));
+  return [...byKey.values()];
+}
+
+/** The museum label: the art first, and the file only when asked for. */
+export default function ArtworkLabel({
+  artwork,
+  onOpenWall,
+  onEdit,
+  editButtonRef,
+}: ArtworkLabelProps) {
+  const [fileOpen, setFileOpen] = useState(false);
+  const fileDetailsId = useId();
+  const { artist } = artwork;
+  const collections = distinct(artwork.collections);
+  const tags = distinctTags(artwork.tags);
+  // The style and the description are not on the wall, and arrive a little later.
+  const complete = "description" in artwork;
+  const style = complete ? artwork.style : null;
+  const description = complete ? artwork.description : null;
+
+  return (
+    <section
+      className="detail-label label-card"
+      aria-label="Artwork label"
+      aria-busy={!complete}
+    >
+      <h1 className="m-0 text-[1.6875rem] font-bold leading-[1.12] tracking-[-0.015em] text-balance">
+        {artwork.title}
+      </h1>
+      <p className="mb-0 mt-1.5 text-[1.1875rem] font-semibold leading-[1.3]">
+        {artist ? (
+          <button
+            type="button"
+            className="label-link label-link-quiet"
+            onClick={() => onOpenWall({ selectedArtists: [artist] })}
+          >
+            {artist}
+          </button>
+        ) : (
+          UNKNOWN_ARTIST
+        )}
+      </p>
+      {artwork.year !== null && (
+        <p className="m-0 text-[1.1875rem] leading-[1.3]">{artwork.year}</p>
+      )}
+      {style && (
+        <p className="mb-0 mt-1 text-[1.0625rem] leading-[1.3]">{style}</p>
+      )}
+      {description && (
+        <p className="mb-0 mt-3.5 whitespace-pre-line text-[1.0625rem] leading-[1.45] text-pretty">
+          {description}
+        </p>
+      )}
+      {collections.length > 0 && (
+        <ul
+          className="mb-0 mt-2.5 flex list-none flex-wrap gap-x-4 p-0"
+          aria-label="Collections"
+        >
+          {collections.map((name) => (
+            <li key={name} className="min-w-0">
+              <button
+                type="button"
+                className="label-link"
+                // An artwork's own collections are always its sidecar's.
+                onClick={() =>
+                  onOpenWall({
+                    selectedCollections: [{ source: "sidecar", name }],
+                  })
+                }
+              >
+                {name}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {tags.length > 0 && (
+        <ul
+          className="mb-0 mt-2 flex list-none flex-wrap gap-x-3.5 gap-y-0.5 p-0 text-[0.9375rem] text-(--surface-soft)"
+          aria-label="Tags"
+        >
+          {tags.map((tag) => (
+            <li key={tag} className="min-w-0">
+              <button
+                type="button"
+                className="label-link label-link-quiet"
+                onClick={() => onOpenWall({ selectedTags: [tag] })}
+              >
+                {tag}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="mt-3 flex items-center justify-between gap-4 border-t border-label-line">
+        <button
+          type="button"
+          className="flex h-11.5 cursor-pointer items-center gap-2.5 pb-px font-semibold text-(--surface-soft) hover:text-(--surface-ink)"
+          aria-expanded={fileOpen}
+          aria-controls={fileDetailsId}
+          onClick={() => setFileOpen(!fileOpen)}
+        >
+          {fileOpen ? "Hide file details" : "File details"}
+          <svg
+            viewBox="0 0 16 16"
+            className={`size-3.5 ${fileOpen ? "rotate-180" : ""}`}
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            aria-hidden="true"
+          >
+            <path d="M2 5l6 6 6-6" />
+          </svg>
+        </button>
+        {/* Not really disabled, because that would drop the keyboard focus. */}
+        <button
+          ref={editButtonRef}
+          type="button"
+          className="label-edit"
+          aria-disabled={onEdit === null}
+          onClick={() => onEdit?.()}
+        >
+          <PencilIcon />
+          {artist ? "Edit" : "Add details"}
+        </button>
+      </div>
+      <div id={fileDetailsId} hidden={!fileOpen}>
+        {fileOpen && <FileDetails artwork={artwork} />}
+      </div>
+    </section>
+  );
+}
