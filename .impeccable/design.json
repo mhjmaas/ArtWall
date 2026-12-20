@@ -255,7 +255,7 @@
     {
       "name": "Text Field",
       "kind": "input",
-      "refersTo": "text-field",
+      "refersTo": "input-field",
       "description": "A search or text input with an ink border.",
       "html": "<input class=\"ds-text-field\" type=\"search\" aria-label=\"Search artwork\" placeholder=\"Title, artist, or path\">",
       "css": ".ds-text-field { width: 100%; height: 46px; padding: 0 14px; border: 1.5px solid var(--color-on-ledge); border-radius: 0; background: transparent; color: var(--color-on-ledge); font: 500 1.0625rem/1.4 var(--font-sans); } .ds-text-field::placeholder { color: var(--color-on-ledge-soft); opacity: 1; } .ds-text-field:focus-visible { outline: 2px solid var(--color-on-ledge); outline-offset: 0; } .ds-text-field:disabled { opacity: 0.4; }"

@@ -64,7 +64,7 @@ export default function SaveSearch({
       <label className="drawer-form-name">
         <span className="font-bold">Collection name</span>
         <input
-          className="text-field"
+          className="input-field"
           value={name}
           maxLength={120}
           autoComplete="off"

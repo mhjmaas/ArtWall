@@ -84,7 +84,7 @@ components:
     rounded: "{rounded.none}"
     height: "32px"
     padding: "0 9px"
-  text-field:
+  input-field:
     backgroundColor: "transparent"
     textColor: "{colors.on-ledge}"
     rounded: "{rounded.none}"
@@ -332,7 +332,7 @@ In the page the ledge comes before the wall, so the keyboard reaches its control
 
 ### Text field
 
-`.text-field` is 46px high with an ink border and has a visible label. `.search-field` looks the same, and holds an icon, the filter tokens, and the words.
+`.input-field` is 46px high with an ink border and has a visible label. `.search-field` looks the same, and holds an icon, the filter tokens, and the words.
 
 ### States
 

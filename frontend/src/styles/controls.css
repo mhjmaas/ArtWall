@@ -1,4 +1,8 @@
-/* Controls take their colors from the surface they sit on. */
+/* Controls take their colors from the surface they sit on.
+
+   Do not start a class name with a Tailwind prefix and a color token, such as
+   text-field for --color-field: Tailwind makes a utility of that name, and
+   utilities win over these components. */
 
 @layer components {
   .button,
@@ -55,7 +59,7 @@
   .button[aria-disabled="true"],
   .text-link:disabled,
   .text-link[aria-disabled="true"],
-  .text-field:disabled {
+  .input-field:disabled {
     cursor: default;
     opacity: 0.4;
   }
@@ -103,7 +107,7 @@
     outline-offset: 2px;
   }
 
-  .text-field {
+  .input-field {
     width: 100%;
     height: 46px;
     padding: 0 14px;
@@ -139,7 +143,7 @@
     outline: 2px solid var(--surface-ink);
   }
 
-  .text-field::placeholder,
+  .input-field::placeholder,
   .search-field input::placeholder {
     color: var(--surface-soft);
     opacity: 1;
@@ -158,7 +162,7 @@
     cursor: pointer;
   }
 
-  .text-field:focus-visible {
+  .input-field:focus-visible {
     outline-width: 2px;
     outline-offset: 0;
   }
@@ -187,7 +191,7 @@
       text-decoration-thickness: 3px;
     }
 
-    .text-field:hover:not(:disabled) {
+    .input-field:hover:not(:disabled) {
       background: color-mix(in srgb, var(--surface-ink) 5%, var(--surface));
     }
   }
