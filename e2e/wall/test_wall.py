@@ -210,7 +210,7 @@ def test_browser_detail_slow_original_times_out(
         wait_for_artwork(page)
         card = artwork_link(page, "Sunset One")
         card.click()
-        page.locator("[data-picture='loading']").wait_for()
+        page.locator(".detail-picture[data-picture='loading']").wait_for()
 
         page.clock.fast_forward(31_000)
 
