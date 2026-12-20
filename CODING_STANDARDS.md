@@ -2,7 +2,7 @@
 
 ## Purpose and scope
 
-These are Artwall's project standards for first-party code in `backend/` (Python) and `frontend/` (TypeScript, React, and CSS), including tests. They are intended to keep code **readable**, **maintainable**, and **robust** as the application grows.
+These are Artwall's project standards for first-party code in `backend/` (Python), `frontend/` (TypeScript, React, and CSS), and `e2e/` (Python browser tests), including tests. They are intended to keep code **readable**, **maintainable**, and **robust** as the application grows.
 
 Apply these standards to new code and to refactors of existing code. Do not copy existing shortcuts into new code. Generated, minified, vendored, and lock files are not hand-written source and are exempt from the hand-written source rules below.
 
@@ -14,6 +14,20 @@ Apply these standards to new code and to refactors of existing code. Do not copy
 - **Keep dependencies in one direction.** Prefer focused modules and components over circular imports or large, highly coupled abstractions.
 - **Document why, not what.** Comments and docstrings should explain non-obvious constraints, invariants, and trade-offs.
 - **Test behavior, including failures.** Cover important edge cases and regressions, not just the happy path.
+
+## Structure
+
+Where code lives, so that a file is found by its name and the folder it is in. The [Layout table in `AGENTS.md`](AGENTS.md#layout) says what each part of the repository holds. The [Python package layout](#package-layout) and the [React feature layout](#feature-layout) give each part's own rules.
+
+- **Group by feature, not by kind of file.** Code that changes together lives together: a backend package per domain and a frontend folder per feature, named with the terms in [`GLOSSARY.md`](GLOSSARY.md) (`lookup`, `sources`, `sending`, `saved_searches`). Folders such as `utils/` or `helpers/` that collect unrelated code are not allowed. A layer of shared code is allowed, and it holds only code that more than one feature uses.
+- **A folder holds about 20 source files at most.** Past that it gets subfolders, named after its sub-features or, inside a frontend feature, after the kind of file (`components/`, `hooks/`, `lib/`). Do not add a subfolder for two or three files.
+- **The folder names the context, so the file name does not repeat it.** Write `catalog/codec.py` rather than `catalog/catalog_codec.py`, and `features/sources/api.ts` rather than `features/sources/sourceApi.ts`. A React component file keeps the component's name (`features/edit/EditForm.tsx`), because the file name matches what it exports.
+- **Dependencies point one way, and tooling checks it.** Shared code depends on no feature, and only the app layer puts features together. Frontend features never import one another. Backend packages may import only packages below them, in the order that the import contract declares. A cycle between packages or features is a structural bug. Fix it by moving the shared piece down, not by importing it inside a function.
+- **No barrel files.** An `__init__.py` holds only the package's docstring, and there is no `index.ts` that re-exports a folder. Import a module from the file that defines it.
+- **Tests mirror the code they test.** Backend unit and API tests sit in `backend/tests/<package>/`, and frontend tests sit next to their file. Browser tests that run the backend and the frontend together are a part of their own, in `e2e/` (see [End-to-end tests](#end-to-end-tests)).
+- **A move is its own commit.** A commit that moves, renames, or splits files changes no behavior, says so in its message, and passes every check. It updates the Layout table when it adds or removes a package or feature.
+
+Code that was written before this section is brought into line one part at a time. Review a diff for what it adds or moves; do not move code in passing within an unrelated change.
 
 ## Maximum file size
 
@@ -38,6 +52,31 @@ The 300/500 values are pragmatic project policy, not language standards. ESLint'
 
 Artwall supports Python 3.11 and newer. Follow [PEP 8](https://peps.python.org/pep-0008/) and [PEP 257](https://peps.python.org/pep-0257/), while using one formatter consistently.
 
+### Package layout
+
+The backend uses the [`src` layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/), which is also what [`uv init`](https://docs.astral.sh/uv/concepts/projects/init/) creates. The package is in `backend/src/artwall/`, tests are in `backend/tests/` outside the package, and code runs from the installed project (`uv run`), never from the source folder by a path trick. Its domain packages follow FastAPI's [bigger applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/) guide, split by domain as in [FastAPI best practices](https://github.com/zhanymkanov/fastapi-best-practices).
+
+```
+backend/src/artwall/
+  __main__.py     starts the server
+  app.py          create_app: builds the shared objects and includes every package's router; no routes of its own
+  core/           what every package may use and that knows no domain: settings, the database connection, background work, the status feed, logging
+  <domain>/       one package per domain (catalog, scanning, thumbnails, lookup, sources, sending, …); the Layout table in AGENTS.md lists them
+  static/         the built frontend: generated, not tracked
+```
+
+- **One package per domain**, named after its term in `GLOSSARY.md`. Its `__init__.py` holds only a docstring that says what the package holds. A package that grows past about 20 modules gets subpackages.
+- **The same module names in every package**, where a package has one:
+  - `router.py` holds the package's `APIRouter`, with its prefix and tags. It is the only module of the package that defines routes.
+  - `schemas.py` holds the Pydantic models for the package's requests and responses.
+  - `dependencies.py` holds the package's FastAPI dependencies.
+  - `exceptions.py` holds the package's exception types.
+
+  Other modules are named after what they hold (`store.py`, `codec.py`, `search.py`).
+- **Routers stay thin.** A route reads and checks its input, calls the package's code, and shapes the answer. SQL, filesystem work, and outgoing requests belong in the package's other modules, where tests can reach them without HTTP.
+- **Imports are absolute and come from the module that defines the name**, as in `from artwall.catalog.codec import record_from_row`. Relative imports and wildcard imports are not allowed.
+- **Layers point one way.** `app` sits on top and `core` at the bottom, with the domain packages between them in a fixed order. An [import-linter](https://import-linter.readthedocs.io/) `layers` contract in `backend/pyproject.toml` declares that order and is the source of truth. A package imports only packages below it.
+
 ### Readability and style
 
 - Use Ruff for linting and formatting as the recommended Python toolchain. Use a consistent line length of **88 characters**; PEP 8's conservative 79-character guidance remains the reference, but do not manually fight the formatter. Avoid formatter-conflicting lint rules such as `E501`; let the formatter own line wrapping.
@@ -56,11 +95,37 @@ Artwall supports Python 3.11 and newer. Follow [PEP 8](https://peps.python.org/p
 
 ### Tests
 
-Use pytest for unit and integration tests. Cover malformed input, missing files, filesystem errors, transaction behavior, and API error responses where relevant. Use `tmp_path` and `monkeypatch` for filesystem and environment isolation, and keep tests deterministic and independent of the developer's local artwork collection.
+Use pytest for unit and API tests. Cover malformed input, missing files, filesystem errors, transaction behavior, and API error responses where relevant. Use `tmp_path` and `monkeypatch` for filesystem and environment isolation, and keep tests deterministic and independent of the developer's local artwork collection.
+
+- **The layout follows [pytest's good practices](https://docs.pytest.org/en/stable/explanation/goodpractices.html).** `backend/tests/<package>/` mirrors the package under test, as in `tests/catalog/test_codec.py`. Run pytest with `--import-mode=importlib`, which pytest recommends for new projects, and put no `__init__.py` in test folders.
+- **Shared fixtures go in `conftest.py`.** The root one holds settings, the art root, and the API client; a folder's own holds what only its tests share. Fakes and helpers that are not fixtures go in `tests/support/`, which pytest's `pythonpath` setting makes importable.
+- **API tests use FastAPI's `TestClient`** on `create_app` with temporary settings. A test that needs a browser is an end-to-end test (see [End-to-end tests](#end-to-end-tests)).
 
 ## TypeScript and React
 
 Retain the repository's strict TypeScript settings, including `strict`, `noUnusedLocals`, `noUnusedParameters`, and `noFallthroughCasesInSwitch`. Additional checks such as `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes` should be evaluated as explicit project choices, not assumed to be enabled.
+
+### Feature layout
+
+React prescribes no folder structure. Artwall follows the feature-based layout of [Bulletproof React](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md), which is the most widely used reference.
+
+```
+frontend/src/
+  main.tsx        mounts the app
+  app/            the app shell: App, routing, browser history, and index.css, which imports every stylesheet in cascade order
+  features/       one folder per feature (wall, filters, detail, edit, lookup, sources, sending, …); the Layout table in AGENTS.md lists them
+  components/     components that more than one feature uses
+  hooks/          hooks that more than one feature uses
+  lib/            shared code without React: the API client and its types, caches, text and keyboard helpers
+  styles/         global CSS: tokens, fonts, surfaces, and shared controls
+```
+
+- **A feature folder holds everything that only that feature uses**: its components, hooks, plain modules, its `api.ts` for its requests, and its stylesheet (`wall.css`). Its files sit flat until there are about 20. Then it gets `components/`, `hooks/`, and `lib/` subfolders, and only the ones it needs.
+- **Imports point one way: shared → features → app.** `components/`, `hooks/`, `lib/`, and `styles/` import no feature. A feature imports no other feature. When two features need the same code, move it to the shared folders. When a screen combines features, compose them in `app/`. ESLint's `import/no-restricted-paths` enforces both rules, with one zone per feature.
+- **Imports use the `@/` alias** for `src/` (`@/lib/api`, `@/features/edit/useEditing`), configured in both `tsconfig.json` and `vite.config.ts`. Use a relative `./` import only within the same folder.
+- **No `index.ts` barrel files.** Bulletproof React has stopped recommending them, because they get in the way of Vite's tree-shaking. Import each file directly.
+- **Stylesheets live with their feature, and `app/index.css` imports them all,** so the order of the cascade stays in one place. A component never imports a stylesheet itself.
+- **Frontend tests sit next to the file they test**, as `EditForm.test.tsx` beside `EditForm.tsx`.
 
 ### TypeScript
 
@@ -85,7 +150,26 @@ Retain the repository's strict TypeScript settings, including `strict`, `noUnuse
 - Use semantic CSS for global base styles, design tokens, and reusable complex patterns. Use kebab-case, descriptive class names; use BEM only when it makes a complex component clearer.
 - Reuse CSS custom properties for tokens and repeated values. Declare cascade layers deliberately and avoid `!important`, specificity wars, and accidental source-order dependencies; see the [CSS cascade documentation](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Cascade/Introduction).
 - Prefer logical properties and responsive rules that match the design. Use container queries for reusable component responsiveness when the target browser matrix supports them, with fallbacks where needed. Respect `prefers-reduced-motion` for non-essential animation and transition, and confirm browser support before relying on newer CSS features.
-- Do not edit generated/minified CSS in `backend/artwall/static/`; change the frontend source and rebuild instead.
+- Do not edit generated/minified CSS in `backend/src/artwall/static/`; change the frontend source and rebuild instead.
+
+## End-to-end tests
+
+Browser tests check what a user sees when the backend and the frontend run together, so they belong to neither. They are a part of their own, in `e2e/`.
+
+```
+e2e/
+  pyproject.toml  its own uv project: pytest, Playwright, and the backend by path
+  conftest.py     the art root, a running server with the built frontend, and the browser
+  pages/          helpers for one part of the screen each, named as a user sees it (filter_drawer, wall_menu, lookup_panel, edit_form)
+  support/        the art that tests hang: numbered walls, folder walls, described works
+  <feature>/      tests per frontend feature, mirroring frontend/src/features/ (wall/, filters/, detail/, edit/, …)
+```
+
+- **Test through the browser only what needs one.** Anything that can be checked through the API is a backend test, which is faster and fails more precisely.
+- **Keep `e2e/` apart from `backend/tests/`.** It imports nothing from there. It may import the `artwall` package only to configure and start a server and its data. A helper that both need is written twice, or moves into the `artwall` package when the app itself uses it.
+- **Find elements the way a user does.** Prefer Playwright's `get_by_role`, `get_by_label`, and `get_by_text` to CSS selectors. Use a CSS selector only for what has no role or name, and keep it in a page helper.
+- **Wait for a condition, not for time.** Use Playwright's auto-waiting and `expect`. A fixed wait (`wait_for_timeout`, `time.sleep`) is allowed only to show that something does not happen, with a comment that says so.
+- **Each test uses its own server, art root, and data directory,** so it can run alone and in any order.
 
 ## Robustness, security, and verification
 
@@ -98,9 +182,13 @@ Retain the repository's strict TypeScript settings, including `strict`, `noUnuse
   uv run --project backend pytest backend/tests
   pnpm run typecheck
   pnpm run build
+  uv run --project e2e pytest e2e
   ```
 
-- When adding tooling, prefer Ruff, one Python type checker (mypy strict or Pyright strict), typescript-eslint with type-aware linting plus the React Hooks ESLint plugin, Prettier for TS/TSX/CSS, Stylelint for CSS, and Vitest with React Testing Library for frontend tests. These are proposed project tooling, not settings currently present in the repository. Keep formatting and linting separate, and run mechanical checks in CI once configured.
+  The end-to-end tests run against the built frontend, so build first.
+
+- Structure is checked by tooling once it is configured: import-linter's contract in `backend/pyproject.toml` for the backend's layers, and ESLint's `import/no-restricted-paths` zones for the frontend's features.
+- When adding tooling, prefer Ruff, one Python type checker (mypy strict or Pyright strict), typescript-eslint with type-aware linting plus the React Hooks ESLint plugin, whose `recommended` preset includes the React Compiler's checks, Prettier for TS/TSX/CSS, Stylelint for CSS, and Vitest with React Testing Library for frontend tests. These are proposed project tooling, not settings currently present in the repository. Keep formatting and linting separate, and run mechanical checks in CI once configured.
 - Before merging, confirm that tests cover the change, error and accessibility states were reviewed, and the file-size target/ceiling has been reviewed, including any exception.
 
 ## Research references
@@ -108,6 +196,8 @@ Retain the repository's strict TypeScript settings, including `strict`, `noUnuse
 - [PEP 8 — Style Guide for Python Code](https://peps.python.org/pep-0008/)
 - [PEP 257 — Docstring Conventions](https://peps.python.org/pep-0257/)
 - [Python typing documentation](https://docs.python.org/3/library/typing.html), [PEP 585 — built-in generics](https://peps.python.org/pep-0585/), and [PEP 604 — union syntax](https://peps.python.org/pep-0604/)
+- [PyPA: src layout vs flat layout](https://packaging.python.org/en/latest/discussions/src-layout-vs-flat-layout/), [uv: creating projects](https://docs.astral.sh/uv/concepts/projects/init/), [FastAPI: bigger applications](https://fastapi.tiangolo.com/tutorial/bigger-applications/), [FastAPI best practices](https://github.com/zhanymkanov/fastapi-best-practices), [pytest good practices](https://docs.pytest.org/en/stable/explanation/goodpractices.html), and [import-linter](https://import-linter.readthedocs.io/)
+- [Bulletproof React: project structure](https://github.com/alan2207/bulletproof-react/blob/master/docs/project-structure.md), [eslint-plugin-react-hooks](https://react.dev/reference/eslint-plugin-react-hooks), and [Playwright locators](https://playwright.dev/python/docs/locators)
 - [Ruff formatter](https://docs.astral.sh/ruff/formatter/) and [Ruff configuration](https://docs.astral.sh/ruff/configuration/)
 - [TypeScript modules and type-only imports](https://www.typescriptlang.org/docs/handbook/modules/reference.html) and [TSConfig reference](https://www.typescriptlang.org/tsconfig)
 - [ESLint `max-lines`](https://eslint.org/docs/latest/rules/max-lines), [typescript-eslint](https://typescript-eslint.io/), [mypy](https://mypy.readthedocs.io/en/stable/getting_started.html), [Pyright configuration](https://github.com/microsoft/pyright/blob/main/docs/configuration.md), [Prettier](https://prettier.io/docs/), [Stylelint](https://stylelint.io/user-guide/rules/), [Vitest](https://vitest.dev/guide/), and [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/)
