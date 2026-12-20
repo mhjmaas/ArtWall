@@ -1,12 +1,12 @@
 import type { ComponentProps } from "react";
 import type { Artwork } from "./api";
 import { Neighbor, type Side } from "./DetailNavigation";
+import { slideName } from "./detailSlide";
 import FramedPicture, {
   pictureRatio,
   type ScreenView,
 } from "./FramedPicture";
 import type { Original } from "./useOriginal";
-import { useSwipe } from "./useSwipe";
 import { useThumbnail } from "./useThumbnail";
 import type { FilterState } from "./wallState";
 
@@ -39,7 +39,6 @@ interface DetailHangingProps {
   neighbors: Partial<Record<Side, Artwork>>;
   filters: FilterState;
   onMove: (side: Side) => void;
-  onSwipe: (side: Side) => void;
 }
 
 /** The artwork in its frame, between the ones before and after it. */
@@ -51,17 +50,15 @@ export default function DetailHanging({
   neighbors,
   filters,
   onMove,
-  onSwipe,
 }: DetailHangingProps) {
-  const swipe = useSwipe((direction) =>
-    onSwipe(direction === "left" ? "next" : "previous"),
-  );
   const ownShape = !screen && original.state !== "unavailable";
   return (
     <div
       className="detail-hanging"
-      style={pictureRatio(ownShape ? artwork : null)}
-      {...swipe}
+      style={{
+        ...pictureRatio(ownShape ? artwork : null),
+        ...slideName(artwork),
+      }}
     >
       <Neighbor
         side="previous"

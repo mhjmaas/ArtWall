@@ -170,6 +170,13 @@ def test_touch_screens_move_from_the_ledge_and_by_swiping(
         swipe(page, (4, y), (200, y))
         wait_for_detail(page, "Piece 004")
 
+        # The label, below the artwork here, is as much a part of the wall.
+        label = page.locator(".detail-label").bounding_box()
+        assert label is not None
+        y = int(label["y"] + 30)
+        swipe(page, (middle + 60, y), (middle - 60, y))
+        wait_for_detail(page, "Piece 005")
+
 
 def test_artwork_outside_the_filters_is_shown_alone(
     browser: Browser, art_root: Path, tmp_path: Path

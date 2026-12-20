@@ -4,7 +4,7 @@ const MIN_DISTANCE = 50;
 // Browsers go back and forward with a swipe from the edge of the screen.
 const SCREEN_EDGE = 32;
 
-interface SwipeHandlers {
+export interface SwipeHandlers {
   onTouchStart: (event: TouchEvent) => void;
   onTouchEnd: (event: TouchEvent) => void;
 }

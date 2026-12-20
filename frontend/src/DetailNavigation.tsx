@@ -1,4 +1,5 @@
 import type { Artwork } from "./api";
+import { slideName } from "./detailSlide";
 import { pictureRatio } from "./FramedPicture";
 import IconButton from "./IconButton";
 import { detailPath, isPlainLeftClick } from "./routing";
@@ -72,7 +73,7 @@ export function Neighbor({ side, artwork, filters, onMove }: NeighborProps) {
     <a
       href={detailPath(artwork.id, filters)}
       className={`detail-neighbor detail-neighbor-${side}`}
-      style={pictureRatio(artwork)}
+      style={{ ...pictureRatio(artwork), ...slideName(artwork) }}
       aria-label={`${SIDES[side].name}: ${artwork.title}`}
       draggable={false}
       onClick={(event) => {

@@ -4,6 +4,7 @@ import { useKeyboardSpace } from "./useKeyboardSpace";
 import { RandomLedgeButton, RandomNotice } from "./RandomWork";
 import { isPlainLeftClick } from "./routing";
 import type { RandomWork } from "./useRandomWork";
+import type { SwipeHandlers } from "./useSwipe";
 
 interface DetailPageProps {
   /** The address of the wall with the active filters. */
@@ -25,6 +26,8 @@ interface DetailPageProps {
   mainRef?: RefObject<HTMLElement | null>;
   /** Another page is open over this one, which waits as it is. */
   covered?: boolean;
+  /** Notices a sideways swipe anywhere on the wall, above the ledge. */
+  swipe?: SwipeHandlers;
   children: ReactNode;
 }
 
@@ -41,6 +44,7 @@ export default function DetailPage({
   notice,
   mainRef,
   covered = false,
+  swipe,
   children,
 }: DetailPageProps) {
   const ownMainRef = useRef<HTMLElement>(null);
@@ -116,6 +120,7 @@ export default function DetailPage({
         id="artwork-detail"
         className="detail-main outline-none"
         tabIndex={-1}
+        {...swipe}
       >
         {children}
       </main>

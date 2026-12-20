@@ -1,0 +1,131 @@
+/* Stepping to the artwork beside slides the row along the wall. Each artwork's
+   place is named after the artwork, so the one beside glides into the middle and
+   the one in the middle to the side. What only hangs there before or after the
+   step slides out or in. It happens in turn: the label and the buttons under it
+   drift a little the same way and fade out, then the artworks glide, and the new
+   label drifts in and fades in as the artwork arrives. Everything else on the
+   page changes at once and keeps working. detailSlide.ts sets data-slide for as
+   long as the step lasts. */
+
+@layer components {
+  :root[data-slide] {
+    /* The label is nearly gone before the artworks start to move. */
+    --slide-wait: 160ms;
+    --slide-label-away: 220ms;
+    --slide-label-back: 320ms;
+
+    view-transition-name: none;
+  }
+
+  :root[data-slide="next"] {
+    --slide-drift: -32px;
+  }
+
+  :root[data-slide="previous"] {
+    --slide-drift: 32px;
+  }
+
+  :root[data-slide] .detail-hanging,
+  :root[data-slide] .detail-neighbor {
+    view-transition-name: var(--slide-name);
+  }
+
+  :root[data-slide] .detail-side {
+    view-transition-name: detail-label;
+  }
+
+  /* Apart from the label, so they glide to their place under a label of another
+     height. */
+  :root[data-slide] .detail-actions {
+    view-transition-name: detail-actions;
+  }
+
+  :root[data-slide]::view-transition-group(*),
+  :root[data-slide]::view-transition-image-pair(*),
+  :root[data-slide]::view-transition-old(*),
+  :root[data-slide]::view-transition-new(*) {
+    animation-duration: var(--duration-slide);
+    animation-delay: var(--slide-wait);
+    animation-timing-function: var(--ease-glide);
+    animation-fill-mode: both;
+  }
+
+  :root[data-slide]::view-transition-group(*) {
+    z-index: 1;
+  }
+
+  /* Under the artworks, which uncover the new label as they arrive. */
+  :root[data-slide]::view-transition-group(detail-label),
+  :root[data-slide]::view-transition-group(detail-actions) {
+    z-index: 0;
+  }
+
+  :root[data-slide="next"]::view-transition-old(*):only-child {
+    animation-name: slide-out-before;
+  }
+
+  :root[data-slide="next"]::view-transition-new(*):only-child {
+    animation-name: slide-in-after;
+  }
+
+  :root[data-slide="previous"]::view-transition-old(*):only-child {
+    animation-name: slide-out-after;
+  }
+
+  :root[data-slide="previous"]::view-transition-new(*):only-child {
+    animation-name: slide-in-before;
+  }
+
+  :root[data-slide]::view-transition-old(detail-label),
+  :root[data-slide]::view-transition-old(detail-actions) {
+    animation: label-away var(--slide-label-away) ease-out both;
+  }
+
+  :root[data-slide]::view-transition-new(detail-label),
+  :root[data-slide]::view-transition-new(detail-actions) {
+    animation: label-back var(--slide-label-back) var(--ease-settle) both;
+    animation-delay: calc(var(--slide-wait) + var(--duration-slide) * 0.55);
+  }
+
+  @keyframes slide-out-before {
+    to {
+      opacity: 0;
+      transform: translateX(-100%);
+    }
+  }
+
+  @keyframes slide-out-after {
+    to {
+      opacity: 0;
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes slide-in-before {
+    from {
+      opacity: 0;
+      transform: translateX(-100%);
+    }
+  }
+
+  @keyframes slide-in-after {
+    from {
+      opacity: 0;
+      transform: translateX(100%);
+    }
+  }
+
+  @keyframes label-away {
+    to {
+      opacity: 0;
+      transform: translateX(var(--slide-drift));
+    }
+  }
+
+  @keyframes label-back {
+    from {
+      opacity: 0;
+      transform: translateX(calc(-1 * var(--slide-drift)));
+    }
+  }
+}

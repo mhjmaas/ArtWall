@@ -7,6 +7,7 @@ import {
 } from "react";
 import type { Artwork, RandomChoice } from "./api";
 import type { Side } from "./DetailNavigation";
+import { slideTo } from "./detailSlide";
 import { usePageKeys } from "./keyboard";
 import { artworkAt, positionOf, type WallState } from "./wallState";
 
@@ -58,17 +59,31 @@ export function useDetailMoves({
 
   const hadFocusRef = useRef(false);
   const waitingForRef = useRef<Side | null>(null);
+  // A step waits a frame before its slide starts, and a key may be pressed again
+  // meanwhile. That step goes on from where the one before it is going.
+  const headingRef = useRef<{ position: number } | null>(null);
+  const beside = (side: Side) => {
+    const from = headingRef.current?.position ?? position;
+    const at = from === null ? null : from + (side === "previous" ? -1 : 1);
+    return { from, at, artwork: at === null ? undefined : artworkAt(batches, at) };
+  };
   const move = (side: Side) => {
-    const neighbor = neighbors[side];
-    const atEnd = side === "previous" ? isFirst : isLast;
+    const { from, at, artwork: neighbor } = beside(side);
     waitingForRef.current = null;
-    if (neighbor) {
+    if (neighbor && at !== null) {
       hadFocusRef.current = document.activeElement !== document.body;
-      onMove(neighbor.id);
-    } else if (position !== null && !atEnd) {
+      const heading = { position: at };
+      headingRef.current = heading;
+      slideTo(side, () => {
+        if (headingRef.current === heading) {
+          headingRef.current = null;
+        }
+        onMove(neighbor.id);
+      });
+    } else if (from !== null && at !== null && at >= 0 && at < total) {
       // Go on once it has loaded, and ask again in case it failed to.
       waitingForRef.current = side;
-      onShow(position, position + 1);
+      onShow(from, from + 1);
     }
   };
   useEffect(() => {
@@ -76,7 +91,7 @@ export function useDetailMoves({
       waitingForRef.current = null;
     }
     const side = waitingForRef.current;
-    if (side && neighbors[side]) {
+    if (side && beside(side).artwork) {
       move(side);
     }
   });

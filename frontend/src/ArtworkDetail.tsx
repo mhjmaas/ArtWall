@@ -23,6 +23,7 @@ import { usePanelFocus } from "./usePanelFocus";
 import { usePreload } from "./usePreload";
 import type { RandomWork } from "./useRandomWork";
 import { useSending } from "./useSending";
+import { useSwipe } from "./useSwipe";
 import { ErrorNotice, WallWords } from "./WallMessage";
 import { positionLabel, type FilterState, type WallState } from "./wallState";
 
@@ -125,6 +126,10 @@ export default function ArtworkDetail({
   const editFocus = usePanelFocus(editingOpen, { startAtTop: true });
   const formId = useId();
   usePreload([neighbors.next, neighbors.previous, hungBeside(2)]);
+  // Anywhere on the wall, which on a touch screen is mostly not the artwork.
+  const swipeHandlers = useSwipe((direction) =>
+    swipe(direction === "left" ? "next" : "previous"),
+  );
 
   const note = sending.open
     ? null
@@ -153,6 +158,7 @@ export default function ArtworkDetail({
     mainRef,
     random,
     covered,
+    swipe: swipeHandlers,
   };
   if (!shown || (error && !form)) {
     return (
@@ -243,7 +249,6 @@ export default function ArtworkDetail({
         neighbors={form ? {} : neighbors}
         filters={filters}
         onMove={move}
-        onSwipe={swipe}
       />
       <div className="detail-side">
         <OriginalProblem original={original} mainRef={mainRef} />
