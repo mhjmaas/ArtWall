@@ -95,18 +95,15 @@ export default function ArtworkWall({
     onClose: onCloseFilters,
   });
   const covered = drawer.open && drawer.sheet;
-  // Then the wall shows above the drawer, and a click on it closes the drawer.
+  // Then the wall shows above the drawer, and a click beside the pictures on it
+  // closes the drawer.
   const besideDrawer = drawer.open && !drawer.sheet;
   const closeFromWall = (event: MouseEvent) => {
-    const control = (event.target as Element).closest("button, input");
-    // The keyboard and a click for a new tab open an artwork as ever, and the
-    // wall's own buttons work.
-    if (event.detail === 0 || !isPlainLeftClick(event) || control) {
-      return;
+    // An artwork opens as ever, and the wall's own buttons work.
+    const control = (event.target as Element).closest("a[href], button, input");
+    if (!control && isPlainLeftClick(event)) {
+      drawer.close();
     }
-    event.preventDefault();
-    event.stopPropagation();
-    drawer.close();
   };
   const loadedOptions = useFilterOptions(drawer.open, state.snapshot);
   const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
@@ -207,7 +204,7 @@ export default function ArtworkWall({
           ref={scroll.setWall}
           id="wall"
           className={`absolute inset-0 ${besideDrawer ? "wall-beside-drawer" : ""}`}
-          onClickCapture={besideDrawer ? closeFromWall : undefined}
+          onClick={besideDrawer ? closeFromWall : undefined}
           aria-label="Artwork wall"
           aria-busy={state.loading || isScanning(state)}
         >
