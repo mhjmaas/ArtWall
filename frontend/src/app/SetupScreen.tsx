@@ -60,7 +60,7 @@ export default function SetupScreen({
           note: "What the Curator sorts into",
           title: "What your art is sorted into",
           hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
-          content: <ListsPanel />,
+          content: <ListsPanel canAsk={model?.connected ?? false} />,
         },
         {
           id: "log",

@@ -68,21 +68,6 @@
     margin-left: 0;
   }
 
-  .check-box {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 19px;
-    height: 19px;
-    margin-top: 2px;
-    border: 1.5px solid var(--surface-ink);
-  }
-
-  .check-box:has(svg) {
-    background: var(--surface-ink);
-    color: var(--surface-fill-ink);
-  }
-
   .model-anyway {
     display: flex;
     flex-wrap: wrap;

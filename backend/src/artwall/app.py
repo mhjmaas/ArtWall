@@ -12,7 +12,9 @@ from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.server_log import show_server_log
 from artwall.curator.connection import Limits
-from artwall.curator.curator import Curator
+from artwall.curator.curator import Connect, Curator
+from artwall.curator.lists.proposing import ListProposing
+from artwall.curator.lists.router import create_proposing_router
 from artwall.curator.log import CuratorLog
 from artwall.curator.router import (
     create_curator_log_router,
@@ -42,9 +44,14 @@ from artwall.wall.router import create_wall_router
 
 
 def create_app(
-    settings: Settings | None = None, sender: Sender | None = None
+    settings: Settings | None = None,
+    sender: Sender | None = None,
+    connect: Connect | None = None,
 ) -> FastAPI:
-    """Create the standalone Artwall application, which only practices sending."""
+    """Create the standalone Artwall application, which only practices sending.
+
+    The Curator connects to its model with connect, when tests give one.
+    """
     show_server_log()
     settings = settings or Settings.from_env()
     catalog = Catalog(settings.data_dir)
@@ -70,6 +77,24 @@ def create_app(
         scan_manager.announce_edit()
         filter_options_task.request()
 
+    model_store = ModelStore(settings.data_dir)
+    model_limits = Limits(answer_seconds=settings.model_answer_seconds)
+    curator_log = CuratorLog(settings.data_dir)
+    sources = SourceStore(settings.data_dir)
+    courtesy = Courtesy(
+        settings.data_dir,
+        WikidataSites(settings.wikidata_address, settings.commons_address),
+    )
+    recent = RecentResults()
+    curator = Curator(
+        Library(catalog, thumbnails, sources, courtesy, recent),
+        model_store,
+        model_limits,
+        curator_log,
+        connect=connect,
+    )
+    proposing = ListProposing(curator)
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         # First, because everything else writes to the data directory.
@@ -80,6 +105,7 @@ def create_app(
         try:
             yield
         finally:
+            await proposing.close()
             scan_manager.close()
             filter_options_task.close()
             thumbnails.files.close()
@@ -93,7 +119,6 @@ def create_app(
     app.include_router(create_thumbnail_router(catalog, thumbnails))
     app.include_router(create_scan_router(scan_manager))
     app.include_router(create_wall_router(catalog))
-    recent = RecentResults()
     app.include_router(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
     )
@@ -102,24 +127,13 @@ def create_app(
         create_folder_mark_router(catalog.folder_marks, settings.art_root, follow_edit)
     )
     app.include_router(create_list_router(catalog.lists, follow_edit))
-    sources = SourceStore(settings.data_dir)
-    courtesy = Courtesy(
-        settings.data_dir,
-        WikidataSites(settings.wikidata_address, settings.commons_address),
-    )
     app.include_router(create_source_router(sources, courtesy))
     app.include_router(create_lookup_router(sources, recent, courtesy))
-    model_store = ModelStore(settings.data_dir)
-    model_limits = Limits(answer_seconds=settings.model_answer_seconds)
-    curator_log = CuratorLog(settings.data_dir)
-    app.state.curator = Curator(
-        Library(catalog, thumbnails, sources, courtesy, recent),
-        model_store,
-        model_limits,
-        curator_log,
-    )
+    app.state.curator = curator
+    app.state.proposing = proposing
     app.include_router(create_curator_model_router(model_store, model_limits))
     app.include_router(create_curator_log_router(curator_log))
+    app.include_router(create_proposing_router(proposing))
     app.include_router(create_sending_router(catalog, sender or MockSender()))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())

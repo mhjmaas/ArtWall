@@ -9,14 +9,21 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 
 from artwall.artworks.starter_lists import ListName
+from artwall.catalog.lists.proposal import (
+    Chosen,
+    ChosenLists,
+    entries_payload,
+    proposal_payload,
+)
 from artwall.catalog.lists.store import (
     EntryExistsError,
     Lists,
     ListStore,
+    NoProposalError,
     UnknownEntryError,
 )
 from artwall.core.form_input import validated
-from artwall.lists.schemas import AboutInput, NameInput, RenameInput
+from artwall.lists.schemas import AboutInput, ConfirmInput, NameInput, RenameInput
 
 # By their names in addresses and answers.
 _LISTS: dict[str, ListName] = {
@@ -34,6 +41,16 @@ def lists_payload(lists: Lists) -> dict[str, Any]:
     }
 
 
+def _chosen(confirmed: ConfirmInput) -> ChosenLists:
+    return {
+        list_name: [
+            Chosen(one.name, one.description)
+            for one in getattr(confirmed, f"{list_name}s")
+        ]
+        for list_name in _LISTS.values()
+    }
+
+
 def _list_name(name: str) -> ListName:
     try:
         return _LISTS[name]
@@ -43,6 +60,10 @@ def _list_name(name: str) -> ListName:
 
 def _unknown(error: UnknownEntryError) -> HTTPException:
     return HTTPException(status_code=404, detail="This list does not have it.")
+
+
+def _no_suggestion(error: UnknownEntryError) -> HTTPException:
+    return HTTPException(status_code=404, detail="The Curator does not suggest it.")
 
 
 def _exists(error: EntryExistsError) -> HTTPException:
@@ -63,12 +84,70 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         return lists_payload(store.lists())
 
     # Before the routes of one list, which would take its name for one.
+    @router.get("/proposal")
+    def read_proposal() -> dict[str, Any]:
+        """Return the lists that the Curator proposed, if they wait for the user."""
+        waiting = store.proposal()
+        return {
+            "proposal": waiting and proposal_payload(waiting),
+            "suggestions": entries_payload(store.suggestions()),
+        }
+
+    @router.delete("/proposal", status_code=204)
+    def dismiss_proposal() -> None:
+        """Go on with the lists as they are, in place of the proposal."""
+        store.dismiss_proposal()
+
+    @router.post("/proposal/changes")
+    def proposal_changes(payload: Annotated[Any, Body()]) -> dict[str, int]:
+        """Tell how many entries confirming what the user kept would change."""
+        chosen = _chosen(validated(ConfirmInput, payload))
+        return store.replacement(chosen).counts()
+
+    @router.post("/proposal/confirm")
+    def confirm_proposal(payload: Annotated[Any, Body()]) -> dict[str, Any]:
+        """Replace the lists with what the user kept of the proposal. Entries that
+        works or saved searches have, or that the user made or changed, stay."""
+        chosen = _chosen(validated(ConfirmInput, payload))
+        try:
+            lists = store.confirm(chosen)
+        except NoProposalError as error:
+            raise HTTPException(
+                status_code=409, detail="No suggestion of the Curator waits."
+            ) from error
+        on_changed()
+        return lists_payload(lists)
+
     @router.post("/starter")
     def bring_back_starter_lists() -> dict[str, Any]:
         """Add the starter entries that are missing, with what belongs in them."""
         lists = store.bring_back_starter_entries()
         on_changed()
         return lists_payload(lists)
+
+    @router.post("/suggestions/{list_name}")
+    def add_suggestion(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Add one of the Curator's suggestions to its list."""
+        which = _list_name(list_name)
+        suggestion = validated(NameInput, payload)
+        try:
+            lists = store.add_suggestion(which, suggestion.name)
+        except UnknownEntryError as error:
+            raise _no_suggestion(error) from error
+        on_changed()
+        return lists_payload(lists)
+
+    @router.delete("/suggestions/{list_name}", status_code=204)
+    def dismiss_suggestion(list_name: str, name: str) -> None:
+        """Dismiss one of the Curator's suggestions for good."""
+        which = _list_name(list_name)
+        suggestion = validated(NameInput, {"name": name})
+        try:
+            store.dismiss_suggestion(which, suggestion.name)
+        except UnknownEntryError as error:
+            raise _no_suggestion(error) from error
 
     @router.post("/{list_name}")
     def add_entry(

@@ -8,7 +8,9 @@ answers with its last words. It keeps what it was offered and what it got back.
 
 from __future__ import annotations
 
+import asyncio
 import json
+import threading
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,9 +42,20 @@ class Script:
     instructions: list[str | None] = field(default_factory=list)
     # The messages of each request, as they came.
     requests: list[list[ModelMessage]] = field(default_factory=list)
+    # The turn before which it waits until the gate opens, as a slow model does.
+    hold_before: int | None = None
+    gate: threading.Event = field(default_factory=threading.Event)
 
     def model(self) -> FunctionModel:
-        return FunctionModel(self._reply)
+        return FunctionModel(self._answer)
+
+    async def _answer(
+        self, messages: list[ModelMessage], info: AgentInfo
+    ) -> ModelResponse:
+        if self.hold_before == len(self.requests):
+            while not self.gate.is_set():
+                await asyncio.sleep(0.01)
+        return self._reply(messages, info)
 
     def _reply(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         self.offered.append([tool.name for tool in info.function_tools])

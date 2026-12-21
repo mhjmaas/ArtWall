@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import threading
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from contextlib import suppress
 from typing import Any
 
@@ -17,9 +18,7 @@ class StatusFeed:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._subscribers: dict[
-            asyncio.Queue[Status], asyncio.AbstractEventLoop
-        ] = {}
+        self._subscribers: dict[asyncio.Queue[Status], asyncio.AbstractEventLoop] = {}
 
     def subscribe(
         self, current: Status
@@ -51,3 +50,31 @@ class StatusFeed:
             with suppress(asyncio.QueueEmpty):
                 queue.get_nowait()
         queue.put_nowait(status)
+
+
+async def events(
+    subscriber: asyncio.Queue[Status], unsubscribe: Callable[[], None]
+) -> AsyncIterator[str]:
+    """Tell a subscriber's statuses as server-sent events, with a heartbeat while
+    nothing happens, until the feed ends or the subscriber goes."""
+    try:
+        yield "retry: 3000\n\n"
+        while True:
+            try:
+                status = await asyncio.wait_for(subscriber.get(), timeout=15)
+            except TimeoutError:
+                yield ": heartbeat\n\n"
+                continue
+            if status is None:
+                return
+            yield f"data: {json.dumps(status)}\n\n"
+    finally:
+        unsubscribe()
+
+
+# What a stream of events needs, so that nothing on the way holds it back.
+EVENT_HEADERS = {
+    "Cache-Control": "no-cache",
+    "Connection": "keep-alive",
+    "X-Accel-Buffering": "no",
+}

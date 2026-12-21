@@ -54,12 +54,16 @@ async def run_task(
     library: Library,
     *,
     on_step: Callable[[str], None] | None = None,
+    seen: dict[str, str] | None = None,
 ) -> TaskOutcome:
     """Run a task in a fresh conversation, and return what came of it.
 
-    Every step is told as it is taken.
+    Every step is told as it is taken. The works of art that it sees are kept in
+    seen, by ID with their folders, for whoever follows how much it has seen.
     """
     workbench = Workbench(library, on_step)
+    if seen is not None:
+        workbench.seen = seen
     instructions = f"{RULES}\n\nGoal: {task.goal}"
     tools = [
         TOOLS[name] for name in task.tools if ways.pictures or name not in PICTURE_TOOLS

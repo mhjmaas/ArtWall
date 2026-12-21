@@ -3,6 +3,7 @@ picture, nor the name of its file or folder."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from pathlib import PurePosixPath
 from typing import Annotated
 
@@ -34,6 +35,12 @@ def place_of(record: ArtworkRecord) -> dict[str, str]:
     path = PurePosixPath(record.relative_path)
     folder = path.parent.as_posix()
     return {"file": path.name, "folder": "" if folder == "." else folder}
+
+
+def _saw(ctx: RunContext[Workbench], records: Iterable[ArtworkRecord]) -> None:
+    """Keep that the task has seen these works, for a task that has to see most."""
+    for record in records:
+        ctx.deps.seen[record.id] = place_of(record)["folder"]
 
 
 def _works(count: int) -> str:
@@ -97,6 +104,7 @@ async def find_art(
         (page - 1) * PAGE_SIZE,
         filters,
     )
+    _saw(ctx, found.records)
     value = {
         "works": [
             {
@@ -135,6 +143,7 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Return everything stored about a work of art: its details, where each came
     from, what the user removed, its status, the Curator's notes, and its file."""
     record = await _art(ctx, id, "read an artwork")
+    _saw(ctx, [record])
     value = {
         "id": record.id,
         **place_of(record),
@@ -157,6 +166,7 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
 async def look_at_picture(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Look at a small copy of the picture of a work of art."""
     record = await _art(ctx, id, "look at a picture")
+    _saw(ctx, [record])
     try:
         thumbnail = await run_in_threadpool(ctx.deps.library.thumbnails.get, record)
         picture = await run_in_threadpool(small_copy, thumbnail)

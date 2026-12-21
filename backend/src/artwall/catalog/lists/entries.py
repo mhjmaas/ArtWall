@@ -50,11 +50,12 @@ def add_entry(
     *,
     description: str = "",
     from_files: bool = False,
+    by_user: bool = False,
 ) -> bool:
     """Add a name to a list unless it has one like it, and tell whether it did.
 
     A name from the files starts switched off, so that only the user adds works to
-    it. One that a user adds again is back, also for newly scanned files.
+    it. One that a user made is theirs, which a proposal of the Curator never undoes. One that a user adds again is back, also for newly scanned files.
     """
     name = tidy_name(name)
     key = name_key(name)
@@ -62,8 +63,8 @@ def add_entry(
         return False
     added = connection.execute(
         "INSERT OR IGNORE INTO list_entries (list_name, name_key, name, description,"
-        " curator_may_use, from_files) VALUES (?, ?, ?, ?, ?, ?)",
-        (list_name, key, name, description, not from_files, from_files),
+        " curator_may_use, from_files, by_user) VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (list_name, key, name, description, not from_files, from_files, by_user),
     ).rowcount
     if added and not from_files:
         forget_change(connection, list_name, key)
@@ -142,10 +143,10 @@ def describe_entry(
     curator_may_use: bool | None,
 ) -> bool:
     """Change what an entry says and whether the Curator may use it, or tell that
-    there is no such entry. None leaves it as it is."""
+    there is no such entry. None leaves it as it is. The entry is the user's now."""
     found = connection.execute(
         "UPDATE list_entries SET description = coalesce(?, description),"
-        " curator_may_use = coalesce(?, curator_may_use)"
+        " curator_may_use = coalesce(?, curator_may_use), by_user = 1"
         " WHERE list_name = ? AND name_key = ?",
         (description, curator_may_use, list_name, name_key(name)),
     ).rowcount

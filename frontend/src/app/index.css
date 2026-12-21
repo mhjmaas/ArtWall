@@ -23,6 +23,7 @@
 @import "../features/setup/setup.css";
 @import "../features/folders/folders.css";
 @import "../features/lists/lists.css";
+@import "../features/lists/proposal.css";
 @import "../features/curator/curator.css";
 
 @layer base {

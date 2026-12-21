@@ -163,8 +163,8 @@ def add_to_lists(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
     A user saved them, so those that are new are the user's.
     """
     if record.style:
-        add_entry(connection, "style", record.style)
+        add_entry(connection, "style", record.style, by_user=True)
     for name in record.tags:
-        add_entry(connection, "tag", name)
+        add_entry(connection, "tag", name, by_user=True)
     for name in record.collections:
-        add_entry(connection, "collection", name)
+        add_entry(connection, "collection", name, by_user=True)

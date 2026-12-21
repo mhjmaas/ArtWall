@@ -39,3 +39,21 @@ def artwork_id(client: TestClient, filename: str) -> str:
     items = client.get("/api/art", params={"limit": 100}).json()["items"]
     [found] = [item["id"] for item in items if item["filename"] == filename]
     return str(found)
+
+
+# What the folders of the Curator's tests hold.
+MARKS = {
+    "By Artist": "art",
+    "Seascapes": "art",
+    "AI images": "ai-image",
+    "Family photos": "other",
+}
+
+
+def mark_folders(client: TestClient, marks: dict[str, str] = MARKS) -> None:
+    """Mark folders of the art root as art, AI images, or other pictures."""
+    for folder, kind in marks.items():
+        response = client.put(
+            "/api/folders/mark", json={"folder": folder, "kind": kind}
+        )
+        assert response.status_code == 200, response.text

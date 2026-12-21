@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from artwall.catalog.edit import MAX_LENGTHS
 from artwall.core.form_input import problem, tidy_text
@@ -34,6 +36,14 @@ class NameInput(BaseModel):
         return checked_name(value)
 
 
+def checked_description(value: object) -> str:
+    """Return what belongs in an entry as it is stored, or tell what is wrong."""
+    description = tidy_text(value, line_breaks=True)
+    if len(description) > MAX_DESCRIPTION:
+        raise problem(f"Use at most {MAX_DESCRIPTION:,} characters.")
+    return description
+
+
 class AboutInput(NameInput):
     """What belongs in an entry, and whether the Curator may use it. What is left
     out stays as it is."""
@@ -44,12 +54,7 @@ class AboutInput(NameInput):
     @field_validator("description", mode="before")
     @classmethod
     def _check_description(cls, value: object) -> str | None:
-        if value is None:
-            return None
-        description = tidy_text(value, line_breaks=True)
-        if len(description) > MAX_DESCRIPTION:
-            raise problem(f"Use at most {MAX_DESCRIPTION:,} characters.")
-        return description
+        return None if value is None else checked_description(value)
 
 
 class RenameInput(NameInput):
@@ -62,3 +67,27 @@ class RenameInput(NameInput):
     @classmethod
     def _check_to(cls, value: object) -> str:
         return checked_name(value)
+
+
+class ChosenInput(NameInput):
+    """An entry of a proposal that the user keeps, with what belongs in it."""
+
+    description: str = ""
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def _check_description(cls, value: object) -> str:
+        return checked_description(value)
+
+
+Chosen = Annotated[list[ChosenInput], Field(max_length=1_000)]
+
+
+class ConfirmInput(BaseModel):
+    """What the user keeps of the Curator's proposal, of each list."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    styles: Chosen
+    tags: Chosen
+    collections: Chosen

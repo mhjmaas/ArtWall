@@ -19,6 +19,20 @@ from artwall.catalog.lists.entries import (
     find_entry,
     read_entries,
 )
+from artwall.catalog.lists.proposal import (
+    ChosenLists,
+    Proposal,
+    ProposedLists,
+    Replacement,
+    add_suggestion,
+    dismiss_proposal,
+    dismiss_suggestion,
+    keep_proposal,
+    plan_replacement,
+    replace_lists,
+    waiting_proposal,
+    waiting_suggestions,
+)
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
@@ -39,6 +53,10 @@ class EntryExistsError(ValueError):
 
 class UnknownEntryError(LookupError):
     """Raised for a name that a list does not have."""
+
+
+class NoProposalError(LookupError):
+    """Raised when no proposal of the Curator waits for the user."""
 
 
 class ListStore:
@@ -75,7 +93,7 @@ class ListStore:
     def add(self, list_name: ListName, name: str) -> Lists:
         """Add a name of the user's to a list, also without any artwork."""
         with self._connect(write=True) as connection:
-            if not add_entry(connection, list_name, name):
+            if not add_entry(connection, list_name, name, by_user=True):
                 listed = find_entry(connection, list_name, name)
                 raise EntryExistsError(list_name, listed or name)
             # The edit form offers the lists with the options of the snapshot.
@@ -150,5 +168,61 @@ class ListStore:
         """Add the starter entries that are missing, and leave the others."""
         with self._connect(write=True) as connection:
             add_starter_entries(connection)
+            advance_snapshot(connection)
+            return self._read(connection)
+
+    def keep_proposal(self, proposal: Proposal) -> int | None:
+        """Keep what the Curator proposed until the user decides, and return None;
+        or, after a user confirmed a proposal, the number of new suggestions."""
+        with self._connect(write=True) as connection:
+            return keep_proposal(connection, proposal)
+
+    def add_suggestion(self, list_name: ListName, name: str) -> Lists:
+        """Add one of the Curator's suggestions to its list."""
+        with self._connect(write=True) as connection:
+            if not add_suggestion(connection, list_name, name):
+                raise UnknownEntryError(name)
+            # The edit form offers the lists with the options of the snapshot.
+            advance_snapshot(connection)
+            return self._read(connection)
+
+    def dismiss_suggestion(self, list_name: ListName, name: str) -> None:
+        """Dismiss one of the Curator's suggestions, which it does not make again."""
+        with self._connect(write=True) as connection:
+            if not dismiss_suggestion(connection, list_name, name):
+                raise UnknownEntryError(name)
+
+    def suggestions(self) -> ProposedLists:
+        """Return the Curator's suggestions that wait for the user."""
+        with self._connect() as connection:
+            return waiting_suggestions(connection)
+
+    def dismiss_proposal(self) -> None:
+        """Be done with the Curator's proposal, and leave the lists as they are."""
+        with self._connect(write=True) as connection:
+            dismiss_proposal(connection)
+
+    def proposal(self) -> Proposal | None:
+        """Return the proposal that waits for the user, if one does."""
+        with self._connect() as connection:
+            return waiting_proposal(connection)
+
+    def _plan(self, connection: sqlite3.Connection, chosen: ChosenLists) -> Replacement:
+        searches = count_searches(self._saved_searches.list_from(connection))
+        return plan_replacement(
+            connection, chosen, self._works.read(connection), searches
+        )
+
+    def replacement(self, chosen: ChosenLists) -> Replacement:
+        """Return what confirming the Curator's proposal would change."""
+        with self._connect() as connection:
+            return self._plan(connection, chosen)
+
+    def confirm(self, chosen: ChosenLists) -> Lists:
+        """Replace the lists with what the user chose of the Curator's proposal."""
+        with self._connect(write=True) as connection:
+            if waiting_proposal(connection) is None:
+                raise NoProposalError
+            replace_lists(connection, self._plan(connection, chosen))
             advance_snapshot(connection)
             return self._read(connection)

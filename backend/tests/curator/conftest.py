@@ -13,6 +13,7 @@ from artwall.app import create_app
 from artwall.core.config import Settings
 from artwall.curator.curator import Curator
 from support.client import wait_for_initial_scan
+from support.curator_runs import mark_folders
 from support.files import make_image
 
 # A file name with instructions in it, which the Curator only reads as data.
@@ -36,16 +37,7 @@ def art_root(tmp_path: Path) -> Path:
 def client(settings: Settings) -> Iterator[TestClient]:
     with TestClient(create_app(settings)) as test_client:
         wait_for_initial_scan(test_client)
-        for folder, kind in [
-            ("By Artist", "art"),
-            ("Seascapes", "art"),
-            ("AI images", "ai-image"),
-            ("Family photos", "other"),
-        ]:
-            response = test_client.put(
-                "/api/folders/mark", json={"folder": folder, "kind": kind}
-            )
-            assert response.status_code == 200, response.text
+        mark_folders(test_client)
         yield test_client
 
 

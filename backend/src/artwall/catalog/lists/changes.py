@@ -169,6 +169,7 @@ def change_name(
     it off with None. The entry of the old name goes, unless it is the new one.
 
     Both names are as the list spells them, apart from a new one that is not there.
+    The entry of the new name is the user's.
     """
     key = name_key(old)
 
@@ -180,7 +181,8 @@ def change_name(
     _remember(connection, list_name, old, new)
     if new is not None and name_key(new) == key:
         connection.execute(
-            "UPDATE list_entries SET name = ? WHERE list_name = ? AND name_key = ?",
+            "UPDATE list_entries SET name = ?, by_user = 1"
+            " WHERE list_name = ? AND name_key = ?",
             (new, list_name, key),
         )
         return
@@ -190,6 +192,10 @@ def change_name(
             "UPDATE OR IGNORE list_entries SET name = ?, name_key = ?"
             " WHERE list_name = ? AND name_key = ?",
             (new, name_key(new), list_name, key),
+        )
+        connection.execute(
+            "UPDATE list_entries SET by_user = 1 WHERE list_name = ? AND name_key = ?",
+            (list_name, name_key(new)),
         )
     connection.execute(
         "DELETE FROM list_entries WHERE list_name = ? AND name_key = ?",

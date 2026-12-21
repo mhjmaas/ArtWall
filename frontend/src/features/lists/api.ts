@@ -8,6 +8,15 @@ export type ListName = "styles" | "tags" | "collections";
 
 export const LIST_NAMES: ListName[] = ["styles", "tags", "collections"];
 
+/** Make a value for each list. */
+export function byList<T>(make: (list: ListName) => T): Record<ListName, T> {
+  return {
+    styles: make("styles"),
+    tags: make("tags"),
+    collections: make("collections"),
+  };
+}
+
 /** A style, tag, or collection, with how much uses it. */
 export interface ListEntry {
   name: string;
@@ -39,7 +48,7 @@ function isListEntry(value: unknown): value is ListEntry {
   );
 }
 
-function isLists(value: unknown): value is Lists {
+export function isLists(value: unknown): value is Lists {
   return (
     isRecord(value) &&
     LIST_NAMES.every((name) => {

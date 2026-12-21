@@ -46,6 +46,11 @@ class FakeModel:
     sees: bool = True
     writes_programs: bool = True
     delay: float = 0.0
+    # The tool calls of each turn, in place of what it would call by itself.
+    script: list[list[tuple[str, dict[str, Any]]]] | None = None
+    # The turn before which it waits until the gate opens, as a slow model does.
+    hold_before: int | None = None
+    gate: threading.Event = field(default_factory=threading.Event)
     # What the server does in place of answering.
     broken: str | None = None  # "garbage", "cut_off", "silent", "close", "error"
     requests: list[dict[str, Any]] = field(default_factory=list)
@@ -69,6 +74,8 @@ class FakeModel:
             if not self.sees:
                 return 400, _error("Image input is not supported")
             return 200, _said(PICTURE_ANSWER)
+        if self.script is not None:
+            return 200, self._scripted(messages)
         if last.get("role") == "tool":
             return 200, _said(f"Done: {last.get('content')}")
         if "run_code" in tools:
@@ -85,6 +92,17 @@ class FakeModel:
             # It repeats the start and the end of what it kept.
             return 200, _said(f"{kept[:200]} … {kept[-200:]}")
         return 200, _said("Ready.")
+
+
+    def _scripted(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
+        """Take the turn of the script that the conversation is at."""
+        assert self.script is not None
+        turn = sum(1 for message in messages if message.get("role") == "assistant")
+        if turn == self.hold_before:
+            self.gate.wait(10)
+        if turn >= len(self.script):
+            return _said("Done.")
+        return _calling(self.script[turn])
 
 
 def _texts(messages: list[dict[str, Any]]) -> Iterator[str]:
@@ -135,13 +153,20 @@ def _said(text: str) -> dict[str, Any]:
 
 
 def _called(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
-    call = {
-        "id": f"call_{name}",
-        "type": "function",
-        "function": {"name": name, "arguments": json.dumps(arguments)},
-    }
+    return _calling([(name, arguments)])
+
+
+def _calling(calls: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
+    told = [
+        {
+            "id": f"call_{number}_{name}",
+            "type": "function",
+            "function": {"name": name, "arguments": json.dumps(arguments)},
+        }
+        for number, (name, arguments) in enumerate(calls)
+    ]
     return _completion(
-        {"role": "assistant", "content": None, "tool_calls": [call]}, "tool_calls"
+        {"role": "assistant", "content": None, "tool_calls": told}, "tool_calls"
     )
 
 

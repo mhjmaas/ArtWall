@@ -1,0 +1,213 @@
+/* The Curator's suggestion of the lists: the offer, how far it is, the entries it
+   suggests, and later suggestions. */
+
+@layer components {
+  .proposal h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    line-height: 1.2;
+  }
+
+  .proposal h3 {
+    margin: 20px 0 4px;
+    font-size: 1.0625rem;
+  }
+
+  .proposal-soft {
+    margin: 4px 0 0;
+    color: var(--surface-soft);
+  }
+
+  .proposal-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 18px;
+    padding: 8px 14px;
+    background: var(--color-note);
+  }
+
+  .proposal-note p {
+    flex: 1 1 220px;
+    margin: 6px 0;
+  }
+
+  .proposal-offer {
+    margin-bottom: 16px;
+    padding-block: 10px;
+  }
+
+  .proposal-ended {
+    margin: 0 0 14px;
+    font-weight: 600;
+  }
+
+  .proposal-count {
+    margin: 14px 0 8px;
+    font-family: var(--font-wall);
+    font-size: 2.625rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .proposal-count span:not(.sr-only) {
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+
+  .proposal-bar {
+    height: 10px;
+    background: var(--color-label-line);
+  }
+
+  .proposal-bar i {
+    display: block;
+    height: 100%;
+    background: var(--surface-ink);
+  }
+
+  .proposal-works {
+    margin-top: 10px;
+  }
+
+  .proposal-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 6px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .proposal-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .proposal-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 20px;
+  }
+
+  .proposal .lists-tabs {
+    margin-top: 14px;
+  }
+
+  .proposal-rows {
+    max-height: 330px;
+    margin: 12px 0 0;
+    padding: 0;
+    overflow: hidden auto;
+    border-bottom: 1px solid var(--color-label-line);
+    list-style: none;
+    scrollbar-width: thin;
+  }
+
+  .proposal-row {
+    padding: 4px 2px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .proposal-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .proposal-keep {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    align-items: flex-start;
+    min-width: 0;
+    padding: 5px 0;
+    cursor: pointer;
+  }
+
+  .proposal-keep input {
+    flex: none;
+    width: 19px;
+    height: 19px;
+    margin: 3px 0 0;
+    accent-color: var(--surface-ink);
+  }
+
+  .proposal-keep b {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .proposal-row[data-left] .proposal-keep b {
+    color: var(--surface-soft);
+    text-decoration: line-through;
+  }
+
+  .proposal-keep em {
+    margin-left: 6px;
+    padding: 1px 7px;
+    border: 1px solid var(--color-field-line);
+    font-size: 0.9375rem;
+    font-style: normal;
+    font-weight: 600;
+    vertical-align: 2px;
+    text-decoration: none;
+    display: inline-block;
+  }
+
+  .proposal-keep em[data-new] {
+    border-color: var(--surface-ink);
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .proposal-keep small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .proposal-line .text-link {
+    flex: none;
+    min-height: 36px;
+  }
+
+  .proposal-edit {
+    padding: 0 0 12px 31px;
+  }
+
+  .proposal-left {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 16px;
+    margin: 12px 0 0;
+    color: var(--surface-soft);
+  }
+
+  .proposal-left span {
+    flex: 1 1 260px;
+  }
+
+  .proposal-foot {
+    margin-top: 12px;
+    font-size: 0.9375rem;
+  }
+
+  .proposal-suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+}

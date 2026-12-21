@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import asyncio
-import json
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
+from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.scanning.lifecycle import ScanManager
 
 
@@ -22,31 +21,10 @@ def create_scan_router(scan_manager: ScanManager) -> APIRouter:
 
     @router.get("/api/scan/events")
     async def scan_events() -> StreamingResponse:
-        subscriber, unsubscribe = scan_manager.subscribe()
-
-        async def events():
-            try:
-                yield "retry: 3000\n\n"
-                while True:
-                    try:
-                        status = await asyncio.wait_for(subscriber.get(), timeout=15)
-                    except TimeoutError:
-                        yield ": heartbeat\n\n"
-                        continue
-                    if status is None:
-                        return
-                    yield f"data: {json.dumps(status)}\n\n"
-            finally:
-                unsubscribe()
-
         return StreamingResponse(
-            events(),
+            events(*scan_manager.subscribe()),
             media_type="text/event-stream",
-            headers={
-                "Cache-Control": "no-cache",
-                "Connection": "keep-alive",
-                "X-Accel-Buffering": "no",
-            },
+            headers=EVENT_HEADERS,
         )
 
     @router.post("/api/rescan")

@@ -37,6 +37,8 @@ class Workbench:
     entries: list[Entry] = field(default_factory=list)
     # The references of the results that this task found.
     references: set[str] = field(default_factory=set)
+    # The works of art that the task has seen, by ID, with their folders.
+    seen: dict[str, str] = field(default_factory=dict)
 
     def report(self, step: str, seconds: float | None = None, answer: str = "") -> None:
         """Keep a step with what it answered, and tell whoever follows the task."""

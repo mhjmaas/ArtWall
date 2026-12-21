@@ -15,7 +15,13 @@ import {
 import EntryForm from "./EntryForm";
 import ListNames from "./ListNames";
 import ListQuestion from "./ListQuestion";
+import ProposalProgress from "./ProposalProgress";
+import ProposalReview from "./ProposalReview";
+import ProposeOffer from "./ProposeOffer";
+import { addSuggestion, confirmProposal } from "./proposalApi";
+import Suggestions from "./Suggestions";
 import { useLists } from "./useLists";
+import { useProposing } from "./useProposing";
 import {
   combineQuestion,
   LIST_WORDS,
@@ -30,12 +36,22 @@ interface Asked {
   confirm: () => void;
 }
 
+/** What puts the Curator's suggestion aside. */
+const KEEP = "Keep the lists as they are";
+
+interface ListsPanelProps {
+  /** A model is connected, so that the Curator can suggest lists. */
+  canAsk: boolean;
+}
+
 /**
  * The styles, tags, and collections, one list at a time, and the chosen entry. They
- * load each time the panel opens, so that they count what changed meanwhile.
+ * load each time the panel opens, so that they count what changed meanwhile. With a
+ * model, the Curator suggests lists, which take the panel until the user decides.
  */
-export default function ListsPanel() {
+export default function ListsPanel({ canAsk }: ListsPanelProps) {
   const state = useLists();
+  const proposing = useProposing();
   const [list, setList] = useState<ListName>("styles");
   // The key of the chosen entry of each list; the first one until a user chooses.
   const [chosen, setChosen] = useState<Partial<Record<ListName, string>>>({});
@@ -54,6 +70,36 @@ export default function ListsPanel() {
       </div>
     ) : (
       <p role="status">Loading the lists…</p>
+    );
+  }
+
+  if (proposing.status?.running) {
+    return (
+      <ProposalProgress
+        status={proposing.status}
+        stopLabel="Stop, and keep the lists"
+        onStop={proposing.stop}
+      />
+    );
+  }
+  const proposal = proposing.waiting?.proposal;
+  if (proposal) {
+    return (
+      <ProposalReview
+        // A new suggestion starts the review over.
+        key={JSON.stringify(proposal)}
+        proposal={proposal}
+        onUse={(chosen) =>
+          void state.change(() => confirmProposal(chosen)).then((saved) => {
+            if (saved) {
+              proposing.used();
+            }
+          })
+        }
+        keepLabel={KEEP}
+        onKeep={proposing.dismiss}
+        problem={state.changeError ?? proposing.problem}
+      />
     );
   }
 
@@ -96,6 +142,17 @@ export default function ListsPanel() {
 
   return (
     <>
+      {canAsk && (
+        <ProposeOffer
+          label="Ask the Curator for suggestions"
+          onStart={proposing.start}
+        />
+      )}
+      {proposing.ended && (
+        <p className="proposal-ended" role="status">
+          {proposing.ended.message}
+        </p>
+      )}
       <div className="lists-tabs" role="group" aria-label="Lists">
         {LIST_NAMES.map((name) => (
           <button
@@ -151,6 +208,17 @@ export default function ListsPanel() {
           />
         )}
       </div>
+      <Suggestions
+        list={list}
+        suggestions={proposing.waiting?.suggestions[list] ?? []}
+        onAdd={({ name }) =>
+          change(
+            () => addSuggestion(list, name),
+            () => proposing.added(list, name),
+          )
+        }
+        onDismiss={({ name }) => proposing.dismissSuggestion(list, name)}
+      />
       {asked && (
         <ListQuestion
           question={asked.question}
@@ -161,9 +229,9 @@ export default function ListsPanel() {
           }}
         />
       )}
-      {state.changeError && (
+      {(state.changeError ?? proposing.problem) && (
         <p className="lists-problem" role="alert">
-          {state.changeError}
+          {state.changeError ?? proposing.problem}
         </p>
       )}
     </>

@@ -8,7 +8,7 @@ from artwall.catalog.lists.entries import add_starter_entries
 from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean.
-STRUCTURE_VERSION = 5
+STRUCTURE_VERSION = 6
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -80,6 +80,8 @@ CREATE TABLE IF NOT EXISTS list_entries (
     description TEXT NOT NULL,
     curator_may_use INTEGER NOT NULL,
     from_files INTEGER NOT NULL,
+    -- A user made it, or changed it, which a proposal of the Curator never undoes.
+    by_user INTEGER NOT NULL,
     PRIMARY KEY (list_name, name_key)
 );
 -- What a user renamed, combined, or removed, by the key of the old name, so that
@@ -88,6 +90,25 @@ CREATE TABLE IF NOT EXISTS list_changes (
     list_name TEXT NOT NULL,
     name_key TEXT NOT NULL,
     name TEXT,
+    PRIMARY KEY (list_name, name_key)
+);
+-- The lists that the Curator proposed, as JSON, until the user decides; NULL when
+-- none waits. Once a user confirmed a proposal, the Curator only suggests entries.
+CREATE TABLE IF NOT EXISTS list_proposal (
+    one INTEGER PRIMARY KEY CHECK (one = 1),
+    proposal TEXT,
+    confirmed INTEGER NOT NULL
+);
+-- What later proposals suggest that the lists lack, until the user adds or
+-- dismisses it. Dismissed ones stay, so that they are not suggested again.
+CREATE TABLE IF NOT EXISTS list_suggestions (
+    list_name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    starter INTEGER NOT NULL,
+    dismissed INTEGER NOT NULL,
     PRIMARY KEY (list_name, name_key)
 );
 CREATE TABLE IF NOT EXISTS saved_searches (

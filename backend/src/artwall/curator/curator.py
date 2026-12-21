@@ -66,10 +66,19 @@ class Curator:
         self._connect = connect or connected_model(limits)
         self._at_once = AtOnce()
 
+    def connected(self) -> bool:
+        """Tell whether there is a model to run tasks on."""
+        return self._store.get().connection.complete
+
     async def run(
-        self, task: Task, *, on_step: Callable[[str], None] | None = None
+        self,
+        task: Task,
+        *,
+        on_step: Callable[[str], None] | None = None,
+        seen: dict[str, str] | None = None,
     ) -> TaskOutcome:
-        """Run a task on the stored model, telling every step as it is taken."""
+        """Run a task on the stored model, telling every step as it is taken, and
+        keeping the works of art that it sees in seen."""
         stored = await run_in_threadpool(self._store.get)
         if not stored.connection.complete:
             raise NoModelError
@@ -79,7 +88,12 @@ class Curator:
         ):
             started_at, started = time.time(), time.monotonic()
             outcome = await run_task(
-                task, model, ways_of(stored), self.library, on_step=on_step
+                task,
+                model,
+                ways_of(stored),
+                self.library,
+                on_step=on_step,
+                seen=seen,
             )
             seconds = time.monotonic() - started
         await run_in_threadpool(self._keep, task, outcome, started_at, seconds)

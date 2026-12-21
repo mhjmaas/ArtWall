@@ -1,6 +1,7 @@
 /** What the lists say about themselves, and what they ask before changing works. */
 
-import type { ListEntry, ListName } from "./api";
+import { LIST_NAMES, type ListEntry, type ListName } from "./api";
+import type { Replacement } from "./proposalApi";
 
 export const LIST_WORDS: Record<ListName, { name: string; one: string }> = {
   styles: { name: "Styles", one: "style" },
@@ -84,4 +85,53 @@ export function scratchQuestion(list: ListName, unused: number): Question {
         confirm: null,
         cancel: "Close",
       };
+}
+
+const entries = (number: number) =>
+  `${count(number)} ${number === 1 ? "entry" : "entries"}`;
+
+/** How many styles, tags, and collections, as in "52 styles, 96 tags and 1
+ * collection". */
+export function listSizes(sizes: Record<ListName, number>): string {
+  return together(
+    LIST_NAMES.map((list) => {
+      const { name, one } = LIST_WORDS[list];
+      return `${count(sizes[list])} ${sizes[list] === 1 ? one : name.toLowerCase()}`;
+    }),
+  );
+}
+
+/** Say a few things in one sentence: "a, b and c". */
+function together(parts: string[]): string {
+  return parts.length > 1
+    ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`
+    : (parts[0] ?? "");
+}
+
+/** Using the Curator's suggestion changes many entries at once, so it asks. */
+export function replaceQuestion(replacement: Replacement): Question {
+  const { added, removed, described, kept_used: used, kept_yours: yours } =
+    replacement;
+  const are = (number: number) => (number === 1 ? "is" : "are");
+  const changes = [
+    added ? `${entries(added)} ${are(added)} added` : "",
+    removed ? `${entries(removed)} that no work has ${are(removed)} removed` : "",
+    described
+      ? `${entries(described)} ${described === 1 ? "gets" : "get"} a new description`
+      : "",
+  ].filter(Boolean);
+  const kept = [
+    used ? `${entries(used)} that your works have` : "",
+    yours ? `${used ? count(yours) : entries(yours)} that you made or changed` : "",
+  ].filter(Boolean);
+  const changed = changes.length
+    ? `${together(changes)}.`
+    : "No entry is added or removed.";
+  const stay = kept.length ? ` Kept as they are: ${together(kept)}.` : "";
+  return {
+    title: "Use these lists?",
+    text: `${changed.charAt(0).toUpperCase()}${changed.slice(1)}${stay} ${UNDONE}`,
+    confirm: "Use them",
+    cancel: "Cancel",
+  };
 }

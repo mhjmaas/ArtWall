@@ -116,6 +116,14 @@ _Avoid_: LLM, provider, endpoint (in the interface)
 One short run of the Curator with a goal, the tools it may use, and limits on its model requests and time. Each starts with a fresh conversation. Its tools report steps in plain words, and the steps of the latest task on an artwork are kept with it.
 _Avoid_: job, agent run (in the interface)
 
+**Proposal of the lists**:
+The complete lists of styles, tags, and collections that the Curator proposes after it studied most of the art, each entry with a reason and marked Starter or New, which the interface calls "The Curator’s suggestion". Nothing changes until the user uses it.
+_Avoid_: taxonomy, generated lists
+
+**Suggestion**:
+An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used. It waits on the lists until the user adds or dismisses it, and a dismissed one is not offered again.
+_Avoid_: recommendation
+
 **Curator's log**:
 The full record of the 50 latest tasks, which a user can switch on in Artwall setup to find out why the Curator did something: what was sent to the model, what it wrote, and the tools it called. It stays on the computer, and switching it off removes it.
 _Avoid_: trace, debug log

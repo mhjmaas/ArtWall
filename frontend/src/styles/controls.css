@@ -75,6 +75,22 @@
     text-underline-offset: 4px;
   }
 
+  /* A box that holds a check mark once something is done. */
+  .check-box {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    margin-top: 2px;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .check-box:has(svg) {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
   /* A button with role="switch": a square that slides to the right when on. */
   .switch {
     position: relative;
