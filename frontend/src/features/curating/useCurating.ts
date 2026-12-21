@@ -32,7 +32,7 @@ export function useCurating(
   const [problem, setProblem] = useState<{ id: string; text: string } | null>(
     null,
   );
-  const runningRef = useRef<Record<string, boolean>>({});
+  const busyRef = useRef<Record<string, boolean>>({});
   const onCuratedRef = useRef(onCurated);
   onCuratedRef.current = onCurated;
   const shownIdRef = useRef(artworkId);
@@ -67,8 +67,11 @@ export function useCurating(
           return;
         }
         for (const [id, status] of Object.entries(told)) {
-          const ended = runningRef.current[id] && !status.running;
-          runningRef.current[id] = status.running;
+          // A work that waits is not done either. A short task can start and end
+          // between two events, so that none tells that it runs.
+          const busy = status.running || status.waiting;
+          const ended = busyRef.current[id] && !busy;
+          busyRef.current[id] = busy;
           if (ended && status.ended?.result !== "failed") {
             reload(id);
           }
@@ -97,7 +100,7 @@ export function useCurating(
     start: () => {
       setProblem(null);
       setFollowed(artworkId);
-      runningRef.current[artworkId] = true;
+      busyRef.current[artworkId] = true;
       // The events tell that it runs, and they may tell that it is done before
       // this answer comes.
       startCurating(artworkId).catch((reason: unknown) =>
