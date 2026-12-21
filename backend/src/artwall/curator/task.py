@@ -22,6 +22,8 @@ ToolName = Literal[
     "read_lists",
     "search_sources",
     "search_wikiart",
+    "list_artist_works",
+    "list_artist_works_in_wikiart",
     "look_at_found_picture",
 ]
 
@@ -34,6 +36,8 @@ PLAIN_NAMES: dict[str, str] = {
     "read_lists": "read the lists",
     "search_sources": "search the sources",
     "search_wikiart": "search WikiArt",
+    "list_artist_works": "list an artist’s works",
+    "list_artist_works_in_wikiart": "list an artist’s works in WikiArt",
     "look_at_found_picture": "look at a found picture",
 }
 

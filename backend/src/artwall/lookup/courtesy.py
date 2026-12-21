@@ -4,7 +4,9 @@ WikiArt, and where the built-in sources are."""
 
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
+from weakref import WeakValueDictionary
 
 import httpx
 
@@ -45,6 +47,15 @@ class Courtesy:
         """What WikiArt was asked in the last hour."""
         self.contact = ContactStore(data_dir)
         self._pacers = Pacers()
+        self._asking: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+    def one_at_a_time(self, what: str) -> asyncio.Lock:
+        """Return a lock for something that is asked for and then kept, so that tasks
+        that want the same at the same time ask for it once."""
+        lock = self._asking.get(what)
+        if lock is None:
+            lock = self._asking[what] = asyncio.Lock()
+        return lock
 
     def pacer(self, source: Source, url: httpx.URL) -> Pacer:
         """Return the turns that a request to the address waits for."""

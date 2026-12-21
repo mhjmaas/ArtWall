@@ -15,9 +15,10 @@ from artwall.app import create_app
 from artwall.core.config import Settings
 from artwall.curator.connection import Connection
 from support.client import wait_for_initial_scan
-from support.curating import ENTRANCE, LA_ROCHELLE
-from support.curator_runs import mark_folders, only_sources, stored
+from support.curating import ENTRANCE, LA_ROCHELLE, LA_ROCHELLE_PICTURE
+from support.curator_runs import mark_folders, only_sources, seeing, stored
 from support.fake_source import Museum
+from support.lookup_requests import picture
 from support.scripted_model import Script
 
 
@@ -31,7 +32,7 @@ def scripts() -> list[Script | Model]:
 def client(
     settings: Settings, scripts: list[Script | Model], museum: Museum
 ) -> Iterator[TestClient]:
-    stored(settings.data_dir, at_once=1)
+    seeing(stored(settings.data_dir, at_once=1))
 
     @asynccontextmanager
     async def connect(connection: Connection) -> AsyncIterator[Model]:
@@ -39,6 +40,7 @@ def client(
         yield next_one.model() if isinstance(next_one, Script) else next_one
 
     museum.answers["/search"] = {"data": [LA_ROCHELLE, ENTRANCE]}
+    museum.answers[LA_ROCHELLE_PICTURE] = picture()
     with TestClient(create_app(settings, connect=connect)) as test_client:
         wait_for_initial_scan(test_client)
         mark_folders(test_client)

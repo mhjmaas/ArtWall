@@ -10,11 +10,13 @@ from typing import Any
 
 from playwright.sync_api import Browser, Locator, Page
 
+from pages.curator_model import connect_seeing
 from pages.lookup_panel import use_sources
 from pages.wall import artwork_link, wait_for_artwork
 from support.fake_model import FOUND, THIS_WORK, FakeModel, open_model
 from support.fake_source import BEDROOM, Museum
 from support.folder_walls import DESKTOP
+from support.museum_pictures import PICTURE_PATH, picture
 from support.server import running_server
 
 NOTES = "Curator’s notes"
@@ -33,8 +35,14 @@ def saving(**details: Any) -> list[tuple[str, dict[str, Any]]]:
     ]
 
 
+# The museum calls the work otherwise than its file, so the pictures have to tell.
+LOOK = [
+    ("look_at_picture", {"id": THIS_WORK}),
+    ("look_at_found_picture", {"reference": FOUND.format(0)}),
+]
 MATCH = [
     SEARCH,
+    LOOK,
     saving(
         verdict="the same work",
         result=FOUND.format(0),
@@ -72,6 +80,7 @@ def curator_at_work(
     """Open an artwork of a fresh server whose Albums hold art, whose Curator has a
     model that follows the script, and whose only source is the museum."""
     museum.answers["/search"] = {"data": [BEDROOM, BLUE_ROOM]}
+    museum.answers[PICTURE_PATH] = picture()
     with (
         open_model(script=script) as fake,
         running_server(art_root, data_dir) as base_url,
@@ -81,10 +90,7 @@ def curator_at_work(
             "/api/folders/mark", data={"folder": "Albums", "kind": "art"}
         )
         assert marked.ok, marked.text()
-        connected = page.request.put(
-            "/api/curator/model", data={"address": fake.address, "model": fake.name}
-        )
-        assert connected.ok, connected.text()
+        connect_seeing(page, fake)
         use_sources(page, museum, Museum="/search")
         page.goto(address, wait_until="domcontentloaded")
         wait_for_artwork(page)

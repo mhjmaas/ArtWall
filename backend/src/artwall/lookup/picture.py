@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from io import BytesIO
 
 from fastapi.concurrency import run_in_threadpool
@@ -44,11 +46,19 @@ async def fetch_small_picture(
 
 
 def _small(content: bytes) -> bytes:
+    with opened_picture(content) as image:
+        return render_webp(image, MAX_EDGE)
+
+
+@contextmanager
+def opened_picture(content: bytes) -> Iterator[Image.Image]:
+    """Open a picture from elsewhere, for as long as it is used. Raises
+    UnusablePictureError when it is none, or one that is too large."""
     try:
         with Image.open(BytesIO(content), formats=FORMATS) as image:
             if image.width * image.height > MAX_PIXELS:
                 raise UnusablePictureError("The picture is too large.")
-            return render_webp(image, MAX_EDGE)
+            yield image
     except (
         OSError,
         EOFError,

@@ -38,6 +38,9 @@ ENTRANCE = {
     "short_description": None,
     "image_id": "2/entrance",
 }
+# One with the same title, of which the museum tells less.
+BARE_LA_ROCHELLE = {**ENTRANCE, "title": "La Rochelle", "style_title": None}
+LA_ROCHELLE_PICTURE = "/pictures/1/rochelle.jpg"
 MUSEUM_LINK = "https://museum.example/works/{}"
 
 
@@ -56,6 +59,19 @@ def found(script: Script, number: int = 0) -> str:
         for result in one.get("results", [])
     ]
     return references[number]
+
+
+def looking_at(artwork: str, number: int = 0) -> Turn:
+    """A turn that looks at the user's picture and that of a result, given by its
+    number among those that were found."""
+
+    def calls(script: Script) -> Calls:
+        return [
+            ("look_at_picture", {"id": artwork}),
+            ("look_at_found_picture", {"reference": found(script, number)}),
+        ]
+
+    return calls
 
 
 def saving(artwork: str, **details: Any) -> Turn:
@@ -147,11 +163,20 @@ def details(client: TestClient, artwork: str) -> dict[str, Any]:
 
 
 def matching_each(words: str) -> Script:
-    """A model that searches once, and finds the first result the same work as
-    each work of its task."""
+    """A model that searches once, and finds the first result the same work as each
+    work of its task, after looking at the pictures. So it has to see pictures, and
+    the museum to have one of La Rochelle."""
+
+    def works(script: Script) -> list[str]:
+        return re.findall(r"“(sha256:[^”]+)”", str(script.first_request()))
+
+    def look_at_each(script: Script) -> Calls:
+        return [
+            ("look_at_found_picture", {"reference": found(script)}),
+            *(("look_at_picture", {"id": artwork}) for artwork in works(script)),
+        ]
 
     def save_each(script: Script) -> Calls:
-        asked = str(script.first_request())
         return [
             (
                 "save_details",
@@ -162,10 +187,10 @@ def matching_each(words: str) -> Script:
                     "notes": "The file name gives the title.",
                 },
             )
-            for artwork in re.findall(r"“(sha256:[^”]+)”", asked)
+            for artwork in works(script)
         ]
 
-    return Script([searching(words), save_each])
+    return Script([searching(words), look_at_each, save_each])
 
 
 def choosing_each(**chosen: Any) -> Script:

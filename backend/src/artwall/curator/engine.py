@@ -18,7 +18,13 @@ from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness import CodeMode
 
 from artwall.curator.problems import FAILURES
-from artwall.curator.record import asked_again, given, why_stopped, written
+from artwall.curator.record import (
+    asked_again,
+    given,
+    pictures_in,
+    why_stopped,
+    written,
+)
 from artwall.curator.task import Limit, Problem, Task, TaskOutcome, Ways
 from artwall.curator.tools.registry import PICTURE_TOOLS, TOOLS
 from artwall.curator.workbench import Library, Workbench
@@ -61,7 +67,7 @@ async def run_task(
     Every step is told as it is taken. The works of art that it sees are kept in
     seen, by ID with their folders, for whoever follows how much it has seen.
     """
-    workbench = Workbench(library, on_step)
+    workbench = Workbench(library, on_step, sees_pictures=ways.pictures)
     if seen is not None:
         workbench.seen = seen
     instructions = f"{RULES}\n\nGoal: {task.goal}"
@@ -94,6 +100,7 @@ async def run_task(
             workbench.entries.append(why_stopped(found.result))
         return replace(found, entries=tuple(workbench.entries))
 
+    workbench.ends_at = time.monotonic() + task.limits.seconds
     limit = asyncio.timeout(task.limits.seconds)
     try:
         async with limit:
@@ -128,6 +135,7 @@ async def _converse(
             if workbench.waits_until is not None:
                 return ""  # Its work starts over once WikiArt can be asked.
             if Agent.is_model_request_node(node):
+                workbench.pictures_arrive(pictures_in(node.request))
                 workbench.entries.extend(asked_again(node.request))
                 asked_at = time.monotonic()
             elif Agent.is_call_tools_node(node):

@@ -91,6 +91,7 @@ def shown_result(result: SourceResult) -> dict[str, Any]:
     """Return a result without what only Artwall has to know."""
     shown = asdict(result)
     del shown["details_id"]
+    del shown["names"]
     return shown
 
 

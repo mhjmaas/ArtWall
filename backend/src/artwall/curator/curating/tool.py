@@ -16,8 +16,10 @@ from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import Candidate
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
+from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.curation import CURATOR, Curation, Suggested, Value
 from artwall.catalog.lists.entries import ListEntry
+from artwall.curator.curating.titles import DOING, check_title
 from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import ArtworkId, art_of
@@ -27,9 +29,9 @@ from artwall.curator.tools.sources import (
     with_details,
 )
 from artwall.curator.workbench import Workbench
+from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
 
-DOING = "save the details"
 MAX_NOTES = 600
 NOT_IN_TASK = "You can only save the details of the works of art of this task."
 NOT_FOUND = (
@@ -234,10 +236,10 @@ def _style_origin(
 
 
 def save_details_tool(
-    artwork_ids: tuple[str, ...], saved: Saved
+    artwork_ids: tuple[str, ...], saved: Saved, choices: Choices = EVERYTHING
 ) -> Callable[..., Awaitable[Answer]]:
-    """Return the tool for the works of a task, which keeps what it accepts in
-    saved, by Artwork ID, until the task is done."""
+    """Return the tool for the works of a task, which looks at what the user chose.
+    It keeps what it accepts in saved, by Artwork ID, until the task is done."""
 
     async def save_details(
         ctx: RunContext[Workbench],
@@ -264,10 +266,17 @@ def save_details_tool(
             raise ToolProblemError(DOING, NOT_IN_TASK)
         fields = {}
         match = None
+        other_title = ""
         late: dict[str, object] = {}
         match_reference = result if verdict == "the same work" else None
         if match_reference is not None:
             before = _found(ctx, match_reference)
+            other_title = check_title(
+                ctx.deps,
+                record,
+                before,
+                replaces="details" in choices.again or not record.title,
+            )
             found = await with_details(ctx, before)
             if found.result != before.result:
                 # The model chose it without having seen these.
@@ -293,7 +302,7 @@ def save_details_tool(
         # By the ID of the task, which a scan may have renamed meanwhile.
         saved[id] = Curation(
             status="curated" if verdict == "the same work" else "unable-to-match",
-            notes=_plain(notes),
+            notes=shortened(f"{other_title} {_plain(notes)}".strip(), MAX_NOTES),
             fields=fields,
             tags=dict.fromkeys(chosen_tags, CURATOR),
             collections=dict.fromkeys(chosen_collections, CURATOR),

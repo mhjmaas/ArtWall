@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from support.curating import curated, details, found, saving, searching
+from support.curating import curated, details, found, looking_at, saving, searching
 from support.fake_source import Museum
 from support.fake_wikiart import PORT, WikiArt, painting
 from support.scripted_model import Script, Turn
@@ -23,6 +23,7 @@ def test_a_work_that_only_wikiart_has_comes_from_there(
         [
             searching("Signac La Rochelle"),
             asking_wikiart("Signac La Rochelle"),
+            looking_at(signac),
             saving(signac, verdict="the same work", result=0, notes="On WikiArt."),
         ]
     )
@@ -30,7 +31,7 @@ def test_a_work_that_only_wikiart_has_comes_from_there(
 
     assert curated(client, signac)["result"] == "curated"
 
-    others, own, _ = script.answers
+    others, own, *_ = script.answers
     assert [one["source"] for one in others["sources"]] == ["Museum 1"]
     assert "search_wikiart" in others["wikiart"]
     [result] = own["sources"][0]["results"]
@@ -128,6 +129,7 @@ def test_choosing_a_result_without_details_gets_them(
         [
             searching("Signac La Rochelle"),
             asking_wikiart("Signac La Rochelle"),
+            looking_at(signac, 2),
             saving(signac, verdict="the same work", result=2),
         ]
     )

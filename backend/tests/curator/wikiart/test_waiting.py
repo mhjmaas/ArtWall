@@ -8,7 +8,15 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
-from support.curating import choosing_each, details, saving, searching, start, statuses
+from support.curating import (
+    choosing_each,
+    details,
+    looking_at,
+    saving,
+    searching,
+    start,
+    statuses,
+)
 from support.curator_runs import artwork_id
 from support.fake_wikiart import WikiArt
 from support.queue_requests import ask, queue_status, queue_until
@@ -88,7 +96,10 @@ def test_waiting_works_go_on_when_the_limit_is_raised(
     queue_until(client, lambda one: one["wikiart"] is not None)
 
     done = needing_wikiart()
-    done.turns.append(saving(signac, verdict="the same work", result=0))
+    done.turns += [
+        looking_at(signac),
+        saving(signac, verdict="the same work", result=0),
+    ]
     scripts.append(done)
     allow(client, 400)
 

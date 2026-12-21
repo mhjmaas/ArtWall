@@ -13,12 +13,13 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Literal
+from typing import Literal, get_args
 
 KEPT_SECONDS = 30 * 24 * 60 * 60
 MAX_BYTES = 200_000_000
 
-Kind = Literal["json", "webp"]
+Kind = Literal["json", "webp", "print"]
+"""An answer, a small picture, or what is needed to compare a picture."""
 
 
 class AnswerCache:
@@ -63,7 +64,9 @@ class AnswerCache:
     def _files(self) -> list[tuple[float, int, Path]]:
         """Return when each file was kept, its size, and where it is."""
         files = []
-        paths = [*self._dir.glob("*.json"), *self._dir.glob("*.webp")]
+        paths = [
+            path for kind in get_args(Kind) for path in self._dir.glob(f"*.{kind}")
+        ]
         for path in paths:
             try:
                 status = path.stat()

@@ -101,6 +101,10 @@ class Wikidata:
     requests: list[dict[str, Any]] = field(default_factory=list)
     broken: bool = False
     """Answers every request to the API with an error, as Wikidata can."""
+    busy_searches: int = 0
+    """How many searches it answers with being too busy, with status 200."""
+    pictures: dict[str, bytes] = field(default_factory=dict)
+    """What Commons has, by the name of the file. Others all look the same."""
 
     @property
     def actions(self) -> list[str]:
@@ -114,14 +118,36 @@ class Wikidata:
     def search(self, words: str) -> list[str]:
         """Return the IDs of the items that a full-text search finds."""
         kinds = re.findall(r"P31=(Q\d+)", words)
+        creators = re.findall(r"P170=(Q\d+)", words)
         wanted = re.sub(r"haswbstatement:\S+", "", words).lower().split()
         found = []
         for item_id_, item in self.items.items():
             texts = [*item["labels"].values(), *item["descriptions"].values()]
             text = " ".join(one["value"] for one in texts).lower()
             kind = item["claims"]["P31"][0]["mainsnak"]["datavalue"]["value"]["id"]
-            if all(word in text for word in wanted) and (not kinds or kind in kinds):
+            by = [
+                one["mainsnak"]["datavalue"]["value"]["id"]
+                for one in item["claims"].get("P170", [])
+                if "datavalue" in one["mainsnak"]
+            ]
+            if (
+                all(word in text for word in wanted)
+                and (not kinds or kind in kinds)
+                and (not creators or set(creators) & set(by))
+            ):
                 found.append(item_id_)
+        return found
+
+    def named(self, words: str) -> list[dict[str, Any]]:
+        """Return the items whose name or alias starts with the words."""
+        found = []
+        for item_id_, item in self.items.items():
+            names = [one["value"] for one in item["labels"].values()]
+            for text in [*names, *item.get("aliases", [])]:
+                if text.lower().startswith(words.lower()):
+                    match = {"type": "label", "language": "en", "text": text}
+                    found.append({"id": item_id_, "label": names[0], "match": match})
+                    break
         return found
 
     def answer(self, query: dict[str, list[str]]) -> dict[str, Any]:
@@ -130,9 +156,21 @@ class Wikidata:
         if self.broken:
             return {"error": {"code": "internal_api_error", "info": "Broken."}}
         if action == "query" and query.get("list") == ["search"]:
+            if self.busy_searches:
+                self.busy_searches -= 1
+                return {"error": {"code": "cirrussearch-too-busy-error", "info": ""}}
             limit = int(query.get("srlimit", ["10"])[0])
-            found = self.search(query["srsearch"][0])[:limit]
-            return {"query": {"search": [{"title": one} for one in found]}}
+            start = int(query.get("sroffset", ["0"])[0])
+            found = self.search(query["srsearch"][0])
+            return {
+                "query": {
+                    "searchinfo": {"totalhits": len(found)},
+                    "search": [{"title": one} for one in found[start : start + limit]],
+                }
+            }
+        if action == "wbsearchentities":
+            limit = int(query.get("limit", ["7"])[0])
+            return {"search": self.named(query["search"][0])[:limit]}
         if action == "wbgetentities":
             props = query.get("props", ["labels|claims"])[0].split("|")
             return {
@@ -142,7 +180,7 @@ class Wikidata:
                         **{
                             prop: value
                             for prop, value in self.items[one].items()
-                            if prop in props
+                            if prop in props or prop == "id"
                         },
                     }
                     if one in self.items
@@ -179,7 +217,8 @@ def open_wikidata() -> Iterator[Wikidata]:
             if address.path == "/w/api.php":
                 body = json.dumps(wikidata.answer(query)).encode()
             elif address.path.startswith("/wiki/Special:FilePath/"):
-                body = picture()
+                file = unquote(address.path).rpartition("/")[2]
+                body = wikidata.pictures.get(file) or picture()
             else:
                 self.send_response(404)
                 self.end_headers()

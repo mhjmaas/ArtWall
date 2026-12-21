@@ -61,6 +61,20 @@ https://www.wikiart.org/en/{artistUrl}/{url}
 
 The `imageFormat=Blog` parameter produced a `!Blog.jpg` thumbnail when available. Some images were returned as the original URL instead, consistent with the documentation's fallback behavior. Artwall's existing picture proxy can download either form and resize it to WebP, subject to its existing size limits.
 
+### The works of an artist
+
+Tried on 2026-12-21, without a session:
+
+```text
+GET https://www.wikiart.org/en/api/2/PaintingsByArtist?id={artistId}&imageFormat=Blog
+```
+
+- It returns 60 painting-short objects to a page, with `hasMore` and `paginationToken`. Alfred Sisley has 471 works in 8 pages, and Pierre-Auguste Renoir 1,413 in 24.
+- The documentation also shows `artistUrl=` in place of `id=`, which answered 404, "Artist not found".
+- `paginationToken` is URL-encoded already. Encoding it again answers with status 500, "Padding is invalid and cannot be removed."
+- No request finds an artist by name. `PaintingSearch` with the name returns works with `artistName` and `artistId`, the first of which can be by somebody else, such as portraits.
+- `PaintingSearch` found nothing for "Karl Hagemeister", so not every artist can be listed.
+
 ## Fit with Artwall
 
 Artwall's generic source system already provides configurable search/details URLs, a result-list path, field mappings, server-side key storage in `DATA_DIR/sources.json` (mode 0600), response caching, picture proxying, and request pacing. Most WikiArt fields fit its mapper:

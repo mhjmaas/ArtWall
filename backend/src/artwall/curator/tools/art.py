@@ -139,6 +139,18 @@ async def _art(
     return record
 
 
+async def picture_of(
+    ctx: RunContext[Workbench], artwork_id: str, doing: str
+) -> tuple[ArtworkRecord, bytes]:
+    """Return a work of art with its picture, or refuse."""
+    record = await _art(ctx, artwork_id, doing)
+    try:
+        picture = await run_in_threadpool(ctx.deps.library.thumbnails.get, record)
+    except UNREADABLE_ERRORS as error:
+        raise ToolProblemError(doing, UNREADABLE) from error
+    return record, picture
+
+
 async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Return everything stored about a work of art: its details, where each came
     from, what the user removed, its status, the Curator's notes, and its file."""
@@ -165,13 +177,13 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
 
 async def look_at_picture(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Look at a small copy of the picture of a work of art."""
-    record = await _art(ctx, id, "look at a picture")
+    record, thumbnail = await picture_of(ctx, id, "look at a picture")
     _saw(ctx, [record])
     try:
-        thumbnail = await run_in_threadpool(ctx.deps.library.thumbnails.get, record)
         picture = await run_in_threadpool(small_copy, thumbnail)
     except UNREADABLE_ERRORS as error:
         raise ToolProblemError("look at a picture", UNREADABLE) from error
+    ctx.deps.showing[record.id] = picture
     return Answer(
         {"picture": place_of(record)["file"]},
         (f"Looked at the picture of “{record.title}”",),

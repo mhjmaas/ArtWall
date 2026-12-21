@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -12,6 +13,7 @@ from pydantic_ai.models import Model
 
 from artwall.curator.connection import Connection
 from artwall.curator.store import ModelStore, StoredModel
+from artwall.curator.trial import Line, TrialResult
 from support.fake_source import Museum
 from support.lookup_requests import add_museum
 from support.scripted_model import Script
@@ -33,6 +35,13 @@ def stored(data_dir: Path, **connection: Any) -> ModelStore:
     store = ModelStore(data_dir)
     settings = {"address": "http://model.example/v1", "model": "fake", **connection}
     store.change(lambda _: StoredModel(Connection(**settings)))
+    return store
+
+
+def seeing(store: ModelStore) -> ModelStore:
+    """Have the stored model's test say that it sees pictures."""
+    lines = tuple(Line(one, passed=True) for one in ("answers", "tools", "pictures"))
+    store.change(lambda one: replace(one, test=TrialResult(lines)))
     return store
 
 

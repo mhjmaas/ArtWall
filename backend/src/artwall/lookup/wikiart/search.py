@@ -45,19 +45,13 @@ async def search_wikiart(fetch: Fetch, site: str, words: str) -> list[dict[str, 
     """Return up to ten works, those that are closest to the words first. The first
     two have their details, unless those cannot be had now."""
     answer = await fetch(
-        _address(site, "PaintingSearch", term=words), "search", usable=_has_works
+        api_address(site, "PaintingSearch", term=words), "search", usable=has_works
     )
-    if not _has_works(answer):
-        raise _unexpected()
-    works = [
-        work
-        for work in answer["data"]
-        if isinstance(work, dict) and isinstance(work.get("id"), str)
-    ]
+    works = works_in(answer)
     closest = sorted(works, key=lambda work: _distance(words, work))[:MAX_WORKS]
 
     async def detailed(work: dict[str, Any]) -> dict[str, Any]:
-        found = _found(work)
+        found = found_work(work)
         try:
             return {**found, **await wikiart_details(fetch, site, work["id"])}
         except SourceError:
@@ -66,7 +60,7 @@ async def search_wikiart(fetch: Fetch, site: str, words: str) -> list[dict[str, 
 
     return [
         *await asyncio.gather(*map(detailed, closest[:MAX_DETAILED])),
-        *map(_found, closest[MAX_DETAILED:]),
+        *map(found_work, closest[MAX_DETAILED:]),
     ]
 
 
@@ -74,10 +68,10 @@ async def wikiart_details(fetch: Fetch, site: str, work_id: str) -> dict[str, An
     """Return what only the details of a work have. The artist is not among it,
     because the details write the name the other way round."""
     work = await fetch(
-        _address(site, "Painting", id=work_id), "details", usable=_is_work
+        api_address(site, "Painting", id=work_id), "details", usable=_is_work
     )
     if not isinstance(work, dict) or not _is_work(work):
-        raise _unexpected()
+        raise unexpected()
     page = [work.get("artistUrl"), work.get("url")]
     return {
         "details_id": None,
@@ -95,7 +89,18 @@ async def wikiart_details(fetch: Fetch, site: str, work_id: str) -> dict[str, An
     }
 
 
-def _found(work: dict[str, Any]) -> dict[str, Any]:
+def works_in(answer: object) -> list[dict[str, Any]]:
+    """Return the works in an answer. Raises SourceError when it is something else."""
+    if not has_works(answer):
+        raise unexpected()
+    return [
+        work
+        for work in answer["data"]
+        if isinstance(work, dict) and isinstance(work.get("id"), str)
+    ]
+
+
+def found_work(work: dict[str, Any]) -> dict[str, Any]:
     """Return what the search tells about a work."""
     return {
         "details_id": work["id"],
@@ -122,7 +127,8 @@ def _words(text: object) -> set[str]:
     return set(re.findall(r"\w+", name_key(text))) if isinstance(text, str) else set()
 
 
-def _address(site: str, what: str, **parameters: str) -> str:
+def api_address(site: str, what: str, **parameters: str) -> str:
+    """Return the address of a request, with pictures of up to 500px."""
     query = urlencode({**parameters, "imageFormat": "Blog"})
     return f"{site}/en/api/2/{what}?{query}"
 
@@ -137,7 +143,8 @@ def _spelled(tag: str) -> str:
     return tag.replace("-", " ") if tag.count("-") > 1 else tag
 
 
-def _has_works(answer: object) -> TypeGuard[dict[str, list[object]]]:
+def has_works(answer: object) -> TypeGuard[dict[str, list[object]]]:
+    """Tell whether an answer has a list of works, rather than an error."""
     return isinstance(answer, dict) and isinstance(answer.get("data"), list)
 
 
@@ -145,7 +152,7 @@ def _is_work(answer: object) -> bool:
     return isinstance(answer, dict) and "title" in answer
 
 
-def _unexpected() -> SourceError:
+def unexpected() -> SourceError:
     """Tell that WikiArt answered with an error, or with something else."""
     return SourceError(
         "address", "WikiArt did not answer as expected. Try again later."

@@ -9,11 +9,13 @@ from typing import Any
 
 from playwright.sync_api import Browser, Locator, Page
 
+from pages.curator_model import connect_seeing
 from pages.curator_notes import MATCH
 from pages.lookup_panel import use_sources
 from support.fake_model import FakeModel, open_model
 from support.fake_source import BEDROOM, Museum
 from support.folder_walls import DESKTOP
+from support.museum_pictures import PICTURE_PATH, picture
 from support.server import running_server
 
 
@@ -32,6 +34,7 @@ def curator_ready(
     every work, held before it saves until the test opens its gate, and whose only
     source is the museum. The page is not opened yet."""
     museum.answers["/search"] = {"data": [BEDROOM]}
+    museum.answers[PICTURE_PATH] = picture()
     abilities = {"script": MATCH, "hold_before": 1 if held else None, **model}
     with (
         open_model(**abilities) as fake,
@@ -42,11 +45,9 @@ def curator_ready(
             "/api/folders/mark", data={"folder": "Albums", "kind": "art"}
         )
         assert marked.ok, marked.text()
-        connected = page.request.put(
-            "/api/curator/model",
-            data={"address": fake.address, "model": fake.name, "at_once": 2},
-        )
-        assert connected.ok, connected.text()
+        broken, fake.broken = fake.broken, None  # Only once it curates.
+        connect_seeing(page, fake, at_once=2)
+        fake.broken = broken
         use_sources(page, museum, Museum="/search")
         try:
             yield page, fake

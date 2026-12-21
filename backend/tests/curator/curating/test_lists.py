@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from support.curating import MUSEUM_LINK, curated, details, saving, searching
+from support.curating import (
+    BARE_LA_ROCHELLE,
+    LA_ROCHELLE,
+    MUSEUM_LINK,
+    curated,
+    details,
+    saving,
+    searching,
+)
+from support.fake_source import Museum
 from support.list_requests import add, change
 from support.scripted_model import Script
 
@@ -101,8 +110,9 @@ def test_only_entries_that_the_curator_may_use_are_accepted(
 
 
 def test_a_style_comes_from_a_source_only_when_the_match_names_one(
-    client: TestClient, scripts: list[Script], signac: str
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
 ) -> None:
+    museum.answers["/search"] = {"data": [LA_ROCHELLE, BARE_LA_ROCHELLE]}
     script = Script(
         [
             searching("Signac La Rochelle"),

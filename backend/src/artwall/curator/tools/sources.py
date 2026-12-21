@@ -64,7 +64,7 @@ async def search_sources(ctx: RunContext[Workbench], words: Words) -> Answer:
 
     Each result has a reference, by which you can look at its picture.
     """
-    sources, wikiart = await _switched_on(ctx.deps)
+    sources, wikiart = await switched_on(ctx.deps)
     if not sources and wikiart is None:
         raise ToolProblemError("search the sources", "No source is switched on.")
     found = await _searched(ctx.deps, sources, words)
@@ -83,7 +83,7 @@ async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
 
     Each result has a reference, by which you can look at its picture.
     """
-    sources, wikiart = await _switched_on(ctx.deps)
+    sources, wikiart = await switched_on(ctx.deps)
     if wikiart is None:
         raise ToolProblemError(SEARCHING_WIKIART, "WikiArt is switched off.")
     if sources and not ctx.deps.searched_others:
@@ -91,7 +91,7 @@ async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
     try:
         return await _searched(ctx.deps, [wikiart], words)
     except SourceSpentError as spent:
-        raise _waiting(ctx.deps, spent) from spent
+        raise waiting(ctx.deps, spent) from spent
 
 
 async def with_details(ctx: RunContext[Workbench], found: FoundResult) -> FoundResult:
@@ -107,19 +107,19 @@ async def with_details(ctx: RunContext[Workbench], found: FoundResult) -> FoundR
             priority=Priority.CURATOR,
         )
     except SourceSpentError as spent:
-        raise _waiting(ctx.deps, spent) from spent
+        raise waiting(ctx.deps, spent) from spent
     except SourceError:
         return found
     return full or found
 
 
-def _waiting(workbench: Workbench, spent: SourceSpentError) -> ToolProblemError:
+def waiting(workbench: Workbench, spent: SourceSpentError) -> ToolProblemError:
     """End the task, because its work waits for WikiArt."""
     workbench.waits_until = spent.again_at
     return ToolProblemError(SEARCHING_WIKIART, WAITS)
 
 
-async def _switched_on(workbench: Workbench) -> tuple[list[Source], Source | None]:
+async def switched_on(workbench: Workbench) -> tuple[list[Source], Source | None]:
     """Return the sources that are on, with WikiArt by itself."""
     sources = [
         source
@@ -182,6 +182,7 @@ async def look_at_found_picture(
         picture = await run_in_threadpool(small_copy, small)
     except (SourceError, UnusablePictureError) as error:
         raise ToolProblemError(doing, str(error)) from error
+    ctx.deps.showing[reference] = picture
     title, source = found.result.title, found.source.name
     return Answer(
         {"picture": title, "source": source},

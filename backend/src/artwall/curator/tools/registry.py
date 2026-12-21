@@ -12,6 +12,10 @@ from artwall.curator.tools.art import (
     look_through_art_folders,
     read_artwork,
 )
+from artwall.curator.tools.artist_works import (
+    list_artist_works,
+    list_artist_works_in_wikiart,
+)
 from artwall.curator.tools.lists import read_lists
 from artwall.curator.tools.sources import (
     look_at_found_picture,
@@ -28,6 +32,8 @@ TOOLS: dict[ToolName, Tool[Workbench]] = {
     "read_lists": Tool(reported(read_lists)),
     "search_sources": Tool(reported(search_sources)),
     "search_wikiart": Tool(reported(search_wikiart)),
+    "list_artist_works": Tool(reported(list_artist_works)),
+    "list_artist_works_in_wikiart": Tool(reported(list_artist_works_in_wikiart)),
     "look_at_found_picture": Tool(reported(look_at_found_picture)),
 }
 

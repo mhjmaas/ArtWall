@@ -15,7 +15,7 @@ from artwall.app import create_app
 from artwall.core.config import Settings
 from artwall.curator.connection import Connection
 from support.client import wait_for_initial_scan
-from support.curator_runs import artwork_id, mark_folders, only_sources, stored
+from support.curator_runs import artwork_id, mark_folders, only_sources, seeing, stored
 from support.fake_source import Museum
 from support.fake_wikiart import WikiArt
 from support.scripted_model import Script
@@ -32,7 +32,7 @@ def scripts() -> list[Script]:
 def client(
     settings: Settings, scripts: list[Script], museum: Museum, wikiart: WikiArt
 ) -> Iterator[TestClient]:
-    stored(settings.data_dir, at_once=1)
+    seeing(stored(settings.data_dir, at_once=1))
 
     @asynccontextmanager
     async def connect(connection: Connection) -> AsyncIterator[Model]:

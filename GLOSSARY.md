@@ -141,8 +141,12 @@ The Curator's short explanation of what it found and why, in plain text.
 _Avoid_: comments, log
 
 **Match**:
-A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it.
+A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it. A result with another title than the file's is only a match once the Curator has looked at both pictures.
 _Avoid_: hit, identification
+
+**Print**:
+A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself.
+_Avoid_: fingerprint, hash, embedding
 
 **Trial of the Curator**:
 Curating many works with the connected model in each way of working, into a report page that the owner marks right or wrong, without changing the catalog.

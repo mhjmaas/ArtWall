@@ -36,6 +36,8 @@ KINDS_OF_ART = (
 )
 """What a result is an instance of. Add a kind here to find it too."""
 
+ONLY_ART = "haswbstatement:" + "|".join(f"P31={kind}" for kind in KINDS_OF_ART)
+
 CREATOR = "P170"
 INCEPTION = "P571"
 MOVEMENT = "P135"
@@ -63,12 +65,11 @@ async def search_wikidata(
     The requests hold the words and nothing else about the artwork.
     """
     api = f"{sites.wikidata}/w/api.php"
-    statements = "|".join(f"P31={kind}" for kind in KINDS_OF_ART)
     # A quote would make the kinds of art part of a phrase.
     unquoted = words.replace('"', " ")
-    query = f"{unquoted} haswbstatement:{statements}"
+    query = f"{unquoted} {ONLY_ART}"
     found = await fetch(
-        _address(
+        api_address(
             api,
             action="query",
             list="search",
@@ -78,82 +79,99 @@ async def search_wikidata(
             srprop="",
         ),
         "search",
-        usable=_answered,
+        usable=answered,
     )
-    hits = _at(found, "query", "search")
+    hits = value_at(found, "query", "search")
     if not isinstance(hits, list):
-        raise _unexpected()
+        raise unexpected()
     ids = [
         title
         for hit in hits
-        if isinstance(title := _at(hit, "title"), str) and title.startswith("Q")
+        if isinstance(title := value_at(hit, "title"), str) and title.startswith("Q")
     ][:MAX_WORKS]
     if not ids:
         return []
-    items = await _entities(fetch, api, ids, "labels|claims", "details")
+    items = await entities_of(fetch, api, ids, "labels|claims", "details")
     works = [item for one in ids if isinstance(item := items.get(one), dict)]
-    referred = _unique(
+    referred = unique(
         one
         for prop in (CREATOR, MOVEMENT, GENRE, DEPICTS)
         for item in works
-        for one in _ids(item, prop)
+        for one in referred_ids(item, prop)
     )[:MAX_NAMES]
-    names = await _entities(fetch, api, referred, "labels", "names") if referred else {}
+    names = (
+        await entities_of(fetch, api, referred, "labels", "names") if referred else {}
+    )
 
     def named(item: dict[str, Any], prop: str) -> list[str]:
-        return [_label(names.get(one)) for one in _ids(item, prop)]
+        return [label_of(names.get(one)) for one in referred_ids(item, prop)]
 
     return [
         {
-            "id": item.get("id"),
-            "title": _label(item),
+            **own_details(item, sites),
             "artist": named(item, CREATOR),
-            "year": _year(item),
             "style": named(item, MOVEMENT),
             "tags": [*named(item, GENRE), *named(item, DEPICTS)],
-            "picture": [
-                f"{sites.commons}/wiki/Special:FilePath/{quote(file, safe='')}"
-                f"?width={PICTURE_WIDTH}"
-                for file in _texts(item, IMAGE)[:1]
-            ],
-            "link": f"{sites.wikidata}/wiki/{quote(str(item.get('id')), safe='')}",
         }
         for item in works
     ]
 
 
-def _address(api: str, **parameters: object) -> str:
+def own_details(item: dict[str, Any], sites: WikidataSites) -> dict[str, Any]:
+    """Return what a work tells itself, without the names of what it refers to."""
+    return {
+        "id": item.get("id"),
+        "title": label_of(item),
+        "names": _names(item),
+        "year": _year(item),
+        "picture": [
+            f"{sites.commons}/wiki/Special:FilePath/{quote(file, safe='')}"
+            f"?width={PICTURE_WIDTH}"
+            for file in _texts(item, IMAGE)[:1]
+        ],
+        "link": f"{sites.wikidata}/wiki/{quote(str(item.get('id')), safe='')}",
+    }
+
+
+def api_address(api: str, **parameters: object) -> str:
+    """Return the address of a request to the API."""
     return f"{api}?{urlencode({**parameters, 'format': 'json', 'formatversion': 2})}"
 
 
-async def _entities(
-    fetch: Fetch, api: str, ids: list[str], props: str, label: str
+async def entities_of(
+    fetch: Fetch, api: str, ids: list[str], props: str, label: str, *, keep: bool = True
 ) -> dict[str, Any]:
-    """Return the items by their IDs, in one request."""
+    """Return the items by their IDs, in one request. The answer is not kept for the
+    next time when told so, because it can be long."""
     answer = await fetch(
-        _address(api, action="wbgetentities", ids="|".join(ids), props=props),
+        api_address(api, action="wbgetentities", ids="|".join(ids), props=props),
         label,
-        usable=_answered,
+        usable=answered if keep else _not_kept,
     )
-    entities = _at(answer, "entities")
+    entities = value_at(answer, "entities")
     if not isinstance(entities, dict):
-        raise _unexpected()
+        raise unexpected()
     return entities
 
 
-def _answered(answer: object) -> bool:
+def answered(answer: object) -> bool:
     """Tell whether Wikidata answered the question, rather than with an error."""
     return isinstance(answer, dict) and "error" not in answer
 
 
-def _unexpected() -> SourceError:
+def _not_kept(_: object) -> bool:
+    return False
+
+
+def unexpected() -> SourceError:
     """Tell that Wikidata answered with an error, or with something else."""
     return SourceError(
         "address", "Wikidata did not answer as expected. Try again later."
     )
 
 
-def _at(value: object, *path: str) -> object:
+def value_at(value: object, *path: str) -> object:
+    """Return what is at a path of names, or None."""
     for name in path:
         value = value.get(name) if isinstance(value, dict) else None
     return value
@@ -166,17 +184,17 @@ def _list(value: object) -> list[object]:
 def _values(item: dict[str, Any], prop: str) -> list[object]:
     """Return the values of an item's statements about a property."""
     return [
-        _at(statement, "mainsnak", "datavalue", "value")
-        for statement in _list(_at(item, "claims", prop))
+        value_at(statement, "mainsnak", "datavalue", "value")
+        for statement in _list(value_at(item, "claims", prop))
     ]
 
 
-def _ids(item: dict[str, Any], prop: str) -> list[str]:
+def referred_ids(item: dict[str, Any], prop: str) -> list[str]:
     """Return the items that the statements refer to."""
     return [
         one
         for value in _values(item, prop)
-        if isinstance(one := _at(value, "id"), str) and one.startswith("Q")
+        if isinstance(one := value_at(value, "id"), str) and one.startswith("Q")
     ]
 
 
@@ -184,16 +202,26 @@ def _texts(item: dict[str, Any], prop: str) -> list[str]:
     return [value for value in _values(item, prop) if isinstance(value, str)]
 
 
-def _label(item: object) -> str:
+def label_of(item: object) -> str:
     """Return the label in English when there is one, or else in any language."""
-    labels = _at(item, "labels")
+    labels = value_at(item, "labels")
     if not isinstance(labels, dict):
         return ""
     preferred = [labels.get(language) for language in LANGUAGES]
     for label in [*preferred, *labels.values()]:
-        if isinstance(text := _at(label, "value"), str) and text.strip():
+        if isinstance(text := value_at(label, "value"), str) and text.strip():
             return text
     return ""
+
+
+def _names(item: object) -> list[str]:
+    """Return the labels in every language, each once."""
+    labels = value_at(item, "labels")
+    texts = (
+        value_at(label, "value")
+        for label in (labels.values() if isinstance(labels, dict) else ())
+    )
+    return unique(text for text in texts if isinstance(text, str))
 
 
 def _year(item: dict[str, Any]) -> list[str]:
@@ -201,11 +229,12 @@ def _year(item: dict[str, Any]) -> list[str]:
     return [
         time
         for value in _values(item, INCEPTION)
-        if isinstance(time := _at(value, "time"), str)
-        and isinstance(precision := _at(value, "precision"), int)
+        if isinstance(time := value_at(value, "time"), str)
+        and isinstance(precision := value_at(value, "precision"), int)
         and precision >= YEAR_PRECISION
     ]
 
 
-def _unique(ids: Iterable[str]) -> list[str]:
+def unique(ids: Iterable[str]) -> list[str]:
+    """Return texts, such as IDs, in their order, each once."""
     return list(dict.fromkeys(ids))

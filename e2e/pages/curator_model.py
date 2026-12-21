@@ -11,6 +11,7 @@ from typing import Any
 from playwright.sync_api import Browser, Locator, Page
 
 from pages.setup import opened_setup
+from support.fake_model import FakeModel
 from support.folder_walls import DESKTOP
 
 PANEL = "Curator’s model"
@@ -44,7 +45,9 @@ def field(page: Page, name: str) -> Locator:
 
 def link(page: Page) -> Locator:
     """Return the words that tell whether Artwall is connected to the address."""
-    return page.get_by_role("status").and_(page.locator(".connection-box [role=status]"))
+    return page.get_by_role("status").and_(
+        page.locator(".connection-box [role=status]")
+    )
 
 
 def picker(page: Page) -> Locator:
@@ -97,3 +100,19 @@ def result(page: Page) -> Locator:
 def result_line(page: Page, name: str) -> Locator:
     """Return one line of the test's result."""
     return result(page).get_by_role("listitem").filter(has_text=name)
+
+
+def connect_seeing(page: Page, fake: FakeModel, **settings: Any) -> None:
+    """Connect a model through the API, and have its test find that it sees pictures,
+    without which it may not save a work under another title than its file has."""
+    connected = page.request.put(
+        "/api/curator/model",
+        data={"address": fake.address, "model": fake.name, **settings},
+    )
+    assert connected.ok, connected.text()
+    # It passes the test by itself, and works with single tools, as scripts do.
+    script, programs = fake.script, fake.writes_programs
+    fake.script, fake.writes_programs = None, False
+    tested = page.request.post("/api/curator/model/test")
+    assert tested.ok, tested.text()
+    fake.script, fake.writes_programs = script, programs

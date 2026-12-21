@@ -6,10 +6,12 @@ from __future__ import annotations
 import json
 
 from pydantic_ai.messages import (
+    BinaryContent,
     ModelRequest,
     ModelResponse,
     TextPart,
     ToolCallPart,
+    UserPromptPart,
     is_retry,
 )
 
@@ -63,6 +65,17 @@ def asked_again(request: ModelRequest) -> list[Entry]:
         for part in request.parts
         if is_retry(part)
     ]
+
+
+def pictures_in(request: ModelRequest) -> set[bytes]:
+    """Return the pictures that a request brings to the model."""
+    return {
+        one.data
+        for part in request.parts
+        if isinstance(part, UserPromptPart) and not isinstance(part.content, str)
+        for one in part.content
+        if isinstance(one, BinaryContent)
+    }
 
 
 def why_stopped(result: str) -> Entry:

@@ -17,9 +17,10 @@ from artwall.artworks.origins import Origin
 from artwall.lookup.search import SourceResult
 from artwall.lookup.source import Source
 
-# For as long as somebody may have the form open, and about 50 searches.
+# For as long as somebody may have the form open, and for the lists of an artist's
+# works, of up to 2,000 each, of several tasks at the same time.
 KEPT_SECONDS = 24 * 60 * 60
-MAX_KEPT = 1_000
+MAX_KEPT = 10_000
 
 
 @dataclass(frozen=True)

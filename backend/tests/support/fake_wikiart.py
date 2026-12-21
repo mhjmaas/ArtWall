@@ -17,7 +17,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 from PIL import Image
 
@@ -26,6 +26,8 @@ SECRET = "secret-c0de+2"
 LOGIN = "/en/Api/2/login"
 SEARCH = "/en/api/2/PaintingSearch"
 DETAILS = "/en/api/2/Painting"
+BY_ARTIST = "/en/api/2/PaintingsByArtist"
+PAGE_SIZE = 60
 
 
 def painting(
@@ -44,6 +46,7 @@ def painting(
         "artistName": artist,
         "turnedName": f"{last} {first} ",
         "artistUrl": artist_url,
+        "artistId": f"id-of-{artist_url}",
         "completitionYear": year,
         "url": f"{title.lower().replace(' ', '-')}-{year}",
         "styles": [],
@@ -93,6 +96,8 @@ class WikiArt:
     """Signs in, and refuses the new session as well."""
     blocks_all: bool = False
     """Answers as a firewall does, before WikiArt itself."""
+    pictures: dict[str, bytes] = field(default_factory=dict)
+    """The pictures of works, by ID. Others all look the same."""
     repeats_keys: bool = False
     """Puts the keys and the session into its answers."""
 
@@ -141,6 +146,11 @@ class WikiArt:
                 )
             ]
             answer: dict[str, Any] = {"data": found, "hasMore": False}
+        elif path == BY_ARTIST:
+            by_artist = self._by_artist(query)
+            if by_artist is None:
+                return 500, {"Exception": {"Message": "Padding is invalid."}}
+            answer = by_artist
         elif path == DETAILS:
             [one] = [one for one in self.paintings if one["id"] == query["id"][0]]
             answer = {**one, "image": self._image(one), "artistName": one["turnedName"]}
@@ -151,11 +161,35 @@ class WikiArt:
             answer = {**answer, "asked": told, "description": f"By {told}"}
         return 200, answer
 
+    def _by_artist(self, query: dict[str, list[str]]) -> dict[str, Any] | None:
+        """Return a page of an artist's works, or None for a token that is none."""
+        works = [one for one in self.paintings if one["artistId"] == query["id"][0]]
+        token = query.get("paginationToken", [""])[0]
+        start = 0
+        if token:
+            if not token.startswith("page+/"):
+                return None
+            start = int(token.removeprefix("page+/")) * PAGE_SIZE
+        end = start + PAGE_SIZE
+        return {
+            "data": [self._short(one) for one in works[start:end]],
+            "hasMore": end < len(works),
+            # Encoded already, as WikiArt sends it.
+            "paginationToken": quote(f"page+/{end // PAGE_SIZE}", safe="").lower(),
+        }
+
     def _image(self, one: dict[str, Any]) -> str:
         return f"{self.base}/images/{one['id']}.jpg!Blog.jpg"
 
     def _short(self, one: dict[str, Any]) -> dict[str, Any]:
-        names = ("id", "title", "artistName", "artistUrl", "completitionYear")
+        names = (
+            "id",
+            "title",
+            "artistName",
+            "artistUrl",
+            "artistId",
+            "completitionYear",
+        )
         return {
             **{name: one[name] for name in names},
             "url": None,
@@ -180,7 +214,8 @@ def open_wikiart() -> Iterator[WikiArt]:
             query = parse_qs(address.query)
             wikiart.requests.append({"path": address.path, "query": query})
             if address.path.startswith("/images/"):
-                status, body = 200, _picture()
+                work_id = address.path.rpartition("/")[2].partition(".")[0]
+                status, body = 200, wikiart.pictures.get(work_id) or _picture()
             else:
                 status, answer = wikiart.answer(address.path, query)
                 body = json.dumps(answer).encode()

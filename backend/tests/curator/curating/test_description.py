@@ -10,8 +10,17 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-from support.curating import MUSEUM_LINK, curated, details, saving, searching
+from support.curating import (
+    BARE_LA_ROCHELLE,
+    LA_ROCHELLE,
+    MUSEUM_LINK,
+    curated,
+    details,
+    saving,
+    searching,
+)
 from support.curator_runs import artwork_id
+from support.fake_source import Museum
 from support.scripted_model import Script
 
 REWRITTEN = (
@@ -86,8 +95,9 @@ def test_a_description_has_two_to_four_sentences(
 
 
 def test_without_a_description_from_a_source_there_is_none(
-    client: TestClient, scripts: list[Script], signac: str
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
 ) -> None:
+    museum.answers["/search"] = {"data": [LA_ROCHELLE, BARE_LA_ROCHELLE]}
     script = Script(
         [
             searching("Signac La Rochelle"),
@@ -132,8 +142,9 @@ def test_a_description_from_the_file_or_the_user_is_never_rewritten(
 
 
 def test_a_description_comes_only_from_the_match(
-    client: TestClient, scripts: list[Script], signac: str
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
 ) -> None:
+    museum.answers["/search"] = {"data": [LA_ROCHELLE, BARE_LA_ROCHELLE]}
     script = Script(
         [
             searching("Signac La Rochelle"),

@@ -24,13 +24,20 @@ GOAL = (
     " is clearly the same work, and give its reference; otherwise say “no clear"
     " match”, with the results you considered and why none is the same. Never give"
     " a title, artist, year, or link of your own: they come only from the result."
+    " The title in a file can be wrong. When searching finds no clear match and you"
+    " know the artist, use list_artist_works with the artist, and with the ID of the"
+    " work as like, to get the artist's works whose pictures are closest to it. Look"
+    " at the user's picture and at the closest ones before you say “the same work”."
+    " When you cannot look at pictures, say “no clear match”, with the closest among"
+    " the results you considered."
     " Then save the details of each work with save_details, and write short notes"
     " for the user in plain words: what you found, and why."
 )
 # With WikiArt switched on.
 WIKIART_GOAL = (
     " When no result of search_sources is the same work, search WikiArt as well, with"
-    " search_wikiart, before you say “no clear match”."
+    " search_wikiart, before you say “no clear match”. When list_artist_works has no"
+    " match either, use list_artist_works_in_wikiart in the same way."
 )
 # Without the details, it chooses from the lists only.
 LISTS_GOAL = (
@@ -106,7 +113,15 @@ TOOLS: tuple[ToolName, ...] = (
     "find_art",
     "read_lists",
 )
-SOURCE_TOOLS: tuple[ToolName, ...] = ("search_sources", "look_at_found_picture")
+SOURCE_TOOLS: tuple[ToolName, ...] = (
+    "search_sources",
+    "list_artist_works",
+    "look_at_found_picture",
+)
+WIKIART_TOOLS: tuple[ToolName, ...] = (
+    "search_wikiart",
+    "list_artist_works_in_wikiart",
+)
 
 
 def curating_task(
@@ -130,13 +145,13 @@ def curating_task(
     details = "details" in choices.parts
     asks_wikiart = details and wikiart
     goal = GOAL if details else LISTS_GOAL
-    own: tuple[ToolName, ...] = ("search_wikiart",) if asks_wikiart else ()
+    own = WIKIART_TOOLS if asks_wikiart else ()
     return Task(
         name="Curating",
         goal=goal + WIKIART_GOAL if asks_wikiart else goal,
         request=request if choices == EVERYTHING else f"{request} {_asked(choices)}",
         tools=TOOLS + (SOURCE_TOOLS if details else ()) + own,
-        extra=(Tool(reported(save_details_tool(artwork_ids, saved))),),
+        extra=(Tool(reported(save_details_tool(artwork_ids, saved, choices))),),
         limits=limits,
         artwork_ids=artwork_ids,
     )

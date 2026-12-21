@@ -43,6 +43,8 @@ class SourceResult:
     """The address of a picture to recognize it by."""
     link: str | None
     """The page about it, for people."""
+    names: tuple[str, ...] = ()
+    """Its titles in every language, when the source tells them."""
     details_id: str | None = None
     """What to ask its other details by, when the search did not ask for them."""
 
@@ -71,16 +73,16 @@ async def search(
             source, courtesy, priority=priority, fresh=fresh
         ) as client:
             results = await search_wikiart(client.fetch, courtesy.wikiart, words)
-        return [_found_in_wikiart(source, result) for result in results]
+        return [read_from_wikiart(source, result) for result in results]
     async with SourceClient(source, courtesy, priority=priority, fresh=fresh) as client:
         if source.id == WIKIDATA_ID:
-            results = await search_wikidata(client.fetch, courtesy.wikidata, words)
-        else:
-            answer = await client.fetch(source.search_url(words), "search")
-            results = _listed(source, answer)
-            if source.details_address:
-                results = await _with_details(source, client, results[:MAX_RESULTS])
-    found = [_found(source, result) for result in results[:MAX_RESULTS]]
+            works = await search_wikidata(client.fetch, courtesy.wikidata, words)
+            return [read_from_wikidata(source, work) for work in works]
+        answer = await client.fetch(source.search_url(words), "search")
+        results = listed_results(source, answer)
+        if source.details_address:
+            results = await results_with_details(source, client, results[:MAX_RESULTS])
+    found = [read_result(source, result) for result in results[:MAX_RESULTS]]
     if found and not source.built_in and not any(one.title for one in found):
         raise SourceError(
             "mapping",
@@ -105,7 +107,7 @@ async def with_details(
         details = await wikiart_details(
             client.fetch, courtesy.wikiart, result.details_id
         )
-    more = _found_in_wikiart(source, details)
+    more = read_from_wikiart(source, details)
     return replace(
         result,
         style=more.style,
@@ -116,11 +118,18 @@ async def with_details(
     )
 
 
-def _found_in_wikiart(source: Source, result: dict[str, Any]) -> SourceResult:
-    return replace(_found(source, result), details_id=result["details_id"])
+def read_from_wikidata(source: Source, result: dict[str, Any]) -> SourceResult:
+    """Read a work of Wikidata, which has its title in many languages."""
+    names = tuple(filter(None, map(clean_line, result["names"])))
+    return replace(read_result(source, result), names=names)
 
 
-def _listed(source: Source, answer: object) -> list[object]:
+def read_from_wikiart(source: Source, result: dict[str, Any]) -> SourceResult:
+    """Read a work of WikiArt, whose details may still have to be asked for."""
+    return replace(read_result(source, result), details_id=result["details_id"])
+
+
+def listed_results(source: Source, answer: object) -> list[object]:
     """Return the results, or their IDs when there is a details address."""
     path, _, inner = source.results_path.partition("[]")
     at_path = values_at(answer, path) if path else [answer]
@@ -166,7 +175,7 @@ def _names_in(value: object) -> str:
     return f"It has: {', '.join(names[:30])}." if names else ""
 
 
-async def _with_details(
+async def results_with_details(
     source: Source, client: SourceClient, results: list[object]
 ) -> list[object]:
     """Ask for each result, and leave out those that fail unless all of them do.
@@ -196,7 +205,7 @@ async def _with_details(
     return usable
 
 
-def _found(source: Source, result: object) -> SourceResult:
+def read_result(source: Source, result: object) -> SourceResult:
     """Read a result by the mapping. What is missing or of no use stays empty."""
     fields = source.fields
 

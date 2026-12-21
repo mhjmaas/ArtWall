@@ -9,11 +9,13 @@ from typing import Any
 
 from playwright.sync_api import Browser, Locator, Page
 
+from pages.curator_model import connect_seeing
 from pages.lookup_panel import use_sources
 from pages.proposal import LOOK, PROPOSE
 from support.fake_model import FakeModel, open_model
 from support.fake_source import BEDROOM, Museum
 from support.folder_walls import DESKTOP
+from support.museum_pictures import PICTURE_PATH, picture
 from support.server import NOWHERE, running_server
 
 
@@ -47,6 +49,7 @@ def first_visit_with_a_model(
     to connect that suggests lists, and the museum as the only source, which knows
     every work. The test gives the model another script for curating."""
     museum.answers["/search"] = {"data": [BEDROOM]}
+    museum.answers[PICTURE_PATH] = picture()
     with (
         open_model(script=[LOOK, PROPOSE], **model) as fake,
         running_server(art_root, data_dir, setup_finished=False) as base_url,
@@ -108,10 +111,7 @@ def ready_to_try(page: Page, fake: FakeModel) -> None:
     through the API, and then open the setup."""
     marked = page.request.put("/api/folders/mark", data={"folder": "", "kind": "art"})
     assert marked.ok, marked.text()
-    connected = page.request.put(
-        "/api/curator/model", data={"address": fake.address, "model": fake.name}
-    )
-    assert connected.ok, connected.text()
+    connect_seeing(page, fake)
     stepped = page.request.put("/api/first-setup/step", data={"step": "ready"})
     assert stepped.ok, stepped.text()
     page.goto("/first-setup", wait_until="domcontentloaded")

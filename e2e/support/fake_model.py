@@ -76,7 +76,7 @@ class FakeModel:
         kept = text[-self.context :]
         tools = [tool["function"]["name"] for tool in request.get("tools", [])]
         last = messages[-1] if messages else {}
-        if _has_picture(messages):
+        if self.script is None and _has_picture(messages):
             if not self.sees:
                 return 400, _error("Image input is not supported")
             return 200, _said(PICTURE_ANSWER)
