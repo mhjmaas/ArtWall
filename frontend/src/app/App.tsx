@@ -3,6 +3,7 @@ import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import {
+  artworkBehindSetup,
   formBehindSources,
   savedSetupPanel,
   setupBehindSources,
@@ -15,13 +16,14 @@ import {
   sourcesPath,
   wallPath,
 } from "@/lib/navigation/routing";
-import SetupScreen, { MODEL_PANEL } from "./SetupScreen";
+import SetupScreen, { FRAMES_PANEL, MODEL_PANEL } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import SourcesPage from "@/features/lookup/SourcesPage";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
+import { useFrames } from "@/hooks/useFrames";
 import { useChosenRows } from "@/features/wall/hooks/useChosenRows";
 import { useLights } from "@/features/wall/hooks/useLights";
 import { useRandomWork } from "@/features/random-work/useRandomWork";
@@ -40,6 +42,7 @@ export default function App() {
   // The panel that asks what the Curator is to curate again, on the wall.
   const [curatingAgain, setCuratingAgain] = useState(false);
   const lights = useLights();
+  const frames = useFrames();
   const random = useRandomWork({
     filters,
     state,
@@ -84,22 +87,33 @@ export default function App() {
     return sourcesPage;
   }
 
-  if (setup) {
-    return (
-      <SetupScreen
-        startPanel={savedSetupPanel()}
-        wallHref={wallPath(filters)}
-        sourcesHref={sourcesPath(filters)}
-        onOpenSources={navigation.openSourcesFromSetup}
-        onClose={navigation.closePage}
-      />
-    );
+  const artworkId = setup ? artworkBehindSetup() : null;
+  const setupPage = setup && (
+    <SetupScreen
+      startPanel={savedSetupPanel()}
+      frames={frames}
+      back={
+        artworkId === null
+          ? { label: "Back to the wall", href: wallPath(filters) }
+          : {
+              label: "Back to the artwork",
+              href: detailPath(artworkId, filters),
+            }
+      }
+      sourcesHref={sourcesPath(filters)}
+      onOpenSources={navigation.openSourcesFromSetup}
+      onClose={navigation.closePage}
+    />
+  );
+  if (setupPage && !detail) {
+    return setupPage;
   }
 
   if (firstSetup) {
     return (
       <FirstSetupScreen
         setup={firstTime}
+        frames={frames}
         onLater={navigation.closePage}
         onCurating={navigation.openCuratorFromFirstSetup}
       />
@@ -139,6 +153,7 @@ export default function App() {
         onRowsChange={chooseRows}
         lights={lights}
         random={random}
+        frames={frames}
         anchorRef={navigation.anchorRef}
         revealRef={navigation.revealRef}
         onAnchor={navigation.saveWallSoon}
@@ -223,11 +238,14 @@ export default function App() {
         onClose={navigation.closePage}
         onFavoriteChange={wall.favoriteChanged}
         onOpenWall={openOnly}
-        covered={sources}
+        frames={frames}
+        onSetUpFrames={() => navigation.openSetupFromArtwork(FRAMES_PANEL)}
+        covered={sources || setup}
         sourcesHref={sourcesPath(filters)}
         onOpenSources={navigation.openSourcesFromForm}
       />
       {sourcesPage}
+      {setupPage}
     </>
   );
 }

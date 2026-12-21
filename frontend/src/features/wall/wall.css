@@ -123,6 +123,26 @@
     margin-inline-start: auto;
   }
 
+  /* The media query at the end brings it in, with the map. */
+  .on-frame-link {
+    display: none;
+    flex: none;
+    width: 76px;
+    margin-inline: 8px;
+  }
+
+  .on-frame-link .frame-screen {
+    --frame-edge: 3px;
+
+    height: 44px;
+    aspect-ratio: auto;
+  }
+
+  .on-frame-link .frame-dot {
+    top: -6px;
+    right: -5px;
+  }
+
   .hung-heading {
     position: absolute;
     inset-block: 0;
@@ -219,6 +239,11 @@
   @media (width >= 900px) {
     .wall-map {
       display: flex;
+    }
+
+    .on-frame-link {
+      display: block;
+      align-self: center;
     }
   }
 }

@@ -5,6 +5,8 @@ import ModelPanel from "@/features/curator/ModelPanel";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import ListsPanel, { type ProposalWords } from "@/features/lists/ListsPanel";
 import { useProposing } from "@/features/lists/useProposing";
+import FrameStep from "@/features/frames/FrameStep";
+import type { Frames } from "@/hooks/useFrames";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
 import SourcesStep from "@/features/lookup/SourcesStep";
 import ScanProgress from "@/features/first-setup/ScanProgress";
@@ -19,6 +21,7 @@ import FirstSetupTried from "./FirstSetupTried";
 
 interface FirstSetupScreenProps {
   setup: FirstSetup;
+  frames: Frames;
   onLater: () => void;
   /** Leave for the Curator's page, once it has started. */
   onCurating: () => void;
@@ -33,10 +36,11 @@ interface Ways {
 
 const NUMBERS: Record<Exclude<Step, "tried">, number> = {
   folders: 1,
-  model: 2,
-  sources: 3,
-  lists: 4,
-  ready: 5,
+  frame: 2,
+  model: 3,
+  sources: 4,
+  lists: 5,
+  ready: 6,
 };
 
 const FIRST_WORDS: ProposalWords = {
@@ -48,6 +52,7 @@ const FIRST_WORDS: ProposalWords = {
 /** The first-time setup, one step at a time, with the panels of Artwall setup. */
 export default function FirstSetupScreen({
   setup,
+  frames,
   onLater,
   onCurating,
 }: FirstSetupScreenProps) {
@@ -57,12 +62,15 @@ export default function FirstSetupScreen({
   const proposing = useProposing();
   const [startProblem, setStartProblem] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  // The model was opened while the first scan went on, so it leads back to it.
+  // The Frame was opened while the first scan went on, so the model after it leads
+  // back to that.
   const [meanwhile, setMeanwhile] = useState(false);
   const { progress, goTo } = setup;
   const step = progress?.step ?? "folders";
   const leave = (to: Step) => {
-    setMeanwhile(false);
+    if (to !== "model" && to !== "frame") {
+      setMeanwhile(false);
+    }
     goTo(to);
   };
   const model = curatorModel.model?.connected ? curatorModel.model.model : null;
@@ -113,16 +121,30 @@ export default function FirstSetupScreen({
         panel = (
           <ScanProgress
             found={scan.found}
-            onModel={() => {
+            onFrame={() => {
               setMeanwhile(true);
-              goTo("model");
+              goTo("frame");
             }}
           />
         );
       } else if (scan) {
         panel = <FirstSetupFolders />;
-        ways = { next: "model" };
+        ways = { next: "frame" };
       }
+      break;
+    case "frame":
+      panel = (
+        <StepPanel
+          title="Your Frame"
+          hint="A Samsung The Frame from 2020 or later, on the same network as Artwall."
+        >
+          <FrameStep frames={frames} />
+        </StepPanel>
+      );
+      ways = {
+        back: "folders",
+        [frames.favorite ? "next" : "skip"]: "model",
+      };
       break;
     case "model": {
       // What comes after it needs the folders, which wait for the scan.
@@ -135,7 +157,7 @@ export default function FirstSetupScreen({
           <ModelPanel state={curatorModel} />
         </StepPanel>
       );
-      ways = model ? { back: "folders", next: on } : { back: "folders", skip: on };
+      ways = { back: "frame", [model ? "next" : "skip"]: on };
       break;
     }
     case "sources":
@@ -167,6 +189,7 @@ export default function FirstSetupScreen({
     case "ready":
       panel = (
         <FirstSetupReady
+          frame={frames.favorite?.name ?? null}
           model={model}
           onChange={goTo}
           onWall={() => finishing(onLater)}
@@ -184,6 +207,7 @@ export default function FirstSetupScreen({
     <FirstSetupPage
       number={NUMBERS[step]}
       words={stepWords(step, {
+        hasFrame: frames.favorite !== null,
         model,
         scanning,
         pictures: scan?.count ?? null,

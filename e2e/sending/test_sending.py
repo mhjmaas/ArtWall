@@ -2,21 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from PIL import Image
-from playwright.sync_api import Browser, FloatRect, Locator, Page, Route, expect
+from playwright.sync_api import Browser, FloatRect, Locator, Route, expect
 
-from pages.detail import label_of, opened_artwork
-from support.numbered_walls import numbered_wall, wait_for_detail
-from support.waiting import next_frames, released, wait_until
-
-PRACTICE_MESSAGE = (
-    "Practice send finished. No TV was contacted, because no Frame is connected yet."
+from pages.detail import label_of
+from pages.frames import button, swatch
+from pages.send_panel import (
+    SENT_MESSAGE,
+    connect,
+    open_panel,
+    tall_artwork,
+    wait_until_held,
 )
+from support.fake_frame import FakeFrame
+from support.numbered_walls import numbered_wall, wait_for_detail
+from support.waiting import released
+
 FRAME = ".detail-picture .picture-opening"
 
 
@@ -27,47 +30,15 @@ def box_of(locator: Locator) -> FloatRect:
     return box
 
 
-def button(page: Page, name: str) -> Locator:
-    """Return the visible button with exactly this name."""
-    return page.get_by_role("button", name=name, exact=True)
-
-
-def swatch(page: Page, name: str) -> Locator:
-    """Return the radio button of a mat type or color."""
-    return page.get_by_role("radio", name=name, exact=True)
-
-
-def open_panel(page: Page) -> None:
-    """Open the choice of a mat."""
-    button(page, "Send to Frame").click()
-    swatch(page, "None").wait_for()
-
-
-def wait_until_held(page: Page, held: list[Route], count: int = 1) -> None:
-    """Wait until this many sends are on their way."""
-    wait_until(page, lambda: len(held) >= count, f"{count} sends")
-
-
-@contextmanager
-def tall_artwork(browser: Browser, tmp_path: Path, **options: object) -> Iterator[Page]:
-    """Open an artwork that is three by four."""
-    (tmp_path / "art").mkdir()
-    Image.new("RGB", (300, 400), (190, 80, 45)).save(tmp_path / "art" / "Tall.png")
-    options.setdefault("reduced_motion", "reduce")
-    with opened_artwork(
-        browser, tmp_path / "art", tmp_path / "data", link_title="Tall", **options
-    ) as page:
-        yield page
-
-
 def test_mat_is_shown_around_the_whole_artwork_and_sent(
-    browser: Browser, tmp_path: Path
+    browser: Browser, tmp_path: Path, tv: FakeFrame
 ) -> None:
-    """What the page shows is what is sent, and the result says it was practice."""
-    with tall_artwork(browser, tmp_path) as page:
+    """What the page shows is what is sent, and the result names the Frame."""
+    with tall_artwork(browser, tmp_path, tv) as page:
         open_panel(page)
-        expect(page.get_by_role("heading", level=1)).to_have_text("Send to Frame")
-        expect(page.get_by_role("region", name="Send to Frame")).to_be_focused()
+        title = "Send to the Living Room Frame"
+        expect(page.get_by_role("heading", level=1)).to_have_text(title)
+        expect(page.get_by_role("region", name=title)).to_be_focused()
         assert label_of(page).count() == 0
         expect(swatch(page, "None")).to_be_checked()
         assert page.get_by_role("group", name="Color").locator(":checked").count() == 0
@@ -82,29 +53,33 @@ def test_mat_is_shown_around_the_whole_artwork_and_sent(
 
         swatch(page, "Navy").check()
         expect(swatch(page, "Shadowbox")).to_be_checked()
-        expect(frame).to_have_css("background-color", "rgb(39, 52, 74)")
+        expect(frame).to_have_css("background-color", "rgb(39, 53, 74)")
         matted = box_of(picture)
-        assert matted["height"] == pytest.approx(screen["height"] * 0.88, abs=1)
+        assert matted["height"] == pytest.approx(screen["height"] * 0.78, abs=1)
         assert matted["width"] / matted["height"] == pytest.approx(3 / 4, abs=0.01)
         middle = screen["x"] + screen["width"] / 2
         assert matted["x"] + matted["width"] / 2 == pytest.approx(middle, abs=1)
 
         with page.expect_request("**/send") as sent:
             button(page, "Send now").click()
-        assert sent.value.post_data_json == {
-            "mat": {"type": "shadowbox", "color": "navy"}
+        assert sent.value.post_data_json["mat"] == {
+            "type": "shadowbox",
+            "color": "navy",
         }
-        expect(page.get_by_text(PRACTICE_MESSAGE)).to_be_in_viewport()
+        expect(page.get_by_text(SENT_MESSAGE)).to_be_in_viewport()
         expect(page.get_by_role("heading", level=1)).to_have_text("Tall")
-        expect(button(page, "Send to Frame")).to_be_focused()
-        expect(frame).to_have_css("background-color", "rgb(39, 52, 74)")
-        assert "Living Room" not in page.content()
-        assert page.locator(".detail-hanging .send-dot").count() == 0
+        expect(button(page, "Send again")).to_be_focused()
+        expect(frame).to_have_css("background-color", "rgb(39, 53, 74)")
+        dot = page.get_by_role("img", name="On the Living Room Frame")
+        expect(dot).to_be_visible()
+        assert [one.mat for one in tv.uploads] == ["shadowbox_navy"]
 
 
-def test_cancel_restores_the_artwork(browser: Browser, tmp_path: Path) -> None:
+def test_cancel_restores_the_artwork(
+    browser: Browser, tmp_path: Path, tv: FakeFrame
+) -> None:
     """The artwork hangs in its own shape again, without the mat."""
-    with tall_artwork(browser, tmp_path) as page:
+    with tall_artwork(browser, tmp_path, tv) as page:
         frame = page.locator(FRAME)
         before = box_of(frame)
         open_panel(page)
@@ -120,67 +95,40 @@ def test_cancel_restores_the_artwork(browser: Browser, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("motion", ["no-preference", "reduce"])
 def test_changing_the_mat_moves_only_when_motion_is_welcome(
-    browser: Browser, tmp_path: Path, motion: str
+    browser: Browser, tmp_path: Path, tv: FakeFrame, motion: str
 ) -> None:
     """The artwork makes room for the mat, or is simply there."""
-    with tall_artwork(browser, tmp_path, reduced_motion=motion) as page:
+    with tall_artwork(browser, tmp_path, tv, reduced_motion=motion) as page:
         open_panel(page)
         swatch(page, "Wide").check()
         moving = page.locator(FRAME).evaluate("(node) => node.getAnimations().length")
         assert (moving == 0) == (motion == "reduce")
 
 
-def test_failed_send_keeps_the_mat_and_can_be_tried_again(
-    browser: Browser, tmp_path: Path
-) -> None:
-    """Pressing more than once sends once, and a failure loses nothing."""
-    with tall_artwork(browser, tmp_path) as page:
-        held: list[Route] = []
-        page.route("**/send", held.append)
-        open_panel(page)
-        swatch(page, "Sage").check()
-        button(page, "Send now").dblclick()
-        wait_until_held(page, held)
-        expect(button(page, "Sending…")).to_have_attribute("aria-busy", "true")
-        expect(swatch(page, "Navy")).to_be_disabled()
-        button(page, "Sending…").click()
-        next_frames(page)
-        assert len(held) == 1
-
-        held[0].fulfill(status=502, json={"detail": "The Frame does not answer."})
-        expect(page.get_by_role("alert")).to_contain_text("The Frame does not answer.")
-        expect(swatch(page, "Sage")).to_be_checked()
-        assert page.get_by_text("Practice send").count() == 0
-
-        button(page, "Try again").click()
-        wait_until_held(page, held, 2)
-        held[1].continue_()
-        expect(page.get_by_text(PRACTICE_MESSAGE)).to_be_visible()
-
-
 def test_mats_that_fail_to_load_can_be_asked_for_again(
-    browser: Browser, tmp_path: Path
+    browser: Browser, tmp_path: Path, tv: FakeFrame
 ) -> None:
     """Nothing can be sent before the mats are known."""
-    with tall_artwork(browser, tmp_path) as page:
-        page.route("**/api/sender", lambda route: route.fulfill(status=502))
+    with tall_artwork(browser, tmp_path, tv) as page:
+        page.route("**/api/sender?*", lambda route: route.fulfill(status=502))
         button(page, "Send to Frame").click()
         expect(page.get_by_role("alert")).to_contain_text("mats could not be loaded")
         expect(button(page, "Send now")).to_be_disabled()
-        page.unroute("**/api/sender")
+        page.unroute("**/api/sender?*")
         button(page, "Try again").click()
         swatch(page, "Thin").check()
         expect(button(page, "Send now")).to_be_enabled()
 
 
 def test_send_goes_on_when_the_panel_or_the_artwork_is_left(
-    browser: Browser, tmp_path: Path
+    browser: Browser, tmp_path: Path, tv: FakeFrame
 ) -> None:
     """Its result shows with the artwork it is about, and nowhere else."""
     wide = {"width": 1440, "height": 900}
     with numbered_wall(browser, tmp_path, 3, viewport=wide) as page:
         errors: list[str] = []
         page.on("pageerror", lambda error: errors.append(str(error)))
+        connect(page, tv)
         held: list[Route] = []
         page.route("**/send", held.append)
         page.locator("[data-artwork-id]").first.click()
@@ -194,18 +142,18 @@ def test_send_goes_on_when_the_panel_or_the_artwork_is_left(
         screen = page.locator(".detail-picture [data-screen]")
         assert screen.count() == 0
         held[0].continue_()
-        expect(page.get_by_text(PRACTICE_MESSAGE)).to_be_visible()
-        expect(screen).to_have_css("background-color", "rgb(39, 52, 74)")
+        expect(page.get_by_text(SENT_MESSAGE)).to_be_visible()
+        expect(screen).to_have_css("background-color", "rgb(39, 53, 74)")
 
-        open_panel(page)
-        assert page.get_by_text("Practice send").count() == 0
+        button(page, "Send again").click()
+        assert page.get_by_text("Now on the").count() == 0
         button(page, "Send now").click()
         wait_until_held(page, held, 2)
         button(page, "Next artwork").click()
         wait_for_detail(page, "Piece 001")
         label_of(page).wait_for()
         released(page, held[1])
-        assert page.get_by_text("Practice send").count() == 0
+        assert page.get_by_text("Now on the").count() == 0
 
         open_panel(page)
         button(page, "Send now").click()
@@ -217,10 +165,11 @@ def test_send_goes_on_when_the_panel_or_the_artwork_is_left(
 
 
 def test_keys_stay_with_the_panel_while_it_is_open(
-    browser: Browser, tmp_path: Path
+    browser: Browser, tmp_path: Path, tv: FakeFrame
 ) -> None:
     """Arrows choose among the swatches, and Escape closes one thing at a time."""
     with numbered_wall(browser, tmp_path, 3) as page:
+        connect(page, tv)
         page.locator("[data-artwork-id]").first.click()
         wait_for_detail(page, "Piece 000")
         button(page, "Send to Frame").focus()
@@ -235,6 +184,7 @@ def test_keys_stay_with_the_panel_while_it_is_open(
         expect(swatch(page, "Polar")).to_be_focused()
         page.keyboard.press("ArrowRight")
         expect(swatch(page, "Warm")).to_be_checked()
+        expect(page.get_by_role("group", name="Color")).to_contain_text("Warm")
         assert "Piece_000" in page.url
 
         page.keyboard.press("Escape")
@@ -248,11 +198,12 @@ def test_keys_stay_with_the_panel_while_it_is_open(
 
 @pytest.mark.parametrize("width", [360, 390, 640, 768, 820, 1180])
 def test_ledge_has_room_for_sending_on_small_screens(
-    browser: Browser, tmp_path: Path, width: int
+    browser: Browser, tmp_path: Path, tv: FakeFrame, width: int
 ) -> None:
     """Every control is whole, beside the others, and at least 44px for a finger."""
     viewport = {"width": width, "height": 800}
     with numbered_wall(browser, tmp_path, 3, viewport=viewport) as page:
+        connect(page, tv)
         page.locator("[data-artwork-id]").nth(1).click()
         page.locator("main .detail-label").wait_for()
         ledge = page.get_by_role("banner")
@@ -285,4 +236,4 @@ def test_ledge_has_room_for_sending_on_small_screens(
         assert names_in_a_row() == ["Cancel", "Send now"]
         swatch(page, "Black").check()
         button(page, "Send now").click()
-        expect(page.get_by_text(PRACTICE_MESSAGE)).to_be_in_viewport(ratio=1)
+        expect(page.get_by_text(SENT_MESSAGE)).to_be_in_viewport(ratio=1)

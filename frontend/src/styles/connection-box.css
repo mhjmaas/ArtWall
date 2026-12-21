@@ -23,6 +23,17 @@
     margin-block: -11px;
   }
 
+  /* With a button for the next step. */
+  .connection-box:has(> .button) {
+    align-items: center;
+    padding-block: 14px;
+  }
+
+  .connection-box:has(> .button) > :first-child {
+    align-self: flex-start;
+    margin-top: 2px;
+  }
+
   .connection-ring {
     flex: none;
     width: 19px;
@@ -56,10 +67,15 @@
     margin-top: 0;
   }
 
-  .connection-box [role="status"] {
+  .connection-words {
     flex: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+  }
+
+  .connection-words .text-link {
+    min-height: 34px;
+    margin-bottom: -6px;
   }
 
   .connection-box small {

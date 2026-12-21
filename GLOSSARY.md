@@ -89,11 +89,11 @@ What a user said a folder holds: Art, AI images, or Other. A folder without one 
 _Avoid_: folder type, label, tag
 
 **Artwall setup**:
-The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Curator's model, the lists, and the Curator's log.
+The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Frames, the Curator's model, the lists, and the Curator's log.
 _Avoid_: settings, preferences, onboarding
 
 **First-time setup**:
-The five steps that open by themselves on the first visit: the folders, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
+The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
 _Avoid_: onboarding, wizard
 
 **Curation status**:
@@ -156,16 +156,24 @@ _Avoid_: benchmark, evaluation
 An artwork marked as a personal shortcut, distinct from a collection.
 _Avoid_: bookmark, star
 
+**Frame**:
+A Samsung The Frame that a user connected, known by a name of the user's own. Artwall sends to it directly, knows it again at another address, and keeps only the latest works that it sent on it. "On the Frame" is the artwork that it shows now, which has the red dot. "The TV" is what the user has in the room: it is off, asks a question, or has settings. The frame around a picture on the wall is written with a small letter.
+_Avoid_: device, screen, display
+
+**Favorite Frame**:
+The one Frame that sending goes to, marked with a star, because the heart is for a Favorite, which is an artwork. The first Frame is it by itself, and with one Frame nothing mentions it. Choosing another Frame while sending makes that one the favorite, on every device.
+_Avoid_: default, primary, selected Frame
+
 **Mat**:
 The border that the Frame shows around a whole artwork, as a type and a color. Which ones exist differs per TV, so the sender tells. An artwork can also be sent without one.
 _Avoid_: matte, passe-partout, border
 
 **Sender**:
-What sends an artwork to one Frame. The interface only knows what the sender tells about itself: its target, its mats, and what came of a send.
+What sends an artwork to one Frame. The interface only knows what the sender tells about itself: its mats, and what came of a send.
 _Avoid_: integration, broker
 
 **Practice send**:
-A send that contacts no TV, for while no Frame is connected. Its result always says so, and it never marks the artwork as the one on the Frame.
+A send that contacts no TV, for development and tests. Its result always says so, and it never marks the artwork as the one on the Frame. The interface never offers it: while no Frame is connected, it only shows how a mat looks.
 _Avoid_: demo, dry run
 
 **Collection**:

@@ -3,7 +3,7 @@ import type { StepWords } from "./stepWords";
 
 interface FirstSetupPageProps {
   words: StepWords;
-  /** Its number, of five; none for a page between the steps. */
+  /** Its number, of six; none for a page between the steps. */
   number: number | null;
   /** The ways on along the ledge. Without one, it is not offered. */
   onBack?: () => void;
@@ -43,7 +43,7 @@ export default function FirstSetupPage({
             <span className="first-setup-mark">Artwall</span>
           )}
           <p role="status" className="edit-count">
-            {number === null ? "Trying the Curator" : `Step ${number} of 5`}
+            {number === null ? "Trying the Curator" : `Step ${number} of 6`}
           </p>
           {onSkip && (
             <button type="button" className="button max-sm:px-3" onClick={onSkip}>

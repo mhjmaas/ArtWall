@@ -6,6 +6,8 @@ import { useLists } from "@/features/lists/useLists";
 import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
 
 interface FirstSetupReadyProps {
+  /** What the user calls the Frame, or null without one. */
+  frame: string | null;
   /** The name of the Curator's model, or null without one. */
   model: string | null;
   onChange: (step: Step) => void;
@@ -24,6 +26,7 @@ const count = (number: number, one: string, many: string) =>
 
 /** The last step of the first-time setup, with what the other steps set up. */
 export default function FirstSetupReady({
+  frame,
   model,
   onChange,
   onWall,
@@ -44,6 +47,11 @@ export default function FirstSetupReady({
           name: "Art",
           value: folders && count(folders.summary.art, "work", "works"),
           onChange: () => onChange("folders"),
+        },
+        {
+          name: "Frame",
+          value: frame ?? "Not connected",
+          onChange: () => onChange("frame"),
         },
         {
           name: "Model",

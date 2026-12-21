@@ -90,7 +90,7 @@ export default function DetailPage({
               >
                 <path d="M10 2L4 8l6 6" />
               </svg>
-              Wall
+              <span className="ledge-back-word">Wall</span>
             </a>
             {navigation}
             <div className="detail-ledge-end">

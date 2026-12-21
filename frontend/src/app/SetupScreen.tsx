@@ -9,23 +9,45 @@ import ListsPanel from "@/features/lists/ListsPanel";
 import { useProposing } from "@/features/lists/useProposing";
 import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
 import SetupPage from "@/features/setup/SetupPage";
+import FramesPanel from "@/features/frames/FramesPanel";
+import type { Frames } from "@/hooks/useFrames";
 
 /** The part of the setup that shows the Curator's model. */
 export const MODEL_PANEL = "model";
 
+/** The part of the setup with the Frames. */
+export const FRAMES_PANEL = "frames";
+
 interface SetupScreenProps {
   /** The part that shows at the start; without it, the folders. */
   startPanel?: string;
-  wallHref: string;
+  frames: Frames;
+  /** The way back to the page that it was opened from. */
+  back: { label: string; href: string };
   sourcesHref: string;
   onOpenSources: () => void;
   onClose: () => void;
 }
 
+/** The Frames in a few words, with the favorite first. */
+function framesNote({ household, frames, favorite }: Frames): string {
+  if (!household) {
+    return "";
+  }
+  if (!favorite) {
+    return "Not connected";
+  }
+  if (frames.length > 1) {
+    return `${favorite.name} and ${frames.length - 1} more`;
+  }
+  return favorite.state === "silent" ? "Does not answer" : favorite.name;
+}
+
 /** Artwall setup, with the panels of the features that have something to set up. */
 export default function SetupScreen({
   startPanel,
-  wallHref,
+  frames,
+  back,
   sourcesHref,
   onOpenSources,
   onClose,
@@ -53,6 +75,21 @@ export default function SetupScreen({
               <CurateMore marked={folders.marked} />
             </>
           ),
+        },
+        {
+          id: FRAMES_PANEL,
+          name: "Your Frames",
+          note: framesNote(frames),
+          ...(frames.frames.length > 0
+            ? {
+                title: "Your Frames",
+                hint: "Your art goes straight to these TVs, over your own network.",
+              }
+            : {
+                title: "Your Frame",
+                hint: "A Samsung The Frame from 2020 or later, on the same network as Artwall.",
+              }),
+          content: <FramesPanel frames={frames} />,
         },
         {
           id: MODEL_PANEL,
@@ -96,7 +133,7 @@ export default function SetupScreen({
           onOpen: onOpenSources,
         },
       ]}
-      back={{ label: "Back to the wall", href: wallHref }}
+      back={back}
       onClose={onClose}
     />
   );

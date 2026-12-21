@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RandomChoice } from "@/lib/api";
 import {
+  artworkBehindSetup,
   formBehindSources,
   isMoveHeld,
   pushEntry,
   replaceAddress,
   replaceEntry,
   savedPair,
+  savedSetupPanel,
   setupBehindSources,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
@@ -87,6 +89,16 @@ export function useNavigation() {
     }
     const location = currentLocation();
     const { detail, sources, setup, curator, firstSetup } = location;
+    const openId = view.detail?.artworkId;
+    if (openId && (view.setup ? detail : artworkBehindSetup() === openId)) {
+      // The artwork waits behind the setup as it is, with the mat that was chosen.
+      if (view.setup) {
+        // It may have another Artwork ID since.
+        replaceAddress(detailPath(openId, filters));
+      }
+      setView({ ...view, setup: !view.setup });
+      return;
+    }
     const before = pairRef.current;
     const now = savedPair();
     const after = afterSheetRef.current;
@@ -194,6 +206,7 @@ export function useNavigation() {
       chosen,
       editing,
       sources: editing && view.sources,
+      setup: view.setup,
     });
     if (position === null) {
       // The part of the wall around it is still to load.
@@ -251,6 +264,18 @@ export function useNavigation() {
     setView({ ...WALL, setup: true });
   };
 
+  /** Open a part of Artwall setup over the artwork, which waits as it is. */
+  const openSetupFromArtwork = (panel: string) => {
+    const artworkId = view.detail?.artworkId;
+    if (artworkId) {
+      pushEntry(
+        { openedFromArtwork: artworkId, setupPanel: panel },
+        setupPath(filters),
+      );
+      setView({ ...view, setup: true });
+    }
+  };
+
   /** Open the metadata sources over Artwall setup, one entry after it. */
   const openSourcesFromSetup = () => {
     pushEntry({ openedFromSetup: true }, sourcesPath(filters));
@@ -271,6 +296,14 @@ export function useNavigation() {
   ) => {
     if (view.sources) {
       formEntry.follow(artworkId);
+    } else if (view.setup) {
+      replaceEntry(
+        {
+          openedFromArtwork: artworkId,
+          setupPanel: savedSetupPanel() ?? "",
+        },
+        setupPath(filters),
+      );
     } else {
       replaceAddress(detailPath(artworkId, filters));
     }
@@ -322,6 +355,7 @@ export function useNavigation() {
     if (
       wasOpenedFromWall() ||
       formBehindSources() !== null ||
+      artworkBehindSetup() !== null ||
       setupBehindSources()
     ) {
       goingBackRef.current = true;
@@ -397,6 +431,7 @@ export function useNavigation() {
     openSourcesFromSetup,
     openCurator,
     openSetupFromCurator,
+    openSetupFromArtwork,
     openFirstSetup,
     startFirstSetup,
     openCuratorFromFirstSetup,

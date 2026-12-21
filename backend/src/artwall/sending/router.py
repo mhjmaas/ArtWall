@@ -1,7 +1,8 @@
-"""HTTP routes for sending artwork and for what the sender offers."""
+"""HTTP routes for sending artwork and for what can be chosen for it."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
@@ -10,13 +11,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from artwall.catalog.store import Catalog
-from artwall.sending.sender import (
-    Mat,
-    Sender,
-    SenderDescription,
-    SendError,
-    SendOptions,
-)
+from artwall.sending.frames.router import frame_problems
+from artwall.sending.sender import Mat, Sender, SenderDescription, SendOptions
 
 
 class MatInput(BaseModel):
@@ -27,8 +23,10 @@ class MatInput(BaseModel):
 
 
 class SendInput(BaseModel):
-    """Validated send options. No mat is a choice too, so it has to be said."""
+    """Validated send options. No mat is a choice too, so it has to be said, and so
+    does no Frame, which is a practice send."""
 
+    frame: str | None
     mat: MatInput | None
 
 
@@ -38,20 +36,21 @@ def _has_mat(description: SenderDescription, mat: MatInput) -> bool:
     )
 
 
-def create_sending_router(catalog: Catalog, sender: Sender) -> APIRouter:
-    """Build the routes that describe the sender and send with it."""
+def create_sending_router(
+    catalog: Catalog, practice: Sender, sender_for: Callable[[str], Sender]
+) -> APIRouter:
+    """Build the routes that describe the sender for a Frame and send with it. The
+    one for practice stands in while no Frame is connected."""
     router = APIRouter()
 
-    async def describe() -> SenderDescription:
-        try:
-            return await sender.describe()
-        except SendError as error:
-            raise HTTPException(status_code=502, detail=str(error)) from error
+    def chosen(frame: str | None) -> Sender:
+        return practice if frame is None else sender_for(frame)
 
     @router.get("/api/sender")
-    async def sender_description() -> dict[str, Any]:
-        """Tell where artwork is sent to and which mats exist there."""
-        return asdict(await describe())
+    async def sender_description(frame: str | None = None) -> dict[str, Any]:
+        """Tell which mats a Frame has, or a sample of them without one."""
+        with frame_problems():
+            return asdict(await chosen(frame).describe())
 
     @router.post("/api/art/{artwork_id:path}/send")
     async def send_artwork(artwork_id: str, payload: SendInput) -> dict[str, Any]:
@@ -59,13 +58,11 @@ def create_sending_router(catalog: Catalog, sender: Sender) -> APIRouter:
         record = await run_in_threadpool(catalog.get, artwork_id)
         if record is None:
             raise HTTPException(status_code=404, detail="Artwork not found")
-        mat = payload.mat
-        if mat is not None and not _has_mat(await describe(), mat):
-            raise HTTPException(status_code=422, detail="This mat does not exist")
-        options = SendOptions(mat=mat and Mat(type=mat.type, color=mat.color))
-        try:
+        sender, mat = chosen(payload.frame), payload.mat
+        with frame_problems():
+            if mat is not None and not _has_mat(await sender.describe(), mat):
+                raise HTTPException(status_code=422, detail="This mat does not exist")
+            options = SendOptions(mat=mat and Mat(type=mat.type, color=mat.color))
             return asdict(await sender.send(record, options))
-        except SendError as error:
-            raise HTTPException(status_code=502, detail=str(error)) from error
 
     return router

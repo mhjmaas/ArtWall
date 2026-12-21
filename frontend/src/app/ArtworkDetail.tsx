@@ -10,7 +10,7 @@ import EditPanels from "./EditPanels";
 import FavoriteButton from "@/features/detail/FavoriteButton";
 import OriginalProblem from "@/features/detail/OriginalProblem";
 import { wallPath } from "@/lib/navigation/routing";
-import { StartSendButton } from "@/features/sending/SendButton";
+import StartSending from "@/features/sending/StartSending";
 import SendPanel, { SendLedge } from "@/features/sending/SendPanel";
 import { useArtwork } from "@/features/detail/useArtwork";
 import { useBehindSources } from "@/features/detail/useBehindSources";
@@ -23,6 +23,8 @@ import { usePanelFocus } from "@/hooks/usePanelFocus";
 import { usePreload } from "@/features/random-work/usePreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useSending } from "@/features/sending/useSending";
+import type { Frames } from "@/hooks/useFrames";
+import { framesShowing } from "@/lib/frameWords";
 import { useSwipe } from "@/features/detail/useSwipe";
 import { ErrorNotice, WallWords } from "@/components/WallMessage";
 import CuratorNotes from "@/features/curating/CuratorNotes";
@@ -55,7 +57,10 @@ interface ArtworkDetailProps {
   onFavoriteChange: (artwork: Artwork) => void;
   /** Show everything that matches one filter. */
   onOpenWall: (chosen: Partial<FilterState>) => void;
-  /** The metadata sources are open over the form. */
+  frames: Frames;
+  /** Go to the setup of the Frames, and then come back here. */
+  onSetUpFrames: () => void;
+  /** The metadata sources are open over the form, or the setup over the page. */
   covered: boolean;
   sourcesHref: string;
   onOpenSources: (artworkId: string) => void;
@@ -81,12 +86,14 @@ export default function ArtworkDetail({
   onClose,
   onFavoriteChange,
   onOpenWall,
+  frames,
+  onSetUpFrames,
   covered,
   sourcesHref,
   onOpenSources,
 }: ArtworkDetailProps) {
   const mainRef = useRef<HTMLElement>(null);
-  const sending = useSending(artworkId);
+  const sending = useSending(artworkId, frames);
   const { position, gap, hungBeside, neighbors, isFirst, isLast, move, swipe } =
     useDetailMoves({
       artworkId,
@@ -147,7 +154,7 @@ export default function ArtworkDetail({
 
   const note = sending.open
     ? null
-    : (editing.savedMessage ?? sending.sentMessage ?? sending.sendError);
+    : (editing.savedMessage ?? sending.sentMessage ?? sending.failedMessage);
   const noteRef = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (note) {
@@ -158,6 +165,11 @@ export default function ArtworkDetail({
     editing.forgetSaved();
     sending.start();
   };
+  const setUpFrames = () => {
+    rememberPlace();
+    onSetUpFrames();
+  };
+  const several = frames.frames.length > 1;
 
   const page = {
     wallHref: wallPath(filters),
@@ -224,14 +236,19 @@ export default function ArtworkDetail({
         <>
           <FavoriteButton favorite={favorite} compact />
           {favoriteError}
-          <StartSendButton
+          <StartSending
             ref={sendFocus.ledgeButtonRef}
+            artworkId={artworkId}
+            frames={frames}
             onPress={startSending}
+            onChosen={sending.forgetSent}
             compact
           />
         </>
       }
-      ledgeTask={sending.open && <SendLedge sending={sending} />}
+      ledgeTask={
+        sending.open && <SendLedge sending={sending} onSetUp={setUpFrames} />
+      }
       formLedge={
         form && (
           <EditLedge
@@ -259,6 +276,7 @@ export default function ArtworkDetail({
         original={original}
         moved={moved}
         screen={sending.screen}
+        onFrame={framesShowing(frames.frames, shown.id)}
         neighbors={form ? {} : neighbors}
         filters={filters}
         onMove={move}
@@ -279,7 +297,11 @@ export default function ArtworkDetail({
             }}
           />
         ) : sending.open ? (
-          <SendPanel ref={sendFocus.panelRef} sending={sending} />
+          <SendPanel
+            ref={sendFocus.panelRef}
+            sending={sending}
+            onSetUp={setUpFrames}
+          />
         ) : (
           <ArtworkLabel
             key={shown.id}
@@ -309,11 +331,18 @@ export default function ArtworkDetail({
         </p>
         {!sending.open && !form && (
           <div className="detail-actions">
-            <StartSendButton
+            <StartSending
               ref={sendFocus.sideButtonRef}
+              artworkId={artworkId}
+              frames={frames}
               onPress={startSending}
+              onChosen={sending.forgetSent}
             />
-            <FavoriteButton favorite={favorite} className="label-card" />
+            <FavoriteButton
+              favorite={favorite}
+              className="label-card"
+              compact={several}
+            />
             {favoriteError}
           </div>
         )}

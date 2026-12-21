@@ -3,11 +3,11 @@ import PassingFrames from "@/components/PassingFrames";
 interface ScanProgressProps {
   /** The pictures found so far. */
   found: number;
-  onModel: () => void;
+  onFrame: () => void;
 }
 
 /** The first scan as it goes on, which step 1 waits for. */
-export default function ScanProgress({ found, onModel }: ScanProgressProps) {
+export default function ScanProgress({ found, onFrame }: ScanProgressProps) {
   return (
     <>
       <PassingFrames />
@@ -24,8 +24,8 @@ export default function ScanProgress({ found, onModel }: ScanProgressProps) {
           {found.toLocaleString("en")} <span>pictures found</span>
         </p>
         <div className="first-setup-actions">
-          <button type="button" className="button" onClick={onModel}>
-            Connect the model meanwhile
+          <button type="button" className="button" onClick={onFrame}>
+            Connect your Frame meanwhile
           </button>
         </div>
       </section>

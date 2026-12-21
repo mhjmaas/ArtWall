@@ -5,6 +5,7 @@
 @import "../styles/controls.css";
 @import "../styles/connection-box.css";
 @import "../styles/framed-picture.css";
+@import "../styles/frame-screen.css";
 @import "../styles/passing-frames.css";
 @import "../features/wall/wall.css";
 @import "../features/filters/drawer.css";
@@ -16,6 +17,7 @@
 @import "../features/detail/detail-slide.css";
 @import "../features/detail/detail-zoom.css";
 @import "../features/sending/send.css";
+@import "../features/sending/frame-choice.css";
 @import "../features/edit/edit.css";
 @import "../features/edit/edit-page.css";
 @import "../features/edit/suggest.css";
@@ -27,6 +29,7 @@
 @import "../features/setup/setup.css";
 @import "../features/first-setup/first-setup.css";
 @import "../features/folders/folders.css";
+@import "../features/frames/frames.css";
 @import "../features/lists/lists.css";
 @import "../features/lists/proposal.css";
 @import "../features/curator/model.css";

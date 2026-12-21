@@ -17,7 +17,6 @@ logger = logging.getLogger(__name__)
 
 SAMPLE = SenderDescription(
     practice=True,
-    target=None,
     mat_types=(
         MatType("modernthin", "Thin", 2.6),
         MatType("shadowbox", "Shadowbox", 6),

@@ -11,6 +11,8 @@ import HangingLabel from "./HangingLabel";
 import HungArtwork from "./HungArtwork";
 import SectionHeading from "./SectionHeading";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
+import { framesShowing } from "@/lib/frameWords";
+import type { Frame } from "@/lib/framesApi";
 import { artworkAt, type FilterState, type WallState } from "@/lib/wallState";
 
 // Room for a label with a title on two lines.
@@ -22,6 +24,7 @@ interface HangingWallProps {
   filters: FilterState;
   hang: Hang;
   scroll: WallScroll;
+  frames: Frame[];
   onOpenDetail: (artworkId: string) => void;
   onShow: (start: number, end: number) => void;
 }
@@ -82,6 +85,7 @@ export default function HangingWall({
   filters,
   hang,
   scroll,
+  frames,
   onOpenDetail,
   onShow,
 }: HangingWallProps) {
@@ -189,6 +193,7 @@ export default function HangingWall({
             );
           }
           const { place } = item;
+          const artwork = artworkAt(batches, place.position);
           return (
             <HungArtwork
               // By position, not ID: the element must outlive the loading of its
@@ -196,7 +201,8 @@ export default function HangingWall({
               key={place.position}
               {...place}
               x={place.x - origin}
-              artwork={artworkAt(batches, place.position)}
+              artwork={artwork}
+              onFrame={artwork ? framesShowing(frames, artwork.id) : null}
               labelled={hang.labels}
               filters={filters}
               onOpen={open}

@@ -46,6 +46,10 @@
 
   /* The place has the artwork's own shape, with the frame around it. */
   .detail-hanging {
+    /* Within the narrow margin of a phone. */
+    --dot-distance: 3px;
+    --dot-rise: 4px;
+
     position: relative;
     --picture-width: min(
       var(--picture-max-width),
@@ -198,6 +202,8 @@
     }
 
     .detail-hanging {
+      --dot-distance: 12px;
+
       grid-area: 2 / 1;
     }
 
@@ -255,6 +261,12 @@
       height: 52px;
       border: 0;
       outline-color: var(--color-on-wall);
+    }
+
+    /* The heart alone, beside a button with the name of a Frame. */
+    .detail-actions .send-split + .button {
+      width: 52px;
+      padding: 0;
     }
 
     .detail-actions .detail-notice {

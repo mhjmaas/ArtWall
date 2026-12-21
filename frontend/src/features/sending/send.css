@@ -60,6 +60,38 @@
     font-weight: 700;
   }
 
+  /* The chosen color's name, where the samples have none. */
+  .swatches legend > span {
+    margin-inline-start: 10px;
+    color: var(--surface-soft);
+    font-weight: 500;
+  }
+
+  .swatches-unnamed {
+    grid-template-columns: repeat(6, 1fr);
+  }
+
+  .send-note {
+    margin: 12px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .send-unconnected {
+    margin: 16px 0 0;
+    padding: 8px 14px;
+    background: var(--color-note);
+  }
+
+  .send-unconnected b {
+    display: block;
+    font-weight: 700;
+  }
+
+  .send-choices > .connection-box {
+    margin-top: 20px;
+  }
+
   .swatch {
     position: relative;
     display: flex;

@@ -19,11 +19,13 @@ import { animateStep } from "@/features/wall/lib/stepMotion";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
+import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
 import WallLedge from "./WallLedge";
+import OnFrameLink from "@/features/wall/components/OnFrameLink";
 import WallMenu from "@/features/wall/components/WallMenu";
 import { EmptyWallMessage, PassingNotice, WallNotice } from "@/components/WallMessage";
 import {
@@ -49,6 +51,7 @@ interface ArtworkWallProps {
   onRowsChange: (rows: Rows) => void;
   lights: Lights;
   random: RandomWork;
+  frames: Frames;
   anchorRef: RefObject<WallAnchor | null>;
   /** An artwork to bring onto the screen when the wall comes back, if it is not. */
   revealRef: RefObject<number | null>;
@@ -81,6 +84,7 @@ export default function ArtworkWall({
   onRowsChange,
   lights,
   random,
+  frames,
   anchorRef,
   revealRef,
   onAnchor,
@@ -202,6 +206,16 @@ export default function ArtworkWall({
             </WallMenu>
           }
           curating={<CuratingChip status={queue.status} link={curatorLink} />}
+          onFrame={
+            frames.favorite?.shows && (
+              <OnFrameLink
+                name={frames.favorite.name}
+                artwork={frames.favorite.shows}
+                filters={filters}
+                onOpen={onOpenDetail}
+              />
+            )
+          }
           onFiltersChange={onFiltersChange}
           onHome={() => scroll.moveTo(0)}
           onStep={stepTo}
@@ -262,6 +276,7 @@ export default function ArtworkWall({
               filters={filters}
               hang={hang}
               scroll={scroll}
+              frames={frames.frames}
               onOpenDetail={onOpenDetail}
               onShow={onShow}
             />

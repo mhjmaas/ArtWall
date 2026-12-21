@@ -4,9 +4,10 @@ import type { View } from "@/lib/navigation/navigationView";
 import { currentLocation, wallPath, type AppLocation } from "@/lib/navigation/routing";
 import { positionOf, type FilterState, type WallState } from "@/lib/wallState";
 
-const ON_THE_WALL: Pick<AppLocation, "detail" | "sources"> = {
+const ON_THE_WALL: Pick<AppLocation, "detail" | "sources" | "setup"> = {
   detail: null,
   sources: false,
+  setup: false,
 };
 
 /**
@@ -27,8 +28,9 @@ export function useWallReturn(
   const leftFor = ({
     detail,
     sources,
-  }: Pick<AppLocation, "detail" | "sources">): string | null =>
-    detail || sources || view.editing || view.sources
+    setup,
+  }: Pick<AppLocation, "detail" | "sources" | "setup">): string | null =>
+    detail || sources || setup || view.editing || view.sources || view.setup
       ? null
       : (view.detail?.artworkId ?? null);
 

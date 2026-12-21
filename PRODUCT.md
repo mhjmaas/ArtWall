@@ -12,32 +12,32 @@ FastAPI + TypeScript/React/TailwindCSS (confirmed): Python with FastAPI and a Ty
 
 ## Users
 
-Household members and family browsing their own local artwork collection. They want to find and explore artwork and send selected pieces to a Frame TV without managing a separate catalog or TV protocol.
+Household members and family browsing their own local artwork collection. They want to find and explore artwork and send selected pieces to a Frame TV without managing a separate catalog or installing anything for the TV.
 
 ## Product Purpose
 
-ArtWall is a local-first artwork gallery for browsing, searching, and exploring artwork stored on the local filesystem. It lets household members send selected pieces to a Frame TV through a separate Home Assistant integration. The gallery remains usable independently of Home Assistant; Home Assistant is introduced for deployment and sending when needed.
+ArtWall is a local-first artwork gallery for browsing, searching, and exploring artwork stored on the local filesystem. It lets household members send selected pieces to one or more Frame TVs directly, over the local network. The gallery remains usable without a TV and without Home Assistant, which is only another place to run it.
 
 ## Positioning
 
-A local-first web gallery with a separable sending boundary: browsing and searching do not depend on the TV integration, and Home Assistant can be connected later rather than being required for the core gallery.
+A local-first web gallery with a separable sending boundary: browsing and searching do not depend on a TV, and sending needs only the TV's address and its owner's consent on the remote.
 
 ## Operating Context
 
-Artwork is stored on the user's local filesystem. The first interface is a standalone web app; the planned later deployment is a Home Assistant App served through ingress, with Frame TV sending handled by a separate Home Assistant integration.
+Artwork is stored on the user's local filesystem. The first interface is a standalone web app; the planned later deployment is a Home Assistant App served through ingress, which sends to the TVs in the same way.
 
 ## Capabilities and Constraints
 
 Confirmed for the first release:
 
 - Browse, search, and explore a local artwork collection.
-- Send selected artwork to a Frame TV through a separate Home Assistant integration.
+- Send selected artwork directly to Frame TVs, each with a name, one of them the favorite.
 - Start as a standalone web app and later package it as a Home Assistant App.
 - Use FastAPI with TypeScript, React, and TailwindCSS, built with Vite and managed with pnpm.
 
 Open decisions and planning references:
 
-- The exact Home Assistant integration and API contract are undecided. `PLAN.md` names FrameDeck, but this interview did not confirm that integration.
+- Sending through FrameDeck, for automations in Home Assistant, is an optional extra that nobody has asked for yet (`docs/adr/0004-sending-directly-to-frame-tvs.md`).
 - The proposed 80,000-item scale, SQLite/FTS5 catalog, sidecar metadata, thumbnail caching, read-only originals, and sender implementations in `PLAN.md` and `GLOSSARY.md` remain planning material until confirmed.
 
 ## Brand Commitments
@@ -56,5 +56,5 @@ ArtWall is the product name. The approved visual direction is "A wall, a ledge, 
 
 - Local-first: the gallery is centered on the user's own filesystem collection.
 - Family-facing: browsing, searching, and exploring are the primary workflows.
-- Separable sending: the TV/Home Assistant integration is distinct from core browsing.
+- Separable sending: what talks to the TVs is distinct from core browsing.
 - Web-first, HA-later: use a web app now and preserve a path to Home Assistant App packaging.

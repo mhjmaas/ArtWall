@@ -6,6 +6,8 @@ interface SendButtonProps {
   /** A send is under way, so pressing does nothing. */
   busy?: boolean;
   unavailable?: boolean;
+  /** The red dot, which goes where the artwork goes. */
+  dot?: boolean;
   className?: string;
   onPress: () => void;
   children: ReactNode;
@@ -17,6 +19,7 @@ export default function SendButton({
   name,
   busy = false,
   unavailable = false,
+  dot = true,
   className = "",
   onPress,
   children,
@@ -37,20 +40,8 @@ export default function SendButton({
         }
       }}
     >
-      <i className="send-dot" aria-hidden="true" />
-      <span>{children}</span>
+      {dot && <i className="send-dot" aria-hidden="true" />}
+      <span className="send-words">{children}</span>
     </button>
-  );
-}
-
-/** Opens the choice of a mat. Narrow ledges only have room for "Send". */
-export function StartSendButton({
-  compact = false,
-  ...button
-}: Pick<SendButtonProps, "onPress" | "ref"> & { compact?: boolean }) {
-  return (
-    <SendButton {...button} name="Send to Frame">
-      Send<span className={compact ? "max-md:hidden" : ""}> to Frame</span>
-    </SendButton>
   );
 }

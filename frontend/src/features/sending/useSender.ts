@@ -8,30 +8,48 @@ export interface LoadedSender {
   retry: () => void;
 }
 
-/** Ask what the sender offers, once someone wants to know. */
-export function useSender(wanted: boolean): LoadedSender {
-  const [sender, setSender] = useState<Sender | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const loading = wanted && !sender && !error;
+interface Answer {
+  frameId: string | null;
+  sender: Sender | null;
+  error: string | null;
+}
+
+/** Ask which mats a Frame has, once someone wants to know. Without a Frame, that is
+ * a sample. The mats of another one are never shown in their place. */
+export function useSender(
+  frameId: string | null,
+  wanted: boolean,
+): LoadedSender {
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const current = answer?.frameId === frameId ? answer : null;
+  const loading = wanted && !current;
 
   useEffect(() => {
     if (!loading) {
       return;
     }
     const controller = new AbortController();
-    requestSender({ signal: controller.signal })
-      .then((loaded) => {
+    requestSender(frameId, { signal: controller.signal })
+      .then((sender) => {
         if (!controller.signal.aborted) {
-          setSender(loaded);
+          setAnswer({ frameId, sender, error: null });
         }
       })
       .catch((reason: unknown) => {
         if (!controller.signal.aborted) {
-          setError(`The mats could not be loaded. ${senderReason(reason)}`);
+          setAnswer({
+            frameId,
+            sender: null,
+            error: `The mats could not be loaded. ${senderReason(reason)}`,
+          });
         }
       });
     return () => controller.abort();
-  }, [loading]);
+  }, [loading, frameId]);
 
-  return { sender, error, retry: () => setError(null) };
+  return {
+    sender: current?.sender ?? null,
+    error: current?.error ?? null,
+    retry: () => setAnswer(null),
+  };
 }

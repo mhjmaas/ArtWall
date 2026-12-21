@@ -15,6 +15,8 @@ export type HistoryEntry =
   | ({ anchor: ArtworkAnchor | null } & SheetPair)
   /** A page of its own; for Artwall setup, the part that it opened at. */
   | { openedFromWall: boolean; setupPanel?: string }
+  /** Artwall setup, over the artwork that it was opened from. */
+  | { openedFromArtwork: string; setupPanel: string }
   /** The metadata sources, over the form with the details of this artwork. */
   | { openedFromForm: string }
   /** The metadata sources, opened from Artwall setup. */
@@ -70,6 +72,12 @@ export function savedSetupPanel(): string | undefined {
 export function formBehindSources(): string | null {
   const { openedFromForm } = currentEntry();
   return typeof openedFromForm === "string" ? openedFromForm : null;
+}
+
+/** The artwork one entry before Artwall setup, if it is. */
+export function artworkBehindSetup(): string | null {
+  const { openedFromArtwork } = currentEntry();
+  return typeof openedFromArtwork === "string" ? openedFromArtwork : null;
 }
 
 /** Tell whether Artwall setup is one entry before the metadata sources. */

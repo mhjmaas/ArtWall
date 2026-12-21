@@ -41,24 +41,27 @@ from artwall.lookup.wikiart.router import create_wikiart_router
 from artwall.saved_searches.router import create_saved_search_router
 from artwall.scanning.lifecycle import ScanManager
 from artwall.scanning.router import create_scan_router
+from artwall.sending.frames.household import Art, FrameOptions, Household
+from artwall.sending.frames.router import create_frame_router
+from artwall.sending.frames.work_to_try import work_to_try
 from artwall.sending.mock import MockSender
 from artwall.sending.router import create_sending_router
-from artwall.sending.sender import Sender
 from artwall.shell.router import STATIC_DIR, create_shell_router
 from artwall.thumbnails.router import create_thumbnail_router
 from artwall.thumbnails.store import ThumbnailStore
-from artwall.wall.pages import public_artwork_detail
+from artwall.wall.pages import public_artwork, public_artwork_detail
 from artwall.wall.router import create_wall_router
 
 
 def create_app(
     settings: Settings | None = None,
-    sender: Sender | None = None,
     connect: Connect | None = None,
+    frame_options: FrameOptions | None = None,
 ) -> FastAPI:
-    """Create the standalone Artwall application, which only practices sending.
+    """Create the standalone Artwall application.
 
-    The Curator connects to its model with connect, when tests give one.
+    The Curator connects to its model with connect, when tests give one, and they wait
+    less for the Frames with frame_options.
     """
     show_server_log()
     settings = settings or Settings.from_env()
@@ -120,6 +123,17 @@ def create_app(
         wikiart_per_hour=curator.library.wikiart_per_hour,
     )
 
+    household = Household(
+        settings.data_dir,
+        Art(
+            find=catalog.find,
+            choose=partial(work_to_try, catalog),
+            original=thumbnails.source_path,
+            public=public_artwork,
+        ),
+        frame_options or FrameOptions(),
+    )
+
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         # First, because everything else writes to the data directory.
@@ -131,6 +145,7 @@ def create_app(
         try:
             yield
         finally:
+            await household.close()
             await proposing.close()
             await queue.close()
             scan_manager.close()
@@ -170,7 +185,10 @@ def create_app(
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
     app.include_router(create_first_setup_router(SetupStore(settings.data_dir), queue))
-    app.include_router(create_sending_router(catalog, sender or MockSender()))
+    app.include_router(create_frame_router(household))
+    app.include_router(
+        create_sending_router(catalog, MockSender(), household.sending.to)
+    )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())
     return app

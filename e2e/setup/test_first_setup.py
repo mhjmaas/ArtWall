@@ -13,6 +13,7 @@ from pages.first_setup import (
     first_visit,
     heading,
     ledge,
+    pass_the_frame,
     press,
     step_count,
     summary_row,
@@ -31,7 +32,7 @@ def test_a_first_visit_opens_the_setup_and_a_later_one_the_wall(
 ) -> None:
     with first_visit(browser, art_root, tmp_path / "data") as page:
         expect(heading(page)).to_have_text("Which folders hold art?")
-        expect(step_count(page)).to_have_text("Step 1 of 5")
+        expect(step_count(page)).to_have_text("Step 1 of 6")
         expect(page).to_have_url(re.compile(r"/first-setup$"))
         expect(
             page.get_by_text("Your art folder is chosen where Artwall")
@@ -52,11 +53,11 @@ def test_going_back_and_reloading_keep_the_step_and_the_choices(
     with first_visit(browser, art_root, tmp_path / "data") as page:
         mark(page, "Albums", "Art")
         press(page, "Next")
-        expect(heading(page)).to_have_text("Who does the work?")
-        expect(step_count(page)).to_have_text("Step 2 of 5")
+        expect(heading(page)).to_have_text("Do you have a Frame TV?")
+        expect(step_count(page)).to_have_text("Step 2 of 6")
 
         page.reload(wait_until="domcontentloaded")
-        expect(heading(page)).to_have_text("Who does the work?")
+        expect(heading(page)).to_have_text("Do you have a Frame TV?")
         press(page, "Back")
 
         expect(heading(page)).to_have_text("Which folders hold art?")
@@ -68,7 +69,7 @@ def test_finishing_later_leads_to_the_wall_and_the_menu_goes_on_from_there(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with first_visit(browser, art_root, tmp_path / "data") as page:
-        press(page, "Next")
+        pass_the_frame(page)
         expect(heading(page)).to_have_text("Who does the work?")
 
         page.get_by_role("button", name="Finish later").click()
@@ -77,7 +78,7 @@ def test_finishing_later_leads_to_the_wall_and_the_menu_goes_on_from_there(
         expect(page).to_have_url(re.compile(r"/$"))
         open_menu(page).get_by_role("link", name="Finish setting up").click()
         expect(heading(page)).to_have_text("Who does the work?")
-        expect(step_count(page)).to_have_text("Step 2 of 5")
+        expect(step_count(page)).to_have_text("Step 3 of 6")
 
 
 def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
@@ -85,13 +86,13 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
 ) -> None:
     with first_visit(browser, art_root, tmp_path / "data") as page:
         mark(page, "Albums", "Art")
-        press(page, "Next")
+        pass_the_frame(page)
         press(page, "Skip for now")
         expect(heading(page)).to_have_text("Where do details come from?")
         press(page, "Next")
 
         expect(heading(page)).to_have_text("How do you want to sort it?")
-        expect(step_count(page)).to_have_text("Step 4 of 5")
+        expect(step_count(page)).to_have_text("Step 5 of 6")
         expect(
             page.get_by_text("Start with these styles and tags, and add your own")
         ).to_be_visible()
@@ -99,8 +100,9 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
         press(page, "Next")
 
         expect(heading(page)).to_have_text("Your wall is ready")
-        expect(step_count(page)).to_have_text("Step 5 of 5")
+        expect(step_count(page)).to_have_text("Step 6 of 6")
         expect(summary_row(page, "Art")).to_contain_text("3 works")
+        expect(summary_row(page, "Frame")).to_contain_text("Not connected")
         expect(summary_row(page, "Model")).to_contain_text("Not connected")
         expect(summary_row(page, "Lists")).to_contain_text("styles")
         expect(summary_row(page, "Sources")).to_contain_text("Wikidata")
@@ -147,7 +149,7 @@ def scanned(route: Route) -> None:
     )
 
 
-def test_step_one_shows_the_first_scan_and_offers_the_model_meanwhile(
+def test_step_one_shows_the_first_scan_and_offers_the_frame_meanwhile(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
@@ -164,7 +166,9 @@ def test_step_one_shows_the_first_scan_and_offers_the_model_meanwhile(
         )
         expect(ledge(page).get_by_role("button", name="Next")).to_be_hidden()
         expect(passing_frames(page)).to_be_visible()
-        scan.get_by_role("button", name="Connect the model meanwhile").click()
+        scan.get_by_role("button", name="Connect your Frame meanwhile").click()
+        expect(heading(page)).to_have_text("Do you have a Frame TV?")
+        press(page, "Skip for now")
         expect(heading(page)).to_have_text("Who does the work?")
         press(page, "Skip for now")
 
@@ -175,7 +179,7 @@ def test_step_one_shows_the_first_scan_and_offers_the_model_meanwhile(
         expect(page.get_by_text("Artwall found 3 pictures.")).to_be_visible()
         expect(passing_frames(page)).to_have_count(0)
         press(page, "Next")
-        expect(heading(page)).to_have_text("Who does the work?")
+        expect(heading(page)).to_have_text("Do you have a Frame TV?")
 
 
 def test_the_model_meanwhile_leads_back_to_step_one_after_the_scan_ended(
@@ -185,7 +189,8 @@ def test_the_model_meanwhile_leads_back_to_step_one_after_the_scan_ended(
         page = browser.new_page(base_url=url)
         page.route("**/api/scan/events", still_scanning)
         page.goto("/", wait_until="domcontentloaded")
-        page.get_by_role("button", name="Connect the model meanwhile").click()
+        page.get_by_role("button", name="Connect your Frame meanwhile").click()
+        press(page, "Skip for now")
         expect(heading(page)).to_have_text("Who does the work?")
         # Over the other route, not in its place: without any, a request can slip past
         # to the server, whose events never finish.
@@ -222,7 +227,7 @@ def test_the_steps_work_with_the_keyboard(
         expect(heading(page)).to_have_text("Who does the work?")
         ledge(page).get_by_role("button", name="Back").focus()
         page.keyboard.press("Enter")
-        expect(heading(page)).to_have_text("Which folders hold art?")
+        expect(heading(page)).to_have_text("Do you have a Frame TV?")
 
 
 @pytest.mark.parametrize("screen", [PHONE, TABLET], ids=["phone", "tablet"])
@@ -232,6 +237,7 @@ def test_on_phones_and_tablets_each_step_fits(
     with first_visit(browser, art_root, tmp_path / "data", screen) as page:
         for asked in (
             "Which folders hold art?",
+            "Do you have a Frame TV?",
             "Who does the work?",
             "Where do details come from?",
             "How do you want to sort it?",
@@ -241,7 +247,7 @@ def test_on_phones_and_tablets_each_step_fits(
             expect(page.get_by_role("button", name="Finish later")).to_be_visible()
             width = page.evaluate("document.documentElement.scrollWidth")
             assert width <= screen["width"], asked
-            if asked == "Who does the work?":
+            if asked in ("Do you have a Frame TV?", "Who does the work?"):
                 press(page, "Skip for now")
             elif asked != "Your wall is ready":
                 press(page, "Next")

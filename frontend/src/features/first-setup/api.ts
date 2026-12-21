@@ -6,6 +6,7 @@ const ADDRESS = "/api/first-setup";
 
 export const STEPS = [
   "folders",
+  "frame",
   "model",
   "sources",
   "lists",

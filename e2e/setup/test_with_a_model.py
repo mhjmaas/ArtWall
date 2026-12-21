@@ -15,6 +15,7 @@ from pages.first_setup import (
     first_visit_with_a_model,
     heading,
     ledge,
+    pass_the_frame,
     press,
     ready_to_try,
     step_count,
@@ -37,7 +38,7 @@ def test_with_a_model_the_curator_suggests_the_lists_and_starts(
         fake,
     ):
         mark(page, "Albums", "Art")
-        press(page, "Next")
+        pass_the_frame(page)
         connect(page, fake.address, fake.name)
         press(page, "Next")
         expect(page.get_by_text("instead of guessing them")).to_be_visible()
@@ -81,7 +82,7 @@ def test_connecting_a_model_on_a_phone(
     ) as (page, fake):
         fake.names = [fake.name, "gemma-4-27b", "mistral-small-4", "qwen3-vl-32b"]
         mark(page, "Albums", "Art")
-        press(page, "Next")
+        pass_the_frame(page)
         enter(page, "Address", f"{NOWHERE}/v1")
         expect(link(page)).to_contain_text("Nothing answers at this address")
         expect(ledge(page).get_by_role("button", name="Skip for now")).to_be_visible()
@@ -103,14 +104,14 @@ def test_connecting_a_model_on_a_phone(
         expect(heading(page)).to_have_text("Where do details come from?")
 
 
-def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_four(
+def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_five(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
     with first_visit_with_a_model(
         browser, art_root, tmp_path / "data", museum, hold_before=1
     ) as (page, fake):
         mark(page, "Albums", "Art")
-        press(page, "Next")
+        pass_the_frame(page)
         connect(page, fake.address, fake.name)
         press(page, "Next")
         press(page, "Next")
@@ -205,4 +206,4 @@ def test_after_trying_the_setup_can_be_changed(
         page.get_by_role("button", name="Change the setup").click()
 
         expect(heading(page)).to_have_text("Which folders hold art?")
-        expect(step_count(page)).to_have_text("Step 1 of 5")
+        expect(step_count(page)).to_have_text("Step 1 of 6")

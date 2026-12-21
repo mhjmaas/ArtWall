@@ -36,12 +36,16 @@ def test_adding_wikiart_with_its_keys(
     with first_visit(browser, art_root, data, screen, wikiart.base) as page:
         go_to(page, "sources")
         expect(heading(page)).to_have_text(ASKED)
-        expect(step_count(page)).to_have_text("Step 3 of 5")
-        expect(page.get_by_text("When you edit a work, Artwall can look")).to_be_visible()
+        expect(step_count(page)).to_have_text("Step 4 of 6")
+        expect(
+            page.get_by_text("When you edit a work, Artwall can look")
+        ).to_be_visible()
         expect(page.get_by_text("Curator")).to_have_count(0)
         for name in ("Wikidata", "Art Institute of Chicago", "The Met", "Wikipedia"):
             expect(page.get_by_role("switch", name=f"Use {name}")).to_be_checked()
-        expect(page.get_by_text("Mainly for more accurate descriptions")).to_be_visible()
+        expect(
+            page.get_by_text("Mainly for more accurate descriptions")
+        ).to_be_visible()
         expect(wikiart_switch(page)).to_have_count(0)
 
         page.get_by_role("button", name="Add WikiArt").click()

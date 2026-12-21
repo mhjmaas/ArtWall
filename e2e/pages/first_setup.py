@@ -90,6 +90,13 @@ def press(page: Page, name: str) -> None:
     ledge(page).get_by_role("button", name=name, exact=True).click()
 
 
+def pass_the_frame(page: Page) -> None:
+    """Go on from the folders, past the step that connects a Frame."""
+    press(page, "Next")
+    page.get_by_role("heading", level=1, name="Do you have a Frame TV?").wait_for()
+    press(page, "Skip for now")
+
+
 def go_to(page: Page, step: str) -> None:
     """Open the setup at a step, as it was left there."""
     stepped = page.request.put("/api/first-setup/step", data={"step": step})
@@ -98,7 +105,7 @@ def go_to(page: Page, step: str) -> None:
 
 
 def summary_row(page: Page, name: str) -> Locator:
-    """Return one row of what the last step sums up: Art, Model, Lists, Sources."""
+    """Return one row of what the last step sums up: Art, Frame, Model, Lists, Sources."""
     return (
         page.get_by_role("list", name="Your setup")
         .get_by_role("listitem")

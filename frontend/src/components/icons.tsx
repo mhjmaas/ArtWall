@@ -86,3 +86,26 @@ export function ChevronIcon({ back = false }: { back?: boolean }) {
     </svg>
   );
 }
+
+/** The favorite Frame. A heart is for a favorite artwork. */
+export function StarIcon({
+  className = "size-4",
+  label,
+}: {
+  className?: string;
+  /** Only where no text beside it says the same. */
+  label?: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className={`flex-none ${className}`}
+      fill="currentColor"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={!label}
+    >
+      <path d="M10 1.5l2.6 5.6 6.1.7-4.5 4.2 1.2 6-5.4-3-5.4 3 1.2-6L1.3 7.8l6.1-.7z" />
+    </svg>
+  );
+}

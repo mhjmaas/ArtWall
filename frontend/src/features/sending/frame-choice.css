@@ -1,0 +1,238 @@
+/* Choosing between several Frames: the send button that names the favorite, the
+   chevron at its side, and the panel with all of them. */
+
+@layer components {
+  .send-split {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .send-split .send-button {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .send-words {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  .send-to {
+    display: block;
+    overflow: hidden;
+    font-size: 1.0625rem;
+    line-height: 1.2;
+    text-align: start;
+    text-overflow: ellipsis;
+  }
+
+  .detail-ledge .send-to {
+    line-height: 1.12;
+  }
+
+  /* A long name gives way to the other controls. */
+  @media (width < 64rem) {
+    .detail-ledge:has(.send-split) {
+      grid-template-columns: auto auto minmax(0, 1fr);
+    }
+  }
+
+  .detail-ledge-end:has(.send-split) {
+    justify-content: flex-end;
+    justify-self: stretch;
+    min-width: 0;
+  }
+
+  .detail-ledge-actions:has(.send-split) {
+    min-width: 0;
+  }
+
+  .send-to small {
+    display: block;
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .send-split .send-chevron {
+    width: 48px;
+    height: 48px;
+    padding: 0;
+    border-inline-start: 1px solid
+      color-mix(in srgb, var(--surface-fill-ink) 30%, var(--surface-ink));
+  }
+
+  .send-chevron[aria-expanded="true"] svg {
+    rotate: 180deg;
+  }
+
+  .detail-actions .send-split {
+    box-shadow: 3px 8px 14px
+      color-mix(in srgb, var(--color-shade) 28%, transparent);
+  }
+
+  .detail-actions .send-split .button {
+    box-shadow: none;
+  }
+
+  .detail-actions .send-split .send-chevron {
+    height: 52px;
+    border-inline-start: 1px solid
+      color-mix(in srgb, var(--surface-fill-ink) 30%, var(--surface-ink));
+  }
+
+  /* On the ledge, above its end as the menu of the wall. */
+  .frame-choice {
+    position: absolute;
+    z-index: 9;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: calc(100% + 12px);
+    overflow-y: auto;
+    width: 340px;
+    max-width: calc(
+      100% - max(12px, env(safe-area-inset-left)) -
+        max(12px, env(safe-area-inset-right))
+    );
+    max-height: calc(
+      100dvh - var(--ledge-height) - env(safe-area-inset-bottom) -
+        env(safe-area-inset-top) - 24px
+    );
+    padding: 18px 22px 20px;
+    outline: none;
+    box-shadow:
+      0 1px 1px color-mix(in srgb, var(--color-shade) 30%, transparent),
+      6px 16px 34px color-mix(in srgb, var(--color-shade) 36%, transparent);
+    font-weight: 500;
+    white-space: normal;
+  }
+
+  .frame-choice h2 {
+    margin: 0 0 10px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  .frame-choice ul {
+    margin: 0 -10px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .frame-choice-row {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    min-height: 60px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--color-label-line);
+    line-height: 1.3;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .frame-choice-row .frame-screen {
+    --frame-edge: 2px;
+
+    box-shadow: none;
+  }
+
+  .frame-choice-row b {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+  }
+
+  .frame-choice-row small {
+    display: block;
+    overflow: hidden;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .frame-choice-row[aria-pressed="true"] {
+    --surface-soft: color-mix(
+      in srgb,
+      var(--surface-fill-ink) 82%,
+      var(--surface-ink)
+    );
+
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .frame-choice-row:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .frame-choice-hint,
+  .frame-choice-problem {
+    margin: 12px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  .frame-choice-problem {
+    color: var(--surface-ink);
+    font-weight: 700;
+  }
+
+  @media (hover: hover) {
+    .frame-choice-row:not([aria-pressed="true"]):hover {
+      background: color-mix(in srgb, var(--color-note) 50%, var(--surface));
+    }
+  }
+
+  @media (width < 40rem) {
+    .frame-choice {
+      width: 100%;
+    }
+  }
+
+  /* So that "Send" is whole beside all that a phone's ledge holds. */
+  @media (width < 48rem) {
+    .detail-ledge .send-split .send-button {
+      gap: 8px;
+      padding-inline: 9px;
+    }
+
+    .detail-ledge .send-split .send-chevron {
+      width: 44px;
+      padding: 0;
+    }
+  }
+
+  /* The smallest phones only have room for the arrow of the way back. */
+  @media (width < 24rem) {
+    .detail-ledge:has(.send-split) .ledge-back-word {
+      display: none;
+    }
+  }
+
+  @media (width >= 40rem) {
+    .frame-choice {
+      right: max(24px, env(safe-area-inset-right));
+    }
+  }
+
+  /* Beside the artwork, over its label and as wide as that. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .detail-actions {
+      position: relative;
+    }
+
+    .detail-actions .frame-choice {
+      inset-inline: 0;
+      bottom: calc(100% + 8px);
+      width: auto;
+      max-width: none;
+      max-height: 60dvh;
+    }
+  }
+}

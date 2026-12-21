@@ -26,6 +26,8 @@ interface WallLedgeProps {
   menu: ReactNode;
   /** How far the Curator is, before the tools, on wide screens. */
   curating: ReactNode;
+  /** What is on the favorite Frame, on wide screens. */
+  onFrame: ReactNode;
   onFiltersChange: (filters: FilterState) => void;
   onHome: () => void;
   onStep: (rows: Rows) => void;
@@ -42,6 +44,7 @@ export default function WallLedge({
   drawer,
   menu,
   curating,
+  onFrame,
   onFiltersChange,
   onHome,
   onStep,
@@ -124,6 +127,7 @@ export default function WallLedge({
                 <RandomIconButton random={random} />
               </>
             )}
+            {onFrame}
             {menu}
           </div>
         </>

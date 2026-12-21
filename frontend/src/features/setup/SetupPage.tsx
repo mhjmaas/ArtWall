@@ -19,7 +19,7 @@ interface SetupPageProps {
   startId?: string;
   /** Pages of their own that belong with the setup, after the panels. */
   links: (PageLink & { note: string })[];
-  /** The way back to the wall. */
+  /** The way back to the page that it was opened from. */
   back: { label: string; href: string };
   onClose: () => void;
 }

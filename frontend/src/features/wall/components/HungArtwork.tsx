@@ -21,6 +21,8 @@ interface HungArtworkProps extends Place {
   /** Hang its label below it. */
   labelled: boolean;
   filters: FilterState;
+  /** The Frames that show it, by name. Null when none does. */
+  onFrame: string | null;
   onOpen: (artworkId: string) => void;
   /** Pointing at the artwork, or reaching it with the keyboard. */
   onPoint: (position: number, link: HTMLElement) => void;
@@ -37,6 +39,7 @@ export default memo(function HungArtwork({
   position,
   labelled,
   filters,
+  onFrame,
   x,
   y,
   width,
@@ -49,7 +52,11 @@ export default memo(function HungArtwork({
   const link = artwork
     ? {
         href: detailPath(artwork.id, filters),
-        "aria-label": `${artwork.title}, ${artwork.artist ?? "artist unknown"}`,
+        "aria-label": [
+          artwork.title,
+          artwork.artist ?? "artist unknown",
+          ...(onFrame ? [`on ${onFrame}`] : []),
+        ].join(", "),
         "data-artwork-id": artwork.id,
       }
     : {
@@ -93,6 +100,7 @@ export default memo(function HungArtwork({
               <HangingLabel artwork={artwork} />
             </div>
           )}
+          {onFrame && <i className="frame-dot" aria-hidden="true" />}
         </ThumbnailPicture>
       ) : (
         <FramedPicture

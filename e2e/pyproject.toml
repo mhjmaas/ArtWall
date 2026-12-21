@@ -10,6 +10,8 @@ dependencies = [
   "pytest>=8",
   "pytest-timeout>=2.3",
   "pytest-xdist>=3.6",
+  # The server side of the simulated Frame.
+  "websockets>=14",
 ]
 
 [tool.uv]

@@ -11,6 +11,8 @@ interface ConnectionBoxProps {
   onTryAgain?: () => void;
   /** What the button for that says. */
   tryAgain?: string;
+  /** Another thing to do about it, in any state. The next step is a button. */
+  action?: { label: string; next?: boolean; onPress: () => void };
 }
 
 /** Whether Artwall is connected to something that the user set up, and what to do
@@ -22,6 +24,9 @@ export default function ConnectionBox({
   wordsId,
   onTryAgain,
   tryAgain = "Try again",
+  action = state === "trouble" && onTryAgain
+    ? { label: tryAgain, onPress: onTryAgain }
+    : undefined,
 }: ConnectionBoxProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const trouble = state === "trouble";
@@ -42,20 +47,20 @@ export default function ConnectionBox({
         <CheckMark checked={state === "connected"} />
       )}
       {/* Always there, so that a change in it is announced. */}
-      <div id={wordsId} role="status">
+      <div id={wordsId} role="status" className="connection-words">
         <b>{title}</b> {more && <small>{more}</small>}
       </div>
-      {trouble && onTryAgain && (
+      {action && (
         <button
           type="button"
-          className="text-link"
+          className={action.next ? "button button-filled" : "text-link"}
           onClick={() => {
             // The button goes away while it tries.
             boxRef.current?.focus();
-            onTryAgain();
+            action.onPress();
           }}
         >
-          {tryAgain}
+          {action.label}
         </button>
       )}
     </div>

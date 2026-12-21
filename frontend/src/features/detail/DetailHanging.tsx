@@ -11,13 +11,25 @@ import type { Original } from "./useOriginal";
 import { useThumbnail } from "@/hooks/useThumbnail";
 import type { FilterState } from "@/lib/wallState";
 
+/** The gallery's sticker, by the artwork that is on a Frame now. */
+function OnFrameDot({ frames }: { frames: string }) {
+  return (
+    <i
+      className="frame-dot"
+      role="img"
+      aria-label={`On ${frames}`}
+      title={`On ${frames}`}
+    />
+  );
+}
+
 /** The original in its frame, with the thumbnail there until it arrives. */
 function HungOriginal({
   artwork,
   ...picture
 }: { artwork: Artwork } & Pick<
   ComponentProps<typeof FramedPicture>,
-  "state" | "image" | "className" | "screen"
+  "state" | "image" | "className" | "screen" | "children"
 >) {
   const thumbnail = useThumbnail(artwork);
   return (
@@ -37,6 +49,8 @@ interface DetailHangingProps {
   moved: boolean;
   /** How the Frame would show it, while that is what the page is about. */
   screen: ScreenView | undefined;
+  /** The Frames that show it, by name. Null when none does. */
+  onFrame: string | null;
   neighbors: Partial<Record<Side, Artwork>>;
   filters: FilterState;
   onMove: (side: Side) => void;
@@ -48,6 +62,7 @@ export default function DetailHanging({
   original,
   moved,
   screen,
+  onFrame,
   neighbors,
   filters,
   onMove,
@@ -77,7 +92,9 @@ export default function DetailHanging({
         image={{ ...original.image, alt: artwork.title }}
         screen={screen}
         className={`detail-picture ${approaching ? "detail-picture-opening" : ""}`}
-      />
+      >
+        {onFrame && <OnFrameDot frames={onFrame} />}
+      </HungOriginal>
       <Neighbor
         side="next"
         artwork={neighbors.next}

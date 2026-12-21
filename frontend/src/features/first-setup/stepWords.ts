@@ -46,6 +46,8 @@ export function triedWords(count: number, more: boolean): StepWords {
 
 /** What the steps depend on. */
 interface Known {
+  /** A Frame is connected. */
+  hasFrame: boolean;
   /** The name of the Curator's model, or null without one. */
   model: string | null;
   /** The first scan goes on. */
@@ -56,7 +58,7 @@ interface Known {
 
 export function stepWords(
   step: Exclude<Step, "tried">,
-  { model, scanning, pictures }: Known,
+  { hasFrame, model, scanning, pictures }: Known,
 ): StepWords {
   switch (step) {
     case "folders":
@@ -69,6 +71,18 @@ export function stepWords(
         // Where the art is comes from how Artwall was installed (ART_ROOT).
         note: "Your art folder is chosen where Artwall is installed, not here. Artwall only reads it, and never changes anything in it.",
       };
+    case "frame":
+      return hasFrame
+        ? {
+            question: "Your Frame is connected",
+            text: "You can now send any work to it, straight from its page.",
+            more: "You can change its address or add another Frame later, in Artwall setup.",
+          }
+        : {
+            question: "Do you have a Frame TV?",
+            text: "Connect your Samsung The Frame, and you can send any work to it, straight from its page.",
+            more: "You can skip this. Your wall works without a TV, and you can connect one later in Artwall setup.",
+          };
     case "model":
       return {
         question: "Who does the work?",

@@ -1,4 +1,4 @@
-"""API coverage for sending artwork and for what a practice send tells."""
+"""API coverage for the practice sender, which stands in while there is no Frame."""
 
 from __future__ import annotations
 
@@ -8,68 +8,22 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.app import create_app
-from artwall.artworks.record import ArtworkRecord
-from artwall.core.config import Settings
-from artwall.sending.mock import MockSender
-from artwall.sending.sender import (
-    SenderDescription,
-    SendError,
-    SendOptions,
-    SendResult,
-)
-from support.client import wait_for_initial_scan
-
-PRACTICE_MESSAGE = (
-    "Practice send finished. No TV was contacted, because no Frame is connected yet."
-)
+from support.frame_requests import works
 
 
-class BrokenSender(MockSender):
-    """A sender whose Frame does not answer."""
-
-    async def send(self, artwork: ArtworkRecord, options: SendOptions) -> SendResult:
-        raise SendError("The Frame does not answer.")
-
-
-class UnknownSender(MockSender):
-    """A sender that cannot tell which mats there are."""
-
-    async def describe(self) -> SenderDescription:
-        raise SendError("The Frame does not answer.")
-
-
-def first_id(client: TestClient) -> str:
-    """Return the Artwork ID of the first artwork on the wall."""
-    artwork_id: str = client.get("/api/art").json()["items"][0]["id"]
-    return artwork_id
-
-
-def test_sender_tells_which_mats_exist(client: TestClient) -> None:
-    """The interface learns everything it draws and offers from the sender."""
+def test_without_a_frame_there_is_a_sample_of_mats(client: TestClient) -> None:
+    """So that the interface can show how a mat looks."""
     sender = client.get("/api/sender").json()
 
     assert sender["practice"] is True
-    assert sender["target"] is None
     assert [mat["name"] for mat in sender["mat_types"]] == ["Thin", "Shadowbox", "Wide"]
     widths = [mat["width_percent"] for mat in sender["mat_types"]]
     assert widths == [2.6, 6, 10.5]
     assert sender["default_mat_type"] == "shadowbox"
-    assert [color["name"] for color in sender["mat_colors"]] == [
-        "Polar",
-        "Warm",
-        "Antique",
-        "Sage",
-        "Seafoam",
-        "Navy",
-        "Burgundy",
-        "Black",
-    ]
-    assert sender["mat_colors"][5] == {
-        "id": "navy",
-        "name": "Navy",
-        "value": "#27344a",
-    }
+    names = [color["name"] for color in sender["mat_colors"]]
+    assert names == "Polar Warm Antique Sage Seafoam Navy Burgundy Black".split()
+    navy = {"id": "navy", "name": "Navy", "value": "#27344a"}
+    assert sender["mat_colors"][5] == navy
 
 
 @pytest.mark.parametrize("mat", [None, {"type": "shadowbox", "color": "navy"}])
@@ -77,12 +31,15 @@ def test_practice_send_logs_the_request_and_contacts_no_tv(
     client: TestClient, caplog: pytest.LogCaptureFixture, mat: dict[str, str] | None
 ) -> None:
     """The result says that it was practice, and the log what was asked for."""
-    artwork_id = first_id(client)
+    artwork_id = works(client)[0]["id"]
     with caplog.at_level(logging.INFO, logger="artwall"):
-        response = client.post(f"/api/art/{artwork_id}/send", json={"mat": mat})
+        response = client.post(
+            f"/api/art/{artwork_id}/send", json={"frame": None, "mat": mat}
+        )
 
     assert response.status_code == 200
-    assert response.json() == {"practice": True, "message": PRACTICE_MESSAGE}
+    assert response.json()["practice"] is True
+    assert "No TV was contacted" in response.json()["message"]
     (message,) = [text for text in caplog.messages if "ractice send" in text]
     assert artwork_id in message
     assert ("shadowbox" in message and "navy" in message) == (mat is not None)
@@ -92,45 +49,23 @@ def test_practice_send_logs_the_request_and_contacts_no_tv(
     "body",
     [
         {},
-        {"mat": {"type": "shadowbox"}},
-        {"mat": {"type": "gilded", "color": "navy"}},
-        {"mat": {"type": "shadowbox", "color": "mauve"}},
+        {"mat": None},
+        {"frame": None},
+        {"frame": None, "mat": {"type": "shadowbox"}},
+        {"frame": None, "mat": {"type": "gilded", "color": "navy"}},
+        {"frame": None, "mat": {"type": "shadowbox", "color": "mauve"}},
     ],
 )
-def test_send_refuses_mats_that_the_sender_does_not_have(
+def test_send_refuses_what_is_not_said_or_does_not_exist(
     client: TestClient, body: dict[str, Any]
 ) -> None:
-    """A mat is left out on purpose, or is one that exists."""
-    response = client.post(f"/api/art/{first_id(client)}/send", json=body)
+    """No Frame and no mat are choices too, and a mat is one that exists."""
+    response = client.post(f"/api/art/{works(client)[0]['id']}/send", json=body)
     assert response.status_code == 422
 
 
 def test_send_of_an_unknown_artwork_is_not_found(client: TestClient) -> None:
     """Nothing is sent for an artwork that the catalog does not have."""
-    response = client.post("/api/art/missing/send", json={"mat": None})
+    body = {"frame": None, "mat": None}
+    response = client.post("/api/art/missing/send", json=body)
     assert response.status_code == 404
-
-
-def test_failed_send_is_an_error_with_its_reason(settings: Settings) -> None:
-    """A sender that fails never looks like one that has sent."""
-    with TestClient(create_app(settings, sender=BrokenSender())) as client:
-        wait_for_initial_scan(client)
-        response = client.post(f"/api/art/{first_id(client)}/send", json={"mat": None})
-    assert response.status_code == 502
-    assert response.json()["detail"] == "The Frame does not answer."
-
-
-def test_mats_that_are_not_known_are_an_error_with_its_reason(
-    settings: Settings,
-) -> None:
-    """Neither the mats nor a send with one can be answered."""
-    with TestClient(create_app(settings, sender=UnknownSender())) as client:
-        wait_for_initial_scan(client)
-        mat = {"type": "shadowbox", "color": "navy"}
-        url = f"/api/art/{first_id(client)}/send"
-        for response in (
-            client.get("/api/sender"),
-            client.post(url, json={"mat": mat}),
-        ):
-            assert response.status_code == 502
-            assert response.json()["detail"] == "The Frame does not answer."

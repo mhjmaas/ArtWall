@@ -2,14 +2,15 @@
 
 **Status:** Planning
 
-Artwall is a local-first artwork gallery for browsing, searching, and exploring a personal collection of roughly 80,000 images, with optional delivery to a Samsung The Frame through the existing FrameDeck Home Assistant integration.
+Artwall is a local-first artwork gallery for browsing, searching, and exploring a personal collection of roughly 80,000 images, with optional delivery to Samsung The Frame TVs, directly over the local network (`docs/adr/0004-sending-directly-to-frame-tvs.md`).
 
 The intended workflow is:
 
 1. Develop and test the gallery as a standalone application on a Mac.
 2. Keep Home Assistant out of local development.
 3. Add a small sending abstraction so the UI can be tested with a mock sender.
-4. Later package the same application as a Home Assistant App and connect sending to FrameDeck.
+4. Send directly to Frame TVs, without Home Assistant.
+5. Later package the same application as a Home Assistant App, which sends in the same way.
 
 Piper, Tailscale, MQTT, and other existing Home Assistant Apps are examples of the deployment ecosystem, not required dependencies for Artwall.
 
@@ -19,14 +20,14 @@ Piper, Tailscale, MQTT, and other existing Home Assistant Apps are examples of t
 - Handle an 80,000-item collection without creating 80,000 Home Assistant entities or loading the entire catalog into the browser.
 - Keep original artwork files read-only.
 - Run the gallery locally without Home Assistant.
-- Introduce Home Assistant only when sending to FrameDeck is needed.
+- Send to Frame TVs without Home Assistant.
 - Remain lightweight and flexible, with no external database server or cloud service required.
-- Leave `ha-framedeck` unchanged; Artwall will consume FrameDeck rather than fork it.
+- Leave `ha-framedeck` unchanged. Artwall has a copy of its TV code, and both can run beside each other.
 
 ## Non-goals for the first version
 
 - No AI tagging, facial recognition, video processing, or cloud synchronization.
-- No direct TV protocol implementation in the initial sender.
+- No Home Assistant integration by Artwall itself.
 - No bulk upload of the collection to the Frame.
 - No requirement to integrate with Piper, Tailscale, or MQTT.
 - No modification of the original artwork files.
@@ -40,12 +41,12 @@ Artwall application
 ├── Thumbnail generator and disk cache
 ├── React + TypeScript UI
 └── Sender interface
-    ├── MockSender           # local development
-    ├── HomeAssistantSender  # later Home Assistant integration
-    └── DirectFrameSender    # optional later experiment
+    ├── FrameSender          # one for each connected Frame
+    ├── MockSender           # development and tests
+    └── HomeAssistantSender  # optional, if anyone asks for FrameDeck
 ```
 
-The important separation is between the gallery and the sending boundary. Browsing and searching do not require Home Assistant. Sending can be mocked locally and connected to Home Assistant later.
+The important separation is between the gallery and the sending boundary. Browsing and searching do not require a TV, and nothing requires Home Assistant.
 
 ## Stack
 
@@ -114,7 +115,7 @@ SQLite and Pillow fit the existing FrameDeck repository's Python ecosystem, but 
 └── reference/
 ```
 
-The key future boundary is `backend/src/artwall/sending/`: the UI should depend on the sender interface, not on Home Assistant or TV-specific logic. Home Assistant credentials and TV pairing data must remain server-side and outside source control.
+The key boundary is `backend/src/artwall/sending/`: the UI depends on the sender interface and on what the server tells about the Frames, not on TV-specific logic. TV pairing data remains server-side and outside source control.
 
 `backend/artwall/static/` remains generated output rather than hand-maintained frontend source.
 
@@ -206,12 +207,7 @@ class Sender(Protocol):
 
 Implement `MockSender` for local development. It should log the requested artwork and options and return a simulated result. The local UI should make it clear that no real TV was contacted.
 
-Possible later implementations:
-
-- `HomeAssistantSender`: calls FrameDeck through Home Assistant.
-- `DirectFrameSender`: optional experiment using FrameDeck's reusable TV code.
-
-FrameDeck's `frame/tv.py` and `art/pipeline.py` are Home Assistant-independent, so direct sending is technically possible. It is not the initial recommendation because it would require pairing, token persistence, quality checks, reuse/deduplication, slot handling, TV library management, and firmware-specific error handling. Home Assistant is the simpler sending broker.
+`FrameSender` sends to one connected Frame, with FrameDeck's TV code (ticket #67). A `HomeAssistantSender` that calls FrameDeck is possible later, for users who want automations and TV entities.
 
 ### Phase 5: Local tests
 
@@ -225,7 +221,7 @@ Test without Home Assistant:
 6. Home Assistant request payloads against a mock HTTP server.
 7. Search and pagination performance with a generated large catalog.
 
-FrameDeck's simulated TV can be useful later for sender integration tests.
+Sending is tested against a simulated Frame over real sockets, made after FrameDeck's.
 
 ### Phase 6: Package as a Home Assistant App
 
@@ -241,8 +237,8 @@ map:
   - type: media
     read_only: false # For the thumbnails in .artwall-data
 
-# Add only when sending through Home Assistant is required:
-homeassistant_api: true
+# Only if finding or waking TVs turns out to need broadcasts:
+# host_network: true
 ```
 
 Expected behavior:
@@ -253,7 +249,9 @@ Expected behavior:
 - The App's private `/data` directory stores SQLite and the settings.
 - Relative URLs and the ingress forwarded-prefix header are handled correctly.
 
-### Phase 7: Home Assistant sending integration
+### Phase 7: Sending through FrameDeck (optional)
+
+Artwall sends to the TVs itself, also as an App. This phase is only for users who want FrameDeck in between, and waits until someone asks for it.
 
 For an App deployment, the current Supervisor API provides a Home Assistant Core API proxy. The App can call FrameDeck through it:
 
@@ -303,7 +301,7 @@ If desired, publish Artwall as a separate App repository. Keep private catalogs,
 - [ ] Build the basic gallery UI.
 - [ ] Add `MockSender` and complete local tests.
 - [ ] Test search and pagination with a large generated catalog.
-- [ ] Add the Home Assistant sender and mock its HTTP contract.
+- [ ] Try direct sending on a real Frame with landscape, portrait, and square artwork.
 - [ ] Package the App and test the ingress/media/API integration.
 
 ## References

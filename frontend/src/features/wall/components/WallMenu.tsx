@@ -1,12 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useId, type ReactNode } from "react";
 import IconButton from "@/components/IconButton";
+import { usePopup } from "@/hooks/usePopup";
 
 /** A titled part of the menu. */
 export function MenuSection({
@@ -33,67 +27,19 @@ export default function WallMenu({
   attention: string | null;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
   const panelId = useId();
-  const menuRef = useRef<HTMLDivElement>(null);
-  const panelRef = useRef<HTMLDivElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  const close = useCallback(() => {
-    const { activeElement } = document;
-    setOpen(false);
-    // Something else that was pressed keeps the focus.
-    if (
-      activeElement === document.body ||
-      menuRef.current?.contains(activeElement)
-    ) {
-      buttonRef.current?.focus();
-    }
-  }, []);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    panelRef.current?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        // So that nothing else closes with it.
-        event.preventDefault();
-        event.stopPropagation();
-        close();
-      }
-    };
-    const closeOutside = (event: MouseEvent) => {
-      if (menuRef.current && !event.composedPath().includes(menuRef.current)) {
-        close();
-      }
-    };
-    window.addEventListener("keydown", closeOnEscape, { capture: true });
-    window.addEventListener("click", closeOutside);
-    return () => {
-      window.removeEventListener("keydown", closeOnEscape, { capture: true });
-      window.removeEventListener("click", closeOutside);
-    };
-  }, [open, close]);
+  const { open, toggle, areaRef, panelRef, buttonRef, closeOnBlur } =
+    usePopup<HTMLDivElement>();
 
   return (
     <>
       {open && <div className="menu-backdrop" />}
-      <div
-        ref={menuRef}
-        onBlur={({ currentTarget, relatedTarget }) => {
-          // The keyboard went on to something that the panel might cover.
-          if (relatedTarget && !currentTarget.contains(relatedTarget)) {
-            setOpen(false);
-          }
-        }}
-      >
+      <div ref={areaRef} onBlur={closeOnBlur}>
         <IconButton
           ref={buttonRef}
           name="Wall settings"
           badge={attention}
-          onPress={() => (open ? close() : setOpen(true))}
+          onPress={toggle}
           size={22}
           aria-haspopup="dialog"
           aria-expanded={open}

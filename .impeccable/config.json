@@ -20,6 +20,15 @@
         ],
         "createdAt": "2026-12-21T16:30:46.019Z",
         "reason": "Claude decided: generated build output; its only polygon is the geometric cross icon from frontend/src/styles/controls.css"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "backend/src/artwall/static/index.html"
+        ],
+        "createdAt": "2026-12-21T21:14:33.772Z",
+        "reason": "Claude, reviewed: generated build output; the motion is the decorative frame shadows of PassingFrames during the first scan, documented in DESIGN.md, without content and still under reduced motion"
       }
     ]
   }

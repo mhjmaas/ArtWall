@@ -8,6 +8,8 @@ version = "0.1.0"
 description = "A local-first artwork gallery"
 requires-python = ">=3.11"
 dependencies = [
+  # The websockets that a Frame is spoken to with, as FrameDeck's TV code does.
+  "aiohttp>=3.10",
   "fastapi>=0.115",
   "httpx>=0.27",
   # The client that Pydantic AI and the OpenAI library send requests with, which
@@ -29,6 +31,9 @@ test = [
   "pytest>=8",
   "pytest-timeout>=2.3",
   "pytest-xdist>=3.6",
+  # The server side of the simulated Frame, and its certificate.
+  "trustme>=1.2",
+  "websockets>=14",
 ]
 
 [tool.setuptools.packages.find]
@@ -36,7 +41,7 @@ where = ["src"]
 include = ["artwall*"]
 
 [tool.setuptools.package-data]
-artwall = ["static/*", "static/assets/*", "artworks/*.toml"]
+artwall = ["static/*", "static/assets/*", "artworks/*.toml", "sending/samsung/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

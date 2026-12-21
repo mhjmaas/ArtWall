@@ -22,7 +22,7 @@ Use the `impeccable` skill for frontend UI design, refinement, and review. Produ
 
 ### Reference integration
 
-`reference/` contains `ha-framedeck`, a symlink to the sibling repository. This is the integration we should be able to send art to, and thus to the Frame TV.
+`reference/` contains `ha-framedeck`, a symlink to the sibling repository. Artwall sends to Frame TVs itself, with a copy of its TV code in `backend/src/artwall/sending/samsung/` (`docs/adr/0004-sending-directly-to-frame-tvs.md`). Do not change that copy: Artwall's own code around it is in `sending/frames/`.
 
 ## Layout
 
@@ -43,7 +43,7 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | `first_setup/` | The first-time setup: whether it is finished, the step it is at, and letting the Curator try a few works first |
 | `curator/` | The Curator's model: its settings, the one place that builds what talks to it, and testing it; the engine that runs the Curator's tasks with their tools and limits, and the Curator's log; in `curator/lists/` its suggestion of the lists, with its tool and how it runs in the background; in `curator/curating/` curating artwork, with its tool that saves details, curating one work, and trying it out on many works with a report; in `curator/queue/` the queue as it runs, how far it is, and its routes |
 | `editing/` | Saving what a user changed about an artwork |
-| `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `lists/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them, with in `lookup/wikiart/` searching WikiArt with the user's keys, signing in, and counting what it was asked in an hour, in `lookup/wikipedia/` finding the article about a work and searching Wikipedia, and in `lookup/by_artist/` listing the works that the sources have of an artist and finding those that look like a picture; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; the routes of the styles, tags, and collections; sending artwork to a Frame, and practice sends; the browser app's page at each of its addresses |
+| `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `lists/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them, with in `lookup/wikiart/` searching WikiArt with the user's keys, signing in, and counting what it was asked in an hour, in `lookup/wikipedia/` finding the article about a work and searching Wikipedia, and in `lookup/by_artist/` listing the works that the sources have of an artist and finding those that look like a picture; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; the routes of the styles, tags, and collections; sending artwork, with in `sending/frames/` connecting the Frames, what they show, the favorite, and keeping only the latest works on each, in `sending/samsung/` FrameDeck's code that talks to the TV, and practice sends for development; the browser app's page at each of its addresses |
 | `scanning/`, `thumbnails/` | When the art root is scanned and what is known about it; making and keeping thumbnails, and serving them and the originals |
 | `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, the Active result set with its filters and options, saved searches, folder marks and the kind they give artworks, the lists of styles, tags, and collections in `catalog/lists/` with what renaming and removing them changes and the Curator's suggestions waiting for the user, what saving an edit or what the Curator found changes, and in `catalog/queue/` the Curator's queue: the works that wait for it, in their order, as they follow scans, marks, and edits |
 | `art_root/` | Finding images in the art root, reading them and their sidecars, telling changed files, and watching it |
@@ -61,7 +61,8 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, and the zoom from the wall |
 | `features/edit/` | The edit form, its fields, found values, and saving them |
 | `features/lookup/` | The lookup panel and its results, the metadata sources page with the keys of WikiArt, and choosing sources in the first-time setup |
-| `features/sending/` | The send panel and mats |
+| `features/sending/` | The send button with the choice between Frames, the send panel, and mats |
+| `features/frames/` | Connecting a Frame, in the first-time setup and in Artwall setup, and the settings of each Frame |
 | `features/setup/` | Artwall setup: its panels at the side, and the one that is open |
 | `features/first-setup/` | The first-time setup: its steps with their questions and the way back and on, the first scan, and what the last step sums up |
 | `features/folders/` | The folder list in Artwall setup, where each folder is marked as art, AI images, or other |

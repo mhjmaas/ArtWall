@@ -9,7 +9,14 @@ from artwall.artworks.record import ArtworkRecord
 
 
 class SendError(Exception):
-    """The artwork was not sent. The message is for the user."""
+    """The artwork was not sent. The words are for the user."""
+
+    def __init__(self, title: str, advice: str = "", kind: str = "failed") -> None:
+        super().__init__(title)
+        self.title = title
+        self.advice = advice
+        self.kind = kind
+        """Tells the interface what it can offer to do about it."""
 
 
 @dataclass(frozen=True)
@@ -18,8 +25,9 @@ class MatType:
 
     id: str
     name: str
-    width_percent: float
-    """Of the screen's width at both sides, and of its height above and below."""
+    width_percent: float | None
+    """Of the screen's width at both sides, and of its height above and below. None
+    when it is not known, so that a preview may differ from the TV."""
 
 
 @dataclass(frozen=True)
@@ -34,12 +42,10 @@ class MatColor:
 
 @dataclass(frozen=True)
 class SenderDescription:
-    """Where a sender sends to, and the mats to choose from there."""
+    """The mats to choose from where a sender sends to."""
 
     practice: bool
     """Nothing it sends reaches a TV."""
-    target: str | None
-    """The name of the Frame, as in "Living Room Frame", if it has one."""
     mat_types: tuple[MatType, ...]
     mat_colors: tuple[MatColor, ...]
     default_mat_type: str | None

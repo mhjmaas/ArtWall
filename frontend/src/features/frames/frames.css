@@ -1,0 +1,264 @@
+/* The Frames in Artwall setup and in the first-time setup: connecting one, and the
+   settings of each. */
+
+@layer components {
+  .frame-settings .edit-input {
+    font-size: 1rem;
+  }
+
+  /* As high with its thicker line as the field beside it. */
+  .frame-settings .edit-input[aria-invalid="true"] {
+    padding-block: 7.5px;
+  }
+
+  .frame-settings > .connection-box {
+    margin-top: 20px;
+  }
+
+  .frame-fields {
+    display: grid;
+    align-items: start;
+    gap: 0 18px;
+  }
+
+  .frame-under {
+    margin: 6px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    text-wrap: pretty;
+  }
+
+  /* The picture of the TV beside the fields. */
+  .frame-beside {
+    display: grid;
+    align-items: center;
+    gap: 16px;
+    margin-top: 14px;
+  }
+
+  .frame-beside .frame-fields > :first-child .edit-field {
+    margin-top: 0;
+  }
+
+  /* As the TV asks it. */
+  .frame-asks {
+    width: 218px;
+    padding: 13px 14px 14px;
+    background: #eceeec;
+    color: var(--color-ink);
+    font-weight: 700;
+    line-height: 1.25;
+    text-align: center;
+  }
+
+  .frame-asks > span {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 11px;
+  }
+
+  .frame-asks > span > span {
+    display: grid;
+    place-items: center;
+    height: 30px;
+    background: #d3d9d5;
+    font-weight: 600;
+  }
+
+  .frame-asks > span > :first-child {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    background: var(--color-ink);
+    color: #fff;
+  }
+
+  .frame-private {
+    margin: 14px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .frame-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 16px;
+    margin: 20px 0 8px;
+    padding: 0;
+    list-style: none;
+  }
+
+  .frame-tile {
+    display: block;
+    width: 100%;
+    line-height: 1.3;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .frame-tile .frame-screen {
+    --frame-edge: 4px;
+
+    margin-bottom: 12px;
+  }
+
+  .frame-tile[aria-pressed="true"] .frame-screen {
+    outline: 2px solid var(--surface-ink);
+    outline-offset: 4px;
+  }
+
+  .frame-tile:focus-visible {
+    outline-offset: 8px;
+  }
+
+  .frame-tile b {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  .frame-tile b svg {
+    margin-top: 3px;
+  }
+
+  .frame-tile b span {
+    min-width: 0;
+  }
+
+  .frame-tile small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .frame-tile-asks {
+    color: #fff;
+  }
+
+  .frame-add {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 16 / 9;
+    margin-bottom: 12px;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .frame-favorite {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 46px;
+  }
+
+  .frame-keep.edit-input {
+    flex: none;
+    width: 110px;
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  .frame-remove {
+    margin-top: 10px;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .frame-question {
+    display: grid;
+    margin-top: 18px;
+    padding: 8px 14px;
+    background: var(--color-note);
+    line-height: 1.4;
+  }
+
+  .frame-question b {
+    font-weight: 700;
+  }
+
+  .frame-question > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 18px;
+  }
+
+  .frame-question .text-link {
+    text-align: start;
+    white-space: normal;
+  }
+
+  @media (hover: hover) {
+    .frame-tile:not([aria-pressed="true"]):hover b span {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    .frame-tile:hover .frame-add {
+      background: var(--surface-ink);
+      color: var(--surface-fill-ink);
+    }
+  }
+
+  /* On a narrow panel a button has a line of its own. */
+  @container setup-panel (width < 28rem) {
+    .frame-row {
+      flex-wrap: wrap;
+    }
+
+    .frame-row .button {
+      flex: 1 0 100%;
+    }
+
+    .frame-settings .connection-box:has(> .button) {
+      flex-wrap: wrap;
+    }
+
+    .frame-settings .connection-box > .connection-words {
+      flex: 1 1 200px;
+    }
+
+    .frame-settings .connection-box > .button {
+      flex: 1 0 100%;
+    }
+  }
+
+  @container setup-panel (width >= 34rem) {
+    .frame-beside {
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 28px;
+      margin-top: 18px;
+    }
+
+    .frame-settings > .frame-fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .frame-tiles {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px 20px;
+    }
+
+    .frame-tile b {
+      align-items: center;
+    }
+
+    .frame-tile b svg {
+      margin-top: 0;
+    }
+
+    .frame-tile b span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  @container setup-panel (width >= 43rem) {
+    .frame-beside {
+      grid-template-columns: 300px minmax(0, 1fr);
+    }
+  }
+}

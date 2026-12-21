@@ -50,9 +50,10 @@ def test_the_model_comes_between_the_folders_and_the_lists(
             "listitem"
         )
         expect(choices.nth(0)).to_contain_text("Folders")
-        expect(choices.nth(1)).to_contain_text(PANEL)
-        expect(choices.nth(1)).to_contain_text("Not connected")
-        expect(choices.nth(2)).to_contain_text("Styles, tags and collections")
+        expect(choices.nth(1)).to_contain_text("Your Frames")
+        expect(choices.nth(2)).to_contain_text(PANEL)
+        expect(choices.nth(2)).to_contain_text("Not connected")
+        expect(choices.nth(3)).to_contain_text("Styles, tags and collections")
         expect(page.get_by_role("heading", name="The Curator’s model")).to_be_visible()
         expect(field(page, "Show it the pictures")).to_have_attribute(
             "aria-checked", "true"

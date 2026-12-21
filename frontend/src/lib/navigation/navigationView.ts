@@ -11,7 +11,8 @@ export interface View {
   detail: DetailLocation | null;
   /** The metadata sources are open, over the form when that is open too. */
   sources: boolean;
-  /** Artwall setup is open, behind the metadata sources when those are open too. */
+  /** Artwall setup is open, over the artwork when that is open too, and behind the
+   * metadata sources when those are. */
   setup: boolean;
   /** The Curator's page is open. */
   curator: boolean;

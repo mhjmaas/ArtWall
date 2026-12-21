@@ -39,9 +39,9 @@ def test_the_log_is_off_until_it_is_switched_on(
     with opened_log(browser, art_root, tmp_path / "data") as page:
         navigation = page.get_by_role("navigation", name="Artwall setup")
         choices = navigation.get_by_role("listitem")
-        expect(choices.nth(2)).to_contain_text("Styles, tags and collections")
-        expect(choices.nth(3)).to_contain_text(PANEL)
-        expect(choices.nth(3)).to_contain_text("Off")
+        expect(choices.nth(3)).to_contain_text("Styles, tags and collections")
+        expect(choices.nth(4)).to_contain_text(PANEL)
+        expect(choices.nth(4)).to_contain_text("Off")
         expect(page.get_by_role("heading", name="Curator’s log")).to_be_visible()
         expect(log_switch(page)).to_have_attribute("aria-checked", "false")
         expect(
@@ -55,7 +55,7 @@ def test_the_log_is_off_until_it_is_switched_on(
         expect(
             page.get_by_text("Switching it off removes what it kept.")
         ).to_be_visible()
-        expect(choices.nth(3)).to_contain_text("On, the last 50 tasks")
+        expect(choices.nth(4)).to_contain_text("On, the last 50 tasks")
         expect(page.get_by_text("No tasks yet.")).to_be_visible()
         page.reload()
         setup_choice(page, PANEL).click()
