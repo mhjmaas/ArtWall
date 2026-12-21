@@ -20,16 +20,20 @@ export function useContact(): Contact {
   const storedRef = useRef("");
   // What is typed now, for a save that waited for the one before.
   const typedRef = useRef("");
-  // One save at a time, so that the last one typed is the one stored.
+  const touchedRef = useRef(false);
+  // One save at a time and after loading, so that the last one typed is the one
+  // stored.
   const savingRef = useRef(Promise.resolve());
 
   useEffect(() => {
     const controller = new AbortController();
-    requestContact(controller.signal).then(
+    savingRef.current = requestContact(controller.signal).then(
       (stored) => {
         storedRef.current = stored ?? "";
-        typedRef.current = stored ?? "";
-        setAddress(stored ?? "");
+        if (!touchedRef.current) {
+          typedRef.current = stored ?? "";
+          setAddress(stored ?? "");
+        }
       },
       (reason: unknown) => {
         if (!controller.signal.aborted) {
@@ -66,6 +70,7 @@ export function useContact(): Contact {
   return {
     address,
     setAddress: (typed) => {
+      touchedRef.current = true;
       typedRef.current = typed;
       setAddress(typed);
       setProblem(undefined);

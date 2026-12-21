@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Locator, Page, expect
+from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from pages.controls import expect_own_look
 from pages.edit_form import button, count, question, text
@@ -17,6 +17,7 @@ from support.fake_source import BEDROOM, Museum, open_museum
 from support.fake_wikidata import open_wikidata
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.server import NOWHERE, running_server
+from support.waiting import released, wait_until
 
 SECRET = "s3cret-key-of-the-user"
 CHICAGO = "Art Institute of Chicago"
@@ -430,6 +431,22 @@ def test_contact_address_is_checked_and_saved(
         contact.press("Enter")
         expect(page.get_by_text("Contact address removed.")).to_be_visible()
         assert page.request.get("/api/lookup/contact").json() == {"address": None}
+
+
+def test_contact_address_typed_before_the_stored_one_arrives_stays(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with opened_sources(browser, art_root, tmp_path, DESKTOP) as page:
+        held: list[Route] = []
+        page.route("**/api/lookup/contact", held.append, times=1)
+        page.reload()
+        contact = page.get_by_role("textbox", name="Your contact address, if you like")
+        contact.fill("art.lover@example.org")
+        wait_until(page, lambda: bool(held), "the request for the stored address")
+        released(page, held[0])
+        expect(contact).to_have_value("art.lover@example.org")
+        contact.press("Enter")
+        expect(page.get_by_text("Contact address saved.")).to_be_visible()
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, TABLET, PHONE])
