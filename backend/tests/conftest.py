@@ -15,6 +15,7 @@ from artwall.core.config import Settings
 from support.client import ClientFactory, wait_for_initial_scan
 from support.fake_source import Museum, open_museum
 from support.files import make_image
+from support.lookup_requests import NOWHERE
 
 
 @pytest.fixture
@@ -37,7 +38,12 @@ def art_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def settings(art_root: Path, tmp_path: Path) -> Settings:
-    return Settings(art_root=art_root, data_dir=tmp_path / "private-data")
+    return Settings(
+        art_root=art_root,
+        data_dir=tmp_path / "private-data",
+        wikidata_address=NOWHERE,
+        commons_address=NOWHERE,
+    )
 
 
 @pytest.fixture

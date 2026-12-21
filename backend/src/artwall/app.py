@@ -15,6 +15,7 @@ from artwall.editing.router import create_edit_router
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.router import create_lookup_router, create_source_router
+from artwall.lookup.source import WikidataSites
 from artwall.lookup.store import SourceStore
 from artwall.saved_searches.router import create_saved_search_router
 from artwall.scanning.lifecycle import ScanManager
@@ -87,7 +88,10 @@ def create_app(
     )
     app.include_router(create_saved_search_router(catalog.saved_searches))
     sources = SourceStore(settings.data_dir)
-    courtesy = Courtesy(settings.data_dir)
+    courtesy = Courtesy(
+        settings.data_dir,
+        WikidataSites(settings.wikidata_address, settings.commons_address),
+    )
     app.include_router(create_source_router(sources, courtesy))
     app.include_router(create_lookup_router(sources, recent, courtesy))
     app.include_router(create_sending_router(catalog, sender or MockSender()))

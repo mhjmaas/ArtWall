@@ -1,5 +1,6 @@
 """Everything that makes Artwall a polite guest of the sources, shared by every
-request: the turns, the answers that were kept, and who to say is asking."""
+request: the turns, the answers that were kept, who to say is asking, and where
+Wikidata is."""
 
 from __future__ import annotations
 
@@ -18,14 +19,15 @@ from artwall.lookup.etiquette import (
     pool_of,
 )
 from artwall.lookup.pace import Pacer, Pacers
-from artwall.lookup.source import Source, server_of
+from artwall.lookup.source import Source, WikidataSites, server_of
 
 
 class Courtesy:
     """One for as long as Artwall runs, because the limits hold for all requests."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, wikidata: WikidataSites) -> None:
         self.answers = AnswerCache(data_dir)
+        self.wikidata = wikidata
         self.contact = ContactStore(data_dir)
         self._pacers = Pacers()
 

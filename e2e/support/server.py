@@ -34,9 +34,16 @@ def wait_for_server(process: subprocess.Popen[bytes], port: int) -> None:
     pytest.fail("Artwall server did not become ready")
 
 
+NOWHERE = "http://127.0.0.1:9"
+"""Where nothing answers, in place of Wikidata, so that no test ever calls it."""
+
+
 @contextmanager
-def running_server(art_root: Path, data_dir: Path) -> Iterator[str]:
-    """Run an isolated standalone server and return its base URL.
+def running_server(
+    art_root: Path, data_dir: Path, wikidata: str = NOWHERE
+) -> Iterator[str]:
+    """Run an isolated standalone server and return its base URL. Wikidata and
+    Commons are at the given address.
 
     Its log goes to a file, because a pipe that nobody reads fills up and blocks the
     server. A failing test prints the end of it.
@@ -45,7 +52,12 @@ def running_server(art_root: Path, data_dir: Path) -> Iterator[str]:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     base_url = f"http://127.0.0.1:{port}"
-    paths = {"ART_ROOT": str(art_root), "DATA_DIR": str(data_dir)}
+    paths = {
+        "ART_ROOT": str(art_root),
+        "DATA_DIR": str(data_dir),
+        "WIKIDATA_ADDRESS": wikidata,
+        "COMMONS_ADDRESS": wikidata,
+    }
     log_path = data_dir.with_name(f"{data_dir.name}-server.log")
     with log_path.open("ab") as log:
         process = subprocess.Popen(

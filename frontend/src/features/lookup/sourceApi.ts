@@ -38,6 +38,8 @@ type Texts<Name extends string> = Record<Name, string>;
 export interface Source extends Texts<Setting> {
   id: string;
   enabled: boolean;
+  /** Wikidata: Artwall knows how to search it, so only its limits can be set. */
+  built_in: boolean;
   /** Where a result has each detail. */
   fields: Texts<Detail>;
   /** The key itself never leaves the server. */
@@ -81,6 +83,7 @@ function isSource(value: unknown): value is Source {
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.enabled === "boolean" &&
+    typeof value.built_in === "boolean" &&
     typeof value.has_key === "boolean" &&
     [
       value.per_minute,
@@ -164,6 +167,12 @@ export function changeCount(source: Source | null, draft: SourceDraft): number {
   return changed.length + (draft.key || draft.keyRemoved ? 1 : 0);
 }
 
+/** What can be set of a source that is built in. */
+function limitSettings(draft: SourceDraft): Record<Limit, string> {
+  // The server tells what is not a number.
+  return { per_minute: draft.per_minute, at_once: draft.at_once };
+}
+
 function searchSettings(draft: SourceDraft): Record<string, unknown> {
   return {
     search_address: draft.search_address,
@@ -171,9 +180,7 @@ function searchSettings(draft: SourceDraft): Record<string, unknown> {
     details_address: draft.details_address,
     header_name: draft.header_name,
     header_value: draft.header_value,
-    // The server tells what is not a number.
-    per_minute: draft.per_minute,
-    at_once: draft.at_once,
+    ...limitSettings(draft),
     fields: Object.fromEntries(DETAILS.map(({ id }) => [id, draft[id]])),
     // Left out, the stored one stays.
     ...(draft.key
@@ -197,15 +204,21 @@ export async function requestSources(signal: AbortSignal): Promise<Source[]> {
   return sources;
 }
 
+/** What is in the form, as far as the source can have it. */
+const settingsOf = (source: Source | null, draft: SourceDraft) =>
+  source?.built_in ? limitSettings(draft) : searchSettings(draft);
+
 /** Store what is in the form, as a new source or in place of one. */
 export function saveSource(
-  id: string | null,
+  source: Source | null,
   draft: SourceDraft,
 ): Promise<Source> {
-  const settings = { ...searchSettings(draft), name: draft.name };
-  return id === null
+  const settings = source?.built_in
+    ? limitSettings(draft)
+    : { ...searchSettings(draft), name: draft.name };
+  return source === null
     ? requestValidated(ADDRESS, withBody("POST", settings), isSource)
-    : requestValidated(addressOf(id), withBody("PUT", settings), isSource);
+    : requestValidated(addressOf(source.id), withBody("PUT", settings), isSource);
 }
 
 export function switchSource(id: string, enabled: boolean): Promise<Source> {
@@ -222,14 +235,16 @@ export async function removeSource(id: string): Promise<void> {
 
 /** Run one real search with what is in the form, and return what came of it. */
 export async function testSource(
-  id: string | null,
+  source: Source | null,
   draft: SourceDraft,
   words: string,
   signal: AbortSignal,
 ): Promise<string> {
+  const id = source?.id ?? null;
+  const settings = settingsOf(source, draft);
   const { message } = await requestValidated(
     `${ADDRESS}/test`,
-    { ...withBody("POST", { ...searchSettings(draft), id, words }), signal },
+    { ...withBody("POST", { ...settings, id, words }), signal },
     isTestAnswer,
   );
   return message;

@@ -89,7 +89,7 @@ Where the stored value of a field, or a single tag or collection, came from: the
 _Avoid_: provenance, override
 
 **Source**:
-A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Its results only may be the right artwork.
+A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata is the one built-in source, which Artwall knows how to search without settings. Its results only may be the right artwork.
 _Avoid_: provider, integration, plugin
 
 **Lookup**:

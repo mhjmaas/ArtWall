@@ -83,19 +83,36 @@ class MappingInput(BaseModel):
         return mapping
 
 
-class TriedSourceInput(BaseModel):
-    """The settings that a search needs. A key that is left out is the stored one."""
+class LimitsInput(BaseModel):
+    """How many requests a source takes: all that can be set of Wikidata."""
 
     model_config = ConfigDict(extra="forbid")
+
+    per_minute: int | None = None
+    """Left out, it stays as it is."""
+    at_once: int | None = None
+
+    @field_validator("per_minute", mode="before")
+    @classmethod
+    def _check_per_minute(cls, value: object) -> int | None:
+        return _number(
+            value, MAX_PER_MINUTE, f"Enter a number from 1 to {MAX_PER_MINUTE:,}."
+        )
+
+    @field_validator("at_once", mode="before")
+    @classmethod
+    def _check_at_once(cls, value: object) -> int | None:
+        return _number(value, MAX_AT_ONCE, f"Choose from 1 to {MAX_AT_ONCE}.")
+
+
+class TriedSourceInput(LimitsInput):
+    """The settings that a search needs. A key that is left out is the stored one."""
 
     search_address: str
     results_path: str = ""
     details_address: str = ""
     fields: MappingInput
     key: str | None = None
-    per_minute: int | None = None
-    """Left out, it stays as it is."""
-    at_once: int | None = None
     header_name: str = ""
     header_value: str = ""
 
@@ -129,18 +146,6 @@ class TriedSourceInput(BaseModel):
         if not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,500}", key):
             raise problem("A key has only letters, digits, and signs, without spaces.")
         return key
-
-    @field_validator("per_minute", mode="before")
-    @classmethod
-    def _check_per_minute(cls, value: object) -> int | None:
-        return _number(
-            value, MAX_PER_MINUTE, f"Enter a number from 1 to {MAX_PER_MINUTE:,}."
-        )
-
-    @field_validator("at_once", mode="before")
-    @classmethod
-    def _check_at_once(cls, value: object) -> int | None:
-        return _number(value, MAX_AT_ONCE, f"Choose from 1 to {MAX_AT_ONCE}.")
 
     @field_validator("header_name", mode="before")
     @classmethod
@@ -225,6 +230,12 @@ class SourceTestInput(SearchInput, TriedSourceInput):
 
     id: str | None = None
     """The stored source that it is about, if there is one."""
+
+
+class BuiltInTestInput(SearchInput, LimitsInput):
+    """The words to try Wikidata with, and its limits as they are in the form."""
+
+    id: str
 
 
 class ContactInput(BaseModel):

@@ -13,11 +13,13 @@ from pages.edit_form import button, count, question, text
 from pages.wall import artwork_link, wait_for_artwork
 from pages.wall_menu import menu, open_menu
 from support.fake_source import BEDROOM, Museum, open_museum
+from support.fake_wikidata import open_wikidata
 from support.folder_walls import DESKTOP, PHONE, TABLET
-from support.server import running_server
+from support.server import NOWHERE, running_server
 
 SECRET = "s3cret-key-of-the-user"
 CHICAGO = "Art Institute of Chicago"
+WIKIDATA = "Wikidata"
 
 
 @contextmanager
@@ -26,16 +28,23 @@ def opened_sources(
     art_root: Path,
     tmp_path: Path,
     screen: dict[str, int] = DESKTOP,
+    wikidata: str = NOWHERE,
 ) -> Iterator[Page]:
     """Open the sources of a fresh server from the menu of the wall."""
-    with running_server(art_root, tmp_path / "data") as base_url:
+    with running_server(art_root, tmp_path / "data", wikidata) as base_url:
         options = {"viewport": screen, "reduced_motion": "reduce"}
         page = browser.new_page(base_url=base_url, **options)
         page.goto("/?q=sunset", wait_until="domcontentloaded")
         wait_for_artwork(page)
         open_menu(page).get_by_role("link", name="Metadata sources").click()
-        heading(page, CHICAGO).wait_for()
+        heading(page, WIKIDATA).wait_for()
         yield page
+
+
+def open_chicago(page: Page) -> None:
+    """Open the Art Institute, which has all there is to set."""
+    row(page, CHICAGO).click()
+    heading(page, CHICAGO).wait_for()
 
 
 def heading(page: Page, name: str) -> Locator:
@@ -46,6 +55,11 @@ def heading(page: Page, name: str) -> Locator:
 def row(page: Page, name: str) -> Locator:
     """Return the button that opens a source."""
     return page.locator("button.source-pick", has_text=name)
+
+
+def names(page: Page) -> Locator:
+    """Return the names of the sources in the list."""
+    return page.locator(".source-pick b")
 
 
 def switch(page: Page, name: str) -> Locator:
@@ -75,21 +89,21 @@ def test_page_has_its_own_place_in_the_history(
     with opened_sources(browser, art_root, tmp_path) as page:
         assert page.url.endswith("/sources?q=sunset")
         page.reload()
-        heading(page, CHICAGO).wait_for()
+        heading(page, WIKIDATA).wait_for()
         page.go_back()
         artwork_link(page, "Sunset One").wait_for()
         assert page.url.endswith("/?q=sunset")
         page.go_forward()
-        heading(page, CHICAGO).wait_for()
+        heading(page, WIKIDATA).wait_for()
         page.get_by_role("link", name="Back to the wall").click()
         artwork_link(page, "Sunset One").wait_for()
         page.go_forward()
-        heading(page, CHICAGO).wait_for()
+        heading(page, WIKIDATA).wait_for()
         page.keyboard.press("Escape")
         artwork_link(page, "Sunset One").wait_for()
 
         page.goto("/sources")
-        heading(page, CHICAGO).wait_for()
+        heading(page, WIKIDATA).wait_for()
         page.get_by_role("link", name="Back to the wall").click()
         artwork_link(page, "Blue Ray").wait_for()
 
@@ -120,11 +134,11 @@ def test_source_is_tried_added_changed_and_removed(
         button(page, "Save source").click()
         expect(count(page)).to_have_text("Source saved.")
         heading(page, "Museum").wait_for()
-        names = page.locator(".source-pick b")
-        expect(names).to_have_text([CHICAGO, "The Met", "Museum"])
+        shown = names(page)
+        expect(shown).to_have_text([WIKIDATA, CHICAGO, "The Met", "Museum"])
         text(page, "Name").fill("Our museum")
         page.keyboard.press("Enter")
-        expect(names).to_have_text([CHICAGO, "The Met", "Our museum"])
+        expect(shown).to_have_text([WIKIDATA, CHICAGO, "The Met", "Our museum"])
 
         button(page, "Remove").click()
         asked = page.get_by_role("alertdialog", name="Remove Our museum?")
@@ -133,20 +147,22 @@ def test_source_is_tried_added_changed_and_removed(
         expect(asked).to_have_count(0)
         button(page, "Remove").click()
         asked.get_by_role("button", name="Remove").click()
-        expect(names).to_have_text([CHICAGO, "The Met"])
+        expect(shown).to_have_text([WIKIDATA, CHICAGO, "The Met"])
         expect(count(page)).to_have_text("Our museum removed.")
         for name in (CHICAGO, "The Met"):
+            row(page, name).click()
             heading(page, name).wait_for()
             button(page, "Remove").click()
             page.get_by_role("alertdialog").get_by_role("button", name="Remove").click()
-        heading(page, "New source").wait_for()
+        expect(shown).to_have_text([WIKIDATA])
         page.reload()
-        heading(page, "New source").wait_for()
+        heading(page, WIKIDATA).wait_for()
 
 
 def test_switch_saves_at_once(browser: Browser, art_root: Path, tmp_path: Path) -> None:
     """It leaves what is in the form alone, and a failure is told."""
     with opened_sources(browser, art_root, tmp_path) as page:
+        open_chicago(page)
         text(page, "Name").fill("Chicago")
         switch(page, "The Met").click()
         expect(switch(page, "The Met")).not_to_be_checked()
@@ -168,6 +184,7 @@ def test_unsaved_changes_are_not_lost_unasked(
 ) -> None:
     """Another source, the wall, Escape, and Back all ask the same question."""
     with opened_sources(browser, art_root, tmp_path) as page:
+        open_chicago(page)
         name = text(page, "Name")
         name.fill("Typed")
         for leave in (
@@ -194,7 +211,7 @@ def test_unsaved_changes_are_not_lost_unasked(
         artwork_link(page, "Sunset One").wait_for()
         assert page.url.endswith("/?q=sunset")
         page.go_forward()
-        heading(page, CHICAGO).wait_for()
+        open_chicago(page)
         text(page, "Name").fill("Typed")
         page.evaluate("history.back()")
         button(page, "Discard").click()
@@ -331,7 +348,7 @@ def test_limits_are_changed_and_restored(
         button(page, "Save source").click()
         expect(count(page)).to_have_text("Source saved.")
         page.reload()
-        heading(page, CHICAGO).wait_for()
+        heading(page, WIKIDATA).wait_for()
         row(page, "The Met").click()
         more(page).click()
         expect(per_minute).to_have_value("100")
@@ -368,7 +385,7 @@ def test_extra_header_is_saved_and_named_as_receiving_the_contact(
 ) -> None:
     with opened_sources(browser, art_root, tmp_path) as page:
         note = page.locator(".source-contact-note")
-        expect(note).to_contain_text("Art Institute of Chicago receives it")
+        expect(note).to_contain_text("Wikidata and Art Institute of Chicago receive it")
         button(page, "Add a source").click()
         fill_in(page, museum)
         more(page).click()
@@ -377,7 +394,7 @@ def test_extra_header_is_saved_and_named_as_receiving_the_contact(
         button(page, "Save source").click()
         expect(count(page)).to_have_text("Source saved.")
         expect(note).to_contain_text(
-            "Art Institute of Chicago and Museum receive it"
+            "Wikidata, Art Institute of Chicago and Museum receive it"
         )
         button(page, "Test source").click()
         expect(report(page)).to_contain_text("It works.")
@@ -395,7 +412,9 @@ def test_contact_address_is_checked_and_saved(
         contact.fill("art lover")
         contact.press("Enter")
         expect(contact).to_have_attribute("aria-invalid", "true")
-        expect(page.get_by_text("Enter an email address, such as you@example.org.")).to_be_visible()
+        expect(
+            page.get_by_text("Enter an email address, such as you@example.org.")
+        ).to_be_visible()
         contact.fill("art.lover@example.org")
         contact.press("Tab")
         expect(contact).to_have_attribute("aria-invalid", "false")
@@ -409,3 +428,49 @@ def test_contact_address_is_checked_and_saved(
         contact.press("Enter")
         expect(page.get_by_text("Contact address removed.")).to_be_visible()
         assert page.request.get("/api/lookup/contact").json() == {"address": None}
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, TABLET, PHONE])
+def test_wikidata_is_built_in(
+    browser: Browser, art_root: Path, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    """First, with nothing to set up but its limits, and it cannot be removed."""
+    with (
+        open_wikidata() as wikidata,
+        opened_sources(browser, art_root, tmp_path, screen, wikidata.base) as page,
+    ):
+        expect(names(page)).to_have_text([WIKIDATA, CHICAGO, "The Met"])
+        expect(row(page, WIKIDATA)).to_contain_text("Built in")
+        expect(
+            page.get_by_text("Built in and free, so there is nothing to set up.")
+        ).to_be_visible()
+        expect(text(page, "Name")).to_have_count(0)
+        expect(text(page, "Search address")).to_have_count(0)
+        expect(button(page, "Remove")).to_have_count(0)
+
+        button(page, "Test source").click()
+        expect(report(page)).to_have_text(
+            "It works. First result: The Bedroom, Vincent van Gogh, 1888."
+        )
+        assert wikidata.actions == ["query", "wbgetentities", "wbgetentities"]
+
+        more(page).click()
+        per_minute = text(page, "Requests per minute")
+        expect(per_minute).to_have_value("200")
+        expect(
+            page.get_by_text(
+                "Wikidata allows 200 a minute when Artwall says who it is."
+            )
+        ).to_be_visible()
+        expect(text(page, "Extra header, if it asks for one")).to_have_count(0)
+        per_minute.fill("100")
+        button(page, "Save source").click()
+        expect(count(page)).to_have_text("Source saved.")
+        switch(page, WIKIDATA).click()
+        expect(switch(page, WIKIDATA)).not_to_be_checked()
+        page.reload()
+        heading(page, WIKIDATA).wait_for()
+        more(page).click()
+        expect(per_minute).to_have_value("100")
+        expect(switch(page, WIKIDATA)).not_to_be_checked()
+        assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]

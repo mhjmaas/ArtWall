@@ -60,6 +60,11 @@ class Source:
     key: str | None = field(default=None, repr=False)
 
     @property
+    def built_in(self) -> bool:
+        """Whether Artwall knows how to search it, so that it has nothing to set up."""
+        return self.id == WIKIDATA_ID
+
+    @property
     def has_place_for_key(self) -> bool:
         """Whether an address says where the key goes, so that no header has it."""
         return "{key}" in self.search_address + self.details_address
@@ -96,6 +101,36 @@ def web_url(text: str) -> httpx.URL | None:
 def server_of(url: httpx.URL) -> tuple[str, str, int | None]:
     """Return what makes two addresses belong to the same server."""
     return url.scheme, url.host, url.port
+
+
+WIKIDATA_ID = "wikidata"
+WIKIDATA = Source(
+    id=WIKIDATA_ID,
+    name="Wikidata",
+    enabled=True,
+    search_address="",
+    results_path="",
+    details_address="",
+    # What Artwall makes of each work that Wikidata answers with.
+    fields=FieldMapping(
+        title="title",
+        artist="artist",
+        year="year",
+        style="style",
+        tags="tags",
+        picture="picture",
+        link="link",
+    ),
+)
+"""Built in: always first, and only switched on or off, or paced."""
+
+
+@dataclass(frozen=True)
+class WikidataSites:
+    """Where Wikidata and the pictures of Wikimedia Commons are."""
+
+    wikidata: str
+    commons: str
 
 
 STARTING_SOURCES = (

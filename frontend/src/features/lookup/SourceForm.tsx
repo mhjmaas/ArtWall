@@ -96,7 +96,7 @@ export default function SourceForm({ id, form, onEscape }: SourceFormProps) {
     >
       <div className="source-title">
         <h2 id={headingId}>{source?.name ?? "New source"}</h2>
-        {source && (
+        {source && !source.built_in && (
           <button
             type="button"
             className="text-link"
@@ -114,56 +114,66 @@ export default function SourceForm({ id, form, onEscape }: SourceFormProps) {
           form.save();
         }}
       >
-        <div className="source-pair">
-          {field("name", "Name", "The name of the museum")}
-          <div>
+        {source?.built_in ? (
+          <p className="source-built-in">
+            Built in and free, so there is nothing to set up. Artwall knows how
+            to read titles, artists, years, styles and pictures from{" "}
+            {source.name}, and keeps a link to the page it used.
+          </p>
+        ) : (
+          <>
+            <div className="source-pair">
+              {field("name", "Name", "The name of the museum")}
+              <div>
+                {field(
+                  "key",
+                  "API key, if it needs one",
+                  keepsKey ? "A key is stored" : "No key needed",
+                  addressHintId,
+                )}
+                {hasStoredKey && !draft.key && (
+                  <button
+                    type="button"
+                    className="text-link"
+                    onClick={() => change({ keyRemoved: keepsKey, key: "" })}
+                  >
+                    {keepsKey ? "Remove the stored key" : "Keep the stored key"}
+                  </button>
+                )}
+              </div>
+            </div>
             {field(
-              "key",
-              "API key, if it needs one",
-              keepsKey ? "A key is stored" : "No key needed",
+              "search_address",
+              "Search address",
+              "https://museum.example/search?q={query}",
               addressHintId,
             )}
-            {hasStoredKey && !draft.key && (
-              <button
-                type="button"
-                className="text-link"
-                onClick={() => change({ keyRemoved: keepsKey, key: "" })}
-              >
-                {keepsKey ? "Remove the stored key" : "Keep the stored key"}
-              </button>
-            )}
-          </div>
-        </div>
-        {field(
-          "search_address",
-          "Search address",
-          "https://museum.example/search?q={query}",
-          addressHintId,
+            <div className="source-pair">
+              {field("results_path", "Results are listed in", "data")}
+              {field(
+                "details_address",
+                "Details address, if separate",
+                "Same as search",
+                addressHintId,
+              )}
+            </div>
+            <p id={addressHintId} className="edit-note">
+              In an address, {"{query}"} stands for the words to search for, {"{id}"}{" "}
+              for the ID of a result, and {"{key}"} for the API key. A key without a
+              place there is sent as the header X-Api-Key.
+            </p>
+            <h3>Which of its fields to use</h3>
+            <div className="source-fields">
+              {DETAILS.map(({ id: detail, name }) =>
+                field(detail, name, "Not provided", fieldsHintId),
+              )}
+            </div>
+            <p id={fieldsHintId} className="edit-note">
+              A field, a path such as tags[].term, or an address with fields in it,
+              such as https://museum.example/{"{image_id}"}.jpg.
+            </p>
+          </>
         )}
-        <div className="source-pair">
-          {field("results_path", "Results are listed in", "data")}
-          {field(
-            "details_address",
-            "Details address, if separate",
-            "Same as search",
-            addressHintId,
-          )}
-        </div>
-        <p id={addressHintId} className="edit-note">
-          In an address, {"{query}"} stands for the words to search for, {"{id}"}{" "}
-          for the ID of a result, and {"{key}"} for the API key. A key without a
-          place there is sent as the header X-Api-Key.
-        </p>
-        <h3>Which of its fields to use</h3>
-        <div className="source-fields">
-          {DETAILS.map(({ id: detail, name }) =>
-            field(detail, name, "Not provided", fieldsHintId),
-          )}
-        </div>
-        <p id={fieldsHintId} className="edit-note">
-          A field, a path such as tags[].term, or an address with fields in it,
-          such as https://museum.example/{"{image_id}"}.jpg.
-        </p>
         {/* Closed again for each source, as its other settings are. */}
         <SourceLimits key={source?.id ?? ""} form={form} field={field} />
       </form>

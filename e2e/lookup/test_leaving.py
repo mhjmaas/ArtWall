@@ -109,6 +109,7 @@ def test_unsaved_source_asks_before_the_form_returns(
         text(page, "Title").fill("Typed")
         button(page, "Look it up").click()
         panel(page).get_by_role("link", name="Sources").click()
+        page.locator("button.source-pick", has_text="Museum").click()
         text(page, "Name").fill("Other")
         page.go_back()
         expect(question(page)).to_be_visible()

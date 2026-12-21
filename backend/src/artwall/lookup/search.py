@@ -19,6 +19,7 @@ from artwall.lookup.found_text import (
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
 from artwall.lookup.source import Source
+from artwall.lookup.wikidata import search_wikidata
 
 MAX_RESULTS = 10
 MAX_TAGS = 50
@@ -48,7 +49,10 @@ async def search(
     priority: Priority = Priority.BY_HAND,
     fresh: bool = False,
 ) -> list[SourceResult]:
-    """Return up to ten results in the source's order. Raises SourceError.
+    """Return up to ten results in the source's order, five of Wikidata.
+
+    Raises SourceError. Manual lookup searches by hand, and the Curator with its own
+    priority.
 
     A source also answers with works that do not match, so none is a match by itself.
     What the source answered before is used again, unless the search is fresh.
@@ -57,12 +61,15 @@ async def search(
         raise SourceError("key", "The address has a place for an API key. Enter one.")
     client = SourceClient(source, courtesy, priority=priority, fresh=fresh)
     async with client:
-        answer = await client.fetch(source.search_url(words), "search")
-        results = _listed(source, answer)
-        if source.details_address:
-            results = await _with_details(source, client, results[:MAX_RESULTS])
+        if source.built_in:
+            results = await search_wikidata(client.fetch, courtesy.wikidata, words)
+        else:
+            answer = await client.fetch(source.search_url(words), "search")
+            results = _listed(source, answer)
+            if source.details_address:
+                results = await _with_details(source, client, results[:MAX_RESULTS])
     found = [_found(source, result) for result in results[:MAX_RESULTS]]
-    if found and not any(one.title for one in found):
+    if found and not source.built_in and not any(one.title for one in found):
         raise SourceError(
             "mapping",
             "The fields did not work: no result has a title at "

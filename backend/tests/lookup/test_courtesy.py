@@ -18,6 +18,7 @@ from artwall.lookup.source import FieldMapping, Limits, Source
 from support.fake_source import BEDROOM, Answer, InTurns, Museum
 from support.lookup_requests import (
     CHICAGO,
+    NO_WIKIDATA,
     PICTURE_PATH,
     add_museum,
     listed,
@@ -89,7 +90,7 @@ def test_every_request_counts_toward_the_pace(
 
 def test_pictures_from_commons_count_toward_wikidata(tmp_path: Path) -> None:
     """Wikimedia limits all its sites together."""
-    courtesy = Courtesy(tmp_path)
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
     wikidata = Source(
         id="wikidata",
         name="Wikidata",
@@ -170,7 +171,7 @@ def test_curator_waits_for_a_busy_source(tmp_path: Path, museum: Museum) -> None
     museum.answers["/search"] = InTurns(
         [Answer({}, 429, {"Retry-After": "1"}), Answer({"data": [BEDROOM]})]
     )
-    courtesy = Courtesy(tmp_path)
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
     found = asyncio.run(
         search(museum_source(museum), "bed", courtesy, priority=Priority.CURATOR)
     )
@@ -201,7 +202,7 @@ def test_repeated_search_uses_what_was_kept(client: TestClient, museum: Museum) 
 
 
 def test_curator_uses_what_was_kept_too(tmp_path: Path, museum: Museum) -> None:
-    courtesy = Courtesy(tmp_path)
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
     source = museum_source(museum)
     asyncio.run(search(source, "bed", courtesy))
     asyncio.run(search(source, "bed", courtesy, priority=Priority.CURATOR))

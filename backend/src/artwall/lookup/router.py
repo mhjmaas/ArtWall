@@ -28,15 +28,18 @@ from artwall.lookup.etiquette import (
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.search import SourceResult, search
-from artwall.lookup.source import FieldMapping, Limits, Source
+from artwall.lookup.settings import applied, blank, paced
+from artwall.lookup.source import WIKIDATA_ID, FieldMapping, Source
 from artwall.lookup.source_input import (
+    BuiltInTestInput,
     ContactInput,
+    LimitsInput,
     SearchInput,
     SourceInput,
     SourceTestInput,
-    TriedSourceInput,
 )
 from artwall.lookup.store import (
+    BuiltInSourceError,
     DuplicateSourceNameError,
     SourceNotFoundError,
     SourceStore,
@@ -50,34 +53,6 @@ class EnabledInput(BaseModel):
     enabled: bool
 
 
-def _applied(settings: TriedSourceInput, source: Source) -> Source:
-    """Return the source with the settings. Its key stays with its server."""
-    limits = limits_of(source)
-    limits = Limits(
-        per_minute=settings.per_minute or limits.per_minute,
-        at_once=settings.at_once or limits.at_once,
-    )
-    changed = replace(
-        source,
-        search_address=settings.search_address,
-        results_path=settings.results_path,
-        details_address=settings.details_address,
-        fields=FieldMapping(**settings.fields.model_dump()),
-        # Left to follow what the source allows, while that is what it is.
-        limits=None if limits == etiquette_of(source.id).limits else limits,
-        header_name=settings.header_name,
-        header_value=settings.header_value,
-    )
-    if "key" in settings.model_fields_set:
-        return replace(changed, key=settings.key)
-    if source.key and not changed.servers() <= source.servers():
-        raise refused_field(
-            "key",
-            "The address goes to another server now. Enter the key again, or remove it.",
-        )
-    return changed
-
-
 def _public(source: Source) -> dict[str, Any]:
     """Return a source without its key, with what it allows and what it receives."""
     shown = asdict(source)
@@ -86,6 +61,7 @@ def _public(source: Source) -> dict[str, Any]:
     etiquette = etiquette_of(source.id)
     return {
         **shown,
+        "built_in": source.built_in,
         "has_key": source.key is not None,
         **asdict(limits_of(source)),
         "default_per_minute": etiquette.limits.per_minute,
@@ -119,6 +95,8 @@ def store_problems() -> Iterator[None]:
         yield
     except SourceNotFoundError as error:
         raise HTTPException(404, "This source was removed.") from error
+    except BuiltInSourceError as error:
+        raise HTTPException(409, "Wikidata is built in, so it stays.") from error
     except DuplicateSourceNameError as error:
         raise refused_field("name", "Another source has this name.") from error
     except UnreadableSourcesError as error:
@@ -161,20 +139,26 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
     def add_source(payload: Annotated[Any, Body()]) -> dict[str, Any]:
         """Add a source at the end, switched on."""
         settings = validated(SourceInput, payload)
-        source = _applied(settings, _blank(uuid.uuid4().hex, settings.name))
+        source = applied(settings, blank(uuid.uuid4().hex, settings.name))
         with store_problems():
             store.add(source)
         return _public(source)
 
     @router.put("/api/sources/{source_id}")
     def save_source(source_id: str, payload: Annotated[Any, Body()]) -> dict[str, Any]:
-        """Replace the settings of a source."""
+        """Replace the settings of a source. Of Wikidata, only its limits."""
+        with store_problems():
+            if store.get(source_id).built_in:
+                limits = validated(LimitsInput, payload)
+                return _public(
+                    store.change(source_id, lambda stored: paced(limits, stored))
+                )
         settings = validated(SourceInput, payload)
         with store_problems():
             return _public(
                 store.change(
                     source_id,
-                    lambda stored: _applied(
+                    lambda stored: applied(
                         settings, replace(stored, name=settings.name)
                     ),
                 )
@@ -195,12 +179,19 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
     @router.post("/api/sources/test")
     async def test_source(payload: Annotated[Any, Body()]) -> dict[str, Any]:
         """Search with the given settings, and tell what came of it."""
-        settings = validated(SourceTestInput, payload)
-        stored = _blank("", "This source")
-        if settings.id is not None:
+        settings: SourceTestInput | BuiltInTestInput
+        if isinstance(payload, dict) and payload.get("id") == WIKIDATA_ID:
+            settings = validated(BuiltInTestInput, payload)
             with store_problems():
-                stored = await run_in_threadpool(store.get, settings.id)
-        source = _applied(settings, stored)
+                stored = await run_in_threadpool(store.get, WIKIDATA_ID)
+            source = paced(settings, stored)
+        else:
+            settings = validated(SourceTestInput, payload)
+            stored = blank("", "This source")
+            if settings.id is not None:
+                with store_problems():
+                    stored = await run_in_threadpool(store.get, settings.id)
+            source = applied(settings, stored)
         try:
             # A test always asks the source itself.
             found = await search(source, settings.words, courtesy, fresh=True)
@@ -213,19 +204,6 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
         }
 
     return router
-
-
-def _blank(source_id: str, name: str) -> Source:
-    """Return a source that is still to be set up."""
-    return Source(
-        id=source_id,
-        name=name,
-        enabled=True,
-        search_address="",
-        results_path="",
-        details_address="",
-        fields=FieldMapping(title=""),
-    )
 
 
 def _payload(reference: str, result: SourceResult) -> dict[str, Any]:

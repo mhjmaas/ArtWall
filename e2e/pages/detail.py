@@ -9,7 +9,7 @@ from pathlib import Path
 from playwright.sync_api import Browser, Locator, Page
 
 from pages.wall import artwork_link, wait_for_artwork
-from support.server import running_server
+from support.server import NOWHERE, running_server
 
 
 @contextmanager
@@ -18,11 +18,12 @@ def opened_artwork(
     art_root: Path,
     data_dir: Path,
     link_title: str = "Sunset One",
+    wikidata: str = NOWHERE,
     **options: object,
 ) -> Iterator[Page]:
-    """Open an artwork of a fresh server from the wall."""
+    """Open an artwork of a fresh server from the wall, with Wikidata at an address."""
     options.setdefault("viewport", {"width": 1440, "height": 900})
-    with running_server(art_root, data_dir) as base_url:
+    with running_server(art_root, data_dir, wikidata) as base_url:
         page = browser.new_page(base_url=base_url, **options)
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)

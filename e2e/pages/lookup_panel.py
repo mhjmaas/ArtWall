@@ -12,14 +12,24 @@ from playwright.sync_api import Browser, Locator, Page, expect
 from pages.detail import opened_artwork
 from pages.edit_form import button, open_form
 from support.fake_source import Museum
+from support.fake_wikidata import Wikidata
 from support.folder_walls import DESKTOP
 from support.museum_pictures import settings_with_pictures
+from support.server import NOWHERE
 
 
-def use_sources(page: Page, museum: Museum, **paths: str) -> None:
-    """Replace every source, so that no real one is ever asked."""
+def use_sources(
+    page: Page, museum: Museum, with_wikidata: bool = False, **paths: str
+) -> None:
+    """Replace every source, so that no real one is ever asked. Wikidata stays,
+    switched off unless asked for, and the server has it on this computer."""
     for source in page.request.get("/api/sources").json()["sources"]:
-        assert page.request.delete(f"/api/sources/{source['id']}").ok
+        if source["built_in"]:
+            switched = {"enabled": with_wikidata}
+            address = f"/api/sources/{source['id']}/enabled"
+            assert page.request.put(address, data=switched).ok
+        else:
+            assert page.request.delete(f"/api/sources/{source['id']}").ok
     for name, path in paths.items():
         settings = settings_with_pictures(
             museum, name=name, search_address=f"{museum.base}{path}?q={{query}}"
@@ -36,13 +46,19 @@ def opened_lookup_form(
     screen: dict[str, int] = DESKTOP,
     sources: dict[str, str] | None = None,
     edit: str = "Edit",
+    wikidata: Wikidata | None = None,
     **options: Any,
 ) -> Iterator[Page]:
     """Open the form of Sunset One, with only fake sources to look it up in."""
     options = {"viewport": screen, "reduced_motion": "reduce", **options}
-    with opened_artwork(browser, art_root, tmp_path / "data", **options) as page:
+    data_dir = tmp_path / "data"
+    at = wikidata.base if wikidata else NOWHERE
+    with opened_artwork(browser, art_root, data_dir, wikidata=at, **options) as page:
         use_sources(
-            page, museum, **({"Museum": "/search"} if sources is None else sources)
+            page,
+            museum,
+            with_wikidata=wikidata is not None,
+            **({"Museum": "/search"} if sources is None else sources),
         )
         open_form(page, edit)
         assert museum.requests == []
@@ -67,6 +83,16 @@ def status(page: Page) -> Locator:
 def result(page: Page, title: str) -> Locator:
     """Return the button that picks a result."""
     return panel(page).get_by_role("button", name=title)
+
+
+def result_rows(page: Page) -> Locator:
+    """Return the results of every source, in the order of the sources."""
+    return page.locator(".result-row")
+
+
+def fill_box(page: Page) -> Locator:
+    """Return what tells how the chosen result differs from the form."""
+    return page.locator(".fill-box")
 
 
 def words(page: Page) -> Locator:

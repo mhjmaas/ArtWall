@@ -37,8 +37,8 @@ def problems(response: Any) -> dict[str, str]:
 
 
 def test_a_new_library_starts_with_two_museums(client: TestClient) -> None:
-    """They need no key, and both are on."""
-    chicago, met = sources(client)
+    """After Wikidata. They need no key, and both are on."""
+    _, chicago, met = sources(client)
     assert chicago["name"] == "Art Institute of Chicago"
     assert chicago["fields"]["artist"] == "artist_title"
     assert met["name"] == "The Met"
@@ -52,12 +52,12 @@ def test_sources_can_be_added_changed_switched_and_removed(
 ) -> None:
     """All of it outlives a restart, and removed ones do not come back."""
     with client_factory() as client:
-        chicago, met = sources(client)
+        wikidata, chicago, met = sources(client)
         added = add(client, museum.settings(name="  My   museum "))
         assert added["name"] == "My museum"
         assert added["enabled"] is True
         names = [one["name"] for one in sources(client)]
-        assert names == [chicago["name"], met["name"], "My museum"]
+        assert names == ["Wikidata", chicago["name"], met["name"], "My museum"]
 
         address = f"/api/sources/{chicago['id']}"
         changed = client.put(address, json=museum.settings(name="Chicago")).json()
@@ -69,13 +69,13 @@ def test_sources_can_be_added_changed_switched_and_removed(
         assert saved["enabled"] is False
         assert client.delete(f"/api/sources/{met['id']}").status_code == 204
         after = sources(client)
-        assert [one["name"] for one in after] == ["Chicago", "My museum"]
+        assert [one["name"] for one in after] == ["Wikidata", "Chicago", "My museum"]
     with client_factory() as client:
         assert sources(client) == after
-        for one in after:
+        for one in after[1:]:
             client.delete(f"/api/sources/{one['id']}")
     with client_factory() as client:
-        assert sources(client) == []
+        assert sources(client) == [wikidata]
         gone = client.put(f"/api/sources/{met['id']}", json=museum.settings())
         assert gone.status_code == 404
         assert client.delete(f"/api/sources/{met['id']}").status_code == 404

@@ -47,7 +47,7 @@ export function useSourceTest({
     setRunning(true);
     setReport(null);
     try {
-      const answer = await testSource(sourceId, draft, words, request.signal);
+      const answer = await testSource(source, draft, words, request.signal);
       if (!request.signal.aborted) {
         setReport(answer);
       }

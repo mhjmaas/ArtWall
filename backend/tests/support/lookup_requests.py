@@ -8,13 +8,16 @@ from typing import Any
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from artwall.lookup.source import FieldMapping, Source
+from artwall.lookup.source import FieldMapping, Source, WikidataSites
 from support.fake_source import BEDROOM, Answer, Museum
 
 PICTURE_PATH = "/pictures/6644/829f.jpg"
 PROJECT_PAGE = "https://github.com/mhjmaas/ArtWall"
 CONTACT = "art.lover@example.org"
 CHICAGO = "art-institute-of-chicago"
+NOWHERE = "http://127.0.0.1:9"
+"""Where nothing answers, in place of Wikidata, so that no test ever calls it."""
+NO_WIKIDATA = WikidataSites(NOWHERE, NOWHERE)
 
 
 def settings_with_pictures(museum: Museum, **changes: object) -> dict[str, Any]:

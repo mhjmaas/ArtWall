@@ -6,18 +6,28 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+WIKIDATA_ADDRESS = "https://www.wikidata.org"
+COMMONS_ADDRESS = "https://commons.wikimedia.org"
+
 
 @dataclass(frozen=True)
 class Settings:
-    """Filesystem locations for the read-only art root and private app data."""
+    """Filesystem locations for the read-only art root and private app data, and
+    where Wikidata is, which tests change."""
 
     art_root: Path
     data_dir: Path
+    wikidata_address: str = WIKIDATA_ADDRESS
+    commons_address: str = COMMONS_ADDRESS
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> Settings:
         load_dotenv(env_file)
         return cls(
             art_root=Path(os.environ.get("ART_ROOT") or "art").expanduser().resolve(),
-            data_dir=Path(os.environ.get("DATA_DIR") or "~/.artwall").expanduser().resolve(),
+            data_dir=Path(os.environ.get("DATA_DIR") or "~/.artwall")
+            .expanduser()
+            .resolve(),
+            wikidata_address=os.environ.get("WIKIDATA_ADDRESS") or WIKIDATA_ADDRESS,
+            commons_address=os.environ.get("COMMONS_ADDRESS") or COMMONS_ADDRESS,
         )

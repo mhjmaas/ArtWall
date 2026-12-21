@@ -117,7 +117,7 @@ export function useSources(onLeave: () => void): Sources {
     setError(null);
     setNote(null);
     try {
-      const saved = await saveSource(openId, draft);
+      const saved = await saveSource(source, draft);
       if (openId === null) {
         setList((latest) => [...(latest ?? []), saved]);
       } else {

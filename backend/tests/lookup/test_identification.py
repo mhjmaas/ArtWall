@@ -14,10 +14,13 @@ from fastapi.testclient import TestClient
 from artwall.core.config import Settings
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.search import search
+from artwall.lookup.source import WIKIDATA, WikidataSites
 from support.fake_source import BEDROOM, Museum, open_museum
+from support.fake_wikidata import open_wikidata
 from support.lookup_requests import (
     CHICAGO,
     CONTACT,
+    NO_WIKIDATA,
     PROJECT_PAGE,
     add_museum,
     listed,
@@ -63,14 +66,14 @@ def test_art_institute_gets_the_contact_in_a_header_of_its_own(
 
 
 def test_wikidata_gets_the_version_and_contact_in_the_user_agent(
-    tmp_path: Path, museum: Museum
+    tmp_path: Path,
 ) -> None:
-    courtesy = Courtesy(tmp_path)
-    museum.answers["/search"] = {"data": [BEDROOM]}
-    asyncio.run(search(museum_source(museum, "wikidata"), "one", courtesy))
-    courtesy.contact.set(CONTACT)
-    asyncio.run(search(museum_source(museum, "wikidata"), "two", courtesy))
-    agents = [request["headers"]["user-agent"] for request in museum.requests]
+    with open_wikidata() as wikidata:
+        courtesy = Courtesy(tmp_path, WikidataSites(wikidata.base, wikidata.base))
+        asyncio.run(search(WIKIDATA, "nothing one", courtesy))
+        courtesy.contact.set(CONTACT)
+        asyncio.run(search(WIKIDATA, "nothing two", courtesy))
+    agents = [request["headers"]["user-agent"] for request in wikidata.requests]
     assert agents == [f"Artwall/0.1.0 ({PROJECT_PAGE})", f"Artwall/0.1.0 ({CONTACT})"]
 
 
@@ -121,7 +124,7 @@ def test_extra_header_is_checked(
 
 def test_wikidata_pictures_on_commons_get_its_user_agent(tmp_path: Path) -> None:
     """Wikimedia asks every client of any of its sites to say who it is."""
-    courtesy = Courtesy(tmp_path)
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
     courtesy.contact.set(CONTACT)
     wikidata = museum_source(museum_like("https://www.wikidata.org"), "wikidata")
     own = museum_source(museum_like("https://museum.example"), "own")

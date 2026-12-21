@@ -7,6 +7,7 @@ import asyncio
 import json
 import logging
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -63,6 +64,10 @@ def _duration(seconds: float) -> str:
     return "1 minute" if minutes == 1 else f"{minutes} minutes"
 
 
+def _every_answer(_: object) -> bool:
+    return True
+
+
 class SourceClient:
     """Sends requests for one source. They hold nothing but what its settings say.
 
@@ -102,8 +107,17 @@ class SourceClient:
     async def __aexit__(self, *error: object) -> None:
         await self._client.aclose()
 
-    async def fetch(self, address: str, label: str) -> object:
-        """Return the JSON at an address. The label names it, as in "search"."""
+    async def fetch(
+        self,
+        address: str,
+        label: str,
+        *,
+        usable: Callable[[object], bool] = _every_answer,
+    ) -> object:
+        """Return the JSON at an address. The label names it, as in "search".
+
+        An answer is kept for the next time only when it is usable.
+        """
         kept_as = self._without_key(address)
         kept = await self.kept(kept_as, "json")
         if kept is not None:
@@ -117,7 +131,8 @@ class SourceClient:
         except (ValueError, RecursionError):
             host = httpx.URL(address).host
             raise _failed(label, f"{host} did not answer with JSON.") from None
-        await self.keep(kept_as, "json", json.dumps(answer).encode())
+        if usable(answer):
+            await self.keep(kept_as, "json", json.dumps(answer).encode())
         return answer
 
     async def fetch_picture(self, address: str) -> bytes:

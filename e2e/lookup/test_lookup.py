@@ -13,16 +13,20 @@ from playwright.sync_api import Browser, Page, expect
 
 from pages.edit_form import box, button, count, form, open_form, stored, text
 from pages.lookup_panel import (
+    fill_box,
     look_up_bedroom,
     opened_lookup_form,
     panel,
     result,
+    result_rows,
     searches,
     status,
     words,
 )
 from support.fake_source import BEDROOM, Answer, Museum
+from support.fake_wikidata import open_wikidata
 from support.files import describe_sunset
+from support.folder_walls import PHONE
 from support.museum_pictures import PICTURE_PATH, picture
 from support.waiting import answered
 
@@ -87,8 +91,10 @@ def test_chosen_values_are_filled_in_and_saved(
         expect(text(page, "Title")).to_have_value("Vincent van Gogh The bedroom")
         expect(box(page, "Artist")).to_have_value("")
         expect(count(page)).to_have_text("No changes yet")
-        fill_box = page.locator(".fill-box")
-        expect(fill_box).to_contain_text("Museum has 5 values that differ from yours.")
+        differences = fill_box(page)
+        expect(differences).to_contain_text(
+            "Museum has 5 values that differ from yours."
+        )
         expect(form(page).get_by_role("button", name="Use this")).to_have_count(5)
 
         button(page, "Fill the 4 empty fields").click()
@@ -97,11 +103,11 @@ def test_chosen_values_are_filled_in_and_saved(
         expect(text(page, "Year")).to_have_value("1889")
         expect(box(page, "Style")).to_have_value("Post-Impressionism")
         expect(text(page, "Description")).to_have_value(DESCRIPTION)
-        expect(fill_box).to_contain_text("Museum has one value that differs")
+        expect(differences).to_contain_text("Museum has one value that differs")
         button(page, "Use everything found").click()
         expect(text(page, "Title")).to_have_value("The Bedroom")
-        expect(fill_box).to_contain_text("Your details now match Museum.")
-        expect(fill_box.get_by_role("button")).to_have_count(0)
+        expect(differences).to_contain_text("Your details now match Museum.")
+        expect(differences.get_by_role("button")).to_have_count(0)
         expect(form(page).get_by_role("button", name="Remove tag")).to_have_count(1)
 
         # The artwork has this one already, in another letter case.
@@ -164,6 +170,39 @@ def test_sources_answer_by_themselves(
         expect(rows.nth(0).get_by_text("Slow", exact=True)).to_be_visible()
         expect(status(page)).to_have_text("Pick the one that matches your picture.")
         assert len(searches(museum)) == len(sources)
+
+
+@pytest.mark.parametrize("phone", [False, True])
+def test_wikidata_answers_beside_the_other_sources(
+    browser: Browser, titled: Path, tmp_path: Path, museum: Museum, phone: bool
+) -> None:
+    """First, as it is in the list, with its picture and link, ready to use."""
+    more: dict[str, Any] = {"screen": PHONE} if phone else {}
+    with (
+        open_wikidata() as wikidata,
+        open_titled(
+            browser, titled, tmp_path, museum, wikidata=wikidata, **more
+        ) as page,
+    ):
+        button(page, "Look it up").click()
+        rows = result_rows(page)
+        expect(rows).to_have_count(2)
+        expect(rows.nth(0)).to_contain_text("Vincent van Gogh, 1888")
+        expect(rows.nth(1)).to_contain_text("Vincent van Gogh, 1889")
+        link = rows.nth(0).get_by_role("link", name="See it at Wikidata")
+        expect(link).to_have_attribute("href", f"{wikidata.base}/wiki/Q1")
+        page.wait_for_function(
+            "document.querySelector('.result-picture img').naturalWidth === 400"
+        )
+        assert wikidata.actions == ["query", "wbgetentities", "wbgetentities"]
+        words = wikidata.requests[0]["query"]["srsearch"][0]
+        assert words.startswith("Vincent van Gogh The bedroom haswbstatement:")
+
+        rows.nth(0).get_by_role("button", name="The Bedroom").click()
+        expect(fill_box(page)).to_contain_text("Wikidata has")
+        button(page, "Fill the 3 empty fields").click()
+        expect(text(page, "Year")).to_have_value("1888")
+        expect(box(page, "Style")).to_have_value("Post-Impressionism")
 
 
 def test_busy_source_says_when_to_try_again(
@@ -233,7 +272,8 @@ def test_each_empty_outcome_says_what_to_do(
             "Museum has nothing that differs from yours."
         )
 
-        [source] = page.request.get("/api/sources").json()["sources"]
+        # Wikidata is off already.
+        [_, source] = page.request.get("/api/sources").json()["sources"]
         page.request.put(
             f"/api/sources/{source['id']}/enabled", data={"enabled": False}
         )
@@ -242,7 +282,7 @@ def test_each_empty_outcome_says_what_to_do(
         expect(panel(page)).to_contain_text("No source is switched on.")
         assert len(searches(museum)) == asked
         panel(page).get_by_role("link", name="Metadata sources").click()
-        expect(page.get_by_role("heading", level=2, name="Museum")).to_be_visible()
+        expect(page.get_by_role("heading", level=2, name="Wikidata")).to_be_visible()
 
 
 def test_style_is_matched_or_added(

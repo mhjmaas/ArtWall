@@ -190,6 +190,12 @@
     display: none;
   }
 
+  .source-built-in {
+    max-width: 34em;
+    margin: 8px 0 0;
+    font-size: 1.0625rem;
+  }
+
   .source-more {
     display: flex;
     align-items: center;

@@ -3,6 +3,9 @@ import type { Source } from "./sourceApi";
 
 /** What a user may want to know about a source before opening it. */
 function sourceNote(source: Source): string {
+  if (source.built_in) {
+    return "Built in";
+  }
   if (source.has_key) {
     return "Has a key";
   }
