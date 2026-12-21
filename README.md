@@ -19,8 +19,8 @@ It runs in your own home, in Home Assistant or in Docker, and needs no account.
 
 ## Install
 
-> [!NOTE]
-> The first release is not out yet. Until then, there is no image to install, and you can [run Artwall from this repository](docs/development.md).
+> [!WARNING]
+> Artwall is new and not ready for everyday use yet. It still needs testing, so expect bugs, and keep a backup of its data. If something goes wrong, please [open an issue](https://github.com/mhjmaas/ArtWall/issues).
 
 ### Home Assistant
 
