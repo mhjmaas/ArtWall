@@ -32,11 +32,16 @@ class NoArtFoundError(RuntimeError):
 
 
 def merge_record(
-    record: ArtworkRecord, previous: ArtworkRecord | None
+    record: ArtworkRecord,
+    previous: ArtworkRecord | None,
+    follow_lists: Callable[[ArtworkRecord], ArtworkRecord],
 ) -> ArtworkRecord:
-    """Keep everything that is stored about an artwork but the facts about its file."""
+    """Keep everything that is stored about an artwork but the facts about its file.
+
+    A new one gets the names of the lists, as a user changed them.
+    """
     if previous is None:
-        return record
+        return follow_lists(record)
     return replace(
         previous,
         id=record.id,
@@ -69,6 +74,7 @@ def stage_records(
     records: Sequence[ArtworkRecord],
     previous_ids: Sequence[str | None],
     load_record: Callable[[str], ArtworkRecord | None],
+    follow_lists: Callable[[ArtworkRecord], ArtworkRecord],
 ) -> None:
     """Stage merged records while previous catalog rows remain readable."""
     connection.execute("DROP TABLE IF EXISTS temp.staged_artworks")
@@ -77,7 +83,7 @@ def stage_records(
     )
     for record, previous_id in zip(records, previous_ids, strict=True):
         previous = load_record(previous_id) if previous_id is not None else None
-        _stage_record(connection, merge_record(record, previous))
+        _stage_record(connection, merge_record(record, previous, follow_lists))
 
 
 def moved_paths(

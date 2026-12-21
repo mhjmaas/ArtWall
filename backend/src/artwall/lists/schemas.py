@@ -1,0 +1,64 @@
+"""What the routes of the lists accept."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, field_validator
+
+from artwall.catalog.edit import MAX_LENGTHS
+from artwall.core.form_input import problem, tidy_text
+
+MAX_NAME = MAX_LENGTHS["tags"]
+MAX_DESCRIPTION = 2000
+
+
+def checked_name(value: object) -> str:
+    """Return a name as it is stored, or tell what is wrong with it."""
+    name = tidy_text(value)
+    if not name:
+        raise problem("Enter a name.")
+    if len(name) > MAX_NAME:
+        raise problem(f"Use at most {MAX_NAME} characters.")
+    return name
+
+
+class NameInput(BaseModel):
+    """A name of an entry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def _check_name(cls, value: object) -> str:
+        return checked_name(value)
+
+
+class AboutInput(NameInput):
+    """What belongs in an entry, and whether the Curator may use it. What is left
+    out stays as it is."""
+
+    description: str | None = None
+    curator_may_use: bool | None = None
+
+    @field_validator("description", mode="before")
+    @classmethod
+    def _check_description(cls, value: object) -> str | None:
+        if value is None:
+            return None
+        description = tidy_text(value, line_breaks=True)
+        if len(description) > MAX_DESCRIPTION:
+            raise problem(f"Use at most {MAX_DESCRIPTION:,} characters.")
+        return description
+
+
+class RenameInput(NameInput):
+    """A new name for an entry, and whether to combine it with one of that name."""
+
+    to: str
+    combine: bool = False
+
+    @field_validator("to", mode="before")
+    @classmethod
+    def _check_to(cls, value: object) -> str:
+        return checked_name(value)

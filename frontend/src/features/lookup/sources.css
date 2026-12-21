@@ -100,38 +100,6 @@
   }
 
   /* A knob in a box, which is at the far end and full ink while it is on. */
-  .source-switch {
-    position: relative;
-    flex: none;
-    width: 50px;
-    height: 44px;
-    cursor: pointer;
-  }
-
-  .source-switch::before {
-    content: "";
-    position: absolute;
-    inset: 10px 2px;
-    border: 1.5px solid currentColor;
-  }
-
-  .source-switch::after {
-    content: "";
-    position: absolute;
-    top: 14px;
-    left: 6px;
-    width: 16px;
-    height: 16px;
-    background: currentColor;
-    opacity: 0.5;
-    transition: translate var(--duration-quick);
-  }
-
-  .source-switch[aria-checked="true"]::after {
-    translate: 22px;
-    opacity: 1;
-  }
-
   .source-row :focus-visible {
     outline-offset: -3px;
   }

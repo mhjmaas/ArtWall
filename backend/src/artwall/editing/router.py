@@ -110,7 +110,7 @@ def _validated(
 def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput) -> str:
     """Spell a style as the list does. Only one from a source can be a new one."""
     style = details.style or ""
-    listed = catalog.find_style(style)
+    listed = catalog.lists.spelling("style", style)
     if listed is not None:
         return listed
     if found.has("style", style):

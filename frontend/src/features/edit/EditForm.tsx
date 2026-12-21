@@ -8,12 +8,14 @@ import FoundRows from "./FoundRows";
 import FoundTags from "./FoundTags";
 import type { FoundField } from "./foundValues";
 import { SearchIcon } from "@/components/icons";
+import { nameKey } from "@/lib/searchText";
 import NamesField from "./NamesField";
 import SuggestField from "./SuggestField";
 import type { EditForm as EditFormState } from "./useEditing";
 
 const addTag = (name: string) => `Add tag “${name}”`;
 const addCollection = (name: string) => `Add collection “${name}”`;
+const addStyle = (name: string) => `Add style “${name}”`;
 
 interface EditFormProps {
   /** Ties the form to its Save button on the ledge. */
@@ -184,10 +186,21 @@ export default function EditForm({
                 placeholder="No style yet"
                 autoCapitalize="words"
                 closed
+                addLabel={addStyle}
                 readOnly={saving}
                 value={draft.style}
                 names={known.styles}
                 onChange={(style) => change({ style })}
+                onChoose={(style) => {
+                  const listed = known.styles.find(
+                    (one) => nameKey(one) === nameKey(style),
+                  );
+                  if (listed) {
+                    change({ style: listed });
+                  } else {
+                    form.addStyle(style);
+                  }
+                }}
               />
             )}
           </EditField>

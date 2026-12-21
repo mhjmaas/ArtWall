@@ -10,12 +10,15 @@ from pathlib import Path
 from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.styles import find_style
 from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
 from artwall.catalog.codec import detail_from_row, record_from_row, row_from_record
-from artwall.catalog.edit import ArtworkEdit, apply_edit, with_known_collections
+from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
+from artwall.catalog.edit import spelled_as_listed as spelled
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
+from artwall.catalog.lists.changes import following_lists
+from artwall.catalog.lists.entries import add_names_from_files
+from artwall.catalog.lists.store import ListStore
 from artwall.catalog.matcher import CatalogMatcher
 from artwall.catalog.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.queries import (
@@ -78,6 +81,7 @@ class Catalog:
         self.db_path = data_dir / "catalog.sqlite3"
         self.saved_searches = SavedSearchStore(data_dir)
         self.folder_marks = FolderMarkStore(data_dir)
+        self.lists = ListStore(data_dir, self.saved_searches)
         self._sections = SnapshotCache(folder_sections)
         self._filter_options = FilterOptionsReader(self.saved_searches, self._sections)
 
@@ -108,11 +112,13 @@ class Catalog:
                 raise NoArtFoundError
             matcher = CatalogMatcher(connection)
             previous_ids = matcher.plan(records)
-            stage_records(connection, records, previous_ids, matcher.get)
+            follow = following_lists(connection)
+            stage_records(connection, records, previous_ids, matcher.get, follow)
             moves = moved_paths(connection, records, previous_ids)
             publish_staged_records(connection)
             follow_moved_folders(connection, moves)
             apply_folder_marks(connection)
+            add_names_from_files(connection)
             remember_former_ids(connection, records, previous_ids)
 
     def last_commit(self) -> CatalogCommit | None:
@@ -246,12 +252,6 @@ class Catalog:
             row = self._find(connection, artwork_id)
         return detail_from_row(row) if row is not None else None
 
-    def find_style(self, name: str) -> str | None:
-        """Return a style as it is spelled in the list, or None if it is not there."""
-        self.initialize()
-        with self.connect() as connection:
-            return find_style(connection, name)
-
     def content_hashes(self) -> set[str]:
         """Return the content hash of every artwork, once for duplicates."""
         self.initialize()
@@ -288,9 +288,8 @@ class Catalog:
             if row is None:
                 return None
             record = detail_from_row(row)
-            record = apply_edit(
-                record, with_known_collections(connection, record, edit)
-            )
+            record = apply_edit(record, spelled(connection, record, edit))
+            add_to_lists(connection, record)
             values = row_from_record(record)
             columns = ", ".join(f"{column} = :{column}" for column in values)
             connection.execute(f"UPDATE artworks SET {columns} WHERE id = :id", values)

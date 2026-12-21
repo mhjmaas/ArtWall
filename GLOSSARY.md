@@ -76,6 +76,10 @@ _Avoid_: AI, assistant, bot
 The one art style of an artwork, such as "Impressionism", or none. Anything more is a tag.
 _Avoid_: movement, genre
 
+**Lists**:
+The styles, tags, and collections that a user sorts their art into, each entry with a sentence about what belongs there and whether the Curator may use it. Artwall starts with the starter lists of styles and tags. Saved searches and folders are not in them.
+_Avoid_: vocabulary, taxonomy, categories
+
 **Kind**:
 What a picture is: Art, AI image, or Other. It is what the mark of its folder says, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Only art is ever sent to a model.
 _Avoid_: type, category
@@ -85,7 +89,7 @@ What a user said a folder holds: Art, AI images, or Other. A folder without one 
 _Avoid_: folder type, label, tag
 
 **Artwall setup**:
-The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, and later the Curator's model and lists.
+The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the lists, and later the Curator's model.
 _Avoid_: settings, preferences, onboarding
 
 **Curation status**:

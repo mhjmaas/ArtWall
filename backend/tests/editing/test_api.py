@@ -175,7 +175,9 @@ def test_names_from_the_file_stay_whatever_they_are(
     odd = ["x" * 300, "bell\u0007", "two  spaces"]
     (art_root / SUNSET).with_suffix(".json").write_text(json.dumps({"tags": odd}))
     with client_factory() as client:
-        assert save(client, {"tags": [*odd, "new"]})["tags"] == [*odd, "new"]
+        stored = detail(client)["tags"]
+        assert stored == ["x" * 300, "bell\u0007", "two spaces"]
+        assert save(client, {"tags": [*stored, "new"]})["tags"] == [*stored, "new"]
 
 
 def test_unknown_artwork_and_nothing_to_save(client: TestClient) -> None:

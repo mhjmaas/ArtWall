@@ -5,6 +5,7 @@ import {
   type CompleteArtwork,
   type DetailChanges,
 } from "@/lib/completeArtwork";
+import { requestResponse } from "@/lib/api";
 import type { FoundReferences } from "./foundValues";
 
 export function saveDetails(
@@ -18,5 +19,14 @@ export function saveDetails(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...changes, found }),
     signal,
+  });
+}
+
+/** Add a style to the list of styles, which the server spells as it keeps it. */
+export async function addStyle(name: string): Promise<void> {
+  await requestResponse("/api/lists/styles", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
   });
 }

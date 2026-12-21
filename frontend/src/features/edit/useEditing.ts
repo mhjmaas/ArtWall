@@ -5,7 +5,8 @@ import {
   type CompleteArtwork,
   type Problems,
 } from "@/lib/completeArtwork";
-import { saveDetails } from "./api";
+import { RequestError, reasonOf } from "@/lib/api";
+import { addStyle, saveDetails } from "./api";
 import {
   reviewDraft,
   type Draft,
@@ -32,6 +33,7 @@ import {
 } from "./foundValues";
 import type { FoundResult } from "@/lib/lookupApi";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
+import { nameKey } from "@/lib/searchText";
 import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
 
 const TIMEOUT_MS = 45_000;
@@ -46,6 +48,8 @@ export interface EditForm extends Omit<Session, "tried" | "refused"> {
   problems: Problems;
   /** Take over what the user typed. */
   change: (changes: Partial<Draft>) => void;
+  /** Add a style to the list, and choose it. */
+  addStyle: (name: string) => void;
   /** Fill in values of a result that was looked up. */
   take: (result: FoundResult, proposals: Proposal[]) => void;
   undo: (field: FoundField) => void;
@@ -100,15 +104,25 @@ export function useEditing({
   const [stops, setStops] = useState(0);
   // The save that the open form waits for.
   const attemptRef = useRef<object | null>(null);
+  // The style that the open form is adding to the list.
+  const addingRef = useRef<object | null>(null);
   useEffect(
     () => () => {
       // However the form closed, what comes of a save is not for the next one.
       attemptRef.current = null;
+      addingRef.current = null;
     },
     [open],
   );
   const loadedNames = useFilterOptions(open, snapshot);
-  const known = useMemo(() => knownNames(loadedNames), [loadedNames.options]);
+  // Until the options of the next snapshot have them.
+  const [addedStyles, setAddedStyles] = useState<string[]>([]);
+  const known = useMemo(() => {
+    const names = knownNames(loadedNames);
+    const listed = new Set(names.styles.map(nameKey));
+    const added = addedStyles.filter((style) => !listed.has(nameKey(style)));
+    return { ...names, styles: [...names.styles, ...added] };
+  }, [loadedNames.options, addedStyles]);
   const review = useMemo(
     () => session && reviewDraft(session.original, session, known),
     [session?.original, session?.draft, session?.fills, known],
@@ -163,6 +177,30 @@ export function useEditing({
     }
   };
 
+  const chooseNewStyle = async (name: string) => {
+    revise((values) => withTyped(values, { style: name }));
+    // What comes of it is only for the form that asked.
+    const attempt = {};
+    addingRef.current = attempt;
+    try {
+      await addStyle(name);
+    } catch (error: unknown) {
+      // Someone else added it meanwhile, which is as good.
+      if (!(error instanceof RequestError && error.status === 409)) {
+        if (addingRef.current === attempt) {
+          update({
+            refused: {
+              style: `The style could not be added. ${reasonOf(error)}`,
+            },
+          });
+        }
+        return;
+      }
+    }
+    // It is in the list either way, until the options of the next snapshot have it.
+    setAddedStyles((styles) => [...styles, name]);
+  };
+
   const complete = artwork && "origins" in artwork ? artwork : null;
   return {
     form: session &&
@@ -181,6 +219,7 @@ export function useEditing({
           ...session.refused,
         },
         change: (changes) => revise((values) => withTyped(values, changes)),
+        addStyle: (name) => void chooseNewStyle(name),
         take: (result, proposals) =>
           revise((values) => takeProposals(values, result, proposals)),
         undo: (field) => revise((values) => undoFill(values, field)),

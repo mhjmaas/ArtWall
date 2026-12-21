@@ -52,7 +52,7 @@ export default function SourceList({
             </button>
             <button
               type="button"
-              className="source-switch"
+              className="switch"
               role="switch"
               aria-checked={source.enabled}
               aria-label={`Use ${source.name}`}

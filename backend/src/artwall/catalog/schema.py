@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from artwall.catalog.lists.entries import add_starter_entries
 from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean.
-STRUCTURE_VERSION = 3
+STRUCTURE_VERSION = 4
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -68,6 +69,25 @@ CREATE TABLE IF NOT EXISTS folder_marks (
     folder TEXT PRIMARY KEY,
     kind TEXT NOT NULL
 );
+-- The styles, tags, and collections to choose from, also those without artworks.
+-- Names that only differ in letter case or spaces are one entry, by their key.
+CREATE TABLE IF NOT EXISTS list_entries (
+    list_name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL,
+    curator_may_use INTEGER NOT NULL,
+    from_files INTEGER NOT NULL,
+    PRIMARY KEY (list_name, name_key)
+);
+-- What a user renamed, combined, or removed, by the key of the old name, so that
+-- newly scanned files follow: the new name, or NULL for a removed one.
+CREATE TABLE IF NOT EXISTS list_changes (
+    list_name TEXT NOT NULL,
+    name_key TEXT NOT NULL,
+    name TEXT,
+    PRIMARY KEY (list_name, name_key)
+);
 CREATE TABLE IF NOT EXISTS saved_searches (
     name TEXT PRIMARY KEY,
     text_query TEXT NOT NULL DEFAULT '',
@@ -107,5 +127,7 @@ def initialize_database(data_dir: Path, db_path: Path) -> None:
         if not exists:
             connection.executescript(
                 f"BEGIN IMMEDIATE; {_SCHEMA}"
-                f" PRAGMA application_id = {STRUCTURE_VERSION}; COMMIT;"
+                f" PRAGMA application_id = {STRUCTURE_VERSION};"
             )
+            # In the same transaction, which the connection commits.
+            add_starter_entries(connection)

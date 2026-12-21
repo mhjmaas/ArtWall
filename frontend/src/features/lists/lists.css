@@ -1,0 +1,187 @@
+/* The lists of styles, tags, and collections: one list at a time, its names beside
+   the entry that is chosen, or above it where the panel is narrow. */
+
+@layer components {
+  .lists-tabs {
+    display: flex;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .lists-tabs button {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    padding: 0 8px 1px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .lists-tabs button[aria-pressed="true"] {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .lists-tabs :focus-visible {
+    outline-offset: -4px;
+  }
+
+  .lists-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    margin-top: 18px;
+  }
+
+  .list-names {
+    max-height: 222px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden auto;
+    border-bottom: 1px solid var(--color-label-line);
+    list-style: none;
+    scrollbar-width: thin;
+  }
+
+  .list-names button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px 10px;
+    border-top: 1px solid var(--color-label-line);
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .list-names button[aria-pressed="true"] {
+    --surface-soft: color-mix(
+      in srgb,
+      var(--surface-fill-ink) 82%,
+      var(--surface-ink)
+    );
+
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .list-names :focus-visible {
+    outline-offset: -3px;
+  }
+
+  .list-name {
+    min-width: 0;
+  }
+
+  .list-name b {
+    font-weight: 600;
+  }
+
+  .list-name small,
+  .list-switch small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
+  .list-count {
+    flex: none;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .list-empty {
+    margin: 0;
+    padding: 10px 0;
+    border-block: 1px solid var(--color-label-line);
+    color: var(--surface-soft);
+  }
+
+  .list-add {
+    margin-top: 14px;
+  }
+
+  .list-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 20px;
+    margin-top: 4px;
+  }
+
+  .list-label {
+    display: block;
+    margin-top: 13px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .list-label:first-child {
+    margin-top: 0;
+  }
+
+  .list-label .input-field {
+    margin-top: 6px;
+    font-weight: 500;
+  }
+
+  .list-description {
+    height: auto;
+    padding-block: 10px;
+    line-height: 1.4;
+    resize: vertical;
+  }
+
+  .list-switch {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-label-line);
+    font-weight: 600;
+  }
+
+  .list-question {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 18px;
+    margin-top: 18px;
+    padding: 8px 14px;
+    background: var(--color-note);
+  }
+
+  .list-question p {
+    flex: 1 1 220px;
+    margin: 6px 0;
+  }
+
+  .lists-problem {
+    margin: 12px 0 0;
+    font-weight: 600;
+  }
+
+  .lists-problem p {
+    margin: 0 0 12px;
+  }
+
+  @container setup-panel (width >= 38rem) {
+    .lists-columns {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 30px;
+    }
+
+    .list-names {
+      max-height: 322px;
+    }
+  }
+}

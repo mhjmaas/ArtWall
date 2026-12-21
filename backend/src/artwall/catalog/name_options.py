@@ -56,9 +56,20 @@ def count_curation(connection: sqlite3.Connection) -> CurationCounts:
     )
 
 
-def style_options(style_counts: dict[str, int], unstyled: int) -> list[NameOption]:
-    """Return the styles that artworks have, with those without one as one more."""
-    counts = {name: count for name, count in style_counts.items() if count}
+def style_options(connection: sqlite3.Connection, unstyled: int) -> list[NameOption]:
+    """Return the styles that artworks have, with those without one as one more.
+
+    Those that only differ in letter case or spaces are one, by their most common
+    spelling.
+    """
+    counts: dict[str, int] = {}
+    spellings: dict[str, str] = {}
+    for name, count in connection.execute(
+        "SELECT style, COUNT(*) FROM artworks WHERE style IS NOT NULL"
+        " GROUP BY style ORDER BY COUNT(*) DESC, style"
+    ):
+        spelling = spellings.setdefault(name_key(name), name)
+        counts[spelling] = counts.get(spelling, 0) + count
     if unstyled:
         counts[NO_STYLE] = unstyled
     return [NameOption(name, counts[name]) for name in sorted(counts, key=name_key)]

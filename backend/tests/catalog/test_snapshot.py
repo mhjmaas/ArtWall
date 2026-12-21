@@ -145,10 +145,10 @@ def test_staging_failure_restores_previous_catalog(tmp_path: Path) -> None:
     ]
 
 
-def test_edit_keeps_collections_apart_that_only_differ_in_letter_case(
+def test_collections_that_only_differ_in_letter_case_or_spaces_are_one(
     tmp_path: Path,
 ) -> None:
-    """Sidecars can make such collections, and an edit does not combine them."""
+    """Sidecars can name them so, and the catalog keeps the first spelling."""
     catalog = Catalog(tmp_path)
     names = ("Boats", "boats", "Old  Harbors")
     record = replace(_record("Albums/A.png", "A"), collections=names)
@@ -158,6 +158,6 @@ def test_edit_keeps_collections_apart_that_only_differ_in_letter_case(
 
     assert edited == catalog.get(record.id)
     assert edited is not None
-    assert edited.collections == (*names, "New")
+    assert edited.collections == ("Boats", "Old Harbors", "New")
     assert edited.removed_collections == ()
     assert edited.origins.collections == {"New": Origin("user")}

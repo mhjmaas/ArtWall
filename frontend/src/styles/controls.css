@@ -75,6 +75,39 @@
     text-underline-offset: 4px;
   }
 
+  /* A button with role="switch": a square that slides to the right when on. */
+  .switch {
+    position: relative;
+    flex: none;
+    width: 50px;
+    height: 44px;
+    cursor: pointer;
+  }
+
+  .switch::before {
+    content: "";
+    position: absolute;
+    inset: 10px 2px;
+    border: 1.5px solid currentColor;
+  }
+
+  .switch::after {
+    content: "";
+    position: absolute;
+    top: 14px;
+    left: 6px;
+    width: 16px;
+    height: 16px;
+    background: currentColor;
+    opacity: 0.5;
+    transition: translate var(--duration-quick);
+  }
+
+  .switch[aria-checked="true"]::after {
+    translate: 22px;
+    opacity: 1;
+  }
+
   /* The button is as high as its field, for a finger. The tag in it is smaller. */
   .filter-token {
     display: inline-flex;

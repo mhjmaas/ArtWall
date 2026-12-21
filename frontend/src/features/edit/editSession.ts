@@ -80,10 +80,8 @@ export function knownNames({ options }: LoadedOptions): KnownNames {
   return {
     artists: names(options?.artists).filter((name) => name !== UNKNOWN_ARTIST),
     styles: options?.style_choices ?? [],
-    tags: names(options?.tags),
-    collections: names(
-      options?.collections.filter(({ source }) => source === "sidecar"),
-    ),
+    tags: options?.tag_choices ?? [],
+    collections: options?.collection_choices ?? [],
   };
 }
 

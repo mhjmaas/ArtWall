@@ -195,13 +195,14 @@ def test_each_tag_and_collection_has_its_own_origin(client: TestClient) -> None:
 def test_removed_name_is_forgotten_when_the_user_adds_it_again(
     client: TestClient,
 ) -> None:
-    """Names that only differ in letter case or spaces are the same one."""
+    """Names that only differ in letter case or spaces are the same one, which is
+    spelled as the lists do."""
     _save(client, {"tags": (), "collections": ()})
     after = _save(client, {"tags": (" DUSK",), "collections": ("harbors",)})
 
     assert after["removed_tags"] == ["Sea"]
     assert after["removed_collections"] == ["Seascapes"]
-    assert after["origins"]["tags"] == {"DUSK": USER}
+    assert after["origins"]["tags"] == {"dusk": USER}
 
     respelled = _save(client, {"tags": ("dusk", "Dusk")})
     assert respelled["tags"] == ["dusk"]

@@ -86,12 +86,13 @@ def test_artists_differ_by_more_than_case_and_spaces(gallery: TestClient) -> Non
 
 
 def test_tags_differ_by_more_than_case_and_spaces(gallery: TestClient) -> None:
-    """A tag counts once for an artwork, however often its sidecar repeats it."""
+    """A tag counts once for an artwork, however often its sidecar repeats it, by
+    the first of its spellings there."""
     assert named_counts(gallery, "tags") == {
         "boats": 1,
         "cliffs": 1,
         "garden": 1,
-        "Sea": 3,
+        "sea": 3,
     }
     assert found(gallery, tag="SEA ") == {"Cliffs", "Boats", "Night"}
     assert found(gallery, tag=["garden", "boats"]) == {"Garden", "Boats"}

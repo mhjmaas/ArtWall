@@ -1,0 +1,106 @@
+/** The lists of styles, tags, and collections that a user sorts their art into. */
+
+import { isRecord, requestValidated } from "@/lib/api";
+
+const ADDRESS = "/api/lists";
+
+export type ListName = "styles" | "tags" | "collections";
+
+export const LIST_NAMES: ListName[] = ["styles", "tags", "collections"];
+
+/** A style, tag, or collection, with how much uses it. */
+export interface ListEntry {
+  name: string;
+  /** What belongs here, in a sentence. Empty when the user has not said. */
+  description: string;
+  curator_may_use: boolean;
+  /** It came from sidecars or keywords in the pictures. */
+  from_files: boolean;
+  /** The works that have it. */
+  count: number;
+  /** The saved searches that filter by it. */
+  searches: number;
+}
+
+export type Lists = Record<ListName, ListEntry[]>;
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 0;
+
+function isListEntry(value: unknown): value is ListEntry {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    typeof value.description === "string" &&
+    typeof value.curator_may_use === "boolean" &&
+    typeof value.from_files === "boolean" &&
+    isCount(value.count) &&
+    isCount(value.searches)
+  );
+}
+
+function isLists(value: unknown): value is Lists {
+  return (
+    isRecord(value) &&
+    LIST_NAMES.every((name) => {
+      const entries = value[name];
+      return Array.isArray(entries) && entries.every(isListEntry);
+    })
+  );
+}
+
+function send(address: string, method: string, body?: object): Promise<Lists> {
+  return requestValidated(
+    address,
+    {
+      method,
+      headers: { "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+    },
+    isLists,
+  );
+}
+
+export function requestLists(signal: AbortSignal): Promise<Lists> {
+  return requestValidated(ADDRESS, { signal }, isLists);
+}
+
+export function addEntry(list: ListName, name: string): Promise<Lists> {
+  return send(`${ADDRESS}/${list}`, "POST", { name });
+}
+
+/** Change what belongs in an entry, or whether the Curator may use it. */
+export function describeEntry(
+  list: ListName,
+  name: string,
+  about: { description?: string; curator_may_use?: boolean },
+): Promise<Lists> {
+  return send(`${ADDRESS}/${list}`, "PATCH", { name, ...about });
+}
+
+/** Rename an entry everywhere, or combine it with the one that has the new name. */
+export function renameEntry(
+  list: ListName,
+  name: string,
+  to: string,
+  combine: boolean,
+): Promise<Lists> {
+  return send(`${ADDRESS}/${list}/rename`, "POST", { name, to, combine });
+}
+
+export function removeEntry(list: ListName, name: string): Promise<Lists> {
+  return send(
+    `${ADDRESS}/${list}?${new URLSearchParams({ name }).toString()}`,
+    "DELETE",
+  );
+}
+
+/** Remove the entries of a list that no work has. */
+export function removeUnused(list: ListName): Promise<Lists> {
+  return send(`${ADDRESS}/${list}/unused`, "DELETE");
+}
+
+/** Add the starter entries that are missing. */
+export function bringBackStarterLists(): Promise<Lists> {
+  return send(`${ADDRESS}/starter`, "POST");
+}

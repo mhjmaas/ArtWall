@@ -41,11 +41,11 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | --- | --- |
 | `app.py` | `create_app`, which puts the packages together and includes their routers |
 | `editing/` | Saving what a user changed about an artwork |
-| `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; sending artwork to a Frame, and practice sends; the browser app's page at each of its addresses |
+| `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `lists/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; the routes of the styles, tags, and collections; sending artwork to a Frame, and practice sends; the browser app's page at each of its addresses |
 | `scanning/`, `thumbnails/` | When the art root is scanned and what is known about it; making and keeping thumbnails, and serving them and the originals |
-| `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, the Active result set with its filters and options, saved searches, folder marks and the kind they give artworks, and what saving an edit changes |
+| `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, the Active result set with its filters and options, saved searches, folder marks and the kind they give artworks, the lists of styles, tags, and collections in `catalog/lists/` with what renaming and removing them changes, and what saving an edit changes |
 | `art_root/` | Finding images in the art root, reading them and their sidecars, telling changed files, and watching it |
-| `artworks/` | What an artwork is: its record, origins, styles, and how names and words are compared |
+| `artworks/` | What an artwork is: its record, origins, the starter lists of styles and tags, and how names and words are compared |
 | `core/` | Settings, the database connection, background work, the status feed, logging, tidy text, and checking form input |
 
 The frontend's folders in `frontend/src/`. Shared folders import no feature, features import no other feature, and only `app/` puts features together.
@@ -62,6 +62,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/sending/` | The send panel and mats |
 | `features/setup/` | Artwall setup: its panels at the side, and the one that is open |
 | `features/folders/` | The folder list in Artwall setup, where each folder is marked as art, AI images, or other |
+| `features/lists/` | The styles, tags, and collections in Artwall setup: adding, describing, renaming, combining, and removing them |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address, browser history, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |

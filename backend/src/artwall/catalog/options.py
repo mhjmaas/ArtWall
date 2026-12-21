@@ -9,9 +9,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 
 from artwall.artworks.search_text import PERIODS, UNKNOWN_ARTIST, name_key
-from artwall.artworks.styles import count_styles
 from artwall.catalog.active_filters import filter_condition, saved_filters
 from artwall.catalog.codec import string_list
+from artwall.catalog.lists.entries import entry_names
 from artwall.catalog.name_options import NameOption, count_curation, style_options
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
@@ -65,8 +65,11 @@ class FilterOptions:
     years: list[NameOption]
     tags: list[NameOption]
     styles: list[NameOption]
-    # Every style to choose from in the edit form, also those without works.
+    # Every style, tag, and collection of the lists, to choose from in the edit
+    # form, also those without works: the styles by name, the others most used first.
     style_choices: list[str]
+    tag_choices: list[str]
+    collection_choices: list[str]
     # Every kind and every curation status, also those without works.
     kinds: list[NameOption]
     statuses: list[NameOption]
@@ -83,6 +86,8 @@ class _StoredOptions:
     tags: list[NameOption]
     styles: list[NameOption]
     style_choices: list[str]
+    tag_choices: list[str]
+    collection_choices: list[str]
     kinds: list[NameOption]
     statuses: list[NameOption]
 
@@ -125,6 +130,8 @@ class FilterOptionsReader:
                 tags=stored.tags,
                 styles=stored.styles,
                 style_choices=stored.style_choices,
+                tag_choices=stored.tag_choices,
+                collection_choices=stored.collection_choices,
                 kinds=stored.kinds,
                 statuses=stored.statuses,
             )
@@ -221,21 +228,35 @@ def _stored_options(
         periods[period] += 1
         set_counts[collections] += 1
         set_starts.setdefault(collections, order)
-    style_counts = count_styles(connection)
     curation = count_curation(connection)
+    tag_options = tags.options()
+    collections = _sidecar_collections(connection, set_counts, set_starts)
     return _StoredOptions(
         folders=_folder_options(sections),
-        collections=_sidecar_collections(connection, set_counts, set_starts),
+        collections=collections,
         artists=artists.options(),
         years=[
             NameOption(period, periods[period]) for period in PERIODS if periods[period]
         ],
-        tags=tags.options(),
-        styles=style_options(style_counts, curation.unstyled),
-        style_choices=list(style_counts),
+        tags=tag_options,
+        styles=style_options(connection, curation.unstyled),
+        style_choices=entry_names(connection, "style"),
+        tag_choices=_most_used_first(entry_names(connection, "tag"), tag_options),
+        collection_choices=_most_used_first(
+            entry_names(connection, "collection"),
+            [NameOption(one.name, one.count) for one in collections],
+        ),
         kinds=curation.kinds,
         statuses=curation.statuses,
     )
+
+
+def _most_used_first(names: list[str], used: list[NameOption]) -> list[str]:
+    """Order the names of a list by how many artworks have them."""
+    counts: Counter[str] = Counter()
+    for option in used:
+        counts[name_key(option.name)] += option.count
+    return sorted(names, key=lambda name: -counts[name_key(name)])
 
 
 def _sidecar_collections(

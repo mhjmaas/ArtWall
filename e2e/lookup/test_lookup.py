@@ -139,7 +139,8 @@ def test_chosen_values_are_filled_in_and_saved(
         for field in ("title", "artist", "style", "description"):
             assert origins[field] == origin
         assert origins["year"] == {"type": "user"}
-        assert origins["tags"] == {"Oil": {"type": "file"}, "beds": origin}
+        # The file's "Oil" is spelled as the starter tag is.
+        assert origins["tags"] == {"oil": {"type": "file"}, "beds": origin}
 
         open_form(page)
         expect(button(page, "Look it up")).to_be_visible()

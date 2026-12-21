@@ -10,7 +10,7 @@ from typing import TypedDict, get_args
 from artwall.artworks.origins import USER, NameOrigins, OriginField, Origins
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
-from artwall.catalog.codec import string_list
+from artwall.catalog.lists.entries import add_entry, find_entry
 from artwall.core.text import tidy_name
 
 # The kind is not one of them, because it follows the folder until a user chose it.
@@ -135,26 +135,36 @@ def apply_edit(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
     )
 
 
-def with_known_collections(
+def spelled_as_listed(
     connection: sqlite3.Connection, record: ArtworkRecord, edit: ArtworkEdit
 ) -> ArtworkEdit:
-    """Spell added collections as the catalog does.
+    """Spell new tags and collections as the lists do.
 
     Filters compare collections exactly, so another spelling would be another one.
     """
-    names = edit.changes.get("collections", ())
-    if all(name in record.collections for name in names):
-        return edit
-    known = {
-        name
-        for (names_of_one,) in connection.execute(
-            "SELECT DISTINCT collections FROM artworks"
-        )
-        for name in string_list(names_of_one)
-    }
-    # The first of several spellings, the same one every time.
-    spellings = {name_key(name): name for name in sorted(known, reverse=True)}
-    spelled = tuple(
-        name if name in known else spellings.get(name_key(name), name) for name in names
-    )
-    return replace(edit, changes={**edit.changes, "collections": spelled})
+    changes = dict(edit.changes)
+    for part, list_name, kept in (
+        ("tags", "tag", record.tags),
+        ("collections", "collection", record.collections),
+    ):
+        if part in changes:
+            changes[part] = tuple(
+                name
+                if name in kept
+                else find_entry(connection, list_name, name) or name
+                for name in changes[part]
+            )
+    return replace(edit, changes=EditedFields(**changes))
+
+
+def add_to_lists(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
+    """Give the style, tags, and collections of an artwork an entry in the lists.
+
+    A user saved them, so those that are new are the user's.
+    """
+    if record.style:
+        add_entry(connection, "style", record.style)
+    for name in record.tags:
+        add_entry(connection, "tag", name)
+    for name in record.collections:
+        add_entry(connection, "collection", name)

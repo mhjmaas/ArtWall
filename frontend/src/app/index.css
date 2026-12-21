@@ -22,6 +22,7 @@
 @import "../features/lookup/sources.css";
 @import "../features/setup/setup.css";
 @import "../features/folders/folders.css";
+@import "../features/lists/lists.css";
 
 @layer base {
   body {

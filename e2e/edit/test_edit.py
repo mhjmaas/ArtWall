@@ -273,8 +273,9 @@ def test_phone_has_one_column_above_its_keyboard(
         expect(count(page)).to_contain_text("1 change")
         box(page, "Tags").tap()
         box(page, "Tags").fill("sea")
-        page.get_by_role("option", name="Seascape").tap()
-        expect(button(page, "Remove tag Seascape")).to_be_visible()
+        # The file's "Seascape" is the starter tag, which is spelled so.
+        page.get_by_role("option", name="seascape", exact=True).tap()
+        expect(button(page, "Remove tag seascape")).to_be_visible()
         save.tap()
         expect(page.get_by_text("Details saved.")).to_be_in_viewport()
 

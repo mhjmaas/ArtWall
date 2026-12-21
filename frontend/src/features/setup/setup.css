@@ -27,6 +27,10 @@
     overflow-wrap: anywhere;
   }
 
+  .setup-panel {
+    container: setup-panel / inline-size;
+  }
+
   .setup-nav h1,
   .setup-panel h2 {
     margin: 0 0 14px;

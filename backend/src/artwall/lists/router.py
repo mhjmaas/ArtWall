@@ -1,0 +1,138 @@
+"""HTTP routes that read and change the lists of styles, tags, and collections."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import asdict
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Body, HTTPException
+
+from artwall.artworks.starter_lists import ListName
+from artwall.catalog.lists.store import (
+    EntryExistsError,
+    Lists,
+    ListStore,
+    UnknownEntryError,
+)
+from artwall.core.form_input import validated
+from artwall.lists.schemas import AboutInput, NameInput, RenameInput
+
+# By their names in addresses and answers.
+_LISTS: dict[str, ListName] = {
+    "styles": "style",
+    "tags": "tag",
+    "collections": "collection",
+}
+
+
+def lists_payload(lists: Lists) -> dict[str, Any]:
+    """Return the lists as the API answers them."""
+    return {
+        f"{list_name}s": [asdict(entry) for entry in entries]
+        for list_name, entries in lists.items()
+    }
+
+
+def _list_name(name: str) -> ListName:
+    try:
+        return _LISTS[name]
+    except KeyError as error:
+        raise HTTPException(status_code=404, detail="There is no such list.") from error
+
+
+def _unknown(error: UnknownEntryError) -> HTTPException:
+    return HTTPException(status_code=404, detail="This list does not have it.")
+
+
+def _exists(error: EntryExistsError) -> HTTPException:
+    return HTTPException(
+        status_code=409,
+        detail=f"There is a {error.list_name} “{error.name}” already.",
+    )
+
+
+def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIRouter:
+    """Build the routes of the lists. What changes the artworks or the choices of
+    the edit form is followed by open windows."""
+    router = APIRouter(prefix="/api/lists", tags=["lists"])
+
+    @router.get("")
+    def read_lists() -> dict[str, Any]:
+        """List every style, tag, and collection with how much uses it."""
+        return lists_payload(store.lists())
+
+    # Before the routes of one list, which would take its name for one.
+    @router.post("/starter")
+    def bring_back_starter_lists() -> dict[str, Any]:
+        """Add the starter entries that are missing, with what belongs in them."""
+        lists = store.bring_back_starter_entries()
+        on_changed()
+        return lists_payload(lists)
+
+    @router.post("/{list_name}")
+    def add_entry(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Add a name to a list."""
+        which = _list_name(list_name)
+        entry = validated(NameInput, payload)
+        try:
+            lists = store.add(which, entry.name)
+        except EntryExistsError as error:
+            raise _exists(error) from error
+        on_changed()
+        return lists_payload(lists)
+
+    @router.patch("/{list_name}")
+    def describe_entry(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Change what belongs in an entry, and whether the Curator may use it."""
+        which = _list_name(list_name)
+        about = validated(AboutInput, payload)
+        try:
+            return lists_payload(
+                store.describe(
+                    which, about.name, about.description, about.curator_may_use
+                )
+            )
+        except UnknownEntryError as error:
+            raise _unknown(error) from error
+
+    @router.post("/{list_name}/rename")
+    def rename_entry(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Rename an entry on every artwork and in saved searches, or combine it
+        with one that has the new name."""
+        which = _list_name(list_name)
+        names = validated(RenameInput, payload)
+        try:
+            lists = store.rename(which, names.name, names.to, names.combine)
+        except UnknownEntryError as error:
+            raise _unknown(error) from error
+        except EntryExistsError as error:
+            raise _exists(error) from error
+        on_changed()
+        return lists_payload(lists)
+
+    @router.delete("/{list_name}/unused")
+    def remove_unused_entries(list_name: str) -> dict[str, Any]:
+        """Remove every entry of a list that no artwork has."""
+        lists = store.remove_unused(_list_name(list_name))
+        on_changed()
+        return lists_payload(lists)
+
+    @router.delete("/{list_name}")
+    def remove_entry(list_name: str, name: str) -> dict[str, Any]:
+        """Remove an entry, and take it off every artwork and saved search."""
+        which = _list_name(list_name)
+        try:
+            lists = store.remove(which, name)
+        except UnknownEntryError as error:
+            raise _unknown(error) from error
+        on_changed()
+        return lists_payload(lists)
+
+    return router

@@ -1,5 +1,6 @@
 import FoldersPanel from "@/features/folders/FoldersPanel";
 import { useFolders } from "@/features/folders/useFolders";
+import ListsPanel from "@/features/lists/ListsPanel";
 import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
 import SetupPage from "@/features/setup/SetupPage";
 
@@ -29,6 +30,14 @@ export default function SetupScreen({
           title: "What is in each folder",
           hint: "A folder follows the one around it until you mark it.",
           content: <FoldersPanel marks={folders} />,
+        },
+        {
+          id: "lists",
+          name: "Styles, tags and collections",
+          note: "What the Curator sorts into",
+          title: "What your art is sorted into",
+          hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
+          content: <ListsPanel />,
         },
       ]}
       links={[

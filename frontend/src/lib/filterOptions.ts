@@ -47,8 +47,11 @@ export interface FilterOptions {
   tags: NameChoice[];
   /** Those that artworks have, and "No style yet". */
   styles: NameChoice[];
-  /** Every style to choose from, also those that no artwork has yet. */
+  /** Every style of the lists, also those that no artwork has yet, by name. */
   style_choices: string[];
+  /** Every tag and collection of the lists, the most used first. */
+  tag_choices: string[];
+  collection_choices: string[];
   /** Every one of them in order, also without works. */
   kinds: ValueChoice<Kind>[];
   statuses: ValueChoice<CurationStatus>[];
@@ -127,6 +130,8 @@ function isFilterOptions(value: unknown): value is FilterOptions {
     isNameChoices(value.tags) &&
     isNameChoices(value.styles) &&
     isStringArray(value.style_choices) &&
+    isStringArray(value.tag_choices) &&
+    isStringArray(value.collection_choices) &&
     isValueChoices(value.kinds, isKind) &&
     isValueChoices(value.statuses, isStatus)
   );
