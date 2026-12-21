@@ -1,0 +1,32 @@
+"""Every tool by its name."""
+
+from __future__ import annotations
+
+from pydantic_ai import Tool
+
+from artwall.curator.task import ToolName
+from artwall.curator.tools.answers import reported
+from artwall.curator.tools.art import (
+    find_art,
+    look_at_picture,
+    look_through_art_folders,
+    read_artwork,
+)
+from artwall.curator.tools.lists import read_lists
+from artwall.curator.tools.sources import look_at_found_picture, search_sources
+from artwall.curator.workbench import Workbench
+
+TOOLS: dict[ToolName, Tool[Workbench]] = {
+    "look_through_art_folders": Tool(reported(look_through_art_folders)),
+    "find_art": Tool(reported(find_art)),
+    "read_artwork": Tool(reported(read_artwork)),
+    "look_at_picture": Tool(reported(look_at_picture)),
+    "read_lists": Tool(reported(read_lists)),
+    "search_sources": Tool(reported(search_sources)),
+    "look_at_found_picture": Tool(reported(look_at_found_picture)),
+}
+
+# The tools that send pictures, which only a model that is to see them gets.
+PICTURE_TOOLS: frozenset[ToolName] = frozenset(
+    {"look_at_picture", "look_at_found_picture"}
+)

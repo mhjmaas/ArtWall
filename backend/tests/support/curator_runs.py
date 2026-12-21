@@ -1,0 +1,41 @@
+"""Running the Curator's tasks on scripted models, with a stored model."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+
+from fastapi.testclient import TestClient
+from pydantic_ai.models import Model
+
+from artwall.curator.connection import Connection
+from artwall.curator.store import ModelStore, StoredModel
+from support.scripted_model import Script
+
+
+def connected_to(*scripts: Script) -> Callable[..., Any]:
+    """Connect each task to the next script's model."""
+    waiting = list(scripts)
+
+    @asynccontextmanager
+    async def connect(connection: Connection) -> AsyncIterator[Model]:
+        yield waiting.pop(0).model()
+
+    return connect
+
+
+def stored(data_dir: Path, **connection: Any) -> ModelStore:
+    """Store a model, with other settings if given."""
+    store = ModelStore(data_dir)
+    settings = {"address": "http://model.example/v1", "model": "fake", **connection}
+    store.change(lambda _: StoredModel(Connection(**settings)))
+    return store
+
+
+def artwork_id(client: TestClient, filename: str) -> str:
+    """Return the ID of the artwork with this file name."""
+    items = client.get("/api/art", params={"limit": 100}).json()["items"]
+    [found] = [item["id"] for item in items if item["filename"] == filename]
+    return str(found)

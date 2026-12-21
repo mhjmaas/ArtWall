@@ -1,6 +1,9 @@
-/** The Curator's model: its settings, the names of models, and testing it. */
+/** The Curator's model: its settings, the names of models, and testing it; and
+the Curator's log: whether it is on, the tasks it kept, and one in full. */
 
 import {
+  isFiniteNumber,
+  isNullableNumber,
   isRecord,
   isStringArray,
   requestResponse,
@@ -8,6 +11,7 @@ import {
 } from "@/lib/api";
 
 const ADDRESS = "/api/curator/model";
+const LOG_ADDRESS = "/api/curator/log";
 
 export const AT_ONCE = [1, 2, 4, 8] as const;
 export type AtOnce = (typeof AT_ONCE)[number];
@@ -148,4 +152,87 @@ export function testModel(): Promise<ModelTest> {
 /** Use the model although its test found that it misses something. */
 export function chooseModelAnyway(): Promise<CuratorModel> {
   return post(`${ADDRESS}/use-anyway`, isCuratorModel);
+}
+
+
+/** A task as the list shows it. */
+export interface LoggedTask {
+  id: string;
+  /** Seconds since 1970, when it started. */
+  started_at: number;
+  /** The artwork it was about, or what the task is called. */
+  title: string;
+  result: string;
+  seconds: number;
+}
+
+/** One step of a task: who did what, how long it took, and what was said. */
+export interface LogEntry {
+  who: string;
+  seconds: number | null;
+  text: string;
+}
+
+export interface CuratorLog {
+  on: boolean;
+  /** The latest first. */
+  tasks: LoggedTask[];
+}
+
+function isLoggedTask(value: unknown): value is LoggedTask {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    isFiniteNumber(value.started_at) &&
+    typeof value.title === "string" &&
+    typeof value.result === "string" &&
+    isFiniteNumber(value.seconds)
+  );
+}
+
+function isLogEntry(value: unknown): value is LogEntry {
+  return (
+    isRecord(value) &&
+    typeof value.who === "string" &&
+    isNullableNumber(value.seconds) &&
+    typeof value.text === "string"
+  );
+}
+
+function isCuratorLog(value: unknown): value is CuratorLog {
+  return (
+    isRecord(value) &&
+    typeof value.on === "boolean" &&
+    Array.isArray(value.tasks) &&
+    value.tasks.every(isLoggedTask)
+  );
+}
+
+const isEntries = (value: unknown): value is { entries: LogEntry[] } =>
+  isRecord(value) && Array.isArray(value.entries) && value.entries.every(isLogEntry);
+
+export function requestLog(signal?: AbortSignal): Promise<CuratorLog> {
+  return requestValidated(LOG_ADDRESS, { signal }, isCuratorLog);
+}
+
+/** Switch the log on, or off, which removes what it kept. */
+export function switchLog(on: boolean): Promise<CuratorLog> {
+  return requestValidated(
+    LOG_ADDRESS,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ on }),
+    },
+    isCuratorLog,
+  );
+}
+
+/** Return what happened in one task, step by step. */
+export async function requestEntries(
+  taskId: string,
+  signal?: AbortSignal,
+): Promise<LogEntry[]> {
+  const address = `${LOG_ADDRESS}/${encodeURIComponent(taskId)}`;
+  return (await requestValidated(address, { signal }, isEntries)).entries;
 }

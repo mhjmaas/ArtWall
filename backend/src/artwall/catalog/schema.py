@@ -8,7 +8,7 @@ from artwall.catalog.lists.entries import add_starter_entries
 from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean.
-STRUCTURE_VERSION = 4
+STRUCTURE_VERSION = 5
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS artworks (
     removed_collections TEXT NOT NULL,
     origins TEXT NOT NULL,
     curators_notes TEXT,
+    -- What the Curator's latest task on it did, in plain words, as a JSON list.
+    curator_steps TEXT NOT NULL DEFAULT '[]',
     description TEXT
 );
 CREATE INDEX IF NOT EXISTS artworks_sha256

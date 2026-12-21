@@ -1,0 +1,27 @@
+"""The tool that reads the user's lists of styles, tags, and collections."""
+
+from __future__ import annotations
+
+from fastapi.concurrency import run_in_threadpool
+from pydantic_ai import RunContext
+
+from artwall.curator.tools.answers import Answer
+from artwall.curator.workbench import Workbench
+
+
+async def read_lists(ctx: RunContext[Workbench]) -> Answer:
+    """Return the styles, tags, and collections to choose from, each with what
+    belongs there and whether you may use it."""
+    lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
+    value = {
+        f"{list_name}s": [
+            {
+                "name": entry.name,
+                "what_belongs_here": entry.description,
+                "curator_may_use": entry.curator_may_use,
+            }
+            for entry in entries
+        ]
+        for list_name, entries in lists.items()
+    }
+    return Answer(value, ("Read the lists",))

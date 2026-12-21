@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import random
 import sqlite3
 from collections.abc import Sequence
@@ -29,7 +30,12 @@ from artwall.catalog.queries import (
 )
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
-from artwall.catalog.sections import FolderSections, folder_sections
+from artwall.catalog.sections import (
+    FolderSection,
+    FolderSections,
+    art_folders,
+    folder_sections,
+)
 from artwall.catalog.snapshot import (
     CatalogCommit,
     NoArtFoundError,
@@ -181,6 +187,12 @@ class Catalog:
                 sections=self._sections.read(connection),
             )
 
+    def art_folders(self) -> list[FolderSection]:
+        """Return the folders that hold art, in catalog order, with their art."""
+        self.initialize()
+        with self.connect() as connection:
+            return art_folders(connection)
+
     def place_of(self, artwork_id: str, filters: ActiveFilters) -> ArtworkPlace:
         """Find an artwork in the Active result set, also by a former ID."""
         self.initialize()
@@ -274,6 +286,21 @@ class Catalog:
                 "SELECT * FROM artworks WHERE id = ?", (artwork_id,)
             ).fetchone()
         return detail_from_row(row) if row is not None else None
+
+    def keep_curator_steps(self, artwork_id: str, steps: Sequence[str]) -> bool:
+        """Keep what the Curator's latest task on an artwork did, in place of what
+        an earlier one did. Return False for an artwork that is gone."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self._find(connection, artwork_id)
+            if row is None:
+                return False
+            connection.execute(
+                "UPDATE artworks SET curator_steps = ? WHERE id = ?",
+                (json.dumps(list(steps)), row["id"]),
+            )
+        return True
 
     def save_edit(self, artwork_id: str, edit: ArtworkEdit) -> ArtworkRecord | None:
         """Save what a user changed, and return the artwork, or None if unknown.

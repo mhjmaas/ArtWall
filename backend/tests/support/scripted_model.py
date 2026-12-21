@@ -1,0 +1,108 @@
+"""A model for the Curator's tasks that follows a script, so that tests never call
+a real model and know what it asks for.
+
+It is Pydantic AI's FunctionModel: each request takes the next turn of the script,
+which calls tools or, as a program, runs code that calls them. After the script it
+answers with its last words. It keeps what it was offered and what it got back.
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from typing import Any
+
+from pydantic_ai.messages import (
+    BinaryContent,
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolCallPart,
+    ToolReturnPart,
+    UserPromptPart,
+    is_retry,
+)
+from pydantic_ai.models.function import AgentInfo, FunctionModel
+
+# A turn: tool calls by name and arguments, or a program as text.
+Turn = list[tuple[str, dict[str, Any]]] | str
+
+
+@dataclass
+class Script:
+    """What the model does, and what it saw."""
+
+    turns: list[Turn] = field(default_factory=list)
+    last_words: str = "Done."
+    # The names of the tools in each request.
+    offered: list[list[str]] = field(default_factory=list)
+    instructions: list[str | None] = field(default_factory=list)
+    # The messages of each request, as they came.
+    requests: list[list[ModelMessage]] = field(default_factory=list)
+
+    def model(self) -> FunctionModel:
+        return FunctionModel(self._reply)
+
+    def _reply(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
+        self.offered.append([tool.name for tool in info.function_tools])
+        self.instructions.append(info.instructions)
+        self.requests.append(list(messages))
+        turn_number = len(self.requests) - 1
+        if turn_number >= len(self.turns):
+            return ModelResponse(parts=[TextPart(self.last_words)])
+        turn = self.turns[turn_number]
+        if isinstance(turn, str):
+            return ModelResponse(parts=[ToolCallPart("run_code", {"code": turn})])
+        return ModelResponse(
+            parts=[ToolCallPart(name, arguments) for name, arguments in turn]
+        )
+
+    @property
+    def answers(self) -> list[Any]:
+        """What the tools answered, in order, with JSON text read."""
+        return [
+            _read(part.content)
+            for messages in self.requests[1:]
+            for part in _new_parts(messages)
+            if isinstance(part, ToolReturnPart) and not is_retry(part)
+        ]
+
+    @property
+    def retries(self) -> list[str]:
+        """What the model was asked to do again."""
+        return [
+            str(part.content)
+            for messages in self.requests[1:]
+            for part in _new_parts(messages)
+            if is_retry(part)
+        ]
+
+    @property
+    def pictures(self) -> list[BinaryContent]:
+        """The pictures that reached the model."""
+        return [
+            content
+            for messages in self.requests
+            for part in _new_parts(messages)
+            if isinstance(part, UserPromptPart) and not isinstance(part.content, str)
+            for content in part.content
+            if isinstance(content, BinaryContent)
+        ]
+
+    def first_request(self) -> list[ModelMessage]:
+        return self.requests[0]
+
+
+def _new_parts(messages: list[ModelMessage]) -> list[Any]:
+    last = messages[-1]
+    return list(last.parts) if isinstance(last, ModelRequest) else []
+
+
+def _read(content: Any) -> Any:
+    if isinstance(content, str):
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError:
+            return content
+    return content

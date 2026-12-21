@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, HTTPException
@@ -11,7 +12,8 @@ from fastapi.concurrency import run_in_threadpool
 
 from artwall.core.form_input import validated
 from artwall.curator.connection import Limits, model_names
-from artwall.curator.schemas import ModelInput, NamesInput
+from artwall.curator.log import CuratorLog
+from artwall.curator.schemas import LogSwitch, ModelInput, NamesInput
 from artwall.curator.settings import applied, key_for
 from artwall.curator.store import (
     ModelStore,
@@ -132,5 +134,51 @@ def create_curator_model_router(store: ModelStore, limits: Limits) -> APIRouter:
         """Use the model despite what its test found."""
         with store_problems():
             return _public(store.change(lambda stored: stored.used_anyway()))
+
+    return router
+
+
+def create_curator_log_router(log: CuratorLog) -> APIRouter:
+    """Build the routes of the Curator's log, which only this computer reads."""
+    router = APIRouter(prefix="/api/curator/log")
+
+    def listed() -> dict[str, Any]:
+        return {
+            "on": log.on,
+            "tasks": [
+                {
+                    "id": task.id,
+                    "started_at": task.started_at,
+                    "title": task.title,
+                    "result": task.result,
+                    "seconds": task.seconds,
+                }
+                for task in log.tasks()
+            ],
+        }
+
+    @router.get("")
+    def read_log() -> dict[str, Any]:
+        """Tell whether the log is on, and list its tasks, the latest first."""
+        return listed()
+
+    @router.get("/{task_id}")
+    def read_task(task_id: str) -> dict[str, Any]:
+        """Return one task in full."""
+        task = log.task(task_id)
+        if task is None:
+            raise HTTPException(404, "This task is not in the log.")
+        return asdict(task)
+
+    @router.put("")
+    def switch_log(payload: LogSwitch) -> dict[str, Any]:
+        """Switch the log on, or off, which removes what it kept."""
+        try:
+            log.switch(payload.on)
+        except OSError as error:
+            raise HTTPException(
+                500, "The Curator's log could not be changed."
+            ) from error
+        return listed()
 
     return router

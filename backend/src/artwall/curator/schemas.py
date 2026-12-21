@@ -74,3 +74,11 @@ class NamesInput(BaseModel):
 
     address: Annotated[str, BeforeValidator(_address)]
     key: Annotated[str | None, BeforeValidator(_key)] = None
+
+
+class LogSwitch(BaseModel):
+    """Whether the Curator's log is on."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    on: bool

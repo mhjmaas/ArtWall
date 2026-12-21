@@ -36,13 +36,14 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "folder_kind": record.folder_kind,
         "curation_status": record.curation_status,
         "curators_notes": record.curators_notes,
-        "origins": _origins_payload(record),
+        "curator_steps": list(record.curator_steps),
+        "origins": origins_payload(record),
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
     }
 
 
-def _origins_payload(record: ArtworkRecord) -> dict[str, Any]:
+def origins_payload(record: ArtworkRecord) -> dict[str, Any]:
     """Name the origin of every value; null is for what nobody has filled in."""
     values: dict[OriginField, str | int | None] = {
         "title": record.title,

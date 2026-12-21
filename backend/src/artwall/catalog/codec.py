@@ -61,6 +61,7 @@ def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
         "collections": json.dumps(record.collections),
         "removed_tags": json.dumps(record.removed_tags),
         "removed_collections": json.dumps(record.removed_collections),
+        "curator_steps": json.dumps(record.curator_steps),
         "origins": _encode_origins(record.origins),
         **search_columns(record),
     }
@@ -97,6 +98,7 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
         folder_kind=row["folder_kind"],
         curation_status=row["curation_status"],
         curators_notes=row["curators_notes"],
+        curator_steps=string_list(row["curator_steps"]),
         origins=_decode_origins(row["origins"]),
         removed_tags=string_list(row["removed_tags"]),
         removed_collections=string_list(row["removed_collections"]),

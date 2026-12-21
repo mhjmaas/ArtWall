@@ -125,3 +125,78 @@
     min-height: 420px;
   }
 }
+
+/* The Curator's log in Artwall setup: the tasks it kept, beside the one shown in
+   full, or above it where the panel is narrow. */
+@layer components {
+  .log-empty {
+    margin: 14px 0 0;
+    color: var(--surface-soft);
+  }
+
+  .log-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 18px;
+    margin-top: 16px;
+  }
+
+  .log-tasks.list-names {
+    max-height: 270px;
+  }
+
+  .log-entries {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .log-entries li {
+    padding-block: 9px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .log-entries b {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 1rem;
+  }
+
+  .log-entries b span {
+    flex: none;
+    color: var(--surface-soft);
+    font-size: 0.875rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .log-text {
+    margin-top: 4px;
+    color: var(--surface-ink);
+    font:
+      0.875rem/1.45 ui-monospace,
+      Menlo,
+      monospace;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  @container setup-panel (width >= 44rem) {
+    .log-columns {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+      gap: 24px;
+    }
+
+    .log-tasks.list-names,
+    .log-entries {
+      max-height: 440px;
+    }
+
+    .log-entries {
+      overflow: hidden auto;
+      scrollbar-width: thin;
+    }
+  }
+}

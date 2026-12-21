@@ -44,6 +44,8 @@ class ArtworkRecord:
     folder_kind: ArtworkKind = "other"
     curation_status: CurationStatus = "not-curated"
     curators_notes: str | None = None
+    # What the Curator's latest task on it did, in plain words.
+    curator_steps: tuple[str, ...] = ()
     origins: Origins = field(default_factory=Origins)
     # What a user took off, so that nothing but a user adds it again.
     removed_tags: tuple[str, ...] = ()

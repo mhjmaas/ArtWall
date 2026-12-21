@@ -2,6 +2,8 @@ import FoldersPanel from "@/features/folders/FoldersPanel";
 import { useFolders } from "@/features/folders/useFolders";
 import ModelPanel from "@/features/curator/ModelPanel";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
+import LogPanel from "@/features/curator/LogPanel";
+import { useCuratorLog } from "@/features/curator/useCuratorLog";
 import ListsPanel from "@/features/lists/ListsPanel";
 import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
 import SetupPage from "@/features/setup/SetupPage";
@@ -30,6 +32,8 @@ export default function SetupScreen({
   const sourcesInUse = useSourcesInUse();
   const curatorModel = useCuratorModel();
   const { model } = curatorModel;
+  const curatorLog = useCuratorLog();
+  const { log } = curatorLog;
   return (
     <SetupPage
       startId={startPanel}
@@ -57,6 +61,14 @@ export default function SetupScreen({
           title: "What your art is sorted into",
           hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
           content: <ListsPanel />,
+        },
+        {
+          id: "log",
+          name: "Curator’s log",
+          note: log ? (log.on ? "On, the last 50 tasks" : "Off") : "",
+          title: "Curator’s log",
+          hint: "Everything the Curator and its model said and did, step by step. It stays on this computer.",
+          content: <LogPanel state={curatorLog} />,
         },
       ]}
       links={[

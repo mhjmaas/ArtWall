@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from artwall.core.config import Settings
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.pace import Priority
+from artwall.lookup.picture import fetch_small_picture
 from artwall.lookup.search import search
 from artwall.lookup.source import FieldMapping, Limits, Source
 from support.fake_source import BEDROOM, Answer, InTurns, Museum
@@ -178,6 +179,23 @@ def test_curator_waits_for_a_busy_source(tmp_path: Path, museum: Museum) -> None
     assert [result.title for result in found] == ["The Bedroom"]
     first, second = (request["at"] for request in museum.requests)
     assert second - first >= 0.95
+
+
+def test_curator_waits_for_a_busy_picture(tmp_path: Path, museum: Museum) -> None:
+    museum.answers[PICTURE_PATH] = InTurns(
+        [Answer({}, 429, {"Retry-After": "1"}), picture()]
+    )
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
+    small = asyncio.run(
+        fetch_small_picture(
+            museum_source(museum),
+            f"{museum.base}{PICTURE_PATH}",
+            courtesy,
+            priority=Priority.CURATOR,
+        )
+    )
+    assert small.startswith(b"RIFF")
+    assert museum.paths == [PICTURE_PATH, PICTURE_PATH]
 
 
 # Remembering answers

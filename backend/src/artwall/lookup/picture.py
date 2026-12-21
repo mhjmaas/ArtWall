@@ -9,6 +9,7 @@ from PIL import Image
 
 from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.pace import Priority
 from artwall.lookup.source import Source
 from artwall.thumbnails.store import render_webp
 
@@ -23,13 +24,18 @@ class UnusablePictureError(Exception):
 
 
 async def fetch_small_picture(
-    source: Source, address: str, courtesy: Courtesy
+    source: Source,
+    address: str,
+    courtesy: Courtesy,
+    *,
+    priority: Priority = Priority.BY_HAND,
 ) -> bytes:
     """Return the picture at an address as a small WebP file, the kept one if any.
 
-    Raises SourceError or UnusablePictureError.
+    Raises SourceError or UnusablePictureError. The Curator asks with its own
+    priority, and waits for a busy source.
     """
-    async with SourceClient(source, courtesy) as client:
+    async with SourceClient(source, courtesy, priority=priority) as client:
         small = await client.kept(address, "webp")
         if small is None:
             small = await run_in_threadpool(_small, await client.fetch_picture(address))

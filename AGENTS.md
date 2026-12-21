@@ -40,7 +40,7 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | Package | What it holds |
 | --- | --- |
 | `app.py` | `create_app`, which puts the packages together and includes their routers |
-| `curator/` | The Curator's model: its settings, the one place that builds what talks to it, and testing it |
+| `curator/` | The Curator's model: its settings, the one place that builds what talks to it, and testing it; the engine that runs the Curator's tasks with their tools and limits, and the Curator's log |
 | `editing/` | Saving what a user changed about an artwork |
 | `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `lists/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; the routes of the styles, tags, and collections; sending artwork to a Frame, and practice sends; the browser app's page at each of its addresses |
 | `scanning/`, `thumbnails/` | When the art root is scanned and what is known about it; making and keeping thumbnails, and serving them and the originals |
@@ -64,7 +64,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/setup/` | Artwall setup: its panels at the side, and the one that is open |
 | `features/folders/` | The folder list in Artwall setup, where each folder is marked as art, AI images, or other |
 | `features/lists/` | The styles, tags, and collections in Artwall setup: adding, describing, renaming, combining, and removing them |
-| `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's page, and its part of the menu |
+| `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's log, the Curator's page, and its part of the menu |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address, browser history, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |
