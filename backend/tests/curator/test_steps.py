@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from itertools import islice
 
 from fastapi.testclient import TestClient
 
@@ -45,6 +46,17 @@ def steps_of(
     return texts
 
 
+def assert_told(steps: list[str], *turns: set[str]) -> None:
+    """Check the steps, turn by turn.
+
+    The tools of one turn run at the same time, and each tells its step as soon as it
+    is done, so the steps of one turn can come in any order.
+    """
+    told = iter(steps)
+    assert [set(islice(told, len(turn))) for turn in turns] == list(turns)
+    assert list(told) == []
+
+
 def artwork_id(client: TestClient, filename: str) -> str:
     items = client.get("/api/art", params={"limit": 100}).json()["items"]
     [found] = [item["id"] for item in items if item["filename"] == filename]
@@ -72,16 +84,18 @@ def test_reading_the_art_is_told_in_plain_words(
         ),
     )
 
-    assert steps == [
-        "Looked through the art folders",
-        "Read the lists",
-        "Found 1 work for “rochelle”",
-        "Found no work for “nothing”",
-        "Found 2 works",
-        "Read the details of “Paul Signac La Rochelle”",
-        "Looked at the picture of “Paul Signac La Rochelle”",
-        "Asked for something that is not there, and tries another way",
-    ]
+    assert_told(
+        steps,
+        {"Looked through the art folders", "Read the lists"},
+        {"Found 1 work for “rochelle”"},
+        {"Found no work for “nothing”"},
+        {"Found 2 works"},
+        {
+            "Read the details of “Paul Signac La Rochelle”",
+            "Looked at the picture of “Paul Signac La Rochelle”",
+        },
+        {"Asked for something that is not there, and tries another way"},
+    )
 
 
 def test_searching_and_comparing_is_told_in_plain_words(
