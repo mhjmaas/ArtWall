@@ -1,3 +1,4 @@
+import TakenStep from "@/components/TakenStep";
 import type { ProposingStatus } from "./proposalApi";
 import { count } from "./wording";
 
@@ -44,21 +45,7 @@ export default function ProposalProgress({
         <ul className="proposal-steps" aria-label="Latest steps">
           {steps.map((step, index) => (
             // The same step can be taken twice in a row.
-            <li key={`${index} ${step}`}>
-              <span className="check-box" aria-hidden="true">
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                >
-                  <path d="M1.5 6.5l3 3 6-7" />
-                </svg>
-              </span>
-              {step}
-            </li>
+            <TakenStep key={`${index} ${step.text}`} step={step} />
           ))}
         </ul>
       ) : (

@@ -18,7 +18,7 @@ from artwall.curator.exceptions import NoModelError
 from artwall.curator.log import CuratorLog, LoggedTask
 from artwall.curator.store import ModelStore, StoredModel
 from artwall.curator.task import Task, TaskOutcome, Ways
-from artwall.curator.workbench import Library
+from artwall.curator.workbench import Library, OnDoing, OnStep
 
 Connect = Callable[[Connection], AbstractAsyncContextManager[Model]]
 
@@ -82,13 +82,14 @@ class Curator:
         self,
         task: Task,
         *,
-        on_step: Callable[[str], None] | None = None,
+        on_step: OnStep | None = None,
+        on_doing: OnDoing | None = None,
         seen: dict[str, str] | None = None,
         ways: Ways | None = None,
         keep_steps: bool = True,
     ) -> TaskOutcome:
-        """Run a task on the stored model, telling every step as it is taken, and
-        keeping the works of art that it sees in seen.
+        """Run a task on the stored model, telling every step as it is taken and what
+        it does now, and keeping the works of art that it sees in seen.
 
         It works with the model in the ways that its test found, unless told
         others. Unless told not to, the steps are kept with the task's artworks.
@@ -107,6 +108,7 @@ class Curator:
                 ways or ways_of(stored),
                 self.library,
                 on_step=on_step,
+                on_doing=on_doing,
                 seen=seen,
             )
             seconds = time.monotonic() - started

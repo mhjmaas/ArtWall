@@ -8,6 +8,7 @@ import logging
 from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
+from dataclasses import asdict
 from typing import Any, Literal
 
 from fastapi.concurrency import run_in_threadpool
@@ -20,6 +21,7 @@ from artwall.curator.lists.coverage import coverage_of
 from artwall.curator.lists.task import LIMITS, proposing_task
 from artwall.curator.lists.tool import Accepted
 from artwall.curator.task import TaskLimits, TaskOutcome
+from artwall.curator.workbench import Step
 
 logger = logging.getLogger(__name__)
 
@@ -53,7 +55,7 @@ class ListProposing:
         self._running: asyncio.Task[None] | None = None
         self._art: list[FolderSection] = []
         self._seen: dict[str, str] = {}
-        self._steps: deque[str] = deque(maxlen=STEPS_SHOWN)
+        self._steps: deque[Step] = deque(maxlen=STEPS_SHOWN)
         self._ended: dict[str, str] | None = None
 
     def status(self) -> dict[str, Any]:
@@ -66,7 +68,7 @@ class ListProposing:
             "folders": coverage.folders,
             "works_seen": coverage.works_seen,
             "percent": coverage.percent,
-            "steps": list(self._steps),
+            "steps": [asdict(step) for step in self._steps],
             "ended": self._ended,
         }
 
@@ -132,7 +134,7 @@ class ListProposing:
         plural = "s" if suggested != 1 else ""
         return _ended("suggestions", f"The Curator has {suggested} suggestion{plural}.")
 
-    def _stepped(self, step: str) -> None:
+    def _stepped(self, step: Step) -> None:
         self._steps.append(step)
         self._send()
 

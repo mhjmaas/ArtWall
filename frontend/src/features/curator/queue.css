@@ -42,28 +42,9 @@
     font-size: 1.0625rem;
   }
 
-  .queue-steps {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-    margin: 14px 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: 1.0625rem;
-  }
-
-  .queue-steps li {
-    display: flex;
-    align-items: flex-start;
-    gap: 11px;
-    overflow-wrap: anywhere;
-  }
-
-  .queue-steps li:last-child {
-    font-weight: 700;
-  }
-
   .queue-now {
+    --steps-label-height: 22rem;
+
     display: flex;
     flex-direction: column;
     gap: 24px;
@@ -262,6 +243,10 @@
   }
 
   @media (width >= 40rem) {
+    .queue-now {
+      --steps-label-height: 18rem;
+    }
+
     .queue-tally {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -274,9 +259,8 @@
   @media (width >= 62.5rem) {
     .queue-page {
       grid-template-columns: minmax(0, 1fr) 470px;
-      align-items: center;
+      align-items: start;
       gap: 44px;
-      min-height: 100%;
       padding-block: 32px;
     }
 

@@ -1,3 +1,4 @@
+import { useQueue } from "@/features/curator/useQueue";
 import { useFolders } from "@/features/folders/useFolders";
 import ReadyStep from "@/features/first-setup/ReadyStep";
 import type { Step } from "@/features/first-setup/api";
@@ -15,6 +16,9 @@ interface FirstSetupReadyProps {
   onTry: () => void;
 }
 
+/** How many works it tries at most, as the server does. */
+const TRIED = 12;
+
 const count = (number: number, one: string, many: string) =>
   `${number.toLocaleString("en")} ${number === 1 ? one : many}`;
 
@@ -30,6 +34,9 @@ export default function FirstSetupReady({
   const { folders } = useFolders();
   const { lists } = useLists();
   const sources = useSourcesInUse();
+  // The art that it can try, which leaves out what it curated already.
+  const { status } = useQueue();
+  const few = status && Math.min(TRIED, status.more);
   return (
     <ReadyStep
       rows={[
@@ -76,14 +83,16 @@ export default function FirstSetupReady({
           >
             Start curating
           </button>
-          <button
-            type="button"
-            className="button"
-            disabled={busy}
-            onClick={onTry}
-          >
-            Try 12 works first
-          </button>
+          {few ? (
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={onTry}
+            >
+              Try {count(few, "work", "works")} first
+            </button>
+          ) : null}
         </>
       ) : (
         <button

@@ -5,10 +5,43 @@ import type { Step } from "./api";
 export interface StepWords {
   question: string;
   text: string;
+  /** What happens, one thing to a line, where there is room beside the panel. */
+  points?: string[];
   /** More to know, left out on phones. */
   more?: string;
   /** What to know on every screen. */
   note?: string;
+}
+
+const NOTHING_LOST =
+  "You can leave this page. The Curator goes on, and your files never change.";
+
+const works = (count: number) =>
+  count === 1 ? "your work of art" : `${count.toLocaleString("en")} works`;
+
+/** While the Curator tries a few works. There may be more art after them. */
+export function tryingWords(count: number, more: boolean): StepWords {
+  return {
+    question: "Watch it work",
+    text: more
+      ? `The Curator tries ${works(count)} first, so you can see how it goes about it before it does the rest.`
+      : `The Curator looks at ${works(count)}, and you can see how it goes about it.`,
+    points: [
+      "It reads the file name and looks at the picture.",
+      "It searches your sources, and compares their pictures with yours.",
+      "It takes a title, artist and year only from a work it is sure of.",
+      "It chooses a style and tags from your lists, and tells you why.",
+    ],
+    note: NOTHING_LOST,
+  };
+}
+
+/** Once it is done with them. */
+export function triedWords(count: number, more: boolean): StepWords {
+  return {
+    question: "How did it do?",
+    text: `Look at what the Curator did with ${works(count)}${more ? ", before it does the rest" : ""}.`,
+  };
 }
 
 /** What the steps depend on. */
@@ -22,7 +55,7 @@ interface Known {
 }
 
 export function stepWords(
-  step: Step,
+  step: Exclude<Step, "tried">,
   { model, scanning, pictures }: Known,
 ): StepWords {
   switch (step) {
@@ -62,11 +95,6 @@ export function stepWords(
       return {
         question: model ? "The Curator can start" : "Your wall is ready",
         text: "You can change all of this later from the wall settings.",
-      };
-    case "tried":
-      return {
-        question: "How did it do?",
-        text: "Look at what the Curator did with 12 works, before it does the rest.",
       };
   }
 }

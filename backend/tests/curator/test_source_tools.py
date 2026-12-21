@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
 from artwall.curator.task import PLAIN, Task, Ways
+from artwall.curator.workbench import Step
 from support.curator_runs import only_sources
 from support.fake_source import Museum
 from support.lookup_requests import PICTURE_PATH, picture
@@ -113,7 +114,7 @@ def test_without_a_switched_on_source_the_model_is_told_so(
     client: TestClient, curator: Curator
 ) -> None:
     only_sources(client)
-    reported: list[str] = []
+    reported: list[Step] = []
     script = Script(turns=[[("search_sources", {"words": "the bedroom"})]])
     task = Task(
         name="Searching", goal="Search.", request="Go.", tools=("search_sources",)
@@ -124,4 +125,6 @@ def test_without_a_switched_on_source_the_model_is_told_so(
     )
 
     assert script.answers == [{"problem": "No source is switched on."}]
-    assert reported == ["Could not search the sources: No source is switched on."]
+    assert reported == [
+        Step("Could not search the sources: No source is switched on.", failed=True)
+    ]

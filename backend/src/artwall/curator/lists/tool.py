@@ -17,12 +17,12 @@ from artwall.catalog.lists.entries import LIST_NAMES
 from artwall.catalog.lists.proposal import Proposal
 from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
 from artwall.core.text import tidy_name
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import RefusedError
 from artwall.curator.lists.coverage import Coverage, coverage_of
 from artwall.curator.tools.answers import Answer
 from artwall.curator.workbench import Workbench
 
-DOING = "propose the lists"
+NOT_ACCEPTED = "The suggestion did not pass Artwall’s check, so the Curator corrects it"
 
 
 class EntryInput(BaseModel):
@@ -133,10 +133,10 @@ def _proposed(
         description = one.what_belongs_here.strip() or (listed and listed[1]) or ""
         reason = one.reason.strip()
         if not name_key(name):
-            raise ToolProblemError(DOING, "Give every entry a name.")
+            raise RefusedError(NOT_ACCEPTED, "Give every entry a name.")
         if not description or not reason:
-            raise ToolProblemError(
-                DOING, f"Say what belongs in “{name}”, and why it suits the art."
+            raise RefusedError(
+                NOT_ACCEPTED, f"Say what belongs in “{name}”, and why it suits the art."
             )
         entries[name_key(name)] = ProposedEntry(
             name=listed[0] if listed else name,
@@ -171,8 +171,8 @@ def _check_sizes(given: dict[ListName, list[EntryInput]]) -> None:
         most = ", ".join(
             f"{MOST_ENTRIES[name]} {_PLURALS[name]}" for name in LIST_NAMES[:-1]
         )
-        raise ToolProblemError(
-            DOING,
+        raise RefusedError(
+            NOT_ACCEPTED,
             f"Propose at most {most}, and {MOST_ENTRIES['collection']} collections."
             f" This proposal has {' and '.join(over)}.",
         )
@@ -198,14 +198,14 @@ def _check_collections(
     """Refuse a collection that only repeats one folder: it is a theme across them."""
     for given in collections:
         if not given.folders:
-            raise ToolProblemError(
-                DOING,
+            raise RefusedError(
+                NOT_ACCEPTED,
                 f"Say which folders the works of the collection “{given.name}” are in.",
             )
         folder = _repeated_folder(given, art_folders)
         if folder is not None:
-            raise ToolProblemError(
-                DOING,
+            raise RefusedError(
+                NOT_ACCEPTED,
                 f"The collection “{given.name}” only repeats the folder {folder}."
                 " A collection is a theme across folders, such as “Harbours and"
                 " boats”. Name the folders that its works are in, or leave it out.",
@@ -229,7 +229,7 @@ def propose_lists_tool(
         folders = await run_in_threadpool(ctx.deps.library.catalog.art_folders)
         coverage = coverage_of(folders, ctx.deps.seen)
         if not coverage.most:
-            raise ToolProblemError(DOING, _not_yet(coverage))
+            raise RefusedError(NOT_ACCEPTED, _not_yet(coverage))
         given = {"style": styles, "tag": tags, "collection": collections}
         _check_sizes(given)
         _check_collections(collections, [folder["folder"] for folder in folders])

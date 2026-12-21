@@ -12,6 +12,8 @@ interface FirstSetupPageProps {
   onLater?: () => void;
   /** Why the last change did not work. */
   problem?: string | null;
+  /** Other ways on, below the words. */
+  ways?: ReactNode;
   children: ReactNode;
 }
 
@@ -25,6 +27,7 @@ export default function FirstSetupPage({
   onNext,
   onLater,
   problem,
+  ways,
   children,
 }: FirstSetupPageProps) {
   // As on the wall, the ledge comes first in the page and only looks last.
@@ -62,6 +65,13 @@ export default function FirstSetupPage({
         <div className="first-setup-say">
           <h1>{words.question}</h1>
           <p>{words.text}</p>
+          {words.points && (
+            <ul className="first-setup-points">
+              {words.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          )}
           {words.more && <p className="max-sm:hidden">{words.more}</p>}
           {words.note && <p className="first-setup-note">{words.note}</p>}
           {problem && (
@@ -69,6 +79,7 @@ export default function FirstSetupPage({
               {problem}
             </p>
           )}
+          {ways}
           {onLater && (
             <button
               type="button"

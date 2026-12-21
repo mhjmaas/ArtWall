@@ -31,6 +31,8 @@
 @import "../features/curator/model.css";
 @import "../features/curator/curator.css";
 @import "../features/curator/queue.css";
+@import "../features/curator/steps.css";
+@import "../features/curator/trying.css";
 @import "../features/curator/curate-again.css";
 
 @layer base {

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable
 from dataclasses import replace
 
 from pydantic_ai import Agent
@@ -27,7 +26,7 @@ from artwall.curator.record import (
 )
 from artwall.curator.task import Limit, Problem, Task, TaskOutcome, Ways
 from artwall.curator.tools.registry import PICTURE_TOOLS, TOOLS
-from artwall.curator.workbench import Library, Workbench
+from artwall.curator.workbench import Library, OnDoing, OnStep, Workbench
 
 # What every task's model learns before its goal. The tools enforce it as well.
 RULES = (
@@ -59,15 +58,17 @@ async def run_task(
     ways: Ways,
     library: Library,
     *,
-    on_step: Callable[[str], None] | None = None,
+    on_step: OnStep | None = None,
+    on_doing: OnDoing | None = None,
     seen: dict[str, str] | None = None,
 ) -> TaskOutcome:
     """Run a task in a fresh conversation, and return what came of it.
 
-    Every step is told as it is taken. The works of art that it sees are kept in
-    seen, by ID with their folders, for whoever follows how much it has seen.
+    Every step is told as it is taken, and before that what it does now. The works of
+    art that it sees are kept in seen, by ID with their folders, for whoever follows
+    how much it has seen.
     """
-    workbench = Workbench(library, on_step, sees_pictures=ways.pictures)
+    workbench = Workbench(library, on_step, on_doing, sees_pictures=ways.pictures)
     if seen is not None:
         workbench.seen = seen
     instructions = f"{RULES}\n\nGoal: {task.goal}"

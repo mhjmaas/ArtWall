@@ -9,6 +9,8 @@ interface ConnectionBoxProps {
   wordsId?: string;
   /** Offered while there is trouble. */
   onTryAgain?: () => void;
+  /** What the button for that says. */
+  tryAgain?: string;
 }
 
 /** Whether Artwall is connected to something that the user set up, and what to do
@@ -19,6 +21,7 @@ export default function ConnectionBox({
   more,
   wordsId,
   onTryAgain,
+  tryAgain = "Try again",
 }: ConnectionBoxProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const trouble = state === "trouble";
@@ -52,7 +55,7 @@ export default function ConnectionBox({
             onTryAgain();
           }}
         >
-          Try again
+          {tryAgain}
         </button>
       )}
     </div>

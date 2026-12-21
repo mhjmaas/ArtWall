@@ -3,6 +3,7 @@ the works that it curates now and did last."""
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from typing import Any, Literal
 
 from artwall.artworks.record import ArtworkRecord
@@ -85,7 +86,9 @@ def queue_status(
                 "id": work.artwork_id,
                 "title": work.title,
                 "artist": work.artist,
-                "steps": list(work.steps),
+                "steps": [asdict(step) for step in work.steps],
+                "doing": None if work.doing is None else asdict(work.doing),
+                "minutes": work.minutes(),
             }
             for work in busy
         ],

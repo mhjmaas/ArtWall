@@ -1,7 +1,7 @@
 /** What the Curator's page, the ledge, and the menu say about the queue. */
 
 import { clockTime } from "@/lib/told";
-import type { QueueState, QueueStatus } from "./queueApi";
+import type { BusyWork, QueueState, QueueStatus } from "./queueApi";
 
 export const count = (number: number) => number.toLocaleString("en-US");
 
@@ -41,6 +41,15 @@ export function timeLeft(status: QueueStatus): string {
   return left < 60
     ? `Less than a minute left, ${at}`
     : `About ${roughly(left)} left, ${at}`;
+}
+
+/** Above a work that the Curator is busy with, and for how long when that is
+ * minutes. */
+export function lookingAt({ minutes }: BusyWork): string {
+  if (minutes < 1) {
+    return "Now looking at";
+  }
+  return `Now looking at, for ${minutes === 1 ? "a minute" : `${count(minutes)} minutes`}`;
 }
 
 const HEADINGS: Record<QueueState, string> = {

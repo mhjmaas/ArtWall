@@ -37,13 +37,39 @@ class Library:
         return limits_of(wikiart).per_hour if wikiart.enabled else None
 
 
+@dataclass(frozen=True)
+class Doing:
+    """What a task does right now, before it is a step that was taken."""
+
+    # In plain words, such as "Searching Wikidata for “Die Welle”".
+    text: str
+    # How far it is, for what is counted, such as pictures that are compared.
+    done: int | None = None
+    of: int | None = None
+
+
+@dataclass(frozen=True)
+class Step:
+    """What a task did, in plain words."""
+
+    text: str
+    # It did not work, so it is not shown as something that was done.
+    failed: bool = False
+
+
+OnStep = Callable[[Step], None]
+OnDoing = Callable[[Doing | None], None]
+
+
 @dataclass
 class Workbench:
     """What the tools of one task get: the library, and the task's own record."""
 
     library: Library
     # Told of every step as it is taken.
-    on_step: Callable[[str], None] | None = None
+    on_step: OnStep | None = None
+    # Told of what it does now, and of None while the model decides what is next.
+    on_doing: OnDoing | None = None
     # The steps so far, in plain words.
     steps: list[str] = field(default_factory=list)
     # The full record of the task, for the Curator's log.
@@ -67,6 +93,10 @@ class Workbench:
     # When WikiArt can be asked again, once this task could not ask it. The task
     # ends then, because it is to start over.
     waits_until: float | None = None
+    # The addresses of pictures so close to the user's that a comparison stopped
+    # for the model to look. It goes on past them when it is asked again.
+    very_close: set[str] = field(default_factory=set)
+    _tools_running: int = 0
 
     def pictures_arrive(self, pictures: Collection[bytes]) -> None:
         """Note which pictures the model gets with its next request. Until then it
@@ -80,9 +110,26 @@ class Workbench:
         """Return how long the task still has."""
         return self.ends_at - time.monotonic()
 
-    def report(self, step: str, seconds: float | None = None, answer: str = "") -> None:
+    def tool_starts(self) -> None:
+        """Note that a tool runs. A program can run several at the same time."""
+        self._tools_running += 1
+
+    def tool_ends(self) -> None:
+        """Note that a tool is done. After the last one, the model goes on."""
+        self._tools_running -= 1
+        if not self._tools_running and self.on_doing is not None:
+            self.on_doing(None)
+
+    def doing(self, text: str, done: int | None = None, of: int | None = None) -> None:
+        """Tell what a tool does now. Of several at once, the latest is shown."""
+        if self.on_doing is not None:
+            self.on_doing(Doing(text, done, of))
+
+    def report(
+        self, step: Step, seconds: float | None = None, answer: str = ""
+    ) -> None:
         """Keep a step with what it answered, and tell whoever follows the task."""
-        self.steps.append(step)
-        self.entries.append(Entry(step, seconds, answer))
+        self.steps.append(step.text)
+        self.entries.append(Entry(step.text, seconds, answer))
         if self.on_step is not None:
             self.on_step(step)

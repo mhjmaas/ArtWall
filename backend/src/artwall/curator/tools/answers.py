@@ -15,7 +15,7 @@ from pydantic_ai import BinaryContent, RunContext, ToolReturn
 
 from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.record import answered
-from artwall.curator.workbench import Workbench
+from artwall.curator.workbench import Step, Workbench
 
 P = ParamSpec("P")
 
@@ -32,6 +32,8 @@ class Answer:
     steps: tuple[str, ...]
     # A small JPEG copy, which reaches the model beside the answer.
     picture: bytes | None = None
+    # The steps among them that did not work.
+    failed: frozenset[str] = frozenset()
 
 
 def problem(message: str) -> dict[str, str]:
@@ -50,17 +52,28 @@ def reported(function: ToolFunction[P]) -> Callable[..., Awaitable[Any]]:
         ctx: RunContext[Workbench], *args: P.args, **kwargs: P.kwargs
     ) -> object:
         started = time.monotonic()
+        ctx.deps.tool_starts()
         try:
             answer = await function(ctx, *args, **kwargs)
         except ToolProblemError as refused:
-            answer = Answer(problem(str(refused)), (refused.step,))
+            answer = Answer(
+                problem(str(refused)),
+                (refused.step,),
+                failed=frozenset({refused.step}),
+            )
+        finally:
+            ctx.deps.tool_ends()
         if len(json.dumps(answer.value, default=str)) > MAX_ANSWER_CHARACTERS:
-            answer = Answer(problem(TOO_LONG), answer.steps)
+            answer = Answer(problem(TOO_LONG), answer.steps, failed=answer.failed)
         seconds = round(time.monotonic() - started, 1)
         text = answered(answer.value, answer.picture is not None)
         # The answer goes with the first step, once.
         for number, step in enumerate(answer.steps):
-            ctx.deps.report(step, seconds, "" if number else text)
+            ctx.deps.report(
+                Step(step, failed=step in answer.failed),
+                seconds,
+                "" if number else text,
+            )
         if answer.picture is None:
             return answer.value
         return ToolReturn(

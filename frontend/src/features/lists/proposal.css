@@ -89,6 +89,10 @@
     overflow-wrap: anywhere;
   }
 
+  .proposal-steps [data-failed] {
+    color: var(--surface-soft);
+  }
+
   .proposal-actions {
     display: flex;
     flex-wrap: wrap;

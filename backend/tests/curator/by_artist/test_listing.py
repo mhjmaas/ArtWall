@@ -79,10 +79,9 @@ def test_works_without_a_picture_are_counted(
 
     curated(client, winter)
 
-    assert script.answers[0]["pictures"] == {
-        "compared": 18,
-        "works_without_a_picture": 2,
-    }
+    pictures = script.answers[0]["pictures"]
+    assert pictures["works_without_a_picture"] == 2
+    assert pictures["compared"] + pictures["left"] == 18
 
 
 def test_when_time_runs_out_it_hears_how_much_is_left_and_can_go_on(
@@ -105,8 +104,9 @@ def test_when_time_runs_out_it_hears_how_much_is_left_and_can_go_on(
 
     first, second, _ = script.answers
     assert first["pictures"]["left"] > 0
-    assert "Ask again" in first["pictures"]["next"]
-    assert "left" not in second["pictures"]
+    assert "no time to compare the rest" in first["pictures"]["next"]
+    assert "ask again" in first["pictures"]["next"]
+    assert second["pictures"]["compared"] > first["pictures"]["compared"]
     assert second["works"][0]["title"] == RIGHT_TITLE
 
 

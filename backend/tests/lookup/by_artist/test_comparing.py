@@ -6,6 +6,7 @@ import asyncio
 from collections.abc import Callable, Iterator
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -38,10 +39,13 @@ def comparing(tmp_path: Path) -> Compare:
     """Compare as after a restart each time: only what is in files is known."""
 
     def run(
-        picture: bytes, works: list[tuple[Source, SourceResult]], seconds: float = 20
+        picture: bytes,
+        works: list[tuple[Source, SourceResult]],
+        seconds: float = 20,
+        **more: Any,
     ) -> Compared:
         courtesy = Courtesy(tmp_path, NO_WIKIDATA)
-        return asyncio.run(compare(picture, works, courtesy, seconds=seconds))
+        return asyncio.run(compare(picture, works, courtesy, seconds=seconds, **more))
 
     return run
 
@@ -169,3 +173,43 @@ def test_a_source_that_refuses_its_pictures_is_not_asked_for_all(
     assert found.closest[0].number == 43
     assert (found.unusable, found.left) == (40, 0)
     assert len([path for path in pictures.paths if "refused" in path]) < 10
+
+
+def test_it_can_stop_at_a_picture_that_is_very_close(
+    comparing: Compare, pictures: Museum
+) -> None:
+    works = [at(pictures, f"/{number}.jpg") for number in range(12)]
+    own = as_file(landscape(4).resize((200, 150)), quality=40)
+
+    first = comparing(own, works, passed=set())
+
+    assert (first.very_close, first.closest[0].number) == ((4,), 4)
+    assert (len(first.closest), first.left) == (5, 7)
+    assert len(pictures.requests) == 5
+
+    # It is known now, so nothing has to be fetched to find it again.
+    assert comparing(own, works, passed=set()).very_close == (4,)
+    assert len(pictures.requests) == 5
+
+
+def test_it_goes_on_past_a_very_close_picture_that_was_looked_at(
+    comparing: Compare, pictures: Museum
+) -> None:
+    works = [at(pictures, f"/{number}.jpg") for number in range(12)]
+    own = as_file(landscape(4))
+
+    done = comparing(own, works, passed={f"{pictures.base}/4.jpg"})
+
+    assert (done.very_close, len(done.closest), done.left) == ((), 12, 0)
+
+
+def test_it_tells_how_many_pictures_it_compared(
+    comparing: Compare, pictures: Museum
+) -> None:
+    works = [at(pictures, f"/{number}.jpg") for number in range(3)]
+    works += [at(pictures, "/gone.jpg"), at(pictures, None)]
+    told: list[tuple[int, int]] = []
+
+    comparing(as_file(landscape(1)), works, on_compared=lambda *far: told.append(far))
+
+    assert told == [(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)]

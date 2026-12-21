@@ -67,7 +67,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/folders/` | The folder list in Artwall setup, where each folder is marked as art, AI images, or other |
 | `features/lists/` | The styles, tags, and collections in Artwall setup: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
 | `features/curating/` | The Curator's notes on an artwork's label, having the Curator curate it again, and the works it tried first |
-| `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's log, the Curator's page with its progress through the queue, its part of the menu and the ledge, and asking to curate more art after marking folders |
+| `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address, browser history, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |

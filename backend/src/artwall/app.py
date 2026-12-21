@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -105,7 +106,7 @@ def create_app(
     proposing = ListProposing(curator)
     queue = CuratorQueue(
         catalog,
-        lambda work, on_step: curate_work(curator, work, on_step),
+        partial(curate_work, curator),
         connected=curator.connected,
         at_once=curator.at_once,
         on_changed=follow_edit,

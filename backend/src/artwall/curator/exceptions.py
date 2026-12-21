@@ -20,6 +20,21 @@ class ToolProblemError(Exception):
         self.step = f"Could not {doing}: {message}"
 
 
+class RefusedError(ToolProblemError):
+    """The model got something wrong, which Artwall told it to correct. The message
+    is for the model alone, so users get a step in their own words. The Curator's log
+    has both."""
+
+    def __init__(self, step: str, message: str) -> None:
+        super().__init__("", message)
+        self.step = step
+
+
+# What users hear when the model asks for something that does not exist.
+NOT_THERE = "Asked for something that is not there, and tries another way"
+WIKIART_LAST = "Wanted to ask WikiArt, which comes after the other sources"
+
+
 class NoArtworkError(LookupError):
     """There is no such artwork."""
 

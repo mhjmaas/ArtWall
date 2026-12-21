@@ -19,8 +19,8 @@ from artwall.artworks.starter_lists import ListName
 from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.curation import CURATOR, Curation, Suggested, Value
 from artwall.catalog.lists.entries import ListEntry
-from artwall.curator.curating.titles import DOING, check_title
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.curating.titles import NOT_ACCEPTED, check_title
+from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import ArtworkId, art_of
 from artwall.curator.tools.sources import (
@@ -95,7 +95,7 @@ def _found(ctx: RunContext[Workbench], reference: str | None) -> FoundResult:
         else None
     )
     if found is None:
-        raise ToolProblemError(DOING, NOT_FOUND)
+        raise RefusedError(NOT_ACCEPTED, NOT_FOUND)
     return found
 
 
@@ -135,8 +135,8 @@ def _suggested(
         name = _plain(one.name)
         listed = {name_key(entry.name): entry.name for entry in lists[one.list]}
         if name_key(name) in listed:
-            raise ToolProblemError(
-                DOING,
+            raise RefusedError(
+                NOT_ACCEPTED,
                 f"Your {_PLURALS[one.list]} have “{listed[name_key(name)]}”"
                 " already. Choose it instead.",
             )
@@ -182,8 +182,8 @@ def _usable(
                 if list_name == "style"
                 else "Choose others, or suggest a new one."
             )
-            raise ToolProblemError(
-                DOING,
+            raise RefusedError(
+                NOT_ACCEPTED,
                 f"“{' '.join(name.split())}” is not in your {_PLURALS[list_name]}"
                 f" that you may use. {choose}",
             )
@@ -207,20 +207,21 @@ def _described(
     """Return a description that the Curator rewrote from the match's, with an
     origin that names both, or refuse it: another result is another work."""
     if not rewritten_from:
-        raise ToolProblemError(
-            DOING, "Say which result the description is rewritten from."
+        raise RefusedError(
+            NOT_ACCEPTED, "Say which result the description is rewritten from."
         )
     if rewritten_from != match:
-        raise ToolProblemError(DOING, NOT_THE_MATCH)
+        raise RefusedError(NOT_ACCEPTED, NOT_THE_MATCH)
     found = _found(ctx, rewritten_from)
     if not found.result.description:
-        raise ToolProblemError(
-            DOING, "This result has no description. Write one only from a source's."
+        raise RefusedError(
+            NOT_ACCEPTED,
+            "This result has no description. Write one only from a source's.",
         )
     text = _plain(description)
     sentences = len(_SENTENCE_END.findall(text))
     if sentences not in SENTENCES or len(text) > MAX_DESCRIPTION:
-        raise ToolProblemError(DOING, SHORT)
+        raise RefusedError(NOT_ACCEPTED, SHORT)
     return text, Origin("curator", found.source.name, found.result.link)
 
 
@@ -231,7 +232,7 @@ def _style_origin(
     if not style_from:
         return CURATOR
     if style_from != match or not _found(ctx, style_from).result.style:
-        raise ToolProblemError(DOING, STYLE_NOT_NAMED)
+        raise RefusedError(NOT_ACCEPTED, STYLE_NOT_NAMED)
     return _found(ctx, style_from).origin
 
 
@@ -263,7 +264,8 @@ def save_details_tool(
         match"."""
         record = await run_in_threadpool(art_of, ctx.deps.library.catalog, id)
         if record is None or id not in artwork_ids:
-            raise ToolProblemError(DOING, NOT_IN_TASK)
+            raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
+        ctx.deps.doing("Saving the details")
         fields = {}
         match = None
         other_title = ""
@@ -298,7 +300,7 @@ def save_details_tool(
         chosen_tags = _usable(lists, "tag", tags or [])
         chosen_collections = _usable(lists, "collection", collections or [])
         if not _plain(notes):
-            raise ToolProblemError(DOING, "Write notes for the user.")
+            raise RefusedError(NOT_ACCEPTED, "Write notes for the user.")
         # By the ID of the task, which a scan may have renamed meanwhile.
         saved[id] = Curation(
             status="curated" if verdict == "the same work" else "unable-to-match",

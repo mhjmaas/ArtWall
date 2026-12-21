@@ -48,6 +48,10 @@ def test_a_match_that_no_source_returned_in_this_task_is_refused(
         " work changed.",
     }
     unchanged(client, signac)
+    # Users hear it in their own words.
+    assert details(client, signac)["curator_steps"][-1] == (
+        "The details did not pass Artwall’s check, so the Curator corrects them"
+    )
 
 
 def test_a_link_from_the_model_is_never_taken(

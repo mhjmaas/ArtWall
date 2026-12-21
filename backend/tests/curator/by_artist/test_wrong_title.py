@@ -45,7 +45,10 @@ def test_it_is_found_by_its_picture(
 
     answer = script.answers[1]
     assert [one["title"] for one in answer["works"]][0] == RIGHT_TITLE
-    assert len(answer["works"]) == 10
+    # The rest of the 20 was not needed any more.
+    assert len(answer["works"]) == RIGHT + 1
+    assert answer["pictures"]["left"] == 20 - (RIGHT + 1)
+    assert "save it now" in answer["pictures"]["next"]
     assert answer["works"][0]["closeness"] > answer["works"][1]["closeness"]
     after = details(client, winter)
     assert (after["title"], after["artist"], after["year"]) == (
@@ -68,6 +71,23 @@ def test_it_is_found_by_its_picture(
 def details_before(file_name: str) -> str:
     """Return the title that Artwall reads from a file name."""
     return file_name.replace(" - ", " ")
+
+
+def test_when_the_closest_is_another_work_it_goes_on_with_the_rest(
+    client: TestClient, scripts: list[Script], winter: str
+) -> None:
+    script = Script(
+        [listing(like=winter), looking(winter), listing(like=winter), saving(winter)]
+    )
+    scripts.append(script)
+
+    curated(client, winter)
+
+    lists = [one for one in script.answers if isinstance(one, dict) and "works" in one]
+    assert [one["pictures"]["compared"] for one in lists] == [RIGHT + 1, 20]
+    assert "next" not in lists[1]["pictures"]
+    steps = "\n".join(details(client, winter)["curator_steps"])
+    assert f"Compared the picture with {RIGHT + 1} others, and found one" in steps
 
 
 def test_a_match_with_another_title_needs_a_look_at_both_pictures(

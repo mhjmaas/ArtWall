@@ -5,10 +5,10 @@ import {
   isNullableNumber,
   isNullableString,
   isRecord,
-  isStringArray,
   requestValidated,
 } from "@/lib/api";
 import { isStatus, type CurationStatus } from "@/lib/curation";
+import { isSteps, type Step } from "@/lib/curatorStep";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import type { FilterState } from "@/lib/wallState";
 
@@ -39,13 +39,26 @@ type Counted = (typeof COUNTED)[number];
 export const thumbnailOf = (id: string) =>
   `/api/art/thumbnail?id=${encodeURIComponent(id)}`;
 
+/** What the Curator does right now. */
+export interface Doing {
+  /** In plain words, such as "Reading the lists". */
+  text: string;
+  /** How far it is, for what is counted: the pictures that it compares. */
+  done: number | null;
+  of: number | null;
+}
+
 /** A work that the Curator curates now. */
 export interface BusyWork {
   id: string;
   title: string;
   artist: string | null;
   /** Its latest steps, the last one last. */
-  steps: string[];
+  steps: Step[];
+  /** Null while the model decides what is next. */
+  doing: Doing | null;
+  /** For how many whole minutes it is busy with the work. */
+  minutes: number;
 }
 
 /** A work that the Curator finished lately. */
@@ -80,13 +93,24 @@ export interface QueueStatus {
   finished: FinishedWork[];
 }
 
+function isDoing(value: unknown): value is Doing {
+  return (
+    isRecord(value) &&
+    typeof value.text === "string" &&
+    isNullableNumber(value.done) &&
+    isNullableNumber(value.of)
+  );
+}
+
 function isBusyWork(value: unknown): value is BusyWork {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.title === "string" &&
     isNullableString(value.artist) &&
-    isStringArray(value.steps)
+    isSteps(value.steps) &&
+    (value.doing === null || isDoing(value.doing)) &&
+    isFiniteNumber(value.minutes)
   );
 }
 
