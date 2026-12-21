@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from artwall.app import create_app
 from artwall.catalog.schema import CatalogStructureError
 from artwall.core.config import Settings
-from support.files import file_snapshot
+from support.files import file_snapshot, thumbnail_folder
 
 
 def _set_version(settings: Settings, version: int) -> None:
@@ -31,10 +31,11 @@ def test_app_does_not_start_with_a_catalog_of_another_version(
     settings: Settings, version: int
 ) -> None:
     """Zero is what a catalog from before there were versions has."""
-    (settings.data_dir / "thumbnails").mkdir(parents=True)
-    (settings.data_dir / "thumbnails" / "unused.webp").write_bytes(b"old")
+    thumbnail_folder(settings).mkdir(parents=True)
+    (thumbnail_folder(settings) / "unused.webp").write_bytes(b"old")
+    settings.data_dir.mkdir()
     _set_version(settings, version)
-    before = file_snapshot(settings.data_dir)
+    before = file_snapshot(settings.data_dir), file_snapshot(settings.art_root)
 
     with (
         pytest.raises(CatalogStructureError, match="another version of Artwall"),
@@ -42,7 +43,8 @@ def test_app_does_not_start_with_a_catalog_of_another_version(
     ):
         pass
 
-    assert file_snapshot(settings.data_dir) == before
+    after = file_snapshot(settings.data_dir), file_snapshot(settings.art_root)
+    assert after == before
 
 
 def test_command_tells_what_to_do_about_another_version(settings: Settings) -> None:

@@ -144,7 +144,7 @@ DATA_DIR=~/.artwall
 PORT=8080
 ```
 
-`ART_ROOT` is read-only. `DATA_DIR` contains the catalog, configuration, and generated thumbnails.
+Artwall never changes, moves, or deletes the user's files in `ART_ROOT`. It only adds its own folder there, `.artwall-data`, with the generated thumbnails. `DATA_DIR` contains the catalog and configuration.
 
 ### Phase 2: Scanner and catalog
 
@@ -164,7 +164,7 @@ Filenames, folders, and optional sidecar metadata are important because artwork 
 
 ### Phase 3: Thumbnails, API, and UI
 
-Generate small thumbnails on demand with Pillow and cache them in `DATA_DIR`. Apply EXIF orientation before resizing.
+Generate small thumbnails on demand with Pillow and cache them in `ART_ROOT/.artwall-data`. Apply EXIF orientation before resizing.
 
 Initial API endpoints:
 
@@ -239,7 +239,7 @@ ingress_port: 8080
 
 map:
   - type: media
-    read_only: true
+    read_only: false # For the thumbnails in .artwall-data
 
 # Add only when sending through Home Assistant is required:
 homeassistant_api: true
@@ -249,8 +249,8 @@ Expected behavior:
 
 - The gallery appears in Home Assistant's sidebar through ingress.
 - Home Assistant handles login, avoiding a separate family password system.
-- The App reads the mounted `/media` artwork folder read-only.
-- The App's private `/data` directory stores SQLite and thumbnails.
+- The App reads artwork from the mounted `/media` folder, and writes only its own `.artwall-data` folder there.
+- The App's private `/data` directory stores SQLite and the settings.
 - Relative URLs and the ingress forwarded-prefix header are handled correctly.
 
 ### Phase 7: Home Assistant sending integration

@@ -17,7 +17,7 @@ A catalog that may have missed changes to artwork, because the last scan failed,
 _Avoid_: outdated index, dirty
 
 **Artwork**:
-An image file in the read-only art root, represented by a catalog entry.
+An image file in the art root, represented by a catalog entry. Artwall never changes, moves, or deletes it.
 _Avoid_: asset, media item
 
 **Active result set**:

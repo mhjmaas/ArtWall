@@ -13,8 +13,8 @@ WIKIART_ADDRESS = "https://www.wikiart.org"
 
 @dataclass(frozen=True)
 class Settings:
-    """Filesystem locations for the read-only art root and private app data, and
-    where Wikidata and WikiArt are, which tests change."""
+    """Filesystem locations for the art root, whose files Artwall never changes, and
+    private app data, and where Wikidata and WikiArt are, which tests change."""
 
     art_root: Path
     data_dir: Path

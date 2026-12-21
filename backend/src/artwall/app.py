@@ -62,9 +62,7 @@ def create_app(
     show_server_log()
     settings = settings or Settings.from_env()
     catalog = Catalog(settings.data_dir)
-    thumbnails = ThumbnailStore(
-        settings.art_root, settings.data_dir, catalog.content_hashes
-    )
+    thumbnails = ThumbnailStore(settings.art_root, catalog.content_hashes)
 
     # Worked out before anyone asks for them, because that takes passes over the
     # whole catalog: at startup for the catalog that is there, and for each snapshot.

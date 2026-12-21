@@ -23,6 +23,9 @@ WEBP_METHOD = 4
 # The renderer's version and settings are part of every key. Raise the version when
 # rendering changes in another way.
 FILE_PREFIX = f"v1-{MAX_EDGE}-q{WEBP_QUALITY}-"
+# The only folder in the art root that Artwall manages. Scans and the watcher skip it,
+# because its name starts with a dot.
+OWN_FOLDER = ".artwall-data"
 # One processor stays free to answer other requests.
 MAX_RENDERING = max(1, (os.cpu_count() or 1) - 1)
 
@@ -45,11 +48,11 @@ def render_webp(opened: Image.Image, max_edge: int) -> bytes:
 class ThumbnailStore:
     """Serve content-keyed WebP thumbnails, rendering the missing ones."""
 
-    def __init__(
-        self, art_root: Path, data_dir: Path, live_hashes: Callable[[], set[str]]
-    ) -> None:
+    def __init__(self, art_root: Path, live_hashes: Callable[[], set[str]]) -> None:
         self.art_root = art_root.resolve()
-        self.files = ThumbnailFiles(data_dir / "thumbnails", FILE_PREFIX, live_hashes)
+        self.files = ThumbnailFiles(
+            self.art_root / OWN_FOLDER / "thumbnails", FILE_PREFIX, live_hashes
+        )
         self._rendering = threading.BoundedSemaphore(MAX_RENDERING)
 
     def source_path(self, record: ArtworkRecord) -> Path:

@@ -59,6 +59,8 @@ class ThumbnailFiles:
         self._bytes = 0
         # The size of the largest thumbnail that did not fit since the last cleanup.
         self._room_wanted = 0
+        # Whether the last thumbnail to store was refused, as by a read-only drive.
+        self._refused = False
         self._cleanup_wanted = threading.Event()
         self._stopping = False
         self._cleaner = threading.Thread(
@@ -129,14 +131,19 @@ class ThumbnailFiles:
                 self.request_cleanup()
                 return
             try:
-                self._directory.mkdir(parents=True, exist_ok=True)
+                # Never the art root around them, which may be a drive that is gone.
+                self._directory.parent.mkdir(exist_ok=True)
+                self._directory.mkdir(exist_ok=True)
                 unfinished.write_bytes(content)
                 os.replace(unfinished, path)
             except OSError:
-                logger.warning("A thumbnail could not be stored", exc_info=True)
+                if not self._refused:  # The wall asks for hundreds of them.
+                    logger.warning("Thumbnails cannot be stored", exc_info=True)
+                self._refused = True
                 with suppress(OSError):  # Cleanup removes what stays behind.
                     unfinished.unlink()
                 return
+            self._refused = False
             # Replacing a damaged file counts it twice, until the next cleanup.
             self._entries += 1
             self._bytes += size
