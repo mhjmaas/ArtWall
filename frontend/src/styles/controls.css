@@ -213,6 +213,24 @@
     outline: 2px solid var(--surface-ink);
   }
 
+  /* A select, or a field that shows a list as one does, with square edges and an
+     arrow of our own, because browsers draw a select in their own way. The element
+     in its name lets it go before the look of the field. */
+  .select-field:is(select, input) {
+    appearance: none;
+    padding-inline-end: 34px;
+    border-radius: 0;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--surface-ink) 50%),
+      linear-gradient(135deg, var(--surface-ink) 50%, transparent 50%);
+    background-position:
+      right 17px center,
+      right 11px center;
+    background-repeat: no-repeat;
+    background-size: 6px 6px;
+    text-overflow: ellipsis;
+  }
+
   .input-field::placeholder,
   .search-field input::placeholder {
     color: var(--surface-soft);

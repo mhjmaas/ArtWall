@@ -58,7 +58,7 @@ export default function SourceLimits({ form, field }: SourceLimitsProps) {
                 {(control) => (
                   <select
                     {...control}
-                    className="edit-input edit-choice"
+                    className="edit-input select-field"
                     disabled={saving}
                     value={draft.at_once}
                     onChange={(event) => change({ at_once: event.target.value })}

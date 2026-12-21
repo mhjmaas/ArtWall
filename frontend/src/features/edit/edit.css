@@ -110,20 +110,6 @@
     font-size: 1rem;
   }
 
-  .edit-choice {
-    appearance: none;
-    padding-inline-end: 34px;
-    background-image:
-      linear-gradient(45deg, transparent 50%, var(--surface-ink) 50%),
-      linear-gradient(135deg, var(--surface-ink) 50%, transparent 50%);
-    background-position:
-      right 17px center,
-      right 11px center;
-    background-repeat: no-repeat;
-    background-size: 6px 6px;
-    text-overflow: ellipsis;
-  }
-
   .edit-problem {
     margin: 4px 0 0;
     font-size: 0.9375rem;

@@ -182,7 +182,7 @@ export default function EditForm({
             {(control) => (
               <SuggestField
                 {...control}
-                className="edit-input edit-choice"
+                className="edit-input select-field"
                 placeholder="No style yet"
                 autoCapitalize="words"
                 closed
@@ -212,7 +212,7 @@ export default function EditForm({
             {(control) => (
               <select
                 {...control}
-                className="edit-input edit-choice"
+                className="edit-input select-field"
                 value={draft.kind}
                 aria-disabled={saving}
                 onChange={({ target }) => {
