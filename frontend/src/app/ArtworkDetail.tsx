@@ -25,7 +25,7 @@ import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useSending } from "@/features/sending/useSending";
 import { useSwipe } from "@/features/detail/useSwipe";
 import { ErrorNotice, WallWords } from "@/components/WallMessage";
-import { positionLabel, type FilterState, type WallState } from "@/lib/wallState";
+import { placeLabel, type FilterState, type WallState } from "@/lib/wallState";
 
 interface ArtworkDetailProps {
   artworkId: string;
@@ -82,7 +82,7 @@ export default function ArtworkDetail({
 }: ArtworkDetailProps) {
   const mainRef = useRef<HTMLElement>(null);
   const sending = useSending(artworkId);
-  const { position, hungBeside, neighbors, isFirst, isLast, move, swipe } =
+  const { position, gap, hungBeside, neighbors, isFirst, isLast, move, swipe } =
     useDetailMoves({
       artworkId,
       moved,
@@ -182,8 +182,7 @@ export default function ArtworkDetail({
     );
   }
 
-  const positionText =
-    position === null ? null : positionLabel(position, state.total);
+  const positionText = placeLabel(position, gap, state.total);
   const announcement = [
     shown.title,
     shown.artist ?? "artist unknown",

@@ -6,8 +6,9 @@ import json
 import sqlite3
 from collections.abc import Sequence
 from pathlib import Path
-from typing import TypedDict
+from typing import TypedDict, TypeVar, get_args
 
+from artwall.artworks.record import ArtworkKind, CurationStatus
 from artwall.catalog.schema import initialize_database
 from artwall.core.database import connect_database
 
@@ -22,6 +23,9 @@ class SavedSearch(TypedDict):
     artists: list[str]
     years: list[str]
     tags: list[str]
+    styles: list[str]
+    kinds: list[ArtworkKind]
+    statuses: list[CurationStatus]
 
 
 class DuplicateSavedSearchError(ValueError):
@@ -44,6 +48,18 @@ def _string_list(value: str) -> list[str]:
     return parsed
 
 
+T = TypeVar("T", bound=str)
+
+
+def _values_of(value: str, allowed: tuple[T, ...]) -> list[T]:
+    """Decode a list of values that are each one of those allowed."""
+    known = {str(one): one for one in allowed}
+    try:
+        return [known[one] for one in _string_list(value)]
+    except KeyError as error:
+        raise ValueError("Invalid value in saved search") from error
+
+
 def _record_from_row(row: sqlite3.Row) -> SavedSearch:
     return SavedSearch(
         name=row["name"],
@@ -53,6 +69,9 @@ def _record_from_row(row: sqlite3.Row) -> SavedSearch:
         artists=_string_list(row["artists"]),
         years=_string_list(row["years"]),
         tags=_string_list(row["tags"]),
+        styles=_string_list(row["styles"]),
+        kinds=_values_of(row["kinds"], get_args(ArtworkKind)),
+        statuses=_values_of(row["statuses"], get_args(CurationStatus)),
     )
 
 
@@ -66,6 +85,9 @@ def _row_values(search: SavedSearch) -> dict[str, str]:
         "artists": json.dumps(search["artists"]),
         "years": json.dumps(search["years"]),
         "tags": json.dumps(search["tags"]),
+        "styles": json.dumps(search["styles"]),
+        "kinds": json.dumps(search["kinds"]),
+        "statuses": json.dumps(search["statuses"]),
     }
 
 
@@ -102,10 +124,11 @@ class SavedSearchStore:
                 connection.execute(
                     """
                     INSERT INTO saved_searches (
-                        name, text_query, folders, collections, artists, years, tags
+                        name, text_query, folders, collections, artists, years, tags,
+                        styles, kinds, statuses
                     ) VALUES (
                         :name, :text_query, :folders, :collections, :artists, :years,
-                        :tags
+                        :tags, :styles, :kinds, :statuses
                     )
                     """,
                     _row_values(search),
@@ -123,7 +146,8 @@ class SavedSearchStore:
                 UPDATE saved_searches
                 SET text_query = :text_query, folders = :folders,
                     collections = :collections, artists = :artists, years = :years,
-                    tags = :tags
+                    tags = :tags, styles = :styles, kinds = :kinds,
+                    statuses = :statuses
                 WHERE name = :name
                 """,
                 {**_row_values(search), "name": name},

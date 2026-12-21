@@ -4,8 +4,15 @@ import {
   favoritesOption,
   foundFolders,
   nameOptions,
+  valueOptions,
   type Option,
 } from "@/features/filters/lib/drawerOptions";
+import type { Kind } from "@/lib/completeArtwork";
+import {
+  KIND_CHOICES,
+  STATUSES,
+  type CurationStatus,
+} from "@/lib/curation";
 import { inOrder, type SortOrder } from "@/lib/sortOrder";
 import type {
   CollectionChoice,
@@ -22,8 +29,12 @@ export interface OptionLists {
   collections: Option<CollectionChoice>[];
   folders: FolderChoice[];
   artists: Option<string>[];
+  styles: Option<string>[];
   years: Option<string>[];
   tags: Option<string>[];
+  /** All of them, whatever the words. */
+  kinds: Option<Kind>[];
+  statuses: Option<CurationStatus>[];
 }
 
 /** Narrow and order the options. Null until they are loaded. */
@@ -40,6 +51,7 @@ export function useOptionLists(
         ...options,
         collections: inOrder(options.collections, order),
         artists: inOrder(options.artists, order),
+        styles: inOrder(options.styles, order),
         tags: inOrder(options.tags, order),
       },
     [options, order],
@@ -53,8 +65,21 @@ export function useOptionLists(
         collections: collectionOptions(ordered.collections, filters),
         folders: foundFolders(ordered.folders, filters.query),
         artists: nameOptions("artists", ordered.artists, filters),
+        styles: nameOptions("styles", ordered.styles, filters),
         years: nameOptions("years", ordered.years, filters),
         tags: nameOptions("tags", ordered.tags, filters),
+        kinds: valueOptions(
+          "kind",
+          KIND_CHOICES,
+          ordered.kinds,
+          filters.selectedKinds,
+        ),
+        statuses: valueOptions(
+          "status",
+          STATUSES,
+          ordered.statuses,
+          filters.selectedStatuses,
+        ),
       },
     [ordered, filters],
   );

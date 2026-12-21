@@ -169,7 +169,7 @@ def test_typed_text_survives_a_deleted_file(browser: Browser, tmp_path: Path) ->
 
 
 def test_edit_that_stops_matching_stays_open(browser: Browser, tmp_path: Path) -> None:
-    """The artwork leaves the results, and its page only loses its place in them."""
+    """The artwork leaves the results, and its page says so."""
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         page.goto("/?q=piece", wait_until="domcontentloaded")
         open_piece(page, 3)
@@ -183,7 +183,9 @@ def test_edit_that_stops_matching_stays_open(browser: Browser, tmp_path: Path) -
         box(page, "Artist").fill("Bea")
         button(page, "Save details").click()
         expect(page.get_by_text("Details saved.")).to_be_visible()
-        expect(page.locator(".detail-position")).to_have_count(0)
+        expect(page.locator(".detail-position")).to_have_text("No other works are left")
+        for side in ("Previous", "Next"):
+            expect(button(page, f"{side} artwork")).to_be_disabled()
         # Nothing tells when the page would close after all, so it gets a moment.
         page.wait_for_timeout(400)
         expect(button(page, "Bea")).to_be_visible()

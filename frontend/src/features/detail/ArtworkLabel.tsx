@@ -69,7 +69,15 @@ export default function ArtworkLabel({
         <p className="m-0 text-[1.1875rem] leading-[1.3]">{artwork.year}</p>
       )}
       {style && (
-        <p className="mb-0 mt-1 text-[1.0625rem] leading-[1.3]">{style}</p>
+        <p className="mb-0 mt-1 text-[1.0625rem] leading-[1.3]">
+          <button
+            type="button"
+            className="label-link label-link-quiet"
+            onClick={() => onOpenWall({ selectedStyles: [style] })}
+          >
+            {style}
+          </button>
+        </p>
       )}
       {description && (
         <p className="mb-0 mt-3.5 whitespace-pre-line text-[1.0625rem] leading-[1.45] text-pretty">

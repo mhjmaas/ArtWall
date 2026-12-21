@@ -114,11 +114,15 @@ def test_no_longer_a_favorite_stays_open(browser: Browser, tmp_path: Path) -> No
         wait_for_detail(page, "Piece 000")
         favorite = page.get_by_role("button", name="Favorite").first
         favorite.click()
-        expect(page.locator(".detail-position")).to_have_count(0)
+        place = page.locator(".detail-position")
+        expect(place).to_have_text("No longer among 1 work")
         with page.expect_response("**/api/art/position?*") as position:
             make_image(tmp_path / "art" / "Another.png", (3, 3, 3))
         handled(page, position.value)
         wait_for_detail(page, "Piece 000")
+        expect(place).to_have_text("No longer among 1 work")
+        page.get_by_role("button", name="Next artwork").click()
+        wait_for_detail(page, "Piece 001")
 
 
 @pytest.mark.parametrize("change", ["rename", "edit"])

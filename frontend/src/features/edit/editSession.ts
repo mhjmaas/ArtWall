@@ -79,7 +79,7 @@ export function knownNames({ options }: LoadedOptions): KnownNames {
   };
   return {
     artists: names(options?.artists).filter((name) => name !== UNKNOWN_ARTIST),
-    styles: options?.styles.map(({ name }) => name) ?? [],
+    styles: options?.style_choices ?? [],
     tags: names(options?.tags),
     collections: names(
       options?.collections.filter(({ source }) => source === "sidecar"),

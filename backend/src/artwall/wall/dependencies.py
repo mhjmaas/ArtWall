@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import Query
 
+from artwall.artworks.record import ArtworkKind, CurationStatus
 from artwall.catalog.active_filters import ActiveFilters
 
 
@@ -16,6 +17,9 @@ def active_filters(
     artist: Annotated[list[str] | None, Query()] = None,
     year: Annotated[list[str] | None, Query()] = None,
     tag: Annotated[list[str] | None, Query()] = None,
+    style: Annotated[list[str] | None, Query()] = None,
+    kind: Annotated[list[ArtworkKind] | None, Query()] = None,
+    status: Annotated[list[CurationStatus] | None, Query()] = None,
     favorite: bool | None = Query(None),
     title: str = Query(""),
 ) -> ActiveFilters:
@@ -27,6 +31,9 @@ def active_filters(
         artists=artist or [],
         years=year or [],
         tags=tag or [],
+        styles=style or [],
+        kinds=kind or [],
+        statuses=status or [],
         favorite=favorite,
         title=title,
     )

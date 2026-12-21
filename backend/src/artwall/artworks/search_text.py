@@ -1,4 +1,4 @@
-"""How artists, years, tags, and words are compared, and what is stored for it."""
+"""How artists, years, styles, tags, and words are compared, and what is stored for it."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from artwall.core.text import tidy_name
 
 UNKNOWN_ARTIST = "Artist unknown"
 UNKNOWN_YEAR = "Year unknown"
+NO_STYLE = "No style yet"
 PERIODS = (
     "Before 1600",
     "1600s",
@@ -44,7 +45,6 @@ def search_terms(query: str) -> list[str]:
 
 # Artworks share few artists and tags, so this saves most of the work.
 @lru_cache(maxsize=10_000)
-@lru_cache(maxsize=10_000)
 def name_key(name: str) -> str:
     """Return what the spellings of one artist or tag have in common."""
     return tidy_name(name).lower()
@@ -75,6 +75,7 @@ class SearchColumns(TypedDict):
     period: str
     tag_keys: str
     search_text: str
+    style_key: str
 
 
 def search_columns(record: ArtworkRecord) -> SearchColumns:
@@ -86,4 +87,5 @@ def search_columns(record: ArtworkRecord) -> SearchColumns:
         period=period_of(record.year),
         tag_keys="".join(dict.fromkeys(map(tag_entry, record.tags))),
         search_text="\n".join(" ".join(searchable(line).split()) for line in lines),
+        style_key=name_key(record.style or NO_STYLE),
     )

@@ -157,9 +157,10 @@ def test_an_empty_catalog_has_no_options(
     shutil.rmtree(art_root / "Albums")
     with client_factory() as client:
         options = options_of(client)
-    assert options["folders"] == options["collections"] == []
-    assert len(options["styles"]) > 20
-    assert {style["count"] for style in options["styles"]} == {0}
+    assert options["folders"] == options["collections"] == options["styles"] == []
+    assert len(options["style_choices"]) > 20
+    assert [kind["count"] for kind in options["kinds"]] == [0, 0, 0]
+    assert [status["count"] for status in options["statuses"]] == [0] * 5
 
 
 def test_a_scan_succeeds_when_its_options_cannot_be_prepared(

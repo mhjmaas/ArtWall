@@ -1,6 +1,8 @@
 /** Turn filters on and off, and name the ones that are on. */
 
 import type { CollectionOption } from "@/lib/api";
+import type { Kind } from "@/lib/completeArtwork";
+import { kindName, statusName, type CurationStatus } from "@/lib/curation";
 import { nameKey } from "@/lib/searchText";
 import { folderName, pathLabel } from "@/lib/wallSections";
 import { sameCollection, type FilterState } from "@/lib/wallState";
@@ -9,17 +11,20 @@ export type FilterKind =
   | "collections"
   | "folders"
   | "artists"
+  | "styles"
   | "years"
-  | "tags";
+  | "tags"
+  | "status";
 
 /** The kinds whose options are only names, which differ by more than letter case. */
 const NAMED = {
   artists: "selectedArtists",
+  styles: "selectedStyles",
   years: "selectedYears",
   tags: "selectedTags",
 } as const;
 export type NamedKind = keyof typeof NAMED;
-const NAMED_KINDS: NamedKind[] = ["artists", "years", "tags"];
+const NAMED_KINDS: NamedKind[] = ["artists", "styles", "years", "tags"];
 
 export function selectedNames(filters: FilterState, kind: NamedKind): string[] {
   return filters[NAMED[kind]];
@@ -42,6 +47,27 @@ export function toggleName(
     [NAMED[kind]]:
       others.length < selected.length ? others : [...selected, name],
   };
+}
+
+/** Kinds and statuses are each one of a few values, which a name stands for. */
+export function toggleKind(filters: FilterState, kind: Kind): FilterState {
+  return { ...filters, selectedKinds: toggled(filters.selectedKinds, kind) };
+}
+
+export function toggleStatus(
+  filters: FilterState,
+  status: CurationStatus,
+): FilterState {
+  return {
+    ...filters,
+    selectedStatuses: toggled(filters.selectedStatuses, status),
+  };
+}
+
+function toggled<T>(selected: T[], value: T): T[] {
+  return selected.includes(value)
+    ? selected.filter((other) => other !== value)
+    : [...selected, value];
 }
 
 export function toggleFavorites(filters: FilterState): FilterState {
@@ -138,5 +164,30 @@ export function activeFilterList(filters: FilterState): ActiveFilter[] {
       without: toggleName(filters, kind, name),
     })),
   );
-  return [...favorites, ...collections, ...folders, ...named];
+  // Both are in the "Kind and status" tab.
+  const valueFilter = (id: string, name: string, without: FilterState) => ({
+    kind: "status" as const,
+    id,
+    name,
+    fullName: name,
+    without,
+  });
+  const kinds = filters.selectedKinds.map((kind) =>
+    valueFilter(`kind:${kind}`, kindName(kind), toggleKind(filters, kind)),
+  );
+  const statuses = filters.selectedStatuses.map((status) =>
+    valueFilter(
+      `status:${status}`,
+      statusName(status),
+      toggleStatus(filters, status),
+    ),
+  );
+  return [
+    ...favorites,
+    ...collections,
+    ...folders,
+    ...named,
+    ...kinds,
+    ...statuses,
+  ];
 }

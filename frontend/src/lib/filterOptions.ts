@@ -3,9 +3,12 @@
 import {
   isFiniteNumber,
   isRecord,
+  isStringArray,
   requestValidated,
   type CollectionOption,
 } from "./api";
+import { isKind, type Kind } from "./completeArtwork";
+import { isStatus, type CurationStatus } from "./curation";
 
 /** The thumbnail that stands for an option. */
 export interface Cover {
@@ -25,7 +28,7 @@ export interface FolderChoice {
   count: number;
 }
 
-/** An artist, a period, or a tag. */
+/** An artist, a period, a tag, or a style. */
 export interface NameChoice {
   name: string;
   count: number;
@@ -42,8 +45,19 @@ export interface FilterOptions {
   /** From the earliest period to the latest. */
   years: NameChoice[];
   tags: NameChoice[];
-  /** Every style to choose from, also those that no artwork has yet. */
+  /** Those that artworks have, and "No style yet". */
   styles: NameChoice[];
+  /** Every style to choose from, also those that no artwork has yet. */
+  style_choices: string[];
+  /** Every one of them in order, also without works. */
+  kinds: ValueChoice<Kind>[];
+  statuses: ValueChoice<CurationStatus>[];
+}
+
+/** One of a fixed set of values, such as a kind. */
+export interface ValueChoice<T extends string> {
+  name: T;
+  count: number;
 }
 
 function isCover(value: unknown): value is Cover {
@@ -91,6 +105,15 @@ function isNameChoices(value: unknown): value is NameChoice[] {
   return Array.isArray(value) && value.every(isNameChoice);
 }
 
+function isValueChoices<T extends string>(
+  value: unknown,
+  isValue: (name: unknown) => name is T,
+): value is ValueChoice<T>[] {
+  return (
+    isNameChoices(value) && value.every(({ name }) => isValue(name))
+  );
+}
+
 function isFilterOptions(value: unknown): value is FilterOptions {
   return (
     isRecord(value) &&
@@ -102,7 +125,10 @@ function isFilterOptions(value: unknown): value is FilterOptions {
     isNameChoices(value.artists) &&
     isNameChoices(value.years) &&
     isNameChoices(value.tags) &&
-    isNameChoices(value.styles)
+    isNameChoices(value.styles) &&
+    isStringArray(value.style_choices) &&
+    isValueChoices(value.kinds, isKind) &&
+    isValueChoices(value.statuses, isStatus)
   );
 }
 

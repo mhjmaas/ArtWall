@@ -1,0 +1,64 @@
+"""Options that are a name with how many artworks have it, and the counts of the
+styles, kinds, and curation statuses."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from typing import get_args
+
+from artwall.artworks.record import ArtworkKind, CurationStatus
+from artwall.artworks.search_text import NO_STYLE, name_key
+
+
+@dataclass(frozen=True)
+class NameOption:
+    """A name to filter by, with the number of artworks."""
+
+    name: str
+    count: int
+
+
+@dataclass(frozen=True)
+class CurationCounts:
+    """Every kind and status in order, also without works, and the unstyled ones."""
+
+    kinds: list[NameOption]
+    statuses: list[NameOption]
+    unstyled: int
+
+
+def count_curation(connection: sqlite3.Connection) -> CurationCounts:
+    """Count the artworks of every kind and status, and those without a style."""
+    kinds, statuses = get_args(ArtworkKind), get_args(CurationStatus)
+    # One pass, without the sorting that grouping by them would take.
+    sums = [
+        *("SUM(kind = ?)" for _ in kinds),
+        *("SUM(curation_status = ?)" for _ in statuses),
+        "SUM(style IS NULL)",
+    ]
+    row = connection.execute(
+        f"SELECT {', '.join(sums)} FROM artworks", (*kinds, *statuses)
+    ).fetchone()
+    # Without artworks, every sum is NULL.
+    counts = [count or 0 for count in row]
+    kind_counts, status_counts = counts[: len(kinds)], counts[len(kinds) : -1]
+    return CurationCounts(
+        kinds=[
+            NameOption(kind, count)
+            for kind, count in zip(kinds, kind_counts, strict=True)
+        ],
+        statuses=[
+            NameOption(status, count)
+            for status, count in zip(statuses, status_counts, strict=True)
+        ],
+        unstyled=counts[-1],
+    )
+
+
+def style_options(style_counts: dict[str, int], unstyled: int) -> list[NameOption]:
+    """Return the styles that artworks have, with those without one as one more."""
+    counts = {name: count for name, count in style_counts.items() if count}
+    if unstyled:
+        counts[NO_STYLE] = unstyled
+    return [NameOption(name, counts[name]) for name in sorted(counts, key=name_key)]

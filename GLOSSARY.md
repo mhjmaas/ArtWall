@@ -49,7 +49,7 @@ A stretch of years that filters artwork as one option, such as "1600s" or "1880s
 _Avoid_: era, date range
 
 **Matches**:
-Everything that has the words of a search in its name, of every kind: artists, titles, collections, folders, years, and tags. The wall shows the Active result set for the same words.
+Everything that has the words of a search in its name, of every kind: artists, styles, titles, collections, folders, years, and tags. Kinds and curation statuses are not among them. The wall shows the Active result set for the same words.
 _Avoid_: suggestions, results
 
 **Cover**:

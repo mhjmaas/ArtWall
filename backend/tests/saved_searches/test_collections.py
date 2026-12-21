@@ -34,6 +34,9 @@ def test_saved_search_selection_reevaluates_against_current_catalog(
         "artists": [],
         "years": [],
         "tags": [],
+        "styles": [],
+        "kinds": [],
+        "statuses": [],
     }
 
     selected = client.get("/api/art", params={"collection": "saved-search:Blue"})

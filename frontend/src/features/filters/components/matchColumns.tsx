@@ -97,6 +97,12 @@ export function matchColumns({
       rows: rowsOf(lists.artists, toggles.name("artists")),
       onShowAll: () => onShowAll("artists"),
     },
+    {
+      title: "Styles",
+      total: lists.styles.length,
+      rows: rowsOf(lists.styles, toggles.name("styles")),
+      onShowAll: () => onShowAll("styles"),
+    },
     titleColumn,
     {
       title: "Collections",
@@ -129,5 +135,5 @@ export function matchColumns({
       onShowAll: () => onShowAll("tags"),
     },
   ];
-  return columns.filter(({ total, error }) => total > 0 || error);
+  return columns.filter(({ total = 0, error }) => total > 0 || error);
 }

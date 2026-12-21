@@ -1,4 +1,6 @@
 import type { CollectionOption } from "@/lib/api";
+import { isKind } from "@/lib/completeArtwork";
+import { isStatus } from "@/lib/curation";
 import { nameKey } from "@/lib/searchText";
 import type { FilterState } from "@/lib/wallState";
 
@@ -29,6 +31,15 @@ export function filterParameters(filters: FilterState): URLSearchParams {
   for (const tag of filters.selectedTags) {
     parameters.append("tag", tag);
   }
+  for (const style of filters.selectedStyles) {
+    parameters.append("style", style);
+  }
+  for (const kind of filters.selectedKinds) {
+    parameters.append("kind", kind);
+  }
+  for (const status of filters.selectedStatuses) {
+    parameters.append("status", status);
+  }
   return parameters;
 }
 
@@ -46,6 +57,9 @@ export function filtersFromParameters(
     selectedArtists: distinctNames(parameters, "artist"),
     selectedYears: distinctValues(parameters, "year"),
     selectedTags: distinctNames(parameters, "tag"),
+    selectedStyles: distinctNames(parameters, "style"),
+    selectedKinds: distinctValues(parameters, "kind").filter(isKind),
+    selectedStatuses: distinctValues(parameters, "status").filter(isStatus),
   };
 }
 
@@ -59,7 +73,7 @@ function distinctValues(parameters: URLSearchParams, name: string): string[] {
   return [...new Set(parameters.getAll(name).filter(Boolean))];
 }
 
-/** Read artists or tags, leaving out other spellings of the same one. */
+/** Read artists, tags, or styles, leaving out other spellings of the same one. */
 function distinctNames(parameters: URLSearchParams, name: string): string[] {
   const names = new Map<string, string>();
   for (const value of distinctValues(parameters, name)) {

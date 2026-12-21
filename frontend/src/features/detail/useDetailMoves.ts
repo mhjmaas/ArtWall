@@ -3,6 +3,7 @@ import {
   useLayoutEffect,
   useMemo,
   useRef,
+  useState,
   type RefObject,
 } from "react";
 import type { Artwork, RandomChoice } from "@/lib/api";
@@ -10,6 +11,11 @@ import type { Side } from "./DetailNavigation";
 import { slideTo } from "./detailSlide";
 import { usePageKeys } from "@/lib/keyboard";
 import { artworkAt, positionOf, type WallState } from "@/lib/wallState";
+
+interface Place {
+  artworkId: string;
+  position: number;
+}
 
 interface DetailMovesOptions {
   artworkId: string;
@@ -45,17 +51,50 @@ export function useDetailMoves({
     () => positionOf(batches, artworkId, chosen?.position),
     [batches, artworkId, chosen],
   );
+  // Where it was last, for when saved details take it out of the result set. The
+  // works around it go on from there: the next one has taken its place.
+  // State, set while rendering, because the batches no longer tell it once the
+  // artwork has left them.
+  const [lastPlace, setLastPlace] = useState<Place | null>(null);
+  if (
+    position !== null &&
+    (lastPlace?.artworkId !== artworkId || lastPlace.position !== position)
+  ) {
+    setLastPlace({ artworkId, position });
+  }
+  const gap =
+    position === null && lastPlace?.artworkId === artworkId
+      ? lastPlace.position
+      : null;
   const hungBeside = (distance: number): Artwork | undefined =>
     position === null ? undefined : artworkAt(batches, position + distance);
-  const neighbors = { previous: hungBeside(-1), next: hungBeside(1) };
-  const isFirst = position === 0;
-  const isLast = position === total - 1;
+  /** Where the work on one side is, from a place, or from the gap of this one. */
+  const besidePlace = (side: Side, from: number | null): number | null => {
+    if (from !== null) {
+      return from + (side === "previous" ? -1 : 1);
+    }
+    if (gap === null) {
+      return null;
+    }
+    return side === "previous" ? gap - 1 : gap;
+  };
+  const at = (place: number | null) =>
+    place === null ? undefined : artworkAt(batches, place);
+  const neighbors = {
+    previous: at(besidePlace("previous", position)),
+    next: at(besidePlace("next", position)),
+  };
+  const isFirst = (position ?? gap) === 0;
+  const isLast =
+    position === null ? gap !== null && gap >= total : position === total - 1;
 
   useEffect(() => {
     if (position !== null) {
       onShow(position, position + 1);
+    } else if (gap !== null) {
+      onShow(Math.max(0, gap - 1), gap + 1);
     }
-  }, [onShow, position]);
+  }, [onShow, position, gap]);
 
   const hadFocusRef = useRef(false);
   const waitingForRef = useRef<Side | null>(null);
@@ -64,15 +103,15 @@ export function useDetailMoves({
   const headingRef = useRef<{ position: number } | null>(null);
   const beside = (side: Side) => {
     const from = headingRef.current?.position ?? position;
-    const at = from === null ? null : from + (side === "previous" ? -1 : 1);
-    return { from, at, artwork: at === null ? undefined : artworkAt(batches, at) };
+    const place = besidePlace(side, from);
+    return { place, artwork: at(place) };
   };
   const move = (side: Side) => {
-    const { from, at, artwork: neighbor } = beside(side);
+    const { place, artwork: neighbor } = beside(side);
     waitingForRef.current = null;
-    if (neighbor && at !== null) {
+    if (neighbor && place !== null) {
       hadFocusRef.current = document.activeElement !== document.body;
-      const heading = { position: at };
+      const heading = { position: place };
       headingRef.current = heading;
       slideTo(side, () => {
         if (headingRef.current === heading) {
@@ -80,10 +119,10 @@ export function useDetailMoves({
         }
         onMove(neighbor.id);
       });
-    } else if (from !== null && at !== null && at >= 0 && at < total) {
+    } else if (place !== null && place >= 0 && place < total) {
       // Go on once it has loaded, and ask again in case it failed to.
       waitingForRef.current = side;
-      onShow(from, from + 1);
+      onShow(place, place + 1);
     }
   };
   useEffect(() => {
@@ -128,5 +167,15 @@ export function useDetailMoves({
         },
   );
 
-  return { position, hungBeside, neighbors, isFirst, isLast, move, swipe };
+  return {
+    position,
+    /** Where it was before it left the result set, or null while it is in it. */
+    gap,
+    hungBeside,
+    neighbors,
+    isFirst,
+    isLast,
+    move,
+    swipe,
+  };
 }

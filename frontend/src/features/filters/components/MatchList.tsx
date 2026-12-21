@@ -11,8 +11,9 @@ export interface RowFocus {
 
 export interface MatchColumn {
   title: string;
-  /** How many there are, of which only the first are rows. */
-  total: number;
+  /** How many there are, of which only the first are rows. Left out when the
+   * rows are all of them. */
+  total?: number;
   rows: { id: string; content: (focus: RowFocus) => ReactNode }[];
   /** Go on to all of them. */
   onShowAll?: () => void;
@@ -72,17 +73,13 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
         >
           <header className="match-heading">
             <h3>{title}</h3>
-            {total > rows.length && onShowAll ? (
-              <button
-                type="button"
-                className="text-link"
-                aria-label={`Show all ${total.toLocaleString("en")} ${title.toLowerCase()}`}
-                onClick={onShowAll}
-              >
-                All {total.toLocaleString("en")}
-              </button>
-            ) : (
-              <span>{total.toLocaleString("en")}</span>
+            {total !== undefined && (
+              <MatchTotal
+                title={title}
+                total={total}
+                shown={rows.length}
+                onShowAll={onShowAll}
+              />
             )}
           </header>
           {error}
@@ -99,5 +96,29 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
         </section>
       ))}
     </div>
+  );
+}
+
+interface MatchTotalProps {
+  title: string;
+  total: number;
+  shown: number;
+  onShowAll?: () => void;
+}
+
+/** How many a column has, which leads to all of them when they do not fit. */
+function MatchTotal({ title, total, shown, onShowAll }: MatchTotalProps) {
+  const count = total.toLocaleString("en");
+  return total > shown && onShowAll ? (
+    <button
+      type="button"
+      className="text-link"
+      aria-label={`Show all ${count} ${title.toLowerCase()}`}
+      onClick={onShowAll}
+    >
+      All {count}
+    </button>
+  ) : (
+    <span>{count}</span>
   );
 }

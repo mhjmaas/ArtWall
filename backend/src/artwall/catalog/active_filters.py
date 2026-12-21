@@ -6,6 +6,7 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from artwall.artworks.record import ArtworkKind, CurationStatus
 from artwall.artworks.search_text import name_key, search_terms, tag_entry
 from artwall.catalog.collection_filters import parse_collection_filters
 from artwall.catalog.conditions import (
@@ -32,6 +33,9 @@ class ActiveFilters:
     artists: Sequence[str] = ()
     years: Sequence[str] = ()
     tags: Sequence[str] = ()
+    styles: Sequence[str] = ()
+    kinds: Sequence[ArtworkKind] = ()
+    statuses: Sequence[CurationStatus] = ()
     favorite: bool | None = None
     title: str = ""
 
@@ -48,6 +52,9 @@ def saved_filters(search: SavedSearch) -> ActiveFilters:
         artists=search["artists"],
         years=search["years"],
         tags=search["tags"],
+        styles=search["styles"],
+        kinds=search["kinds"],
+        statuses=search["statuses"],
     )
 
 
@@ -74,6 +81,7 @@ def filter_condition(
     periods = [period for period in filters.years if period]
     tags = [tag_entry(tag) for tag in filters.tags if name_key(tag)]
     folders = [folder for folder in filters.folders if folder]
+    styles = [key for key in map(name_key, filters.styles) if key]
     # The quickest come first, because SQLite stops at one that does not match.
     conditions = []
     if filters.favorite is not None:
@@ -82,6 +90,12 @@ def filter_condition(
         conditions.append(is_one_of("artist_key", artists))
     if periods:
         conditions.append(is_one_of("period", periods))
+    if styles:
+        conditions.append(is_one_of("style_key", styles))
+    if filters.kinds:
+        conditions.append(is_one_of("kind", filters.kinds))
+    if filters.statuses:
+        conditions.append(is_one_of("curation_status", filters.statuses))
     if tags:
         conditions.append(has_tag(tags))
     if folders:

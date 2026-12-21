@@ -202,7 +202,7 @@ def test_edit_reaches_everything_without_a_rescan(client: TestClient) -> None:
     options = client.get("/api/art/options").json()
     assert options["snapshot"] == now["snapshot"]
     styles = {one["name"]: one["count"] for one in options["styles"]}
-    assert styles["Cubism"] == 1 and styles["Impressionism"] == 0
+    assert styles["Cubism"] == 1 and "Impressionism" not in styles
     assert "Étienne" in [one["name"] for one in options["artists"]]
     for filters in ({"q": "etienne"}, {"artist": "Étienne"}, {"year": "1900s"}):
         assert client.get("/api/art", params=filters).json()["total"] == 1

@@ -196,6 +196,9 @@ def test_saved_searches_keep_the_new_filters(gallery: TestClient) -> None:
         "artists": ["claude monet", "Vincent van Gogh"],
         "years": ["1880s"],
         "tags": ["Sea"],
+        "styles": [],
+        "kinds": [],
+        "statuses": [],
     }
     created = gallery.post("/api/saved-searches", json=predicate)
     assert created.status_code == 201

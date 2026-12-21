@@ -43,25 +43,29 @@
   }
 
   .drawer-rail {
+    display: flex;
     flex: none;
+    flex-direction: column;
     overflow-y: auto;
     width: 212px;
     padding: 18px 0 8px 12px;
   }
 
+  /* The tabs get lower, to all fit in the drawer at its lowest. */
   .drawer-tabs {
     display: flex;
     flex-direction: column;
     gap: 2px;
+    min-height: 0;
   }
 
   .drawer-tab {
     display: flex;
-    flex: none;
+    flex: 0 1 44px;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    height: 44px;
+    min-height: 36px;
     padding: 0 14px 1px 12px;
     cursor: pointer;
     font-size: 1.0625rem;
@@ -265,6 +269,11 @@
       background: var(--surface);
       /* The tabs fade out before they pass under it. */
       box-shadow: -14px 0 12px var(--surface);
+    }
+
+    .drawer-tab {
+      flex: none;
+      height: 44px;
     }
 
     .drawer-tabs {

@@ -9,8 +9,10 @@ export const TAB_NAMES: Record<TabId, string> = {
   collections: "Collections",
   folders: "Folders",
   artists: "Artists",
+  styles: "Styles",
   years: "Years",
   tags: "Tags",
+  status: "Kind and status",
 };
 
 export interface TabSummary {

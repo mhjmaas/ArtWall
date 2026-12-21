@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
+from artwall.artworks.record import ArtworkKind, CurationStatus
 from artwall.catalog.collection_filters import (
     InvalidCollectionFilter,
     parse_collection_filters,
@@ -27,6 +28,9 @@ class SavedSearchInput(BaseModel):
     artists: list[str] = Field(default_factory=list)
     years: list[str] = Field(default_factory=list)
     tags: list[str] = Field(default_factory=list)
+    styles: list[str] = Field(default_factory=list)
+    kinds: list[ArtworkKind] = Field(default_factory=list)
+    statuses: list[CurationStatus] = Field(default_factory=list)
 
     @field_validator("name")
     @classmethod
@@ -58,6 +62,9 @@ def saved_search_record(search: SavedSearchInput) -> SavedSearch:
         artists=search.artists,
         years=search.years,
         tags=search.tags,
+        styles=search.styles,
+        kinds=search.kinds,
+        statuses=search.statuses,
     )
 
 

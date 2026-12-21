@@ -3,6 +3,8 @@ import type {
   CollectionOption,
   FolderSections,
 } from "./api";
+import type { Kind } from "./completeArtwork";
+import type { CurationStatus } from "./curation";
 import type { ScanStatus } from "./scanApi";
 
 export interface FilterState {
@@ -13,6 +15,9 @@ export interface FilterState {
   /** Periods, such as "1880s". */
   selectedYears: string[];
   selectedTags: string[];
+  selectedStyles: string[];
+  selectedKinds: Kind[];
+  selectedStatuses: CurationStatus[];
   favoritesOnly: boolean;
 }
 
@@ -78,6 +83,9 @@ export const initialFilters: FilterState = {
   selectedArtists: [],
   selectedYears: [],
   selectedTags: [],
+  selectedStyles: [],
+  selectedKinds: [],
+  selectedStatuses: [],
   favoritesOnly: false,
 };
 
@@ -157,6 +165,9 @@ export function activeFilterCount(filters: FilterState): number {
     filters.selectedArtists.length +
     filters.selectedYears.length +
     filters.selectedTags.length +
+    filters.selectedStyles.length +
+    filters.selectedKinds.length +
+    filters.selectedStatuses.length +
     (filters.favoritesOnly ? 1 : 0)
   );
 }
@@ -177,6 +188,26 @@ export function worksLabel(count: number): string {
 /** Where an artwork is among the others, as in "12 of 745". */
 export function positionLabel(position: number, total: number): string {
   return `${(position + 1).toLocaleString("en")} of ${total.toLocaleString("en")}`;
+}
+
+/**
+ * Where an open artwork is among the others, also when its saved details took it
+ * out of them at a gap, or null when it was never among them.
+ */
+export function placeLabel(
+  position: number | null,
+  gap: number | null,
+  total: number,
+): string | null {
+  if (position !== null) {
+    return positionLabel(position, total);
+  }
+  if (gap === null) {
+    return null;
+  }
+  return total > 0
+    ? `No longer among ${worksLabel(total)}`
+    : "No other works are left";
 }
 
 export function sameCollection(

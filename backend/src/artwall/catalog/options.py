@@ -12,6 +12,7 @@ from artwall.artworks.search_text import PERIODS, UNKNOWN_ARTIST, name_key
 from artwall.artworks.styles import count_styles
 from artwall.catalog.active_filters import filter_condition, saved_filters
 from artwall.catalog.codec import string_list
+from artwall.catalog.name_options import NameOption, count_curation, style_options
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
 from artwall.catalog.sections import FolderSection
@@ -53,14 +54,6 @@ class CollectionOption(OptionSummary):
 
 
 @dataclass(frozen=True)
-class NameOption:
-    """An artist, a period, or a tag, with the number of artworks."""
-
-    name: str
-    count: int
-
-
-@dataclass(frozen=True)
 class FilterOptions:
     """Every filter option, counted over one whole catalog snapshot."""
 
@@ -71,8 +64,12 @@ class FilterOptions:
     artists: list[NameOption]
     years: list[NameOption]
     tags: list[NameOption]
-    # Every style to choose from, also those that no artwork has yet.
     styles: list[NameOption]
+    # Every style to choose from in the edit form, also those without works.
+    style_choices: list[str]
+    # Every kind and every curation status, also those without works.
+    kinds: list[NameOption]
+    statuses: list[NameOption]
 
 
 @dataclass(frozen=True)
@@ -85,6 +82,9 @@ class _StoredOptions:
     years: list[NameOption]
     tags: list[NameOption]
     styles: list[NameOption]
+    style_choices: list[str]
+    kinds: list[NameOption]
+    statuses: list[NameOption]
 
 
 class FilterOptionsReader:
@@ -124,6 +124,9 @@ class FilterOptionsReader:
                 years=stored.years,
                 tags=stored.tags,
                 styles=stored.styles,
+                style_choices=stored.style_choices,
+                kinds=stored.kinds,
+                statuses=stored.statuses,
             )
 
     def _saved_search(
@@ -201,7 +204,7 @@ class _NameTally:
 def _stored_options(
     connection: sqlite3.Connection, sections: list[FolderSection]
 ) -> _StoredOptions:
-    """Count what is stored with the artworks, in a single pass over them."""
+    """Count what is stored with the artworks, mostly in a single pass over them."""
     artists = _NameTally()
     tags = _NameTally()
     periods: Counter[str] = Counter()
@@ -218,6 +221,8 @@ def _stored_options(
         periods[period] += 1
         set_counts[collections] += 1
         set_starts.setdefault(collections, order)
+    style_counts = count_styles(connection)
+    curation = count_curation(connection)
     return _StoredOptions(
         folders=_folder_options(sections),
         collections=_sidecar_collections(connection, set_counts, set_starts),
@@ -226,10 +231,10 @@ def _stored_options(
             NameOption(period, periods[period]) for period in PERIODS if periods[period]
         ],
         tags=tags.options(),
-        styles=[
-            NameOption(name, count)
-            for name, count in count_styles(connection).items()
-        ],
+        styles=style_options(style_counts, curation.unstyled),
+        style_choices=list(style_counts),
+        kinds=curation.kinds,
+        statuses=curation.statuses,
     )
 
 

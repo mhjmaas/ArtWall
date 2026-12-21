@@ -7,9 +7,10 @@ from typing import Any, Literal
 
 from artwall.artworks.origins import Origins
 
+# Both in the order that the filter drawer lists them.
 ArtworkKind = Literal["art", "ai-image", "other"]
 CurationStatus = Literal[
-    "not-curated", "waiting", "curated", "unable-to-match", "checked-by-you"
+    "curated", "unable-to-match", "checked-by-you", "waiting", "not-curated"
 ]
 
 

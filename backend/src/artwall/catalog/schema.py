@@ -7,7 +7,7 @@ from pathlib import Path
 from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean.
-STRUCTURE_VERSION = 2
+STRUCTURE_VERSION = 3
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -31,12 +31,13 @@ CREATE TABLE IF NOT EXISTS artworks (
     period TEXT NOT NULL,
     tag_keys TEXT NOT NULL,
     search_text TEXT NOT NULL,
-    -- Last, because filters and the wall do not read what is below.
-    style TEXT,
-    -- What its folder gives it, and what it is: that, or what a user chose.
-    folder_kind TEXT NOT NULL,
+    style_key TEXT NOT NULL,
+    -- What it is: what its folder gives it, or what a user chose.
     kind TEXT NOT NULL,
     curation_status TEXT NOT NULL,
+    -- Last, because filters and the wall do not read what is below.
+    style TEXT,
+    folder_kind TEXT NOT NULL,
     removed_tags TEXT NOT NULL,
     removed_collections TEXT NOT NULL,
     origins TEXT NOT NULL,
@@ -74,7 +75,10 @@ CREATE TABLE IF NOT EXISTS saved_searches (
     collections TEXT NOT NULL DEFAULT '[]',
     artists TEXT NOT NULL DEFAULT '[]',
     years TEXT NOT NULL DEFAULT '[]',
-    tags TEXT NOT NULL DEFAULT '[]'
+    tags TEXT NOT NULL DEFAULT '[]',
+    styles TEXT NOT NULL DEFAULT '[]',
+    kinds TEXT NOT NULL DEFAULT '[]',
+    statuses TEXT NOT NULL DEFAULT '[]'
 );
 """
 

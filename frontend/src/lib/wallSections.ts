@@ -1,6 +1,14 @@
 /** The stretches of wall, and the words painted at the start of each. */
 
 import type { CollectionOption, FolderSection } from "./api";
+import type { Kind } from "./completeArtwork";
+import {
+  kindName,
+  kindPhrase,
+  NO_STYLE,
+  statusName,
+  type CurationStatus,
+} from "./curation";
 import {
   UNKNOWN_ARTIST,
   UNKNOWN_YEAR,
@@ -72,6 +80,29 @@ function tagWords(tags: string[]): FilterWords {
   return { title: names, phrase: `tagged ${names}` };
 }
 
+function styleWords(styles: string[]): FilterWords {
+  const names = styles.map((name) =>
+    name === NO_STYLE ? "no style yet" : name,
+  );
+  return { title: eitherOf(styles), phrase: eitherOf(names) };
+}
+
+function kindWords(kinds: Kind[]): FilterWords {
+  const names = kinds.map(kindName);
+  return {
+    title: eitherOf(names),
+    phrase: `only ${eitherOf(kinds.map(kindPhrase))}`,
+  };
+}
+
+function statusWords(statuses: CurationStatus[]): FilterWords {
+  const names = statuses.map(statusName);
+  return {
+    title: eitherOf(names),
+    phrase: eitherOf(names.map((name) => name.toLowerCase())),
+  };
+}
+
 function artistWords(artists: string[]): FilterWords {
   const names = artists.map((name) =>
     name === UNKNOWN_ARTIST ? "an unknown artist" : name,
@@ -116,18 +147,31 @@ function describeFilters(
     selectedTags,
     selectedArtists,
     selectedYears,
+    selectedStyles,
+    selectedKinds,
+    selectedStatuses,
     favoritesOnly,
   } = filters;
   const query = filters.query.trim();
   const words: FilterWords[] = [];
+  // What is left to curate, as the Curator's progress opens it, says that first.
+  if (selectedStatuses.length > 0) {
+    words.push(statusWords(selectedStatuses));
+  }
   if (selectedCollections.length > 0) {
     words.push(collectionWords(selectedCollections));
+  }
+  if (selectedStyles.length > 0) {
+    words.push(styleWords(selectedStyles));
   }
   if (selectedFolders.length > 0) {
     words.push(folderWords(selectedFolders));
   }
   if (selectedTags.length > 0) {
     words.push(tagWords(selectedTags));
+  }
+  if (selectedKinds.length > 0) {
+    words.push(kindWords(selectedKinds));
   }
   if (selectedArtists.length > 0) {
     words.push(artistWords(selectedArtists));

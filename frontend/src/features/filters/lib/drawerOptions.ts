@@ -6,6 +6,7 @@ import type {
   FilterOptions,
   FolderChoice,
   NameChoice,
+  ValueChoice,
 } from "@/lib/filterOptions";
 import {
   isInside,
@@ -96,6 +97,22 @@ export function nameOptions(
         value: name,
       };
     });
+}
+
+/** The options of a kind that has a few fixed values, each with its name. */
+export function valueOptions<T extends string>(
+  idPrefix: string,
+  names: readonly { id: T; name: string }[],
+  choices: ValueChoice<T>[],
+  selected: T[],
+): Option<T>[] {
+  return names.map(({ id, name }) => ({
+    id: `${idPrefix}:${id}`,
+    name,
+    count: choices.find((choice) => choice.name === id)?.count ?? 0,
+    mark: selected.includes(id) ? "on" : "off",
+    value: id,
+  }));
 }
 
 /** How a folder stands to the selected ones. */

@@ -9,14 +9,16 @@ import {
   toggleCollection,
   toggleFavorites,
   toggleFolder,
+  toggleKind,
   toggleName,
+  toggleStatus,
   type FilterKind,
   type NamedKind,
 } from "@/features/filters/lib/filterChoices";
 import type { CollectionChoice, FilterOptions } from "@/lib/filterOptions";
 import FolderBrowser from "./FolderBrowser";
 import { matchColumns } from "./matchColumns";
-import MatchList from "./MatchList";
+import MatchList, { type MatchColumn } from "./MatchList";
 import OptionList from "./OptionList";
 import OptionRow from "./OptionRow";
 import type { OptionLists } from "@/features/filters/hooks/useOptionLists";
@@ -167,8 +169,26 @@ export function drawerTabs({
       content: folderTab,
     },
     named("artists", true),
+    named("styles", true),
     named("years", false),
     named("tags", true),
+    {
+      id: "status",
+      count: lists.kinds.length + lists.statuses.length,
+      sortable: false,
+      content: (
+        <MatchList
+          columns={[
+            fixedColumn("Kind", lists.kinds, (kind) =>
+              choose(toggleKind(filters, kind)),
+            ),
+            fixedColumn("Curation", lists.statuses, (status) =>
+              choose(toggleStatus(filters, status)),
+            ),
+          ]}
+        />
+      ),
+    },
   ];
   if (!query) {
     return kinds;
@@ -184,7 +204,7 @@ export function drawerTabs({
   return [
     {
       id: "matches",
-      count: columns.reduce((sum, { total }) => sum + total, 0),
+      count: columns.reduce((sum, { total = 0 }) => sum + total, 0),
       sortable: false,
       content:
         columns.length > 0 ? (
@@ -199,4 +219,21 @@ export function drawerTabs({
     },
     ...kinds,
   ];
+}
+
+/** A column of every option of a kind, in their own order. */
+function fixedColumn<T>(
+  title: string,
+  options: Option<T>[],
+  onToggle: (value: T) => void,
+): MatchColumn {
+  return {
+    title,
+    rows: options.map((option) => ({
+      id: option.id,
+      content: (focus) => (
+        <OptionRow option={option} onToggle={onToggle} {...focus} />
+      ),
+    })),
+  };
 }

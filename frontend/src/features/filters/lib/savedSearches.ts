@@ -37,6 +37,9 @@ export async function saveSearch(
       artists: parameters.getAll("artist"),
       years: parameters.getAll("year"),
       tags: parameters.getAll("tag"),
+      styles: parameters.getAll("style"),
+      kinds: parameters.getAll("kind"),
+      statuses: parameters.getAll("status"),
     }),
   });
 }
