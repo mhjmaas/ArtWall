@@ -10,6 +10,7 @@ from urllib.parse import parse_qs, urlsplit
 from playwright.sync_api import Browser, Page, Route
 
 from pages.wall import wait_for_artwork
+from support.addresses import plain
 from support.files import make_image
 from support.server import running_server
 
@@ -47,7 +48,7 @@ def fake_catalog(page: Page, sections: list[tuple[str, int]]) -> None:
     total = sum(count for _, count in sections)
 
     def batch(route: Route) -> None:
-        query = parse_qs(urlsplit(route.request.url).query)
+        query = parse_qs(urlsplit(plain(route.request.url)).query)
         start = int(query.get("offset", ["0"])[0])
         if "after" in query:
             start = int(query["after"][0]) + 1

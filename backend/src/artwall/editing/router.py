@@ -17,6 +17,7 @@ from artwall.catalog.edit import (
     EditedFields,
 )
 from artwall.catalog.store import Catalog
+from artwall.core.addresses import Addressed
 from artwall.core.form_input import problem, refused_field, tidy_text, validated
 from artwall.lookup.found_values import FoundInput, FoundValues
 from artwall.lookup.recent_results import RecentResults
@@ -61,9 +62,7 @@ class DetailsInput(BaseModel):
             return None
         # Python counts True as a whole number.
         if type(value) is not int or not FIRST_YEAR <= value <= LAST_YEAR:
-            raise problem(
-                f"Use a whole number from {FIRST_YEAR} to {LAST_YEAR}."
-            )
+            raise problem(f"Use a whole number from {FIRST_YEAR} to {LAST_YEAR}.")
         return value
 
     @field_validator("kind", mode="before")
@@ -135,7 +134,7 @@ def create_edit_router(
 
     @router.patch("/api/art/{artwork_id:path}")
     def save_details(
-        artwork_id: str, payload: Annotated[dict[str, Any], Body()]
+        artwork_id: Addressed, payload: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
         """Save the given details, also by an Artwork ID from before a rename."""
         stored = catalog.find(artwork_id)

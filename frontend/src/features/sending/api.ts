@@ -6,6 +6,7 @@ import {
   RequestError,
   requestValidated,
 } from "@/lib/api";
+import { toAddress } from "@/lib/navigation/addressText";
 
 export interface MatType {
   id: string;
@@ -95,7 +96,7 @@ export function sendArtwork(
   mat: Mat,
 ): Promise<SendResult> {
   return requestValidated(
-    `/api/art/${encodeURIComponent(artworkId)}/send`,
+    `/api/art/${toAddress(artworkId)}/send`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },

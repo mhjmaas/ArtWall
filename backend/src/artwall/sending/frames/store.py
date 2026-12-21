@@ -7,24 +7,24 @@ the computer, for the tokens in it.
 
 from __future__ import annotations
 
-import os
 import threading
 from collections.abc import Callable
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
+from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.sending.frames.exceptions import UnreadableFramesError
 from artwall.sending.frames.records import StoredFrame, StoredFrames
 
-_FILE = TypeAdapter(StoredFrames)
+_FORM = TypeAdapter(StoredFrames)
 
 
 class FrameStore:
     """Keeps the Frames. Without a file, there are none."""
 
     def __init__(self, data_dir: Path) -> None:
-        self._path = data_dir / "frames.json"
+        self.file = SettingsFile(data_dir / "frames.json", _FORM)
         self._lock = threading.Lock()
         # As the file is, because every look at the Frames asks for it.
         self._known: StoredFrames | None = None
@@ -41,7 +41,7 @@ class FrameStore:
             before = self.get()
             changed = change(before)
             if changed != before:
-                self._write(changed)
+                self.file.write(changed)
                 self._known = changed
         return changed
 
@@ -55,23 +55,10 @@ class FrameStore:
 
     def _read(self) -> StoredFrames:
         try:
-            return _FILE.validate_json(self._path.read_bytes())
+            return self.file.read()
         except FileNotFoundError:
             return StoredFrames()
-        except (OSError, ValidationError):
-            # Not from the error, which may show the contents of the file.
+        except UnreadableSettingsError:
             raise UnreadableFramesError(
-                f"Your Frames in {self._path.name} could not be read."
+                f"Your Frames in {self.file.path.name} could not be read."
             ) from None
-
-    def _write(self, stored: StoredFrames) -> None:
-        """Replace the file as a whole, readable for this user only."""
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        new = self._path.with_suffix(".new")
-        new.unlink(missing_ok=True)
-        descriptor = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "wb") as file:
-            file.write(_FILE.dump_json(stored, indent=2))
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(new, self._path)

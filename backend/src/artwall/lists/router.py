@@ -22,6 +22,7 @@ from artwall.catalog.lists.store import (
     NoProposalError,
     UnknownEntryError,
 )
+from artwall.core.addresses import Addressed
 from artwall.core.form_input import validated
 from artwall.lists.schemas import AboutInput, ConfirmInput, NameInput, RenameInput
 
@@ -140,7 +141,7 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         return lists_payload(lists)
 
     @router.delete("/suggestions/{list_name}", status_code=204)
-    def dismiss_suggestion(list_name: str, name: str) -> None:
+    def dismiss_suggestion(list_name: str, name: Addressed) -> None:
         """Dismiss one of the Curator's suggestions for good."""
         which = _list_name(list_name)
         suggestion = validated(NameInput, {"name": name})
@@ -204,7 +205,7 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         return lists_payload(lists)
 
     @router.delete("/{list_name}")
-    def remove_entry(list_name: str, name: str) -> dict[str, Any]:
+    def remove_entry(list_name: str, name: Addressed) -> dict[str, Any]:
         """Remove an entry, and take it off every artwork and saved search."""
         which = _list_name(list_name)
         try:

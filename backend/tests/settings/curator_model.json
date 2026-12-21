@@ -1,0 +1,25 @@
+{
+  "connection": {
+    "address": "http://192.168.1.20:8000/v1",
+    "model": "qwen",
+    "key": "model-key",
+    "show_pictures": false,
+    "at_once": 3
+  },
+  "test": {
+    "lines": [
+      {
+        "id": "answers",
+        "passed": true,
+        "note": "In 2 seconds"
+      },
+      {
+        "id": "tools",
+        "passed": false,
+        "note": "It called none"
+      }
+    ],
+    "problem": null
+  },
+  "use_anyway": true
+}

@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { errorMessage, type Artwork } from "@/lib/api";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
+import { toAddress } from "@/lib/navigation/addressText";
 
 export interface Favorite {
   isFavorite: boolean;
@@ -40,7 +41,7 @@ export function useFavorite(
     setChange({ artworkId, error: null });
     try {
       const updated = await requestArtwork(
-        `/api/art/${encodeURIComponent(artworkId)}/favorite`,
+        `/api/art/${toAddress(artworkId)}/favorite`,
         {
           method: "PUT",
           headers: { "Content-Type": "application/json" },

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf } from "@/lib/api";
+import { openEvents, reasonOf } from "@/lib/api";
 import type { ListName } from "./api";
 import {
   dismissProposal,
@@ -64,7 +64,7 @@ export function useProposing(): ProposingState {
     let source: EventSource;
     let reconnectTimer: number | undefined;
     const connect = () => {
-      source = new EventSource(PROPOSING_EVENTS);
+      source = openEvents(PROPOSING_EVENTS);
       source.onmessage = (event: MessageEvent<string>) => {
         const told: unknown = JSON.parse(event.data);
         if (!isProposingStatus(told)) {

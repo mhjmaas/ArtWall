@@ -1,5 +1,6 @@
 import ChangesNote from "@/components/ChangesNote";
 import LeaveQuestion from "@/components/LeaveQuestion";
+import DraftQuestion from "./DraftQuestion";
 import type { EditForm } from "./useEditing";
 
 interface EditLedgeProps {
@@ -48,6 +49,7 @@ export default function EditLedge({ formId, form, onBack }: EditLedgeProps) {
           {error}
         </p>
       )}
+      {form.offer && <DraftQuestion {...form.offer} />}
       {guard.asking && <LeaveQuestion count={count} guard={guard} />}
     </>
   );

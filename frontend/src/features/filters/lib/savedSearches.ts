@@ -1,12 +1,13 @@
 /** Keep the search and the filters under a name, as a collection of its own. */
 
 import { requestResponse } from "@/lib/api";
+import { toAddress } from "@/lib/navigation/addressText";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import type { FilterState } from "@/lib/wallState";
 
 const ADDRESS = "/api/saved-searches";
 
-const addressOf = (name: string) => `${ADDRESS}/${encodeURIComponent(name)}`;
+const addressOf = (name: string) => `${ADDRESS}/${toAddress(name)}`;
 
 /** Why some of the filters that are on cannot be saved, or null when all can. */
 export function savingObstacle(filters: FilterState): string | null {

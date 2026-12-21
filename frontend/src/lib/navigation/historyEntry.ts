@@ -1,4 +1,5 @@
 import { isRecord } from "@/lib/api";
+import { tellAddress } from "./homeAssistantFrame";
 import type { ArtworkAnchor } from "./wallAnchor";
 
 /**
@@ -93,15 +94,18 @@ export function historyIndex(): number {
 
 export function pushEntry(entry: HistoryEntry, path: string): void {
   window.history.pushState({ ...entry, index: historyIndex() + 1 }, "", path);
+  tellAddress();
 }
 
 export function replaceEntry(entry: HistoryEntry, path: string): void {
   window.history.replaceState({ ...entry, index: historyIndex() }, "", path);
+  tellAddress();
 }
 
 /** Give the current entry another address, and leave the rest of it as it is. */
 export function replaceAddress(path: string): void {
   window.history.replaceState(window.history.state, "", path);
+  tellAddress();
 }
 
 type MoveGuard = () => boolean;

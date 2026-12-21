@@ -1,4 +1,6 @@
 import type { MouseEvent } from "react";
+import { fromAddress, toAddress } from "./addressText";
+import { withoutPrefix, withPrefix } from "./prefix";
 import { filterSearch, filtersFromParameters } from "./filterParameters";
 import type { FilterState } from "@/lib/wallState";
 
@@ -29,32 +31,34 @@ export interface AppLocation {
 }
 
 export function wallPath(filters: FilterState): string {
-  return `/${filterSearch(filters)}`;
+  return withPrefix(`/${filterSearch(filters)}`);
 }
 
 /** The address of an artwork among the artworks that match the filters. */
 export function detailPath(artworkId: string, filters: FilterState): string {
-  return `${DETAIL_PREFIX}${encodeURIComponent(artworkId)}${filterSearch(filters)}`;
+  return withPrefix(
+    `${DETAIL_PREFIX}${toAddress(artworkId)}${filterSearch(filters)}`,
+  );
 }
 
 /** The address of the metadata sources, with the filters of the wall behind it. */
 export function sourcesPath(filters: FilterState): string {
-  return `${SOURCES_PATH}${filterSearch(filters)}`;
+  return withPrefix(`${SOURCES_PATH}${filterSearch(filters)}`);
 }
 
 /** The address of Artwall setup, with the filters of the wall behind it. */
 export function setupPath(filters: FilterState): string {
-  return `${SETUP_PATH}${filterSearch(filters)}`;
+  return withPrefix(`${SETUP_PATH}${filterSearch(filters)}`);
 }
 
 /** The address of the Curator's page, with the filters of the wall behind it. */
 export function curatorPath(filters: FilterState): string {
-  return `${CURATOR_PATH}${filterSearch(filters)}`;
+  return withPrefix(`${CURATOR_PATH}${filterSearch(filters)}`);
 }
 
 /** The address of the first-time setup, with the filters of the wall behind it. */
 export function firstSetupPath(filters: FilterState): string {
-  return `${FIRST_SETUP_PATH}${filterSearch(filters)}`;
+  return withPrefix(`${FIRST_SETUP_PATH}${filterSearch(filters)}`);
 }
 
 /** A page that the menu leads to, with its own address. */
@@ -66,7 +70,8 @@ export interface PageLink {
 
 /** Read what the browser's address asks for. */
 export function currentLocation(): AppLocation {
-  const { pathname, search } = window.location;
+  const { search } = window.location;
+  const pathname = withoutPrefix(window.location.pathname);
   return {
     detail: detailLocation(pathname),
     sources: pathname === SOURCES_PATH,
@@ -81,8 +86,10 @@ function detailLocation(pathname: string): DetailLocation | null {
   if (!pathname.startsWith(DETAIL_PREFIX)) {
     return null;
   }
+  const written = pathname.slice(DETAIL_PREFIX.length);
   try {
-    const artworkId = decodeURIComponent(pathname.slice(DETAIL_PREFIX.length));
+    // A plain Artwork ID is one that somebody wrote in the address themselves.
+    const artworkId = fromAddress(written) ?? decodeURIComponent(written);
     if (artworkId) {
       return { artworkId, error: null };
     }

@@ -1,0 +1,151 @@
+[
+  {
+    "id": "wikidata",
+    "name": "Wikidata",
+    "enabled": true,
+    "search_address": "",
+    "results_path": "",
+    "details_address": "",
+    "fields": {
+      "title": "title",
+      "artist": "artist",
+      "year": "year",
+      "style": "style",
+      "description": "",
+      "tags": "tags",
+      "picture": "picture",
+      "link": "link"
+    },
+    "limits": null,
+    "header_name": "",
+    "header_value": "",
+    "key": null,
+    "codes": null
+  },
+  {
+    "id": "art-institute-of-chicago",
+    "name": "Art Institute of Chicago",
+    "enabled": true,
+    "search_address": "https://api.artic.edu/api/v1/artworks/search?q={query}&limit=10&fields=id,title,artist_title,date_start,style_title,description,term_titles,image_id",
+    "results_path": "data",
+    "details_address": "",
+    "fields": {
+      "title": "title",
+      "artist": "artist_title",
+      "year": "date_start",
+      "style": "style_title",
+      "description": "description",
+      "tags": "term_titles",
+      "picture": "https://www.artic.edu/iiif/2/{image_id}/full/843,/0/default.jpg",
+      "link": "https://www.artic.edu/artworks/{id}"
+    },
+    "limits": null,
+    "header_name": "",
+    "header_value": "",
+    "key": null,
+    "codes": null
+  },
+  {
+    "id": "the-met",
+    "name": "The Met",
+    "enabled": true,
+    "search_address": "https://collectionapi.metmuseum.org/public/collection/v1.1/search?q={query}&limit=10",
+    "results_path": "objectIDs",
+    "details_address": "https://collectionapi.metmuseum.org/public/collection/v1/objects/{id}",
+    "fields": {
+      "title": "title",
+      "artist": "artistDisplayName",
+      "year": "objectBeginDate",
+      "style": "",
+      "description": "",
+      "tags": "tags[].term",
+      "picture": "primaryImageSmall",
+      "link": "objectURL"
+    },
+    "limits": null,
+    "header_name": "",
+    "header_value": "",
+    "key": null,
+    "codes": null
+  },
+  {
+    "id": "wikiart",
+    "name": "WikiArt",
+    "enabled": true,
+    "search_address": "",
+    "results_path": "",
+    "details_address": "",
+    "fields": {
+      "title": "title",
+      "artist": "artist",
+      "year": "year",
+      "style": "style",
+      "description": "description",
+      "tags": "tags",
+      "picture": "picture",
+      "link": "link"
+    },
+    "limits": {
+      "per_minute": 10,
+      "at_once": 1,
+      "per_hour": 400
+    },
+    "header_name": "",
+    "header_value": "",
+    "key": null,
+    "codes": {
+      "access": "access-code",
+      "secret": "secret-code"
+    }
+  },
+  {
+    "id": "wikipedia",
+    "name": "Wikipedia",
+    "enabled": true,
+    "search_address": "",
+    "results_path": "",
+    "details_address": "",
+    "fields": {
+      "title": "title",
+      "artist": "artist",
+      "year": "year",
+      "style": "style",
+      "description": "description",
+      "tags": "tags",
+      "picture": "picture",
+      "link": "link"
+    },
+    "limits": null,
+    "header_name": "",
+    "header_value": "",
+    "key": null,
+    "codes": null
+  },
+  {
+    "id": "museum",
+    "name": "My museum",
+    "enabled": true,
+    "search_address": "https://museum.example/search?q={query}&k={key}",
+    "results_path": "data.items",
+    "details_address": "https://museum.example/works/{id}",
+    "fields": {
+      "title": "title",
+      "artist": "artist.name",
+      "year": "year",
+      "style": "style",
+      "description": "text",
+      "tags": "tags",
+      "picture": "{image}.jpg",
+      "link": "https://museum.example/{id}"
+    },
+    "limits": {
+      "per_minute": 30,
+      "at_once": 2,
+      "per_hour": 500
+    },
+    "header_name": "User-Agent",
+    "header_value": "Artwall ({contact})",
+    "key": "museum-key",
+    "codes": null
+  }
+]

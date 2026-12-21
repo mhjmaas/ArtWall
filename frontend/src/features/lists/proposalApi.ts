@@ -7,6 +7,7 @@ import {
   requestValidated,
 } from "@/lib/api";
 import { isSteps, type Step } from "@/lib/curatorStep";
+import { toAddress } from "@/lib/navigation/addressText";
 import { isLists, LIST_NAMES, type ListName, type Lists } from "./api";
 
 const WORK = "/api/curator/lists";
@@ -199,7 +200,7 @@ export function addSuggestion(list: ListName, name: string): Promise<Lists> {
 
 export async function dismissSuggestion(list: ListName, name: string): Promise<void> {
   await requestResponse(
-    `${WAITING}/suggestions/${list}?${new URLSearchParams({ name }).toString()}`,
+    `${WAITING}/suggestions/${list}?name=${toAddress(name)}`,
     json("DELETE"),
   );
 }

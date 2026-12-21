@@ -1,8 +1,56 @@
 # Artwall
 
-Artwall is a standalone, local-first artwork gallery. This repository currently contains the first scan-to-wall slice: a recursive scanner, a SQLite catalog, a small FastAPI API, and a TypeScript/React wall styled with TailwindCSS and built with Vite.
+Artwall is a local-first artwork gallery: a wall for your own art, with a Curator that finds out what it is, and a button that sends it to a Samsung Frame. It runs in Home Assistant, in Docker, or from this repository. This repository contains a recursive scanner, a SQLite catalog, a small FastAPI API, and a TypeScript/React wall styled with TailwindCSS and built with Vite.
 
-## Run locally
+## Run in Home Assistant
+
+Artwall opens from the sidebar, behind Home Assistant's login, for everybody in the household. It needs Home Assistant OS or Supervised.
+
+1. Go to **Settings > Apps > App store**, open the menu at the top right, choose **Repositories**, and add `https://github.com/mhjmaas/ArtWall`.
+2. Install **Artwall**, and choose your art folder on its **Configuration** tab, such as `/media/art`.
+3. Start it, and open **Artwall** in the sidebar.
+
+[The app's documentation](home_assistant/DOCS.md) tells how to use art from another computer or a NAS, and what is in a backup.
+
+## Run in Docker
+
+You need a folder with your art, and an empty folder for Artwall's own data. Create both first: a folder that is missing is an error, and is never taken for an empty wall.
+
+Copy [`compose.yaml`](compose.yaml), change the two paths, and run:
+
+```bash
+docker compose up -d
+```
+
+Or without Compose:
+
+```bash
+docker run --detach --name artwall --init --restart unless-stopped \
+  --publish 8080:8080 \
+  --user "$(id -u):$(id -g)" \
+  --mount type=bind,source=/path/to/your/art,target=/art \
+  --mount type=bind,source=/path/to/artwall-data,target=/data \
+  ghcr.io/mhjmaas/artwall:latest
+```
+
+Open `http://localhost:8080`, or the address of the computer that runs it.
+
+- **Artwall has no login.** Anybody who can reach its port can see and change everything. Keep the port on your home network, or behind a proxy with a login that serves it at an address of its own, such as `artwall.example.org`. It does not work below a path of another site.
+- **Keep the data folder on a local disk** and not on a network share, where the catalog can get damaged. It holds your catalog, settings, and keys, so back it up. Stop Artwall while you copy it.
+- **The user** decides who owns the files that Artwall writes. It has to be able to read the art and to write to the data folder.
+- **Art that Artwall may not write to** works too: add `readonly` after the art folder (`,readonly`), or `read_only: true` in the Compose file. Artwall then makes the small pictures anew each time, which is slower.
+- **The Curator's model** on the same computer is not at `localhost`, because in the container that is Artwall itself. Use the computer's IP address, or `http://host.docker.internal:…` with Docker Desktop.
+- **A Frame** gets pictures from the container as usual. Waking a TV that is off needs a broadcast, which does not leave Docker's own network. If the TV does not wake, turn it on first.
+
+Other settings are environment variables: see [below](#run-from-this-repository).
+
+## Updates
+
+An update keeps your catalog, settings, and keys. When a new version stores them in another way, Artwall changes them at its first start and saves a copy first, `catalog-before-upgrade.sqlite3` in the data folder. If that fails, Artwall does not start, everything is as it was, and the log tells why.
+
+An older version does not start with the data of a newer one, and leaves it as it is. Update Artwall, or restore a copy of the data folder from before the update.
+
+## Run from this repository
 
 Copy `.env.example` to `.env` and set your local paths:
 
@@ -31,12 +79,14 @@ pnpm dev:full
 
 The command builds the frontend once before starting both servers. Open the Vite URL it prints (usually `http://127.0.0.1:5173`), or `http://127.0.0.1:8080` for the built UI. Uvicorn reloads the backend and Vite hot-reloads the frontend; Vite proxies API requests to port `8080`.
 
-`WIKIDATA_ADDRESS`, `COMMONS_ADDRESS`, `WIKIPEDIA_ADDRESS` (with `{language}` in it), and `WIKIART_ADDRESS` are only for tests, which run Wikidata, Wikimedia Commons, Wikipedia, and WikiArt on their own computer. Artwall never changes, moves, or deletes your files in `ART_ROOT`. It only adds its own folder there, `.artwall-data`, which holds the thumbnails, and scans skip that folder. When `ART_ROOT` cannot be written to, Artwall works without storing thumbnails, which is slower. The catalog, the settings, and the keys are in `DATA_DIR`, which belongs on a disk of the computer that runs Artwall: SQLite is not reliable on a network drive, and the catalog has to outlive a drive that is not connected. Neither directory needs to be shared with Home Assistant. Real environment variables take precedence over `.env`. For the Curator,
+`WIKIDATA_ADDRESS`, `COMMONS_ADDRESS`, `WIKIPEDIA_ADDRESS` (with `{language}` in it), and `WIKIART_ADDRESS` are only for tests, which run Wikidata, Wikimedia Commons, Wikipedia, and WikiArt on their own computer. Artwall never changes, moves, or deletes your files in `ART_ROOT`. It only adds its own folder there, `.artwall-data`, which holds the thumbnails, and scans skip that folder. When `ART_ROOT` cannot be written to, Artwall works without storing thumbnails, which is slower. The catalog, the settings, and the keys are in `DATA_DIR`, which belongs on a disk of the computer that runs Artwall: SQLite is not reliable on a network drive, and the catalog has to outlive a drive that is not connected. Real environment variables take precedence over `.env`. For the Curator,
 `CURATOR_MODEL_ADDRESS`, `CURATOR_MODEL_NAME`, and `CURATOR_MODEL_API_KEY`
 optionally prefill the model settings until settings are saved in `DATA_DIR`;
 the key remains on the server. The address should include `/v1`.
 
-The catalog holds the version of its structure. Artwall does not start with a catalog of another version, and leaves it as it is. Move or remove `DATA_DIR` to scan the art into a new one.
+The catalog and each settings file hold the version of their structure, and an older one is upgraded at startup ([ADR 5](docs/adr/0005-updates-keep-the-users-data.md)). A catalog from before the first release is refused: move `DATA_DIR` away to scan the art into a new one.
+
+`HOST` and `PORT` say where Artwall listens, `127.0.0.1` and `8080` unless you change them. `INGRESS_GATEWAY` and `APP_OPTIONS` are only for the Home Assistant app ([ADR 6](docs/adr/0006-one-image-for-docker-and-home-assistant.md)).
 
 The app scans on startup, when **Rescan art** is pressed, and automatically when supported image files are added, modified, or deleted. Filesystem events are debounced and coalesced into background single-flight scans; a changed file is first compared with the catalog, so only real differences lead to a scan. The wall scrolls sideways on every screen size. Each folder that directly holds artwork starts with its name, and a search or filters get one heading that describes them. A map on the ledge shows every folder by its size and goes anywhere on the wall. Two buttons beside it step closer or back, from two rows of artwork with labels to six, and the browser remembers the distance. **Random work** opens any artwork that matches the search and filters, from the wall or from another artwork. On phones it is in the menu. The menu at the end of the ledge tells when the catalog was last checked, holds **Rescan art**, and sets the lights to daylight or evening. They match the device's light or dark setting until one is chosen, which the browser remembers. The wall requests batches of 48 around the visible part, continuing after the previous batch where that one is loaded and from a position after a jump. Dragging along the map loads only where it rests. Only nearby artwork is in the page, and thumbnails load four at a time, nearest to the screen first. Sidecar-only changes do not trigger automatic scans.
 
@@ -159,6 +209,15 @@ pnpm run package
 ```
 
 The Python distributions are written to `backend/dist/`.
+
+## The image
+
+```bash
+docker build -t artwall:try .
+ARTWALL_IMAGE=artwall:try uv run --project e2e pytest e2e/image
+```
+
+The tests run the image as Docker and as Home Assistant do. GitHub Actions does the same for each pull request, and publishes the image for a release (`.github/workflows/image.yml` tells how to make one). To try the app in Home Assistant before a release, copy this repository to its folder for local apps, with what is in `home_assistant/` moved to the root, beside the `Dockerfile`. Remove the `image` line from `config.yaml`, so that Home Assistant builds the image itself.
 
 ## Tests
 

@@ -1,4 +1,4 @@
-"""A catalog from another version of Artwall is refused and left as it is."""
+"""A catalog from before the first release is refused and left as it is."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
-from artwall.catalog.schema import CatalogStructureError
+from artwall.catalog.upgrades import CatalogStructureError
 from artwall.core.config import Settings
 from support.files import file_snapshot, thumbnail_folder
 
@@ -38,7 +38,7 @@ def test_app_does_not_start_with_a_catalog_of_another_version(
     before = file_snapshot(settings.data_dir), file_snapshot(settings.art_root)
 
     with (
-        pytest.raises(CatalogStructureError, match="another version of Artwall"),
+        pytest.raises(CatalogStructureError, match="before its first release"),
         TestClient(create_app(settings)),
     ):
         pass
@@ -70,7 +70,7 @@ def test_command_tells_what_to_do_about_another_version(settings: Settings) -> N
 
     assert started.returncode != 0
     assert str(settings.data_dir) in started.stderr
-    assert "Move or remove that folder" in started.stderr
+    assert "Move that folder away" in started.stderr
     assert "Traceback" not in started.stderr
     assert file_snapshot(settings.data_dir) == before
 

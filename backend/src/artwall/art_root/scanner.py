@@ -75,9 +75,7 @@ def _report_unreadable(error: OSError) -> None:
 
 
 def _iter_image_paths(directory: Path) -> Iterator[Path]:
-    for current, dirnames, filenames in os.walk(
-        directory, onerror=_report_unreadable
-    ):
+    for current, dirnames, filenames in os.walk(directory, onerror=_report_unreadable):
         folder = Path(current)
         dirnames[:] = [
             name
@@ -173,9 +171,14 @@ def scan_art_root(
     """
     root = art_root.resolve()
     if not root.exists():
-        raise FileNotFoundError(f"Art root does not exist: {root}")
+        raise FileNotFoundError(
+            f"Your art folder {root} is not there. Check that its drive or network"
+            " share is connected, and that Artwall is set to the right folder."
+        )
     if not root.is_dir():
-        raise NotADirectoryError(f"Art root is not a directory: {root}")
+        raise NotADirectoryError(
+            f"Your art folder {root} is a file. Set Artwall to the folder it is in."
+        )
 
     records: list[ArtworkRecord] = []
     for path in _iter_image_paths(root):

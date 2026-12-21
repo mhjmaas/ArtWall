@@ -18,6 +18,7 @@ from pages.filter_drawer import (
 )
 from pages.wall import wait_for_artwork, wait_for_titles
 from pages.wall_steps import ROWS, scroll_to
+from support.addresses import plain
 from support.files import put_in
 from support.folder_walls import DESKTOP, PHONE, TABLET, fill_folders
 from support.waiting import next_frames, wait_until
@@ -99,9 +100,7 @@ def test_a_phone_gets_a_sheet_over_the_wall(browser: Browser, tmp_path: Path) ->
         page.get_by_role("button", name="Filters, 1 on").wait_for()
 
 
-def test_a_phone_on_its_side_gets_a_sheet_too(
-    browser: Browser, tmp_path: Path
-) -> None:
+def test_a_phone_on_its_side_gets_a_sheet_too(browser: Browser, tmp_path: Path) -> None:
     """A low window has no room for the wall above the drawer."""
     with open_library(browser, tmp_path, {"A": 9, "B": 2}, LANDSCAPE_PHONE) as page:
         box = open_filters(page).bounding_box()
@@ -165,7 +164,7 @@ def test_covers_load_when_they_show_and_after_the_wall(
         page.route("**/api/art/thumbnail*", held.append)
 
         def covers_held() -> list[Route]:
-            return [route for route in held if "%3AB%2F" in route.request.url]
+            return [route for route in held if ":B/" in plain(route.request.url)]
 
         open_filters(page)
         wait_until(page, lambda: len(covers_held()) >= 2, "covers on their way")

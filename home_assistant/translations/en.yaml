@@ -1,0 +1,15 @@
+configuration:
+  art_folder:
+    name: Art folder
+    description: >-
+      The folder with your art. It starts with /media, which is Home Assistant's
+      media folder. A network share that you added under Settings > System > Storage
+      is at /media/ followed by its name.
+  direct_port:
+    name: Open Artwall without Home Assistant
+    description: >-
+      Also open Artwall in a browser tab of its own, at the port under Network. It
+      has no login there: anybody on your network can see and change everything.
+      Give the port a number under Network as well.
+network:
+  8098/tcp: Artwall in a browser tab of its own, without a login

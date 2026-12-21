@@ -7,7 +7,7 @@ import socket
 import subprocess
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from http.client import HTTPConnection
 from pathlib import Path
@@ -49,6 +49,7 @@ def running_server(
     *,
     wikiart: str = NOWHERE,
     setup_finished: bool = True,
+    environment: Mapping[str, str] | None = None,
 ) -> Iterator[str]:
     """Run an isolated standalone server and return its base URL. Wikidata,
     Commons, and Wikipedia are at the given address, and so is WikiArt.
@@ -56,8 +57,8 @@ def running_server(
     Its first-time setup is finished, as a user who set it up left it, so that the
     wall opens; the tests of the setup itself ask for one that is not.
 
-    Its log goes to a file, because a pipe that nobody reads fills up and blocks the
-    server. A failing test prints the end of it.
+    Other settings go in the environment. Its log goes to a file, because a pipe that
+    nobody reads fills up and blocks the server. A failing test prints the end of it.
     """
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -78,7 +79,7 @@ def running_server(
         process = subprocess.Popen(
             [sys.executable, "-m", "artwall"],
             cwd=Path(__file__).parents[2] / "backend",
-            env={**os.environ, **paths, "PORT": str(port)},
+            env={**os.environ, **paths, **(environment or {}), "PORT": str(port)},
             stdout=log,
             stderr=subprocess.STDOUT,
         )

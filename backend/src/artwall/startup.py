@@ -1,0 +1,39 @@
+"""What happens to the data of an older Artwall before anything else uses it."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from artwall.catalog.store import Catalog
+from artwall.curator.store import ModelStore
+from artwall.first_setup.store import SetupStore
+from artwall.lookup.contact import ContactStore
+from artwall.lookup.store import SourceStore
+from artwall.sending.frames.store import FrameStore
+
+
+def prepare_data(data_dir: Path) -> None:
+    """Upgrade the settings and the catalog, or create the catalog. Raises StartError
+    when Artwall cannot use them, and then everything is as it was."""
+    files = [
+        store.file
+        for store in (
+            ModelStore(data_dir),
+            SetupStore(data_dir),
+            SourceStore(data_dir),
+            ContactStore(data_dir),
+            FrameStore(data_dir),
+        )
+    ]
+    upgraded = []
+    try:
+        for file in files:
+            if file.check():
+                upgraded.append(file)
+        # Last, because it cannot be undone.
+        Catalog(data_dir).initialize()
+    except Exception:
+        # The older Artwall has to be able to use all of them again.
+        for file in upgraded:
+            file.undo_upgrade()
+        raise

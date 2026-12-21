@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { withPrefix } from "@/lib/navigation/prefix";
 import { curatedRows } from "./origins";
 
 interface TriedWorksProps {
@@ -48,7 +49,7 @@ export default function TriedWorks({
       <ul className="tried-works" aria-label="The works tried">
         {works.map((work) => (
           <li key={work.id}>
-            <img src={work.thumbnail_url} alt={work.title} />
+            <img src={withPrefix(work.thumbnail_url)} alt={work.title} />
             <div>
               <b>{work.title}</b>
               {work.artist && <span>{work.artist}</span>}

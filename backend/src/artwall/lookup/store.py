@@ -6,15 +6,15 @@ its own can be closed to other users of the computer, for the API keys in it.
 
 from __future__ import annotations
 
-import os
 import threading
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
 from artwall.artworks.search_text import name_key
+from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.lookup.source import (
     STARTING_SOURCES,
     WIKIART,
@@ -26,7 +26,7 @@ from artwall.lookup.source import (
     Source,
 )
 
-_FILE = TypeAdapter(list[Source])
+_FORM = TypeAdapter(list[Source])
 
 
 class SourceNotFoundError(LookupError):
@@ -88,19 +88,18 @@ class SourceStore:
     """Keeps the sources in search order. Without a file, there are the first ones."""
 
     def __init__(self, data_dir: Path) -> None:
-        self._path = data_dir / "sources.json"
+        self.file = SettingsFile(data_dir / "sources.json", _FORM)
         self._lock = threading.Lock()
 
     def list(self) -> tuple[Source, ...]:
         """Return every source, also those that are off. Wikidata always comes first."""
         try:
-            stored = tuple(_FILE.validate_json(self._path.read_bytes()))
+            stored = tuple(self.file.read())
         except FileNotFoundError:
             stored = STARTING_SOURCES
-        except (OSError, ValidationError):
-            # Not from the error, which may show the contents of the file.
+        except UnreadableSettingsError:
             raise UnreadableSourcesError(
-                f"The sources in {self._path.name} could not be read."
+                f"The sources in {self.file.path.name} could not be read."
             ) from None
         return _in_order(stored)
 
@@ -147,15 +146,7 @@ class SourceStore:
             self._write(tuple(one for one in self.list() if one.id != source_id))
 
     def _write(self, sources: tuple[Source, ...]) -> None:
-        """Replace the file as a whole, readable for this user only."""
+        """Store every source. Raises DuplicateSourceNameError."""
         if len({name_key(source.name) for source in sources}) < len(sources):
             raise DuplicateSourceNameError
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        new = self._path.with_suffix(".new")
-        new.unlink(missing_ok=True)
-        descriptor = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "wb") as file:
-            file.write(_FILE.dump_json(list(sources), indent=2))
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(new, self._path)
+        self.file.write(list(sources))

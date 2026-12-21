@@ -1,0 +1,112 @@
+"""Catalogs as each structure of a release had them, for the tests of upgrades.
+
+Each is `tests/catalog/structures/<structure>.sql`, filled through the API with every
+kind of thing that a user would miss. Record a new one after a change of the structure:
+
+    cd backend && uv run python -m tests.support.recorded_catalog
+
+Never record a structure again once a release has it.
+"""
+
+from __future__ import annotations
+
+import shutil
+import sqlite3
+import sys
+import tempfile
+from contextlib import closing
+from pathlib import Path
+
+STRUCTURES = Path(__file__).parents[1] / "catalog" / "structures"
+ART = STRUCTURES / "art"
+SEA, TREES, SKY = "Holland/Sea.png", "Holland/Trees.png", "Sky.png"
+
+
+def recorded() -> list[int]:
+    """Return the structures of which a catalog was recorded."""
+    return sorted(int(path.stem) for path in STRUCTURES.glob("*.sql"))
+
+
+def put_back(structure: int, data_dir: Path) -> None:
+    """Make the recorded catalog, as that Artwall left it."""
+    data_dir.mkdir(parents=True)
+    script = (STRUCTURES / f"{structure}.sql").read_text(encoding="utf-8")
+    with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
+        connection.executescript(script)
+
+
+def tables(db_path: Path) -> dict[str, set[tuple[object, ...]]]:
+    """Return the columns of every table and index, in no order, because an upgrade
+    adds a column at the end."""
+    with closing(sqlite3.connect(db_path)) as connection:
+        found = connection.execute(
+            "SELECT type, name FROM sqlite_master WHERE name NOT LIKE 'sqlite_%'"
+        ).fetchall()
+        return {
+            name: {
+                tuple(column)[1:] if kind == "table" else tuple(column)
+                for column in connection.execute(f"PRAGMA {kind}_info({name})")
+            }
+            for kind, name in found
+        }
+
+
+def _record(folder: Path) -> None:
+    from fastapi.testclient import TestClient
+
+    from artwall.app import create_app
+    from artwall.catalog.schema import STRUCTURE_VERSION
+    from artwall.core.config import Settings
+    from support.client import wait_for_initial_scan
+    from support.edit_requests import save
+    from support.list_requests import add, change, remove, rename, search
+
+    # A copy, because Artwall puts its thumbnails beside the art.
+    art, data_dir = folder / "art", folder / "data"
+    shutil.copytree(ART, art)
+    app = create_app(Settings(art_root=art, data_dir=data_dir))
+    with TestClient(app) as client:
+        wait_for_initial_scan(client)
+        details = {
+            "title": "Zeegezicht",
+            "artist": "Jan Étienne",
+            "year": 1887,
+            "description": "Ships that leave.",
+            "tags": ["Boats"],
+            "collections": ["Top 10"],
+        }
+        save(client, details, SEA)
+        works = client.get("/api/art").json()["items"]
+        [sky] = [one["id"] for one in works if one["relative_path"] == SKY]
+        client.put(
+            f"/api/art/{sky}/favorite", json={"favorite": True}
+        ).raise_for_status()
+        add(client, "tags", "Clouds")
+        change(client, "tags", name="Clouds", description="Any sky with clouds")
+        add(client, "collections", "Old name")
+        rename(client, "collections", "Old name", "New name")
+        remove(client, "styles", "Cubism")
+        search(client, "By the sea", tags=["Boats"], folders=["Holland"])
+        mark = {"folder": "Holland", "kind": "art"}
+        client.put("/api/folders/mark", json=mark).raise_for_status()
+        # Paused first, so that no work leaves the queue. Starting it over the API
+        # needs a model.
+        client.post("/api/curator/queue/pause").raise_for_status()
+        app.state.catalog.queue.start_run()
+    with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
+        lines = [
+            *connection.iterdump(),
+            *(
+                f"PRAGMA {name} = {connection.execute(f'PRAGMA {name}').fetchone()[0]};"
+                for name in ("application_id", "user_version")
+            ),
+        ]
+    path = STRUCTURES / f"{STRUCTURE_VERSION}.sql"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print(f"Recorded {path}")
+
+
+if __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).parents[1]))
+    with tempfile.TemporaryDirectory() as folder:
+        _record(Path(folder))

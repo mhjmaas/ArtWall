@@ -1,6 +1,7 @@
 /** The lists of styles, tags, and collections that a user sorts their art into. */
 
 import { isRecord, requestValidated } from "@/lib/api";
+import { toAddress } from "@/lib/navigation/addressText";
 
 const ADDRESS = "/api/lists";
 
@@ -99,7 +100,7 @@ export function renameEntry(
 
 export function removeEntry(list: ListName, name: string): Promise<Lists> {
   return send(
-    `${ADDRESS}/${list}?${new URLSearchParams({ name }).toString()}`,
+    `${ADDRESS}/${list}?name=${toAddress(name)}`,
     "DELETE",
   );
 }

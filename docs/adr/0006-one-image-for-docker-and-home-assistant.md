@@ -1,0 +1,29 @@
+# One image for Docker and Home Assistant
+
+> **Status:** Accepted, for ticket #68.
+
+One image runs by itself in Docker, and as a Home Assistant app. The environment tells them apart: `home_assistant/config.yaml` sets `INGRESS_GATEWAY` and `APP_OPTIONS`, and without them Artwall is standalone.
+
+## Behind Home Assistant's gateway
+
+Home Assistant logs the user in and passes requests on from `172.30.32.2`, with the path that it serves Artwall under in `X-Ingress-Path`. `shell/gateway.py` refuses every other address, apart from the container's own health check, and believes the header only from the gateway and only in the form of an ingress path. The server writes that prefix in the page, and `frontend/src/lib/navigation/prefix.ts` is the one place that adds it.
+
+The direct port that a user can switch on is another port, so the rule for the first one stays as it is. It needs the option as well as a port number, because without the option any other app could reach a port that listens, also when it is not open to the network.
+
+## How addresses carry an Artwork ID
+
+Home Assistant decodes the path of an address twice, so a file name with `#`, `?`, or `%20` arrives as something else. It also refuses addresses that look like an attack, and `Concatenation (1962).jpg` does. So an address carries an ID, or the name of a saved search, as `~` with its UTF-8 bytes in base64url (`core/addresses.py` and `lib/navigation/addressText.ts`). The Artwork ID itself stays as ADR-0001 has it, and a plain one in an address still works.
+
+The query of a request, with what a user searches for and filters on, travels packed in the same way as `?packed=~…`, but only behind Home Assistant. `requestAddress` packs it and `shell/gateway.py` unpacks it.
+
+## The address in the browser
+
+Home Assistant shows an app in a frame, and the browser shows the address of the page around it. `lib/navigation/homeAssistantFrame.ts` has that page show where Artwall is, so that reloads and shared links work. Home Assistant passes on only the path, so the filters are a part of it there. It uses the messages `home-assistant/subscribe-properties` and `home-assistant/navigate`, which are in Home Assistant's source and not in its documentation. If they stop working, Artwall still opens, at the wall.
+
+Leaving through the sidebar removes the frame without a question. So unsaved edits are kept in the browser, and offered when the form opens again (`features/edit/drafts.ts`).
+
+## Considered options
+
+- Two images, one from Home Assistant's base image: twice the work for each release, and that base is Alpine, where `watchdog` has to be built.
+- Relative addresses in the frontend, without a prefix from the server: they break on `/artwork/…`, which is one level deeper than the wall.
+- Only the content hash in an address: copies of a file share it.

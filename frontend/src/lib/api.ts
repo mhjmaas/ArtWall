@@ -1,3 +1,4 @@
+import { requestAddress } from "./navigation/prefix";
 import { inPlainWords, isTold } from "./told";
 
 export interface Artwork {
@@ -216,11 +217,16 @@ export async function requestResponse(
   url: string,
   options?: RequestInit,
 ): Promise<Response> {
-  const response = await fetch(url, options);
+  const response = await fetch(requestAddress(url), options);
   if (!response.ok) {
     throw new RequestError(response.status, await failureDetail(response));
   }
   return response;
+}
+
+/** Follow what the server tells as it happens. */
+export function openEvents(url: string): EventSource {
+  return new EventSource(requestAddress(url));
 }
 
 export async function requestValidated<T>(

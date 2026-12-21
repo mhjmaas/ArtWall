@@ -15,6 +15,7 @@ from playwright.sync_api import Browser, Page, Route
 from pages.filter_drawer import folder, open_filters
 from pages.wall import artwork_link, wait_for_artwork, wait_for_titles
 from pages.wall_menu import open_menu
+from support.addresses import plain
 from support.files import make_image
 from support.server import running_server
 
@@ -157,7 +158,9 @@ def test_framed_picture_shows_loading_then_loaded_or_unavailable(
         page.route(
             "**/api/art/thumbnail*",
             lambda route: (
-                route.abort() if "Blue" in route.request.url else route.continue_()
+                route.abort()
+                if "Blue" in plain(route.request.url)
+                else route.continue_()
             ),
         )
         page.reload(wait_until="domcontentloaded")

@@ -1,0 +1,22 @@
+# Nothing gets into the image unless it is named here, so that art, catalogs, keys,
+# and whatever else lies around in a checkout never can.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!frontend/package.json
+!frontend/index.html
+!frontend/tsconfig.json
+!frontend/vite.config.ts
+!frontend/src
+!frontend/public
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/src/artwall
+
+# What must not come along with those folders.
+backend/src/artwall/static
+**/__pycache__
+**/.*
+**/*.pyc
+**/*.sqlite3*

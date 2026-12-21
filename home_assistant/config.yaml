@@ -1,0 +1,51 @@
+# Artwall as a Home Assistant app. What Home Assistant reads here is described at
+# https://developers.home-assistant.io/docs/apps/configuration
+name: Artwall
+# The same as Artwall's own version, and the tag of the image. A test compares them.
+version: "0.1.0"
+slug: artwall
+description: A wall for your own art, with a Curator that finds out what it is
+url: https://github.com/mhjmaas/ArtWall
+image: ghcr.io/mhjmaas/artwall
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+stage: experimental
+
+# In the sidebar, for everybody in the household and behind Home Assistant's login.
+ingress: true
+ingress_port: 8080
+panel_title: Artwall
+panel_icon: mdi:image-frame
+panel_admin: false
+
+environment:
+  # Only Home Assistant's gateway may ask. Other apps could pass by the login.
+  INGRESS_GATEWAY: "172.30.32.2"
+  APP_OPTIONS: /data/options.json
+
+# Off until a user gives it a number and switches the option on as well, because
+# without the option other apps could reach the open port inside Home Assistant.
+ports:
+  8098/tcp: null
+
+map:
+  # Writable only for the small pictures in .artwall-data.
+  - type: media
+    read_only: false
+
+options:
+  art_folder: /media/art
+  direct_port: false
+schema:
+  art_folder: match(^/media(/.*)?$)
+  direct_port: bool
+
+# Artwall stops for the backup, so that its catalog is copied whole. What it can ask
+# the museums again is left out.
+backup: cold
+backup_exclude:
+  - source-answers
+  - source-answers/*

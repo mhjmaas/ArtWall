@@ -3,6 +3,7 @@ how it goes. */
 
 import { isRecord, isStringArray, requestValidated } from "@/lib/api";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
+import { toAddress } from "@/lib/navigation/addressText";
 
 const WORK = "/api/curator/curating";
 export const CURATING_EVENTS = `${WORK}/events`;
@@ -79,5 +80,5 @@ export function requestWork(
   artworkId: string,
   signal?: AbortSignal,
 ): Promise<CompleteArtwork> {
-  return requestArtwork(`/api/art/${encodeURIComponent(artworkId)}`, { signal });
+  return requestArtwork(`/api/art/${toAddress(artworkId)}`, { signal });
 }

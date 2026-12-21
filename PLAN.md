@@ -10,7 +10,7 @@ The intended workflow is:
 2. Keep Home Assistant out of local development.
 3. Add a small sending abstraction so the UI can be tested with a mock sender.
 4. Send directly to Frame TVs, without Home Assistant.
-5. Later package the same application as a Home Assistant App, which sends in the same way.
+5. Package the same application for Docker and as a Home Assistant App, which send in the same way.
 
 Piper, Tailscale, MQTT, and other existing Home Assistant Apps are examples of the deployment ecosystem, not required dependencies for Artwall.
 
@@ -55,7 +55,7 @@ The important separation is between the gallery and the sending boundary. Browsi
 - **Images:** Pillow for metadata, orientation handling, and thumbnails.
 - **Frontend:** TypeScript with React, styled with TailwindCSS, and built with Vite. pnpm manages frontend dependencies and builds.
 - **Local server:** Uvicorn.
-- **Later Home Assistant packaging:** Docker and the official Home Assistant App template.
+- **Packaging:** one Docker image on a slim Debian Python base, for Docker and as a Home Assistant App.
 
 SQLite and Pillow fit the existing FrameDeck repository's Python ecosystem, but Artwall will be a separate repository and will not depend on Home Assistant for its local gallery.
 
@@ -99,9 +99,12 @@ SQLite and Pillow fit the existing FrameDeck repository's Python ecosystem, but 
 │   ├── package.json
 │   ├── tsconfig.json
 │   └── vite.config.ts
-├── ha-app/                          # Future HA App packaging
-│   ├── Dockerfile
-│   └── config.yaml
+├── home_assistant/                  # The Home Assistant App
+│   ├── config.yaml
+│   └── ...                          # Its documentation, changelog, and icon
+├── repository.yaml                  # Lets Home Assistant add this repository
+├── Dockerfile                       # The image, for both ways of running
+├── compose.yaml
 ├── package.json                     # Root development/build scripts only
 ├── pnpm-workspace.yaml
 ├── pnpm-lock.yaml
@@ -223,31 +226,19 @@ Test without Home Assistant:
 
 Sending is tested against a simulated Frame over real sockets, made after FrameDeck's.
 
-### Phase 6: Package as a Home Assistant App
+### Phase 6: Package for Docker and as a Home Assistant App
 
-Use the official [`home-assistant/apps-example`](https://github.com/home-assistant/apps-example) repository as the packaging template. The same Python application should remain the core; packaging adds the container and App configuration.
+One image runs both ways (`docs/adr/0006-one-image-for-docker-and-home-assistant.md`, ticket #68):
 
-Relevant App settings, not a complete configuration:
-
-```yaml
-ingress: true
-ingress_port: 8080
-
-map:
-  - type: media
-    read_only: false # For the thumbnails in .artwall-data
-
-# Only if finding or waking TVs turns out to need broadcasts:
-# host_network: true
-```
+- **Docker:** the user mounts an art folder and a data folder, and opens Artwall on its own port, which has no login.
+- **Home Assistant:** `home_assistant/` is the App, and `repository.yaml` lets a user add this repository. Artwall is in the sidebar for everybody in the household, behind Home Assistant's login. It reads the art from the mounted `/media` folder and writes only its own `.artwall-data` there. The catalog, settings, and keys are in its private `/data`.
 
 Expected behavior:
 
-- The gallery appears in Home Assistant's sidebar through ingress.
-- Home Assistant handles login, avoiding a separate family password system.
-- The App reads artwork from the mounted `/media` folder, and writes only its own `.artwall-data` folder there.
-- The App's private `/data` directory stores SQLite and the settings.
-- Relative URLs and the ingress forwarded-prefix header are handled correctly.
+- Everything works under Home Assistant's prefix, with any file name. Only its gateway reaches the port.
+- A reload or a shared link shows the same artwork, page, and filters, and unsaved edits are kept.
+- The App asks for no access to Home Assistant's API or the host's network.
+- An update upgrades the catalog and the settings step by step, with a copy first (`docs/adr/0005-updates-keep-the-users-data.md`).
 
 ### Phase 7: Sending through FrameDeck (optional)
 
@@ -284,14 +275,14 @@ Security considerations:
 
 ### Phase 8: Deployment and publishing
 
-Test in this order:
+GitHub Actions builds the image for each pull request and tries it, and publishes it to `ghcr.io` for a release, for Intel and ARM. The release's tag, the App's version, and Artwall's own version are the same.
 
-1. Plain Docker build.
-2. Official App development environment with Home Assistant and FrameDeck.
-3. Local App on Home Assistant OS with mounted media.
-4. Real Frame send test.
+Before the first release, try by hand:
 
-If desired, publish Artwall as a separate App repository. Keep private catalogs, artwork metadata, tokens, and TV pairing information out of public repositories.
+1. The App on a real Home Assistant, with art on a network share: installing, scanning, editing, links, a backup and restoring it, and an update.
+2. Sending to a real Frame from the container, and waking one.
+
+Keep private catalogs, artwork metadata, tokens, and TV pairing information out of public repositories.
 
 ## Suggested next steps
 
@@ -302,7 +293,8 @@ If desired, publish Artwall as a separate App repository. Keep private catalogs,
 - [ ] Add `MockSender` and complete local tests.
 - [ ] Test search and pagination with a large generated catalog.
 - [ ] Try direct sending on a real Frame with landscape, portrait, and square artwork.
-- [ ] Package the App and test the ingress/media/API integration.
+- [x] Package Artwall for Docker and as an App.
+- [ ] Try the App on a real Home Assistant, and publish the first release.
 
 ## References
 

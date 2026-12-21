@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentProps } from "react";
 import type { Artwork } from "@/lib/api";
+import { withPrefix } from "@/lib/navigation/prefix";
 import type { PictureState } from "@/components/FramedPicture";
 
 const ORIGINAL_TIMEOUT_MS = 30_000;
@@ -22,7 +23,7 @@ function stopWhenRemoved(image: HTMLImageElement | null) {
  * another artwork it waits until the user rests on this one.
  */
 export function useOriginal(artwork: Artwork | null, moved: boolean): Original {
-  const src = artwork?.original_url;
+  const src = artwork ? withPrefix(artwork.original_url) : undefined;
   // Both name their original, so they end when another artwork takes over.
   const [result, setResult] = useState<{ src: string; state: PictureState }>();
   const [restingOn, setRestingOn] = useState<string>();

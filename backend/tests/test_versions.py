@@ -1,0 +1,60 @@
+"""What has to be the same in Artwall and in its Home Assistant app."""
+
+from __future__ import annotations
+
+import re
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+
+from artwall import __version__
+from artwall.core.app_options import DIRECT_PORT
+
+ROOT = Path(__file__).parents[2]
+APP = ROOT / "home_assistant"
+
+
+@pytest.fixture
+def config() -> dict[str, Any]:
+    loaded: dict[str, Any] = yaml.safe_load((APP / "config.yaml").read_text("utf-8"))
+    return loaded
+
+
+def test_every_version_is_the_same(config: dict[str, Any]) -> None:
+    """The release's tag is compared by .github/workflows/image.yml."""
+    project = tomllib.loads((ROOT / "backend" / "pyproject.toml").read_text("utf-8"))
+    assert project["project"]["version"] == __version__
+    assert config["version"] == __version__
+    changelog = (APP / "CHANGELOG.md").read_text("utf-8")
+    [latest, *_] = re.findall(r"^## (\S+)", changelog, flags=re.MULTILINE)
+    assert latest == __version__
+
+
+def test_the_app_stays_behind_the_login_and_asks_for_nothing_else(
+    config: dict[str, Any],
+) -> None:
+    assert config["environment"] == {
+        "INGRESS_GATEWAY": "172.30.32.2",
+        "APP_OPTIONS": "/data/options.json",
+    }
+    assert config["ingress"] is True
+    assert config["panel_admin"] is False
+    assert config["map"] == [{"type": "media", "read_only": False}]
+    # The port without a login is off, twice.
+    assert config["ports"] == {f"{DIRECT_PORT}/tcp": None}
+    assert config["options"]["direct_port"] is False
+    asked = {name for name in config if name.startswith(("host_", "hassio_", "home"))}
+    assert (
+        asked | (config.keys() & {"privileged", "full_access", "docker_api"}) == set()
+    )
+
+
+def test_every_option_is_explained(config: dict[str, Any]) -> None:
+    text = (APP / "translations" / "en.yaml").read_text("utf-8")
+    words = yaml.safe_load(text)
+    assert words["configuration"].keys() == config["schema"].keys()
+    assert words["network"].keys() == config["ports"].keys()
+    assert config["options"].keys() == config["schema"].keys()

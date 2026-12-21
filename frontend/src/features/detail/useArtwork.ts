@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage, type Artwork } from "@/lib/api";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
+import { toAddress } from "@/lib/navigation/addressText";
 
 interface LoadedArtwork {
   /** Only what the wall knows until the artwork's own response arrives. */
@@ -42,7 +43,7 @@ export function useArtwork(
   useEffect(() => {
     const controller = new AbortController();
     const replaced = replacedRef.current;
-    requestArtwork(`/api/art/${encodeURIComponent(artworkId)}`, {
+    requestArtwork(`/api/art/${toAddress(artworkId)}`, {
       signal: controller.signal,
     })
       .then((artwork) => {

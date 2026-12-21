@@ -10,6 +10,7 @@ from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from pages.detail import opened_artwork
 from pages.wall import artwork_link, wait_for_titles
+from support.addresses import plain
 from support.files import make_image
 from support.numbered_walls import numbered_wall, wait_for_detail
 from support.waiting import wait_until
@@ -111,12 +112,13 @@ def test_next_artwork_shows_before_anything_else_arrives(
     with numbered_wall(browser, tmp_path, 12, viewport=PHONE) as page:
         open_piece(page, 0)
         page.reload()
-        page.wait_for_function(
-            """() => ['Piece_000', 'Piece_001', 'Piece_002'].every((name) =>
-                performance.getEntriesByType('resource').some((entry) =>
-                    entry.name.includes('/api/art/thumbnail') &&
-                    entry.name.includes(name)))"""
-        )
+
+        def loaded() -> str:
+            names = "performance.getEntriesByType('resource').map(({name}) => name)"
+            return plain(" ".join(page.evaluate(names)))
+
+        around = ["Piece_000", "Piece_001", "Piece_002"]
+        wait_until(page, lambda: all(name in loaded() for name in around), "pictures")
         page.route("**/api/**", lambda route: None)
         move_button(page, "Next").click()
         wait_for_detail(page, "Piece 001")
@@ -212,9 +214,7 @@ def test_failed_neighbors_can_be_retried(browser: Browser, tmp_path: Path) -> No
         wait_for_detail(page, "Piece 048")
 
 
-def test_position_follows_a_rescan_while_open(
-    browser: Browser, tmp_path: Path
-) -> None:
+def test_position_follows_a_rescan_while_open(browser: Browser, tmp_path: Path) -> None:
     """New artwork before the open one changes its position and neighbor."""
     with numbered_wall(browser, tmp_path, 120, viewport=DESKTOP) as page:
         open_piece(page, 0)

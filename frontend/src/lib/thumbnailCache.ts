@@ -1,3 +1,5 @@
+import { withPrefix } from "./navigation/prefix";
+
 export interface ThumbnailEntry {
   url: string;
   /** Keeps the decoded picture ready for the next place that shows it. */
@@ -217,7 +219,7 @@ class ThumbnailCache {
     ) {
       throw new Error("Invalid thumbnail URL");
     }
-    const response = await fetch(`/api/art/thumbnail${thumbnailUrl.search}`, {
+    const response = await fetch(withPrefix(`/api/art/thumbnail${thumbnailUrl.search}`), {
       signal: AbortSignal.timeout(LOADING_TIMEOUT_MS),
     });
     if (!response.ok) {

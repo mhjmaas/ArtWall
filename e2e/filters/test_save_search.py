@@ -115,7 +115,7 @@ def test_filters_can_change_while_a_question_is_open(
         page.get_by_role("button", name="Delete saved search").wait_for()
         assert page.get_by_role("button", name="Keep").count() == 0
 
-        page.route("**/api/saved-searches/Two", lambda route: route.abort())
+        page.route("**/api/saved-searches/~*", lambda route: route.abort())
         page.get_by_role("button", name="Delete saved search").click()
         page.get_by_role("button", name="Delete", exact=True).click()
         page.get_by_text("“Two” could not be deleted.").wait_for()

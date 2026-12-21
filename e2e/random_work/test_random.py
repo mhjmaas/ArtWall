@@ -12,6 +12,7 @@ from pages.filter_drawer import open_filters, show
 from pages.wall import artwork_link, wait_for_artwork
 from pages.wall_menu import menu, open_menu
 from pages.wall_steps import CALM, SCROLL_LEFT, scroll_to
+from support.addresses import plain
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.numbered_walls import numbered_wall, wait_for_detail
 from support.waiting import handled, next_frames, released, wait_until
@@ -169,7 +170,8 @@ def test_random_shows_before_anything_else_arrives(
         # By its whole name, because the hash of another artwork can contain 125.
         with page.expect_response(
             lambda response: (
-                "/api/art/thumbnail" in response.url and "Piece_125" in response.url
+                "/api/art/thumbnail" in response.url
+                and "Piece_125" in plain(response.url)
             )
         ) as thumbnail:
             page.goto("/")

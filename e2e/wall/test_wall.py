@@ -243,7 +243,7 @@ def test_browser_detail_metadata_failure(
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
         page.route(
-            "**/api/art/sha256*",
+            "**/api/art/~*",
             lambda route: route.fulfill(
                 status=status,
                 content_type="application/json",

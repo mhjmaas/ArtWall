@@ -16,6 +16,7 @@ from artwall.catalog.saved_searches import (
     SavedSearchNotFoundError,
     SavedSearchStore,
 )
+from artwall.core.addresses import Addressed
 
 
 class SavedSearchInput(BaseModel):
@@ -88,7 +89,7 @@ def create_saved_search_router(saved_searches: SavedSearchStore) -> APIRouter:
             ) from error
 
     @router.put("/api/saved-searches/{name:path}")
-    def update_saved_search(name: str, search: SavedSearchInput) -> SavedSearch:
+    def update_saved_search(name: Addressed, search: SavedSearchInput) -> SavedSearch:
         """Replace an existing saved-search predicate."""
         if search.name != name:
             raise HTTPException(
@@ -102,7 +103,7 @@ def create_saved_search_router(saved_searches: SavedSearchStore) -> APIRouter:
             ) from error
 
     @router.delete("/api/saved-searches/{name:path}", status_code=204)
-    def delete_saved_search(name: str) -> None:
+    def delete_saved_search(name: Addressed) -> None:
         """Delete a saved-search predicate by its full name."""
         try:
             saved_searches.delete(name)

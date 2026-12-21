@@ -1,0 +1,129 @@
+"""Links, reloads, and the browser's history while Home Assistant shows Artwall in a
+frame, and the browser shows only the address of the page around it."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+
+from pages.edit_form import button, count, open_form, question, text
+from pages.filter_drawer import close_filters, folder, open_filters
+from pages.home_assistant import expect_heading, expect_titles, inside, opened_panel
+from pages.wall import artwork_link
+from support.folder_walls import DESKTOP, PHONE, fill_folders
+from support.home_assistant import PANEL
+
+
+@pytest.fixture
+def art(tmp_path: Path) -> Path:
+    """Two folders with a few works each."""
+    fill_folders(tmp_path / "art", {"Sea #1": 2, "Trees": 3})
+    return tmp_path / "art"
+
+
+def open_first(page: Page, name: str) -> None:
+    artwork_link(inside(page), name).click()
+    expect_heading(page, name)
+
+
+def choose_folder(page: Page, name: str, count: int) -> None:
+    frame = inside(page)
+    open_filters(frame)
+    folder(frame, name).check()
+    close_filters(frame)
+    expect_titles(page, count)
+
+
+def test_a_reload_and_a_shared_link_show_the_same_artwork_and_filters(
+    browser: Browser, art: Path, tmp_path: Path
+) -> None:
+    with opened_panel(browser, art, tmp_path / "data") as (page, house):
+        expect_titles(page, 5)
+        choose_folder(page, "Sea #1", 2)
+        page.wait_for_url(re.compile(re.escape(house.panel) + r"/~[\w-]+$"))
+        page.reload(wait_until="domcontentloaded")
+        expect_titles(page, 2)
+
+        open_first(page, "Sea #1 001")
+        page.wait_for_url(re.compile(PANEL + r"/artwork/~[\w-]+/~[\w-]+$"))
+        page.reload(wait_until="domcontentloaded")
+        expect_heading(page, "Sea #1 001")
+
+        other = browser.new_page(viewport=DESKTOP)
+        other.goto(page.url, wait_until="domcontentloaded")
+        expect_heading(other, "Sea #1 001")
+        inside(other).get_by_role("link", name="Back to wall").click()
+        expect_titles(other, 2)
+
+
+def test_back_and_forward_move_through_artwall(
+    browser: Browser, art: Path, tmp_path: Path
+) -> None:
+    with opened_panel(browser, art, tmp_path / "data") as (page, house):
+        expect_titles(page, 5)
+        open_first(page, "Trees 000")
+        page.wait_for_url("**/artwork/*")
+        opened = page.url
+        page.go_back(wait_until="commit")
+        expect_titles(page, 5)
+        page.wait_for_url(house.panel)
+        page.go_forward(wait_until="commit")
+        expect_heading(page, "Trees 000")
+        page.wait_for_url(opened)
+        page.go_back(wait_until="commit")
+        expect_titles(page, 5)
+        page.go_back(wait_until="commit")
+        page.wait_for_url("**/lovelace")
+
+
+def test_the_sidebar_leads_to_the_wall_and_back_to_the_artwork(
+    browser: Browser, art: Path, tmp_path: Path
+) -> None:
+    with opened_panel(browser, art, tmp_path / "data") as (page, _):
+        open_first(page, "Trees 000")
+        page.wait_for_url("**/artwork/*")
+        # That Home Assistant repeats an address for a moment must not count here.
+        inside(page).evaluate("Date.now = ((now) => () => now() + 5000)(Date.now)")
+        page.get_by_role("link", name="Artwall").click()
+        expect_titles(page, 5)
+
+        open_first(page, "Trees 001")
+        page.wait_for_url("**/artwork/*")
+        page.get_by_role("link", name="Overview").click()
+        expect(page.locator("iframe")).to_have_count(0)
+        page.go_back(wait_until="commit")
+        expect_heading(page, "Trees 001")
+
+
+def test_leaving_the_form_with_back_asks_first(
+    browser: Browser, art: Path, tmp_path: Path
+) -> None:
+    with opened_panel(browser, art, tmp_path / "data") as (page, _):
+        open_first(page, "Trees 000")
+        page.wait_for_url("**/artwork/*")
+        opened = page.url
+        frame = inside(page)
+        open_form(frame, "Add details")
+        text(frame, "Year").fill("1962")
+        expect(count(frame)).to_contain_text("1")
+        page.go_back(wait_until="commit")
+        page.go_back(wait_until="commit")
+        expect(question(frame)).to_be_visible()
+        button(frame, "Keep editing").click()
+        expect(text(frame, "Year")).to_have_value("1962")
+        page.wait_for_url(opened)
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_every_page_fits_beside_the_sidebar(
+    browser: Browser, art: Path, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    with opened_panel(browser, art, tmp_path / "data", screen) as (page, _):
+        expect_titles(page, 5)
+        fits = "document.documentElement.scrollWidth <= innerWidth"
+        assert inside(page).evaluate(fits)
+        open_first(page, "Trees 000")
+        assert inside(page).evaluate(fits)

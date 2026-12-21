@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import mimetypes
+from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 
 from artwall.catalog.store import Catalog
+from artwall.core.addresses import Addressed
 from artwall.thumbnails.store import ArtworkSourceNotFoundError, ThumbnailStore
 
 
@@ -16,7 +18,7 @@ def create_thumbnail_router(catalog: Catalog, thumbnails: ThumbnailStore) -> API
     router = APIRouter()
 
     @router.get("/api/art/thumbnail")
-    def thumbnail(id: str = Query(..., min_length=1)) -> Response:
+    def thumbnail(id: Annotated[Addressed, Query(min_length=1)]) -> Response:
         record = catalog.get(id)
         if record is None:
             raise HTTPException(status_code=404, detail="Artwork not found")
@@ -35,7 +37,7 @@ def create_thumbnail_router(catalog: Catalog, thumbnails: ThumbnailStore) -> API
         )
 
     @router.get("/api/art/original")
-    def original(id: str = Query(..., min_length=1)) -> FileResponse:
+    def original(id: Annotated[Addressed, Query(min_length=1)]) -> FileResponse:
         record = catalog.get(id)
         if record is None:
             raise HTTPException(status_code=404, detail="Artwork not found")

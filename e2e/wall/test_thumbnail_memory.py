@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections import Counter
 from io import BytesIO
 from pathlib import Path
-from urllib.parse import parse_qs, urlsplit
 
 from PIL import Image
 from playwright.sync_api import Browser, Page, Route
 
 from pages.wall import wait_for_artwork
+from support.addresses import plain
 from support.files import hang_pictures
 from support.server import running_server
 from support.waiting import next_frames, wait_until
@@ -37,7 +37,7 @@ def content_hash(artwork_id: str) -> str:
 
 def requested(route: Route) -> str:
     """Return the content that a thumbnail request is for."""
-    return content_hash(parse_qs(urlsplit(route.request.url).query)["id"][0])
+    return content_hash(plain(route.request.url).partition("?id=")[2])
 
 
 def hashes_on_screen(page: Page) -> set[str]:

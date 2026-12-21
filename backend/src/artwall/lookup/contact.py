@@ -7,12 +7,14 @@ receive it.
 
 from __future__ import annotations
 
-import json
-import os
 import re
 import threading
+from dataclasses import dataclass
 from pathlib import Path
 
+from pydantic import TypeAdapter
+
+from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.lookup.etiquette import PROJECT_PAGE
 
 MAX_LENGTH = 254
@@ -25,6 +27,16 @@ def is_email_address(text: str) -> bool:
     return len(text) <= MAX_LENGTH and _ADDRESS.fullmatch(text) is not None
 
 
+@dataclass(frozen=True)
+class Contact:
+    """What the file holds."""
+
+    address: str
+
+
+_FORM = TypeAdapter(Contact)
+
+
 class UnreadableContactError(Exception):
     """The file cannot be read. The message is for the user."""
 
@@ -33,21 +45,19 @@ class ContactStore:
     """Keeps the address that the user gave, or none."""
 
     def __init__(self, data_dir: Path) -> None:
-        self._path = data_dir / "contact.json"
+        self.file = SettingsFile(data_dir / "contact.json", _FORM)
         self._lock = threading.Lock()
 
     def get(self) -> str | None:
         """Return the address, or None when the user gave none."""
         try:
-            stored = json.loads(self._path.read_bytes())
+            return self.file.read().address or None
         except FileNotFoundError:
             return None
-        except (OSError, ValueError):
+        except UnreadableSettingsError:
             raise UnreadableContactError(
-                f"The contact address in {self._path.name} could not be read."
+                f"The contact address in {self.file.path.name} could not be read."
             ) from None
-        address = stored.get("address") if isinstance(stored, dict) else None
-        return address if isinstance(address, str) and address else None
 
     def contact(self) -> str:
         """Return what sources get to reach somebody about Artwall's requests."""
@@ -61,12 +71,6 @@ class ContactStore:
         """Store an address, or remove it."""
         with self._lock:
             if address is None:
-                self._path.unlink(missing_ok=True)
+                self.file.remove()
                 return
-            self._path.parent.mkdir(parents=True, exist_ok=True)
-            new = self._path.with_suffix(".new")
-            new.unlink(missing_ok=True)
-            descriptor = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-            with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-                json.dump({"address": address}, file)
-            os.replace(new, self._path)
+            self.file.write(Contact(address))

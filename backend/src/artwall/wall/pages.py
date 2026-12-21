@@ -11,6 +11,7 @@ from artwall.artworks.origins import FILE, NameOrigins, OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.options import FilterOptions
 from artwall.catalog.store import CatalogPage, RandomChoice
+from artwall.core.addresses import to_address
 
 
 def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
@@ -22,7 +23,9 @@ def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
         "" if path.parent == PurePosixPath(".") else path.parent.as_posix()
     )
     artwork["thumbnail_url"] = _thumbnail_url(record.id)
-    artwork["original_url"] = "/api/art/original?" + urlencode({"id": record.id})
+    artwork["original_url"] = "/api/art/original?" + urlencode(
+        {"id": to_address(record.id)}
+    )
     return artwork
 
 
@@ -110,4 +113,4 @@ def options_payload(options: FilterOptions) -> dict[str, Any]:
 
 
 def _thumbnail_url(artwork_id: str) -> str:
-    return "/api/art/thumbnail?" + urlencode({"id": artwork_id})
+    return "/api/art/thumbnail?" + urlencode({"id": to_address(artwork_id)})

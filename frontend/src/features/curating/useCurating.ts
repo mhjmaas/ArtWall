@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf } from "@/lib/api";
+import { openEvents, reasonOf } from "@/lib/api";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import {
   CURATING_EVENTS,
@@ -54,7 +54,7 @@ export function useCurating(
       );
     };
     const connect = () => {
-      source = new EventSource(CURATING_EVENTS);
+      source = openEvents(CURATING_EVENTS);
       source.onmessage = (event: MessageEvent<string>) => {
         let told;
         try {

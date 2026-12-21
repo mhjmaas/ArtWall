@@ -31,6 +31,8 @@ test = [
   "pytest>=8",
   "pytest-timeout>=2.3",
   "pytest-xdist>=3.6",
+  # Reads the configuration of the Home Assistant app.
+  "pyyaml>=6",
   # The server side of the simulated Frame, and its certificate.
   "trustme>=1.2",
   "websockets>=14",
@@ -63,6 +65,7 @@ name = "Packages import only the layers below them"
 type = "layers"
 layers = [
   "artwall.app",
+  "artwall.startup",
   # Above the Curator, because the setup lets it try a few works.
   "artwall.first_setup",
   # Above editing and lookup, because the Curator is to look details up and save

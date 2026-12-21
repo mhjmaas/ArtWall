@@ -1,0 +1,56 @@
+{
+  "frames": [
+    {
+      "id": "frame-1",
+      "name": "Living Room",
+      "address": "192.168.1.30",
+      "port": 8002,
+      "encrypted": true,
+      "device_id": "uuid:1",
+      "tv_name": "[TV] Frame",
+      "model": "QE55LS03",
+      "mac": "aa:bb:cc:dd:ee:ff",
+      "screen": [
+        3840,
+        2160
+      ],
+      "token": "tv-token",
+      "keep": 12,
+      "mats": {
+        "types": [
+          {
+            "id": "modern",
+            "name": "Modern",
+            "width_percent": 7.5
+          }
+        ],
+        "colors": [
+          {
+            "id": "polar",
+            "name": "Polar",
+            "value": "#eeeeee"
+          }
+        ]
+      },
+      "sent": [
+        {
+          "content_id": "MY_F0001",
+          "artwork_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:Trees.png",
+          "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "mat": "modern_polar",
+          "sent_at": 1797800000.5,
+          "image_date": "2026:12:20 10:00:00"
+        }
+      ],
+      "trial": {
+        "content_id": "MY_F0001",
+        "artwork_id": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb:Trees.png",
+        "before": "SAM-F0206",
+        "art_mode": true,
+        "was_there": false
+      },
+      "last_sent_at": 1797800000.5
+    }
+  ],
+  "favorite_id": "frame-1"
+}

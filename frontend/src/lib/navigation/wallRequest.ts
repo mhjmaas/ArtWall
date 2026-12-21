@@ -5,6 +5,7 @@ import {
   type ArtworkPage,
   type FolderSections,
 } from "@/lib/api";
+import { toAddress } from "./addressText";
 import { filterParameters } from "./filterParameters";
 import type { WallAnchor } from "./wallAnchor";
 import { BATCH_SIZE, isFiltered, type FilterState } from "@/lib/wallState";
@@ -44,7 +45,7 @@ export function batchUrl(
   const parameters = filterParameters(filters);
   parameters.set("limit", String(BATCH_SIZE));
   if (previousId) {
-    parameters.set("after", previousId);
+    parameters.set("after", toAddress(previousId));
   } else if (batch > 0) {
     parameters.set("offset", String(batch * BATCH_SIZE));
   }
@@ -95,7 +96,7 @@ export async function requestWall(
 /** The URL that finds an artwork's position in the Active result set. */
 export function positionUrl(filters: FilterState, artworkId: string): string {
   const parameters = filterParameters(filters);
-  parameters.set("id", artworkId);
+  parameters.set("id", toAddress(artworkId));
   return `/api/art/position?${parameters.toString()}`;
 }
 
@@ -106,7 +107,7 @@ export function randomUrl(
 ): string {
   const parameters = filterParameters(filters);
   if (leftOut) {
-    parameters.set("leave_out", leftOut);
+    parameters.set("leave_out", toAddress(leftOut));
   }
   return `/api/art/random?${parameters.toString()}`;
 }

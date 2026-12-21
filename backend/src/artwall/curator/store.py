@@ -6,14 +6,14 @@ its own can be closed to other users of the computer, for the API key in it.
 
 from __future__ import annotations
 
-import os
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import TypeAdapter
 
+from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.curator.connection import Connection
 from artwall.curator.trial import TrialResult
 
@@ -58,7 +58,7 @@ class StoredModel:
         return replace(self, use_anyway=True)
 
 
-_FILE = TypeAdapter(StoredModel)
+_FORM = TypeAdapter(StoredModel)
 
 
 class UnreadableModelError(Exception):
@@ -69,47 +69,35 @@ class ModelStore:
     """Keeps the Curator's model, with optional initial connection defaults."""
 
     def __init__(self, data_dir: Path, defaults: Connection | None = None) -> None:
-        self._path = data_dir / "curator_model.json"
+        self.file = SettingsFile(data_dir / "curator_model.json", _FORM)
         self._lock = threading.Lock()
         self._defaults = defaults or Connection()
 
     def get(self) -> StoredModel:
         """Return what is stored."""
         try:
-            return _FILE.validate_json(self._path.read_bytes())
+            return self.file.read()
         except FileNotFoundError:
             return StoredModel(connection=self._defaults)
-        except (OSError, ValidationError):
-            # Not from the error, which may show the contents of the file.
+        except UnreadableSettingsError:
             raise UnreadableModelError(
-                f"The Curator's model in {self._path.name} could not be read."
+                f"The Curator's model in {self.file.path.name} could not be read."
             ) from None
 
     def change(self, change: Callable[[StoredModel], StoredModel]) -> StoredModel:
         """Store the changed model in the place of the stored one."""
         with self._lock:
             changed = change(self.get())
-            self._write(changed)
+            self.file.write(changed)
         return changed
 
     def remove(self) -> None:
         """Remove the file, with the key in it."""
         with self._lock:
             if self._defaults == Connection():
-                self._path.unlink(missing_ok=True)
+                self.file.remove()
             else:
+                self.file.remove()
                 # Keep an empty saved connection so environment defaults do not
                 # return as soon as the model is removed.
-                self._write(StoredModel())
-
-    def _write(self, stored: StoredModel) -> None:
-        """Replace the file as a whole, readable for this user only."""
-        self._path.parent.mkdir(parents=True, exist_ok=True)
-        new = self._path.with_suffix(".new")
-        new.unlink(missing_ok=True)
-        descriptor = os.open(new, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
-        with os.fdopen(descriptor, "wb") as file:
-            file.write(_FILE.dump_json(stored, indent=2))
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(new, self._path)
+                self.file.write(StoredModel())

@@ -7,6 +7,7 @@ import {
 } from "@/lib/completeArtwork";
 import { requestResponse } from "@/lib/api";
 import type { FoundReferences } from "./foundValues";
+import { toAddress } from "@/lib/navigation/addressText";
 
 export function saveDetails(
   artworkId: string,
@@ -14,7 +15,7 @@ export function saveDetails(
   found: FoundReferences,
   signal: AbortSignal,
 ): Promise<CompleteArtwork> {
-  return requestArtwork(`/api/art/${encodeURIComponent(artworkId)}`, {
+  return requestArtwork(`/api/art/${toAddress(artworkId)}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ ...changes, found }),

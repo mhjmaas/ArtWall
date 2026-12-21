@@ -1,0 +1,29 @@
+# Artwall in Docker. Copy this file, replace the two paths, and run
+# `docker compose up -d`. The README tells more.
+services:
+  artwall:
+    image: ghcr.io/mhjmaas/artwall:latest
+    restart: unless-stopped
+    init: true
+    # Artwall has no login. Anybody who reaches this port can see and change
+    # everything, so keep it on your home network, or behind a proxy with a login.
+    ports:
+      - "8080:8080"
+    # The owner of the files that Artwall writes. `id -u` and `id -g` tell yours.
+    user: "1000:1000"
+    volumes:
+      # Your art. Artwall only adds the folder .artwall-data, with small pictures.
+      # With `read_only: true` it adds nothing, and makes them anew each time.
+      - type: bind
+        source: /path/to/your/art
+        target: /art
+        bind:
+          # A folder that is not there is an error, and not an empty wall.
+          create_host_path: false
+      # The catalog, settings, and keys. This has to be a folder on a local disk,
+      # not on a network share.
+      - type: bind
+        source: /path/to/artwall-data
+        target: /data
+        bind:
+          create_host_path: false

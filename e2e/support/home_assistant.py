@@ -1,0 +1,247 @@
+"""A stand-in for Home Assistant around Artwall: its gateway, and the page with the
+sidebar that shows an app in a frame.
+
+It does what Home Assistant did on 2026-12-21, as far as an app notices:
+
+- Core and the Supervisor each decode the path of an address, and write a new one for
+  the next. Core quotes it again, and the Supervisor does not
+  (`homeassistant/components/hassio/ingress.py`, `supervisor/api/ingress.py`).
+- Both refuse addresses that look like an attack
+  (`homeassistant/components/http/security_filter.py`).
+- The page tells the frame its address, and changes it when the frame asks
+  (`src/panels/app/ha-panel-app.ts` of the frontend).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import threading
+from collections.abc import Awaitable, Callable, Coroutine, Iterator
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, TypeVar
+from urllib.parse import quote, unquote
+
+from aiohttp import ClientSession, ClientTimeout, web
+from yarl import URL
+
+from support.server import NOWHERE, running_server
+
+T = TypeVar("T")
+
+TOKEN = "Tk3-n_x9"
+PREFIX = f"/api/hassio_ingress/{TOKEN}"
+PANEL = "/1a2b3c4d_artwall"
+
+_ATTACKS = re.compile(
+    r"proc/self/environ|<.*script.*>|(\.\.//?)+|[a-zA-Z0-9_]=/([a-z0-9_.]//?)+"
+    r"|union.*select.*\(|union.*all.*select|concat.*\(",
+    re.IGNORECASE,
+)
+_KEPT_FROM_ANSWER = {
+    "transfer-encoding",
+    "content-length",
+    "content-type",
+    "content-encoding",
+}
+
+_PAGE = """<!doctype html>
+<meta name="viewport" content="width=device-width, viewport-fit=cover">
+<title>Home Assistant</title>
+<style>
+  body { margin: 0; display: flex; height: 100vh; }
+  nav { width: 200px; } main { flex: 1; } @media (width < 870px) { nav { width: 0; overflow: hidden } }
+  iframe { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 0; }
+</style>
+<nav><a href="/lovelace">Overview</a> <a href="PANEL">Artwall</a></nav>
+<main></main>
+<script>
+  const main = document.querySelector("main");
+  let frame = null, subscribed = false, shown = null;
+  const send = () => frame.contentWindow.postMessage({
+    type: "home-assistant/properties", narrow: false,
+    route: { prefix: "PANEL", path: location.pathname.slice("PANEL".length) },
+    safeAreaInsets: { top: "", right: "", bottom: "", left: "" },
+  }, "*");
+  const update = () => {
+    const before = shown;
+    shown = location.pathname;
+    if (shown === before) return;
+    if (!shown.startsWith("PANEL")) {
+      frame?.remove(); frame = null; subscribed = false;
+    } else if (!frame) {
+      frame = document.createElement("iframe");
+      frame.title = "Artwall"; frame.src = "INGRESS/";
+      main.append(frame);
+    } else if (subscribed) setTimeout(send);
+  };
+  addEventListener("popstate", update);
+  addEventListener("message", (event) => {
+    if (event.source !== frame?.contentWindow) return;
+    const { type, path, options } = event.data;
+    if (type === "home-assistant/subscribe-properties") { subscribed = true; send(); }
+    if (type === "home-assistant/navigate") {
+      history[options?.replace ? "replaceState" : "pushState"](null, "", path);
+      update();
+    }
+  });
+  document.querySelector("nav").addEventListener("click", (event) => {
+    event.preventDefault();
+    history.pushState(null, "", event.target.getAttribute("href"));
+    update();
+  });
+  update();
+</script>""".replace("PANEL", PANEL).replace("INGRESS", PREFIX)
+
+
+def _fully_decoded(text: str) -> str:
+    while (decoded := unquote(text)) != text:
+        text = decoded
+    return text
+
+
+@web.middleware
+async def _refuse_attacks(
+    request: web.Request,
+    handler: Callable[[web.Request], Awaitable[web.StreamResponse]],
+) -> web.StreamResponse:
+    address = f"{request.path}?{request.query_string}"
+    if any(letter in address for letter in "\t\r\n") or _ATTACKS.search(
+        _fully_decoded(address)
+    ):
+        raise web.HTTPBadRequest
+    return await handler(request)
+
+
+class _Gateway:
+    """Core and the Supervisor, which both pass a request on."""
+
+    def __init__(self, artwall: str) -> None:
+        self._artwall = artwall
+        self.own = ""
+        self.session: ClientSession | None = None
+
+    async def core(self, request: web.Request) -> web.StreamResponse:
+        path = quote(request.match_info["path"])
+        url = URL(self.own).join(URL(f"/ingress/{TOKEN}/{path}"))
+        if not url.path.startswith(f"/ingress/{TOKEN}/"):
+            raise web.HTTPBadRequest
+        return await self._pass_on(request, url, {"X-Ingress-Path": PREFIX})
+
+    async def supervisor(self, request: web.Request) -> web.StreamResponse:
+        return await self._pass_on(
+            request, f"{self._artwall}/{request.match_info['path']}", {}
+        )
+
+    async def _pass_on(
+        self, request: web.Request, url: URL | str, added: dict[str, str]
+    ) -> web.StreamResponse:
+        assert self.session is not None
+        left_out = {"content-length", "transfer-encoding", "accept-encoding"}
+        headers = {
+            name: value
+            for name, value in request.headers.items()
+            if name.lower() not in left_out
+        }
+        async with self.session.request(
+            request.method,
+            url,
+            headers=headers | added,
+            params=request.query,
+            data=await request.read(),
+            allow_redirects=False,
+        ) as answer:
+            kept = {
+                name: value
+                for name, value in answer.headers.items()
+                if name.lower() not in _KEPT_FROM_ANSWER
+            }
+            passed = web.StreamResponse(status=answer.status, headers=kept)
+            passed.content_type = answer.content_type
+            # A page that is left closes its connections, also halfway.
+            with suppress(ConnectionResetError):
+                await passed.prepare(request)
+                async for data, _ in answer.content.iter_chunks():
+                    await passed.write(data)
+            return passed
+
+
+async def _page(_: web.Request) -> web.Response:
+    return web.Response(text=_PAGE, content_type="text/html")
+
+
+async def _start(gateway: _Gateway) -> web.AppRunner:
+    app = web.Application(middlewares=[_refuse_attacks])
+    app.router.add_route("*", f"{PREFIX}/{{path:.*}}", gateway.core)
+    app.router.add_route("*", f"/ingress/{TOKEN}/{{path:.*}}", gateway.supervisor)
+    app.router.add_get("/lovelace", _page)
+    app.router.add_get(f"{PANEL}{{path:.*}}", _page)
+    runner = web.AppRunner(app, access_log=None, shutdown_timeout=0)
+    await runner.setup()
+    site = web.TCPSite(runner, "127.0.0.1", 0)
+    await site.start()
+    host, port = runner.addresses[0][:2]
+    gateway.own = f"http://{host}:{port}"
+    gateway.session = ClientSession(
+        timeout=ClientTimeout(total=None), auto_decompress=False
+    )
+    return runner
+
+
+async def _stop(gateway: _Gateway, runner: web.AppRunner) -> None:
+    """Stop, also while pages that are still open follow live updates."""
+    others = asyncio.all_tasks() - {asyncio.current_task()}
+    for task in others:
+        task.cancel()
+    if others:
+        await asyncio.wait(others, timeout=2)
+    assert gateway.session is not None
+    await gateway.session.close()
+    await runner.cleanup()
+
+
+@dataclass(frozen=True)
+class HomeAssistant:
+    """Where a browser finds both."""
+
+    url: str
+    server: str
+    """Artwall itself, for what a test arranges through its API."""
+
+    @property
+    def panel(self) -> str:
+        """The page with the sidebar, and Artwall in its frame."""
+        return self.url + PANEL
+
+    @property
+    def artwall(self) -> str:
+        """Artwall as the frame loads it, without a page around it."""
+        return self.url + PREFIX
+
+
+@contextmanager
+def home_assistant(
+    art_root: Path, data_dir: Path, wikidata: str = NOWHERE, **options: bool
+) -> Iterator[HomeAssistant]:
+    """Run Artwall as an app behind the stand-in."""
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target=loop.run_forever, daemon=True)
+    thread.start()
+
+    def wait_for(work: Coroutine[Any, Any, T]) -> T:
+        return asyncio.run_coroutine_threadsafe(work, loop).result(timeout=10)
+
+    behind = {"INGRESS_GATEWAY": "127.0.0.1"}
+    with running_server(
+        art_root, data_dir, wikidata, environment=behind, **options
+    ) as artwall:
+        gateway = _Gateway(artwall)
+        runner = wait_for(_start(gateway))
+        try:
+            yield HomeAssistant(gateway.own, artwall)
+        finally:
+            wait_for(_stop(gateway, runner))
+            loop.call_soon_threadsafe(loop.stop)
+            thread.join(timeout=5)

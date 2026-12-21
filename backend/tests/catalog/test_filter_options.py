@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.catalog.store import Catalog
+from artwall.core.addresses import from_address
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan, wait_for_initial_scan
 from support.files import make_image, put_in
@@ -38,7 +39,9 @@ def counts_of(options: dict[str, Any]) -> dict[str, int]:
 def cover_path(option: dict[str, Any]) -> str:
     """Return the relative path of the artwork on an option's cover."""
     query = parse_qs(urlsplit(option["cover"]["thumbnail_url"]).query)
-    sha256, _, path = query["id"][0].removeprefix("sha256:").partition(":")
+    sha256, _, path = (
+        from_address(query["id"][0]).removeprefix("sha256:").partition(":")
+    )
     assert sha256 == option["cover"]["sha256"]
     return path
 
@@ -113,7 +116,9 @@ def test_saved_searches_count_what_they_find_now(
             assert saved.is_success
 
         save("POST", "Sea", query="blue")
-        save("POST", "Nested sea", folders=["Albums/Nested"], collections=["sidecar:Sea"])
+        save(
+            "POST", "Nested sea", folders=["Albums/Nested"], collections=["sidecar:Sea"]
+        )
         save("POST", "Everything")
         options = options_of(client)
         assert counts_of(options) == {

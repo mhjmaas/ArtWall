@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { openEvents } from "@/lib/api";
 import { parseScanStatus } from "@/lib/scanApi";
 
 const RECONNECT_MS = 3000;
@@ -21,7 +22,7 @@ export function useFirstScan(): FirstScan | null {
     let source: EventSource;
     let reconnectTimer: number | undefined;
     const connect = () => {
-      source = new EventSource("/api/scan/events");
+      source = openEvents("/api/scan/events");
       source.onmessage = (event: MessageEvent<string>) => {
         let status;
         try {

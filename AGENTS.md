@@ -31,6 +31,8 @@ Use the `impeccable` skill for frontend UI design, refinement, and review. Produ
 | `backend/` | The server: scans the art root, keeps the catalog, serves the API and the built frontend. The package is in `src/artwall/` and its tests are in `tests/` | Python (FastAPI) |
 | `frontend/` | The browser app: the wall, the filters, an artwork's detail page, editing, lookup, sources, and sending. Vite builds it into `backend/src/artwall/static/` | TypeScript (React) |
 | `e2e/` | Browser tests that run the built frontend against a real server; a uv project of its own | Python (pytest, Playwright) |
+| `home_assistant/` | The Home Assistant app: its configuration, documentation, and changelog. `repository.yaml` at the root lets Home Assistant find it | YAML, Markdown |
+| `Dockerfile`, `compose.yaml` | The image that runs in Docker and as the app; `.github/workflows/` tries and publishes it | — |
 | `docs/` | ADRs and agent docs | Markdown |
 | `scripts/` | Development helpers, such as building the frontend only when it changed | JavaScript (Node) |
 | `reference/` | `ha-framedeck`, linked from the sibling repository; not part of Artwall | — |
@@ -40,15 +42,16 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | Package | What it holds |
 | --- | --- |
 | `app.py` | `create_app`, which puts the packages together and includes their routers |
+| `startup.py` | What happens to the data of an older Artwall before anything uses it |
 | `first_setup/` | The first-time setup: whether it is finished, the step it is at, and letting the Curator try a few works first |
 | `curator/` | The Curator's model: its settings, the one place that builds what talks to it, and testing it; the engine that runs the Curator's tasks with their tools and limits, and the Curator's log; in `curator/lists/` its suggestion of the lists, with its tool and how it runs in the background; in `curator/curating/` curating artwork, with its tool that saves details, curating one work, and trying it out on many works with a report; in `curator/queue/` the queue as it runs, how far it is, and its routes |
 | `editing/` | Saving what a user changed about an artwork |
-| `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `lists/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them, with in `lookup/wikiart/` searching WikiArt with the user's keys, signing in, and counting what it was asked in an hour, in `lookup/wikipedia/` finding the article about a work and searching Wikipedia, and in `lookup/by_artist/` listing the works that the sources have of an artist and finding those that look like a picture; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; the routes of the styles, tags, and collections; sending artwork, with in `sending/frames/` connecting the Frames, what they show, the favorite, and keeping only the latest works on each, in `sending/samsung/` FrameDeck's code that talks to the TV, and practice sends for development; the browser app's page at each of its addresses |
+| `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `lists/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them, with in `lookup/wikiart/` searching WikiArt with the user's keys, signing in, and counting what it was asked in an hour, in `lookup/wikipedia/` finding the article about a work and searching Wikipedia, and in `lookup/by_artist/` listing the works that the sources have of an artist and finding those that look like a picture; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; the routes of the styles, tags, and collections; sending artwork, with in `sending/frames/` connecting the Frames, what they show, the favorite, and keeping only the latest works on each, in `sending/samsung/` FrameDeck's code that talks to the TV, and practice sends for development; the browser app's page at each of its addresses, and letting only Home Assistant's gateway in |
 | `scanning/`, `thumbnails/` | When the art root is scanned and what is known about it; making and keeping thumbnails, and serving them and the originals |
-| `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, the Active result set with its filters and options, saved searches, folder marks and the kind they give artworks, the lists of styles, tags, and collections in `catalog/lists/` with what renaming and removing them changes and the Curator's suggestions waiting for the user, what saving an edit or what the Curator found changes, and in `catalog/queue/` the Curator's queue: the works that wait for it, in their order, as they follow scans, marks, and edits |
+| `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, the Active result set with its filters and options, saved searches, folder marks and the kind they give artworks, the lists of styles, tags, and collections in `catalog/lists/` with what renaming and removing them changes and the Curator's suggestions waiting for the user, what saving an edit or what the Curator found changes, upgrading an older catalog step by step, and in `catalog/queue/` the Curator's queue: the works that wait for it, in their order, as they follow scans, marks, and edits |
 | `art_root/` | Finding images in the art root, reading them and their sidecars, telling changed files, and watching it |
 | `artworks/` | What an artwork is: its record, origins, the starter lists of styles and tags, and how names and words are compared |
-| `core/` | Settings, the database connection, background work, the status feed, logging, tidy text, and checking form input |
+| `core/` | Settings, the files with settings and their upgrades, how addresses carry IDs and names, the database connection, background work, the status feed, logging, tidy text, and checking form input |
 
 The frontend's folders in `frontend/src/`. Shared folders import no feature, features import no other feature, and only `app/` puts features together.
 
@@ -59,7 +62,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/random-work/` | Random work, and loading its pictures ahead |
 | `features/filters/` | The filter drawer, its options and matches, the search field, and saving a search as a collection |
 | `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, and the zoom from the wall |
-| `features/edit/` | The edit form, its fields, found values, and saving them |
+| `features/edit/` | The edit form, its fields, found values, saving them, and keeping unsaved edits as a draft |
 | `features/lookup/` | The lookup panel and its results, the metadata sources page with the keys of WikiArt, and choosing sources in the first-time setup |
 | `features/sending/` | The send button with the choice between Frames, the send panel, and mats |
 | `features/frames/` | Connecting a Frame, in the first-time setup and in Artwall setup, and the settings of each Frame |
@@ -70,7 +73,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/curating/` | The Curator's notes on an artwork's label, having the Curator curate it again, and the works it tried first |
 | `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
-| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address, browser history, and the wall's place |
+| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, keeping the address in Home Assistant, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |
 
 ## Coding standards
@@ -86,7 +89,7 @@ uv run --project backend pytest backend/tests/<package>
 uv run --project e2e pytest e2e/<feature>
 ```
 
-Add `--lf` to rerun only what failed last time, and `-x` to stop at the first failure. Browser tests use the built frontend: after changing `frontend/`, run `node scripts/build-frontend-if-changed.mjs` first. Run both full suites once before handing the work over, with `pnpm run test:backend` and `pnpm run test:e2e`, in the background so other work can go on. Both suites already use several cores, so run only one of them at a time.
+Add `--lf` to rerun only what failed last time, and `-x` to stop at the first failure. `e2e/home_assistant/` runs Artwall behind a stand-in for Home Assistant, and `e2e/image/` tests a built image when `ARTWALL_IMAGE` names one. Browser tests use the built frontend: after changing `frontend/`, run `node scripts/build-frontend-if-changed.mjs` first. Run both full suites once before handing the work over, with `pnpm run test:backend` and `pnpm run test:e2e`, in the background so other work can go on. Both suites already use several cores, so run only one of them at a time.
 
 ## Version control
 

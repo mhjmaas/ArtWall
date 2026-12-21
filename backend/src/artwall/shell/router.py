@@ -3,36 +3,40 @@ server is up."""
 
 from __future__ import annotations
 
-from pathlib import Path
+from fastapi import APIRouter, Request
+from fastapi.responses import HTMLResponse
 
-from fastapi import APIRouter
-from fastapi.responses import FileResponse
+from artwall.shell.gateway import HEALTH_PATH, prefix_of
+from artwall.shell.page import page_under
 
-# The built frontend.
-STATIC_DIR = Path(__file__).parent.parent / "static"
+
+def _page(request: Request) -> HTMLResponse:
+    # An update of Artwall names other files, so the page is always asked for.
+    page = page_under(prefix_of(request.scope))
+    return HTMLResponse(page, headers={"Cache-Control": "no-cache"})
 
 
 def create_shell_router() -> APIRouter:
     """Build the routes that serve the app shell, which reads the address itself."""
     router = APIRouter()
 
-    @router.get("/api/health")
+    @router.get(HEALTH_PATH)
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @router.get("/artwork/{artwork_id:path}", include_in_schema=False)
-    def artwork_detail_page(artwork_id: str) -> FileResponse:
+    def artwork_detail_page(artwork_id: str, request: Request) -> HTMLResponse:
         """Serve the app shell for direct artwork detail navigation."""
-        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+        return _page(request)
 
     @router.get("/", include_in_schema=False)
     @router.get("/sources", include_in_schema=False)
     @router.get("/setup", include_in_schema=False)
     @router.get("/curator", include_in_schema=False)
     @router.get("/first-setup", include_in_schema=False)
-    def index() -> FileResponse:
+    def index(request: Request) -> HTMLResponse:
         """Serve the app shell for the wall, the metadata sources, the setup, the
         Curator, and the first-time setup."""
-        return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
+        return _page(request)
 
     return router

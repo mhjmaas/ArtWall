@@ -9,7 +9,9 @@ import {
 } from "@/lib/api";
 import { isStatus, type CurationStatus } from "@/lib/curation";
 import { isSteps, type Step } from "@/lib/curatorStep";
+import { toAddress } from "@/lib/navigation/addressText";
 import { filterParameters } from "@/lib/navigation/filterParameters";
+import { withPrefix } from "@/lib/navigation/prefix";
 import type { FilterState } from "@/lib/wallState";
 
 const QUEUE = "/api/curator/queue";
@@ -37,7 +39,7 @@ type Counted = (typeof COUNTED)[number];
 
 /** The address of a work's small picture. */
 export const thumbnailOf = (id: string) =>
-  `/api/art/thumbnail?id=${encodeURIComponent(id)}`;
+  withPrefix(`/api/art/thumbnail?id=${toAddress(id)}`);
 
 /** What the Curator does right now. */
 export interface Doing {

@@ -1,14 +1,16 @@
 import { useId, useLayoutEffect, useRef, type Ref } from "react";
 import type { ChosenResult } from "./chosenResult";
-import { KINDS, type Kind, type SingleField } from "@/lib/completeArtwork";
+import type { SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
 import { fieldOrigin, namesOrigin, withName } from "./editRules";
+import ElsewhereRow from "./ElsewhereRow";
 import FillBox from "./FillBox";
 import FoundRows from "./FoundRows";
 import FoundTags from "./FoundTags";
 import type { FoundField } from "./foundValues";
 import { SearchIcon } from "@/components/icons";
 import { nameKey } from "@/lib/searchText";
+import KindField, { storedKind } from "./KindField";
 import NamesField from "./NamesField";
 import SuggestField from "./SuggestField";
 import type { EditForm as EditFormState } from "./useEditing";
@@ -32,10 +34,6 @@ interface EditFormProps {
   onEscape: () => void;
   lookupButtonRef: Ref<HTMLButtonElement>;
   ref?: Ref<HTMLElement>;
-}
-
-function kindName(kind: Kind): string {
-  return KINDS.find(({ id }) => id === kind)?.name ?? kind;
 }
 
 /** Takes the label's place to change what is stored about the artwork. */
@@ -67,10 +65,21 @@ export default function EditForm({
     }
   }, [stops]);
 
-  const about = (field: SingleField) => ({
-    origin: fieldOrigin(original, field, review.changed.has(field)),
-    problem: problems[field],
-  });
+  const about = (field: SingleField) => {
+    const elsewhere = form.elsewhere[field];
+    return {
+      origin: fieldOrigin(original, field, review.changed.has(field)),
+      problem: problems[field],
+      found: elsewhere !== undefined && review.changed.has(field) && (
+        <ElsewhereRow
+          field={field}
+          text={field === "kind" ? storedKind(original) : elsewhere}
+          onUse={() => change({ [field]: elsewhere })}
+          saving={saving}
+        />
+      ),
+    };
+  };
   const aboutFound = (field: FoundField, narrow = false) => {
     const fill = fills.fields[field];
     const shown = about(field);
@@ -78,15 +87,18 @@ export default function EditForm({
       ...shown,
       origin: fill ? { name: fill.source, hidden: true } : shown.origin,
       found: (
-        <FoundRows
-          field={field}
-          proposal={chosen?.proposals.find((one) => one.field === field)}
-          onUse={(proposal) => chosen?.use([proposal])}
-          fill={fill}
-          onUndo={() => form.undo(field)}
-          narrow={narrow}
-          saving={saving}
-        />
+        <>
+          {shown.found}
+          <FoundRows
+            field={field}
+            proposal={chosen?.proposals.find((one) => one.field === field)}
+            onUse={(proposal) => chosen?.use([proposal])}
+            fill={fill}
+            onUndo={() => form.undo(field)}
+            narrow={narrow}
+            saving={saving}
+          />
+        </>
       ),
     };
   };
@@ -204,33 +216,13 @@ export default function EditForm({
               />
             )}
           </EditField>
-          <EditField
-            label="Kind"
-            {...about("kind")}
-            origin={draft.kind ? about("kind").origin : null}
-          >
-            {(control) => (
-              <select
-                {...control}
-                className="edit-input select-field"
-                value={draft.kind}
-                aria-disabled={saving}
-                onChange={({ target }) => {
-                  const chosen = KINDS.find(({ id }) => id === target.value);
-                  change({ kind: chosen?.id ?? "" });
-                }}
-              >
-                <option value="">
-                  {kindName(original.folder_kind)}, as its folder
-                </option>
-                {KINDS.map((kind) => (
-                  <option key={kind.id} value={kind.id}>
-                    {kind.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </EditField>
+          <KindField
+            original={original}
+            value={draft.kind}
+            about={about("kind")}
+            saving={saving}
+            onChange={(kind) => change({ kind })}
+          />
         </div>
         <EditField label="Description" {...aboutFound("description")}>
           {(control) => (

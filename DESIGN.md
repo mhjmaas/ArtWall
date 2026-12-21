@@ -248,6 +248,7 @@ On the wall, `HangingLabel` shows the title and artist under an artwork that is 
 - **Suggestions** (`SuggestField`) open in a list under the field while typing, up to 50, those that start with the words first. The arrow keys move through them, and the field keeps the focus. Style shows all of its list when it is pressed, because only those will do.
 - **Tags and collections** (`NamesField`) are ink tags in the field, each with a cross that takes it off. The list ends with "Add tag “…”" for a new one.
 - **Unsaved changes:** every way out asks "Leave without saving?" on a small label above the ledge, over a dimmed page, with "Keep editing" as the main button. Only closing the tab shows the browser's own question. Keys and swipes do not go on to another artwork.
+- **Edits from before:** when the page went away without saving, the form opens with "Go on with your changes?" on the same small label, with "Go on" as the main button and "Drop them" beside it. A field that was changed elsewhere since then has a row under it like a found value, with what is stored now, "Changed since your edit. Saving replaces it with yours.", and "Use".
 - **After saving** the label returns, with "Details saved." under it in 600. A failed save says why above the ledge, and everything typed stays.
 
 ### Lookup

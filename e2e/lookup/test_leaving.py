@@ -17,6 +17,7 @@ from pages.lookup_panel import (
     words,
 )
 from pages.wall import artwork_link
+from support.addresses import plain
 from support.fake_source import BEDROOM, Museum
 from support.folder_walls import PHONE, TABLET
 
@@ -190,7 +191,7 @@ def test_renamed_artwork_stays_in_its_form_behind_the_sources(
         assert page.url.endswith("/sources")
         page.get_by_role("link", name="Back to editing").click()
         expect(text(page, "Title")).to_have_value("Typed")
-        assert page.url.endswith("Dawn.jpg")
+        assert plain(page.url).endswith("Dawn.jpg")
         button(page, "Save details").click()
         expect(page.get_by_text("Details saved.")).to_be_visible()
 

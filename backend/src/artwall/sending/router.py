@@ -11,6 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from artwall.catalog.store import Catalog
+from artwall.core.addresses import Addressed
 from artwall.sending.frames.router import frame_problems
 from artwall.sending.sender import Mat, Sender, SenderDescription, SendOptions
 
@@ -53,7 +54,7 @@ def create_sending_router(
             return asdict(await chosen(frame).describe())
 
     @router.post("/api/art/{artwork_id:path}/send")
-    async def send_artwork(artwork_id: str, payload: SendInput) -> dict[str, Any]:
+    async def send_artwork(artwork_id: Addressed, payload: SendInput) -> dict[str, Any]:
         """Send an artwork, and return what came of it once that is known."""
         record = await run_in_threadpool(catalog.get, artwork_id)
         if record is None:

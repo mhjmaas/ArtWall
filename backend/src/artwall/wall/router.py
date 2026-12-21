@@ -4,7 +4,7 @@ what can filter it, an artwork's place in it, random work, and Favorites."""
 from __future__ import annotations
 
 from dataclasses import asdict
-from typing import Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from artwall.catalog.active_filters import ActiveFilters
 from artwall.catalog.collection_filters import InvalidCollectionFilter
 from artwall.catalog.store import Catalog
+from artwall.core.addresses import Addressed
 from artwall.wall.dependencies import active_filters
 from artwall.wall.pages import (
     options_payload,
@@ -38,7 +39,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
     router = APIRouter()
 
     @router.put("/api/art/{artwork_id:path}/favorite")
-    def set_favorite(artwork_id: str, payload: FavoriteInput) -> dict[str, Any]:
+    def set_favorite(artwork_id: Addressed, payload: FavoriteInput) -> dict[str, Any]:
         record = catalog.set_favorite(artwork_id, payload.favorite)
         if record is None:
             raise HTTPException(status_code=404, detail="Artwork not found")
@@ -48,7 +49,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
     def list_artwork(
         limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
         offset: int | None = Query(None, ge=0),
-        after: str | None = Query(None),
+        after: Addressed | None = None,
         filters: ActiveFilters = Depends(active_filters),
     ) -> dict[str, Any]:
         if offset is not None and after is not None:
@@ -70,7 +71,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
 
     @router.get("/api/art/position")
     def artwork_position(
-        id: str = Query(..., min_length=1),
+        id: Annotated[Addressed, Query(min_length=1)],
         filters: ActiveFilters = Depends(active_filters),
     ) -> dict[str, Any]:
         """Find an artwork in the Active result set; null when it is not in it."""
@@ -81,7 +82,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
 
     @router.get("/api/art/random")
     def random_artwork(
-        leave_out: str | None = Query(None),
+        leave_out: Addressed | None = None,
         filters: ActiveFilters = Depends(active_filters),
     ) -> dict[str, Any] | None:
         """Choose any artwork of the Active result set; null when it is empty."""
@@ -97,7 +98,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         return JSONResponse(asdict(catalog.sections()))
 
     @router.get("/api/art/{artwork_id:path}")
-    def artwork_detail(artwork_id: str) -> dict[str, Any]:
+    def artwork_detail(artwork_id: Addressed) -> dict[str, Any]:
         record = catalog.get(artwork_id)
         if record is None:
             raise HTTPException(status_code=404, detail="Artwork not found")

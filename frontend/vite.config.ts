@@ -3,7 +3,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig(({ command }) => ({
-  base: command === "build" ? "/static/" : "/",
+  // Built files find each other from where they are, so that they work under any
+  // prefix. The server writes their addresses in the page (shell/router.py).
+  base: command === "build" ? "./" : "/",
   plugins: [react(), tailwindcss()],
   resolve: {
     // "@/lib/api" is src/lib/api, as tsconfig.json's paths say.

@@ -6,6 +6,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from artwall.core.app_options import read_app_options
+from artwall.core.exceptions import StartError
+
 WIKIDATA_ADDRESS = "https://www.wikidata.org"
 COMMONS_ADDRESS = "https://commons.wikimedia.org"
 WIKIART_ADDRESS = "https://www.wikiart.org"
@@ -38,12 +41,29 @@ class Settings:
     curator_address: str = ""
     curator_model: str = ""
     curator_key: str | None = None
+    # The only address that may ask, which is Home Assistant's gateway, when Artwall
+    # is one of its apps. Its header is believed about the prefix then.
+    gateway: str | None = None
+    # Another port, for everybody and without a login, when a user switched it on.
+    direct_port: int | None = None
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> Settings:
+        """Read the settings. Raises StartError for what cannot be used."""
         load_dotenv(env_file)
+        art_root = Path(os.environ.get("ART_ROOT") or "art")
+        gateway = os.environ.get("INGRESS_GATEWAY") or None
+        direct_port = None
+        if options_file := os.environ.get("APP_OPTIONS"):
+            if gateway is None:
+                raise StartError(
+                    "APP_OPTIONS is only for the Home Assistant app, which sets"
+                    " INGRESS_GATEWAY as well. Remove it to run Artwall by itself."
+                )
+            options = read_app_options(Path(options_file))
+            art_root, direct_port = options.art_folder, options.direct_port
         return cls(
-            art_root=Path(os.environ.get("ART_ROOT") or "art").expanduser().resolve(),
+            art_root=art_root.expanduser().resolve(),
             data_dir=Path(os.environ.get("DATA_DIR") or "~/.artwall")
             .expanduser()
             .resolve(),
@@ -54,4 +74,6 @@ class Settings:
             curator_address=os.environ.get("CURATOR_MODEL_ADDRESS") or "",
             curator_model=os.environ.get("CURATOR_MODEL_NAME") or "",
             curator_key=os.environ.get("CURATOR_MODEL_API_KEY") or None,
+            gateway=gateway,
+            direct_port=direct_port,
         )

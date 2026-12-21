@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { reasonOf } from "@/lib/api";
+import { openEvents, reasonOf } from "@/lib/api";
 import {
   askQueue,
   isQueueStatus,
@@ -30,7 +30,7 @@ export function useQueue(): Queue {
     let source: EventSource;
     let reconnectTimer: number | undefined;
     const connect = () => {
-      source = new EventSource(QUEUE_EVENTS);
+      source = openEvents(QUEUE_EVENTS);
       source.onmessage = (event: MessageEvent<string>) => {
         let told: unknown;
         try {

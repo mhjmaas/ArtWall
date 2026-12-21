@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { FoundResult } from "@/lib/lookupApi";
+import { withPrefix } from "@/lib/navigation/prefix";
 
 interface ResultRowProps {
   result: FoundResult;
@@ -13,7 +14,7 @@ function ResultPicture({ url }: { url: string | null }) {
   return (
     <span className="result-picture">
       {url && !failed ? (
-        <img src={url} alt="" loading="lazy" onError={() => setFailed(true)} />
+        <img src={withPrefix(url)} alt="" loading="lazy" onError={() => setFailed(true)} />
       ) : (
         <span className="result-no-picture">No picture</span>
       )}

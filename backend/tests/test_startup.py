@@ -1,0 +1,121 @@
+"""The settings files of a release, and what every later Artwall does with them."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import sqlite3
+from contextlib import closing
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from artwall.app import create_app
+from artwall.core.config import Settings
+from artwall.core.exceptions import StartError
+from artwall.core.settings_file import SettingsFile
+from artwall.curator.connection import Connection
+from artwall.curator.store import ModelStore
+from artwall.first_setup.store import SetupStore
+from artwall.lookup.contact import ContactStore
+from artwall.lookup.store import SourceStore
+from artwall.sending.frames.store import FrameStore
+from artwall.startup import prepare_data
+from support.files import file_snapshot
+
+RELEASED = Path(__file__).parent / "settings"
+"""Files as the first release wrote them, with everything filled in. When a store
+cannot read or keep one any more, it needs a step in its SettingsFile. Never change
+them once a release has them."""
+
+STORES = {
+    "contact.json": ContactStore,
+    "curator_model.json": ModelStore,
+    "first_setup.json": SetupStore,
+    "frames.json": FrameStore,
+    "sources.json": SourceStore,
+}
+
+
+@pytest.fixture
+def data_dir(tmp_path: Path) -> Path:
+    shutil.copytree(RELEASED, tmp_path / "data")
+    return tmp_path / "data"
+
+
+def without_new(stored: Any, released: Any) -> Any:
+    """Leave out what a later Artwall added, which a user cannot miss."""
+    if isinstance(released, dict) and isinstance(stored, dict):
+        return {
+            name: without_new(value, released[name])
+            for name, value in stored.items()
+            if name in released
+        }
+    if isinstance(released, list) and isinstance(stored, list):
+        pairs = zip(stored, released, strict=True)
+        return [without_new(one, other) for one, other in pairs]
+    return stored
+
+
+def test_every_store_has_a_released_file() -> None:
+    assert {path.name for path in RELEASED.iterdir()} == set(STORES)
+
+
+@pytest.mark.parametrize("name", STORES)
+def test_an_update_keeps_all_that_a_file_holds(data_dir: Path, name: str) -> None:
+    prepare_data(data_dir)
+    file = STORES[name](data_dir).file
+    file.write(file.read())  # As any change of the settings does.
+    released = json.loads((RELEASED / name).read_text(encoding="utf-8"))
+    stored = json.loads((data_dir / name).read_text(encoding="utf-8"))
+    assert without_new(stored, released) == released
+
+
+@pytest.mark.parametrize("name", STORES)
+def test_a_file_of_a_newer_artwall_keeps_it_from_starting(
+    tmp_path: Path, name: str
+) -> None:
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    (data_dir / name).write_text('{"structure": 1000, "holds": {"key": "secret"}}')
+    before = file_snapshot(data_dir)
+    settings = Settings(art_root=tmp_path, data_dir=data_dir)
+    with (
+        pytest.raises(StartError, match="Update Artwall") as told,
+        TestClient(create_app(settings)),
+    ):
+        pass
+    assert name in str(told.value)
+    assert "secret" not in str(told.value)
+    # No new catalog either.
+    assert file_snapshot(data_dir) == before
+
+
+def test_a_failed_upgrade_of_one_leaves_all_of_them_as_they_were(
+    data_dir: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The version from before has to be able to start again."""
+    before = {name: (data_dir / name).read_bytes() for name in STORES}
+
+    def upgrading(path: Path, form: Any) -> SettingsFile[Any]:
+        return SettingsFile(path, form, steps=[lambda holds: holds])
+
+    monkeypatch.setattr("artwall.curator.store.SettingsFile", upgrading)
+    monkeypatch.setattr("artwall.lookup.store.SettingsFile", upgrading)
+    (data_dir / "catalog.sqlite3").write_bytes(b"")
+    with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
+        connection.execute("CREATE TABLE artworks (id TEXT)")
+        connection.execute("PRAGMA application_id = 1000")
+    with pytest.raises(StartError, match="The catalog"):
+        prepare_data(data_dir)
+    assert {name: (data_dir / name).read_bytes() for name in STORES} == before
+
+
+def test_removing_the_model_leaves_no_copy_with_its_key(data_dir: Path) -> None:
+    copy = data_dir / "curator_model-before-upgrade.json"
+    copy.write_bytes((data_dir / "curator_model.json").read_bytes())
+    ModelStore(data_dir, defaults=Connection("http://127.0.0.1:9/v1", "any")).remove()
+    assert not copy.exists()
+    assert "model-key" not in (data_dir / "curator_model.json").read_text()

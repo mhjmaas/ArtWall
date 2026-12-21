@@ -176,6 +176,10 @@ _Avoid_: integration, broker
 A send that contacts no TV, for development and tests. Its result always says so, and it never marks the artwork as the one on the Frame. The interface never offers it: while no Frame is connected, it only shows how a mat looks.
 _Avoid_: demo, dry run
 
+**Draft**:
+Unsaved edits of an artwork, kept in the browser where they were made until they are saved or dropped. The form offers them when it opens again.
+_Avoid_: autosave, revision
+
 **Collection**:
 A user-visible grouping of artworks. Artwall supports physical folders, sidecar-defined collections, and saved searches; collection identity includes its source and name, so same-named collections from different sources remain distinct.
 _Avoid_: album, gallery

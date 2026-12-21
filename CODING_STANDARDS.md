@@ -163,6 +163,8 @@ e2e/
   pages/          helpers for one part of the screen each, named as a user sees it (filter_drawer, wall_menu, lookup_panel, edit_form)
   support/        the art that tests hang: numbered walls, folder walls, described works; waiting for what a page does
   <feature>/      tests per frontend feature, mirroring frontend/src/features/ (wall/, filters/, detail/, edit/, …)
+  home_assistant/ behind a stand-in for Home Assistant: the prefix, and the address of the frame
+  image/          the built image, only when ARTWALL_IMAGE names one
 ```
 
 - **Test through the browser only what needs one.** Anything that can be checked through the API is a backend test, which is faster and fails more precisely.
@@ -175,6 +177,8 @@ e2e/
 ## Robustness, security, and verification
 
 - Validate data at every trust boundary: HTTP requests, API responses, filesystem input, and user-controlled paths. Fail closed when safety depends on validation.
+- An update never loses what a user did. A change to the tables of the catalog, or to what a settings file holds, needs an upgrade step and a test that starts from the older structure. `docs/adr/0005-updates-keep-the-users-data.md` tells how.
+- Artwall may run under a prefix, and a proxy may decode addresses. In the frontend, `lib/navigation/prefix.ts` is the only place that adds the prefix, and an Artwork ID or a name goes into an address through `toAddress`. In the backend, a route takes one as `Addressed`.
 - Handle cleanup and failure paths explicitly, including database rollbacks, resource closure, request cancellation, and stale UI updates.
 - Keep secrets out of source and frontend code. Use parameterized database queries, safe path handling, and sanitization before rendering untrusted HTML.
 - Run the relevant tests and checks before submitting a change:

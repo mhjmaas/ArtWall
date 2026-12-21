@@ -21,6 +21,7 @@ import {
   saveProblem,
   type Session,
 } from "./editSession";
+import { useDraft, type DraftOffer } from "./useDraft";
 import {
   addFoundTag,
   foundReferences,
@@ -38,7 +39,7 @@ import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
 
 const TIMEOUT_MS = 45_000;
 
-export interface EditForm extends Omit<Session, "tried" | "refused"> {
+export interface EditForm extends Omit<Session, "tried" | "refused" | "before"> {
   known: KnownNames;
   /** Why there is nothing to choose from. */
   namesError: string | null;
@@ -53,6 +54,8 @@ export interface EditForm extends Omit<Session, "tried" | "refused"> {
   /** Fill in values of a result that was looked up. */
   take: (result: FoundResult, proposals: Proposal[]) => void;
   undo: (field: FoundField) => void;
+  /** Edits from before, until the user decides about them. */
+  offer: DraftOffer | null;
   addTag: (result: FoundResult, tag: string) => void;
   save: () => void;
   guard: UnsavedGuard;
@@ -135,6 +138,10 @@ export function useEditing({
     () => onOpenChange(true),
   );
 
+  const drafts = useDraft(session, review?.changed.size ?? 0, (resumed) =>
+    setSession((latest) => latest && { ...latest, ...resumed }),
+  );
+
   const update = (changes: Partial<Session>) =>
     setSession((latest) => latest && { ...latest, ...changes });
 
@@ -160,6 +167,7 @@ export function useEditing({
         foundReferences(session.fills, review.changes),
         AbortSignal.timeout(TIMEOUT_MS),
       );
+      drafts.forget(session.original);
       onSaved(saved);
       if (attemptRef.current === attempt) {
         setSavedId(saved.id);
@@ -222,6 +230,8 @@ export function useEditing({
         addStyle: (name) => void chooseNewStyle(name),
         take: (result, proposals) =>
           revise((values) => takeProposals(values, result, proposals)),
+        elsewhere: session.elsewhere,
+        offer: drafts.offer,
         undo: (field) => revise((values) => undoFill(values, field)),
         addTag: (result, tag) =>
           revise((values) => addFoundTag(values, result, tag, known)),
@@ -234,6 +244,10 @@ export function useEditing({
               guard.requestLeave();
             }
           },
+          discard: () => {
+            drafts.forget(session.original);
+            guard.discard();
+          },
         },
       },
     stops,
@@ -241,6 +255,7 @@ export function useEditing({
       complete &&
       (() => {
         setSession(newSession(complete));
+        drafts.lookFor(complete);
         setSavedId(null);
         onOpenChange(true);
       }),

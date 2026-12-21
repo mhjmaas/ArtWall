@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { errorMessage, RequestError } from "@/lib/api";
+import { errorMessage, openEvents, RequestError } from "@/lib/api";
 import { parseScanStatus, requestRescan, type ScanStatus } from "@/lib/scanApi";
 import { scanCompleteLabel, scanStatusLabel, type WallState } from "@/lib/wallState";
 
@@ -60,7 +60,7 @@ export function useScans(
     };
 
     const connect = () => {
-      source = new EventSource("/api/scan/events");
+      source = openEvents("/api/scan/events");
       source.onopen = () => {
         const { disconnected, loadError, loading } = stateRef.current;
         update({ disconnected: false });

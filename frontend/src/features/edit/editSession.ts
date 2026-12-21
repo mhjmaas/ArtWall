@@ -3,6 +3,7 @@
 import { errorMessage, RequestError } from "@/lib/api";
 import type { CompleteArtwork, Problems } from "@/lib/completeArtwork";
 import { inOrder } from "@/lib/sortOrder";
+import type { ChangedElsewhere } from "./drafts";
 import { draftOf, type Draft, type KnownNames } from "./editRules";
 import { NO_FILLS, type FormValues } from "./foundValues";
 import { nameKey } from "@/lib/searchText";
@@ -15,6 +16,10 @@ export const GONE =
 export interface Session extends FormValues {
   /** The artwork as it was when the form opened. */
   original: CompleteArtwork;
+  /** What the user started from, which is older when it goes on with a draft. */
+  before: Draft;
+  /** What was changed elsewhere since the draft that it goes on with. */
+  elsewhere: ChangedElsewhere;
   /** Problems show once the user has tried to save. */
   tried: boolean;
   /** What the server did not accept, until the field changes. */
@@ -26,8 +31,10 @@ export interface Session extends FormValues {
 export function newSession(original: CompleteArtwork): Session {
   return {
     original,
+    before: draftOf(original),
     draft: draftOf(original),
     fills: NO_FILLS,
+    elsewhere: {},
     tried: false,
     refused: {},
     saving: false,

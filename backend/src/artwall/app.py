@@ -47,7 +47,10 @@ from artwall.sending.frames.router import create_frame_router
 from artwall.sending.frames.work_to_try import work_to_try
 from artwall.sending.mock import MockSender
 from artwall.sending.router import create_sending_router
-from artwall.shell.router import STATIC_DIR, create_shell_router
+from artwall.shell.gateway import OnlyThroughGateway
+from artwall.shell.page import STATIC_DIR
+from artwall.shell.router import create_shell_router
+from artwall.startup import prepare_data
 from artwall.thumbnails.router import create_thumbnail_router
 from artwall.thumbnails.store import ThumbnailStore
 from artwall.wall.pages import public_artwork, public_artwork_detail
@@ -140,7 +143,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(_: FastAPI):
         # First, because everything else writes to the data directory.
-        catalog.initialize()
+        prepare_data(settings.data_dir)
         thumbnails.files.start()
         filter_options_task.start()
         scan_manager.start()
@@ -194,6 +197,12 @@ def create_app(
     )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())
+    if settings.gateway is not None:
+        app.add_middleware(
+            OnlyThroughGateway,
+            gateway=settings.gateway,
+            direct_port=settings.direct_port,
+        )
     return app
 
 

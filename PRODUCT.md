@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-FastAPI + TypeScript/React/TailwindCSS (confirmed): Python with FastAPI and a TypeScript/React frontend styled with TailwindCSS. Vite builds the frontend assets with pnpm. Later Home Assistant App packaging is planned, but the interface remains a web app.
+FastAPI + TypeScript/React/TailwindCSS (confirmed): Python with FastAPI and a TypeScript/React frontend styled with TailwindCSS. Vite builds the frontend assets with pnpm. One image runs it in Docker and as a Home Assistant App, and the interface remains a web app.
 
 ## Users
 
@@ -24,7 +24,7 @@ A local-first web gallery with a separable sending boundary: browsing and search
 
 ## Operating Context
 
-Artwork is stored on the user's local filesystem. The first interface is a standalone web app; the planned later deployment is a Home Assistant App served through ingress, which sends to the TVs in the same way.
+Artwork is stored on the user's local filesystem. The first interface is a standalone web app; the same app also runs in Docker, and as a Home Assistant App served through ingress. Both send to the TVs in the same way.
 
 ## Capabilities and Constraints
 
@@ -32,7 +32,7 @@ Confirmed for the first release:
 
 - Browse, search, and explore a local artwork collection.
 - Send selected artwork directly to Frame TVs, each with a name, one of them the favorite.
-- Start as a standalone web app and later package it as a Home Assistant App.
+- Run as a standalone web app, in Docker, and as a Home Assistant App.
 - Use FastAPI with TypeScript, React, and TailwindCSS, built with Vite and managed with pnpm.
 
 Open decisions and planning references:
