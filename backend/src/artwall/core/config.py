@@ -14,8 +14,11 @@ WIKIPEDIA_ADDRESS = "https://{language}.wikipedia.org"
 
 @dataclass(frozen=True)
 class Settings:
-    """Filesystem locations for the art root, whose files Artwall never changes, and
-    private app data, and where the wikis and WikiArt are, which tests change."""
+    """Filesystem locations, metadata sources, and optional Curator connection.
+
+    The art root's files are never changed by Artwall. Tests change the source
+    addresses; the Curator connection is used until its settings are saved.
+    """
 
     art_root: Path
     data_dir: Path
@@ -31,6 +34,10 @@ class Settings:
     # How long connecting to it and looking up the names of its models may take,
     # because the user waits for that.
     model_lookup_seconds: float = 15
+    # Optional initial Curator connection, used until settings are saved.
+    curator_address: str = ""
+    curator_model: str = ""
+    curator_key: str | None = None
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> Settings:
@@ -44,4 +51,7 @@ class Settings:
             commons_address=os.environ.get("COMMONS_ADDRESS") or COMMONS_ADDRESS,
             wikiart_address=os.environ.get("WIKIART_ADDRESS") or WIKIART_ADDRESS,
             wikipedia_address=os.environ.get("WIKIPEDIA_ADDRESS") or WIKIPEDIA_ADDRESS,
+            curator_address=os.environ.get("CURATOR_MODEL_ADDRESS") or "",
+            curator_model=os.environ.get("CURATOR_MODEL_NAME") or "",
+            curator_key=os.environ.get("CURATOR_MODEL_API_KEY") or None,
         )

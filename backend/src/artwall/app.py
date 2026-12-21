@@ -24,6 +24,7 @@ from artwall.curator.router import (
     create_curator_log_router,
     create_curator_model_router,
 )
+from artwall.curator.settings import environment_connection
 from artwall.curator.store import ModelStore
 from artwall.curator.workbench import Library
 from artwall.editing.router import create_edit_router
@@ -86,7 +87,9 @@ def create_app(
         filter_options_task.request()
         queue.notice()
 
-    model_store = ModelStore(settings.data_dir)
+    model_store = ModelStore(
+        settings.data_dir, defaults=environment_connection(settings)
+    )
     model_limits = Limits(answer_seconds=settings.model_answer_seconds)
     curator_log = CuratorLog(settings.data_dir)
     sources = SourceStore(settings.data_dir)

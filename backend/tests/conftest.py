@@ -19,6 +19,19 @@ from support.files import make_image
 from support.lookup_requests import NOWHERE
 
 
+@pytest.fixture(autouse=True)
+def isolate_curator_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    """Keep a developer's .env model connection out of isolated tests."""
+    for name in (
+        "CURATOR_MODEL_ADDRESS",
+        "CURATOR_MODEL_NAME",
+        "CURATOR_MODEL_API_KEY",
+    ):
+        # Empty values prevent load_dotenv from restoring the real .env values.
+        monkeypatch.setenv(name, "")
+    yield
+
+
 @pytest.fixture
 def art_root(tmp_path: Path) -> Path:
     root = tmp_path / "art"

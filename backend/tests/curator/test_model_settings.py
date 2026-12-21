@@ -4,13 +4,16 @@ from __future__ import annotations
 
 import json
 import stat
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx import Response
+from httpx2 import Response
 
+from artwall.app import create_app
 from artwall.core.config import Settings
 from support.client import ClientFactory
+from support.fake_model import open_model
 
 
 def test_without_a_model_nothing_is_connected(client: TestClient) -> None:
@@ -41,6 +44,47 @@ def model_settings(**changes: object) -> dict[str, object]:
         "at_once": 4,
         **changes,
     }
+
+
+def test_environment_connection_prefills_and_can_be_removed(
+    settings: Settings,
+) -> None:
+    configured = replace(
+        settings,
+        curator_address=ADDRESS,
+        curator_model="qwen3-vl-8b",
+        curator_key=SECRET,
+    )
+    with TestClient(create_app(configured)) as client:
+        answer = client.get("/api/curator/model").json()
+        assert answer["address"] == ADDRESS
+        assert answer["model"] == "qwen3-vl-8b"
+        assert answer["connected"] is True
+        assert answer["has_key"] is True
+        assert SECRET not in json.dumps(answer)
+        assert not (settings.data_dir / "curator_model.json").exists()
+
+        assert client.delete("/api/curator/model").status_code == 204
+        assert client.get("/api/curator/model").json()["connected"] is False
+
+
+def test_the_environment_key_is_used_for_the_connection_check(
+    settings: Settings,
+) -> None:
+    with open_model(key=SECRET, names=["hosted-model"]) as model:
+        configured = replace(
+            settings,
+            curator_address=model.address,
+            curator_model=model.name,
+            curator_key=SECRET,
+        )
+        with TestClient(create_app(configured)) as client:
+            response = client.post(
+                "/api/curator/model/names", json={"address": model.address}
+            )
+            assert response.status_code == 200, response.text
+            assert response.json()["names"] == ["hosted-model"]
+        assert model.requests[0]["headers"]["authorization"] == f"Bearer {SECRET}"
 
 
 def test_settings_are_stored_for_this_user_only(

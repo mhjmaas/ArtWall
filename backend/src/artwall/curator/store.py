@@ -66,18 +66,19 @@ class UnreadableModelError(Exception):
 
 
 class ModelStore:
-    """Keeps the Curator's model. Without a file, there is none."""
+    """Keeps the Curator's model, with optional initial connection defaults."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, defaults: Connection | None = None) -> None:
         self._path = data_dir / "curator_model.json"
         self._lock = threading.Lock()
+        self._defaults = defaults or Connection()
 
     def get(self) -> StoredModel:
         """Return what is stored."""
         try:
             return _FILE.validate_json(self._path.read_bytes())
         except FileNotFoundError:
-            return StoredModel()
+            return StoredModel(connection=self._defaults)
         except (OSError, ValidationError):
             # Not from the error, which may show the contents of the file.
             raise UnreadableModelError(
@@ -94,7 +95,12 @@ class ModelStore:
     def remove(self) -> None:
         """Remove the file, with the key in it."""
         with self._lock:
-            self._path.unlink(missing_ok=True)
+            if self._defaults == Connection():
+                self._path.unlink(missing_ok=True)
+            else:
+                # Keep an empty saved connection so environment defaults do not
+                # return as soon as the model is removed.
+                self._write(StoredModel())
 
     def _write(self, stored: StoredModel) -> None:
         """Replace the file as a whole, readable for this user only."""

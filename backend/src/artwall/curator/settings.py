@@ -4,9 +4,30 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from pydantic import ValidationError
+
+from artwall.core.config import Settings
 from artwall.core.form_input import refused_field
 from artwall.curator.connection import Connection
 from artwall.curator.schemas import ModelInput
+
+
+def environment_connection(settings: Settings) -> Connection:
+    """Return the validated initial connection from the environment settings."""
+    try:
+        given = ModelInput.model_validate(
+            {
+                "address": settings.curator_address,
+                "model": settings.curator_model,
+                "key": settings.curator_key,
+            }
+        )
+    except ValidationError:
+        # Do not include the input in an error: it can contain the API key.
+        raise ValueError(
+            "The Curator model settings in the environment are invalid."
+        ) from None
+    return Connection(address=given.address, model=given.model, key=given.key)
 
 
 def applied(settings: ModelInput, stored: Connection) -> Connection:

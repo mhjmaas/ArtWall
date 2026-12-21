@@ -33,6 +33,7 @@ from artwall.curator.curating.task import MOST_TOGETHER, curating_task, grouped
 from artwall.curator.curating.tool import Saved
 from artwall.curator.curator import Curator
 from artwall.curator.log import CuratorLog
+from artwall.curator.settings import environment_connection
 from artwall.curator.store import ModelStore
 from artwall.curator.task import TaskOutcome, Ways
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
@@ -197,7 +198,7 @@ def curator_from(settings: Settings) -> Curator:
     )
     return Curator(
         library,
-        ModelStore(settings.data_dir),
+        ModelStore(settings.data_dir, defaults=environment_connection(settings)),
         Limits(answer_seconds=settings.model_answer_seconds),
         CuratorLog(settings.data_dir),
     )
