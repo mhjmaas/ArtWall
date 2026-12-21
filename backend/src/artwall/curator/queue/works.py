@@ -1,0 +1,62 @@
+"""What the Curator does with each work: the busy works for its page, and each
+work that a user follows, for the label of an artwork."""
+
+from __future__ import annotations
+
+import time
+from collections import OrderedDict, deque
+from dataclasses import dataclass, field
+from typing import Any
+
+# The latest steps that users see.
+STEPS_SHOWN = 4
+# How many works that are done are still told about.
+ENDED_KEPT = 50
+
+
+@dataclass
+class Busy:
+    """A work that the Curator curates now."""
+
+    artwork_id: str
+    title: str
+    artist: str | None
+    started: float = field(default_factory=time.monotonic)
+    steps: deque[str] = field(default_factory=lambda: deque(maxlen=STEPS_SHOWN))
+
+
+class Work:
+    """How the Curator does with one artwork."""
+
+    def __init__(self, waiting: bool) -> None:
+        self.waiting = waiting
+        self.running = not waiting
+        self.steps: deque[str] = deque(maxlen=STEPS_SHOWN)
+        self.ended: dict[str, str] | None = None
+
+    def status(self) -> dict[str, Any]:
+        return {
+            "running": self.running,
+            "waiting": self.waiting,
+            "steps": list(self.steps),
+            "ended": self.ended,
+        }
+
+
+class Works:
+    """The works that wait because a user asked, that run, or that ended lately."""
+
+    def __init__(self) -> None:
+        self._works: OrderedDict[str, Work] = OrderedDict()
+
+    def new(self, artwork_id: str, *, waiting: bool) -> Work:
+        """Follow a work from now on, in place of what it did before."""
+        self._works.pop(artwork_id, None)
+        work = self._works[artwork_id] = Work(waiting)
+        while len(self._works) > ENDED_KEPT:
+            self._works.popitem(last=False)
+        return work
+
+    def status(self) -> dict[str, Any]:
+        """Return how it does with each work, by Artwork ID."""
+        return {"works": {key: work.status() for key, work in self._works.items()}}

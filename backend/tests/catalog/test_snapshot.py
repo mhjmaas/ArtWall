@@ -97,7 +97,8 @@ def test_merge_keeps_what_the_curator_stores(
     stored = replace(
         _record("Albums/Old.png", "Boats"),
         style="Impressionism",
-        kind="ai-image",
+        # Art, as only art waits for the Curator.
+        kind="art",
         curation_status=status,
         curators_notes="The file name has the title.\nThe picture matches.",
         tags=("sea",),
@@ -140,9 +141,7 @@ def test_staging_failure_restores_previous_catalog(tmp_path: Path) -> None:
     assert catalog.get(original.id) == original
     page = catalog.snapshot_page(10, 0)
     assert page.total == 1
-    assert [record.relative_path for record in page.records] == [
-        "Albums/Original.png"
-    ]
+    assert [record.relative_path for record in page.records] == ["Albums/Original.png"]
 
 
 def test_collections_that_only_differ_in_letter_case_or_spaces_are_one(

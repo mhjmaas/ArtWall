@@ -1,4 +1,5 @@
-/** Having the Curator curate one artwork now, and following how it goes. */
+/** Having the Curator curate one artwork again, first in its queue, and following
+how it goes. */
 
 import { isRecord, isStringArray, requestValidated } from "@/lib/api";
 
@@ -17,6 +18,8 @@ export interface Ended {
 /** How the Curator does with one work. */
 export interface WorkStatus {
   running: boolean;
+  /** It waits in the queue, because a user asked to curate it again. */
+  waiting: boolean;
   /** Its latest steps, the last one last. */
   steps: string[];
   ended: Ended | null;
@@ -34,6 +37,7 @@ function isWorkStatus(value: unknown): value is WorkStatus {
   return (
     isRecord(value) &&
     typeof value.running === "boolean" &&
+    typeof value.waiting === "boolean" &&
     isStringArray(value.steps) &&
     (value.ended === null || isEnded(value.ended))
   );
@@ -56,7 +60,7 @@ export function curatingStatuses(
   return statuses;
 }
 
-/** Start curating a work of art now. */
+/** Curate a work of art again, first in the queue. */
 export function startCurating(artworkId: string): Promise<WorkStatus> {
   return requestValidated(
     WORK,

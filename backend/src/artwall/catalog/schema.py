@@ -8,7 +8,7 @@ from artwall.catalog.lists.entries import add_starter_entries
 from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean.
-STRUCTURE_VERSION = 7
+STRUCTURE_VERSION = 8
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -121,6 +121,31 @@ CREATE TABLE IF NOT EXISTS list_suggestion_works (
     artwork_id TEXT NOT NULL,
     PRIMARY KEY (list_name, name_key, artwork_id)
 );
+-- The works of art that wait for the Curator, until it saved what it found or
+-- gave up on them. Their status is Waiting meanwhile.
+CREATE TABLE IF NOT EXISTS curator_queue (
+    artwork_id TEXT PRIMARY KEY,
+    -- 0 for works that a user asked to curate again, 1 for works that a user
+    -- chose, and 2 for the rest, which go in the order of the wall.
+    place INTEGER NOT NULL,
+    -- When they were added within their place; works added together share it.
+    added INTEGER NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    -- The Curator is curating it now. Nothing is busy after a restart.
+    busy INTEGER NOT NULL DEFAULT 0,
+    -- What the Curator is to look at, as a JSON list, or NULL for everything.
+    choices TEXT
+);
+CREATE INDEX IF NOT EXISTS curator_queue_order
+    ON curator_queue (busy, place, added);
+-- One row: whether the first run of the Curator was started, and whether its
+-- queue is paused.
+CREATE TABLE IF NOT EXISTS curator_run (
+    one INTEGER PRIMARY KEY CHECK (one = 1),
+    started INTEGER NOT NULL,
+    paused INTEGER NOT NULL
+);
+INSERT OR IGNORE INTO curator_run (one, started, paused) VALUES (1, 0, 0);
 CREATE TABLE IF NOT EXISTS saved_searches (
     name TEXT PRIMARY KEY,
     text_query TEXT NOT NULL DEFAULT '',

@@ -273,7 +273,8 @@ def save_details_tool(
         chosen_collections = _usable(lists, "collection", collections or [])
         if not _plain(notes):
             raise ToolProblemError(DOING, "Write notes for the user.")
-        saved[record.id] = Curation(
+        # By the ID of the task, which a scan may have renamed meanwhile.
+        saved[id] = Curation(
             status="curated" if verdict == "the same work" else "unable-to-match",
             notes=_plain(notes),
             fields=fields,

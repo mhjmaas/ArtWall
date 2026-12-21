@@ -24,6 +24,8 @@ interface WallLedgeProps {
   drawer: FilterDrawerControls;
   /** The menu at the end of the ledge. */
   menu: ReactNode;
+  /** How far the Curator is, before the tools, on wide screens. */
+  curating: ReactNode;
   onFiltersChange: (filters: FilterState) => void;
   onHome: () => void;
   onStep: (rows: Rows) => void;
@@ -39,6 +41,7 @@ export default function WallLedge({
   drawerId,
   drawer,
   menu,
+  curating,
   onFiltersChange,
   onHome,
   onStep,
@@ -113,6 +116,7 @@ export default function WallLedge({
               onJump={scroll.jumpTo}
             />
           )}
+          {curating}
           <div className="wall-tools">
             {scroll.rows && (
               <>

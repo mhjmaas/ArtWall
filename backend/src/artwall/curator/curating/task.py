@@ -29,7 +29,8 @@ GOAL = (
 LIMITS = TaskLimits()
 
 # One work of art per task, or a few by the same artist together. The test with a
-# real model (#57) tells which works best; the queue (#58) uses this setting.
+# real model (#57) tells which works best. The queue takes one work per task while
+# this is "one"; "by-artist" would need it to take the works of an artist together.
 Together = Literal["one", "by-artist"]
 TOGETHER: Together = "one"
 # At most this many works by the same artist in one task.

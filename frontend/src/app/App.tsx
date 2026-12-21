@@ -84,6 +84,16 @@ export default function App() {
         back={{ label: "Back to the wall", href: wallPath(filters) }}
         onClose={navigation.closePage}
         onOpenModel={() => navigation.openSetupFromCurator(MODEL_PANEL)}
+        links={{
+          status: (status) => {
+            const only = { ...initialFilters, selectedStatuses: [status] };
+            return {
+              href: wallPath(only),
+              onOpen: () => navigation.openWall(only),
+            };
+          },
+          work: (id) => detailPath(id, initialFilters),
+        }}
       />
     );
   }

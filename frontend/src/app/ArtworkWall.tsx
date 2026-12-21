@@ -8,6 +8,8 @@ import LightsChoice from "@/features/wall/components/LightsChoice";
 import { RandomMenuSection, RandomNotice } from "@/features/random-work/RandomWork";
 import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
 import CuratorMenuSection from "@/features/curator/CuratorMenuSection";
+import CuratingChip from "@/features/curator/CuratingChip";
+import { useQueue } from "@/features/curator/useQueue";
 import SetupLinks from "@/features/wall/components/SetupLinks";
 import { animateStep } from "@/features/wall/lib/stepMotion";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
@@ -90,6 +92,7 @@ export default function ArtworkWall({
   const { total, folderSections } = state;
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
+  const queue = useQueue();
   const drawer = useFilterDrawer({
     open: finding,
     hasWords: filters.query.trim() !== "",
@@ -171,11 +174,12 @@ export default function ArtworkWall({
             >
               {!scroll.rows && <RandomMenuSection random={random} />}
               <CatalogStatus state={state} onRescan={onRescan} />
-              <CuratorMenuSection link={curatorLink} />
+              <CuratorMenuSection link={curatorLink} queue={queue.status} />
               <SetupLinks links={setupLinks} />
               <LightsChoice lights={lights} />
             </WallMenu>
           }
+          curating={<CuratingChip status={queue.status} link={curatorLink} />}
           onFiltersChange={onFiltersChange}
           onHome={() => scroll.moveTo(0)}
           onStep={stepTo}

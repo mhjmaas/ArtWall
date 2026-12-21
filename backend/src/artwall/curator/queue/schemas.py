@@ -1,4 +1,4 @@
-"""The requests of curating one artwork now."""
+"""The requests of the Curator's queue."""
 
 from __future__ import annotations
 

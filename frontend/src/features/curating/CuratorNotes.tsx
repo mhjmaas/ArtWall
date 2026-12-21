@@ -68,6 +68,8 @@ function NotesBody({
   const rows = originRows(artwork);
   const candidates = unmatched ? artwork.curator_candidates : [];
   const running = status?.running ?? false;
+  const waiting =
+    (status?.waiting ?? false) || artwork.curation_status === "waiting";
   const latest = status?.steps.at(-1);
   return (
     <section id={id} className="curator-notes" aria-label="Curator’s notes">
@@ -120,11 +122,19 @@ function NotesBody({
             Look it up yourself
           </button>
         )}
-        {artwork.kind === "art" && !running && (
-          <button type="button" className="text-link" onClick={curating.start}>
-            Curate again
-          </button>
-        )}
+        {artwork.kind === "art" &&
+          !running &&
+          (waiting ? (
+            <span className="curator-waiting">Waiting in the queue</span>
+          ) : (
+            <button
+              type="button"
+              className="text-link"
+              onClick={curating.start}
+            >
+              Curate again
+            </button>
+          ))}
       </div>
       {/* Always there, so that a new text in it is announced. */}
       <p role="status" className="curator-progress">
@@ -145,7 +155,9 @@ export default function CuratorNotes(props: CuratorNotesProps) {
   if (!("curation_status" in artwork)) {
     return null;
   }
-  const status = artwork.curation_status;
+  const status = props.curating.status?.waiting
+    ? "waiting"
+    : artwork.curation_status;
   return (
     <>
       <div className="mt-3 flex items-center justify-between gap-4 border-t border-label-line">

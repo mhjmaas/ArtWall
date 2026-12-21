@@ -185,3 +185,20 @@
     }
   }
 }
+
+/* In Artwall setup's folders, after marking more art. */
+@layer components {
+  .curate-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 18px;
+    margin-top: 18px;
+    padding: 8px 14px;
+    background: var(--color-note);
+  }
+
+  .curate-more > span {
+    flex: 1 1 220px;
+  }
+}

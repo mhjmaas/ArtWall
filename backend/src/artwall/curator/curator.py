@@ -74,6 +74,10 @@ class Curator:
         """Tell whether there is a model to run tasks on."""
         return self._store.get().connection.complete
 
+    def at_once(self) -> int:
+        """Tell how many works the user wants curated at the same time."""
+        return self._store.get().connection.at_once
+
     async def run(
         self,
         task: Task,

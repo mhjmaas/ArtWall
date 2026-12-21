@@ -30,6 +30,8 @@ from artwall.catalog.queries import (
     select_position,
     summarize_matches,
 )
+from artwall.catalog.queue.entries import follow_scan, leave_queue, tidy
+from artwall.catalog.queue.store import CuratorQueueStore
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.sections import (
@@ -90,6 +92,7 @@ class Catalog:
         self.saved_searches = SavedSearchStore(data_dir)
         self.folder_marks = FolderMarkStore(data_dir)
         self.lists = ListStore(data_dir, self.saved_searches)
+        self.queue = CuratorQueueStore(data_dir)
         self._sections = SnapshotCache(folder_sections)
         self._filter_options = FilterOptionsReader(self.saved_searches, self._sections)
 
@@ -127,6 +130,7 @@ class Catalog:
             follow_moved_folders(connection, moves)
             apply_folder_marks(connection)
             add_names_from_files(connection)
+            follow_scan(connection, [record.id for record in records], previous_ids)
             remember_former_ids(connection, records, previous_ids)
 
     def last_commit(self) -> CatalogCommit | None:
@@ -320,15 +324,19 @@ class Catalog:
             record = apply_edit(record, spelled(connection, record, edit))
             add_to_lists(connection, record)
             _write(connection, record)
+            tidy(connection, record.id)
         return record
 
     def save_curation(
-        self, artwork_id: str, curation: Curation
+        self, artwork_id: str, curation: Curation, *, publish: bool = True
     ) -> ArtworkRecord | None:
         """Save what the Curator found, and return the artwork, or None if unknown.
 
         What the artwork is now decides, so values that a user filled in while the
         Curator was busy stay. Raises NotArtError for what is no art (any more).
+        The work leaves the Curator's queue in the same transaction, so that it is
+        never curated twice. Without publish, the snapshot stays until publish() is
+        called, so that open walls follow many saves at a limited rate.
         """
         self.initialize()
         with self.connect() as connection:
@@ -337,10 +345,20 @@ class Catalog:
             if row is None:
                 return None
             record = apply_curation(detail_from_row(row), curation)
-            _write(connection, record)
+            update_row(connection, record)
+            if publish:
+                advance_snapshot(connection)
+            leave_queue(connection, record.id)
             for one in curation.suggestions:
                 suggest_for_work(connection, one, record.id)
         return record
+
+    def publish(self) -> None:
+        """Publish what was saved without a new snapshot, as a new snapshot."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            advance_snapshot(connection)
 
 
 def _write(connection: sqlite3.Connection, record: ArtworkRecord) -> None:

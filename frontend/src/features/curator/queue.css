@@ -1,0 +1,293 @@
+/* The Curator's page while it works through the queue: what it looks at now beside
+   how far it is on wide screens, and how far it is above that elsewhere. */
+@layer components {
+  .queue-page {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+    width: min(100%, 1260px);
+    margin-inline: auto;
+    padding: 24px max(12px, env(safe-area-inset-left)) 32px
+      max(12px, env(safe-area-inset-right));
+  }
+
+  .queue-progress {
+    order: -1;
+  }
+
+  .queue-label {
+    padding: 20px 22px 22px;
+  }
+
+  .queue-soft {
+    margin: 0;
+    color: var(--surface-soft);
+  }
+
+  .queue-head {
+    font-size: 0.9375rem;
+  }
+
+  .queue-title {
+    margin: 0;
+    font-family: var(--font-wall);
+    font-size: 1.75rem;
+    font-weight: 600;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+
+  .queue-artist {
+    margin: 2px 0 0;
+    font-size: 1.0625rem;
+  }
+
+  .queue-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: 1.0625rem;
+  }
+
+  .queue-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .queue-steps li:last-child {
+    font-weight: 700;
+  }
+
+  .queue-now {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .queue-now-many {
+    gap: 16px;
+  }
+
+  .queue-picture {
+    align-self: center;
+    width: min(100%, 640px);
+    aspect-ratio: 16 / 9;
+    padding: 7px;
+    background: var(--color-frame-black);
+    box-shadow: 4px 10px 18px
+      color-mix(in srgb, var(--color-shade) 30%, transparent);
+  }
+
+  .queue-now-many .queue-picture {
+    width: min(64%, 520px);
+  }
+
+  .queue-picture img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: var(--color-label);
+  }
+
+  .queue-also h3 {
+    margin: 0 0 4px;
+    font-size: 1.0625rem;
+  }
+
+  .queue-also ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .queue-also li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .queue-also img,
+  .queue-done img {
+    display: block;
+    width: 48px;
+    height: 32px;
+    object-fit: cover;
+  }
+
+  .queue-also b {
+    overflow: hidden;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-also span {
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    white-space: nowrap;
+  }
+
+  .queue-count {
+    margin: 14px 0 8px;
+    font-family: var(--font-wall);
+    font-size: 2.625rem;
+    font-weight: 600;
+    font-variant-numeric: lining-nums tabular-nums;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .queue-count span {
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+
+  .queue-bar {
+    height: 10px;
+    background: var(--color-label-line);
+  }
+
+  .queue-bar i {
+    display: block;
+    height: 100%;
+    background: var(--surface-ink);
+  }
+
+  .queue-tally {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 22px;
+    margin-top: 14px;
+  }
+
+  .queue-tally a {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 44px;
+    border-bottom: 1px solid var(--color-label-line);
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .queue-tally a:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .queue-tally b {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .queue-subhead {
+    margin: 22px 0 6px;
+    font-size: 1.1875rem;
+  }
+
+  .queue-done {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .queue-done a {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    align-items: center;
+    gap: 13px;
+    padding: 7px 0;
+    border-top: 1px solid var(--color-label-line);
+    line-height: 1.3;
+  }
+
+  .queue-done a:hover {
+    background: var(--color-note);
+  }
+
+  .queue-done img {
+    width: 72px;
+    height: 48px;
+  }
+
+  .queue-done b {
+    display: block;
+    font-weight: 600;
+  }
+
+  .queue-done a > span {
+    min-width: 0;
+  }
+
+  .queue-done span span {
+    display: block;
+    overflow: hidden;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-foot {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    text-align: center;
+  }
+
+  /* Phones show the three latest. */
+  @media (width < 40rem) {
+    .queue-done li:nth-child(n + 4) {
+      display: none;
+    }
+
+    .queue-title {
+      font-size: 1.5rem;
+    }
+  }
+
+  @media (width >= 40rem) {
+    .queue-tally {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .queue-page {
+      padding-inline: 24px;
+    }
+  }
+
+  @media (width >= 62.5rem) {
+    .queue-page {
+      grid-template-columns: minmax(0, 1fr) 470px;
+      align-items: center;
+      gap: 44px;
+      min-height: 100%;
+      padding-block: 32px;
+    }
+
+    .queue-progress {
+      order: 0;
+    }
+  }
+
+  /* On the wall's ledge, only where there is room. */
+  .curating-chip {
+    display: none;
+  }
+
+  @media (width >= 80rem) {
+    .curating-chip {
+      display: inline-flex;
+    }
+  }
+}

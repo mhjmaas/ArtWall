@@ -26,6 +26,7 @@
 @import "../features/lists/lists.css";
 @import "../features/lists/proposal.css";
 @import "../features/curator/curator.css";
+@import "../features/curator/queue.css";
 
 @layer base {
   body {

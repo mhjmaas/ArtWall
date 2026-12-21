@@ -8,7 +8,7 @@ from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-from support.curating import curated, details, saving, searching, start
+from support.curating import curated, details, running, saving, searching, start
 from support.curator_runs import artwork_id
 from support.scripted_model import Script
 
@@ -159,9 +159,10 @@ def test_when_the_model_does_not_answer_nothing_changes(
 
     ended = curated(client, signac)
 
-    assert ended["message"] == (
-        "Stopped: the model could not be reached. Nothing about this work changed."
-    )
+    assert ended == {
+        "result": "lost",
+        "message": "The model does not answer. Nothing about this work changed.",
+    }
     unchanged(client, signac)
 
 
@@ -171,6 +172,7 @@ def test_only_one_task_runs_for_an_artwork_at_a_time(
     script = Script([saving(signac)], hold_before=0)
     scripts.append(script)
     start(client, signac)
+    running(client, signac)
 
     again = client.post("/api/curator/curating", json={"id": signac})
     script.gate.set()

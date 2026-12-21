@@ -1,0 +1,153 @@
+"""Browser coverage for the Curator's queue: its page, the wall meanwhile, and
+curating more art."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from playwright.sync_api import Browser, expect
+
+from pages.curator_queue import curator_ready, ledge, now, progress, start_run
+from pages.wall import wait_for_artwork
+from pages.wall_menu import open_menu
+from support.fake_source import Museum
+from support.folder_walls import DESKTOP, PHONE, TABLET
+
+
+def test_the_curator_starts_shows_what_it_does_and_pauses(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(browser, art_root, tmp_path / "data", museum) as (page, fake):
+        page.goto("/curator", wait_until="domcontentloaded")
+        expect(
+            page.get_by_role("heading", name="The Curator has not started yet")
+        ).to_be_visible()
+
+        ledge(page).get_by_role("button", name="Start curating").click()
+
+        expect(progress(page).get_by_role("heading", level=1)).to_have_text(
+            "The Curator is working"
+        )
+        expect(progress(page)).to_contain_text("0 of 3 works")
+        expect(now(page)).to_contain_text("Now looking at")
+        expect(now(page)).to_contain_text("Searched Museum for “Sunset One”")
+        expect(now(page).get_by_text("Also at work")).to_be_visible()
+
+        ledge(page).get_by_role("button", name="Pause").click()
+        expect(progress(page).get_by_role("heading", level=1)).to_have_text(
+            "The Curator is pausing"
+        )
+        fake.gate.set()
+        expect(progress(page).get_by_role("heading", level=1)).to_have_text(
+            "The Curator is paused"
+        )
+        expect(progress(page)).to_contain_text("2 of 3 works")
+        expect(progress(page).get_by_role("link", name="Curated 2")).to_be_visible()
+        just_done = progress(page).get_by_role("list", name="Just done")
+        expect(just_done.get_by_role("link")).to_have_count(2)
+
+        ledge(page).get_by_role("button", name="Continue").click()
+        expect(progress(page).get_by_role("heading", level=1)).to_have_text(
+            "Everything is curated"
+        )
+        progress(page).get_by_role("link", name="Curated 3").click()
+
+        wait_for_artwork(page)
+        expect(page).to_have_url(f"{page.url.split('?')[0]}?status=curated")
+
+
+def test_the_wall_shows_the_progress_on_the_ledge_and_in_the_menu(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(browser, art_root, tmp_path / "data", museum) as (page, _):
+        start_run(page)
+        page.goto("/", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+
+        chip = page.get_by_role("link", name="Curating, 0%")
+        expect(chip).to_be_visible()
+        expect(open_menu(page)).to_contain_text("Working: 0 of 3 works")
+        page.keyboard.press("Escape")
+
+        chip.click()
+        expect(page.get_by_role("heading", name="The Curator is working")).to_be_visible()
+
+
+def test_on_a_phone_it_shows_the_first_work_and_how_many_more(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(
+        browser, art_root, tmp_path / "data", museum, screen=PHONE
+    ) as (page, _):
+        start_run(page)
+        page.goto("/", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        expect(page.get_by_role("link", name="Curating, 0%")).to_be_hidden()
+        expect(open_menu(page)).to_contain_text("Working: 0 of 3 works")
+        page.goto("/curator", wait_until="domcontentloaded")
+
+        expect(now(page)).to_contain_text("and 1 more at the same time")
+        expect(now(page).get_by_text("Also at work")).to_be_hidden()
+        expect(ledge(page).get_by_role("button", name="Pause")).to_be_visible()
+        width = page.evaluate("document.documentElement.scrollWidth")
+        assert width <= PHONE["width"]
+
+
+def test_on_a_tablet_the_progress_fits(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(
+        browser, art_root, tmp_path / "data", museum, screen=TABLET
+    ) as (page, _):
+        start_run(page)
+        page.goto("/curator", wait_until="domcontentloaded")
+
+        expect(progress(page)).to_contain_text("0 of 3 works")
+        expect(now(page).get_by_text("Also at work")).to_be_visible()
+        width = page.evaluate("document.documentElement.scrollWidth")
+        assert width <= TABLET["width"]
+
+
+def test_when_the_model_does_not_answer_it_says_so_and_tries_again_now(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(
+        browser, art_root, tmp_path / "data", museum, held=False, broken="error"
+    ) as (page, fake):
+        start_run(page)
+        page.goto("/curator", wait_until="domcontentloaded")
+        expect(progress(page).get_by_role("heading", level=1)).to_have_text(
+            "The model does not answer"
+        )
+        expect(progress(page)).to_contain_text("Artwall tries again every minute.")
+        expect(progress(page)).to_contain_text("0 of 3 works")
+
+        fake.broken = None
+        ledge(page).get_by_role("button", name="Try again now").click()
+
+        expect(progress(page).get_by_role("heading", level=1)).to_have_text(
+            "Everything is curated"
+        )
+
+
+def test_curating_more_art_later_asks_first(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(browser, art_root, tmp_path / "data", museum) as (page, _):
+        nested = {"folder": "Albums/Nested", "kind": "other"}
+        assert page.request.put("/api/folders/mark", data=nested).ok
+        assert page.request.post("/api/curator/queue/pause").ok
+        start_run(page)
+        page.goto("/setup", wait_until="domcontentloaded")
+        page.get_by_role("button", name="Show folders in Albums").click()
+
+        page.get_by_role("group", name="What Nested holds").get_by_role(
+            "button", name="Art"
+        ).click()
+
+        question = page.get_by_text("Curate 1 more work?")
+        expect(question).to_be_visible()
+        page.get_by_role("button", name="Curate them").click()
+        expect(question).to_be_hidden()
+        waiting = page.request.get("/api/curator/queue").json()["counts"]["waiting"]
+        assert waiting == 3

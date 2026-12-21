@@ -1,0 +1,230 @@
+"""The works in the Curator's queue, in SQL that runs in the caller's transaction."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Collection, Sequence
+from dataclasses import dataclass
+from typing import Literal
+
+Place = Literal["first", "chosen", "rest"]
+
+# Where works go in the queue: first the works that a user asked to curate again,
+# then those that a user chose, then the rest in the order of the wall.
+FIRST, CHOSEN, REST = 0, 1, 2
+PLACES: dict[Place, int] = {"first": FIRST, "chosen": CHOSEN, "rest": REST}
+# How often a work is tried before the Curator gives up on it.
+MOST_TRIES = 3
+
+
+@dataclass(frozen=True)
+class Queued:
+    """A work that the Curator is to curate now."""
+
+    artwork_id: str
+    # What it is to look at, or None for everything.
+    choices: frozenset[str] | None
+    # How often it tried before, and failed.
+    tries: int
+
+
+def _combined(stored: str | None, new: Collection[str] | None) -> str | None:
+    """Combine what to look at: None, for everything, wins."""
+    if stored is None or new is None:
+        return None
+    return json.dumps(sorted({*json.loads(stored), *new}))
+
+
+def add(
+    connection: sqlite3.Connection,
+    artwork_ids: Sequence[str],
+    place: Place,
+    choices: Collection[str] | None,
+) -> int:
+    """Queue works of art, all at once, and return how many are now waiting.
+
+    A work that waits already is not added twice: it moves up to the place, and
+    its choices are combined. Works that are no art are left out.
+    """
+    rank = PLACES[place]
+    # The rest goes in the order of the wall alone.
+    added = 0
+    if rank != REST:
+        added = connection.execute(
+            "SELECT coalesce(max(added), 0) + 1 FROM curator_queue WHERE place = ?",
+            (rank,),
+        ).fetchone()[0]
+    count = 0
+    for artwork_id in artwork_ids:
+        art = connection.execute(
+            "SELECT 1 FROM artworks WHERE id = ? AND kind = 'art'", (artwork_id,)
+        ).fetchone()
+        if art is None:
+            continue
+        stored = connection.execute(
+            "SELECT place, added, choices FROM curator_queue WHERE artwork_id = ?",
+            (artwork_id,),
+        ).fetchone()
+        if stored is None:
+            connection.execute(
+                "INSERT INTO curator_queue (artwork_id, place, added, choices)"
+                " VALUES (?, ?, ?, ?)",
+                (artwork_id, rank, added, _combined("[]", choices)),
+            )
+        else:
+            moves = rank < stored["place"] or place == "first"
+            # A user who asks again gets three new tries.
+            connection.execute(
+                "UPDATE curator_queue SET place = ?, added = ?, choices = ?,"
+                " tries = CASE WHEN ? THEN 0 ELSE tries END WHERE artwork_id = ?",
+                (
+                    rank if moves else stored["place"],
+                    added if moves else stored["added"],
+                    _combined(stored["choices"], choices),
+                    place == "first",
+                    artwork_id,
+                ),
+            )
+        connection.execute(
+            "UPDATE artworks SET curation_status = 'waiting' WHERE id = ?",
+            (artwork_id,),
+        )
+        count += 1
+    return count
+
+
+def add_not_curated(connection: sqlite3.Connection) -> int:
+    """Queue all art that is not curated and not queued yet, as the rest."""
+    cursor = connection.execute(
+        """
+        INSERT OR IGNORE INTO curator_queue (artwork_id, place, added)
+        SELECT id, ?, 0 FROM artworks
+        WHERE kind = 'art' AND curation_status = 'not-curated'
+        """,
+        (REST,),
+    )
+    connection.execute(
+        "UPDATE artworks SET curation_status = 'waiting'"
+        " WHERE id IN (SELECT artwork_id FROM curator_queue)"
+    )
+    return cursor.rowcount
+
+
+def take(connection: sqlite3.Connection, most: int) -> list[Queued]:
+    """Mark the next works that are not busy as busy, and return them in order."""
+    taken = [
+        Queued(
+            artwork_id,
+            None if choices is None else frozenset(json.loads(choices)),
+            tries,
+        )
+        for artwork_id, choices, tries in connection.execute(
+            """
+            SELECT q.artwork_id, q.choices, q.tries FROM curator_queue AS q
+            JOIN artworks AS a ON a.id = q.artwork_id
+            WHERE q.busy = 0
+            ORDER BY q.place, q.added, a.catalog_order
+            LIMIT ?
+            """,
+            (most,),
+        )
+    ]
+    connection.executemany(
+        "UPDATE curator_queue SET busy = 1 WHERE artwork_id = ?",
+        [(work.artwork_id,) for work in taken],
+    )
+    return taken
+
+
+def current_id(connection: sqlite3.Connection, artwork_id: str) -> str:
+    """Return the Artwork ID that a work has now, after a scan renamed or moved it."""
+    row = connection.execute(
+        "SELECT artwork_id FROM former_ids WHERE former_id = ?", (artwork_id,)
+    ).fetchone()
+    return artwork_id if row is None else str(row[0])
+
+
+def release(connection: sqlite3.Connection, artwork_id: str) -> None:
+    """Let a busy work wait again, as it was."""
+    connection.execute(
+        "UPDATE curator_queue SET busy = 0 WHERE artwork_id = ?",
+        (current_id(connection, artwork_id),),
+    )
+
+
+def fail(connection: sqlite3.Connection, artwork_id: str, reason: str) -> bool:
+    """Count a failed try. After the last one, the work leaves the queue as Unable
+    to match, with the reason as its notes. Return whether it left."""
+    artwork_id = current_id(connection, artwork_id)
+    cursor = connection.execute(
+        "UPDATE curator_queue SET busy = 0, tries = tries + 1 WHERE artwork_id = ?"
+        " RETURNING tries",
+        (artwork_id,),
+    )
+    row = cursor.fetchone()
+    cursor.close()
+    if row is None or row[0] < MOST_TRIES:
+        return False
+    connection.execute("DELETE FROM curator_queue WHERE artwork_id = ?", (artwork_id,))
+    connection.execute(
+        "UPDATE artworks SET curation_status = 'unable-to-match', curators_notes = ?"
+        " WHERE id = ? AND curation_status = 'waiting'",
+        (reason, artwork_id),
+    )
+    return True
+
+
+def leave_queue(connection: sqlite3.Connection, artwork_id: str) -> None:
+    """Take a work out of the queue, once it is done."""
+    connection.execute(
+        "DELETE FROM curator_queue WHERE artwork_id = ?",
+        (current_id(connection, artwork_id),),
+    )
+
+
+def follow_scan(
+    connection: sqlite3.Connection,
+    new_ids: Sequence[str],
+    previous_ids: Sequence[str | None],
+) -> None:
+    """Follow a published scan: renamed and moved works keep their place, and once
+    the first run has started, new art joins the queue. Then tidy it up."""
+    connection.executemany(
+        "UPDATE curator_queue SET artwork_id = ? WHERE artwork_id = ?",
+        [
+            (new_id, previous_id)
+            for new_id, previous_id in zip(new_ids, previous_ids, strict=True)
+            if previous_id is not None and previous_id != new_id
+        ],
+    )
+    started = connection.execute("SELECT started FROM curator_run").fetchone()[0]
+    if started:
+        new = [
+            new_id
+            for new_id, previous_id in zip(new_ids, previous_ids, strict=True)
+            if previous_id is None
+        ]
+        add(connection, new, "rest", None)
+    tidy(connection)
+
+
+def tidy(connection: sqlite3.Connection, artwork_id: str | None = None) -> None:
+    """Keep only art that waits in the queue, of all works or of one.
+
+    Works that are gone, no art any more, or that a user checked leave it, and a
+    work that waited and is no art any more is Not curated again.
+    """
+    only = "" if artwork_id is None else " AND id = :id"
+    connection.execute(
+        "UPDATE artworks SET curation_status = 'not-curated'"
+        f" WHERE curation_status = 'waiting' AND kind != 'art'{only}",
+        {"id": artwork_id},
+    )
+    only = "" if artwork_id is None else " AND artwork_id = :id"
+    connection.execute(
+        "DELETE FROM curator_queue WHERE NOT EXISTS (SELECT 1 FROM artworks"
+        " WHERE id = curator_queue.artwork_id AND kind = 'art'"
+        f" AND curation_status = 'waiting'){only}",
+        {"id": artwork_id},
+    )

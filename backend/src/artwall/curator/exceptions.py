@@ -14,3 +14,11 @@ class ToolProblemError(Exception):
     def __init__(self, doing: str, message: str) -> None:
         super().__init__(message)
         self.step = f"Could not {doing}: {message}"
+
+
+class NoArtworkError(LookupError):
+    """There is no such artwork."""
+
+
+class AlreadyCuratingError(Exception):
+    """The Curator is curating this artwork already."""

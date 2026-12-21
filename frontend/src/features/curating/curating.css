@@ -123,6 +123,15 @@
     align-items: center;
   }
 
+  /* In place of Curate again, while the work waits for its turn. */
+  .curator-waiting {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--surface-soft);
+    font-weight: 600;
+  }
+
   .curator-progress {
     margin: 0;
     font-weight: 600;

@@ -1,0 +1,90 @@
+"""Telling how far the Curator's queue is: its state, the counts, the time left, and
+the works that it curates now and did last."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.queue.progress import QueueProgress
+from artwall.curator.curating.work import Failure
+from artwall.curator.queue.works import Busy
+
+# Why the Curator gave up on a work, in its notes.
+GAVE_UP: dict[Failure, str] = {
+    "time": "The Curator took too long on this work three times.",
+    "requests": "The Curator needed too many steps for this work three times.",
+    "answers": "The Curator’s answers about this work could not be used, three times.",
+    "error": "Something went wrong with this work three times.",
+}
+
+State = Literal[
+    "no-model", "not-started", "working", "pausing", "paused", "lost", "done"
+]
+SHOWN_STATUSES = ("curated", "unable-to-match", "checked-by-you", "waiting")
+
+
+def _state(
+    progress: QueueProgress, *, has_model: bool, lost: bool, busy: bool
+) -> State:
+    if not has_model:
+        return "no-model"
+    if lost:
+        return "lost"
+    if progress.paused:
+        return "pausing" if busy else "paused"
+    if busy or progress.waiting:
+        return "working"
+    return "done" if progress.started else "not-started"
+
+
+def finished_work(record: ArtworkRecord) -> dict[str, Any]:
+    """Tell about a work that the Curator finished."""
+    return {
+        "id": record.id,
+        "title": record.title,
+        "artist": record.artist,
+        "style": record.style,
+        "status": record.curation_status,
+        "notes": record.curators_notes,
+    }
+
+
+def queue_status(
+    progress: QueueProgress,
+    *,
+    has_model: bool,
+    lost: bool,
+    busy: list[Busy],
+    finished: list[dict[str, Any]],
+    seconds_a_work: float | None,
+    retry_in: float | None,
+) -> dict[str, Any]:
+    """Tell how far the queue is, and what the Curator does now."""
+    state = _state(progress, has_model=has_model, lost=lost, busy=bool(busy))
+    left = None
+    if state == "working" and seconds_a_work is not None:
+        left = round(seconds_a_work * progress.waiting)
+    return {
+        "state": state,
+        "started": progress.started,
+        "done": progress.done,
+        "of": progress.of,
+        "counts": {status: progress.counts.get(status, 0) for status in SHOWN_STATUSES},
+        "more": progress.more,
+        "seconds_a_work": None if seconds_a_work is None else round(seconds_a_work, 1),
+        "seconds_left": left,
+        "retry_in": round(retry_in)
+        if state == "lost" and retry_in is not None
+        else None,
+        "busy": [
+            {
+                "id": work.artwork_id,
+                "title": work.title,
+                "artist": work.artist,
+                "steps": list(work.steps),
+            }
+            for work in busy
+        ],
+        "finished": finished,
+    }

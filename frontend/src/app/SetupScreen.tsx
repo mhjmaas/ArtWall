@@ -1,5 +1,6 @@
 import FoldersPanel from "@/features/folders/FoldersPanel";
 import { useFolders } from "@/features/folders/useFolders";
+import CurateMore from "@/features/curator/CurateMore";
 import ModelPanel from "@/features/curator/ModelPanel";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import LogPanel from "@/features/curator/LogPanel";
@@ -44,7 +45,12 @@ export default function SetupScreen({
           note: "What is art, and what is not",
           title: "What is in each folder",
           hint: "A folder follows the one around it until you mark it.",
-          content: <FoldersPanel marks={folders} />,
+          content: (
+            <>
+              <FoldersPanel marks={folders} />
+              <CurateMore marked={folders.marked} />
+            </>
+          ),
         },
         {
           id: MODEL_PANEL,

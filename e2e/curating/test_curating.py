@@ -107,7 +107,7 @@ def test_a_curated_work_that_leaves_the_filters_stays_open_with_its_neighbors(
         expect(page.get_by_role("button", name="Next artwork")).to_be_enabled()
 
 
-def test_when_the_task_fails_it_says_so_and_nothing_changes(
+def test_a_task_that_fails_three_times_is_unable_to_match_and_says_why(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
     wrong = [[("save_details", {"id": "<this work>", "verdict": "maybe"})]] * 5
@@ -119,11 +119,33 @@ def test_when_the_task_fails_it_says_so_and_nothing_changes(
         curate_again(page)
 
         expect(opened.get_by_role("status")).to_have_text(
-            "Stopped: the model kept asking for what its tools cannot do."
-            " Nothing about this work changed."
+            "Unable to match. The notes say why."
         )
-        expect(status(page)).to_have_text("Not curated")
-        expect(opened.get_by_role("button", name="Curate again")).to_be_visible()
+        expect(status(page)).to_have_text("Unable to match")
+        expect(opened).to_contain_text(
+            "The Curator’s answers about this work could not be used, three times."
+        )
+        expect(page.get_by_role("heading", level=1)).to_have_text("Sunset One")
+
+
+def test_curate_again_waits_in_the_queue_while_the_curator_is_paused(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_at_work(browser, art_root, tmp_path / "data", museum, MATCH) as (
+        page,
+        _,
+    ):
+        assert page.request.post("/api/curator/queue/pause").ok
+        opened = open_notes(page)
+        curate_again(page)
+
+        expect(opened.get_by_text("Waiting in the queue")).to_be_visible()
+        expect(status(page)).to_have_text("Waiting")
+        expect(opened.get_by_role("button", name="Curate again")).to_be_hidden()
+
+        assert page.request.post("/api/curator/queue/continue").ok
+        expect(status(page)).to_have_text("Curated")
+        expect(page.get_by_role("heading", level=1)).to_have_text("The Bedroom")
 
 
 def test_on_a_phone_the_notes_and_the_lookup_fit(

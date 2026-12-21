@@ -1,0 +1,54 @@
+"""How far the Curator's queue is, as counted in the catalog."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass, field
+from typing import get_args
+
+from artwall.artworks.record import CurationStatus
+
+
+@dataclass(frozen=True)
+class QueueProgress:
+    """The works of art by curation status, and what the queue holds."""
+
+    started: bool
+    paused: bool
+    # Works of art by status.
+    counts: dict[CurationStatus, int] = field(default_factory=dict)
+    # Art that is not curated and waits for nothing: all of it before the first
+    # run, and later what the user can still add.
+    more: int = 0
+
+    @property
+    def waiting(self) -> int:
+        return self.counts.get("waiting", 0)
+
+    @property
+    def of(self) -> int:
+        """The works of art that the Curator looked at or is to look at."""
+        return sum(self.counts.values()) - self.counts.get("not-curated", 0)
+
+    @property
+    def done(self) -> int:
+        return self.of - self.waiting
+
+
+def read_progress(connection: sqlite3.Connection) -> QueueProgress:
+    """Count the art by status, in one pass, and read how the queue runs."""
+    counts: dict[CurationStatus, int] = dict.fromkeys(get_args(CurationStatus), 0)
+    for status, count in connection.execute(
+        "SELECT curation_status, count(*) FROM artworks WHERE kind = 'art'"
+        " GROUP BY curation_status"
+    ):
+        counts[status] = count
+    started, paused = connection.execute(
+        "SELECT started, paused FROM curator_run"
+    ).fetchone()
+    return QueueProgress(
+        started=bool(started),
+        paused=bool(paused),
+        counts=counts,
+        more=counts["not-curated"],
+    )

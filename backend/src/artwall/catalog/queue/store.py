@@ -1,0 +1,110 @@
+"""Reading and changing the Curator's queue, in the catalog's database."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Collection, Sequence
+from contextlib import AbstractContextManager
+from pathlib import Path
+
+from artwall.catalog.queue import entries
+from artwall.catalog.queue.entries import Place, Queued
+from artwall.catalog.queue.progress import QueueProgress, read_progress
+from artwall.catalog.schema import initialize_database
+from artwall.catalog.snapshot import advance_snapshot
+from artwall.core.database import connect_database
+
+
+class CuratorQueueStore:
+    """Keep the works that wait for the Curator in the same SQLite database as the
+    catalog, so that they survive restarts and follow scans in one transaction."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.data_dir = data_dir
+        self.db_path = data_dir / "catalog.sqlite3"
+
+    def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
+        initialize_database(self.data_dir, self.db_path)
+        return connect_database(self.data_dir, self.db_path)
+
+    def start_run(self) -> int:
+        """Start the first run: queue all art that is not curated, and from now on
+        new art that a scan finds. Return how many works were added."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("UPDATE curator_run SET started = 1")
+            added = entries.add_not_curated(connection)
+            advance_snapshot(connection)
+        return added
+
+    def take(self, most: int) -> list[Queued]:
+        """Return the next works to curate, at most this many, and keep them busy
+        until they are done or released."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            return entries.take(connection, most)
+
+    def add(
+        self,
+        artwork_ids: Sequence[str],
+        place: Place,
+        choices: Collection[str] | None = None,
+    ) -> int:
+        """Queue works of art at a place in the queue, with what the Curator is to
+        look at, or everything. Return how many of them are art, and wait now."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            count = entries.add(connection, artwork_ids, place, choices)
+            advance_snapshot(connection)
+        return count
+
+    def release(self, artwork_id: str) -> None:
+        """Let a busy work wait again, as it was, such as when the model did not
+        answer."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            entries.release(connection, artwork_id)
+
+    def failed(self, artwork_id: str, reason: str) -> bool:
+        """Count a failed try of a busy work. After three, it is Unable to match,
+        with the reason in plain words as its notes. Return whether it gave up."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            gave_up = entries.fail(connection, artwork_id, reason)
+            if gave_up:
+                advance_snapshot(connection)
+        return gave_up
+
+    def release_all(self) -> None:
+        """Let every busy work wait again, as Artwall starts: nothing is busy then."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("UPDATE curator_queue SET busy = 0 WHERE busy = 1")
+
+    def add_more(self) -> int:
+        """Queue the art that is not curated and waits for nothing, such as works
+        marked as art after the first run started. Return how many."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            added = entries.add_not_curated(connection)
+            advance_snapshot(connection)
+        return added
+
+    def progress(self) -> QueueProgress:
+        """Return the works of art by status, and how the queue runs."""
+        with self._connect() as connection:
+            connection.execute("BEGIN")
+            return read_progress(connection)
+
+    def set_paused(self, paused: bool) -> None:
+        """Pause the queue, or let it go on, also after a restart."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute("UPDATE curator_run SET paused = ?", (paused,))
+
+    def leave(self, artwork_id: str) -> None:
+        """Take a work out of the queue, such as one that is gone."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            entries.leave_queue(connection, artwork_id)
+            entries.tidy(connection)

@@ -1,6 +1,10 @@
 import { WallWords } from "@/components/WallMessage";
 import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
+import NowCurating from "./NowCurating";
+import QueueProgress, { type QueueLinks } from "./QueueProgress";
+import type { QueueAction, QueueState } from "./queueApi";
+import { useQueue } from "./useQueue";
 import { useStoredModel } from "./useStoredModel";
 
 interface CuratorPageProps {
@@ -9,16 +13,47 @@ interface CuratorPageProps {
   onClose: () => void;
   /** Open the settings of the Curator's model. */
   onOpenModel: () => void;
+  links: QueueLinks;
 }
 
-/** The Curator's page. Without a model, it offers to connect one. */
+/** The button at the end of the ledge, for each state. */
+const ACTIONS: Partial<
+  Record<QueueState, { label: string; action: QueueAction }>
+> = {
+  "not-started": { label: "Start curating", action: "start" },
+  working: { label: "Pause", action: "pause" },
+  pausing: { label: "Continue", action: "continue" },
+  paused: { label: "Continue", action: "continue" },
+  lost: { label: "Try again now", action: "try-again" },
+};
+
+function footText(state: QueueState): string {
+  if (state === "done") {
+    return "New art is curated when it is added.";
+  }
+  return state === "not-started" || state === "no-model"
+    ? ""
+    : "You can use the wall meanwhile.";
+}
+
+/**
+ * The Curator's page: what it looks at now and how far it is, with a way to start,
+ * pause, and go on. Without a model, it offers to connect one.
+ */
 export default function CuratorPage({
   back,
   onClose,
   onOpenModel,
+  links,
 }: CuratorPageProps) {
   const { model, error } = useStoredModel();
+  const queue = useQueue();
+  const { status } = queue;
   usePageKeys({ Escape: onClose });
+  const noModel = model !== null && !model.connected;
+  const shown =
+    !noModel && status && status.state !== "no-model" ? status : null;
+  const action = shown && ACTIONS[shown.state];
 
   // As on the wall, the ledge comes first in the page and only looks last.
   return (
@@ -32,6 +67,28 @@ export default function CuratorPage({
           >
             {back.label}
           </a>
+          <p className="queue-foot max-sm:sr-only" role="status">
+            {queue.problem ?? (shown ? footText(shown.state) : "")}
+          </p>
+          {shown && (
+            <button
+              type="button"
+              className="button max-sm:hidden"
+              onClick={onOpenModel}
+            >
+              Curator’s model
+            </button>
+          )}
+          {action && (
+            <button
+              type="button"
+              className="button button-filled ml-auto max-sm:px-3"
+              aria-busy={queue.asking}
+              onClick={() => queue.ask(action.action)}
+            >
+              {action.label}
+            </button>
+          )}
         </div>
       </header>
       <main className="curator-main">
@@ -43,7 +100,7 @@ export default function CuratorPage({
             text={error}
           />
         )}
-        {model && !model.connected && (
+        {noModel && (
           <WallWords
             heading="h1"
             title="The Curator has no model yet"
@@ -51,17 +108,11 @@ export default function CuratorPage({
             action={{ label: "Connect a model", run: onOpenModel }}
           />
         )}
-        {model?.connected && (
-          <WallWords
-            heading="h1"
-            title={`The Curator works with ${model.model}`}
-            text={
-              model.use_anyway
-                ? "You chose this model although its test found that it misses something."
-                : "It is the model that does all of the Curator’s work."
-            }
-            action={{ label: "Curator’s model", run: onOpenModel }}
-          />
+        {shown && (
+          <div className="queue-page">
+            <NowCurating status={shown} />
+            <QueueProgress status={shown} links={links} />
+          </div>
         )}
       </main>
     </div>

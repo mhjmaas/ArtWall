@@ -1,4 +1,5 @@
-"""Test helpers that have the Curator curate one artwork, with a scripted model."""
+"""Test helpers that have the Curator curate one artwork, with a scripted model:
+once, as the queue does, or through the queue."""
 
 from __future__ import annotations
 
@@ -9,6 +10,8 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
+from artwall.catalog.queue.entries import Queued
+from artwall.curator.curating.work import curate_work
 from support.scripted_model import Calls, Script, Turn
 
 # A work of the fake museum that is the same as the Signac in the art root.
@@ -102,16 +105,33 @@ def start(client: TestClient, artwork: str) -> dict[str, Any]:
     return found
 
 
-def curated(client: TestClient, artwork: str, timeout: float = 10) -> dict[str, Any]:
-    """Curate a work, and return how it ended once it is done."""
-    start(client, artwork)
+def curated(client: TestClient, artwork: str) -> dict[str, Any]:
+    """Curate a work once, as the queue does, and return how it ended."""
+    curator = client.app.state.curator  # type: ignore[attr-defined]
+    work = Queued(artwork, None, 0)
+    portal = client.portal  # type: ignore[attr-defined]
+    result = portal.call(curate_work, curator, work, lambda _: None)
+    return {"result": result.result, "message": result.message}
+
+
+def running(client: TestClient, artwork: str, timeout: float = 10) -> None:
+    """Wait until the queue curates a work."""
+    deadline = time.monotonic() + timeout
+    while not statuses(client).get(artwork, {}).get("running"):
+        if time.monotonic() > deadline:
+            raise AssertionError(f"The Curator did not start: {statuses(client)}")
+        time.sleep(0.01)
+
+
+def ended(client: TestClient, artwork: str, timeout: float = 10) -> dict[str, Any]:
+    """Wait until the queue is done with a work, and return how it ended."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         status = statuses(client).get(artwork)
-        if status is not None and not status["running"]:
-            ended: dict[str, Any] = status["ended"]
-            return ended
-        time.sleep(0.02)
+        if status and not (status["running"] or status["waiting"]) and status["ended"]:
+            found: dict[str, Any] = status["ended"]
+            return found
+        time.sleep(0.01)
     raise AssertionError(f"The Curator did not finish: {statuses(client)}")
 
 

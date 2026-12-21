@@ -12,6 +12,8 @@ export interface FolderMarks {
   markError: string | null;
   /** A mark is being saved. */
   marking: boolean;
+  /** How many marks were saved, so that others can follow. */
+  marked: number;
   /** Mark what a folder holds, or let it follow the one around it with null. */
   mark: (folder: string, kind: Kind | null) => void;
 }
@@ -23,6 +25,7 @@ export function useFolders(): FolderMarks {
   const [markError, setMarkError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  const [marked, setMarked] = useState(0);
   // One mark at a time, so that the last one made is the one that stays.
   const markingRef = useRef(Promise.resolve());
 
@@ -41,6 +44,7 @@ export function useFolders(): FolderMarks {
     try {
       setFolders(await markFolder(folder, kind));
       setMarkError(null);
+      setMarked((count) => count + 1);
     } catch (reason: unknown) {
       setMarkError(`The mark could not be saved. ${reasonOf(reason)}`);
     } finally {
@@ -54,6 +58,7 @@ export function useFolders(): FolderMarks {
     reload: () => setAttempt((count) => count + 1),
     markError,
     marking: waiting > 0,
+    marked,
     mark: (folder, kind) => {
       setWaiting((count) => count + 1);
       markingRef.current = markingRef.current.then(() => save(folder, kind));

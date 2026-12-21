@@ -12,12 +12,13 @@ from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.server_log import show_server_log
 from artwall.curator.connection import Limits
-from artwall.curator.curating.background import Curating
-from artwall.curator.curating.router import create_curating_router
+from artwall.curator.curating.work import curate_work
 from artwall.curator.curator import Connect, Curator
 from artwall.curator.lists.proposing import ListProposing
 from artwall.curator.lists.router import create_proposing_router
 from artwall.curator.log import CuratorLog
+from artwall.curator.queue.router import create_queue_router
+from artwall.curator.queue.runner import CuratorQueue
 from artwall.curator.router import (
     create_curator_log_router,
     create_curator_model_router,
@@ -71,6 +72,7 @@ def create_app(
         """Ask for what a new snapshot needs, without waiting for it."""
         thumbnails.files.request_cleanup()
         filter_options_task.request()
+        queue.notice()
 
     scan_manager = ScanManager(settings, catalog, on_published=prepare_snapshot)
 
@@ -78,6 +80,7 @@ def create_app(
         """Tell open windows about an edit, and prepare the next filter options."""
         scan_manager.announce_edit()
         filter_options_task.request()
+        queue.notice()
 
     model_store = ModelStore(settings.data_dir)
     model_limits = Limits(answer_seconds=settings.model_answer_seconds)
@@ -96,7 +99,13 @@ def create_app(
         connect=connect,
     )
     proposing = ListProposing(curator)
-    curating = Curating(curator, on_saved=follow_edit)
+    queue = CuratorQueue(
+        catalog,
+        lambda work, on_step: curate_work(curator, work, on_step),
+        connected=curator.connected,
+        at_once=curator.at_once,
+        on_changed=follow_edit,
+    )
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -105,11 +114,12 @@ def create_app(
         thumbnails.files.start()
         filter_options_task.start()
         scan_manager.start()
+        await queue.start()
         try:
             yield
         finally:
             await proposing.close()
-            await curating.close()
+            await queue.close()
             scan_manager.close()
             filter_options_task.close()
             thumbnails.files.close()
@@ -138,7 +148,7 @@ def create_app(
     app.include_router(create_curator_model_router(model_store, model_limits))
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
-    app.include_router(create_curating_router(curating))
+    app.include_router(create_queue_router(queue))
     app.include_router(create_sending_router(catalog, sender or MockSender()))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())

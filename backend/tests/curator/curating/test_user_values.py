@@ -7,7 +7,15 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
-from support.curating import curated, details, saving, searching, start, statuses
+from support.curating import (
+    curated,
+    details,
+    ended,
+    running,
+    saving,
+    searching,
+    start,
+)
 from support.scripted_model import Script
 
 USER = {"type": "user"}
@@ -54,11 +62,11 @@ def test_what_a_user_fills_in_while_the_curator_is_busy_stays(
     script.hold_before = 1
     scripts.append(script)
     start(client, signac)
+    running(client, signac)
 
     edit(client, signac, {"title": "Harbour at La Rochelle", "artist": "P. Signac"})
     script.gate.set()
-    while statuses(client)[signac]["running"]:
-        pass
+    ended(client, signac)
 
     work = details(client, signac)
     assert (work["title"], work["artist"], work["year"]) == (
