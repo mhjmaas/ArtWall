@@ -140,4 +140,56 @@
   .curator-progress:empty {
     position: absolute;
   }
+  /* The works that the Curator tried first. */
+  .tried-works {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tried-works li {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 13px;
+    align-items: start;
+    padding: 7px 0;
+    border-top: 1px solid var(--color-label-line);
+    line-height: 1.3;
+  }
+
+  .tried-works img {
+    display: block;
+    width: 72px;
+    height: 52px;
+    object-fit: cover;
+    background: var(--color-picture-loading);
+  }
+
+  .tried-works b {
+    display: block;
+    font-weight: 600;
+  }
+
+  .tried-works span {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .tried-works .tried-status {
+    color: var(--surface-ink);
+    font-weight: 600;
+  }
+
+  @media (width >= 64rem) {
+    .tried-works {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 22px;
+      max-height: 470px;
+      overflow: auto;
+      scrollbar-width: thin;
+    }
+  }
 }

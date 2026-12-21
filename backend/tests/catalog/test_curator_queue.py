@@ -338,3 +338,23 @@ def test_curating_again_starts_the_tries_over_and_new_art_keeps_the_wall_order(
     taken = catalog.queue.take(5)
     assert _paths(catalog, taken) == ["A/1.png", "A/2.png", "B/1.png"]
     assert taken[0].tries == 0
+
+
+def test_a_few_works_are_taken_from_each_folder_in_turn_and_only_they_wait(
+    tmp_path: Path,
+) -> None:
+    catalog = _catalog(tmp_path, "A/1.png", "A/2.png", "A/3.png", "B/1.png", "C/1.png")
+    curated = _id(catalog, "C/1.png")
+    catalog.queue.add([curated], "chosen")
+    catalog.queue.take(1)
+    catalog.queue.failed(curated, "No.")
+    catalog.queue.failed(curated, "No.")
+    catalog.queue.failed(curated, "No.")
+
+    tried = catalog.queue.add_from_each_folder(4)
+
+    assert tried == [
+        _id(catalog, path) for path in ("A/1.png", "B/1.png", "A/2.png", "A/3.png")
+    ]
+    waiting = [work.artwork_id for work in catalog.queue.take(10)]
+    assert sorted(waiting) == sorted(tried)

@@ -1,0 +1,158 @@
+/* The first-time setup: a step's question at the side, its label beside it, and
+   the way back and on along the ledge. They stand below each other until the
+   window has room for both side by side. */
+
+@layer components {
+  .first-setup {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  .first-setup-main {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: safe center;
+    gap: 20px;
+    width: 100%;
+    max-width: calc(1180px + 80px);
+    margin-inline: auto;
+    padding: 20px max(14px, env(safe-area-inset-right)) 24px
+      max(14px, env(safe-area-inset-left));
+  }
+
+  .first-setup-say h1 {
+    margin: 0 0 10px;
+    font-family: var(--font-wall);
+    font-size: 2.5rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+
+  .first-setup-say p {
+    margin: 0 0 14px;
+    color: var(--surface-soft);
+    font-size: 1.125rem;
+    font-weight: 600;
+    text-wrap: pretty;
+  }
+
+  .first-setup-say .first-setup-note {
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  .first-setup-say .first-setup-problem {
+    color: var(--surface-ink);
+    font-weight: 700;
+  }
+
+  .first-setup-later {
+    margin-top: 2px;
+    font-size: 1.0625rem;
+  }
+
+  .first-setup-mark {
+    font-family: var(--font-wall);
+    font-size: 1.6875rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 44px;
+  }
+
+  .first-setup-panel {
+    container: setup-panel / inline-size;
+    padding: 20px 20px 22px;
+    overflow-wrap: anywhere;
+  }
+
+  .first-setup-panel h2 {
+    margin: 0 0 4px;
+    font-size: 1.6875rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .first-setup-hint {
+    margin: 0 0 14px;
+    color: var(--surface-soft);
+  }
+
+  .first-setup-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 18px;
+  }
+
+  /* The first scan: how many pictures it found so far. */
+  .scan-count {
+    margin: 14px 0 8px;
+    font-family: var(--font-wall);
+    font-size: 2.625rem;
+    font-variant-numeric: lining-nums tabular-nums;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1;
+  }
+
+  .scan-count span {
+    font-family: var(--font-sans);
+    font-size: 1.125rem;
+    letter-spacing: 0;
+  }
+
+  /* The last step: each part of the setup, what was chosen, and "Change". */
+  .ready-rows {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr) auto;
+    margin: 14px 0 12px;
+    padding: 0;
+    font-size: 1.0625rem;
+    list-style: none;
+  }
+
+  .ready-rows li {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    column-gap: 12px;
+    min-height: 52px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .ready-rows b {
+    font-weight: 700;
+  }
+
+  @media (width >= 40rem) {
+    .first-setup-say h1 {
+      margin-bottom: 18px;
+      font-size: 3.125rem;
+    }
+
+    .scan-count {
+      font-size: 3.125rem;
+    }
+
+    .ready-rows {
+      grid-template-columns: 170px minmax(0, 1fr) auto;
+    }
+  }
+
+  @media (width >= 64rem) {
+    .first-setup-main {
+      grid-template-columns: 350px minmax(0, 1fr);
+      align-items: center;
+      gap: 44px;
+      padding: 24px max(40px, env(safe-area-inset-right)) 24px
+        max(40px, env(safe-area-inset-left));
+    }
+  }
+}

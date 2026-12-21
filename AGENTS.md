@@ -40,6 +40,7 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | Package | What it holds |
 | --- | --- |
 | `app.py` | `create_app`, which puts the packages together and includes their routers |
+| `first_setup/` | The first-time setup: whether it is finished, the step it is at, and letting the Curator try a few works first |
 | `curator/` | The Curator's model: its settings, the one place that builds what talks to it, and testing it; the engine that runs the Curator's tasks with their tools and limits, and the Curator's log; in `curator/lists/` its suggestion of the lists, with its tool and how it runs in the background; in `curator/curating/` curating artwork, with its tool that saves details, curating one work, and trying it out on many works with a report; in `curator/queue/` the queue as it runs, how far it is, and its routes |
 | `editing/` | Saving what a user changed about an artwork |
 | `lookup/`, `wall/`, `saved_searches/`, `folder_marks/`, `lists/`, `sending/`, `shell/` | The metadata sources and looking up an artwork in them; what the wall and an artwork's page ask for, and Favorites; the routes for saved searches; the routes for marking what each folder holds; the routes of the styles, tags, and collections; sending artwork to a Frame, and practice sends; the browser app's page at each of its addresses |
@@ -62,9 +63,10 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/lookup/` | The lookup panel and its results, and the metadata sources page |
 | `features/sending/` | The send panel and mats |
 | `features/setup/` | Artwall setup: its panels at the side, and the one that is open |
+| `features/first-setup/` | The first-time setup: its steps with their questions and the way back and on, the first scan, and what the last step sums up |
 | `features/folders/` | The folder list in Artwall setup, where each folder is marked as art, AI images, or other |
 | `features/lists/` | The styles, tags, and collections in Artwall setup: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
-| `features/curating/` | The Curator's notes on an artwork's label, and having the Curator curate it again |
+| `features/curating/` | The Curator's notes on an artwork's label, having the Curator curate it again, and the works it tried first |
 | `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's log, the Curator's page with its progress through the queue, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address, browser history, and the wall's place |

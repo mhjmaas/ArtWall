@@ -21,7 +21,7 @@ import ProposeOffer from "./ProposeOffer";
 import { addSuggestion, confirmProposal } from "./proposalApi";
 import Suggestions from "./Suggestions";
 import { useLists } from "./useLists";
-import { useProposing } from "./useProposing";
+import type { ProposingState } from "./useProposing";
 import {
   combineQuestion,
   LIST_WORDS,
@@ -36,12 +36,29 @@ interface Asked {
   confirm: () => void;
 }
 
-/** What puts the Curator's suggestion aside. */
-const KEEP = "Keep the lists as they are";
+/** What the buttons about the Curator's suggestion say. */
+export interface ProposalWords {
+  offer: string;
+  stop: string;
+  /** What puts the suggestion aside. */
+  keep: string;
+}
+
+const LATER_WORDS: ProposalWords = {
+  offer: "Ask the Curator for suggestions",
+  stop: "Stop, and keep the lists",
+  keep: "Keep the lists as they are",
+};
 
 interface ListsPanelProps {
   /** A model is connected, so that the Curator can suggest lists. */
   canAsk: boolean;
+  /** The Curator's suggestion, which the page around may follow too. */
+  proposing: ProposingState;
+  /** Other words, such as for the first-time setup. */
+  words?: ProposalWords;
+  /** The Curator's suggestion was used. */
+  onUsed?: () => void;
 }
 
 /**
@@ -49,9 +66,13 @@ interface ListsPanelProps {
  * load each time the panel opens, so that they count what changed meanwhile. With a
  * model, the Curator suggests lists, which take the panel until the user decides.
  */
-export default function ListsPanel({ canAsk }: ListsPanelProps) {
+export default function ListsPanel({
+  canAsk,
+  proposing,
+  words = LATER_WORDS,
+  onUsed,
+}: ListsPanelProps) {
   const state = useLists();
-  const proposing = useProposing();
   const [list, setList] = useState<ListName>("styles");
   // The key of the chosen entry of each list; the first one until a user chooses.
   const [chosen, setChosen] = useState<Partial<Record<ListName, string>>>({});
@@ -77,7 +98,7 @@ export default function ListsPanel({ canAsk }: ListsPanelProps) {
     return (
       <ProposalProgress
         status={proposing.status}
-        stopLabel="Stop, and keep the lists"
+        stopLabel={words.stop}
         onStop={proposing.stop}
       />
     );
@@ -93,10 +114,11 @@ export default function ListsPanel({ canAsk }: ListsPanelProps) {
           void state.change(() => confirmProposal(chosen)).then((saved) => {
             if (saved) {
               proposing.used();
+              onUsed?.();
             }
           })
         }
-        keepLabel={KEEP}
+        keepLabel={words.keep}
         onKeep={proposing.dismiss}
         problem={state.changeError ?? proposing.problem}
       />
@@ -144,7 +166,7 @@ export default function ListsPanel({ canAsk }: ListsPanelProps) {
     <>
       {canAsk && (
         <ProposeOffer
-          label="Ask the Curator for suggestions"
+          label={words.offer}
           onStart={proposing.start}
         />
       )}

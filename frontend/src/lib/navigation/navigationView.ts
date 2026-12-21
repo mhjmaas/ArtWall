@@ -15,6 +15,8 @@ export interface View {
   setup: boolean;
   /** The Curator's page is open. */
   curator: boolean;
+  /** The first-time setup is open. */
+  firstSetup: boolean;
   /** The artwork came after another one, and not from the wall or an address. */
   moved: boolean;
   /** What is known about the artwork when it was chosen at random. */
@@ -30,6 +32,7 @@ export const WALL: View = {
   sources: false,
   setup: false,
   curator: false,
+  firstSetup: false,
   moved: false,
   chosen: null,
   finding: false,

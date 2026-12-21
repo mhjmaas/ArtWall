@@ -1,0 +1,262 @@
+"""Browser coverage for the first-time setup: opening it, the steps, and leaving."""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Browser, Route, expect
+
+from pages.first_setup import (
+    first_visit,
+    heading,
+    ledge,
+    press,
+    step_count,
+    summary_row,
+)
+from pages.setup import holds, mark
+from pages.wall import wait_for_artwork
+from pages.wall_menu import menu, open_menu
+from support.folder_walls import PHONE, TABLET
+from support.server import running_server
+from support.waiting import next_frames
+
+
+def test_a_first_visit_opens_the_setup_and_a_later_one_the_wall(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with first_visit(browser, art_root, tmp_path / "data") as page:
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        expect(step_count(page)).to_have_text("Step 1 of 4")
+        expect(page).to_have_url(re.compile(r"/first-setup$"))
+        expect(
+            page.get_by_text("Your art folder is chosen where Artwall")
+        ).to_have_text(
+            "Your art folder is chosen where Artwall is installed, not here."
+            " Artwall only reads it, and never changes anything in it."
+        )
+
+        page.goto("/", wait_until="domcontentloaded")
+
+        wait_for_artwork(page)
+        expect(page.get_by_text("Which folders hold art?")).to_be_hidden()
+
+
+def test_going_back_and_reloading_keep_the_step_and_the_choices(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with first_visit(browser, art_root, tmp_path / "data") as page:
+        mark(page, "Albums", "Art")
+        press(page, "Next")
+        expect(heading(page)).to_have_text("Who does the work?")
+        expect(step_count(page)).to_have_text("Step 2 of 4")
+
+        page.reload(wait_until="domcontentloaded")
+        expect(heading(page)).to_have_text("Who does the work?")
+        press(page, "Back")
+
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        art = holds(page, "Albums").get_by_role("button").filter(has_text="Art")
+        expect(art.first).to_have_attribute("aria-pressed", "true")
+
+
+def test_finishing_later_leads_to_the_wall_and_the_menu_goes_on_from_there(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with first_visit(browser, art_root, tmp_path / "data") as page:
+        press(page, "Next")
+        expect(heading(page)).to_have_text("Who does the work?")
+
+        page.get_by_role("button", name="Finish later").click()
+
+        wait_for_artwork(page)
+        expect(page).to_have_url(re.compile(r"/$"))
+        open_menu(page).get_by_role("link", name="Finish setting up").click()
+        expect(heading(page)).to_have_text("Who does the work?")
+        expect(step_count(page)).to_have_text("Step 2 of 4")
+
+
+def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with first_visit(browser, art_root, tmp_path / "data") as page:
+        mark(page, "Albums", "Art")
+        press(page, "Next")
+        press(page, "Skip for now")
+
+        expect(heading(page)).to_have_text("How do you want to sort it?")
+        expect(step_count(page)).to_have_text("Step 3 of 4")
+        expect(
+            page.get_by_text("Start with these styles and tags, and add your own")
+        ).to_be_visible()
+        expect(page.get_by_role("group", name="Lists")).to_be_visible()
+        press(page, "Next")
+
+        expect(heading(page)).to_have_text("Your wall is ready")
+        expect(step_count(page)).to_have_text("Step 4 of 4")
+        expect(summary_row(page, "Art")).to_contain_text("3 works")
+        expect(summary_row(page, "Model")).to_contain_text("Not connected")
+        expect(summary_row(page, "Lists")).to_contain_text("styles")
+        expect(summary_row(page, "Sources")).to_contain_text("Wikidata")
+        expect(
+            page.get_by_text("Without a model, you can edit and look up details")
+        ).to_be_visible()
+        page.get_by_role("button", name="Go to the wall").click()
+
+        wait_for_artwork(page)
+        open_menu(page)
+        expect(menu(page).get_by_role("link", name="Artwall setup")).to_be_visible()
+        expect(menu(page).get_by_role("link", name="Finish setting up")).to_be_hidden()
+
+
+# A first scan that has found this many pictures so far, and goes on.
+FIRST_SCAN = {
+    "scan_id": 1,
+    "status": "scanning",
+    "last_trigger": "startup",
+    "error": None,
+    "committed_at": None,
+    "count": 0,
+    "snapshot": None,
+    "scanned": 31402,
+    "watch_error": None,
+    "stale": False,
+}
+
+
+def still_scanning(route: Route) -> None:
+    """Tell that the first scan goes on, and to ask again soon."""
+    route.fulfill(
+        headers={"Content-Type": "text/event-stream"},
+        body=f"retry: 50\ndata: {json.dumps(FIRST_SCAN)}\n\n",
+    )
+
+
+def scanned(route: Route) -> None:
+    """Tell that the first scan has ended."""
+    done = {**FIRST_SCAN, "status": "completed", "committed_at": 1.0, "count": 3}
+    route.fulfill(
+        headers={"Content-Type": "text/event-stream"},
+        body=f"retry: 50\ndata: {json.dumps({**done, 'scanned': 0})}\n\n",
+    )
+
+
+def test_step_one_shows_the_first_scan_and_offers_the_model_meanwhile(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
+        page = browser.new_page(base_url=url)
+        page.route("**/api/scan/events", still_scanning)
+        page.goto("/", wait_until="domcontentloaded")
+
+        scan = page.get_by_role(
+            "region", name="Artwall is looking through your pictures"
+        )
+        expect(scan).to_contain_text("31,402 pictures found")
+        expect(scan).to_contain_text(
+            "With 80,000 pictures, that takes about 15 minutes."
+        )
+        expect(ledge(page).get_by_role("button", name="Next")).to_be_hidden()
+        scan.get_by_role("button", name="Connect the model meanwhile").click()
+        expect(heading(page)).to_have_text("Who does the work?")
+        press(page, "Skip for now")
+
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        expect(scan).to_be_visible()
+        page.unroute("**/api/scan/events")
+        expect(holds(page, "Albums")).to_be_visible()
+        expect(page.get_by_text("Artwall found 3 pictures.")).to_be_visible()
+        press(page, "Next")
+        expect(heading(page)).to_have_text("Who does the work?")
+
+
+def test_the_model_meanwhile_leads_back_to_step_one_after_the_scan_ended(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
+        page = browser.new_page(base_url=url)
+        page.route("**/api/scan/events", still_scanning)
+        page.goto("/", wait_until="domcontentloaded")
+        page.get_by_role("button", name="Connect the model meanwhile").click()
+        expect(heading(page)).to_have_text("Who does the work?")
+        page.unroute("**/api/scan/events")
+        with page.expect_event(
+            "requestfinished", lambda request: "/api/scan/events" in request.url
+        ):
+            page.route("**/api/scan/events", scanned)
+        next_frames(page)
+
+        press(page, "Skip for now")
+
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        expect(holds(page, "Albums")).to_be_visible()
+
+
+def test_the_steps_work_with_the_keyboard(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with first_visit(browser, art_root, tmp_path / "data") as page:
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        stepped = page.request.put("/api/first-setup/step", data={"step": "ready"})
+        assert stepped.ok, stepped.text()
+        page.reload(wait_until="domcontentloaded")
+        expect(heading(page)).to_have_text("Your wall is ready")
+
+        change = page.get_by_role("button", name="Change Model")
+        for _ in range(30):
+            if change.evaluate("button => button === document.activeElement"):
+                break
+            page.keyboard.press("Tab")
+        page.keyboard.press("Enter")
+
+        expect(heading(page)).to_have_text("Who does the work?")
+        ledge(page).get_by_role("button", name="Back").focus()
+        page.keyboard.press("Enter")
+        expect(heading(page)).to_have_text("Which folders hold art?")
+
+
+def test_the_sources_open_from_the_last_step_and_lead_back_to_it(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with first_visit(browser, art_root, tmp_path / "data") as page:
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        stepped = page.request.put("/api/first-setup/step", data={"step": "ready"})
+        assert stepped.ok, stepped.text()
+        page.reload(wait_until="domcontentloaded")
+
+        page.get_by_role("button", name="Change Sources").click()
+        back = page.get_by_role("link", name="Back to setup")
+        expect(back).to_be_visible()
+        page.reload(wait_until="domcontentloaded")
+        back.click()
+
+        expect(heading(page)).to_have_text("Your wall is ready")
+
+
+@pytest.mark.parametrize("screen", [PHONE, TABLET], ids=["phone", "tablet"])
+def test_on_phones_and_tablets_each_step_fits(
+    browser: Browser, art_root: Path, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    with first_visit(browser, art_root, tmp_path / "data", screen) as page:
+        for asked in (
+            "Which folders hold art?",
+            "Who does the work?",
+            "How do you want to sort it?",
+            "Your wall is ready",
+        ):
+            expect(heading(page)).to_have_text(asked)
+            expect(page.get_by_role("button", name="Finish later")).to_be_visible()
+            width = page.evaluate("document.documentElement.scrollWidth")
+            assert width <= screen["width"], asked
+            if asked == "Who does the work?":
+                press(page, "Skip for now")
+            elif asked != "Your wall is ready":
+                press(page, "Next")
+        if screen == PHONE:
+            expect(page.get_by_text("Everything else counts as other")).to_be_hidden()
+        more = page.get_by_text("You can change all of this later")
+        expect(more).to_be_visible()
+        expect(page.get_by_role("button", name="Go to the wall")).to_be_in_viewport()

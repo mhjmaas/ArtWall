@@ -1,0 +1,64 @@
+/** What each step of the first-time setup asks, beside its panel. */
+
+import type { Step } from "./api";
+
+export interface StepWords {
+  question: string;
+  text: string;
+  /** More to know, left out on phones. */
+  more?: string;
+  /** What to know on every screen. */
+  note?: string;
+}
+
+/** What the steps depend on. */
+interface Known {
+  /** The name of the Curator's model, or null without one. */
+  model: string | null;
+  /** The first scan goes on. */
+  scanning: boolean;
+  /** The pictures that the catalog holds. */
+  pictures: number | null;
+}
+
+export function stepWords(
+  step: Step,
+  { model, scanning, pictures }: Known,
+): StepWords {
+  switch (step) {
+    case "folders":
+      return {
+        question: "Which folders hold art?",
+        text: scanning
+          ? "Artwall is looking through your art folder. Once it is done, you mark the folders with art, or the whole library at once."
+          : `Artwall found ${pictures?.toLocaleString("en") ?? "your"} pictures. Mark the folders with art, or the whole library at once.`,
+        more: "Everything else counts as other. It hangs on your wall too, but the Curator never looks at it.",
+        // Where the art is comes from how Artwall was installed (ART_ROOT).
+        note: "Your art folder is chosen where Artwall is installed, not here. Artwall only reads it, and never changes anything in it.",
+      };
+    case "model":
+      return {
+        question: "Who does the work?",
+        text: "The Curator is a language model that you connect. It suggests how to sort your art, looks works up, and fills in what it finds.",
+        more: "You can skip this. Artwall works without it, and you can edit and look up details yourself.",
+      };
+    case "lists":
+      return {
+        question: "How do you want to sort it?",
+        text: model
+          ? "Let the Curator suggest lists that fit your art, or start with these styles and tags."
+          : "Start with these styles and tags, and add your own collections.",
+        more: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
+      };
+    case "ready":
+      return {
+        question: model ? "The Curator can start" : "Your wall is ready",
+        text: "You can change all of this later from the wall settings.",
+      };
+    case "tried":
+      return {
+        question: "How did it do?",
+        text: "Look at what the Curator did with 12 works, before it does the rest.",
+      };
+  }
+}

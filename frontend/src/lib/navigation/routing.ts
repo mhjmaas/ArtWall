@@ -6,6 +6,7 @@ const DETAIL_PREFIX = "/artwork/";
 const SOURCES_PATH = "/sources";
 const SETUP_PATH = "/setup";
 const CURATOR_PATH = "/curator";
+const FIRST_SETUP_PATH = "/first-setup";
 const INVALID_DETAIL_MESSAGE = "This artwork detail URL is invalid.";
 
 export interface DetailLocation {
@@ -22,6 +23,8 @@ export interface AppLocation {
   setup: boolean;
   /** The Curator's page is open. */
   curator: boolean;
+  /** The first-time setup is open. */
+  firstSetup: boolean;
   filters: FilterState;
 }
 
@@ -49,6 +52,11 @@ export function curatorPath(filters: FilterState): string {
   return `${CURATOR_PATH}${filterSearch(filters)}`;
 }
 
+/** The address of the first-time setup, with the filters of the wall behind it. */
+export function firstSetupPath(filters: FilterState): string {
+  return `${FIRST_SETUP_PATH}${filterSearch(filters)}`;
+}
+
 /** A page that the menu leads to, with its own address. */
 export interface PageLink {
   name: string;
@@ -64,6 +72,7 @@ export function currentLocation(): AppLocation {
     sources: pathname === SOURCES_PATH,
     setup: pathname === SETUP_PATH,
     curator: pathname === CURATOR_PATH,
+    firstSetup: pathname === FIRST_SETUP_PATH,
     filters: filtersFromParameters(new URLSearchParams(search)),
   };
 }

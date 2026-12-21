@@ -3,7 +3,9 @@ curate, in SQL that runs in the caller's transaction."""
 
 from __future__ import annotations
 
+import posixpath
 import sqlite3
+from collections import deque
 from dataclasses import dataclass
 
 from artwall.catalog.conditions import Condition
@@ -48,3 +50,26 @@ def selected_art(
             matching.values,
         )
     ]
+
+
+def art_from_each_folder(connection: sqlite3.Connection, most: int) -> list[str]:
+    """Return the IDs of art that is not curated, at most this many: the first of
+    each folder in the order of the wall, then the second of each, and so on, so
+    that they show how the Curator does with different art."""
+    folders: dict[str, deque[str]] = {}
+    for artwork_id, relative_path in connection.execute(
+        "SELECT id, relative_path FROM artworks"
+        " WHERE kind = 'art' AND curation_status = 'not-curated'"
+        " ORDER BY catalog_order"
+    ):
+        folder = posixpath.dirname(relative_path)
+        folders.setdefault(folder, deque()).append(artwork_id)
+    chosen: list[str] = []
+    while folders and len(chosen) < most:
+        for folder, works in list(folders.items()):
+            if len(chosen) == most:
+                break
+            chosen.append(works.popleft())
+            if not works:
+                del folders[folder]
+    return chosen

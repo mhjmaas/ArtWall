@@ -16,6 +16,7 @@ from artwall.catalog.curation import NotArtError
 from artwall.core.form_input import validated
 from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.curator.exceptions import (
+    NO_MODEL,
     AlreadyCuratingError,
     NoArtworkError,
     NoModelError,
@@ -23,8 +24,6 @@ from artwall.curator.exceptions import (
 from artwall.curator.queue.runner import CuratorQueue
 from artwall.curator.queue.schemas import CurateInput, SelectionInput
 from artwall.wall.dependencies import active_filters
-
-NO_MODEL = "Connect the Curator’s model first."
 
 
 def create_queue_router(queue: CuratorQueue) -> APIRouter:

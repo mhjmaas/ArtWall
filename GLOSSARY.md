@@ -92,6 +92,10 @@ _Avoid_: folder type, label, tag
 The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Curator's model, the lists, and the Curator's log.
 _Avoid_: settings, preferences, onboarding
 
+**First-time setup**:
+The four steps that open by themselves on the first visit: the folders, the Curator's model, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
+_Avoid_: onboarding, wizard
+
 **Curation status**:
 How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them.
 _Avoid_: state, progress

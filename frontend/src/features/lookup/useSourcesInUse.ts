@@ -1,20 +1,21 @@
 import { useEffect, useState } from "react";
 import { requestSources } from "./sourceApi";
 
-/** Tell how many metadata sources are on, or null until that is known. */
-export function useSourcesInUse(): string | null {
-  const [note, setNote] = useState<string | null>(null);
+/** Tell the names of the metadata sources that are on, or null until they are
+ * known. */
+export function useSourcesInUse(): string[] | null {
+  const [names, setNames] = useState<string[] | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     requestSources(controller.signal).then(
-      (sources) => {
-        const count = sources.filter(({ enabled }) => enabled).length;
-        setNote(count ? `${count} in use` : "None in use");
-      },
-      // The note is only a hint, and the page itself tells what went wrong.
+      (sources) =>
+        setNames(
+          sources.filter(({ enabled }) => enabled).map(({ name }) => name),
+        ),
+      // The names are only a hint, and the page itself tells what went wrong.
       () => undefined,
     );
     return () => controller.abort();
   }, []);
-  return note;
+  return names;
 }

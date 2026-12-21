@@ -6,6 +6,7 @@ import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import LogPanel from "@/features/curator/LogPanel";
 import { useCuratorLog } from "@/features/curator/useCuratorLog";
 import ListsPanel from "@/features/lists/ListsPanel";
+import { useProposing } from "@/features/lists/useProposing";
 import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
 import SetupPage from "@/features/setup/SetupPage";
 
@@ -35,6 +36,7 @@ export default function SetupScreen({
   const { model } = curatorModel;
   const curatorLog = useCuratorLog();
   const { log } = curatorLog;
+  const proposing = useProposing();
   return (
     <SetupPage
       startId={startPanel}
@@ -66,7 +68,12 @@ export default function SetupScreen({
           note: "What the Curator sorts into",
           title: "What your art is sorted into",
           hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
-          content: <ListsPanel canAsk={model?.connected ?? false} />,
+          content: (
+            <ListsPanel
+              canAsk={model?.connected ?? false}
+              proposing={proposing}
+            />
+          ),
         },
         {
           id: "log",
@@ -80,7 +87,11 @@ export default function SetupScreen({
       links={[
         {
           name: "Metadata sources",
-          note: sourcesInUse ?? "Where details are looked up",
+          note: sourcesInUse
+            ? sourcesInUse.length
+              ? `${sourcesInUse.length} in use`
+              : "None in use"
+            : "Where details are looked up",
           href: sourcesHref,
           onOpen: onOpenSources,
         },

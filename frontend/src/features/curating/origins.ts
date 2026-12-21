@@ -35,16 +35,19 @@ function groupOf(origin: Origin): string {
 }
 
 /** Every origin with the values that it gave, in the order of the label. */
-function originsByField(artwork: CompleteArtwork): [string, Origin][] {
+function originsByField(
+  artwork: CompleteArtwork,
+  only: (origin: Origin) => boolean = () => true,
+): [string, Origin][] {
   const found: [string, Origin][] = [];
   for (const field of SINGLE) {
     const origin = artwork.origins[field];
-    if (origin && artwork[field] !== null) {
+    if (origin && artwork[field] !== null && only(origin)) {
       found.push([field, origin]);
     }
   }
   for (const field of NAMES) {
-    for (const origin of Object.values(artwork.origins[field])) {
+    for (const origin of Object.values(artwork.origins[field]).filter(only)) {
       found.push([field, origin]);
     }
   }
@@ -53,8 +56,19 @@ function originsByField(artwork: CompleteArtwork): [string, Origin][] {
 
 /** Group the values by who gave them, as in "Wikidata: Title, artist, year". */
 export function originRows(artwork: CompleteArtwork): OriginRow[] {
+  return grouped(originsByField(artwork));
+}
+
+/** Only what the Curator and the sources gave, which the Curator changed. */
+export function curatedRows(artwork: CompleteArtwork): OriginRow[] {
+  return grouped(
+    originsByField(artwork, ({ type }) => type === "source" || type === "curator"),
+  );
+}
+
+function grouped(origins: [string, Origin][]): OriginRow[] {
   const grouped = new Map<string, OriginRow & { fields: string[] }>();
-  for (const [field, origin] of originsByField(artwork)) {
+  for (const [field, origin] of origins) {
     const who = whoGave(origin);
     const how = groupOf(origin);
     const key = `${who}\n${how}`;

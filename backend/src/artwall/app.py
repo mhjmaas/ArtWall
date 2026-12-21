@@ -26,6 +26,8 @@ from artwall.curator.router import (
 from artwall.curator.store import ModelStore
 from artwall.curator.workbench import Library
 from artwall.editing.router import create_edit_router
+from artwall.first_setup.router import create_first_setup_router
+from artwall.first_setup.store import SetupStore
 from artwall.folder_marks.router import create_folder_mark_router
 from artwall.lists.router import create_list_router
 from artwall.lookup.courtesy import Courtesy
@@ -149,6 +151,7 @@ def create_app(
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
+    app.include_router(create_first_setup_router(SetupStore(settings.data_dir), queue))
     app.include_router(create_sending_router(catalog, sender or MockSender()))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())

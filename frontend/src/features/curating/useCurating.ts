@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { reasonOf } from "@/lib/api";
-import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
+import type { CompleteArtwork } from "@/lib/completeArtwork";
 import {
   CURATING_EVENTS,
   curatingStatuses,
   startCurating,
   type WorkStatus,
+  requestWork,
 } from "./api";
 
 const RECONNECT_MS = 3000;
@@ -42,9 +43,7 @@ export function useCurating(
     let reconnectTimer: number | undefined;
     const controller = new AbortController();
     const reload = (curatedId: string) => {
-      requestArtwork(`/api/art/${encodeURIComponent(curatedId)}`, {
-        signal: controller.signal,
-      }).then(
+      requestWork(curatedId, controller.signal).then(
         (artwork) => {
           if (shownIdRef.current === curatedId) {
             onCuratedRef.current(artwork);

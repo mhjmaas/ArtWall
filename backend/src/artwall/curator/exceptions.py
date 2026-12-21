@@ -7,6 +7,10 @@ class NoModelError(Exception):
     """There is no model to run a task on."""
 
 
+# What a user is told who asks the Curator for work without a model.
+NO_MODEL = "Connect the Curator’s model first."
+
+
 class ToolProblemError(Exception):
     """What the model asked a tool for cannot be done. It is told why, and can try
     something else."""

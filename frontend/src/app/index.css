@@ -22,6 +22,7 @@
 @import "../features/wall/menu.css";
 @import "../features/lookup/sources.css";
 @import "../features/setup/setup.css";
+@import "../features/first-setup/first-setup.css";
 @import "../features/folders/folders.css";
 @import "../features/lists/lists.css";
 @import "../features/lists/proposal.css";

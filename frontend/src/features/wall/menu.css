@@ -47,6 +47,15 @@
     color: var(--surface-soft);
   }
 
+  /* The one red dot of the wall, on what waits for the user. */
+  .menu-waiting-dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-dot);
+  }
+
   .menu-section .menu-note {
     margin-top: -6px;
     overflow-wrap: anywhere;

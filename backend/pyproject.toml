@@ -58,6 +58,8 @@ name = "Packages import only the layers below them"
 type = "layers"
 layers = [
   "artwall.app",
+  # Above the Curator, because the setup lets it try a few works.
+  "artwall.first_setup",
   # Above editing and lookup, because the Curator is to look details up and save
   # them as an edit does.
   "artwall.curator",

@@ -29,9 +29,10 @@ def create_shell_router() -> APIRouter:
     @router.get("/sources", include_in_schema=False)
     @router.get("/setup", include_in_schema=False)
     @router.get("/curator", include_in_schema=False)
+    @router.get("/first-setup", include_in_schema=False)
     def index() -> FileResponse:
-        """Serve the app shell for the wall, the metadata sources, the setup, and the
-        Curator."""
+        """Serve the app shell for the wall, the metadata sources, the setup, the
+        Curator, and the first-time setup."""
         return FileResponse(STATIC_DIR / "index.html", media_type="text/html")
 
     return router

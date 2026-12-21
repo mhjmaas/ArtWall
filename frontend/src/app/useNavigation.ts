@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RandomChoice } from "@/lib/api";
 import {
+  firstSetupBehindSources,
   formBehindSources,
   isMoveHeld,
   pushEntry,
@@ -19,6 +20,7 @@ import {
 import {
   currentLocation,
   curatorPath,
+  firstSetupPath,
   type AppLocation,
   detailPath,
   setupPath,
@@ -52,6 +54,7 @@ export function useNavigation() {
     sources: startLocation.sources,
     setup: setupShown(startLocation),
     curator: startLocation.curator,
+    firstSetup: startLocation.firstSetup,
     finding: savedPair().sheetOver !== undefined,
   });
   const [startAnchor] = useState(() => anchorFor(startLocation, new Map()));
@@ -84,7 +87,7 @@ export function useNavigation() {
       return;
     }
     const location = currentLocation();
-    const { detail, sources, setup, curator } = location;
+    const { detail, sources, setup, curator, firstSetup } = location;
     const before = pairRef.current;
     const now = savedPair();
     const after = afterSheetRef.current;
@@ -109,13 +112,15 @@ export function useNavigation() {
       !detail &&
       !sources &&
       !setup &&
-      !curator;
+      !curator &&
+      !firstSetup;
     setView({
       ...WALL,
       detail,
       sources,
       setup: setupShown(location),
       curator,
+      firstSetup,
       finding: covering || staysOpen,
     });
   };
@@ -223,6 +228,27 @@ export function useNavigation() {
   const openCurator = () =>
     openPage(curatorPath(filters), { curator: true });
 
+  const openFirstSetup = () =>
+    openPage(firstSetupPath(filters), { firstSetup: true });
+
+  /** Open the first-time setup in the place of the wall, as on a first visit. */
+  const startFirstSetup = () => {
+    replaceEntry({ openedFromWall: false }, firstSetupPath(filters));
+    setView({ ...WALL, firstSetup: true });
+  };
+
+  /** Open the metadata sources over the first-time setup, one entry after it. */
+  const openSourcesFromFirstSetup = () => {
+    pushEntry({ openedFromFirstSetup: true }, sourcesPath(filters));
+    setView({ ...WALL, sources: true });
+  };
+
+  /** Open the Curator's page in the place of the first-time setup. */
+  const openCuratorFromFirstSetup = () => {
+    replaceEntry({ openedFromWall: wasOpenedFromWall() }, curatorPath(filters));
+    setView({ ...WALL, curator: true });
+  };
+
   /** Open Artwall setup at one of its parts, in the place of the Curator's page. */
   const openSetupFromCurator = (panel: string) => {
     replaceEntry(
@@ -303,7 +329,8 @@ export function useNavigation() {
     if (
       wasOpenedFromWall() ||
       formBehindSources() !== null ||
-      setupBehindSources()
+      setupBehindSources() ||
+      firstSetupBehindSources()
     ) {
       goingBackRef.current = true;
       window.history.back();
@@ -378,6 +405,10 @@ export function useNavigation() {
     openSourcesFromSetup,
     openCurator,
     openSetupFromCurator,
+    openFirstSetup,
+    startFirstSetup,
+    openSourcesFromFirstSetup,
+    openCuratorFromFirstSetup,
     openWall,
   };
 }

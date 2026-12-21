@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from artwall.first_setup.store import SetupStore
+
 
 def wait_for_server(process: subprocess.Popen[bytes], port: int) -> None:
     """Wait until the standalone server answers health checks."""
@@ -40,10 +42,17 @@ NOWHERE = "http://127.0.0.1:9"
 
 @contextmanager
 def running_server(
-    art_root: Path, data_dir: Path, wikidata: str = NOWHERE
+    art_root: Path,
+    data_dir: Path,
+    wikidata: str = NOWHERE,
+    *,
+    setup_finished: bool = True,
 ) -> Iterator[str]:
     """Run an isolated standalone server and return its base URL. Wikidata and
     Commons are at the given address.
+
+    Its first-time setup is finished, as a user who set it up left it, so that the
+    wall opens; the tests of the setup itself ask for one that is not.
 
     Its log goes to a file, because a pipe that nobody reads fills up and blocks the
     server. A failing test prints the end of it.
@@ -58,6 +67,8 @@ def running_server(
         "WIKIDATA_ADDRESS": wikidata,
         "COMMONS_ADDRESS": wikidata,
     }
+    if setup_finished:
+        SetupStore(data_dir).finish()
     log_path = data_dir.with_name(f"{data_dir.name}-server.log")
     with log_path.open("ab") as log:
         process = subprocess.Popen(

@@ -135,6 +135,14 @@ class CuratorQueue:
         )
         return {"added": added, **await self._changed()}
 
+    async def try_few(self, most: int) -> list[str]:
+        """Curate a few works of art from different folders, and nothing after
+        them until the first run starts. Return their IDs, in their order."""
+        await self._need_model()
+        tried = await run_in_threadpool(self._queue.add_from_each_folder, most)
+        await self._changed()
+        return tried
+
     async def _busy_ids(self) -> set[str]:
         """The IDs that the busy works have now, after a scan renamed any."""
 

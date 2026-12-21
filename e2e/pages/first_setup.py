@@ -1,0 +1,112 @@
+"""Browser test helpers for the first-time setup."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from playwright.sync_api import Browser, Locator, Page
+
+from pages.lookup_panel import use_sources
+from pages.proposal import LOOK, PROPOSE
+from support.fake_model import FakeModel, open_model
+from support.fake_source import BEDROOM, Museum
+from support.folder_walls import DESKTOP
+from support.server import running_server
+
+
+@contextmanager
+def first_visit(
+    browser: Browser,
+    art_root: Path,
+    data_dir: Path,
+    screen: dict[str, int] = DESKTOP,
+) -> Iterator[Page]:
+    """Open a fresh server whose setup was never opened, at the wall."""
+    with running_server(art_root, data_dir, setup_finished=False) as base_url:
+        page = browser.new_page(base_url=base_url, viewport=screen)
+        open_first_time(page)
+        yield page
+
+
+@contextmanager
+def first_visit_with_a_model(
+    browser: Browser,
+    art_root: Path,
+    data_dir: Path,
+    museum: Museum,
+    screen: dict[str, int] = DESKTOP,
+    **model: Any,
+) -> Iterator[tuple[Page, FakeModel]]:
+    """Open a fresh server whose setup was never opened, at the wall, with a model
+    to connect that suggests lists, and the museum as the only source, which knows
+    every work. The test gives the model another script for curating."""
+    museum.answers["/search"] = {"data": [BEDROOM]}
+    with (
+        open_model(script=[LOOK, PROPOSE], **model) as fake,
+        running_server(art_root, data_dir, setup_finished=False) as base_url,
+    ):
+        page = browser.new_page(base_url=base_url, viewport=screen)
+        use_sources(page, museum, Museum="/search")
+        open_first_time(page)
+        try:
+            yield page, fake
+        finally:
+            fake.gate.set()
+
+
+def open_first_time(page: Page) -> None:
+    """Open the wall for the first time, and wait until the setup that opens by
+    itself has kept that it was opened, so that a test can change its step."""
+    with page.expect_response("**/api/first-setup/step"):
+        page.goto("/", wait_until="domcontentloaded")
+
+
+def heading(page: Page) -> Locator:
+    """Return the question of the step."""
+    return page.get_by_role("heading", level=1)
+
+
+def ledge(page: Page) -> Locator:
+    """Return the ledge of the setup, with the way back and on."""
+    return page.locator(".first-setup .wall-ledge")
+
+
+def step_count(page: Page) -> Locator:
+    """Return the words that tell which step it is."""
+    return ledge(page).get_by_role("status")
+
+
+def press(page: Page, name: str) -> None:
+    """Press a button on the ledge: Back, Next, or Skip for now."""
+    ledge(page).get_by_role("button", name=name, exact=True).click()
+
+
+def summary_row(page: Page, name: str) -> Locator:
+    """Return one row of what the last step sums up: Art, Model, Lists, Sources."""
+    return (
+        page.get_by_role("list", name="Your setup")
+        .get_by_role("listitem")
+        .filter(has=page.get_by_text(name, exact=True))
+    )
+
+
+def ready_to_try(page: Page, fake: FakeModel) -> None:
+    """Mark the whole library as art, connect the model, and go to the last step,
+    through the API, and then open the setup."""
+    marked = page.request.put("/api/folders/mark", data={"folder": "", "kind": "art"})
+    assert marked.ok, marked.text()
+    connected = page.request.put(
+        "/api/curator/model", data={"address": fake.address, "model": fake.name}
+    )
+    assert connected.ok, connected.text()
+    stepped = page.request.put("/api/first-setup/step", data={"step": "ready"})
+    assert stepped.ok, stepped.text()
+    page.goto("/first-setup", wait_until="domcontentloaded")
+
+
+def tried(page: Page) -> Locator:
+    """Return the works that the Curator tried first."""
+    return page.get_by_role("list", name="The works tried").get_by_role("listitem")

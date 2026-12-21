@@ -12,7 +12,9 @@ import CuratingChip from "@/features/curator/CuratingChip";
 import CurateAgainPanel from "@/features/curator/CurateAgainPanel";
 import { useQueue } from "@/features/curator/useQueue";
 import { useStoredModel } from "@/features/curator/useStoredModel";
-import SetupLinks from "@/features/wall/components/SetupLinks";
+import SetupLinks, {
+  type SetupLink,
+} from "@/features/wall/components/SetupLinks";
 import { animateStep } from "@/features/wall/lib/stepMotion";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
@@ -65,7 +67,7 @@ interface ArtworkWallProps {
   /** The Curator's page, which the menu leads to. */
   curatorLink: PageLink;
   /** The pages with settings that the menu leads to. */
-  setupLinks: PageLink[];
+  setupLinks: SetupLink[];
   onShow: (start: number, end: number) => void;
   onFiltersChange: (filters: FilterState) => void;
   onRescan: () => void;

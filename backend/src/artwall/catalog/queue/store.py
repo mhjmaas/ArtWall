@@ -14,6 +14,7 @@ from artwall.catalog.queue.entries import Place, Queued
 from artwall.catalog.queue.progress import QueueProgress, read_progress
 from artwall.catalog.queue.selection import (
     Selection,
+    art_from_each_folder,
     count_selection,
     selected_art,
 )
@@ -66,6 +67,17 @@ class CuratorQueueStore:
             count = entries.add(connection, artwork_ids, place, choices)
             advance_snapshot(connection)
         return count
+
+    def add_from_each_folder(self, most: int) -> list[str]:
+        """Queue art that is not curated from as many folders as there are, at most
+        this many works, before the rest, as for works that a user chose. Return
+        their IDs."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            chosen = art_from_each_folder(connection, most)
+            entries.add(connection, chosen, "chosen", None)
+            advance_snapshot(connection)
+        return chosen
 
     def selection(self, filters: ActiveFilters) -> Selection:
         """Count the works that the search and filters choose, and of them, the

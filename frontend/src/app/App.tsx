@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import {
+  firstSetupBehindSources,
   formBehindSources,
   savedSetupPanel,
   setupBehindSources,
@@ -10,11 +11,14 @@ import {
 import {
   curatorPath,
   detailPath,
+  firstSetupPath,
   setupPath,
   sourcesPath,
   wallPath,
 } from "@/lib/navigation/routing";
 import SetupScreen, { MODEL_PANEL } from "./SetupScreen";
+import FirstSetupScreen from "./FirstSetupScreen";
+import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import SourcesPage from "@/features/lookup/SourcesPage";
 import { useNavigation } from "./useNavigation";
@@ -28,8 +32,11 @@ export default function App() {
   const navigation = useNavigation();
   const { wall, changeFilters } = navigation;
   const { state, filters } = wall;
-  const { detail, sources, setup, curator, moved, chosen, finding } =
+  const { detail, sources, setup, curator, firstSetup, moved, chosen, finding } =
     navigation.view;
+  const firstTime = useFirstSetup();
+  const { progress } = firstTime;
+  const neverOpened = progress !== null && !progress.finished && !progress.step;
   const [chosenRows, chooseRows] = useChosenRows();
   // The panel that asks what the Curator is to curate again, on the wall.
   const [curatingAgain, setCuratingAgain] = useState(false);
@@ -42,6 +49,15 @@ export default function App() {
     onNothingLeft: () => void wall.reload(),
   });
 
+  // The setup opens by itself once, on the first visit to the wall.
+  const atWall = !detail && !sources && !setup && !curator && !firstSetup;
+  useEffect(() => {
+    if (neverOpened && atWall) {
+      navigation.startFirstSetup();
+      firstTime.goTo("folders");
+    }
+  }, [neverOpened, atWall]);
+
   const openOnly = (chosen: Partial<FilterState>) =>
     navigation.openWall({ ...initialFilters, ...chosen });
 
@@ -50,6 +66,9 @@ export default function App() {
   const sourcesBack = () => {
     if (setup && setupBehindSources()) {
       return { label: "Back to setup", href: setupPath(filters) };
+    }
+    if (firstSetupBehindSources()) {
+      return { label: "Back to setup", href: firstSetupPath(filters) };
     }
     if (formArtworkId === null) {
       return { label: "Back to the wall", href: wallPath(filters) };
@@ -77,6 +96,17 @@ export default function App() {
         sourcesHref={sourcesPath(filters)}
         onOpenSources={navigation.openSourcesFromSetup}
         onClose={navigation.closePage}
+      />
+    );
+  }
+
+  if (firstSetup) {
+    return (
+      <FirstSetupScreen
+        setup={firstTime}
+        onLater={navigation.closePage}
+        onOpenSources={navigation.openSourcesFromFirstSetup}
+        onCurating={navigation.openCuratorFromFirstSetup}
       />
     );
   }
@@ -131,6 +161,16 @@ export default function App() {
           onOpen: navigation.openCurator,
         }}
         setupLinks={[
+          ...(progress?.step && !progress.finished
+            ? [
+                {
+                  name: "Finish setting up",
+                  href: firstSetupPath(filters),
+                  onOpen: navigation.openFirstSetup,
+                  waiting: true,
+                },
+              ]
+            : []),
           {
             name: "Artwall setup",
             href: setupPath(filters),
