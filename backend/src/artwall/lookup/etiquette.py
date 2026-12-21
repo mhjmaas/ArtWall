@@ -8,6 +8,8 @@ Checked in the documentation of each source on 2026-12-20:
   https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
 - The Art Institute of Chicago allows 60 a minute without an account. Its firewall
   refused a User-Agent with a link in it, so the contact goes in a header of its own.
+  Its pictures are on another server, which refuses requests without that header,
+  checked on 2026-12-21.
   https://github.com/art-institute-of-chicago/data-aggregator
 - The Met allows 80 requests a second. https://metmuseum.github.io/
 - WikiArt allows 4 requests a second and 400 an hour with free keys, checked on
@@ -21,7 +23,7 @@ from dataclasses import dataclass
 import httpx
 
 from artwall import __version__
-from artwall.lookup.source import WIKIART_ID, Limits, Source
+from artwall.lookup.source import WIKIART_ID, Limits, Server, Source
 
 PROJECT_PAGE = "https://github.com/mhjmaas/ArtWall"
 """The contact information when the user gave no contact address."""
@@ -44,6 +46,8 @@ class Etiquette:
     contact_in_user_agent: bool = False
     contact_header: str | None = None
     """The name of a header for "Artwall (contact)", for a source that asks for it."""
+    picture_server: Server | None = None
+    """Where its pictures are, when that server wants to know who is asking as well."""
 
 
 UNKNOWN = Etiquette(
@@ -60,6 +64,7 @@ _KNOWN = {
         Limits(per_minute=60, at_once=1),
         "The Art Institute allows 60 a minute.",
         contact_header="AIC-User-Agent",
+        picture_server=("https", "www.artic.edu", None),
     ),
     "the-met": Etiquette(
         Limits(per_minute=4_800, at_once=1), "The Met allows 80 a second."
@@ -107,7 +112,8 @@ def receives_contact(source: Source) -> bool:
 def identifying_headers(source: Source, contact: str) -> dict[str, str]:
     """Return the headers that say who is asking, the way the source asks for it.
 
-    Only for the servers of the source: anywhere else, Artwall is plain Artwall.
+    Only for the servers of the source and of its pictures: anywhere else, Artwall is
+    plain Artwall.
     """
     etiquette = etiquette_of(source.id)
     headers = {
@@ -117,8 +123,11 @@ def identifying_headers(source: Source, contact: str) -> dict[str, str]:
     }
     if etiquette.contact_header:
         headers[etiquette.contact_header] = f"Artwall ({contact})"
-    if source.header_name:
-        headers[source.header_name] = source.header_value.replace(
-            CONTACT_PLACE, contact
-        )
     return headers
+
+
+def extra_header(source: Source, contact: str) -> dict[str, str]:
+    """Return the header that the user added, only for the servers of the source."""
+    if not source.header_name:
+        return {}
+    return {source.header_name: source.header_value.replace(CONTACT_PLACE, contact)}

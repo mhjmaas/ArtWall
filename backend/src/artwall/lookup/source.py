@@ -94,7 +94,7 @@ class Source:
         filled = address.replace(place, quote(value, safe=""))
         return filled.replace("{key}", quote(self.key or "", safe=""))
 
-    def servers(self) -> set[tuple[str, str, int | None]]:
+    def servers(self) -> set[Server]:
         """Return the servers that get to see the key."""
         addresses = filter(None, (self.search_address, self.details_address))
         return {server_of(httpx.URL(address)) for address in addresses}
@@ -111,7 +111,11 @@ def web_url(text: str) -> httpx.URL | None:
     return url if usable and (url.port is None or 0 < url.port < 65_536) else None
 
 
-def server_of(url: httpx.URL) -> tuple[str, str, int | None]:
+Server = tuple[str, str, int | None]
+"""The scheme, host, and port of an address, without a port that goes without saying."""
+
+
+def server_of(url: httpx.URL) -> Server:
     """Return what makes two addresses belong to the same server."""
     return url.scheme, url.host, url.port
 

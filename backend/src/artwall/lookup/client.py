@@ -174,8 +174,12 @@ class SourceClient:
     ) -> bytes:
         """Return what an address answers, or tell why that did not work."""
         answer = await self._answered(address, label, media_type, max_bytes)
-        host, status = httpx.URL(address).host, answer.status
+        url, status = httpx.URL(address), answer.status
+        host = url.host
         if status in (401, 403):
+            if server_of(url) not in self._home:
+                # No key ever goes there, so none can be what is missing.
+                raise _failed(label, f"{host} refused to answer.")
             raise SourceError(
                 "key",
                 f"The API key did not work: {host} did not accept it."

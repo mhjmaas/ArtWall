@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import stat
+from dataclasses import replace
 from pathlib import Path
 
 import httpx
@@ -14,7 +15,7 @@ from fastapi.testclient import TestClient
 from artwall.core.config import Settings
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.search import search
-from artwall.lookup.source import WIKIDATA, WikidataSites
+from artwall.lookup.source import STARTING_SOURCES, WIKIDATA, WikidataSites
 from support.fake_source import BEDROOM, Museum, open_museum
 from support.fake_wikidata import open_wikidata
 from support.lookup_requests import (
@@ -133,6 +134,41 @@ def test_wikidata_pictures_on_commons_get_its_user_agent(tmp_path: Path) -> None
         f"Artwall/0.1.0 ({CONTACT})"
     )
     assert courtesy.headers(own, commons) == {"User-Agent": "Artwall"}
+
+
+def test_pictures_of_the_art_institute_get_the_contact_too(tmp_path: Path) -> None:
+    """They are on another server, which refuses who does not say who it is."""
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
+    courtesy.contact.set(CONTACT)
+    [chicago] = [one for one in STARTING_SOURCES if one.id == CHICAGO]
+    chicago = replace(chicago, header_name="X-Extra", header_value="for the source")
+    address = chicago.fields.picture.replace("{image_id}", "2d48")
+    assert courtesy.headers(chicago, httpx.URL(address)) == {
+        "User-Agent": "Artwall",
+        "AIC-User-Agent": f"Artwall ({CONTACT})",
+    }
+
+    courtesy.contact.set(None)
+    headers = courtesy.headers(chicago, httpx.URL(address))
+    assert headers["AIC-User-Agent"] == f"Artwall ({PROJECT_PAGE})"
+
+
+@pytest.mark.parametrize(
+    ("source_id", "address"),
+    [
+        (CHICAGO, "https://elsewhere.example/a.jpg"),
+        (CHICAGO, "http://www.artic.edu/a.jpg"),
+        ("own", "https://www.artic.edu/a.jpg"),
+    ],
+    ids=["another server", "not encrypted", "another source"],
+)
+def test_no_other_picture_gets_the_contact(
+    tmp_path: Path, source_id: str, address: str
+) -> None:
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
+    courtesy.contact.set(CONTACT)
+    source = museum_source(museum_like("https://museum.example"), source_id)
+    assert courtesy.headers(source, httpx.URL(address)) == {"User-Agent": "Artwall"}
 
 
 def test_the_met_gets_a_plain_user_agent(client: TestClient, museum: Museum) -> None:

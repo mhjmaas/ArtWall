@@ -16,6 +16,7 @@ from artwall.lookup.etiquette import (
     PLAIN_USER_AGENT,
     WIKIDATA,
     etiquette_of,
+    extra_header,
     identifying_headers,
     limits_of,
     pool_of,
@@ -23,6 +24,7 @@ from artwall.lookup.etiquette import (
 from artwall.lookup.pace import Pacer, Pacers
 from artwall.lookup.source import (
     WIKIART_ID,
+    Server,
     Source,
     WikidataSites,
     server_of,
@@ -67,7 +69,7 @@ class Courtesy:
             pool, etiquette_of(pool).limits
         )
 
-    def home(self, source: Source) -> set[tuple[str, str, int | None]]:
+    def home(self, source: Source) -> set[Server]:
         """Return the servers of a source, which alone get to see its keys."""
         site = web_url(self.wikiart) if source.id == WIKIART_ID else None
         return source.servers() if site is None else {server_of(site)}
@@ -75,12 +77,18 @@ class Courtesy:
     def headers(self, source: Source, url: httpx.URL) -> dict[str, str]:
         """Return the headers that say who asks for the address.
 
-        Only the servers of the source learn the contact, and for Wikidata every
-        Wikimedia site, because Wikimedia asks that of all of them.
+        Only the servers of the source learn the contact, the one that is known to
+        have its pictures, and for Wikidata every Wikimedia site, because Wikimedia
+        asks that of all of them.
         """
-        own_site = server_of(url) in source.servers() or (
+        server = server_of(url)
+        own_site = server in source.servers() or (
             source.id == WIKIDATA and pool_of(source.id, url) == WIKIDATA
         )
-        if not own_site:
+        if not own_site and server != etiquette_of(source.id).picture_server:
             return {"User-Agent": PLAIN_USER_AGENT}
-        return identifying_headers(source, self.contact.contact())
+        contact = self.contact.contact()
+        headers = identifying_headers(source, contact)
+        if own_site:
+            headers |= extra_header(source, contact)
+        return headers

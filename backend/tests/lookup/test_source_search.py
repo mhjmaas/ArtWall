@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 import gzip
 import time
 from collections.abc import Callable
+from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from artwall.lookup import client as source_client
-from support.fake_source import BEDROOM, Answer, Museum, run_test
+from artwall.lookup.client import SourceError
+from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.picture import fetch_small_picture
+from support.fake_source import BEDROOM, Answer, Museum, open_museum, run_test
+from support.lookup_requests import NO_WIKIDATA, museum_source
 
 
 def two_steps(museum: Museum, **changes: object) -> dict[str, Any]:
@@ -248,6 +255,25 @@ def test_bad_answers_are_explained(
     report = run_test(client, museum)
     assert (report["problem"], report["first"]) == (part, None)
     assert words in report["message"]
+
+
+def test_a_refused_picture_elsewhere_is_not_blamed_on_a_key(
+    tmp_path: Path, museum: Museum
+) -> None:
+    """The key only goes to the servers of the source."""
+    source = replace(museum_source(museum), key="s3cret")
+    courtesy = Courtesy(tmp_path, NO_WIKIDATA)
+    with open_museum() as elsewhere:
+        elsewhere.answers["/a.jpg"] = Answer(status=403)
+        with pytest.raises(SourceError) as refused:
+            asyncio.run(
+                fetch_small_picture(source, f"{elsewhere.base}/a.jpg", courtesy)
+            )
+        assert "x-api-key" not in elsewhere.requests[0]["headers"]
+    assert refused.value.part == "address"
+    assert str(refused.value) == (
+        "The picture address did not work: 127.0.0.1 refused to answer."
+    )
 
 
 def drip(send: Callable[[bytes], object]) -> None:
