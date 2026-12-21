@@ -132,7 +132,10 @@ def test_wrong_key(client: TestClient) -> None:
     with open_model(key=SECRET) as model:
         connect(client, model, key="sk-wrong")
         result = run_test(client)
-    assert not_answered(result) == ("key", "The address does not accept the key.")
+    assert not_answered(result) == (
+        "key",
+        "The address does not accept this key. Check it, or enter another one.",
+    )
 
 
 def test_missing_key(client: TestClient) -> None:
@@ -182,7 +185,7 @@ def test_address_of_something_else(client: TestClient) -> None:
         result = run_test(client)
     problem, said = not_answered(result)
     assert problem == "address"
-    assert "it often ends in /v1" in said
+    assert "It often ends in /v1" in said
 
 
 def test_nothing_answers(client: TestClient) -> None:

@@ -11,8 +11,10 @@ from fastapi import APIRouter, Body, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.core.form_input import validated
-from artwall.curator.connection import Limits, model_names
+from artwall.curator.connection import Limits
 from artwall.curator.log import CuratorLog
+from artwall.curator.names import look_up_names
+from artwall.curator.problems import Problem
 from artwall.curator.schemas import LogSwitch, ModelInput, NamesInput
 from artwall.curator.settings import applied, key_for
 from artwall.curator.store import (
@@ -72,7 +74,9 @@ def store_problems() -> Iterator[None]:
         raise HTTPException(500, "The Curator's model could not be stored.") from error
 
 
-def create_curator_model_router(store: ModelStore, limits: Limits) -> APIRouter:
+def create_curator_model_router(
+    store: ModelStore, limits: Limits, lookup_limits: Limits
+) -> APIRouter:
     """Build the routes for the Curator's model. Only its test and the names of
     its models contact it."""
     router = APIRouter(prefix="/api/curator/model")
@@ -104,7 +108,7 @@ def create_curator_model_router(store: ModelStore, limits: Limits) -> APIRouter:
 
     @router.post("/names")
     async def list_names(payload: Annotated[Any, Body()]) -> dict[str, Any]:
-        """Ask the address for the names of its models. Nothing else is sent."""
+        """Look up the names of the address's models, or tell what is wrong."""
         settings = validated(NamesInput, payload)
         if "key" in settings.model_fields_set:
             key = settings.key
@@ -112,7 +116,10 @@ def create_curator_model_router(store: ModelStore, limits: Limits) -> APIRouter:
             with store_problems():
                 stored = await run_in_threadpool(store.get)
             key = key_for(settings.address, stored.connection)
-        return {"names": await model_names(settings.address, key, limits)}
+        found = await look_up_names(settings.address, key, lookup_limits)
+        if isinstance(found, Problem):
+            return {"names": [], "problem": asdict(found)}
+        return {"names": found, "problem": None}
 
     @router.post("/test")
     async def run_test() -> dict[str, Any]:

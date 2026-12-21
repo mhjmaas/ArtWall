@@ -147,7 +147,13 @@ def create_app(
     app.include_router(create_lookup_router(sources, recent, courtesy, catalog))
     app.state.curator = curator
     app.state.proposing = proposing
-    app.include_router(create_curator_model_router(model_store, model_limits))
+    app.include_router(
+        create_curator_model_router(
+            model_store,
+            model_limits,
+            Limits(answer_seconds=settings.model_lookup_seconds),
+        )
+    )
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))

@@ -22,6 +22,9 @@ class Settings:
     # How long the Curator's model may take to answer one request. A large model on
     # a home computer may think for minutes.
     model_answer_seconds: float = 900
+    # How long connecting to it and looking up the names of its models may take,
+    # because the user waits for that.
+    model_lookup_seconds: float = 15
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> Settings:

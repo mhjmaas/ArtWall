@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 import httpx2
-from openai import AsyncOpenAI, OpenAIError
+from openai import AsyncOpenAI
+from pydantic import BaseModel, ValidationError
 from pydantic_ai.models.openai import OpenAIChatModel
 from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 
@@ -63,6 +64,19 @@ class Limits:
 
 class AnswerTooLargeError(httpx2.StreamError):
     """The answer was longer than any answer to Artwall should be."""
+
+
+class NoListError(ValueError):
+    """The answer is no list of models."""
+
+
+class _Named(BaseModel):
+    id: str
+
+
+class _Listed(BaseModel):
+    # Some servers say null when they have none.
+    data: list[_Named] | None
 
 
 class _Limited(httpx2.AsyncByteStream):
@@ -129,13 +143,25 @@ def open_client(address: str, key: str | None, limits: Limits) -> AsyncOpenAI:
 
 
 async def model_names(address: str, key: str | None, limits: Limits) -> list[str]:
-    """Return the names of the models that the address reports, if it does."""
+    """Return the names of the models that the address reports."""
     client = open_client(address, key, limits)
     try:
-        return [model.id async for model in client.models.list()]
-    except (OpenAIError, httpx2.HTTPError):
-        # Any other name can be typed, and the test tells what is wrong.
-        return []
+        # Read here, because the client does not check what it gets.
+        answer = await client.get("/models", cast_to=httpx2.Response)
+        listed = _Listed.model_validate_json(answer.content)
+        # Each once, in their order.
+        return list(dict.fromkeys(one.id for one in listed.data or [] if one.id))
+    except ValidationError as error:
+        raise NoListError from error
+    finally:
+        await client.close()
+
+
+async def ask_nothing(address: str, key: str | None, limits: Limits) -> None:
+    """Send an empty request to where the model answers, which runs no model."""
+    client = open_client(address, key, limits)
+    try:
+        await client.post("/chat/completions", body={}, cast_to=httpx2.Response)
     finally:
         await client.close()
 

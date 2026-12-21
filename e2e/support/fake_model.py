@@ -37,6 +37,8 @@ class FakeModel:
     # The names that the server reports, or None when it reports none.
     names: list[str] | None = field(default_factory=lambda: ["fake-vl-8b"])
     key: str | None = None
+    # Whether it tells about its models without the key.
+    open_list: bool = False
     answers: bool = True
     uses_tools: bool = True
     # The characters of a message that it keeps: the end of a longer one.
@@ -63,6 +65,8 @@ class FakeModel:
 
     def reply(self, request: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Answer a chat completions request as the model would."""
+        if "model" not in request:
+            return 400, _error("Field required: model")
         if request.get("model") != self.name:
             return 404, _error(f"The model '{request.get('model')}' does not exist")
         messages = request.get("messages", [])
@@ -232,7 +236,7 @@ def open_model(**abilities: Any) -> Iterator[FakeModel]:
 
         def do_GET(self) -> None:
             self._record(None)
-            if not self._allowed():
+            if not model.open_list and not self._allowed():
                 return
             if self.path != "/v1/models" or model.names is None:
                 self._send(404, _error("Not found"))

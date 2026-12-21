@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Browser, Route, expect
 
+from pages.controls import expect_own_look
 from pages.detail import label_of, opened_artwork
 from pages.edit_form import (
     box,
@@ -51,8 +52,6 @@ def described(art_root: Path) -> Path:
     return art_root
 
 
-
-
 def test_every_field_can_be_changed(
     browser: Browser, described: Path, tmp_path: Path
 ) -> None:
@@ -68,6 +67,8 @@ def test_every_field_can_be_changed(
         expect(box(page, "Style")).to_have_value("")
         expect(box(page, "Style")).to_have_accessible_description("")
         expect(box(page, "Kind")).to_have_value("")
+        expect_own_look(box(page, "Kind"))
+        expect_own_look(box(page, "Style"))
         expect(box(page, "Kind").locator("option:checked")).to_have_text(
             "Other, as its folder"
         )

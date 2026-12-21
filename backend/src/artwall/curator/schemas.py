@@ -50,7 +50,8 @@ def _key(value: object) -> str | None:
     if not isinstance(value, str) or len(value) > _LONGEST:
         raise problem("Enter the key as it was given to you.")
     key = value.strip()
-    if any(not character.isprintable() for character in key):
+    # Only these characters can go along with a request.
+    if not key.isascii() or not key.isprintable():
         raise problem("Enter the key as it was given to you.")
     return key or None
 

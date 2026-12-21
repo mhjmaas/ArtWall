@@ -183,7 +183,7 @@ async def try_model(connection: Connection, limits: Limits) -> TrialResult:
             found = await problem_of(error, connection, limits)
             return TrialResult(
                 (
-                    Line("answers", False, found.message),
+                    Line("answers", False, found.text),
                     *(Line(line_id, False, _NOT_TRIED) for line_id in list(NAMES)[1:]),
                 ),
                 found,

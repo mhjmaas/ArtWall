@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, Locator, Page, expect
 
+from pages.controls import expect_own_look
 from pages.edit_form import button, count, question, text
 from pages.wall import artwork_link, wait_for_artwork
 from pages.wall_menu import menu, open_menu
@@ -339,6 +340,7 @@ def test_limits_are_changed_and_restored(
         expect(more(page)).to_have_attribute("aria-expanded", "true")
         expect(per_minute).to_have_value("4800")
         expect(at_once).to_have_value("1")
+        expect_own_look(at_once)
         expect(page.get_by_text("The Met allows 80 a second.")).to_be_visible()
         expect(text(page, "Extra header, if it asks for one")).to_have_count(0)
 

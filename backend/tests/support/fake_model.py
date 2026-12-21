@@ -37,6 +37,12 @@ class FakeModel:
     # The names that the server reports, or None when it reports none.
     names: list[str] | None = field(default_factory=lambda: ["fake-vl-8b"])
     key: str | None = None
+    # Whether it tells about its models without the key.
+    open_list: bool = False
+    # The status and body that it answers with in place of its names.
+    list_answer: tuple[int, str] | None = None
+    # Whether it sends its names without ever coming to an end.
+    endless_list: bool = False
     answers: bool = True
     uses_tools: bool = True
     # The characters of a message that it keeps: the end of a longer one.
@@ -56,6 +62,8 @@ class FakeModel:
 
     def reply(self, request: dict[str, Any]) -> tuple[int, dict[str, Any]]:
         """Answer a chat completions request as the model would."""
+        if "model" not in request:
+            return 400, _error("Field required: model")
         if request.get("model") != self.name:
             return 404, _error(f"The model '{request.get('model')}' does not exist")
         messages = request.get("messages", [])
@@ -164,7 +172,10 @@ def open_model(**abilities: Any) -> Iterator[FakeModel]:
             )
 
         def _send(self, status: int, body: object) -> None:
-            data = json.dumps(body).encode()
+            self._send_text(status, json.dumps(body))
+
+        def _send_text(self, status: int, text: str) -> None:
+            data = text.encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(data)))
@@ -180,7 +191,17 @@ def open_model(**abilities: Any) -> Iterator[FakeModel]:
 
         def do_GET(self) -> None:
             self._record(None)
-            if not self._allowed():
+            if not model.open_list and not self._allowed():
+                return
+            if model.endless_list:
+                self.send_response(200)
+                self.send_header("Content-Length", "1000000")
+                self.end_headers()
+                while not stop.wait(0.05):
+                    self.wfile.write(b" ")
+                return
+            if model.list_answer is not None:
+                self._send_text(*model.list_answer)
                 return
             if self.path != "/v1/models" or model.names is None:
                 self._send(404, _error("Not found"))

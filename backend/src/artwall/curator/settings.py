@@ -10,7 +10,8 @@ from artwall.curator.schemas import ModelInput
 
 
 def applied(settings: ModelInput, stored: Connection) -> Connection:
-    """Return the connection with the settings. Its key stays with its server."""
+    """Return the connection with the settings. Its key stays with its server,
+    which is the first one when it was entered before any address."""
     changed = Connection(
         address=settings.address,
         model=settings.model,
@@ -20,7 +21,7 @@ def applied(settings: ModelInput, stored: Connection) -> Connection:
     )
     if "key" in settings.model_fields_set:
         return replace(changed, key=settings.key)
-    if stored.key and changed.server() != stored.server():
+    if stored.key and stored.address and changed.server() != stored.server():
         raise refused_field(
             "key",
             "The address goes to another server now. Enter the key again, or remove it.",

@@ -1,3 +1,5 @@
+import { useId } from "react";
+import CheckMark from "./CheckMark";
 import type { CuratorModel, ModelTest } from "./api";
 import type { CuratorModelState } from "./useCuratorModel";
 
@@ -5,24 +7,33 @@ import type { CuratorModelState } from "./useCuratorModel";
 export default function ModelTestResult({
   state,
   model,
+  whyNot,
 }: {
   state: CuratorModelState;
   model: CuratorModel;
+  /** Why the model cannot be tested now, or null when it can. */
+  whyNot: string | null;
 }) {
-  const { testing, incomplete, testError, runTest, chooseAnyway } = state;
+  const { testing, testError, runTest, chooseAnyway } = state;
   const { test } = model;
+  const reasonId = useId();
+  const off = testing || whyNot !== null;
 
   return (
     <div className="model-test">
-      <button
-        type="button"
-        className="button self-start"
-        aria-busy={testing}
-        aria-disabled={testing}
-        onClick={() => !testing && runTest()}
-      >
-        {testing ? "Testing the model…" : "Test the model"}
-      </button>
+      <div className="model-try">
+        <button
+          type="button"
+          className="button"
+          aria-busy={testing}
+          aria-disabled={off}
+          aria-describedby={whyNot ? reasonId : undefined}
+          onClick={() => !off && runTest()}
+        >
+          {testing ? "Testing the model…" : "Test the model"}
+        </button>
+        {!testing && whyNot && <span id={reasonId}>{whyNot}</span>}
+      </div>
       {/* Always there, so that a new result in it is announced. */}
       <div role="status" className="model-result">
         {testing ? (
@@ -32,8 +43,6 @@ export default function ModelTestResult({
           </p>
         ) : testError ? (
           <p className="edit-problem">{testError}</p>
-        ) : incomplete && !model.connected ? (
-          <b>Enter an address and a model first.</b>
         ) : (
           test && (
             <TestLines
@@ -63,20 +72,7 @@ function TestLines({
       <ul className="model-lines">
         {test.lines.map((line) => (
           <li key={line.id} data-missed={!line.passed || undefined}>
-            <span className="check-box" aria-hidden="true">
-              {line.passed && (
-                <svg
-                  width="12"
-                  height="12"
-                  viewBox="0 0 12 12"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.4"
-                >
-                  <path d="M1.5 6.5l3 3 6-7" />
-                </svg>
-              )}
-            </span>
+            <CheckMark checked={line.passed} />
             <span>
               <span className="sr-only">
                 {line.passed ? "Passed: " : "Missed: "}

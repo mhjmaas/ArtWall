@@ -5,23 +5,214 @@
     font-size: 1rem;
   }
 
+  /* As high with its thicker line as the field beside it. */
+  .model-form .edit-input[aria-invalid="true"] {
+    padding-block: 7.5px;
+  }
+
   .model-pair {
     display: grid;
     align-items: start;
     gap: 0 18px;
   }
 
+  /* Whether Artwall is connected to the address. */
+  .model-link {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-top: 14px;
+    padding: 11px 14px;
+    background: color-mix(in srgb, var(--color-note) 50%, var(--surface));
+    line-height: 1.35;
+  }
+
+  .model-link[data-trouble] {
+    border: 1.5px solid var(--surface-ink);
+    background: var(--color-field);
+  }
+
+  /* High enough for a finger, without making the box higher. */
+  .model-link > .text-link {
+    flex: none;
+    margin-block: -11px;
+  }
+
+  .model-ring {
+    flex: none;
+    width: 19px;
+    height: 19px;
+    border: 2.5px solid var(--color-field-line);
+    border-top-color: var(--surface-ink);
+    border-radius: 50%;
+    animation: model-ring-turn 900ms linear infinite;
+  }
+
+  @keyframes model-ring-turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  .model-bang {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .model-link > .check-box {
+    margin-top: 0;
+  }
+
+  .model-link [role="status"] {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .model-link small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .model-picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    text-align: start;
+  }
+
+  .model-picker > span {
+    overflow: hidden;
+    min-width: 0;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .model-picker > svg {
+    flex: none;
+  }
+
+  .model-picker[data-empty] > span {
+    color: var(--surface-soft);
+  }
+
+  .model-picker:not(:disabled) {
+    cursor: pointer;
+  }
+
+  .model-picker[aria-expanded="true"] {
+    border-color: var(--surface-ink);
+    outline: 2px solid var(--surface-ink);
+    outline-offset: 0;
+  }
+
+  .model-picker[aria-expanded="true"] > svg {
+    rotate: 180deg;
+  }
+
+  .model-picker:disabled {
+    border-color: var(--color-label-line);
+    background: color-mix(in srgb, var(--surface-ink) 5%, var(--surface));
+    color: var(--surface-soft);
+  }
+
+  .model-picker:disabled > svg {
+    opacity: 0.35;
+  }
+
+  .model-choice {
+    position: relative;
+  }
+
+  /* Over the settings below it. */
+  .model-names {
+    position: absolute;
+    z-index: 5;
+    inset: calc(100% + 6px) -2px auto;
+    overflow: hidden auto;
+    max-height: min(274px, 50dvh);
+    margin: 0;
+    padding: 0;
+    border: 2px solid var(--surface-ink);
+    background: var(--surface);
+    box-shadow: 0 14px 26px
+      color-mix(in srgb, var(--color-shade) 26%, transparent);
+    list-style: none;
+    /* It opens above the ledge, which stays over the end of the page. */
+    scroll-margin-block-end: calc(
+      var(--ledge-height) + env(safe-area-inset-bottom) + 12px
+    );
+    overscroll-behavior: contain;
+    scrollbar-color: var(--surface-soft) transparent;
+    scrollbar-width: thin;
+  }
+
+  .model-names li {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 12px;
+    cursor: pointer;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .model-names li + li {
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .model-names:focus-visible {
+    outline: none;
+  }
+
+  /* Where the keyboard is, which has the focus of the list. */
+  .model-names li[data-active] {
+    outline: 2px solid currentColor;
+    outline-offset: -5px;
+  }
+
+  .model-names li[aria-selected="true"] {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
   .model-at-once {
     flex: none;
     width: 76px;
-    min-height: 44px;
-    padding-inline: 12px;
+    margin: 0;
   }
 
   .model-test {
     display: flex;
     flex-direction: column;
     margin-top: 18px;
+  }
+
+  /* The button, and why it is off. */
+  .model-try {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+    color: var(--surface-soft);
+  }
+
+  .model-try > .button[aria-disabled="true"] {
+    border-color: var(--color-swatch-line);
+    color: var(--surface-soft);
+    opacity: 1;
   }
 
   .model-result {
@@ -89,9 +280,21 @@
     margin-top: 10px;
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    .model-ring {
+      animation: none;
+    }
+  }
+
+  @media (hover: hover) {
+    .model-names li:not([aria-selected="true"]):hover {
+      background: var(--color-note);
+    }
+  }
+
   @container setup-panel (width >= 34rem) {
     .model-pair {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     }
   }
 }

@@ -4,12 +4,13 @@ import {
   chooseModelAnyway,
   removeModel,
   requestModel,
-  requestNames,
   saveModel,
   testModel,
   type CuratorModel,
   type ModelSettings,
 } from "./api";
+import type { ModelLink } from "./modelLink";
+import { useModelLink } from "./useModelLink";
 
 export interface CuratorModelState {
   /** Null until it has loaded. */
@@ -19,16 +20,16 @@ export interface CuratorModelState {
   problems: Partial<Record<string, string>>;
   /** Why the last change was not saved, when no field can tell. */
   changeError: string | null;
-  /** Save the settings, and tell whether they were saved. */
-  save: (settings: ModelSettings) => Promise<boolean>;
+  /** Save these settings with the others as stored, and tell whether it worked. */
+  save: (changes: Partial<ModelSettings>) => Promise<boolean>;
   remove: () => void;
   /** How often the model was removed, which starts its form again. */
   removals: number;
-  /** The names of the models that the address reports. */
-  names: string[];
+  /** Whether Artwall is connected to its address. */
+  link: ModelLink;
+  /** Connect to the stored address again. */
+  connectAgain: () => void;
   testing: boolean;
-  /** The test was asked for without an address and a model. */
-  incomplete: boolean;
   testError: string | null;
   runTest: () => void;
   chooseAnyway: () => void;
@@ -40,40 +41,32 @@ export function useCuratorModel(): CuratorModelState {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [problems, setProblems] = useState<Partial<Record<string, string>>>({});
   const [changeError, setChangeError] = useState<string | null>(null);
-  const [names, setNames] = useState<string[]>([]);
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<string | null>(null);
   const [removals, setRemovals] = useState(0);
-  const [incomplete, setIncomplete] = useState(false);
-  // What was stored last, for a test that waits for the changes before it.
+  // As it is stored after the changes so far, for the next one to go on from.
   const latestRef = useRef<CuratorModel | null>(null);
-  latestRef.current = model;
   // One change at a time, in the order they were made, and a test after them.
   const changingRef = useRef<Promise<unknown>>(Promise.resolve());
-  const askedRef = useRef("");
+  const { link, lookUp } = useModelLink();
+  // The address that was looked up last.
+  const addressRef = useRef("");
+  const connect = (address: string) => {
+    addressRef.current = address;
+    lookUp(address);
+  };
 
-  /** Suggest the names that a new address reports. */
-  const askNames = (address: string) => {
-    if (address === askedRef.current) {
-      return;
-    }
-    askedRef.current = address;
-    if (!address) {
-      setNames([]);
-      return;
-    }
-    requestNames(address).then(
-      (found) => askedRef.current === address && setNames(found),
-      () => askedRef.current === address && setNames([]),
-    );
+  const keep = (latest: CuratorModel) => {
+    latestRef.current = latest;
+    setModel(latest);
   };
 
   useEffect(() => {
     const controller = new AbortController();
     requestModel(controller.signal).then(
       (loaded) => {
-        setModel(loaded);
-        askNames(loaded.address);
+        keep(loaded);
+        connect(loaded.address);
       },
       (reason: unknown) => {
         if (!controller.signal.aborted) {
@@ -91,19 +84,26 @@ export function useCuratorModel(): CuratorModelState {
     return done;
   };
 
-  const save = (settings: ModelSettings) =>
+  const save = (changes: Partial<ModelSettings>) =>
     inTurn(async () => {
+      if (!latestRef.current) {
+        return false;
+      }
       try {
-        const saved = await saveModel(settings);
-        latestRef.current = saved;
-        setModel(saved);
+        const { address, model, show_pictures, at_once } = latestRef.current;
+        const saved = await saveModel({
+          address,
+          model,
+          show_pictures,
+          at_once,
+          ...changes,
+        });
+        keep(saved);
         setProblems({});
         setChangeError(null);
-        if ("key" in settings) {
-          // Another key may show other names.
-          askedRef.current = "";
+        if (saved.address !== addressRef.current || "key" in changes) {
+          connect(saved.address);
         }
-        askNames(saved.address);
         return true;
       } catch (reason: unknown) {
         const found = fieldProblems(reason);
@@ -127,32 +127,31 @@ export function useCuratorModel(): CuratorModelState {
       void inTurn(async () => {
         try {
           await removeModel();
-          setModel(await requestModel());
+          keep(await requestModel());
           setProblems({});
           setRemovals((count) => count + 1);
-          askNames("");
+          connect("");
         } catch (reason: unknown) {
           setChangeError(`The model could not be removed. ${reasonOf(reason)}`);
         }
       }),
     removals,
-    names,
+    link,
+    connectAgain: () => model && connect(model.address),
     testing,
     testError,
-    incomplete,
     runTest: () => {
       setTesting(true);
       setTestError(null);
       void inTurn(async () => {
-        const connected = latestRef.current?.connected === true;
-        setIncomplete(!connected);
-        if (!connected) {
-          setTesting(false);
-          return;
-        }
         try {
-          await testModel();
-          setModel(await requestModel());
+          const { problem } = await testModel();
+          const tested = await requestModel();
+          keep(tested);
+          if (problem) {
+            // What was looked up before may no longer be so.
+            connect(tested.address);
+          }
         } catch (reason: unknown) {
           setTestError(`The test could not be run. ${reasonOf(reason)}`);
         } finally {
@@ -163,7 +162,7 @@ export function useCuratorModel(): CuratorModelState {
     chooseAnyway: () =>
       void inTurn(async () => {
         try {
-          setModel(await chooseModelAnyway());
+          keep(await chooseModelAnyway());
         } catch (reason: unknown) {
           setTestError(reasonOf(reason));
         }

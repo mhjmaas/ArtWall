@@ -16,7 +16,7 @@ const LOG_ADDRESS = "/api/curator/log";
 export const AT_ONCE = [1, 2, 4, 8] as const;
 export type AtOnce = (typeof AT_ONCE)[number];
 
-/** Which setting a test found wrong. */
+/** Which setting is wrong. */
 export type WrongPart = "address" | "key" | "model";
 
 /** One thing the model was tried on. */
@@ -61,6 +61,21 @@ export interface ModelSettings {
   at_once: AtOnce;
 }
 
+/** Why an address did not tell which models it has. */
+export interface LookupProblem {
+  /** The setting that is wrong, when that is known. */
+  part: WrongPart | null;
+  message: string;
+  /** What to do about it, or nothing. */
+  advice: string;
+}
+
+/** The models that an address has. Without a problem it may not list them. */
+export interface ModelNames {
+  names: string[];
+  problem: LookupProblem | null;
+}
+
 const isWrongPart = (value: unknown): value is WrongPart | null =>
   value === null || value === "address" || value === "key" || value === "model";
 
@@ -99,13 +114,22 @@ function isCuratorModel(value: unknown): value is CuratorModel {
   );
 }
 
-const isNames = (value: unknown): value is { names: string[] } =>
-  isRecord(value) && isStringArray(value.names);
+const isLookupProblem = (value: unknown): value is LookupProblem =>
+  isRecord(value) &&
+  isWrongPart(value.part) &&
+  typeof value.message === "string" &&
+  typeof value.advice === "string";
+
+const isModelNames = (value: unknown): value is ModelNames =>
+  isRecord(value) &&
+  isStringArray(value.names) &&
+  (value.problem === null || isLookupProblem(value.problem));
 
 function post<T>(
   address: string,
   guard: (value: unknown) => value is T,
   body?: object,
+  signal?: AbortSignal,
 ): Promise<T> {
   return requestValidated(
     address,
@@ -113,6 +137,7 @@ function post<T>(
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: body && JSON.stringify(body),
+      signal,
     },
     guard,
   );
@@ -139,9 +164,12 @@ export async function removeModel(): Promise<void> {
   await requestResponse(ADDRESS, { method: "DELETE" });
 }
 
-/** Ask the address for the names of its models, with the stored key. */
-export async function requestNames(address: string): Promise<string[]> {
-  return (await post(`${ADDRESS}/names`, isNames, { address })).names;
+/** Connect to the address with the stored key, and look up its models. */
+export function requestNames(
+  address: string,
+  signal: AbortSignal,
+): Promise<ModelNames> {
+  return post(`${ADDRESS}/names`, isModelNames, { address }, signal);
 }
 
 /** Try the stored model out with made-up examples. */

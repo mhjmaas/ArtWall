@@ -114,6 +114,30 @@ def test_key_is_kept_replaced_or_removed(client: TestClient) -> None:
     assert removed.json()["has_key"] is False
 
 
+def test_a_key_that_cannot_be_sent(client: TestClient) -> None:
+    """Such as one that was copied while it was shortened with an ellipsis."""
+    response = client.put("/api/curator/model", json=model_settings(key="sk-12…"))
+    assert "key" in refused_fields(response)
+
+
+def test_a_test_that_was_stored_before_still_reads(
+    client: TestClient, settings: Settings
+) -> None:
+    """A problem had one text then. The model and its key are never lost for it."""
+    failed = {
+        "lines": [{"id": "answers", "passed": False, "note": "Nothing answers."}],
+        "problem": {"part": "address", "message": "Nothing answers. Check it."},
+    }
+    connection = {"address": ADDRESS, "model": "qwen3", "key": SECRET}
+    (settings.data_dir / "curator_model.json").write_text(
+        json.dumps({"connection": connection, "test": failed, "use_anyway": True})
+    )
+    stored = client.get("/api/curator/model").json()
+    assert (stored["model"], stored["has_key"]) == ("qwen3", True)
+    assert stored["test"]["problem"] == "address"
+    assert stored["use_anyway"] is True
+
+
 def test_key_does_not_go_along_to_another_server(client: TestClient) -> None:
     """A changed address asks for the key again, or for removing it."""
     client.put("/api/curator/model", json=model_settings(key=SECRET))
@@ -123,6 +147,16 @@ def test_key_does_not_go_along_to_another_server(client: TestClient) -> None:
     assert replaced.json()["has_key"] is True
     same_server = model_settings(address="https://api.example.com/v2")
     assert client.put("/api/curator/model", json=same_server).status_code == 200
+
+
+def test_a_key_that_is_entered_before_the_address(client: TestClient) -> None:
+    """It belongs to no server yet, so it goes with the first address."""
+    client.put("/api/curator/model", json=model_settings(address="", key=SECRET))
+    first = client.put("/api/curator/model", json=model_settings())
+    assert first.status_code == 200, first.text
+    assert first.json()["has_key"] is True
+    moved = model_settings(address="https://api.example.com/v1")
+    assert "key" in refused_fields(client.put("/api/curator/model", json=moved))
 
 
 def test_emptied_settings_remove_the_model(

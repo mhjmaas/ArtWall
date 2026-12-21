@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
-from pages.curator_model import connect
+from pages.curator_model import connect, enter, field, link, models, picker
 from pages.curator_notes import BLUE_ROOM, MATCH, NO_MATCH
 from pages.first_setup import (
     first_visit_with_a_model,
@@ -26,6 +26,7 @@ from pages.setup import mark
 from support.fake_source import BEDROOM, Museum
 from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE
+from support.server import NOWHERE
 
 
 def test_with_a_model_the_curator_suggests_the_lists_and_starts(
@@ -66,6 +67,38 @@ def test_with_a_model_the_curator_suggests_the_lists_and_starts(
             )
         ).to_be_visible()
         assert page.request.get("/api/first-setup").json()["finished"]
+
+
+def test_connecting_a_model_on_a_phone(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    """The fields stand below each other, and the list is chosen from above the
+    ledge. Without a connection the step can still be skipped."""
+    with first_visit_with_a_model(
+        browser, art_root, tmp_path / "data", museum, PHONE
+    ) as (page, fake):
+        fake.names = [fake.name, "gemma-4-27b", "mistral-small-4", "qwen3-vl-32b"]
+        mark(page, "Albums", "Art")
+        press(page, "Next")
+        enter(page, "Address", f"{NOWHERE}/v1")
+        expect(link(page)).to_contain_text("Nothing answers at this address")
+        expect(ledge(page).get_by_role("button", name="Skip for now")).to_be_visible()
+        address, key = (
+            field(page, name).bounding_box()
+            for name in ("Address", "API key, if it needs one")
+        )
+        assert address and key
+        assert address["x"] == key["x"] and address["y"] < key["y"]
+
+        enter(page, "Address", fake.address)
+        picker(page).click()
+        listbox = page.get_by_role("listbox", name="Model").bounding_box()
+        bottom = ledge(page).bounding_box()
+        assert listbox and bottom
+        assert listbox["y"] + listbox["height"] <= bottom["y"]
+        models(page, name=fake.name).click()
+        press(page, "Next")
+        expect(heading(page)).to_have_text("How do you want to sort it?")
 
 
 def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_three(
