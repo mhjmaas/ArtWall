@@ -11,14 +11,15 @@ from pathlib import Path
 from typing import Any
 
 from artwall.art_root.known_files import KnownFiles, files_differ
-from artwall.art_root.scanner import scan_art_root
 from artwall.art_root.watcher import ArtRootWatcher
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.snapshot import CatalogCommit
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
 from artwall.core.status_feed import Status, StatusFeed
+from artwall.scanning.art_reader import ArtReader
 from artwall.scanning.execution import NO_SCAN, ScanExecution, public_status
+from artwall.scanning.listing_check import ListingCheck
 from artwall.scanning.watch_supervisor import WatchSupervisor
 
 logger = logging.getLogger(__name__)
@@ -40,12 +41,13 @@ class ScanManager:
     ) -> None:
         self.catalog = catalog
         self.debounce_seconds = debounce_seconds
+        self._art_root = settings.art_root.resolve()
+        self._reader = ArtReader(self._art_root, catalog, self._report_progress)
         self.scanner = scanner or (
-            lambda: scan_art_root(
-                settings.art_root, catalog.match, self._report_progress
+            lambda: self._reader.read(
+                thorough=self._active is not None and self._active.thorough
             )
         )
-        self._art_root = settings.art_root.resolve()
         self._on_published = on_published
         self._condition = threading.Condition()
         self._feed = StatusFeed()
@@ -67,6 +69,15 @@ class ScanManager:
         )
         self._watcher = ArtRootWatcher(self._art_root, self.note_change)
         self._watch_supervisor = WatchSupervisor(self._supervise)
+        self._listing_check = ListingCheck(
+            self._art_root,
+            catalog.known_files,
+            lambda: self._behind,
+            lambda: self.note_change(self._art_root),
+        )
+        self._check_supervisor = WatchSupervisor(
+            self._check_listing, settings.art_check_seconds, "artwall-listing-check"
+        )
 
     def start(self) -> None:
         """Start working in the background, with the startup scan first."""
@@ -74,6 +85,7 @@ class ScanManager:
         self.request_execution("startup")
         self._worker_thread.start()
         self._watch_supervisor.start()
+        self._check_supervisor.start()
 
     def close(self) -> None:
         """Stop watching and wake pending work during application shutdown."""
@@ -89,12 +101,16 @@ class ScanManager:
             self._feed.send(None)
             self._condition.notify_all()
         self._watch_supervisor.close()
+        self._check_supervisor.close()
         self._watcher.close()
         if self._worker_thread.is_alive():
             self._worker_thread.join(timeout=1)
 
     def request_execution(self, trigger: str) -> ScanExecution:
-        """Return the active execution or queue one coalesced execution."""
+        """Return the active execution or queue one coalesced execution.
+
+        One that a user asks for reads every file, and so does the active one then.
+        """
         with self._condition:
             if self._stop:
                 raise RuntimeError("Scan manager is closed")
@@ -103,6 +119,7 @@ class ScanManager:
                 execution = self._pending = self._new_execution(trigger)
                 self._send_locked()
                 self._condition.notify_all()
+            execution.thorough = execution.thorough or trigger == "manual"
             return execution
 
     def wait_for_execution(
@@ -181,6 +198,13 @@ class ScanManager:
             if not self._stop and self.status() != self._sent:
                 self._send_locked()
 
+    def _check_listing(self) -> None:
+        """Look for changes without an event, unless a scan reads the art anyway."""
+        with self._condition:
+            busy = self._active or self._pending or self._changed
+        if not busy:
+            self._listing_check.run()
+
     def _watch(self) -> bool:
         """Start watching unless it goes on, and tell whether it was started."""
         unwatched = self._watcher.error is not None
@@ -224,9 +248,14 @@ class ScanManager:
                     self._pending = None
                     return self._active
                 self._settle_changes()
+                self._reader.forget_reported()
 
     def _scan(self, execution: ScanExecution) -> bool:
-        """Scan and publish, or return False when the art changed meanwhile."""
+        """Scan and publish, or return False when another scan has to follow at once.
+
+        That is when the art changed meanwhile, or when a user asked to read every
+        file after this one had taken some from the catalog.
+        """
         with self._condition:
             if self._stop:
                 return True
@@ -251,8 +280,14 @@ class ScanManager:
         ):
             return self._put_off(execution)
         self.catalog.replace_all(records)
+        self._reader.forget_reported()
         self._on_published()
-        self._finish(execution, None)
+        commit = self.catalog.last_commit()
+        with self._condition:
+            if execution.thorough and self._reader.reused and not self._stop:
+                self._keep_newer(commit)
+                return self._put_off(execution)
+            self._finish(execution, None)
         return True
 
     def _put_off(self, execution: ScanExecution) -> bool:
@@ -280,6 +315,7 @@ class ScanManager:
 
     def _take_changes(self) -> set[Path]:
         changed, self._changed = self._changed, set()
+        self._reader.read_reported(changed)
         return changed
 
     def _settle_changes(self) -> None:

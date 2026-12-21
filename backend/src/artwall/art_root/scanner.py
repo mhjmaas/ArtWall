@@ -66,6 +66,10 @@ def _is_image(path: Path) -> bool:
 
 
 def _report_unreadable(error: OSError) -> None:
+    # A network share that fails for a moment has not lost the art in the folder, so
+    # the scan fails instead of dropping it from the catalog with what the user saved.
+    if not isinstance(error, (PermissionError, FileNotFoundError, NotADirectoryError)):
+        raise error
     # One closed folder should not keep all other art off the wall.
     logger.warning("Skipping a folder that cannot be read: %s", error)
 
@@ -108,9 +112,16 @@ def _source_path(root: Path, relative_path: str) -> Path:
     return candidate
 
 
-def _read_record(path: Path, relative_path: str) -> ArtworkRecord:
+def _read_record(
+    path: Path,
+    relative_path: str,
+    reuse: Callable[[ImageFile], ArtworkRecord | None],
+) -> ArtworkRecord:
     # First, so that a file that changes while it is read differs from its record.
     stat = path.stat()
+    stored = reuse(ImageFile(relative_path, stat.st_size, stat.st_mtime))
+    if stored is not None:
+        return stored
     sha256 = file_sha256(path)
     metadata = read_image_metadata(path)
     return ArtworkRecord(
@@ -149,6 +160,7 @@ def scan_art_root(
     art_root: Path,
     match: Callable[[Sequence[ArtworkRecord]], Sequence[str | None]] | None = None,
     on_progress: Callable[[int], None] = lambda scanned: None,
+    reuse: Callable[[ImageFile], ArtworkRecord | None] = lambda file: None,
 ) -> list[ArtworkRecord]:
     """Hash images and import sidecars only for newly discovered artwork.
 
@@ -156,7 +168,8 @@ def scan_art_root(
     new artwork. Without it, everything is new. Records of artwork that is already
     cataloged hold fresh file metadata; the catalog restores their stored metadata
     when it publishes the snapshot. The progress callback gets the number of artworks
-    read so far.
+    read so far. The reuse callback returns the cataloged record of a file that need
+    not be read, or None to read it. Without it, every file is read.
     """
     root = art_root.resolve()
     if not root.exists():
@@ -166,7 +179,7 @@ def scan_art_root(
 
     records: list[ArtworkRecord] = []
     for path in _iter_image_paths(root):
-        records.append(_read_record(path, normalized_relative_path(path, root)))
+        records.append(_read_record(path, normalized_relative_path(path, root), reuse))
         on_progress(len(records))
 
     records.sort(

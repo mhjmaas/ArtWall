@@ -21,6 +21,8 @@ class Settings:
     wikidata_address: str = WIKIDATA_ADDRESS
     commons_address: str = COMMONS_ADDRESS
     wikiart_address: str = WIKIART_ADDRESS
+    # How long to wait between looking for changed art that no event told about.
+    art_check_seconds: float = 300
     # How long the Curator's model may take to answer one request. A large model on
     # a home computer may think for minutes.
     model_answer_seconds: float = 900

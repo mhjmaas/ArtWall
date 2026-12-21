@@ -201,7 +201,7 @@ def test_options_are_prepared_at_startup_from_the_existing_catalog(
         raise OSError("The art root went away")
 
     monkeypatch.setattr(Catalog, "filter_options", note_options)
-    monkeypatch.setattr("artwall.scanning.lifecycle.scan_art_root", scan_slowly)
+    monkeypatch.setattr("artwall.scanning.art_reader.scan_art_root", scan_slowly)
     with TestClient(create_app(settings)):
         try:
             assert prepared.wait(5)

@@ -62,7 +62,10 @@ def create_app(
     settings = settings or Settings.from_env()
     catalog = Catalog(settings.data_dir)
     thumbnails = ThumbnailStore(
-        settings.art_root, settings.data_dir, catalog.content_hashes
+        settings.art_root,
+        settings.data_dir,
+        catalog.content_hashes,
+        catalog.vouches_for,
     )
 
     # Worked out before anyone asks for them, because that takes passes over the

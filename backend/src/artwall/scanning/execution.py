@@ -19,6 +19,8 @@ class ScanExecution:
     status: str = "queued"
     error: str | None = None
     scanned: int = 0
+    # Whether every file is to be read, also those that look the same.
+    thorough: bool = False
 
 
 NO_SCAN = ScanExecution(id=0, trigger=None, status="idle")

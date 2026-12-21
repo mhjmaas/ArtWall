@@ -10,6 +10,7 @@ from pathlib import Path
 
 from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
+from artwall.art_root.stored_records import StoredRecords, is_settled
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
 from artwall.catalog.choices import EVERYTHING, Choices
@@ -153,6 +154,26 @@ class Catalog:
                 "SELECT relative_path, file_size, modified_at, sha256 FROM artworks"
             )
             return KnownFiles((ImageFile(*file), sha256) for *file, sha256 in rows)
+
+    def stored_records(self) -> StoredRecords:
+        """Return what a scan can use of files that it does not read again."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN")
+            commit = last_commit(connection)
+            rows = connection.execute(
+                "SELECT id, sha256, relative_path, title, artist, year, width, height,"
+                " orientation, format, file_size, modified_at FROM artworks"
+            )
+            return StoredRecords(
+                (ArtworkRecord(**row) for row in rows),
+                commit.committed_at if commit else None,
+            )
+
+    def vouches_for(self, record: ArtworkRecord) -> bool:
+        """Tell whether a file that still looks like its record has its content."""
+        commit = self.last_commit()
+        return is_settled(record.modified_at, commit.committed_at if commit else None)
 
     def snapshot_page(
         self,

@@ -39,6 +39,10 @@ class KnownFiles:
             for record in records
         )
 
+    def are(self, files: list[ImageFile]) -> bool:
+        """Tell whether these sorted files are the known ones, without reading any."""
+        return files == [file for file, _ in self._files]
+
     def still_match(self, changed: Iterable[Path], art_root: Path) -> bool:
         """Check the files and folders at these paths, and everything in them."""
         return all(self._still_matches(path, art_root) for path in changed)

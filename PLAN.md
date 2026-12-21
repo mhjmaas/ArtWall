@@ -156,7 +156,7 @@ Implement recursive scanning with:
 - Filename, folder, dimensions, orientation, file size, and modification time.
 - EXIF/IPTC metadata where available.
 - Optional sidecar JSON/CSV metadata for title, artist, year, and tags.
-- Full rescans that SHA-256 hash every cataloged file.
+- Rescans on request that SHA-256 hash every cataloged file; startup and automatic scans reuse the stored hash of files whose path, size, and modified time are unchanged (ADR-0001).
 
 Use SQLite tables for artwork metadata and FTS5 for full-text search. Search should support query terms, folder/collection filters, orientation, and pagination.
 

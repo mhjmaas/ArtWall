@@ -1,4 +1,4 @@
-"""Background supervision for a filesystem observer."""
+"""Background supervision for a filesystem observer and the files it watches."""
 
 from __future__ import annotations
 
@@ -7,25 +7,26 @@ from collections.abc import Callable
 
 
 class WatchSupervisor:
-    """Periodically reconcile an observer without scanning the catalog."""
+    """Do something again and again, with a pause after each time."""
 
     def __init__(
         self,
         reconcile: Callable[[], object],
         interval_seconds: float = 1.0,
+        name: str = "artwall-watcher-supervisor",
     ) -> None:
         self._reconcile = reconcile
         self._interval_seconds = interval_seconds
         self._stop = threading.Event()
         self._thread = threading.Thread(
             target=self._run,
-            name="artwall-watcher-supervisor",
+            name=name,
             daemon=True,
         )
         self._started = False
 
     def start(self) -> None:
-        """Start supervising the observer."""
+        """Start supervising, after a first pause."""
         if self._started:
             return
         self._started = True

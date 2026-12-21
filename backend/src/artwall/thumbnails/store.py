@@ -12,7 +12,6 @@ from typing import BinaryIO
 
 from PIL import Image, ImageOps
 
-from artwall.art_root.scanner import file_sha256
 from artwall.artworks.record import ArtworkRecord
 from artwall.thumbnails.files import ThumbnailFiles
 
@@ -46,10 +45,17 @@ class ThumbnailStore:
     """Serve content-keyed WebP thumbnails, rendering the missing ones."""
 
     def __init__(
-        self, art_root: Path, data_dir: Path, live_hashes: Callable[[], set[str]]
+        self,
+        art_root: Path,
+        data_dir: Path,
+        live_hashes: Callable[[], set[str]],
+        vouches_for: Callable[[ArtworkRecord], bool],
     ) -> None:
+        """Take what tells which hashes are in use, and whether a file that still
+        looks like its record has the content that the record says."""
         self.art_root = art_root.resolve()
         self.files = ThumbnailFiles(data_dir / "thumbnails", FILE_PREFIX, live_hashes)
+        self._vouches_for = vouches_for
         self._rendering = threading.BoundedSemaphore(MAX_RENDERING)
 
     def source_path(self, record: ArtworkRecord) -> Path:
@@ -78,38 +84,37 @@ class ThumbnailStore:
             return False
 
     @staticmethod
-    def _source_unchanged(
-        source: Path,
-        source_file: BinaryIO,
-        before: os.stat_result,
-        source_sha256: str,
-    ) -> bool:
-        after = os.fstat(source_file.fileno())
+    def _source_unchanged(source: Path, before: os.stat_result) -> bool:
         try:
-            current = source.stat()
-            current_sha256 = file_sha256(source)
+            after = source.stat()
         except FileNotFoundError:
             return False
-        before_identity = (
-            before.st_dev,
-            before.st_ino,
-            before.st_size,
-            before.st_mtime_ns,
-        )
-        after_identity = (
+        return (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns) == (
             after.st_dev,
             after.st_ino,
             after.st_size,
             after.st_mtime_ns,
         )
-        return (
-            before_identity == after_identity
-            and (current.st_dev, current.st_ino) == (after.st_dev, after.st_ino)
-            and current_sha256 == source_sha256
-        )
+
+    def _render(self, source_file: BinaryIO, sha256: str) -> bytes | None:
+        """Render the picture, or return None when its content is not as hashed."""
+        with self._rendering:
+            source_file.seek(0)
+            original = source_file.read()
+            # What is rendered is what is hashed, so no thumbnail can be stored under
+            # the hash of another picture, however the file changes meanwhile.
+            if hashlib.sha256(original).hexdigest() != sha256:
+                return None
+            with Image.open(BytesIO(original)) as opened:
+                return render_webp(opened, MAX_EDGE)
 
     def get(self, record: ArtworkRecord) -> bytes:
-        """Return a current thumbnail, retrying if the source changes meanwhile."""
+        """Return a current thumbnail, retrying if the source changes meanwhile.
+
+        The original may be on a network share, so it is not read for a stored one
+        while it looks as it was scanned, and once to make a missing one.
+        """
+        trusted = self._vouches_for(record)
         for _ in range(3):
             source = self.source_path(record)
             try:
@@ -118,19 +123,23 @@ class ThumbnailStore:
                 raise ArtworkSourceNotFoundError(str(error)) from error
             with source_file:
                 before = os.fstat(source_file.fileno())
-                source_sha256 = hashlib.file_digest(source_file, "sha256").hexdigest()
-                with self.files.using(source_sha256):
-                    content = self.files.read(source_sha256)
+                looks_known = (before.st_size, before.st_mtime) == (
+                    record.file_size,
+                    record.modified_at,
+                )
+                if trusted and looks_known:
+                    sha256 = record.sha256
+                    trusted = False  # Unless this works, only reading it tells.
+                else:
+                    sha256 = hashlib.file_digest(source_file, "sha256").hexdigest()
+                with self.files.using(sha256):
+                    content = self.files.read(sha256)
                     stored = content is not None and self._is_intact(content)
-                    if content is None or not stored:
-                        source_file.seek(0)
-                        with self._rendering, Image.open(source_file) as opened:
-                            content = render_webp(opened, MAX_EDGE)
-                    if not self._source_unchanged(
-                        source, source_file, before, source_sha256
-                    ):
+                    if not stored:
+                        content = self._render(source_file, sha256)
+                    if content is None or not self._source_unchanged(source, before):
                         continue
                     if not stored:
-                        self.files.save(source_sha256, content)
+                        self.files.save(sha256, content)
                 return content
         raise OSError("Artwork source changed repeatedly during thumbnail generation")
