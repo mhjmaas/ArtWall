@@ -23,10 +23,6 @@ ON_SCREEN = """() => [...document.querySelectorAll('[data-artwork-id]')]
         const { left, right } = link.getBoundingClientRect();
         return right > 0 && left < window.innerWidth;
     })"""
-# Whether every artwork on the wall with one of these contents has its picture.
-LOADED = """(contents) => [...document.querySelectorAll('[data-artwork-id]')]
-    .filter((link) => contents.includes(link.dataset.artworkId.split(':')[1]))
-    .every((link) => !link.querySelector("[data-picture='loading']"))"""
 ALL_ON_SCREEN_LOADED = f"""() => {{
     const links = ({ON_SCREEN})();
     return links.length > 5 &&
@@ -124,20 +120,15 @@ def test_artwork_on_screen_loads_before_the_rest(
         next_frames(page)
         on_screen = hashes_on_screen(page)
         order: list[str] = []
-        while True:
-            # The page asks for the next thumbnail before it shows the last one.
-            wait_until(
-                page,
-                lambda: bool(held) or page.evaluate(LOADED, order),
-                "another thumbnail, or the last one shown",
-            )
-            next_frames(page)
-            if not held:
-                break
+        # What had started, the new screen, and one of the rest. The page asks for
+        # the next thumbnail some time after an answer, so a moment without a
+        # request does not mean that it has them all.
+        for _ in range(len(started) + len(on_screen) + 1):
+            wait_until(page, lambda: bool(held), "another thumbnail")
             route = held.pop(0)
             order.append(requested(route))
             route.continue_()
 
         assert set(order[:4]) == started
-        assert set(order[4 : 4 + len(on_screen)]) == on_screen
-        assert len(order) > 4 + len(on_screen)
+        assert set(order[4:-1]) == on_screen
+        assert order[-1] not in started | on_screen

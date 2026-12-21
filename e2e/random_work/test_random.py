@@ -36,10 +36,14 @@ def search(page: Page, words: str) -> None:
 
 
 def choose(page: Page, position: int) -> None:
-    """Let the server's next choices be the artwork at a position of the wall."""
+    """Let the server's next choices be the artwork at a position of the wall.
+
+    The newest route answers, so an earlier choice stays in place below it. Without
+    any route the browser stops holding requests, and after it starts again the page's
+    next request can still slip past to the server.
+    """
     url = f"/api/art?offset={position}&limit=1"
     artwork = page.request.get(url).json()["items"][0]
-    page.unroute(RANDOM)
     page.route(
         RANDOM,
         lambda route: route.fulfill(json={"artwork": artwork, "position": position}),
@@ -160,12 +164,15 @@ def test_random_shows_before_anything_else_arrives(
     """The artwork and its thumbnail were chosen ahead of time."""
     with numbered_wall(browser, tmp_path, 130, **CALM) as page:
         choose(page, 125)
+        # Away from the first page, so that no answer to it is taken for the next's.
+        page.goto("about:blank")
+        # By its whole name, because the hash of another artwork can contain 125.
         with page.expect_response(
             lambda response: (
-                "/api/art/thumbnail" in response.url and "125" in response.url
+                "/api/art/thumbnail" in response.url and "Piece_125" in response.url
             )
         ) as thumbnail:
-            page.reload()
+            page.goto("/")
         handled(page, thumbnail.value)
         page.route("**/api/**", lambda route: None)
         random_button(page).click()

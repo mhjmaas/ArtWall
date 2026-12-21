@@ -182,11 +182,13 @@ def test_the_model_meanwhile_leads_back_to_step_one_after_the_scan_ended(
         page.goto("/", wait_until="domcontentloaded")
         page.get_by_role("button", name="Connect the model meanwhile").click()
         expect(heading(page)).to_have_text("Who does the work?")
-        page.unroute("**/api/scan/events")
+        # Over the other route, not in its place: without any, a request can slip past
+        # to the server, whose events never finish.
+        page.route("**/api/scan/events", scanned)
         with page.expect_event(
             "requestfinished", lambda request: "/api/scan/events" in request.url
         ):
-            page.route("**/api/scan/events", scanned)
+            pass
         next_frames(page)
 
         press(page, "Skip for now")
