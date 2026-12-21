@@ -1,5 +1,6 @@
 /** What the Curator's page, the ledge, and the menu say about the queue. */
 
+import { clockTime } from "@/lib/told";
 import type { QueueState, QueueStatus } from "./queueApi";
 
 export const count = (number: number) => number.toLocaleString("en-US");
@@ -74,6 +75,22 @@ export function headingText(status: QueueStatus): string {
     default:
       return "";
   }
+}
+
+/** How many works wait for WikiArt and until when; null while none does. */
+export function wikiArtWait(
+  status: QueueStatus,
+): { who: string; why: string } | null {
+  const { wikiart, state, counts } = status;
+  if (!wikiart || !["working", "pausing", "paused"].includes(state)) {
+    return null;
+  }
+  const time = clockTime(wikiart.again_at);
+  const others = state === "working" && counts.waiting > wikiart.works;
+  return {
+    who: `${works(wikiart.works)} ${wikiart.works === 1 ? "waits" : "wait"} for WikiArt.`,
+    why: `It answers ${count(wikiart.per_hour)} times an hour, and goes on at ${time}.${others ? " The Curator does other works meanwhile." : ""}`,
+  };
 }
 
 /** The line about the Curator in the menu; null where the model says it. */

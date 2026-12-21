@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 
@@ -47,12 +47,18 @@ class CuratorQueueStore:
             advance_snapshot(connection)
         return added
 
-    def take(self, most: int) -> list[Queued]:
-        """Return the next works to curate, at most this many, and keep them busy
-        until they are done or released."""
+    def take(self, most: int, leave_out: Collection[str] = ()) -> list[Queued]:
+        """Return the next works to curate, at most this many and without some that
+        wait for something else, and keep them busy until they are done or
+        released."""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            return entries.take(connection, most)
+            return entries.take(connection, most, leave_out)
+
+    def still_waiting(self, artwork_ids: Collection[str]) -> set[str]:
+        """Return those of the works that are in the queue."""
+        with self._connect() as connection:
+            return entries.still_waiting(connection, artwork_ids)
 
     def add(
         self,

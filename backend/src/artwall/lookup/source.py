@@ -34,6 +34,17 @@ class Limits:
 
     per_minute: int
     at_once: int
+    per_hour: int | None = None
+    """None for a source that does not count the hour."""
+
+
+@dataclass(frozen=True)
+class Codes:
+    """The two keys with which a user signs in to WikiArt."""
+
+    # Never shown, so they stay out of logs and tracebacks too.
+    access: str = field(repr=False)
+    secret: str = field(repr=False)
 
 
 @dataclass(frozen=True)
@@ -58,11 +69,13 @@ class Source:
     """May have {contact}, for the contact information."""
     # Never shown, so it stays out of logs and tracebacks too.
     key: str | None = field(default=None, repr=False)
+    codes: Codes | None = field(default=None, repr=False)
+    """Only WikiArt has them, and it works only with them."""
 
     @property
     def built_in(self) -> bool:
         """Whether Artwall knows how to search it, so that it has nothing to set up."""
-        return self.id == WIKIDATA_ID
+        return self.id in BUILT_IN_IDS
 
     @property
     def has_place_for_key(self) -> bool:
@@ -123,6 +136,30 @@ WIKIDATA = Source(
     ),
 )
 """Built in: always first, and only switched on or off, or paced."""
+
+WIKIART_ID = "wikiart"
+WIKIART = Source(
+    id=WIKIART_ID,
+    name="WikiArt",
+    enabled=False,
+    search_address="",
+    results_path="",
+    details_address="",
+    # What Artwall makes of each work that WikiArt answers with.
+    fields=FieldMapping(
+        title="title",
+        artist="artist",
+        year="year",
+        style="style",
+        description="description",
+        tags="tags",
+        picture="picture",
+        link="link",
+    ),
+)
+"""Built in: off until the user gives the keys that WikiArt gave them."""
+
+BUILT_IN_IDS = (WIKIDATA_ID, WIKIART_ID)
 
 
 @dataclass(frozen=True)

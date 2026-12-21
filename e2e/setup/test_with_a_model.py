@@ -40,6 +40,8 @@ def test_with_a_model_the_curator_suggests_the_lists_and_starts(
         press(page, "Next")
         connect(page, fake.address, fake.name)
         press(page, "Next")
+        expect(page.get_by_text("instead of guessing them")).to_be_visible()
+        press(page, "Next")
 
         expect(heading(page)).to_have_text("How do you want to sort it?")
         expect(
@@ -98,10 +100,10 @@ def test_connecting_a_model_on_a_phone(
         assert listbox["y"] + listbox["height"] <= bottom["y"]
         models(page, name=fake.name).click()
         press(page, "Next")
-        expect(heading(page)).to_have_text("How do you want to sort it?")
+        expect(heading(page)).to_have_text("Where do details come from?")
 
 
-def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_three(
+def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_four(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
     with first_visit_with_a_model(
@@ -110,6 +112,7 @@ def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_three(
         mark(page, "Albums", "Art")
         press(page, "Next")
         connect(page, fake.address, fake.name)
+        press(page, "Next")
         press(page, "Next")
         page.get_by_role("button", name="Let the Curator suggest lists").click()
 
@@ -202,4 +205,4 @@ def test_after_trying_the_setup_can_be_changed(
         page.get_by_role("button", name="Change the setup").click()
 
         expect(heading(page)).to_have_text("Which folders hold art?")
-        expect(step_count(page)).to_have_text("Step 1 of 4")
+        expect(step_count(page)).to_have_text("Step 1 of 5")

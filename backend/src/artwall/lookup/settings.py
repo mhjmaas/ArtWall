@@ -16,6 +16,8 @@ def paced(settings: LimitsInput, source: Source) -> Source:
     limits = Limits(
         per_minute=settings.per_minute or limits.per_minute,
         at_once=settings.at_once or limits.at_once,
+        # Only for a source that counts the hour.
+        per_hour=limits.per_hour and (settings.per_hour or limits.per_hour),
     )
     # Left to follow what the source allows, while that is what it is.
     return replace(

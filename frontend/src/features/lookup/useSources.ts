@@ -1,15 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { fieldProblems, reasonOf, RequestError } from "@/lib/api";
 import {
   changeCount,
   draftOf,
   removeSource,
-  requestSources,
   saveSource,
-  switchSource,
   type Source,
   type SourceDraft,
 } from "./sourceApi";
+import { useSourceList } from "./useSourceList";
 import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
 
 export type SourceProblems = Partial<Record<string, string>>;
@@ -44,6 +43,8 @@ export interface Sources {
   /** Open a source, or null for a new one. */
   open: (source: Source | null) => void;
   setEnabled: (source: Source, enabled: boolean) => void;
+  /** A source changed besides what is in the form. */
+  replace: (source: Source) => void;
   /** What went wrong last, and what went well. */
   error: string | null;
   note: string | null;
@@ -51,18 +52,16 @@ export interface Sources {
 
 /** Load the metadata sources, and change them one at a time in a form. */
 export function useSources(onLeave: () => void): Sources {
-  const [list, setList] = useState<Source[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [attempt, setAttempt] = useState(0);
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => draftOf(null));
   const [problems, setProblems] = useState<SourceProblems>({});
   const [saving, setSaving] = useState(false);
   const [opened, setOpened] = useState(0);
   const [stops, setStops] = useState(0);
-  const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
-  const switchingRef = useRef(new Set<string>());
+
+  const sources = useSourceList((loaded) => show(loaded[0] ?? null));
+  const { list, change, replace, setError } = sources;
 
   const source = list?.find(({ id }) => id === openId) ?? null;
   const changes = changeCount(source, draft);
@@ -75,29 +74,6 @@ export function useSources(onLeave: () => void): Sources {
     setError(null);
     setNote(null);
   };
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoadError(null);
-    requestSources(controller.signal).then(
-      (loaded) => {
-        setList(loaded);
-        show(loaded[0] ?? null);
-      },
-      (reason: unknown) => {
-        if (!controller.signal.aborted) {
-          setLoadError(reasonOf(reason));
-        }
-      },
-    );
-    return () => controller.abort();
-  }, [attempt]);
-
-  const replace = (saved: Source) =>
-    setList(
-      (latest) =>
-        latest?.map((one) => (one.id === saved.id ? saved : one)) ?? null,
-    );
 
   const refuse = (refused: SourceProblems) => {
     setProblems(refused);
@@ -114,7 +90,7 @@ export function useSources(onLeave: () => void): Sources {
     try {
       const saved = await saveSource(source, draft);
       if (openId === null) {
-        setList((latest) => [...(latest ?? []), saved]);
+        change((latest) => [...latest, saved]);
       } else {
         replace(saved);
       }
@@ -148,33 +124,17 @@ export function useSources(onLeave: () => void): Sources {
     } finally {
       setSaving(false);
     }
-    const others = (sources: Source[] | null) =>
-      sources?.filter(({ id }) => id !== source.id) ?? [];
-    setList(others);
-    show(others(list)[0] ?? null);
+    const others = (all: Source[]) =>
+      all.filter(({ id }) => id !== source.id);
+    change(others);
+    show(others(list ?? [])[0] ?? null);
     setNote(`${source.name} removed.`);
-  };
-
-  const setEnabled = async (switched: Source, enabled: boolean) => {
-    const switching = switchingRef.current;
-    if (switching.has(switched.id)) {
-      return;
-    }
-    switching.add(switched.id);
-    setError(null);
-    try {
-      replace(await switchSource(switched.id, enabled));
-    } catch (reason: unknown) {
-      setError(`${switched.name} could not be switched. ${reasonOf(reason)}`);
-    } finally {
-      switching.delete(switched.id);
-    }
   };
 
   return {
     list,
-    loadError,
-    reload: () => setAttempt((count) => count + 1),
+    loadError: sources.loadError,
+    reload: sources.reload,
     form: {
       source,
       draft,
@@ -216,8 +176,9 @@ export function useSources(onLeave: () => void): Sources {
         });
       }
     },
-    setEnabled: (switched, enabled) => void setEnabled(switched, enabled),
-    error,
+    setEnabled: sources.setEnabled,
+    replace,
+    error: sources.error,
     note,
   };
 }

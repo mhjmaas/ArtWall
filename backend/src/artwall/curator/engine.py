@@ -88,7 +88,9 @@ async def run_task(
         found = TaskOutcome(
             output, task.limits, tuple(workbench.steps), stopped, problem
         )
-        if stopped or problem:
+        if workbench.waits_until is not None:
+            found = replace(found, waits_until=workbench.waits_until)
+        if found.result != "Done":
             workbench.entries.append(why_stopped(found.result))
         return replace(found, entries=tuple(workbench.entries))
 
@@ -123,6 +125,8 @@ async def _converse(
         usage_limits=UsageLimits(request_limit=task.limits.requests),
     ) as run:
         async for node in run:
+            if workbench.waits_until is not None:
+                return ""  # Its work starts over once WikiArt can be asked.
             if Agent.is_model_request_node(node):
                 workbench.entries.extend(asked_again(node.request))
                 asked_at = time.monotonic()

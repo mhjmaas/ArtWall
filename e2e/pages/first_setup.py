@@ -14,7 +14,7 @@ from pages.proposal import LOOK, PROPOSE
 from support.fake_model import FakeModel, open_model
 from support.fake_source import BEDROOM, Museum
 from support.folder_walls import DESKTOP
-from support.server import running_server
+from support.server import NOWHERE, running_server
 
 
 @contextmanager
@@ -23,9 +23,12 @@ def first_visit(
     art_root: Path,
     data_dir: Path,
     screen: dict[str, int] = DESKTOP,
+    wikiart: str = NOWHERE,
 ) -> Iterator[Page]:
     """Open a fresh server whose setup was never opened, at the wall."""
-    with running_server(art_root, data_dir, setup_finished=False) as base_url:
+    with running_server(
+        art_root, data_dir, wikiart=wikiart, setup_finished=False
+    ) as base_url:
         page = browser.new_page(base_url=base_url, viewport=screen)
         open_first_time(page)
         yield page
@@ -82,6 +85,13 @@ def step_count(page: Page) -> Locator:
 def press(page: Page, name: str) -> None:
     """Press a button on the ledge: Back, Next, or Skip for now."""
     ledge(page).get_by_role("button", name=name, exact=True).click()
+
+
+def go_to(page: Page, step: str) -> None:
+    """Open the setup at a step, as it was left there."""
+    stepped = page.request.put("/api/first-setup/step", data={"step": step})
+    assert stepped.ok, stepped.text()
+    page.goto("/first-setup", wait_until="domcontentloaded")
 
 
 def summary_row(page: Page, name: str) -> Locator:

@@ -37,7 +37,8 @@ def wait_for_server(process: subprocess.Popen[bytes], port: int) -> None:
 
 
 NOWHERE = "http://127.0.0.1:9"
-"""Where nothing answers, in place of Wikidata, so that no test ever calls it."""
+"""Where nothing answers, in place of Wikidata and WikiArt, so that no test ever
+calls them."""
 
 
 @contextmanager
@@ -46,10 +47,11 @@ def running_server(
     data_dir: Path,
     wikidata: str = NOWHERE,
     *,
+    wikiart: str = NOWHERE,
     setup_finished: bool = True,
 ) -> Iterator[str]:
     """Run an isolated standalone server and return its base URL. Wikidata and
-    Commons are at the given address.
+    Commons are at the given address, and so is WikiArt.
 
     Its first-time setup is finished, as a user who set it up left it, so that the
     wall opens; the tests of the setup itself ask for one that is not.
@@ -66,6 +68,7 @@ def running_server(
         "DATA_DIR": str(data_dir),
         "WIKIDATA_ADDRESS": wikidata,
         "COMMONS_ADDRESS": wikidata,
+        "WIKIART_ADDRESS": wikiart,
     }
     if setup_finished:
         SetupStore(data_dir).finish()

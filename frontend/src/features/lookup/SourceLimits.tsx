@@ -7,7 +7,7 @@ import {
 } from "./sourceApi";
 import type { SourceForm } from "./useSources";
 
-const PART = ["per_minute", "at_once", "header_name", "header_value"];
+const PART = ["per_minute", "at_once", "per_hour", "header_name", "header_value"];
 
 interface SourceLimitsProps {
   form: SourceForm;
@@ -71,6 +71,7 @@ export default function SourceLimits({ form, field }: SourceLimitsProps) {
                   </select>
                 )}
               </EditField>
+              {source?.per_hour && field("per_hour", "Requests per hour", "400")}
             </div>
             <p className="edit-note source-note">
               {source?.limits_note ??

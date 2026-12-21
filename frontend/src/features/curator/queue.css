@@ -136,6 +136,11 @@
     white-space: nowrap;
   }
 
+  .queue-waits {
+    margin: 12px 0 0;
+    line-height: 1.4;
+  }
+
   .queue-count {
     margin: 14px 0 8px;
     font-family: var(--font-wall);

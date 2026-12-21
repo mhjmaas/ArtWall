@@ -59,6 +59,7 @@ def queue_status(
     finished: list[dict[str, Any]],
     seconds_a_work: float | None,
     retry_in: float | None,
+    wikiart: dict[str, Any] | None,
 ) -> dict[str, Any]:
     """Tell how far the queue is, and what the Curator does now."""
     state = _state(progress, has_model=has_model, lost=lost, busy=bool(busy))
@@ -77,6 +78,8 @@ def queue_status(
         "retry_in": round(retry_in)
         if state == "lost" and retry_in is not None
         else None,
+        # The works that need WikiArt, until it can be asked again.
+        "wikiart": wikiart,
         "busy": [
             {
                 "id": work.artwork_id,

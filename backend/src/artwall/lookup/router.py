@@ -3,11 +3,8 @@ looking up an artwork: one source's results, and their pictures."""
 
 from __future__ import annotations
 
-import math
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
-from dataclasses import asdict, fields, replace
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body, HTTPException
@@ -16,22 +13,24 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from artwall.catalog.store import Catalog
-from artwall.core.form_input import refused_field, validated
+from artwall.core.form_input import validated
 from artwall.lookup.client import SourceBusyError, SourceError
 from artwall.lookup.considered import considered_by_source, remembered
 from artwall.lookup.contact import UnreadableContactError
 from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.etiquette import (
-    etiquette_of,
-    is_known,
-    limits_of,
-    receives_contact,
-)
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.search import SourceResult, search
+from artwall.lookup.search import search
 from artwall.lookup.settings import applied, blank, paced
-from artwall.lookup.source import WIKIDATA_ID, FieldMapping, Source
+from artwall.lookup.shown import (
+    busy_problem,
+    payload_of,
+    public_source,
+    report_of,
+    shown_result,
+    store_problems,
+)
+from artwall.lookup.source import BUILT_IN_IDS
 from artwall.lookup.source_input import (
     BuiltInTestInput,
     ConsideredInput,
@@ -41,71 +40,17 @@ from artwall.lookup.source_input import (
     SourceInput,
     SourceTestInput,
 )
+from artwall.lookup.spent import told
 from artwall.lookup.store import (
-    BuiltInSourceError,
-    DuplicateSourceNameError,
-    SourceNotFoundError,
     SourceStore,
-    UnreadableSourcesError,
 )
+from artwall.lookup.wikiart.details import completed
 
 
 class EnabledInput(BaseModel):
     """Whether a source is on."""
 
     enabled: bool
-
-
-def _public(source: Source) -> dict[str, Any]:
-    """Return a source without its key, with what it allows and what it receives."""
-    shown = asdict(source)
-    del shown["key"]
-    del shown["limits"]
-    etiquette = etiquette_of(source.id)
-    return {
-        **shown,
-        "built_in": source.built_in,
-        "has_key": source.key is not None,
-        **asdict(limits_of(source)),
-        "default_per_minute": etiquette.limits.per_minute,
-        "default_at_once": etiquette.limits.at_once,
-        "limits_note": etiquette.allows,
-        "known": is_known(source.id),
-        "receives_contact": receives_contact(source),
-    }
-
-
-def _report(source: Source, words: str, found: list[SourceResult]) -> str:
-    """Tell the first result, and which details no result had."""
-    if not found:
-        return f"It answers, but found nothing for “{words}”. Try other words."
-    first = found[0]
-    facts = [first.title or "Untitled", first.artist, first.year and str(first.year)]
-    report = f"It works. First result: {', '.join(filter(None, facts))}."
-    empty = [
-        one.name
-        for one in fields(FieldMapping)
-        if getattr(source.fields, one.name)
-        and not any(getattr(result, one.name) for result in found)
-    ]
-    return f"{report} No result has this: {', '.join(empty)}." if empty else report
-
-
-@contextmanager
-def store_problems() -> Iterator[None]:
-    """Tell what went wrong with the stored sources."""
-    try:
-        yield
-    except SourceNotFoundError as error:
-        raise HTTPException(404, "This source was removed.") from error
-    except BuiltInSourceError as error:
-        raise HTTPException(409, "Wikidata is built in, so it stays.") from error
-    except DuplicateSourceNameError as error:
-        raise refused_field("name", "Another source has this name.") from error
-    except UnreadableSourcesError as error:
-        raise HTTPException(500, str(error)) from error
-    except OSError as error:
-        raise HTTPException(500, "The sources could not be stored.") from error
 
 
 def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
@@ -136,7 +81,7 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
     def list_sources() -> dict[str, Any]:
         """List the sources in the order in which they are searched."""
         with store_problems():
-            return {"sources": [_public(source) for source in store.list()]}
+            return {"sources": [public_source(source) for source in store.list()]}
 
     @router.post("/api/sources", status_code=201)
     def add_source(payload: Annotated[Any, Body()]) -> dict[str, Any]:
@@ -145,20 +90,20 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
         source = applied(settings, blank(uuid.uuid4().hex, settings.name))
         with store_problems():
             store.add(source)
-        return _public(source)
+        return public_source(source)
 
     @router.put("/api/sources/{source_id}")
     def save_source(source_id: str, payload: Annotated[Any, Body()]) -> dict[str, Any]:
-        """Replace the settings of a source. Of Wikidata, only its limits."""
+        """Replace the settings of a source. Of a built-in one, its limits."""
         with store_problems():
             if store.get(source_id).built_in:
                 limits = validated(LimitsInput, payload)
-                return _public(
+                return public_source(
                     store.change(source_id, lambda stored: paced(limits, stored))
                 )
         settings = validated(SourceInput, payload)
         with store_problems():
-            return _public(
+            return public_source(
                 store.change(
                     source_id,
                     lambda stored: applied(
@@ -171,7 +116,7 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
     def switch_source(source_id: str, payload: EnabledInput) -> dict[str, Any]:
         """Turn a source on or off."""
         with store_problems():
-            return _public(store.set_enabled(source_id, payload.enabled))
+            return public_source(store.set_enabled(source_id, payload.enabled))
 
     @router.delete("/api/sources/{source_id}", status_code=204)
     def remove_source(source_id: str) -> None:
@@ -183,10 +128,10 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
     async def test_source(payload: Annotated[Any, Body()]) -> dict[str, Any]:
         """Search with the given settings, and tell what came of it."""
         settings: SourceTestInput | BuiltInTestInput
-        if isinstance(payload, dict) and payload.get("id") == WIKIDATA_ID:
+        if isinstance(payload, dict) and payload.get("id") in BUILT_IN_IDS:
             settings = validated(BuiltInTestInput, payload)
             with store_problems():
-                stored = await run_in_threadpool(store.get, WIKIDATA_ID)
+                stored = await run_in_threadpool(store.get, settings.id)
             source = paced(settings, stored)
         else:
             settings = validated(SourceTestInput, payload)
@@ -199,32 +144,14 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
             # A test always asks the source itself.
             found = await search(source, settings.words, courtesy, fresh=True)
         except SourceError as error:
-            return {"problem": error.part, "message": str(error), "first": None}
+            return {"problem": error.part, "message": told(error), "first": None}
         return {
             "problem": None,
-            "message": _report(source, settings.words, found),
-            "first": asdict(found[0]) if found else None,
+            "message": report_of(source, settings.words, found),
+            "first": shown_result(found[0]) if found else None,
         }
 
     return router
-
-
-def _payload(reference: str, result: SourceResult) -> dict[str, Any]:
-    """Return a result with Artwall's own address in place of the picture's."""
-    shown = asdict(result)
-    picture = shown.pop("picture")
-    return {
-        "reference": reference,
-        **shown,
-        "picture_url": picture and f"/api/lookup/pictures/{reference}",
-    }
-
-
-def _busy(error: SourceBusyError) -> HTTPException:
-    """Tell the user how long the source asked to wait."""
-    return HTTPException(
-        503, str(error), headers={"Retry-After": str(math.ceil(error.seconds))}
-    )
 
 
 def create_lookup_router(
@@ -248,7 +175,7 @@ def create_lookup_router(
                 {
                     "id": source.id,
                     "name": source.name,
-                    "results": list(map(_payload, references, results)),
+                    "results": list(map(payload_of, references, results)),
                 }
                 for source, references, results in remembered(considered, recent)
             ]
@@ -267,11 +194,25 @@ def create_lookup_router(
         try:
             results = await search(source, asked.words, courtesy, fresh=asked.fresh)
         except SourceBusyError as error:
-            raise _busy(error) from error
+            raise busy_problem(error) from error
         except SourceError as error:
             raise HTTPException(502, str(error)) from error
         references = recent.remember(source, results)
-        return {"results": list(map(_payload, references, results))}
+        return {"results": list(map(payload_of, references, results))}
+
+    @router.post("/api/lookup/results/{reference}/details")
+    async def complete_result(reference: str) -> dict[str, Any]:
+        """Return a result with the details that its search did not ask for."""
+        with store_problems():
+            try:
+                found = await completed(reference, store, recent, courtesy)
+            except SourceBusyError as error:
+                raise busy_problem(error) from error
+            except SourceError as error:
+                raise HTTPException(502, str(error)) from error
+        if found is None:
+            raise HTTPException(404, "There is no such result. Search again.")
+        return payload_of(reference, found.result)
 
     @router.get("/api/lookup/pictures/{reference}")
     async def found_picture(reference: str) -> Response:
@@ -284,7 +225,7 @@ def create_lookup_router(
                 found.source, found.result.picture, courtesy
             )
         except SourceBusyError as error:
-            raise _busy(error) from error
+            raise busy_problem(error) from error
         except (SourceError, UnusablePictureError) as error:
             raise HTTPException(502, str(error)) from error
         return Response(

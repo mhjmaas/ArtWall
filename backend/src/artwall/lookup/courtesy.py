@@ -1,6 +1,6 @@
 """Everything that makes Artwall a polite guest of the sources, shared by every
-request: the turns, the answers that were kept, who to say is asking, and where
-Wikidata is."""
+request: the turns, the answers that were kept, who to say is asking, the session at
+WikiArt, and where the built-in sources are."""
 
 from __future__ import annotations
 
@@ -19,15 +19,30 @@ from artwall.lookup.etiquette import (
     pool_of,
 )
 from artwall.lookup.pace import Pacer, Pacers
-from artwall.lookup.source import Source, WikidataSites, server_of
+from artwall.lookup.source import (
+    WIKIART_ID,
+    Source,
+    WikidataSites,
+    server_of,
+    web_url,
+)
+from artwall.lookup.wikiart.hours import HourlyCount
+from artwall.lookup.wikiart.sessions import Sessions
 
 
 class Courtesy:
     """One for as long as Artwall runs, because the limits hold for all requests."""
 
-    def __init__(self, data_dir: Path, wikidata: WikidataSites) -> None:
+    def __init__(
+        self, data_dir: Path, wikidata: WikidataSites, wikiart: str = ""
+    ) -> None:
         self.answers = AnswerCache(data_dir)
         self.wikidata = wikidata
+        self.wikiart = wikiart
+        """Where WikiArt is. Without an address, it cannot be asked."""
+        self.sessions = Sessions()
+        self.hours = HourlyCount(data_dir)
+        """What WikiArt was asked in the last hour."""
         self.contact = ContactStore(data_dir)
         self._pacers = Pacers()
 
@@ -40,6 +55,11 @@ class Courtesy:
         return self._pacers.existing(pool) or self._pacers.get(
             pool, etiquette_of(pool).limits
         )
+
+    def home(self, source: Source) -> set[tuple[str, str, int | None]]:
+        """Return the servers of a source, which alone get to see its keys."""
+        site = web_url(self.wikiart) if source.id == WIKIART_ID else None
+        return source.servers() if site is None else {server_of(site)}
 
     def headers(self, source: Source, url: httpx.URL) -> dict[str, str]:
         """Return the headers that say who asks for the address.

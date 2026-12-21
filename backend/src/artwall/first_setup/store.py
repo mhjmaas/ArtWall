@@ -14,7 +14,7 @@ from typing import Literal
 
 from pydantic import TypeAdapter
 
-Step = Literal["folders", "model", "lists", "ready", "tried"]
+Step = Literal["folders", "model", "sources", "lists", "ready", "tried"]
 
 
 @dataclass(frozen=True)

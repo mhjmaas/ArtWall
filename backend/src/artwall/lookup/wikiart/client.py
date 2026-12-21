@@ -1,0 +1,143 @@
+"""Asking WikiArt, as other sources are asked, but signed in with the user's keys."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from urllib.parse import urlencode
+
+from artwall.lookup.client import (
+    MAX_ANSWER_BYTES,
+    SourceBusyError,
+    SourceClient,
+    SourceError,
+)
+from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.etiquette import etiquette_of, limits_of
+from artwall.lookup.pace import Priority
+from artwall.lookup.source import Codes, Source
+from artwall.lookup.spent import SourceSpentError
+from artwall.lookup.stored_key import StoredKey
+from artwall.lookup.wikiart.hours import HourSpentError
+from artwall.lookup.wikiart.sessions import KeysRefusedError
+
+REFUSED = "WikiArt does not accept your keys. Copy them again under Metadata sources."
+NO_KEYS = "WikiArt needs your free keys. Add them under Metadata sources."
+UNREACHABLE = "WikiArt could not be reached. Try again later."
+BLOCKED = "WikiArt refused to answer. Try again later."
+
+SIGN_IN = "sign-in"
+
+
+class WikiArtClient(SourceClient):
+    """Sends requests to WikiArt with a session, which all of them share.
+
+    An answer is kept by its address without the session, and without the keys and
+    the session if WikiArt repeats them.
+    """
+
+    def __init__(
+        self,
+        source: Source,
+        courtesy: Courtesy,
+        *,
+        priority: Priority = Priority.BY_HAND,
+        fresh: bool = False,
+    ) -> None:
+        super().__init__(source, courtesy, priority=priority, fresh=fresh)
+        self._keep_out(None)
+
+    async def check(self, codes: Codes) -> None:
+        """Sign in with keys, to know whether they work. Raises KeysRefusedError, or
+        SourceError when WikiArt does not tell."""
+        await self._courtesy.sessions.check(codes, self._sign_in)
+
+    async def _load_json(self, address: str, label: str) -> bytes:
+        sessions = self._courtesy.sessions
+        while True:
+            session = await self._session()
+            try:
+                body = await self._load_signed(address, label, session)
+            except SourceError as error:
+                if error.part != "key":
+                    raise
+                # The session may have ended, which WikiArt does not announce.
+                if not sessions.ended(session):
+                    raise SourceError("address", BLOCKED) from None
+            else:
+                sessions.worked(session)
+                return body
+
+    async def _load_signed(self, address: str, label: str, session: str) -> bytes:
+        signed = f"{address}&{urlencode({'authSessionKey': session})}"
+        return await super()._load_json(signed, label)
+
+    async def _session(self) -> str:
+        """Return the session that all requests share, or sign in for it."""
+        if self._source.codes is None:
+            raise SourceError("key", NO_KEYS)
+        while True:
+            try:
+                session = await self._courtesy.sessions.get(
+                    self._source.codes, self._sign_in
+                )
+            except KeysRefusedError:
+                raise SourceError("key", REFUSED) from None
+            except SourceBusyError as busy:
+                if self._priority is Priority.BY_HAND or isinstance(
+                    busy, SourceSpentError
+                ):
+                    raise
+                # Not while signing in, for which a user may wait too.
+                await asyncio.sleep(busy.seconds)
+                continue
+            self._keep_out(session)
+            return session
+
+    async def _sign_in(self, codes: Codes) -> str:
+        """Return a new session. What WikiArt answers to wrong keys has the keys, so
+        nothing of it goes on."""
+        query = urlencode({"accessCode": codes.access, "secretCode": codes.secret})
+        address = f"{self._courtesy.wikiart}/en/Api/2/login?{query}"
+        asking = WikiArtClient(self._source, self._courtesy)
+        async with asking:
+            try:
+                answered = await asking._answered(
+                    address, SIGN_IN, "application/json", MAX_ANSWER_BYTES
+                )
+            except SourceBusyError:
+                raise
+            except SourceError:
+                raise SourceError("address", UNREACHABLE) from None
+        try:
+            answer = json.loads(answered.body)
+        except (ValueError, RecursionError):
+            answer = None
+        answer = answer if isinstance(answer, dict) else {}
+        session = answer.get("SessionKey")
+        if answered.status == 200 and isinstance(session, str) and session:
+            return session
+        problem = answer.get("Exception")
+        told = problem.get("Message") if isinstance(problem, dict) else None
+        # WikiArt answers with error 500 to wrong keys as well as to its own faults.
+        if str(told).startswith("Invalid Api/Secret"):
+            raise KeysRefusedError
+        raise SourceError("address", UNREACHABLE)
+
+    async def _count(self, label: str) -> None:
+        hours, source = self._courtesy.hours, self._source
+        per_hour = limits_of(source).per_hour or etiquette_of(source.id).limits.per_hour
+        assert per_hour is not None  # WikiArt always has a limit for the hour.
+        try:
+            if label == SIGN_IN:
+                await asyncio.to_thread(hours.sign_in, per_hour)
+            elif label != "picture":
+                # Pictures come from other servers, which only have a pace.
+                await asyncio.to_thread(hours.request, per_hour, self._priority)
+        except HourSpentError as spent:
+            what = "check keys" if label == SIGN_IN else "be asked"
+            raise SourceSpentError(source.name, spent.again_at, what) from None
+
+    def _keep_out(self, session: str | None) -> None:
+        codes = self._source.codes
+        self._key = StoredKey(*((codes.access, codes.secret) if codes else ()), session)

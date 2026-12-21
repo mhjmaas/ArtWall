@@ -19,11 +19,13 @@ def opened_artwork(
     data_dir: Path,
     link_title: str = "Sunset One",
     wikidata: str = NOWHERE,
+    wikiart: str = NOWHERE,
     **options: object,
 ) -> Iterator[Page]:
-    """Open an artwork of a fresh server from the wall, with Wikidata at an address."""
+    """Open an artwork of a fresh server from the wall, with Wikidata and WikiArt
+    at their addresses."""
     options.setdefault("viewport", {"width": 1440, "height": 900})
-    with running_server(art_root, data_dir, wikidata) as base_url:
+    with running_server(art_root, data_dir, wikidata, wikiart=wikiart) as base_url:
         page = browser.new_page(base_url=base_url, **options)
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)

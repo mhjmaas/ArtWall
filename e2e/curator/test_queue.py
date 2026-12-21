@@ -3,9 +3,10 @@ curating more art."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
-from playwright.sync_api import Browser, expect
+from playwright.sync_api import Browser, Route, expect
 
 from pages.curator_queue import curator_ready, ledge, now, progress, start_run
 from pages.wall import wait_for_artwork
@@ -151,3 +152,33 @@ def test_curating_more_art_later_asks_first(
         expect(question).to_be_hidden()
         waiting = page.request.get("/api/curator/queue").json()["counts"]["waiting"]
         assert waiting == 3
+
+
+def test_works_that_wait_for_wikiart_are_told_with_the_time(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(browser, art_root, tmp_path / "data", museum) as (page, _):
+        start_run(page)
+        told = page.request.get("/api/curator/queue").json()
+
+        def waiting(route: Route) -> None:
+            """Tell that some of the works wait until 15:40."""
+            at = page.evaluate("new Date(2026, 11, 21, 15, 39, 30).getTime() / 1000")
+            status = {
+                **told,
+                "state": "working",
+                "counts": {**told["counts"], "waiting": 3},
+                "wikiart": {"works": 2, "again_at": at, "per_hour": 400},
+            }
+            route.fulfill(
+                headers={"Content-Type": "text/event-stream"},
+                body=f"data: {json.dumps(status)}\n\n",
+            )
+
+        page.route("**/api/curator/queue/events", waiting)
+        page.goto("/curator", wait_until="domcontentloaded")
+
+        expect(progress(page)).to_contain_text(
+            "2 works wait for WikiArt. It answers 400 times an hour, and goes on at"
+            " 15:40. The Curator does other works meanwhile."
+        )

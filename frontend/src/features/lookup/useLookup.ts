@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { reasonOf, RequestError } from "@/lib/api";
 import {
+  completeResult,
   requestConsidered,
   searchSource,
   type FoundResult,
@@ -34,6 +35,8 @@ interface LookupState {
   /** The user was at the metadata sources after the last search. */
   sourcesVisited: boolean;
   chosen: FoundResult | null;
+  /** What there is to know about its details that are still missing. */
+  chosenNote: string | null;
   /** The answers are what the Curator considered, not a search. */
   considered: boolean;
 }
@@ -46,6 +49,7 @@ const CLOSED: LookupState = {
   error: null,
   sourcesVisited: false,
   chosen: null,
+  chosenNote: null,
   considered: false,
 };
 
@@ -112,7 +116,13 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
           ) ?? null,
       }));
 
-    const start = { answers: null, error: null, chosen: null, considered: false };
+    const start = {
+      answers: null,
+      error: null,
+      chosen: null,
+      chosenNote: null,
+      considered: false,
+    };
     if (!words.trim()) {
       update({ ...start, starting: false });
       return;
@@ -149,6 +159,35 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
             busy: error instanceof RequestError && error.status === 503,
           }),
       );
+    }
+  };
+
+  /** Ask for what the search left out of the result that the user picked. */
+  const complete = async (chosen: FoundResult) => {
+    const { reference } = chosen;
+    const signal = AbortSignal.any([
+      requestRef.current?.signal ?? new AbortController().signal,
+      AbortSignal.timeout(TIMEOUT_MS),
+    ]);
+    /** Another one may have been picked since. */
+    const about = (latest: LookupState, changes: Partial<LookupState>) =>
+      latest.chosen?.reference === reference ? changes : {};
+    try {
+      const full = await completeResult(chosen, signal);
+      setState((latest) => ({
+        ...latest,
+        ...about(latest, { chosen: full, chosenNote: null }),
+        answers:
+          latest.answers?.map((answer) => ({
+            ...answer,
+            results: answer.results.map((one) =>
+              one.reference === reference ? full : one,
+            ),
+          })) ?? null,
+      }));
+    } catch (error: unknown) {
+      const chosenNote = `Its style and description could not be loaded. ${reasonOf(error)}`;
+      setState((latest) => ({ ...latest, ...about(latest, { chosenNote }) }));
     }
   };
 
@@ -207,12 +246,18 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
     search: () => void search(state.words),
     searchAgain: () => void search(state.words, true),
     choose: (chosen) => {
+      const chosenNote = chosen.has_more
+        ? "Loading its style and description…"
+        : null;
+      if (chosen.has_more) {
+        void complete(chosen);
+      }
       if (beside) {
-        update({ chosen });
+        update({ chosen, chosenNote });
       } else {
         // On to the form, which shows what there is to choose from at its top.
         window.scrollTo(0, 0);
-        update({ chosen, open: false });
+        update({ chosen, chosenNote, open: false });
       }
     },
   };

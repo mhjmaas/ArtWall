@@ -6,6 +6,7 @@ hands Artwall an address. Only the references of its own task are accepted.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi.concurrency import run_in_threadpool
@@ -19,14 +20,32 @@ from artwall.curator.workbench import Workbench
 from artwall.lookup.client import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
+from artwall.lookup.recent_results import FoundResult
 from artwall.lookup.search import SourceResult, search
+from artwall.lookup.source import WIKIART_ID, Source
+from artwall.lookup.spent import SourceSpentError
+from artwall.lookup.wikiart.details import completed
 
 Words = Annotated[str, Field(min_length=1, max_length=200)]
 Reference = Annotated[str, Field(max_length=100)]
 UNKNOWN_REFERENCE = "There is no found result with this reference."
+OTHERS_FIRST = "Search the other sources first, with search_sources."
+ASK_WIKIART = (
+    "Not searched. Only when none of these results is the same work, search it with"
+    " search_wikiart."
+)
+WAITS = "WikiArt was asked as often as it allows in an hour, so this work waits."
+SEARCHING_WIKIART = "search WikiArt"
 
 
-def _result(reference: str, result: SourceResult) -> dict[str, object]:
+@dataclass(frozen=True)
+class SearchAnswer(Answer):
+    """What the sources answered, by source."""
+
+    value: dict[str, object]
+
+
+def result_for_model(reference: str, result: SourceResult) -> dict[str, object]:
     return {
         "reference": reference,
         "title": result.title,
@@ -45,14 +64,78 @@ async def search_sources(ctx: RunContext[Workbench], words: Words) -> Answer:
 
     Each result has a reference, by which you can look at its picture.
     """
+    sources, wikiart = await _switched_on(ctx.deps)
+    if not sources and wikiart is None:
+        raise ToolProblemError("search the sources", "No source is switched on.")
+    found = await _searched(ctx.deps, sources, words)
+    # Not before they answered, because a model may search WikiArt in the same turn.
+    ctx.deps.searched_others = True
+    if wikiart is None:
+        return found
+    # It answers only so many requests in an hour, so it is asked by itself.
+    steps = found.steps or ("Found no other source than WikiArt to search",)
+    return Answer({**found.value, "wikiart": ASK_WIKIART}, steps)
+
+
+async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
+    """Search WikiArt, which knows many well-known artists. Use it only when no
+    result of search_sources is the same work.
+
+    Each result has a reference, by which you can look at its picture.
+    """
+    sources, wikiart = await _switched_on(ctx.deps)
+    if wikiart is None:
+        raise ToolProblemError(SEARCHING_WIKIART, "WikiArt is switched off.")
+    if sources and not ctx.deps.searched_others:
+        raise ToolProblemError(SEARCHING_WIKIART, OTHERS_FIRST)
+    try:
+        return await _searched(ctx.deps, [wikiart], words)
+    except SourceSpentError as spent:
+        raise _waiting(ctx.deps, spent) from spent
+
+
+async def with_details(ctx: RunContext[Workbench], found: FoundResult) -> FoundResult:
+    """Return a result with all its details, which a search leaves out for some.
+    Without an answer to that, it stays as it is."""
     library = ctx.deps.library
+    try:
+        full = await completed(
+            found.reference,
+            library.sources,
+            library.recent,
+            library.courtesy,
+            priority=Priority.CURATOR,
+        )
+    except SourceSpentError as spent:
+        raise _waiting(ctx.deps, spent) from spent
+    except SourceError:
+        return found
+    return full or found
+
+
+def _waiting(workbench: Workbench, spent: SourceSpentError) -> ToolProblemError:
+    """End the task, because its work waits for WikiArt."""
+    workbench.waits_until = spent.again_at
+    return ToolProblemError(SEARCHING_WIKIART, WAITS)
+
+
+async def _switched_on(workbench: Workbench) -> tuple[list[Source], Source | None]:
+    """Return the sources that are on, with WikiArt by itself."""
     sources = [
         source
-        for source in await run_in_threadpool(library.sources.list)
+        for source in await run_in_threadpool(workbench.library.sources.list)
         if source.enabled
     ]
-    if not sources:
-        raise ToolProblemError("search the sources", "No source is switched on.")
+    wikiart = next((one for one in sources if one.id == WIKIART_ID), None)
+    return [one for one in sources if one.id != WIKIART_ID], wikiart
+
+
+async def _searched(
+    workbench: Workbench, sources: list[Source], words: str
+) -> SearchAnswer:
+    """Search the sources one after the other. One that fails tells why, except
+    that an hour that is spent ends the search."""
+    library = workbench.library
     answers: list[dict[str, object]] = []
     steps: list[str] = []
     for source in sources:
@@ -60,20 +143,22 @@ async def search_sources(ctx: RunContext[Workbench], words: Words) -> Answer:
             results = await search(
                 source, words, library.courtesy, priority=Priority.CURATOR
             )
+        except SourceSpentError:
+            raise
         except SourceError as error:
             answers.append({"source": source.name, "problem": str(error)})
             steps.append(f"Could not search {source.name}: {error}")
             continue
         references = library.recent.remember(source, results)
-        ctx.deps.references.update(references)
+        workbench.references.update(references)
         answers.append(
             {
                 "source": source.name,
-                "results": list(map(_result, references, results)),
+                "results": list(map(result_for_model, references, results)),
             }
         )
         steps.append(f"Searched {source.name} for “{words}”")
-    return Answer({"sources": answers}, tuple(steps))
+    return SearchAnswer({"sources": answers}, tuple(steps))
 
 
 async def look_at_found_picture(

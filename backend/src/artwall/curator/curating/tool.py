@@ -21,7 +21,11 @@ from artwall.catalog.lists.entries import ListEntry
 from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import ArtworkId, art_of
-from artwall.curator.tools.sources import Reference
+from artwall.curator.tools.sources import (
+    Reference,
+    result_for_model,
+    with_details,
+)
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -31,6 +35,10 @@ NOT_IN_TASK = "You can only save the details of the works of art of this task."
 NOT_FOUND = (
     "There is no result with this reference in this task. A match must be a result"
     " that a source returned in this task."
+)
+SAVE_AGAIN = (
+    "The source tells more about this result now. To use its style or description,"
+    " save the details again."
 )
 Notes = Annotated[
     str,
@@ -149,6 +157,7 @@ def _candidate(found: FoundResult, why: str) -> Candidate:
         picture=result.picture,
         link=result.link,
         why=_plain(why),
+        details_id=result.details_id,
     )
 
 
@@ -255,9 +264,17 @@ def save_details_tool(
             raise ToolProblemError(DOING, NOT_IN_TASK)
         fields = {}
         match = None
+        late: dict[str, object] = {}
         match_reference = result if verdict == "the same work" else None
         if match_reference is not None:
-            found = _found(ctx, match_reference)
+            before = _found(ctx, match_reference)
+            found = await with_details(ctx, before)
+            if found.result != before.result:
+                # The model chose it without having seen these.
+                late = {
+                    "result": result_for_model(match_reference, found.result),
+                    "more": SAVE_AGAIN,
+                }
             fields = _matched(found)
             match = _candidate(found, "")
         if description:
@@ -289,7 +306,7 @@ def save_details_tool(
             ),
         )
         return Answer(
-            {"saved": "Kept. The details are saved once you are done."},
+            {"saved": "Kept. The details are saved once you are done.", **late},
             (f"Saved the details of “{record.title}”",),
         )
 

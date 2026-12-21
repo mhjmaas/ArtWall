@@ -31,7 +31,9 @@ export default function FillBox({ chosen }: { chosen: ChosenResult }) {
 
   return (
     <div ref={boxRef} className="fill-box outline-none" tabIndex={-1}>
-      <p role="status">{summaryOf(chosen)}</p>
+      <p role="status">
+        {summaryOf(chosen)} {chosen.note}
+      </p>
       {empty.length > 0 && (
         <button
           type="button"

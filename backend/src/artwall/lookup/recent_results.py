@@ -24,8 +24,9 @@ MAX_KEPT = 1_000
 
 @dataclass(frozen=True)
 class FoundResult:
-    """A result with the source as it was then, without its key."""
+    """A result with the source as it was then, without its keys."""
 
+    reference: str
     source: Source
     result: SourceResult
     found_at: float
@@ -45,17 +46,25 @@ class RecentResults:
 
     def remember(self, source: Source, results: Iterable[SourceResult]) -> list[str]:
         """Return a new reference for each result, which nobody can guess."""
-        without_key = replace(source, key=None)
+        without_key = replace(source, key=None, codes=None)
         now = time.monotonic()
+        references = [(secrets.token_urlsafe(16), result) for result in results]
         found = {
-            secrets.token_urlsafe(16): FoundResult(without_key, result, now)
-            for result in results
+            reference: FoundResult(reference, without_key, result, now)
+            for reference, result in references
         }
         with self._lock:
             self._results.update(found)
             while len(self._results) > MAX_KEPT:
                 self._results.popitem(last=False)
         return list(found)
+
+    def complete(self, reference: str, result: SourceResult) -> None:
+        """Put a result with more details in the place of the one that was found."""
+        with self._lock:
+            found = self._results.get(reference)
+            if found is not None:
+                self._results[reference] = replace(found, result=result)
 
     def get(self, reference: str) -> FoundResult | None:
         """Return a result, unless it was never found or too long ago."""

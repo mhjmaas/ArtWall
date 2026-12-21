@@ -1,9 +1,11 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import EditField from "@/components/EditField";
 import QuestionDialog from "@/components/QuestionDialog";
-import { DETAILS, type SourceTextField } from "./sourceApi";
+import { DETAILS, type Source, type SourceTextField } from "./sourceApi";
 import SourceLimits from "./SourceLimits";
 import SourceTester from "./SourceTester";
+import { WIKIART_ID } from "./wikiArtApi";
+import WikiArtKeys from "./WikiArtKeys";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { SourceForm as SourceFormState } from "./useSources";
 
@@ -14,11 +16,18 @@ interface SourceFormProps {
   /** Ties the form to its Save button on the ledge. */
   id: string;
   form: SourceFormState;
+  /** The source changed on the server, besides what is in the form. */
+  onChanged: (source: Source) => void;
   onEscape: () => void;
 }
 
 /** The settings of one source, with a way to try them. */
-export default function SourceForm({ id, form, onEscape }: SourceFormProps) {
+export default function SourceForm({
+  id,
+  form,
+  onChanged,
+  onEscape,
+}: SourceFormProps) {
   const { source, draft, problems, saving, opened, stops, change } = form;
   const headingId = useId();
   const addressHintId = useId();
@@ -64,7 +73,7 @@ export default function SourceForm({ id, form, onEscape }: SourceFormProps) {
           className="edit-input"
           // Browsers offer saved passwords of the user for a plain one.
           type={name === "key" ? "password" : "text"}
-          inputMode={name === "per_minute" ? "numeric" : undefined}
+          inputMode={name === "per_minute" || name === "per_hour" ? "numeric" : undefined}
           autoComplete={name === "key" ? "new-password" : "off"}
           autoCapitalize="off"
           spellCheck={false}
@@ -114,7 +123,16 @@ export default function SourceForm({ id, form, onEscape }: SourceFormProps) {
           form.save();
         }}
       >
-        {source?.built_in ? (
+        {source?.id === WIKIART_ID ? (
+          <>
+            <p className="source-built-in">
+              Built in and free, but it asks for two keys of your own. Artwall
+              reads titles, artists, years, styles, tags and descriptions from
+              WikiArt, and keeps a link to the page it used.
+            </p>
+            <WikiArtKeys source={source} onChanged={onChanged} />
+          </>
+        ) : source?.built_in ? (
           <p className="source-built-in">
             Built in and free, so there is nothing to set up. Artwall knows how
             to read titles, artists, years, styles and pictures from{" "}

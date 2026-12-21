@@ -127,7 +127,8 @@ class Curator:
         titles = []
         catalog = self.library.catalog
         for artwork_id in task.artwork_ids:
-            if steps:
+            # A work that waits starts over, so what it did before still counts.
+            if steps and outcome.waits_until is None:
                 catalog.keep_curator_steps(artwork_id, outcome.steps)
             artwork = catalog.find(artwork_id)
             if artwork is not None:

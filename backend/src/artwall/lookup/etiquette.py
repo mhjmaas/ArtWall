@@ -10,6 +10,8 @@ Checked in the documentation of each source on 2026-12-20:
   refused a User-Agent with a link in it, so the contact goes in a header of its own.
   https://github.com/art-institute-of-chicago/data-aggregator
 - The Met allows 80 requests a second. https://metmuseum.github.io/
+- WikiArt allows 4 requests a second and 400 an hour with free keys, checked on
+  2026-12-21. https://www.wikiart.org/en/App/GetApi
 """
 
 from __future__ import annotations
@@ -19,7 +21,7 @@ from dataclasses import dataclass
 import httpx
 
 from artwall import __version__
-from artwall.lookup.source import Limits, Source
+from artwall.lookup.source import WIKIART_ID, Limits, Source
 
 PROJECT_PAGE = "https://github.com/mhjmaas/ArtWall"
 """The contact information when the user gave no contact address."""
@@ -61,6 +63,10 @@ _KNOWN = {
     ),
     "the-met": Etiquette(
         Limits(per_minute=4_800, at_once=1), "The Met allows 80 a second."
+    ),
+    WIKIART_ID: Etiquette(
+        Limits(per_minute=240, at_once=1, per_hour=400),
+        "WikiArt allows 4 a second and 400 an hour with free keys.",
     ),
 }
 

@@ -17,6 +17,7 @@ MAX_SETTING_LENGTH = 2_000
 MAX_WORDS_LENGTH = 500
 MAX_PER_MINUTE = 6_000
 MAX_AT_ONCE = 3
+MAX_PER_HOUR = 100_000
 MAX_HEADER_LENGTH = 500
 # What a header's name may be, by RFC 9110.
 _HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}")
@@ -85,13 +86,15 @@ class MappingInput(BaseModel):
 
 
 class LimitsInput(BaseModel):
-    """How many requests a source takes: all that can be set of Wikidata."""
+    """How many requests a source takes: all that can be set of a built-in one."""
 
     model_config = ConfigDict(extra="forbid")
 
     per_minute: int | None = None
     """Left out, it stays as it is."""
     at_once: int | None = None
+    per_hour: int | None = None
+    """Only for WikiArt."""
 
     @field_validator("per_minute", mode="before")
     @classmethod
@@ -104,6 +107,13 @@ class LimitsInput(BaseModel):
     @classmethod
     def _check_at_once(cls, value: object) -> int | None:
         return _number(value, MAX_AT_ONCE, f"Choose from 1 to {MAX_AT_ONCE}.")
+
+    @field_validator("per_hour", mode="before")
+    @classmethod
+    def _check_per_hour(cls, value: object) -> int | None:
+        return _number(
+            value, MAX_PER_HOUR, f"Enter a number from 1 to {MAX_PER_HOUR:,}."
+        )
 
 
 class TriedSourceInput(LimitsInput):
@@ -234,7 +244,7 @@ class SourceTestInput(SearchInput, TriedSourceInput):
 
 
 class BuiltInTestInput(SearchInput, LimitsInput):
-    """The words to try Wikidata with, and its limits as they are in the form."""
+    """The words to try a built-in source with, and its limits as in the form."""
 
     id: str
 

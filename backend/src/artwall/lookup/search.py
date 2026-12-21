@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, replace
+from typing import Any
 
 from artwall.artworks.search_text import name_key
 from artwall.catalog.edit import MAX_LENGTHS
@@ -18,7 +20,9 @@ from artwall.lookup.found_text import (
 )
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
-from artwall.lookup.source import Source
+from artwall.lookup.source import WIKIART_ID, WIKIDATA_ID, Source
+from artwall.lookup.wikiart.client import WikiArtClient
+from artwall.lookup.wikiart.search import search_wikiart, wikiart_details
 from artwall.lookup.wikidata import search_wikidata
 
 MAX_RESULTS = 10
@@ -39,6 +43,8 @@ class SourceResult:
     """The address of a picture to recognize it by."""
     link: str | None
     """The page about it, for people."""
+    details_id: str | None = None
+    """What to ask its other details by, when the search did not ask for them."""
 
 
 async def search(
@@ -59,9 +65,15 @@ async def search(
     """
     if source.has_place_for_key and not source.key:
         raise SourceError("key", "The address has a place for an API key. Enter one.")
-    client = SourceClient(source, courtesy, priority=priority, fresh=fresh)
-    async with client:
-        if source.built_in:
+    results: Sequence[object]
+    if source.id == WIKIART_ID:
+        async with WikiArtClient(
+            source, courtesy, priority=priority, fresh=fresh
+        ) as client:
+            results = await search_wikiart(client.fetch, courtesy.wikiart, words)
+        return [_found_in_wikiart(source, result) for result in results]
+    async with SourceClient(source, courtesy, priority=priority, fresh=fresh) as client:
+        if source.id == WIKIDATA_ID:
             results = await search_wikidata(client.fetch, courtesy.wikidata, words)
         else:
             answer = await client.fetch(source.search_url(words), "search")
@@ -76,6 +88,36 @@ async def search(
             f"“{source.fields.title}”. {_names_in(results[0])}",
         )
     return found
+
+
+async def with_details(
+    source: Source,
+    result: SourceResult,
+    courtesy: Courtesy,
+    *,
+    priority: Priority = Priority.BY_HAND,
+) -> SourceResult:
+    """Return a result with the details that its search did not ask for. Raises
+    SourceError."""
+    if result.details_id is None:
+        return result
+    async with WikiArtClient(source, courtesy, priority=priority) as client:
+        details = await wikiart_details(
+            client.fetch, courtesy.wikiart, result.details_id
+        )
+    more = _found_in_wikiart(source, details)
+    return replace(
+        result,
+        style=more.style,
+        description=more.description,
+        tags=more.tags,
+        link=more.link,
+        details_id=None,
+    )
+
+
+def _found_in_wikiart(source: Source, result: dict[str, Any]) -> SourceResult:
+    return replace(_found(source, result), details_id=result["details_id"])
 
 
 def _listed(source: Source, answer: object) -> list[object]:

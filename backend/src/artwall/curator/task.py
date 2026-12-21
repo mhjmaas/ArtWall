@@ -21,6 +21,7 @@ ToolName = Literal[
     "look_at_picture",
     "read_lists",
     "search_sources",
+    "search_wikiart",
     "look_at_found_picture",
 ]
 
@@ -32,6 +33,7 @@ PLAIN_NAMES: dict[str, str] = {
     "look_at_picture": "look at a picture",
     "read_lists": "read the lists",
     "search_sources": "search the sources",
+    "search_wikiart": "search WikiArt",
     "look_at_found_picture": "look at a found picture",
 }
 
@@ -93,12 +95,16 @@ class TaskOutcome:
     stopped: Limit | None = None
     # What else stopped it.
     problem: Problem | None = None
+    # When WikiArt can be asked again, if it ended because WikiArt could not.
+    waits_until: float | None = None
     # The full record, for the Curator's log.
     entries: tuple[Entry, ...] = ()
 
     @property
     def result(self) -> str:
         """What came of it, in plain words."""
+        if self.waits_until is not None:
+            return "Waits until WikiArt can be asked again"
         if self.stopped == "requests":
             return f"Stopped after {self.limits.requests} requests to the model"
         if self.stopped == "time":

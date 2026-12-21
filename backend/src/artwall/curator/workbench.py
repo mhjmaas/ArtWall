@@ -8,8 +8,10 @@ from dataclasses import dataclass, field
 from artwall.catalog.store import Catalog
 from artwall.curator.log import Entry
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.etiquette import limits_of
 from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.store import SourceStore
+from artwall.lookup.source import WIKIART_ID
+from artwall.lookup.store import SourceStore, UnreadableSourcesError
 from artwall.thumbnails.store import ThumbnailStore
 
 
@@ -22,6 +24,15 @@ class Library:
     sources: SourceStore
     courtesy: Courtesy
     recent: RecentResults
+
+    def wikiart_per_hour(self) -> int | None:
+        """Return how often WikiArt can be asked in an hour, or None when it is
+        off."""
+        try:
+            wikiart = self.sources.get(WIKIART_ID)
+        except UnreadableSourcesError:
+            return None  # Searching the sources tells what is wrong.
+        return limits_of(wikiart).per_hour if wikiart.enabled else None
 
 
 @dataclass
@@ -39,6 +50,11 @@ class Workbench:
     references: set[str] = field(default_factory=set)
     # The works of art that the task has seen, by ID, with their folders.
     seen: dict[str, str] = field(default_factory=dict)
+    # The sources other than WikiArt were searched, or there are none.
+    searched_others: bool = False
+    # When WikiArt can be asked again, once this task could not ask it. The task
+    # ends then, because it is to start over.
+    waits_until: float | None = None
 
     def report(self, step: str, seconds: float | None = None, answer: str = "") -> None:
         """Keep a step with what it answered, and tell whoever follows the task."""

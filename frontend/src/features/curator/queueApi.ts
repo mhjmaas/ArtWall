@@ -72,6 +72,9 @@ export interface QueueStatus {
   seconds_left: number | null;
   /** When it tries the model again, while the model does not answer. */
   retry_in: number | null;
+  /** The works that need WikiArt, and when it can be asked again, in seconds
+   * since 1970. Null while none has to wait for it. */
+  wikiart: { works: number; again_at: number; per_hour: number } | null;
   busy: BusyWork[];
   /** The latest first. */
   finished: FinishedWork[];
@@ -114,6 +117,11 @@ export function isQueueStatus(value: unknown): value is QueueStatus {
     isNullableNumber(value.seconds_a_work) &&
     isNullableNumber(value.seconds_left) &&
     isNullableNumber(value.retry_in) &&
+    (value.wikiart === null ||
+      (isRecord(value.wikiart) &&
+        isFiniteNumber(value.wikiart.works) &&
+        isFiniteNumber(value.wikiart.again_at) &&
+        isFiniteNumber(value.wikiart.per_hour))) &&
     Array.isArray(value.busy) &&
     value.busy.every(isBusyWork) &&
     Array.isArray(value.finished) &&

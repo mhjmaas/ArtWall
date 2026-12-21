@@ -4,7 +4,14 @@ import { isRecord, isStringArray, requestValidated } from "@/lib/api";
 
 const ADDRESS = "/api/first-setup";
 
-export const STEPS = ["folders", "model", "lists", "ready", "tried"] as const;
+export const STEPS = [
+  "folders",
+  "model",
+  "sources",
+  "lists",
+  "ready",
+  "tried",
+] as const;
 export type Step = (typeof STEPS)[number];
 
 export interface SetupProgress {

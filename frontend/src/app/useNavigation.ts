@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RandomChoice } from "@/lib/api";
 import {
-  firstSetupBehindSources,
   formBehindSources,
   isMoveHeld,
   pushEntry,
@@ -237,12 +236,6 @@ export function useNavigation() {
     setView({ ...WALL, firstSetup: true });
   };
 
-  /** Open the metadata sources over the first-time setup, one entry after it. */
-  const openSourcesFromFirstSetup = () => {
-    pushEntry({ openedFromFirstSetup: true }, sourcesPath(filters));
-    setView({ ...WALL, sources: true });
-  };
-
   /** Open the Curator's page in the place of the first-time setup. */
   const openCuratorFromFirstSetup = () => {
     replaceEntry({ openedFromWall: wasOpenedFromWall() }, curatorPath(filters));
@@ -329,8 +322,7 @@ export function useNavigation() {
     if (
       wasOpenedFromWall() ||
       formBehindSources() !== null ||
-      setupBehindSources() ||
-      firstSetupBehindSources()
+      setupBehindSources()
     ) {
       goingBackRef.current = true;
       window.history.back();
@@ -407,7 +399,6 @@ export function useNavigation() {
     openSetupFromCurator,
     openFirstSetup,
     startFirstSetup,
-    openSourcesFromFirstSetup,
     openCuratorFromFirstSetup,
     openWall,
   };

@@ -1,0 +1,101 @@
+/* The sources as a step of the first-time setup, and the free keys of WikiArt, which
+   are among the metadata sources too. */
+
+@layer components {
+  /* The free keys of WikiArt: how to get them, and where they go. */
+  .wikiart-keys ol {
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: wikiart-step;
+  }
+
+  .wikiart-keys li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 12px;
+    min-height: 46px;
+    counter-increment: wikiart-step;
+    font-size: 1.0625rem;
+    line-height: 1.35;
+  }
+
+  .wikiart-keys li::before {
+    content: counter(wikiart-step);
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 1.5px solid var(--surface-ink);
+    font-size: 0.9375rem;
+    font-weight: 700;
+  }
+
+  .wikiart-keys li > span {
+    flex: 1 1 220px;
+    min-width: 0;
+  }
+
+  /* Under the words, where it does not fit beside them. */
+  .wikiart-keys li > .button {
+    margin: 6px 0 6px 38px;
+  }
+
+  .wikiart-keys .edit-input {
+    font-size: 1rem;
+  }
+
+  /* As high with its thicker line as the field beside it. */
+  .wikiart-keys .edit-input[aria-invalid="true"] {
+    padding-block: 7.5px;
+  }
+
+  .wikiart-keys > .text-link {
+    margin-top: 6px;
+  }
+
+  /* The sources as a step of the first-time setup. */
+  .source-choices {
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .source-choices > li {
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .source-choice {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 62px;
+    padding-block: 8px;
+    line-height: 1.3;
+  }
+
+  .source-choice > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .source-choice b {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .source-choice small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  @media (width >= 40rem) {
+    .wikiart-keys li > .button {
+      margin-inline-start: auto;
+    }
+  }
+}

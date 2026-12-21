@@ -22,6 +22,7 @@ from support.waiting import released, wait_until
 SECRET = "s3cret-key-of-the-user"
 CHICAGO = "Art Institute of Chicago"
 WIKIDATA = "Wikidata"
+STARTING = [WIKIDATA, CHICAGO, "The Met", "WikiArt"]
 
 
 @contextmanager
@@ -137,10 +138,10 @@ def test_source_is_tried_added_changed_and_removed(
         expect(count(page)).to_have_text("Source saved.")
         heading(page, "Museum").wait_for()
         shown = names(page)
-        expect(shown).to_have_text([WIKIDATA, CHICAGO, "The Met", "Museum"])
+        expect(shown).to_have_text([*STARTING, "Museum"])
         text(page, "Name").fill("Our museum")
         page.keyboard.press("Enter")
-        expect(shown).to_have_text([WIKIDATA, CHICAGO, "The Met", "Our museum"])
+        expect(shown).to_have_text([*STARTING, "Our museum"])
 
         button(page, "Remove").click()
         asked = page.get_by_role("alertdialog", name="Remove Our museum?")
@@ -149,14 +150,14 @@ def test_source_is_tried_added_changed_and_removed(
         expect(asked).to_have_count(0)
         button(page, "Remove").click()
         asked.get_by_role("button", name="Remove").click()
-        expect(shown).to_have_text([WIKIDATA, CHICAGO, "The Met"])
+        expect(shown).to_have_text(STARTING)
         expect(count(page)).to_have_text("Our museum removed.")
         for name in (CHICAGO, "The Met"):
             row(page, name).click()
             heading(page, name).wait_for()
             button(page, "Remove").click()
             page.get_by_role("alertdialog").get_by_role("button", name="Remove").click()
-        expect(shown).to_have_text([WIKIDATA])
+        expect(shown).to_have_text([WIKIDATA, "WikiArt"])
         page.reload()
         heading(page, WIKIDATA).wait_for()
 
@@ -458,7 +459,7 @@ def test_wikidata_is_built_in(
         open_wikidata() as wikidata,
         opened_sources(browser, art_root, tmp_path, screen, wikidata.base) as page,
     ):
-        expect(names(page)).to_have_text([WIKIDATA, CHICAGO, "The Met"])
+        expect(names(page)).to_have_text(STARTING)
         expect(row(page, WIKIDATA)).to_contain_text("Built in")
         expect(
             page.get_by_text("Built in and free, so there is nothing to set up.")

@@ -88,7 +88,7 @@ class SourceClient:
         self._priority = priority
         self._fresh = fresh
         self._key = StoredKey(source.key)
-        self._home = source.servers()
+        self._home = courtesy.home(source)
         self._client = httpx.AsyncClient(
             headers={
                 "User-Agent": PLAIN_USER_AGENT,
@@ -125,7 +125,7 @@ class SourceClient:
                 return json.loads(kept)
             except (ValueError, RecursionError):
                 pass  # Damaged, so it is asked again.
-        body = await self._load(address, label, "application/json", MAX_ANSWER_BYTES)
+        body = await self._load_json(address, label)
         try:
             answer = self._key.taken_out_of(json.loads(body))
         except (ValueError, RecursionError):
@@ -134,6 +134,11 @@ class SourceClient:
         if usable(answer):
             await self.keep(kept_as, "json", json.dumps(answer).encode())
         return answer
+
+    async def _load_json(self, address: str, label: str) -> bytes:
+        """Return the JSON at an address, as text. A source that asks for more than
+        an address has a client of its own, which does more here."""
+        return await self._load(address, label, "application/json", MAX_ANSWER_BYTES)
 
     async def fetch_picture(self, address: str) -> bytes:
         """Return what is at the address of a picture, whatever it turns out to be."""
@@ -168,6 +173,26 @@ class SourceClient:
         self, address: str, label: str, media_type: str, max_bytes: int
     ) -> bytes:
         """Return what an address answers, or tell why that did not work."""
+        answer = await self._answered(address, label, media_type, max_bytes)
+        host, status = httpx.URL(address).host, answer.status
+        if status in (401, 403):
+            raise SourceError(
+                "key",
+                f"The API key did not work: {host} did not accept it."
+                if self._source.key
+                else f"{host} refused the {label}. It may need an API key.",
+            )
+        if status in (404, 410):
+            raise _failed(label, f"{host} has nothing there.")
+        if not 200 <= status < 300:
+            raise _failed(label, f"{host} answered with error {status}.")
+        return answer.body
+
+    async def _answered(
+        self, address: str, label: str, media_type: str, max_bytes: int
+    ) -> Answered:
+        """Return what an address answers in its turn, once the source is not busy,
+        whatever its status is."""
         # What httpx says has the address with the key, so none of it goes on.
         url = web_url(address)
         if url is None:
@@ -176,6 +201,7 @@ class SourceClient:
         while True:
             try:
                 async with pacer.turn(self._priority):
+                    await self._count(label)
                     answer = await self._ask(url, label, media_type, max_bytes)
             except BusyError as busy:
                 raise SourceBusyError(self._source.name, busy.seconds) from None
@@ -186,24 +212,15 @@ class SourceClient:
                 raise SourceBusyError(self._source.name, seconds)
             # The Curator asks again on its next turn, which waits for the source.
         pacer.answered()
+        return answer
 
-        status = answer.status
-        if status in (401, 403):
-            raise SourceError(
-                "key",
-                f"The API key did not work: {url.host} did not accept it."
-                if self._source.key
-                else f"{url.host} refused the {label}. It may need an API key.",
-            )
-        if status in (404, 410):
-            raise _failed(label, f"{url.host} has nothing there.")
-        if not 200 <= status < 300:
-            raise _failed(label, f"{url.host} answered with error {status}.")
-        return answer.body
+    async def _count(self, label: str) -> None:
+        """Count a request before it is sent, for a source that limits how many it
+        takes. Raises SourceSpentError."""
 
     async def _ask(
         self, url: httpx.URL, label: str, media_type: str, max_bytes: int
-    ) -> _Answer:
+    ) -> Answered:
         """Return what the address answers, or tell why there is no answer."""
 
         def failed(reason: str) -> SourceError:
@@ -219,7 +236,9 @@ class SourceClient:
         except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
             raise failed(f"{url.host} could not be reached.") from None
 
-    async def _follow(self, url: httpx.URL, media_type: str, max_bytes: int) -> _Answer:
+    async def _follow(
+        self, url: httpx.URL, media_type: str, max_bytes: int
+    ) -> Answered:
         """Return the answer after following redirects."""
         for _ in range(MAX_REDIRECTS + 1):
             source = self._source
@@ -233,7 +252,7 @@ class SourceClient:
                 headers[KEY_HEADER] = source.key
             async with self._client.stream("GET", url, headers=headers) as response:
                 if not response.has_redirect_location:
-                    return _Answer(
+                    return Answered(
                         response.status_code,
                         response.headers.get("retry-after"),
                         await _read(response, max_bytes),
@@ -248,7 +267,9 @@ class SourceClient:
 
 
 @dataclass(frozen=True)
-class _Answer:
+class Answered:
+    """What a source answered."""
+
     status: int
     retry_after: str | None
     body: bytes

@@ -19,8 +19,11 @@ from artwall.curator.task import TaskOutcome
 NOTHING_CHANGED = "Nothing about this work changed."
 
 # How it went: saved, failed in a way that is worth trying again, the model did not
-# answer, there is no model, or the work is gone or no art any more.
-Result = Literal["curated", "unable-to-match", "failed", "lost", "no-model", "gone"]
+# answer, there is no model, the work is gone or no art any more, or it waits until
+# WikiArt can be asked again.
+Result = Literal[
+    "curated", "unable-to-match", "failed", "lost", "no-model", "gone", "waits"
+]
 # Why a task failed: it took too long, needed too many requests, its answers could
 # not be used, or something else went wrong.
 Failure = Literal["time", "requests", "answers", "error"]
@@ -33,6 +36,8 @@ class WorkResult:
     result: Result
     message: str
     failure: Failure | None = None
+    waits_until: float | None = None
+    """When WikiArt can be asked again, in seconds since 1970."""
 
 
 def _failure_of(outcome: TaskOutcome) -> Failure:
@@ -54,12 +59,21 @@ async def curate_work(
     saved: Saved = {}
     artwork_ids = (work.artwork_id,)
     try:
-        task = curating_task(artwork_ids, saved, work.choices)
+        wikiart = await run_in_threadpool(curator.library.wikiart_per_hour)
+        task = curating_task(
+            artwork_ids, saved, work.choices, wikiart=wikiart is not None
+        )
         outcome = await curator.run(task, on_step=on_step)
     except NoModelError:
         return WorkResult("no-model", f"The Curator has no model. {NOTHING_CHANGED}")
     if outcome.problem == "unreachable":
         return WorkResult("lost", f"The model does not answer. {NOTHING_CHANGED}")
+    if outcome.waits_until is not None:
+        return WorkResult(
+            "waits",
+            "This work waits until WikiArt can be asked again, within the hour.",
+            waits_until=outcome.waits_until,
+        )
     if outcome.result != "Done":
         return WorkResult(
             "failed", f"{outcome.result}. {NOTHING_CHANGED}", _failure_of(outcome)

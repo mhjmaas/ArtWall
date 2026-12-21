@@ -31,6 +31,8 @@ class Candidate:
     link: str | None
     # Why the Curator found it no clear match, in its words.
     why: str
+    # What to ask its source by for the details that are missing here, if any are.
+    details_id: str | None = None
 
 
 @dataclass(frozen=True)

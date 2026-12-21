@@ -35,6 +35,7 @@ from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.router import create_lookup_router, create_source_router
 from artwall.lookup.source import WikidataSites
 from artwall.lookup.store import SourceStore
+from artwall.lookup.wikiart.router import create_wikiart_router
 from artwall.saved_searches.router import create_saved_search_router
 from artwall.scanning.lifecycle import ScanManager
 from artwall.scanning.router import create_scan_router
@@ -91,6 +92,7 @@ def create_app(
     courtesy = Courtesy(
         settings.data_dir,
         WikidataSites(settings.wikidata_address, settings.commons_address),
+        settings.wikiart_address,
     )
     recent = RecentResults()
     curator = Curator(
@@ -107,6 +109,7 @@ def create_app(
         connected=curator.connected,
         at_once=curator.at_once,
         on_changed=follow_edit,
+        wikiart_per_hour=curator.library.wikiart_per_hour,
     )
 
     @asynccontextmanager
@@ -143,6 +146,7 @@ def create_app(
         create_folder_mark_router(catalog.folder_marks, settings.art_root, follow_edit)
     )
     app.include_router(create_list_router(catalog.lists, follow_edit))
+    app.include_router(create_wikiart_router(sources, courtesy))
     app.include_router(create_source_router(sources, courtesy))
     app.include_router(create_lookup_router(sources, recent, courtesy, catalog))
     app.state.curator = curator

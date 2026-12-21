@@ -38,6 +38,7 @@ def test_results_have_what_the_form_needs(client: TestClient, museum: Museum) ->
         "tags": ["beds", "interiors", "oil"],
         "picture_url": f"/api/lookup/pictures/{bedroom['reference']}",
         "link": "https://museum.example/works/28560",
+        "has_more": False,
     }
     assert chair["picture_url"] is None
     assert chair["reference"] != bedroom["reference"]

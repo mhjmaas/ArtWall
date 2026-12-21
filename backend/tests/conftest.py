@@ -14,6 +14,7 @@ from artwall.app import create_app
 from artwall.core.config import Settings
 from support.client import ClientFactory, wait_for_initial_scan
 from support.fake_source import Museum, open_museum
+from support.fake_wikiart import WikiArt, open_wikiart
 from support.files import make_image
 from support.lookup_requests import NOWHERE
 
@@ -43,6 +44,7 @@ def settings(art_root: Path, tmp_path: Path) -> Settings:
         data_dir=tmp_path / "private-data",
         wikidata_address=NOWHERE,
         commons_address=NOWHERE,
+        wikiart_address=NOWHERE,
     )
 
 
@@ -71,3 +73,10 @@ def museum() -> Iterator[Museum]:
     """Run a museum API on this computer."""
     with open_museum() as museum:
         yield museum
+
+
+@pytest.fixture
+def wikiart() -> Iterator[WikiArt]:
+    """Run WikiArt on this computer."""
+    with open_wikiart() as wikiart:
+        yield wikiart

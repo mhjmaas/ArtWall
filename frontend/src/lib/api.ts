@@ -1,3 +1,5 @@
+import { inPlainWords, isTold } from "./told";
+
 export interface Artwork {
   id: string;
   sha256: string;
@@ -180,7 +182,7 @@ export class RequestError extends Error {
 
   /** Why, in the server's words, if it told. */
   get reason(): string | null {
-    return typeof this.detail === "string" ? this.detail : null;
+    return isTold(this.detail) ? inPlainWords(this.detail) : null;
   }
 }
 

@@ -274,7 +274,7 @@ def test_each_empty_outcome_says_what_to_do(
         )
 
         # Wikidata is off already.
-        [_, source] = page.request.get("/api/sources").json()["sources"]
+        source = page.request.get("/api/sources").json()["sources"][-1]
         page.request.put(
             f"/api/sources/{source['id']}/enabled", data={"enabled": False}
         )

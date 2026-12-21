@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -33,6 +34,7 @@ from artwall.curator.exceptions import (
 from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.pace import Pace
 from artwall.curator.queue.status import GAVE_UP, finished_work, queue_status
+from artwall.curator.queue.wikiart_wait import WikiArtWait
 from artwall.curator.queue.works import Busy, Works
 
 logger = logging.getLogger(__name__)
@@ -60,8 +62,10 @@ class CuratorQueue:
         connected: Callable[[], bool],
         at_once: Callable[[], int],
         on_changed: Callable[[], None],
+        wikiart_per_hour: Callable[[], int | None] = lambda: None,
         retry_seconds: float = RETRY_SECONDS,
         follow_seconds: float = FOLLOW_SECONDS,
+        now: Callable[[], float] = time.time,
     ) -> None:
         self._catalog = catalog
         self._queue = catalog.queue
@@ -69,6 +73,8 @@ class CuratorQueue:
         self._connected = connected
         self._at_once = at_once
         self._on_changed = on_changed
+        self._wikiart_per_hour = wikiart_per_hour
+        self._wikiart_wait = WikiArtWait(now)
         self._model_wait = ModelWait(retry_seconds)
         self._publishing = LimitedRate(self._publish, follow_seconds)
         self._feed = StatusFeed()
@@ -115,6 +121,7 @@ class CuratorQueue:
         await self._need_model()
         if record.id in await self._busy_ids():
             raise AlreadyCuratingError(record.id)
+        self._wikiart_wait.remove(frozenset({record.id}))
         await run_in_threadpool(self._queue.add, [record.id], "first")
         work = self._works.new(record.id, waiting=True)
         await self._changed()
@@ -183,6 +190,7 @@ class CuratorQueue:
             finished=list(self._finished),
             seconds_a_work=self._pace.seconds_a_work(),
             retry_in=self._model_wait.seconds_left(),
+            wikiart=self._wikiart_wait.status(),
         )
 
     def works(self) -> dict[str, Any]:
@@ -222,6 +230,11 @@ class CuratorQueue:
 
     async def _refresh(self) -> None:
         def read() -> tuple[QueueProgress, bool]:
+            self._wikiart_wait.follow(self._wikiart_per_hour())
+            if waiting := self._wikiart_wait.works:
+                # Such as those that a user checked meanwhile.
+                gone = waiting - self._queue.still_waiting(waiting)
+                self._wikiart_wait.remove(gone)
             return self._queue.progress(), self._connected()
 
         self._progress, self._has_model = await run_in_threadpool(read)
@@ -253,7 +266,9 @@ class CuratorQueue:
         free = max(1, await run_in_threadpool(self._at_once)) - len(self._busy)
         if free <= 0 or progress.waiting <= len(self._busy):
             return
-        taken = await run_in_threadpool(self._queue.take, free)
+        taken = await run_in_threadpool(
+            self._queue.take, free, self._wikiart_wait.works
+        )
         records = await run_in_threadpool(
             lambda: [self._catalog.find(work.artwork_id) for work in taken]
         )
@@ -303,7 +318,11 @@ class CuratorQueue:
         else:
             self._model_wait.answered(busy.started)
         failed = {"result": "failed", "message": result.message}
-        if result.result in ("lost", "no-model"):
+        if result.waits_until is not None:
+            self._wikiart_wait.add(artwork_id, result.waits_until)
+        else:
+            self._wikiart_wait.remove(frozenset({artwork_id}))
+        if result.result in ("lost", "no-model", "waits"):
             await run_in_threadpool(self._queue.release, artwork_id)
             return failed, True
         record = await run_in_threadpool(self._catalog.find, artwork_id)

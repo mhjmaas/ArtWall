@@ -40,6 +40,22 @@ export function SearchIcon({
   );
 }
 
+/** Beside a link that opens in a new tab. */
+export function ExternalIcon({ className }: { className: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      className={`flex-none ${className}`}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      aria-hidden="true"
+    >
+      <path d="M6 3H3v10h10v-3M9 3h4v4M13 3L7 9" />
+    </svg>
+  );
+}
+
 export function PencilIcon() {
   return (
     <svg

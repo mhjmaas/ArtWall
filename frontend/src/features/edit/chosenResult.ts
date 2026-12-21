@@ -5,6 +5,8 @@ import type { EditForm } from "./useEditing";
 /** The result that the user picked, compared with what is in the form now. */
 export interface ChosenResult {
   result: FoundResult;
+  /** What there is to know about its details that are still missing. */
+  note: string | null;
   proposals: Proposal[];
   /** Its tags that the form does not have. */
   tags: string[];
@@ -19,10 +21,12 @@ export interface ChosenResult {
 export function chosenResult(
   form: EditForm,
   result: FoundResult,
+  note: string | null,
 ): ChosenResult {
   const { draft, fills, known, saving } = form;
   return {
     result,
+    note,
     proposals: proposalsFor(result, draft, known),
     tags: tagsFor(result, draft),
     filled: Object.values(fills.fields).some(

@@ -30,7 +30,7 @@ export default function EditPanels({
 }: EditPanelsProps) {
   const { open, beside } = lookup;
   const focus = usePanelFocus(open, { startAtTop: true });
-  const chosen = lookup.chosen && chosenResult(form, lookup.chosen);
+  const chosen = lookup.chosen && chosenResult(form, lookup.chosen, lookup.chosenNote);
   return (
     <>
       {(!open || beside) && (

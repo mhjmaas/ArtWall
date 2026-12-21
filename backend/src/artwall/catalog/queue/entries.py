@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -120,8 +120,11 @@ def add_not_curated(connection: sqlite3.Connection) -> int:
     return cursor.rowcount
 
 
-def take(connection: sqlite3.Connection, most: int) -> list[Queued]:
-    """Mark the next works that are not busy as busy, and return them in order."""
+def take(
+    connection: sqlite3.Connection, most: int, leave_out: Collection[str] = ()
+) -> list[Queued]:
+    """Mark the next works that are not busy as busy, and return them in order,
+    without some that wait for something else."""
     taken = [
         Queued(
             artwork_id,
@@ -133,10 +136,11 @@ def take(connection: sqlite3.Connection, most: int) -> list[Queued]:
             SELECT q.artwork_id, q.choices, q.tries FROM curator_queue AS q
             JOIN artworks AS a ON a.id = q.artwork_id
             WHERE q.busy = 0
+                AND q.artwork_id NOT IN (SELECT value FROM json_each(?))
             ORDER BY q.place, q.added, a.catalog_order
             LIMIT ?
             """,
-            (most,),
+            (json.dumps(list(leave_out)), most),
         )
     ]
     connection.executemany(
@@ -144,6 +148,20 @@ def take(connection: sqlite3.Connection, most: int) -> list[Queued]:
         [(work.artwork_id,) for work in taken],
     )
     return taken
+
+
+def still_waiting(
+    connection: sqlite3.Connection, artwork_ids: Collection[str]
+) -> set[str]:
+    """Return those of the works that are in the queue."""
+    return {
+        artwork_id
+        for (artwork_id,) in connection.execute(
+            "SELECT artwork_id FROM curator_queue"
+            " WHERE artwork_id IN (SELECT value FROM json_each(?))",
+            (json.dumps(list(artwork_ids)),),
+        )
+    }
 
 
 def current_id(connection: sqlite3.Connection, artwork_id: str) -> str:

@@ -15,7 +15,14 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 from artwall.artworks.search_text import name_key
-from artwall.lookup.source import STARTING_SOURCES, WIKIDATA, Source
+from artwall.lookup.source import (
+    STARTING_SOURCES,
+    WIKIART,
+    WIKIART_ID,
+    WIKIDATA,
+    WIKIDATA_ID,
+    Source,
+)
 
 _FILE = TypeAdapter(list[Source])
 
@@ -29,7 +36,41 @@ class DuplicateSourceNameError(ValueError):
 
 
 class BuiltInSourceError(ValueError):
-    """Wikidata is built in, so it cannot be removed."""
+    """The source is built in, so it cannot be removed."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(name)
+        self.name = name
+
+
+class NoKeysError(ValueError):
+    """WikiArt cannot be switched on without the user's keys."""
+
+
+def _in_order(stored: tuple[Source, ...]) -> tuple[Source, ...]:
+    """Return the stored sources with those that are built in: Wikidata first, and
+    WikiArt after the sources that everybody starts with, until it is stored.
+
+    Only what a user can change of a built-in source is kept. The rest is Artwall's.
+    """
+    kept = {one.id: one for one in stored}
+
+    def built_in(source: Source) -> Source:
+        own = kept.get(source.id, source)
+        return replace(source, enabled=own.enabled, limits=own.limits, codes=own.codes)
+
+    others = [
+        built_in(WIKIART) if one.id == WIKIART_ID else one
+        for one in stored
+        if one.id != WIKIDATA_ID
+    ]
+    if WIKIART_ID not in kept:
+        starting = {one.id for one in STARTING_SOURCES}
+        places = [
+            place for place, one in enumerate(others, start=1) if one.id in starting
+        ]
+        others.insert(max(places, default=0), WIKIART)
+    return (built_in(WIKIDATA), *others)
 
 
 class UnreadableSourcesError(Exception):
@@ -54,10 +95,7 @@ class SourceStore:
             raise UnreadableSourcesError(
                 f"The sources in {self._path.name} could not be read."
             ) from None
-        kept = next((one for one in stored if one.built_in), WIKIDATA)
-        # Only what a user can change of it is kept. The rest is Artwall's.
-        wikidata = replace(WIKIDATA, enabled=kept.enabled, limits=kept.limits)
-        return (wikidata, *(one for one in stored if not one.built_in))
+        return _in_order(stored)
 
     def get(self, source_id: str) -> Source:
         """Return one source."""
@@ -84,14 +122,21 @@ class SourceStore:
         return changed
 
     def set_enabled(self, source_id: str, enabled: bool) -> Source:
-        """Turn a source on or off."""
-        return self.change(source_id, lambda source: replace(source, enabled=enabled))
+        """Turn a source on or off. Raises NoKeysError for WikiArt without keys."""
+
+        def switched(source: Source) -> Source:
+            if enabled and source.id == WIKIART_ID and source.codes is None:
+                raise NoKeysError
+            return replace(source, enabled=enabled)
+
+        return self.change(source_id, switched)
 
     def remove(self, source_id: str) -> None:
-        """Remove a source with its key. Raises BuiltInSourceError for Wikidata."""
+        """Remove a source with its key. Raises BuiltInSourceError."""
         with self._lock:
-            if self.get(source_id).built_in:
-                raise BuiltInSourceError(source_id)
+            source = self.get(source_id)
+            if source.built_in:
+                raise BuiltInSourceError(source.name)
             self._write(tuple(one for one in self.list() if one.id != source_id))
 
     def _write(self, sources: tuple[Source, ...]) -> None:

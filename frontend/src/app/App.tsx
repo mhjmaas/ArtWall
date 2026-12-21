@@ -3,7 +3,6 @@ import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import {
-  firstSetupBehindSources,
   formBehindSources,
   savedSetupPanel,
   setupBehindSources,
@@ -67,9 +66,6 @@ export default function App() {
     if (setup && setupBehindSources()) {
       return { label: "Back to setup", href: setupPath(filters) };
     }
-    if (firstSetupBehindSources()) {
-      return { label: "Back to setup", href: firstSetupPath(filters) };
-    }
     if (formArtworkId === null) {
       return { label: "Back to the wall", href: wallPath(filters) };
     }
@@ -105,7 +101,6 @@ export default function App() {
       <FirstSetupScreen
         setup={firstTime}
         onLater={navigation.closePage}
-        onOpenSources={navigation.openSourcesFromFirstSetup}
         onCurating={navigation.openCuratorFromFirstSetup}
       />
     );

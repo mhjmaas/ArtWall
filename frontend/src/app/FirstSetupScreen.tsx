@@ -6,6 +6,7 @@ import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import ListsPanel, { type ProposalWords } from "@/features/lists/ListsPanel";
 import { useProposing } from "@/features/lists/useProposing";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
+import SourcesStep from "@/features/lookup/SourcesStep";
 import ScanProgress from "@/features/first-setup/ScanProgress";
 import StepPanel from "@/features/first-setup/StepPanel";
 import type { Step } from "@/features/first-setup/api";
@@ -19,7 +20,6 @@ import FirstSetupTried from "./FirstSetupTried";
 interface FirstSetupScreenProps {
   setup: FirstSetup;
   onLater: () => void;
-  onOpenSources: () => void;
   /** Leave for the Curator's page, once it has started. */
   onCurating: () => void;
 }
@@ -34,8 +34,9 @@ interface Ways {
 const NUMBERS: Record<Step, number | null> = {
   folders: 1,
   model: 2,
-  lists: 3,
-  ready: 4,
+  sources: 3,
+  lists: 4,
+  ready: 5,
   tried: null,
 };
 
@@ -49,7 +50,6 @@ const FIRST_WORDS: ProposalWords = {
 export default function FirstSetupScreen({
   setup,
   onLater,
-  onOpenSources,
   onCurating,
 }: FirstSetupScreenProps) {
   const scan = useFirstScan();
@@ -115,8 +115,8 @@ export default function FirstSetupScreen({
       }
       break;
     case "model": {
-      // The lists and the Curator need the folders, which wait for the scan.
-      const on = scanning || meanwhile ? "folders" : "lists";
+      // What comes after it needs the folders, which wait for the scan.
+      const on = scanning || meanwhile ? "folders" : "sources";
       panel = (
         <StepPanel
           title="The Curator’s model"
@@ -128,6 +128,17 @@ export default function FirstSetupScreen({
       ways = model ? { back: "folders", next: on } : { back: "folders", skip: on };
       break;
     }
+    case "sources":
+      panel = (
+        <StepPanel
+          title="Sources to search"
+          hint="Searched from top to bottom. You can add others later."
+        >
+          <SourcesStep hasCurator={model !== null} />
+        </StepPanel>
+      );
+      ways = { back: "model", next: "lists" };
+      break;
     case "lists":
       panel = (
         // The Curator's suggestion has a heading of its own.
@@ -141,14 +152,13 @@ export default function FirstSetupScreen({
         </StepPanel>
       );
       // Curating needs the lists, so they are settled before it goes on.
-      ways = deciding ? { back: "model" } : { back: "model", next: "ready" };
+      ways = deciding ? { back: "sources" } : { back: "sources", next: "ready" };
       break;
     case "ready":
       panel = (
         <FirstSetupReady
           model={model}
           onChange={goTo}
-          onOpenSources={onOpenSources}
           onWall={() => finishing(onLater)}
           busy={starting || setup.busy}
           onStart={startCurating}

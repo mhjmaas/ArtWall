@@ -27,6 +27,11 @@ GOAL = (
     " Then save the details of each work with save_details, and write short notes"
     " for the user in plain words: what you found, and why."
 )
+# With WikiArt switched on.
+WIKIART_GOAL = (
+    " When no result of search_sources is the same work, search WikiArt as well, with"
+    " search_wikiart, before you say “no clear match”."
+)
 # Without the details, it chooses from the lists only.
 LISTS_GOAL = (
     "Choose the style, tags, or collections of works of art in the user's"
@@ -109,10 +114,12 @@ def curating_task(
     saved: Saved,
     choices: Choices = EVERYTHING,
     limits: TaskLimits = LIMITS,
+    *,
+    wikiart: bool = False,
 ) -> Task:
     """Return the task for one work of art, or a few by the same artist, that looks
-    at what the user chose. Its tool keeps what it accepts in saved, until the task
-    is done."""
+    at what the user chose, in WikiArt too when it is on. Its tool keeps what it
+    accepts in saved, until the task is done."""
     many = len(artwork_ids) > 1
     listed = ", ".join(f"“{artwork_id}”" for artwork_id in artwork_ids)
     request = (
@@ -120,11 +127,15 @@ def curating_task(
         if many
         else f"Curate the work of art with the ID {listed}."
     )
+    details = "details" in choices.parts
+    asks_wikiart = details and wikiart
+    goal = GOAL if details else LISTS_GOAL
+    own: tuple[ToolName, ...] = ("search_wikiart",) if asks_wikiart else ()
     return Task(
         name="Curating",
-        goal=GOAL if "details" in choices.parts else LISTS_GOAL,
+        goal=goal + WIKIART_GOAL if asks_wikiart else goal,
         request=request if choices == EVERYTHING else f"{request} {_asked(choices)}",
-        tools=TOOLS + (SOURCE_TOOLS if "details" in choices.parts else ()),
+        tools=TOOLS + (SOURCE_TOOLS if details else ()) + own,
         extra=(Tool(reported(save_details_tool(artwork_ids, saved))),),
         limits=limits,
         artwork_ids=artwork_ids,

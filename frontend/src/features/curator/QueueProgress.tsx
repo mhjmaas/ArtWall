@@ -6,7 +6,7 @@ import {
   type FinishedWork,
   type QueueStatus,
 } from "./queueApi";
-import { count, heading, headingText } from "./queueWords";
+import { count, heading, headingText, wikiArtWait } from "./queueWords";
 
 export interface QueueLinks {
   /** The wall with the works of a status. */
@@ -34,6 +34,7 @@ export default function QueueProgress({
   const share = status.of
     ? Math.round((status.done / status.of) * 1000) / 10
     : 0;
+  const waits = wikiArtWait(status);
   return (
     <section
       className="label-card queue-label queue-progress"
@@ -53,6 +54,11 @@ export default function QueueProgress({
       >
         <i style={{ width: `${Math.max(share, 0.6)}%` }} />
       </div>
+      {waits && (
+        <p role="status" className="queue-waits">
+          <b>{waits.who}</b> {waits.why}
+        </p>
+      )}
       <div className="queue-tally">
         {COUNTED.map((id) => {
           const link = links.status(id);

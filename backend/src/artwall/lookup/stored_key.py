@@ -1,4 +1,4 @@
-"""Keeping a key out of what a source answers, because some repeat it in links."""
+"""Keeping keys out of what a source answers, because some repeat them in links."""
 
 from __future__ import annotations
 
@@ -11,16 +11,20 @@ _LONG_KEY = 8
 
 
 class StoredKey:
-    """Finds a key in text, also when it is written as in an address or a page."""
+    """Finds keys in text, also when they are written as in an address or a page."""
 
-    def __init__(self, key: str | None) -> None:
-        pattern = re.escape(key or "")
-        if len(key or "") < _LONG_KEY:
-            pattern = rf"(?<![A-Za-z0-9]){pattern}(?![A-Za-z0-9])"
-        self._pattern = re.compile(pattern) if key else None
+    def __init__(self, *keys: str | None) -> None:
+        patterns = [
+            re.escape(key)
+            if len(key) >= _LONG_KEY
+            else rf"(?<![A-Za-z0-9]){re.escape(key)}(?![A-Za-z0-9])"
+            for key in keys
+            if key
+        ]
+        self._pattern = re.compile("|".join(patterns)) if patterns else None
 
     def is_in(self, text: str) -> bool:
-        """Tell whether the text has the key."""
+        """Tell whether the text has one of the keys."""
         if self._pattern is None:
             return False
         decoded = unescape(text)
@@ -28,7 +32,7 @@ class StoredKey:
         return any(map(self._pattern.search, spellings))
 
     def taken_out_of(self, data: object) -> object:
-        """Return JSON data without the names and values that have the key."""
+        """Return JSON data without the names and values that have a key."""
         if self._pattern is None:
             return data
         if isinstance(data, dict):

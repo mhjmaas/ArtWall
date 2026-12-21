@@ -8,7 +8,6 @@ interface FirstSetupReadyProps {
   /** The name of the Curator's model, or null without one. */
   model: string | null;
   onChange: (step: Step) => void;
-  onOpenSources: () => void;
   onWall: () => void;
   /** Starting is on its way. */
   busy: boolean;
@@ -23,7 +22,6 @@ const count = (number: number, one: string, many: string) =>
 export default function FirstSetupReady({
   model,
   onChange,
-  onOpenSources,
   onWall,
   busy,
   onStart,
@@ -59,7 +57,7 @@ export default function FirstSetupReady({
         {
           name: "Sources",
           value: sources && (sources.join(", ") || "None"),
-          onChange: onOpenSources,
+          onChange: () => onChange("sources"),
         },
       ]}
       text={

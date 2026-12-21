@@ -8,17 +8,19 @@ from dotenv import load_dotenv
 
 WIKIDATA_ADDRESS = "https://www.wikidata.org"
 COMMONS_ADDRESS = "https://commons.wikimedia.org"
+WIKIART_ADDRESS = "https://www.wikiart.org"
 
 
 @dataclass(frozen=True)
 class Settings:
     """Filesystem locations for the read-only art root and private app data, and
-    where Wikidata is, which tests change."""
+    where Wikidata and WikiArt are, which tests change."""
 
     art_root: Path
     data_dir: Path
     wikidata_address: str = WIKIDATA_ADDRESS
     commons_address: str = COMMONS_ADDRESS
+    wikiart_address: str = WIKIART_ADDRESS
     # How long the Curator's model may take to answer one request. A large model on
     # a home computer may think for minutes.
     model_answer_seconds: float = 900
@@ -36,4 +38,5 @@ class Settings:
             .resolve(),
             wikidata_address=os.environ.get("WIKIDATA_ADDRESS") or WIKIDATA_ADDRESS,
             commons_address=os.environ.get("COMMONS_ADDRESS") or COMMONS_ADDRESS,
+            wikiart_address=os.environ.get("WIKIART_ADDRESS") or WIKIART_ADDRESS,
         )

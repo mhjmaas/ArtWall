@@ -25,7 +25,7 @@ def use_sources(
     switched off unless asked for, and the server has it on this computer."""
     for source in page.request.get("/api/sources").json()["sources"]:
         if source["built_in"]:
-            switched = {"enabled": with_wikidata}
+            switched = {"enabled": with_wikidata and source["id"] == "wikidata"}
             address = f"/api/sources/{source['id']}/enabled"
             assert page.request.put(address, data=switched).ok
         else:

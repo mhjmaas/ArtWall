@@ -30,7 +30,7 @@ def test_a_first_visit_opens_the_setup_and_a_later_one_the_wall(
 ) -> None:
     with first_visit(browser, art_root, tmp_path / "data") as page:
         expect(heading(page)).to_have_text("Which folders hold art?")
-        expect(step_count(page)).to_have_text("Step 1 of 4")
+        expect(step_count(page)).to_have_text("Step 1 of 5")
         expect(page).to_have_url(re.compile(r"/first-setup$"))
         expect(
             page.get_by_text("Your art folder is chosen where Artwall")
@@ -52,7 +52,7 @@ def test_going_back_and_reloading_keep_the_step_and_the_choices(
         mark(page, "Albums", "Art")
         press(page, "Next")
         expect(heading(page)).to_have_text("Who does the work?")
-        expect(step_count(page)).to_have_text("Step 2 of 4")
+        expect(step_count(page)).to_have_text("Step 2 of 5")
 
         page.reload(wait_until="domcontentloaded")
         expect(heading(page)).to_have_text("Who does the work?")
@@ -76,7 +76,7 @@ def test_finishing_later_leads_to_the_wall_and_the_menu_goes_on_from_there(
         expect(page).to_have_url(re.compile(r"/$"))
         open_menu(page).get_by_role("link", name="Finish setting up").click()
         expect(heading(page)).to_have_text("Who does the work?")
-        expect(step_count(page)).to_have_text("Step 2 of 4")
+        expect(step_count(page)).to_have_text("Step 2 of 5")
 
 
 def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
@@ -86,9 +86,11 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
         mark(page, "Albums", "Art")
         press(page, "Next")
         press(page, "Skip for now")
+        expect(heading(page)).to_have_text("Where do details come from?")
+        press(page, "Next")
 
         expect(heading(page)).to_have_text("How do you want to sort it?")
-        expect(step_count(page)).to_have_text("Step 3 of 4")
+        expect(step_count(page)).to_have_text("Step 4 of 5")
         expect(
             page.get_by_text("Start with these styles and tags, and add your own")
         ).to_be_visible()
@@ -96,7 +98,7 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
         press(page, "Next")
 
         expect(heading(page)).to_have_text("Your wall is ready")
-        expect(step_count(page)).to_have_text("Step 4 of 4")
+        expect(step_count(page)).to_have_text("Step 5 of 5")
         expect(summary_row(page, "Art")).to_contain_text("3 works")
         expect(summary_row(page, "Model")).to_contain_text("Not connected")
         expect(summary_row(page, "Lists")).to_contain_text("styles")
@@ -220,24 +222,6 @@ def test_the_steps_work_with_the_keyboard(
         expect(heading(page)).to_have_text("Which folders hold art?")
 
 
-def test_the_sources_open_from_the_last_step_and_lead_back_to_it(
-    browser: Browser, art_root: Path, tmp_path: Path
-) -> None:
-    with first_visit(browser, art_root, tmp_path / "data") as page:
-        expect(heading(page)).to_have_text("Which folders hold art?")
-        stepped = page.request.put("/api/first-setup/step", data={"step": "ready"})
-        assert stepped.ok, stepped.text()
-        page.reload(wait_until="domcontentloaded")
-
-        page.get_by_role("button", name="Change Sources").click()
-        back = page.get_by_role("link", name="Back to setup")
-        expect(back).to_be_visible()
-        page.reload(wait_until="domcontentloaded")
-        back.click()
-
-        expect(heading(page)).to_have_text("Your wall is ready")
-
-
 @pytest.mark.parametrize("screen", [PHONE, TABLET], ids=["phone", "tablet"])
 def test_on_phones_and_tablets_each_step_fits(
     browser: Browser, art_root: Path, tmp_path: Path, screen: dict[str, int]
@@ -246,6 +230,7 @@ def test_on_phones_and_tablets_each_step_fits(
         for asked in (
             "Which folders hold art?",
             "Who does the work?",
+            "Where do details come from?",
             "How do you want to sort it?",
             "Your wall is ready",
         ):

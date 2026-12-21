@@ -1,8 +1,12 @@
 import ContactField from "./ContactField";
 import type { Source } from "./sourceApi";
+import { WIKIART_ID } from "./wikiArtApi";
 
 /** What a user may want to know about a source before opening it. */
 function sourceNote(source: Source): string {
+  if (source.id === WIKIART_ID) {
+    return source.has_key ? "Uses your keys" : "Needs your free keys";
+  }
   if (source.built_in) {
     return "Built in";
   }
@@ -56,7 +60,12 @@ export default function SourceList({
               role="switch"
               aria-checked={source.enabled}
               aria-label={`Use ${source.name}`}
-              onClick={() => onSwitch(source, !source.enabled)}
+              onClick={() =>
+                // Without its keys, there is something to do first.
+                source.id === WIKIART_ID && !source.has_key
+                  ? onOpen(source)
+                  : onSwitch(source, !source.enabled)
+              }
             />
           </li>
         ))}

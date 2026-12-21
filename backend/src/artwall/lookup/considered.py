@@ -22,7 +22,7 @@ class ConsideredSource:
     results: list[SourceResult] = field(default_factory=list)
 
 
-def _result(candidate: Candidate, picture: bool) -> SourceResult:
+def _result(candidate: Candidate, *, asks: bool) -> SourceResult:
     return SourceResult(
         title=candidate.title,
         artist=candidate.artist,
@@ -30,8 +30,9 @@ def _result(candidate: Candidate, picture: bool) -> SourceResult:
         style=candidate.style,
         description=candidate.description,
         tags=candidate.tags,
-        picture=candidate.picture if picture else None,
+        picture=candidate.picture if asks else None,
         link=candidate.link,
+        details_id=candidate.details_id if asks else None,
     )
 
 
@@ -40,8 +41,8 @@ def considered_by_source(
 ) -> list[ConsideredSource]:
     """Return the considered results by source, in the order of the candidates.
 
-    A source that is gone has no settings to fetch a picture with, so its results
-    come without one.
+    A source that is gone has no settings to fetch a picture or details with, so its
+    results come without them.
     """
     by_source: dict[str, ConsideredSource] = {}
     for candidate in candidates:
@@ -54,7 +55,7 @@ def considered_by_source(
                     blank(candidate.source_id, candidate.source), gone=True
                 )
             by_source[candidate.source_id] = found
-        found.results.append(_result(candidate, picture=not found.gone))
+        found.results.append(_result(candidate, asks=not found.gone))
     return list(by_source.values())
 
 

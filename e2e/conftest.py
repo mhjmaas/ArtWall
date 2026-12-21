@@ -13,6 +13,7 @@ from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
 from support.fake_source import Museum, open_museum
+from support.fake_wikiart import WikiArt, open_wikiart
 from support.files import make_image
 from support.waiting import WAIT_MS
 
@@ -40,6 +41,13 @@ def museum() -> Iterator[Museum]:
     """Run a museum API on this computer."""
     with open_museum() as museum:
         yield museum
+
+
+@pytest.fixture
+def wikiart() -> Iterator[WikiArt]:
+    """Run WikiArt on this computer."""
+    with open_wikiart() as wikiart:
+        yield wikiart
 
 
 def hold_still(browser: Browser) -> None:

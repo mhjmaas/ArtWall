@@ -93,7 +93,7 @@ The page, opened from the menu, where a user sets up what Artwall works with, on
 _Avoid_: settings, preferences, onboarding
 
 **First-time setup**:
-The four steps that open by themselves on the first visit: the folders, the Curator's model, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
+The five steps that open by themselves on the first visit: the folders, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
 _Avoid_: onboarding, wizard
 
 **Curation status**:
@@ -105,7 +105,7 @@ Where the stored value of a field, or a single tag or collection, came from: the
 _Avoid_: provenance, override
 
 **Source**:
-A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata is the one built-in source, which Artwall knows how to search without settings. Its results only may be the right artwork.
+A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata and WikiArt are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. Its results only may be the right artwork.
 _Avoid_: provider, integration, plugin
 
 **Lookup**:
@@ -121,7 +121,7 @@ One short run of the Curator with a goal, the tools it may use, and limits on it
 _Avoid_: job, agent run (in the interface)
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is gone or no art any more. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is gone or no art any more. A work that needs WikiArt after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:

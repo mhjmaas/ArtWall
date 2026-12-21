@@ -1,0 +1,139 @@
+import { useEffect, useRef, useState } from "react";
+import { fieldProblems, reasonOf } from "@/lib/api";
+import type { Source } from "./sourceApi";
+import { checkCodes, removeCodes, type Codes } from "./wikiArtApi";
+
+/** After this long without typing, both keys are complete. WikiArt lets Artwall
+ * check only ten times an hour, so not after every letter. */
+const PAUSE_MS = 1_200;
+const EMPTY: Codes = { access_code: "", secret_code: "" };
+
+type Check =
+  | { state: "none" }
+  | { state: "checking" }
+  | { state: "accepted" }
+  | { state: "refused" }
+  | { state: "unknown"; reason: string };
+
+export interface WikiArtKeysState {
+  /** What is typed, which is emptied once it is stored. */
+  codes: Codes;
+  check: Check;
+  problems: Partial<Record<string, string>>;
+  change: (name: keyof Codes, value: string) => void;
+  /** A field was left, so what is in it is complete. */
+  leave: () => void;
+  tryAgain: () => void;
+  remove: () => void;
+}
+
+const complete = (codes: Codes) =>
+  codes.access_code.trim() !== "" && codes.secret_code.trim() !== "";
+const same = (one: Codes, other: Codes | null) =>
+  one.access_code === other?.access_code &&
+  one.secret_code === other.secret_code;
+
+/** Check the keys of WikiArt as soon as both are there. Those that work are stored
+ * by that, also when the user has gone on to something else meanwhile. */
+export function useWikiArtKeys(
+  onChanged: (wikiArt: Source) => void,
+): WikiArtKeysState {
+  const [codes, setCodes] = useState(EMPTY);
+  const [check, setCheck] = useState<Check>({ state: "none" });
+  const [problems, setProblems] = useState<WikiArtKeysState["problems"]>({});
+  const typedRef = useRef(EMPTY);
+  const checkedRef = useRef<Codes | null>(null);
+  const timerRef = useRef<number | undefined>(undefined);
+  /** The latest check, which stores the keys when they work. */
+  const runningRef = useRef<Promise<void>>(Promise.resolve());
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  const type = (typed: Codes) => {
+    typedRef.current = typed;
+    setCodes(typed);
+  };
+
+  const run = () => {
+    const earlier = runningRef.current;
+    runningRef.current = Promise.all([earlier, checkTyped()]).then(() => undefined);
+  };
+
+  const checkTyped = async () => {
+    window.clearTimeout(timerRef.current);
+    const asked = typedRef.current;
+    if (!complete(asked) || same(asked, checkedRef.current)) {
+      return;
+    }
+    checkedRef.current = asked;
+    setCheck({ state: "checking" });
+    /** Other keys may have been typed since, which it says nothing about. */
+    const current = () => same(asked, typedRef.current);
+    try {
+      const { result, message, source } = await checkCodes(asked);
+      if (result === "accepted") {
+        onChanged(source);
+      }
+      if (!current()) {
+        return;
+      }
+      if (result === "accepted") {
+        type(EMPTY);
+      }
+      setCheck(
+        result === "unknown"
+          ? { state: "unknown", reason: message }
+          : { state: result },
+      );
+    } catch (error: unknown) {
+      if (current()) {
+        const refused = fieldProblems(error);
+        const wrong = Object.keys(refused).length > 0;
+        setProblems(refused);
+        setCheck(
+          wrong
+            ? { state: "none" }
+            : { state: "unknown", reason: reasonOf(error) },
+        );
+      }
+    }
+  };
+
+  return {
+    codes,
+    check,
+    problems,
+    change: (name, value) => {
+      window.clearTimeout(timerRef.current);
+      const typed = { ...typedRef.current, [name]: value };
+      type(typed);
+      setCheck({ state: "none" });
+      setProblems({});
+      checkedRef.current = null;
+      if (complete(typed)) {
+        timerRef.current = window.setTimeout(run, PAUSE_MS);
+      }
+    },
+    leave: run,
+    tryAgain: () => {
+      checkedRef.current = null;
+      run();
+    },
+    remove: () => {
+      window.clearTimeout(timerRef.current);
+      type(EMPTY);
+      // Leaving a field for this button starts a check, whose keys would otherwise
+      // be stored right after these are removed.
+      runningRef.current.then(removeCodes).then(
+        (source) => {
+          setCheck({ state: "none" });
+          onChanged(source);
+        },
+        (error: unknown) =>
+          setCheck({
+            state: "unknown",
+            reason: `The keys could not be removed. ${reasonOf(error)}`,
+          }),
+      );
+    },
+  };
+}

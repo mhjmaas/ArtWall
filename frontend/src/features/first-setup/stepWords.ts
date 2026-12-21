@@ -42,6 +42,14 @@ export function stepWords(
         text: "The Curator is a language model that you connect. It suggests how to sort your art, looks works up, and fills in what it finds.",
         more: "You can skip this. Artwall works without it, and you can edit and look up details yourself.",
       };
+    case "sources":
+      return {
+        question: "Where do details come from?",
+        text: model
+          ? "The Curator looks up titles, artists and years in these sources instead of guessing them. So can you, when you edit a work."
+          : "When you edit a work, Artwall can look up its title, artist and year in these sources.",
+        more: "Three of them work right away. WikiArt asks for free keys of your own, and often knows the style of a work too.",
+      };
     case "lists":
       return {
         question: "How do you want to sort it?",

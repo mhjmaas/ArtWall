@@ -76,7 +76,12 @@ export default function SourcesPage({ back, onClose }: SourcesPageProps) {
               onOpen={sources.open}
               onSwitch={sources.setEnabled}
             />
-            <SourceForm id={formId} form={form} onEscape={guard.requestLeave} />
+            <SourceForm
+              id={formId}
+              form={form}
+              onChanged={sources.replace}
+              onEscape={guard.requestLeave}
+            />
           </>
         ) : sources.loadError ? (
           <WallWords

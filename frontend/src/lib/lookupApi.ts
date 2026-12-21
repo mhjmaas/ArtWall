@@ -22,6 +22,8 @@ interface SourceResult {
   picture_url: string | null;
   /** The source's own page about it. */
   link: string | null;
+  /** Its style, description, tags, and link are still to be asked for. */
+  has_more: boolean;
 }
 
 export interface FoundResult extends SourceResult {
@@ -40,6 +42,7 @@ function isResult(value: unknown): value is SourceResult {
     isNullableString(value.description) &&
     isStringArray(value.tags) &&
     isNullableString(value.picture_url) &&
+    typeof value.has_more === "boolean" &&
     (value.link === null ||
       (typeof value.link === "string" && /^https?:\/\//.test(value.link)))
   );
@@ -74,6 +77,20 @@ export async function searchSource(
     isAnswer,
   );
   return results.map((result) => ({ ...result, source: source.name }));
+}
+
+/** Return a result with the details that its search left out, under the same
+ * reference. */
+export async function completeResult(
+  result: FoundResult,
+  signal: AbortSignal,
+): Promise<FoundResult> {
+  const complete = await requestValidated(
+    `/api/lookup/results/${encodeURIComponent(result.reference)}/details`,
+    { method: "POST", signal },
+    isResult,
+  );
+  return { ...complete, source: result.source };
 }
 
 /** The results of one source that the Curator considered. */
