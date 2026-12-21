@@ -1,36 +1,10 @@
-import { thumbnailOf, type BusyWork, type QueueStatus } from "./queueApi";
-
-function Steps({ work }: { work: BusyWork }) {
-  if (!work.steps.length) {
-    return <p className="queue-soft">Starting…</p>;
-  }
-  return (
-    <ul className="queue-steps" aria-label="Latest steps">
-      {work.steps.map((step, index) => (
-        // The same step can be taken twice in a row.
-        <li key={`${index} ${step}`}>
-          <span className="check-box" aria-hidden="true">
-            <svg
-              width="12"
-              height="12"
-              viewBox="0 0 12 12"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.4"
-            >
-              <path d="M1.5 6.5l3 3 6-7" />
-            </svg>
-          </span>
-          {step}
-        </li>
-      ))}
-    </ul>
-  );
-}
+import CuratorSteps, { doingNow } from "./CuratorSteps";
+import { thumbnailOf, type QueueStatus } from "./queueApi";
+import { lookingAt } from "./queueWords";
 
 /**
  * The works that the Curator looks at now: the first with its picture and steps,
- * the others with their latest step. On phones, only the first and how many more.
+ * the others with what it does now. On phones, only the first and how many more.
  * Without any, the last one that it finished.
  */
 export default function NowCurating({ status }: { status: QueueStatus }) {
@@ -48,13 +22,15 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
       <div className="queue-picture max-sm:hidden">
         <img src={thumbnailOf(shown.id)} alt={shown.title} />
       </div>
-      <article className="label-card queue-label">
+      <article
+        className={`label-card queue-label ${first ? "queue-steps-label" : ""}`}
+      >
         <p className="queue-soft queue-head">
-          {first ? "Now looking at" : "Last one"}
+          {first ? lookingAt(first) : "Last one"}
         </p>
         <h2 className="queue-title">{shown.title}</h2>
         {shown.artist && <p className="queue-artist">{shown.artist}</p>}
-        {first && <Steps work={first} />}
+        {first && <CuratorSteps work={first} />}
         {others.length > 0 && (
           <p className="queue-soft sm:hidden">
             and {others.length} more at the same time
@@ -69,7 +45,7 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
               <li key={work.id}>
                 <img src={thumbnailOf(work.id)} alt="" />
                 <b>{work.title}</b>
-                <span>{work.steps.at(-1) ?? "Starting"}</span>
+                <span>{doingNow(work)}</span>
               </li>
             ))}
           </ul>

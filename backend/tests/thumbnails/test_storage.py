@@ -14,8 +14,9 @@ from PIL import Image
 
 from artwall.core.config import Settings
 from artwall.thumbnails import files as thumbnail_files
+from artwall.thumbnails.store import ThumbnailStore
 from support.client import ClientFactory, rescan
-from support.files import cache_files, hang_pictures
+from support.files import cache_files, file_snapshot, hang_pictures, thumbnail_folder
 
 # A file that a crash left behind. Every cleanup removes it, which shows that one ran.
 UNFINISHED = ".unfinished.webp"
@@ -51,7 +52,7 @@ def test_startup_removes_unreferenced_and_unfinished_files(
         item = client.get("/api/art").json()["items"][0]
         fresh = client.get(item["thumbnail_url"]).content
 
-    folder = settings.data_dir / "thumbnails"
+    folder = thumbnail_folder(settings)
     kept = cache_files(settings)
     unreferenced = kept[0].name.replace(item["sha256"], "a" * 64)
     (folder / unreferenced).write_bytes(b"of a removed artwork")
@@ -76,7 +77,7 @@ def test_rescan_removes_only_thumbnails_without_artwork(
     assert shared is not None and other is not None
 
     (art_root / items["Sunset One"]["relative_path"]).unlink()
-    (settings.data_dir / "thumbnails" / UNFINISHED).write_bytes(b"marks the cleanup")
+    (thumbnail_folder(settings) / UNFINISHED).write_bytes(b"marks the cleanup")
     client.post("/api/rescan")
     wait_until(lambda: len(cache_files(settings)) == 2)
     assert shared.exists()
@@ -89,16 +90,15 @@ def test_rescan_removes_only_thumbnails_without_artwork(
 def test_empty_catalog_keeps_thumbnails(
     client_factory: ClientFactory, art_root: Path, settings: Settings
 ) -> None:
-    """A new catalog without the art being mounted must not cost every thumbnail."""
+    """A new catalog without any art must not cost every thumbnail."""
     with client_factory() as client:
         items = client.get("/api/art").json()["items"]
         assert client.get(items[0]["thumbnail_url"]).status_code == 200
     stored = cache_files(settings)
 
-    art_root.rename(art_root.with_name("elsewhere"))
-    art_root.mkdir()
+    (art_root / "Albums").rename(art_root.with_name("elsewhere"))
     (settings.data_dir / "catalog.sqlite3").unlink()
-    (settings.data_dir / "thumbnails" / UNFINISHED).write_bytes(b"marks the cleanup")
+    (thumbnail_folder(settings) / UNFINISHED).write_bytes(b"marks the cleanup")
     with client_factory() as client:
         assert rescan(client)["total"] == 0
         wait_until(lambda: cache_files(settings) == stored)
@@ -203,7 +203,7 @@ def test_cleanup_leaves_a_thumbnail_that_is_in_use(
     assert client.get(item["thumbnail_url"]).status_code == 200
     entry = entry_for(settings, item)
     assert entry is not None
-    unfinished = settings.data_dir / "thumbnails" / UNFINISHED
+    unfinished = thumbnail_folder(settings) / UNFINISHED
     original_open = Image.open
 
     def clean_while_reading(source: Any, *args: Any, **kwargs: Any) -> Image.Image:
@@ -221,9 +221,41 @@ def test_cleanup_leaves_a_thumbnail_that_is_in_use(
 
 
 def test_unwritable_store_still_serves_thumbnails(
-    client: TestClient, settings: Settings
+    client: TestClient, settings: Settings, caplog: pytest.LogCaptureFixture
 ) -> None:
-    """A full or broken disk costs speed, not pictures."""
-    (settings.data_dir / "thumbnails").write_text("in the way", encoding="utf-8")
-    item = client.get("/api/art").json()["items"][0]
-    assert client.get(item["thumbnail_url"]).status_code == 200
+    """A full, broken, or read-only disk costs speed, not pictures. The log says so
+    once, not for every picture."""
+    folder = thumbnail_folder(settings)
+    folder.parent.mkdir()
+    folder.write_text("in the way", encoding="utf-8")
+    for item in client.get("/api/art").json()["items"]:
+        assert client.get(item["thumbnail_url"]).status_code == 200
+    assert caplog.text.count("Thumbnails cannot be stored") == 1
+
+
+def test_thumbnails_only_add_their_own_folder_to_the_art_root(
+    client: TestClient, art_root: Path, settings: Settings
+) -> None:
+    """The user's files stay as they are, and thumbnails do not become artwork."""
+    before = file_snapshot(art_root)
+    for item in client.get("/api/art").json()["items"]:
+        assert client.get(item["thumbnail_url"]).status_code == 200
+    stored = {path.relative_to(art_root).as_posix() for path in cache_files(settings)}
+    assert stored
+
+    after = file_snapshot(art_root)
+    assert {path: after[path] for path in before} == before
+    assert after.keys() - before.keys() == stored
+    assert rescan(client)["total"] == 3
+
+
+def test_storing_a_thumbnail_never_creates_the_art_root(tmp_path: Path) -> None:
+    """A folder in place of a drive that is gone would look like an empty library."""
+    store = ThumbnailStore(tmp_path / "gone", set, lambda record: False)
+    store.files.start()
+    try:
+        wait_until(lambda: store.files._counted)
+        store.files.save("a" * 64, b"thumbnail")
+    finally:
+        store.files.close()
+    assert not (tmp_path / "gone").exists()

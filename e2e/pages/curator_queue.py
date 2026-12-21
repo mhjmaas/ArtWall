@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import json
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import Browser, Locator, Page
+from playwright.sync_api import Browser, Locator, Page, Route
 
 from pages.curator_model import connect_seeing
 from pages.curator_notes import MATCH
@@ -74,3 +75,26 @@ def progress(page: Page) -> Locator:
 def now(page: Page) -> Locator:
     """Return the part that shows what the Curator looks at now."""
     return page.get_by_role("region", name="What the Curator looks at")
+
+
+def showing_steps(
+    page: Page,
+    told: dict[str, Any],
+    steps: list[str],
+    doing: dict[str, Any] | None,
+    failed: Collection[str] = (),
+) -> None:
+    """Have the page hear, from its next visit on, that the Curator is at the first
+    work that it is busy with in told, after these steps, of which some failed."""
+    busy, *others = told["busy"]
+    taken = [{"text": step, "failed": step in failed} for step in steps]
+    status = {**told, "busy": [{**busy, "steps": taken, "doing": doing}, *others]}
+
+    def answer(route: Route) -> None:
+        route.fulfill(
+            headers={"Content-Type": "text/event-stream"},
+            body=f"data: {json.dumps(status)}\n\n",
+        )
+
+    page.unroute("**/api/curator/queue/events")
+    page.route("**/api/curator/queue/events", answer)

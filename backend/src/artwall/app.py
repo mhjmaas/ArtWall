@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from functools import partial
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
@@ -62,10 +63,7 @@ def create_app(
     settings = settings or Settings.from_env()
     catalog = Catalog(settings.data_dir)
     thumbnails = ThumbnailStore(
-        settings.art_root,
-        settings.data_dir,
-        catalog.content_hashes,
-        catalog.vouches_for,
+        settings.art_root, catalog.content_hashes, catalog.vouches_for
     )
 
     # Worked out before anyone asks for them, because that takes passes over the
@@ -108,7 +106,7 @@ def create_app(
     proposing = ListProposing(curator)
     queue = CuratorQueue(
         catalog,
-        lambda work, on_step: curate_work(curator, work, on_step),
+        partial(curate_work, curator),
         connected=curator.connected,
         at_once=curator.at_once,
         on_changed=follow_edit,

@@ -58,7 +58,7 @@ def test_the_curator_proposes_the_lists_in_the_background(
         }
     ]
     assert waiting["tags"][0]["starter"] is True
-    assert ended["steps"] == [
+    assert [step["text"] for step in ended["steps"]] == [
         "Found 2 works",
         "Suggested 1 style, 1 tag and 0 collections",
     ]
@@ -106,7 +106,7 @@ def test_users_see_how_much_of_the_art_it_looked_at_and_its_latest_steps(
         "folders": 2,
         "works_seen": 2,
         "percent": 66,
-        "steps": ["Found 2 works"],
+        "steps": [{"text": "Found 2 works", "failed": False}],
         "ended": None,
     }
     finished(client)

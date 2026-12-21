@@ -14,7 +14,7 @@ from artwall.thumbnails import store as thumbnails
 from artwall.thumbnails.files import ThumbnailFiles
 from artwall.thumbnails.store import ThumbnailStore
 from support.client import rescan
-from support.files import cache_files, make_image
+from support.files import cache_files, make_image, thumbnail_folder
 
 
 def test_missing_and_corrupt_cache_entries_regenerate(
@@ -39,7 +39,7 @@ def test_missing_and_corrupt_cache_entries_regenerate(
     with Image.open(BytesIO(regenerated.content)) as image:
         image.load()
     assert len(cache_files(settings)) == 1
-    assert not list((settings.data_dir / "thumbnails").glob(".thumbnail-*"))
+    assert not list(thumbnail_folder(settings).glob(".thumbnail-*"))
 
 
 def test_concurrent_misses_coalesce_generation(
@@ -82,7 +82,7 @@ def test_concurrent_misses_coalesce_generation(
     with Image.open(cache_files(settings)[0]) as image:
         assert image.format == "WEBP"
         image.load()
-    assert not list((settings.data_dir / "thumbnails").glob(".thumbnail-*"))
+    assert not list(thumbnail_folder(settings).glob(".thumbnail-*"))
 
 
 def test_wrong_format_cache_entry_is_regenerated(

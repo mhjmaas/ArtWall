@@ -13,7 +13,12 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import Field
 from pydantic_ai import RunContext
 
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import (
+    NOT_THERE,
+    WIKIART_LAST,
+    RefusedError,
+    ToolProblemError,
+)
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.pictures import small_copy
 from artwall.curator.workbench import Workbench
@@ -74,7 +79,7 @@ async def search_sources(ctx: RunContext[Workbench], words: Words) -> Answer:
         return found
     # It answers only so many requests in an hour, so it is asked by itself.
     steps = found.steps or ("Found no other source than WikiArt to search",)
-    return Answer({**found.value, "wikiart": ASK_WIKIART}, steps)
+    return Answer({**found.value, "wikiart": ASK_WIKIART}, steps, failed=found.failed)
 
 
 async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
@@ -87,7 +92,7 @@ async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
     if wikiart is None:
         raise ToolProblemError(SEARCHING_WIKIART, "WikiArt is switched off.")
     if sources and not ctx.deps.searched_others:
-        raise ToolProblemError(SEARCHING_WIKIART, OTHERS_FIRST)
+        raise RefusedError(WIKIART_LAST, OTHERS_FIRST)
     try:
         return await _searched(ctx.deps, [wikiart], words)
     except SourceSpentError as spent:
@@ -138,7 +143,9 @@ async def _searched(
     library = workbench.library
     answers: list[dict[str, object]] = []
     steps: list[str] = []
+    failed: list[str] = []
     for source in sources:
+        workbench.doing(f"Searching {source.name} for “{words}”")
         try:
             results = await search(
                 source, words, library.courtesy, priority=Priority.CURATOR
@@ -147,7 +154,8 @@ async def _searched(
             raise
         except SourceError as error:
             answers.append({"source": source.name, "problem": str(error)})
-            steps.append(f"Could not search {source.name}: {error}")
+            failed.append(f"Could not search {source.name}: {error}")
+            steps.append(failed[-1])
             continue
         references = library.recent.remember(source, results)
         workbench.references.update(references)
@@ -158,7 +166,7 @@ async def _searched(
             }
         )
         steps.append(f"Searched {source.name} for “{words}”")
-    return SearchAnswer({"sources": answers}, tuple(steps))
+    return SearchAnswer({"sources": answers}, tuple(steps), failed=frozenset(failed))
 
 
 async def look_at_found_picture(
@@ -169,9 +177,11 @@ async def look_at_found_picture(
     found = library.recent.get(reference) if reference in ctx.deps.references else None
     doing = "look at a found picture"
     if found is None:
-        raise ToolProblemError(doing, UNKNOWN_REFERENCE)
+        raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
     if found.result.picture is None:
         raise ToolProblemError(doing, "This result has no picture.")
+    title, source = found.result.title, found.source.name
+    ctx.deps.doing(f"Looking at the picture of “{title or 'a result'}” from {source}")
     try:
         small = await fetch_small_picture(
             found.source,
@@ -183,7 +193,6 @@ async def look_at_found_picture(
     except (SourceError, UnusablePictureError) as error:
         raise ToolProblemError(doing, str(error)) from error
     ctx.deps.showing[reference] = picture
-    title, source = found.result.title, found.source.name
     return Answer(
         {"picture": title, "source": source},
         (f"Looked at the picture of “{title or 'a result'}” from {source}",),

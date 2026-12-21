@@ -9,6 +9,7 @@ from pathlib import Path
 from PIL import Image
 
 from artwall.core.config import Settings
+from artwall.thumbnails.store import OWN_FOLDER
 
 
 def make_image(path: Path, color: tuple[int, int, int]) -> None:
@@ -34,9 +35,14 @@ def file_snapshot(root: Path) -> dict[str, tuple[str, int]]:
     }
 
 
+def thumbnail_folder(settings: Settings) -> Path:
+    """Return where Artwall keeps thumbnails."""
+    return settings.art_root / OWN_FOLDER / "thumbnails"
+
+
 def cache_files(settings: Settings) -> list[Path]:
     """Return generated and temporary WebP cache paths."""
-    return sorted((settings.data_dir / "thumbnails").glob("*.webp"))
+    return sorted(thumbnail_folder(settings).glob("*.webp"))
 
 
 def describe_sunset(art_root: Path, **fields: object) -> None:

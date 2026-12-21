@@ -8,6 +8,8 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from typing import Any
 
+from artwall.curator.workbench import Doing, Step
+
 # The latest steps that users see.
 STEPS_SHOWN = 4
 # How many works that are done are still told about.
@@ -22,7 +24,13 @@ class Busy:
     title: str
     artist: str | None
     started: float = field(default_factory=time.monotonic)
-    steps: deque[str] = field(default_factory=lambda: deque(maxlen=STEPS_SHOWN))
+    steps: deque[Step] = field(default_factory=lambda: deque(maxlen=STEPS_SHOWN))
+    # None while the model decides what is next.
+    doing: Doing | None = None
+
+    def minutes(self) -> int:
+        """Return for how many whole minutes it is busy with the work."""
+        return int((time.monotonic() - self.started) // 60)
 
 
 class Work:

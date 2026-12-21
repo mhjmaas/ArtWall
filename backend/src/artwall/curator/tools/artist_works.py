@@ -3,12 +3,14 @@ title: listing them, and finding those whose pictures are closest to the user's.
 
 from __future__ import annotations
 
+import time
+from dataclasses import dataclass
 from typing import Annotated
 
 from pydantic import Field
 from pydantic_ai import RunContext
 
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import WIKIART_LAST, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import UNREADABLE, ArtworkId, Page, picture_of
 from artwall.curator.tools.sources import result_for_model, switched_on, waiting
@@ -39,9 +41,17 @@ Like = Annotated[
 CANNOT_LIST = "It cannot list works by artist."
 NOT_FOUND = "It does not know an artist with this name."
 OTHERS_FIRST = "Ask the other sources first, with list_artist_works."
+TELL_SECONDS = 0.5
+"""How often users see how many pictures it has compared, at most."""
 GO_ON = (
-    "There was no time to compare the rest. Ask again with the same artist and"
-    " picture to go on."
+    "There was no time to compare the rest. When one of these is clearly the same"
+    " work, save it now. Only when none is, ask again with the same artist and picture"
+    " to go on."
+)
+LOOK_NOW = (
+    "The first picture is so close that the rest was not compared. Look at it and at"
+    " the user's picture. When it is the same work, save it now. Only when it is not,"
+    " ask again with the same artist and picture to go on."
 )
 DECIDE = (
     "This task has no time to compare the rest. Decide with those that were compared,"
@@ -49,6 +59,18 @@ DECIDE = (
 )
 
 Works = list[tuple[Source, SourceResult]]
+
+
+@dataclass(frozen=True)
+class _Listed:
+    """What the sources have of an artist."""
+
+    told: list[dict[str, object]]
+    """What each has, for the model."""
+    steps: list[str]
+    failed: list[str]
+    """The steps for the sources that did not answer."""
+    works: Works
 
 
 async def list_artist_works(
@@ -78,7 +100,7 @@ async def list_artist_works_in_wikiart(
     if wikiart is None:
         raise ToolProblemError(DOING, "WikiArt is switched off.")
     if sources and artist_key(artist) not in ctx.deps.listed_others:
-        raise ToolProblemError(DOING, OTHERS_FIRST)
+        raise RefusedError(WIKIART_LAST, OTHERS_FIRST)
     try:
         return await _listed(ctx, [wikiart], artist, like, page)
     except SourceSpentError as spent:
@@ -93,14 +115,20 @@ async def _listed(
     page: int,
 ) -> Answer:
     # Before asking the sources, which can take long.
+    ctx.deps.doing(f"Looking up the works by {artist}")
     picture = None if like is None else (await picture_of(ctx, like, DOING))[1]
-    told, steps, works = await _works(ctx.deps, sources, artist)
+    listed = await _works(ctx.deps, sources, artist)
+    works, steps = listed.works, listed.steps
     if picture is None:
         found = _on_page(ctx.deps, works, page)
     else:
-        found, step = await _closest(ctx.deps, works, picture)
+        found, step = await _closest(ctx.deps, works, picture, artist)
         steps += [step] if works else []
-    return Answer({"sources": told, **found}, tuple(steps))
+    return Answer(
+        {"sources": listed.told, **found},
+        tuple(steps),
+        failed=frozenset(listed.failed),
+    )
 
 
 def _on_page(workbench: Workbench, works: Works, page: int) -> dict[str, object]:
@@ -127,17 +155,38 @@ def _on_page(workbench: Workbench, works: Works, page: int) -> dict[str, object]
 
 
 async def _closest(
-    workbench: Workbench, works: Works, picture: bytes
+    workbench: Workbench, works: Works, picture: bytes, artist: str
 ) -> tuple[dict[str, object], str]:
-    """Return the works whose pictures are closest, and the step that it took."""
+    """Return the works whose pictures are closest, and the step that it took.
+
+    It stops at one that is very close, for the model to look at. When the model asks
+    again, it goes on past that one.
+    """
+    told_at = 0.0
+
+    def tell(done: int, of: int) -> None:
+        nonlocal told_at
+        if of and time.monotonic() - told_at >= TELL_SECONDS:
+            told_at = time.monotonic()
+            workbench.doing(f"Comparing your picture with works by {artist}", done, of)
+
     seconds = min(COMPARE_SECONDS, workbench.seconds_left() - SECONDS_TO_DECIDE)
     try:
         compared = await compare(
-            picture, works, workbench.library.courtesy, seconds=max(0.0, seconds)
+            picture,
+            works,
+            workbench.library.courtesy,
+            seconds=max(0.0, seconds),
+            passed=workbench.very_close,
+            on_compared=tell,
         )
     except UnusablePictureError as error:
         raise ToolProblemError(DOING, UNREADABLE) from error
     can_go_on = workbench.seconds_left() - SECONDS_TO_DECIDE > COMPARE_SECONDS / 3
+    workbench.very_close.update(
+        works[number][1].picture or "" for number in compared.very_close
+    )
+    what_next = LOOK_NOW if compared.very_close else GO_ON if can_go_on else DECIDE
     closest = compared.closest[:CLOSEST]
     shown = [works[close.number] for close in closest]
     found: dict[str, object] = {
@@ -151,18 +200,17 @@ async def _closest(
                 closest, _remembered(workbench, shown), shown, strict=True
             )
         ],
-        "pictures": _counted(compared, GO_ON if can_go_on else DECIDE),
+        "pictures": _counted(compared, what_next),
     }
     return found, f"Compared the picture with {_number(compared)}"
 
 
-async def _works(
-    workbench: Workbench, sources: list[Source], artist: str
-) -> tuple[list[dict[str, object]], list[str], Works]:
-    """Ask the sources one after the other. Return what each has, the steps, and all
-    the works. One that fails tells why, except that an hour that is spent ends it."""
+async def _works(workbench: Workbench, sources: list[Source], artist: str) -> _Listed:
+    """Ask the sources one after the other. One that fails tells why, except that an
+    hour that is spent ends it."""
     told: list[dict[str, object]] = []
     steps: list[str] = []
+    failed: list[str] = []
     works: Works = []
     for source in sources:
         if not can_list(source):
@@ -174,7 +222,8 @@ async def _works(
             raise
         except SourceError as error:
             told.append({"source": source.name, "problem": str(error)})
-            steps.append(f"Could not list works in {source.name}: {error}")
+            failed.append(f"Could not list works in {source.name}: {error}")
+            steps.append(failed[-1])
             continue
         if not found.results and found.complete:
             told.append({"source": source.name, "problem": NOT_FOUND})
@@ -192,7 +241,8 @@ async def _works(
         works += [(source, result) for result in found.results]
         noun = "work" if count == 1 else "works"
         steps.append(f"Looked through {count} {noun} by {artist} in {source.name}")
-    return told, steps or [f"Found no source that lists works by {artist}"], works
+    steps = steps or [f"Found no source that lists works by {artist}"]
+    return _Listed(told, steps, failed, works)
 
 
 def _remembered(workbench: Workbench, works: Works) -> list[str]:
@@ -220,4 +270,6 @@ def _counted(compared: Compared, what_next: str) -> dict[str, object]:
 def _number(compared: Compared) -> str:
     count = len(compared.closest)
     others = f"{count} other{'' if count == 1 else 's'}"
+    if compared.very_close:
+        return f"{others}, and found one that is very close"
     return f"{others}, with {compared.left} left" if compared.left else others

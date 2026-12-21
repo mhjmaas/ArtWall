@@ -12,6 +12,7 @@ from artwall.curator.workbench import Workbench
 async def read_lists(ctx: RunContext[Workbench]) -> Answer:
     """Return the styles, tags, and collections to choose from, each with what
     belongs there and whether you may use it."""
+    ctx.deps.doing("Reading the lists")
     lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
     value = {
         f"{list_name}s": [

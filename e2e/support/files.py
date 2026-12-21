@@ -8,6 +8,8 @@ from pathlib import Path
 
 from PIL import Image
 
+from artwall.thumbnails.store import OWN_FOLDER
+
 
 def make_image(path: Path, color: tuple[int, int, int]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -22,13 +24,14 @@ def hang_pictures(art_root: Path, count: int) -> None:
 
 
 def file_snapshot(root: Path) -> dict[str, tuple[str, int]]:
+    """Return the user's files, without the folder that Artwall adds."""
     return {
         path.relative_to(root).as_posix(): (
             hashlib.sha256(path.read_bytes()).hexdigest(),
             path.stat().st_mtime_ns,
         )
         for path in root.rglob("*")
-        if path.is_file()
+        if path.is_file() and OWN_FOLDER not in path.parts
     }
 
 

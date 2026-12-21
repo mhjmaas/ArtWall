@@ -31,13 +31,12 @@ interface Ways {
   next?: Step;
 }
 
-const NUMBERS: Record<Step, number | null> = {
+const NUMBERS: Record<Exclude<Step, "tried">, number> = {
   folders: 1,
   model: 2,
   sources: 3,
   lists: 4,
   ready: 5,
-  tried: null,
 };
 
 const FIRST_WORDS: ProposalWords = {
@@ -93,6 +92,17 @@ export default function FirstSetupScreen({
       <div className="wall-surface first-setup">
         {setup.problem && <p role="alert">{setup.problem}</p>}
       </div>
+    );
+  }
+  if (step === "tried") {
+    return (
+      <FirstSetupTried
+        ids={progress.tried}
+        busy={starting}
+        problem={startProblem ?? setup.problem}
+        onContinue={startCurating}
+        onChange={() => goTo("folders")}
+      />
     );
   }
   let panel: ReactNode = null;
@@ -167,16 +177,6 @@ export default function FirstSetupScreen({
       );
       ways = { back: "lists" };
       break;
-    case "tried":
-      panel = (
-        <FirstSetupTried
-          ids={progress?.tried ?? []}
-          busy={starting}
-          onContinue={startCurating}
-          onChange={() => goTo("folders")}
-        />
-      );
-      break;
   }
   const { back, skip, next } = ways;
 
@@ -191,8 +191,7 @@ export default function FirstSetupScreen({
       onBack={back && (() => leave(back))}
       onSkip={skip && (() => leave(skip))}
       onNext={next && (() => leave(next))}
-      // The tried works are no step of their own, to leave from.
-      onLater={step !== "tried" ? onLater : undefined}
+      onLater={onLater}
       problem={startProblem ?? setup.problem}
     >
       {panel}

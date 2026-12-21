@@ -8,7 +8,7 @@ from PIL import Image
 
 from artwall.core.config import Settings
 from support.client import rescan
-from support.files import cache_files, make_image
+from support.files import cache_files, make_image, thumbnail_folder
 
 
 def test_thumbnail_uses_current_source_bytes_without_a_rescan(
@@ -123,7 +123,7 @@ def test_thumbnail_generation_is_webp_with_1280_pixel_longest_edge(
         assert image.format == "WEBP"
         assert image.size == (1280, 640)
     assert len(cache_files(settings)) == 1
-    assert not list((settings.data_dir / "thumbnails").glob(".thumbnail-*"))
+    assert not list(thumbnail_folder(settings).glob(".thumbnail-*"))
 
 
 def test_thumbnail_never_enlarges_a_small_original(client: TestClient) -> None:

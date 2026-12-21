@@ -9,10 +9,12 @@ from fastapi.testclient import TestClient
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
 from artwall.curator.task import Task, ToolName, Ways
+from artwall.curator.workbench import Doing, Step
 from support.fake_source import Museum
 from support.lookup_requests import PICTURE_PATH, add_museum, picture
 from support.scripted_model import Script, Turn
 
+FAILED = ("Could not ", "Asked for something", "Wanted to")
 SEEING = Ways(code=False, pictures=True)
 
 
@@ -21,8 +23,9 @@ def steps_of(
     *turns: Turn,
     tools: tuple[ToolName, ...],
     ways: Ways = SEEING,
+    doing: list[Doing | None] | None = None,
 ) -> list[str]:
-    reported: list[str] = []
+    reported: list[Step] = []
     task = Task(name="Steps", goal="Work.", request="Go.", tools=tools)
     outcome = asyncio.run(
         run_task(
@@ -31,10 +34,15 @@ def steps_of(
             ways,
             curator.library,
             on_step=reported.append,
+            on_doing=None if doing is None else doing.append,
         )
     )
-    assert list(outcome.steps) == reported
-    return reported
+    texts = [step.text for step in reported]
+    assert list(outcome.steps) == texts
+    # Only what did not work is told as such.
+    failed = [step.text for step in reported if step.failed]
+    assert failed == [text for text in texts if text.startswith(FAILED)]
+    return texts
 
 
 def artwork_id(client: TestClient, filename: str) -> str:
@@ -72,7 +80,7 @@ def test_reading_the_art_is_told_in_plain_words(
         "Found 2 works",
         "Read the details of “Paul Signac La Rochelle”",
         "Looked at the picture of “Paul Signac La Rochelle”",
-        "Could not read an artwork: There is no work of art with this ID.",
+        "Asked for something that is not there, and tries another way",
     ]
 
 
@@ -102,3 +110,47 @@ def test_searching_and_comparing_is_told_in_plain_words(
         "Searched The Museum for “Die Welle”",
         "Looked at the picture of “The Bedroom” from The Museum",
     ]
+
+
+def test_what_it_does_now_is_told_before_the_step_and_ends_with_the_tool(
+    client: TestClient, curator: Curator
+) -> None:
+    signac = artwork_id(client, "Paul Signac - La Rochelle.jpg")
+    doing: list[Doing | None] = []
+
+    steps_of(
+        curator,
+        [("read_artwork", {"id": signac})],
+        [("look_at_picture", {"id": signac})],
+        [("read_artwork", {"id": "sha256:none"})],
+        [("find_art", {"words": "rochelle"})],
+        tools=("read_artwork", "look_at_picture", "find_art"),
+        doing=doing,
+    )
+
+    assert doing == [
+        Doing("Reading the file name and details"),
+        None,
+        Doing("Looking at your picture"),
+        None,
+        Doing("Reading the file name and details"),
+        None,
+        Doing("Looking for “rochelle” in your art"),
+        None,
+    ]
+
+
+def test_users_do_not_get_the_reason_that_is_for_the_model_but_the_log_does(
+    client: TestClient, curator: Curator
+) -> None:
+    task = Task(name="Steps", goal="Work.", request="Go.", tools=("read_artwork",))
+    script = Script(turns=[[("read_artwork", {"id": "sha256:none"})]])
+
+    outcome = asyncio.run(run_task(task, script.model(), SEEING, curator.library))
+
+    reason = "There is no work of art with this ID."
+    assert script.answers[0] == {"problem": reason}
+    [step] = outcome.steps
+    assert "ID" not in step
+    [entry] = [one for one in outcome.entries if one.who == step]
+    assert reason in entry.text

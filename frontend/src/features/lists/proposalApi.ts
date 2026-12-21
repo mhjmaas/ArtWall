@@ -3,10 +3,10 @@
 
 import {
   isRecord,
-  isStringArray,
   requestResponse,
   requestValidated,
 } from "@/lib/api";
+import { isSteps, type Step } from "@/lib/curatorStep";
 import { isLists, LIST_NAMES, type ListName, type Lists } from "./api";
 
 const WORK = "/api/curator/lists";
@@ -21,7 +21,7 @@ export interface ProposingStatus {
   /** The art in the folders that it looked into, of all art. */
   percent: number;
   /** Its latest steps, the last one last. */
-  steps: string[];
+  steps: Step[];
   ended: { result: string; message: string } | null;
 }
 
@@ -79,7 +79,7 @@ export function isProposingStatus(value: unknown): value is ProposingStatus {
     isCount(value.folders) &&
     isCount(value.works_seen) &&
     isCount(value.percent) &&
-    isStringArray(value.steps) &&
+    isSteps(value.steps) &&
     (value.ended === null ||
       (isRecord(value.ended) &&
         typeof value.ended.result === "string" &&

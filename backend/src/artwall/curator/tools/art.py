@@ -14,7 +14,7 @@ from pydantic_ai import RunContext
 from artwall.artworks.record import ArtworkRecord, CurationStatus
 from artwall.catalog.active_filters import ActiveFilters
 from artwall.catalog.store import Catalog
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
 from artwall.curator.workbench import Workbench
@@ -24,6 +24,7 @@ PAGE_SIZE = 20
 FOLDER_PAGE_SIZE = 200
 Page = Annotated[int, Field(ge=1, le=10_000)]
 NO_ART = "There is no work of art with this ID."
+FINDING = "Looking through your art"
 UNREADABLE = "The picture could not be read."
 Words = Annotated[str, Field(max_length=200)]
 Names = Annotated[list[Words], Field(max_length=20)]
@@ -56,6 +57,7 @@ async def look_through_art_folders(
 ) -> Answer:
     """Return the folders that hold art, with their number of works, 200 to a
     page."""
+    ctx.deps.doing("Looking through the art folders")
     folders = await run_in_threadpool(ctx.deps.library.catalog.art_folders)
     start = (page - 1) * FOLDER_PAGE_SIZE
     value = {
@@ -87,6 +89,7 @@ async def find_art(
     Words are searched in every name. Filters of one kind are alternatives, and
     the kinds narrow each other. Years are periods such as "1880s" or "1600s".
     """
+    ctx.deps.doing(f"Looking for “{words}” in your art" if words else FINDING)
     filters = ActiveFilters(
         query=words,
         folders=folders or (),
@@ -135,7 +138,7 @@ async def _art(
 ) -> ArtworkRecord:
     record = await run_in_threadpool(art_of, ctx.deps.library.catalog, artwork_id)
     if record is None:
-        raise ToolProblemError(doing, NO_ART)
+        raise RefusedError(NOT_THERE, NO_ART)
     return record
 
 
@@ -154,6 +157,7 @@ async def picture_of(
 async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Return everything stored about a work of art: its details, where each came
     from, what the user removed, its status, the Curator's notes, and its file."""
+    ctx.deps.doing("Reading the file name and details")
     record = await _art(ctx, id, "read an artwork")
     _saw(ctx, [record])
     value = {
@@ -177,6 +181,7 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
 
 async def look_at_picture(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Look at a small copy of the picture of a work of art."""
+    ctx.deps.doing("Looking at your picture")
     record, thumbnail = await picture_of(ctx, id, "look at a picture")
     _saw(ctx, [record])
     try:

@@ -50,6 +50,36 @@
     font-weight: 700;
   }
 
+  /* Beside the panel only; above it they would push it off the screen. */
+  .first-setup-points {
+    display: none;
+    margin: 0 0 16px;
+    padding: 0;
+    color: var(--surface-soft);
+    font-size: 1.0625rem;
+    line-height: 1.35;
+    list-style: none;
+  }
+
+  .first-setup-points li {
+    padding: 8px 0;
+    border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  }
+
+  .first-setup-links {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    font-size: 1.0625rem;
+  }
+
+  .first-setup-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
   .first-setup-later {
     margin-top: 2px;
     font-size: 1.0625rem;
@@ -153,6 +183,18 @@
       gap: 44px;
       padding: 24px max(40px, env(safe-area-inset-right)) 24px
         max(40px, env(safe-area-inset-left));
+    }
+
+    /* It grows and shrinks with every step of the Curator, so its top stays where
+       it is, about where it would be in the middle of the window. */
+    .first-setup-main:has(.first-setup-stack) {
+      align-content: start;
+      align-items: start;
+      padding-top: max(24px, 50dvh - 450px);
+    }
+
+    .first-setup-points {
+      display: block;
     }
   }
 }

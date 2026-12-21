@@ -86,6 +86,14 @@
     border: 1.5px solid var(--surface-ink);
   }
 
+  /* What was tried and did not work: a dash in an open box. */
+  .dash-box::before {
+    width: 9px;
+    height: 2px;
+    background: var(--surface-ink);
+    content: "";
+  }
+
   .check-box:has(svg) {
     background: var(--surface-ink);
     color: var(--surface-fill-ink);

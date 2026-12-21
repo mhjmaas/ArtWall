@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from artwall.core.config import Settings
 from support.client import rescan
-from support.files import file_snapshot, make_image
+from support.files import cache_files, file_snapshot, make_image
 
 
 def test_scan_catalogs_supported_artwork_without_modifying_originals(
@@ -129,7 +129,7 @@ def test_thumbnail_and_original_routes_keep_source_bytes(
     assert original.status_code == 200
     assert original.content == before
     assert source.read_bytes() == before
-    assert any(settings.data_dir.rglob("*.webp"))
+    assert cache_files(settings)
 
 
 def test_detail_route_returns_one_catalog_entry(

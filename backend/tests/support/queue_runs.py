@@ -16,6 +16,7 @@ from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.queue.runner import CuratorQueue
+from artwall.curator.workbench import Doing, OnDoing, OnStep, Step
 
 
 def record(relative_path: str) -> ArtworkRecord:
@@ -61,7 +62,7 @@ class FakeCurating:
     most_running: int = 0
 
     async def __call__(
-        self, work: Queued, on_step: Callable[[str], None]
+        self, work: Queued, on_step: OnStep, on_doing: OnDoing
     ) -> WorkResult:
         found = self.catalog.find(work.artwork_id)
         assert found is not None
@@ -69,7 +70,8 @@ class FakeCurating:
         self.running += 1
         self.most_running = max(self.most_running, self.running)
         try:
-            on_step(f"Read “{found.title}”")
+            on_step(Step(f"Read “{found.title}”"))
+            on_doing(Doing("Comparing pictures", 3, 20))
             if self.gate is not None and (
                 not self.held or found.relative_path in self.held
             ):

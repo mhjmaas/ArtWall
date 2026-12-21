@@ -178,10 +178,7 @@ def curator_from(settings: Settings) -> Curator:
     library = Library(
         catalog,
         ThumbnailStore(
-            settings.art_root,
-            settings.data_dir,
-            catalog.content_hashes,
-            catalog.vouches_for,
+            settings.art_root, catalog.content_hashes, catalog.vouches_for
         ),
         SourceStore(settings.data_dir),
         Courtesy(

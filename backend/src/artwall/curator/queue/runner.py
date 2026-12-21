@@ -36,10 +36,11 @@ from artwall.curator.queue.pace import Pace
 from artwall.curator.queue.status import GAVE_UP, finished_work, queue_status
 from artwall.curator.queue.wikiart_wait import WikiArtWait
 from artwall.curator.queue.works import Busy, Works
+from artwall.curator.workbench import Doing, OnDoing, OnStep, Step
 
 logger = logging.getLogger(__name__)
 
-Curate = Callable[[Queued, Callable[[str], None]], Awaitable[WorkResult]]
+Curate = Callable[[Queued, OnStep, OnDoing], Awaitable[WorkResult]]
 
 # How long it waits for a model that did not answer, before it tries again.
 RETRY_SECONDS = 60.0
@@ -286,14 +287,18 @@ class CuratorQueue:
     async def _curate_one(self, work: Queued, busy: Busy) -> None:
         label = self._works.new(work.artwork_id, waiting=False)
 
-        def stepped(step: str) -> None:
+        def stepped(step: Step) -> None:
             busy.steps.append(step)
-            label.steps.append(step)
+            label.steps.append(step.text)
+            self._send()
+
+        def does(doing: Doing | None) -> None:
+            busy.doing = doing
             self._send()
 
         try:
             try:
-                result = await self._curate(work, stepped)
+                result = await self._curate(work, stepped, does)
             except Exception:  # A model and sources fail in many ways.
                 logger.exception("Curating an artwork failed")
                 result = WorkResult(

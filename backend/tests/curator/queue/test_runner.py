@@ -189,7 +189,12 @@ def test_it_tells_what_it_does_now_and_how_long_it_takes(tmp_path: Path) -> None
         await settled(lambda: curating.running == 1 and len(curating.started) == 3)
         status = queue.status()
         [busy] = status["busy"]
-        assert (busy["title"], busy["steps"]) == ("3", ["Read “3”"])
+        assert (busy["title"], busy["steps"]) == (
+            "3",
+            [{"text": "Read “3”", "failed": False}],
+        )
+        assert busy["doing"] == {"text": "Comparing pictures", "done": 3, "of": 20}
+        assert busy["minutes"] == 0
         assert status["state"] == "working"
         assert (status["done"], status["of"]) == (2, 5)
         assert status["seconds_a_work"] is not None

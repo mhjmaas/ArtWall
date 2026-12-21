@@ -28,6 +28,8 @@ GOAL = (
     " know the artist, use list_artist_works with the artist, and with the ID of the"
     " work as like, to get the artist's works whose pictures are closest to it. Look"
     " at the user's picture and at the closest ones before you say “the same work”."
+    " As soon as you have seen that a result is clearly the same work, stop searching"
+    " and comparing, and save it."
     " When you cannot look at pictures, say “no clear match”, with the closest among"
     " the results you considered."
     " Then save the details of each work with save_details, and write short notes"

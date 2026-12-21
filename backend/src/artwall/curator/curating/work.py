@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -15,6 +14,7 @@ from artwall.curator.curating.tool import Saved
 from artwall.curator.curator import Curator
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.task import TaskOutcome
+from artwall.curator.workbench import OnDoing, OnStep
 
 NOTHING_CHANGED = "Nothing about this work changed."
 
@@ -49,7 +49,7 @@ def _failure_of(outcome: TaskOutcome) -> Failure:
 
 
 async def curate_work(
-    curator: Curator, work: Queued, on_step: Callable[[str], None]
+    curator: Curator, work: Queued, on_step: OnStep, on_doing: OnDoing | None = None
 ) -> WorkResult:
     """Curate one work in a task of its own, and save what it found.
 
@@ -63,7 +63,7 @@ async def curate_work(
         task = curating_task(
             artwork_ids, saved, work.choices, wikiart=wikiart is not None
         )
-        outcome = await curator.run(task, on_step=on_step)
+        outcome = await curator.run(task, on_step=on_step, on_doing=on_doing)
     except NoModelError:
         return WorkResult("no-model", f"The Curator has no model. {NOTHING_CHANGED}")
     if outcome.problem == "unreachable":

@@ -13,12 +13,12 @@ from difflib import get_close_matches
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.art import place_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
-DOING = "save the details"
+NOT_ACCEPTED = "The details did not pass Artwall’s check, so the Curator corrects them"
 LOOK_FIRST = (
     "This result has another title than the file. Look at both pictures first, with"
     " look_at_picture and look_at_found_picture, and save only then."
@@ -113,9 +113,9 @@ def check_title(
     if has_same_title(record, [result.title, *result.names], result.artist):
         return ""
     if not workbench.sees_pictures:
-        raise ToolProblemError(DOING, CANNOT_LOOK)
+        raise RefusedError(NOT_ACCEPTED, CANNOT_LOOK)
     if not {record.id, found.reference} <= workbench.looked_at:
-        raise ToolProblemError(DOING, LOOK_FIRST)
+        raise RefusedError(NOT_ACCEPTED, LOOK_FIRST)
     if not replaces or record.origins.fields.get("title", FILE) != FILE:
         return ""
     return f"The file calls it “{record.title}”, but the picture is “{result.title}”."

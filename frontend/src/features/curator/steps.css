@@ -1,0 +1,84 @@
+/* The latest steps of the Curator with a work, and what it does now. */
+@layer components {
+  /* A label of one height, whatever the steps are. The title takes what it needs,
+     and the steps get the rest. */
+  .queue-steps-label {
+    display: flex;
+    flex-direction: column;
+    height: var(--steps-label-height);
+  }
+
+  /* Steps start at the top. Once there are more than fit, the last one stays at the
+     bottom, and the older ones move up into the padding, where they fade out. */
+  .queue-steps-room {
+    --fade: 24px;
+
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 0;
+    padding-top: var(--fade);
+    overflow: hidden;
+    mask-image: linear-gradient(transparent, #000 var(--fade));
+  }
+
+  .queue-steps-room > * {
+    flex: none;
+  }
+
+  .queue-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 1.0625rem;
+  }
+
+  .queue-steps li {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    overflow-wrap: anywhere;
+  }
+
+  .queue-steps [data-failed] {
+    color: var(--surface-soft);
+  }
+
+  .queue-steps [aria-current="step"] {
+    font-weight: 700;
+  }
+
+  .queue-steps .connection-ring {
+    margin-top: 2px;
+  }
+
+  /* Below the words of the step, not below its ring. */
+  .queue-compared {
+    margin: 9px 0 0 30px;
+  }
+
+  .queue-compared .queue-bar {
+    height: 6px;
+  }
+
+  .queue-compared p {
+    margin: 7px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    text-wrap: pretty;
+  }
+
+  /* Room that is left goes below the steps. */
+  .queue-steps-room > :last-child {
+    margin-bottom: auto;
+  }
+
+  .queue-compared b {
+    color: var(--surface-ink);
+    font-variant-numeric: tabular-nums;
+  }
+}
