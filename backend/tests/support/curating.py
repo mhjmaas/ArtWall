@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
+from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.queue.entries import Queued
 from artwall.curator.curating.work import curate_work
 from support.scripted_model import Calls, Script, Turn
@@ -105,10 +106,12 @@ def start(client: TestClient, artwork: str) -> dict[str, Any]:
     return found
 
 
-def curated(client: TestClient, artwork: str) -> dict[str, Any]:
+def curated(
+    client: TestClient, artwork: str, choices: Choices = EVERYTHING
+) -> dict[str, Any]:
     """Curate a work once, as the queue does, and return how it ended."""
     curator = client.app.state.curator  # type: ignore[attr-defined]
-    work = Queued(artwork, None, 0)
+    work = Queued(artwork, choices, 0)
     portal = client.portal  # type: ignore[attr-defined]
     result = portal.call(curate_work, curator, work, lambda _: None)
     return {"result": result.result, "message": result.message}
@@ -163,3 +166,25 @@ def matching_each(words: str) -> Script:
         ]
 
     return Script([searching(words), save_each])
+
+
+def choosing_each(**chosen: Any) -> Script:
+    """A model that does not search, and saves what it chose for each work of its
+    task, without a match."""
+
+    def save_each(script: Script) -> Calls:
+        asked = str(script.first_request())
+        return [
+            (
+                "save_details",
+                {
+                    "id": artwork,
+                    "verdict": "no clear match",
+                    "notes": "Chosen from the lists.",
+                    **chosen,
+                },
+            )
+            for artwork in re.findall(r"“(sha256:[^”]+)”", asked)
+        ]
+
+    return Script([save_each])

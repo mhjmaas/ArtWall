@@ -9,6 +9,8 @@ import {
   requestValidated,
 } from "@/lib/api";
 import { isStatus, type CurationStatus } from "@/lib/curation";
+import { filterParameters } from "@/lib/navigation/filterParameters";
+import type { FilterState } from "@/lib/wallState";
 
 const QUEUE = "/api/curator/queue";
 export const QUEUE_EVENTS = `${QUEUE}/events`;
@@ -133,4 +135,66 @@ export function askQueue(action: QueueAction): Promise<QueueStatus> {
 /** Read how far the queue is. */
 export function requestQueue(signal?: AbortSignal): Promise<QueueStatus> {
   return requestValidated(QUEUE, { signal }, isQueueStatus);
+}
+
+/** The works on the wall that the Curator could curate again. */
+export interface Selection {
+  works: number;
+  /** Of those, the works of art, which alone are curated. */
+  art: number;
+  /** Of the art, what the user checked. */
+  checked: number;
+}
+
+function isSelection(value: unknown): value is Selection {
+  return (
+    isRecord(value) &&
+    isFiniteNumber(value.works) &&
+    isFiniteNumber(value.art) &&
+    isFiniteNumber(value.checked)
+  );
+}
+
+/** The parts of a work that the Curator can look at again. */
+export const PARTS = ["details", "style", "tags", "collections"] as const;
+export type Part = (typeof PARTS)[number];
+
+export interface SelectionChoices {
+  parts: Part[];
+  /** All of it again, or only what is missing. */
+  again: boolean;
+  /** Also the works that the user checked. */
+  checked: boolean;
+}
+
+const selectionUrl = (filters: FilterState) => {
+  const parameters = filterParameters(filters).toString();
+  return `${QUEUE}/selection${parameters ? `?${parameters}` : ""}`;
+};
+
+/** Count the works that the search and filters choose, and their art. */
+export function requestSelection(
+  filters: FilterState,
+  signal?: AbortSignal,
+): Promise<Selection> {
+  return requestValidated(selectionUrl(filters), { signal }, isSelection);
+}
+
+/** Queue the art that the search and filters choose now. Return how many works
+ * wait for it. */
+export async function addSelection(
+  filters: FilterState,
+  choices: SelectionChoices,
+): Promise<number> {
+  const answer = await requestValidated(
+    selectionUrl(filters),
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(choices),
+    },
+    (value: unknown): value is { added: number } =>
+      isRecord(value) && isFiniteNumber(value.added),
+  );
+  return answer.added;
 }

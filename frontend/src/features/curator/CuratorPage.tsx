@@ -13,6 +13,8 @@ interface CuratorPageProps {
   onClose: () => void;
   /** Open the settings of the Curator's model. */
   onOpenModel: () => void;
+  /** Choose works for the Curator to curate again, on the wall. */
+  onCurateAgain: () => void;
   links: QueueLinks;
 }
 
@@ -44,6 +46,7 @@ export default function CuratorPage({
   back,
   onClose,
   onOpenModel,
+  onCurateAgain,
   links,
 }: CuratorPageProps) {
   const { model, error } = useStoredModel();
@@ -77,6 +80,15 @@ export default function CuratorPage({
               onClick={onOpenModel}
             >
               Curator’s model
+            </button>
+          )}
+          {shown?.state === "done" && (
+            <button
+              type="button"
+              className="button button-filled ml-auto max-sm:px-3"
+              onClick={onCurateAgain}
+            >
+              Curate again
             </button>
           )}
           {action && (

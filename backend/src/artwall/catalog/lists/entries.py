@@ -113,6 +113,16 @@ def read_entries(
     return lists
 
 
+def switched_off(connection: sqlite3.Connection) -> dict[ListName, set[str]]:
+    """Return the keys of the names that the Curator may not use, by list."""
+    found: dict[ListName, set[str]] = {name: set() for name in LIST_NAMES}
+    for row in connection.execute(
+        "SELECT list_name, name_key FROM list_entries WHERE NOT curator_may_use"
+    ):
+        found[row["list_name"]].add(row["name_key"])
+    return found
+
+
 def find_entry(
     connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> str | None:

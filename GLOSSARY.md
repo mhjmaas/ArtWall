@@ -117,7 +117,7 @@ One short run of the Curator with a goal, the tools it may use, and limits on it
 _Avoid_: job, agent run (in the interface)
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is gone or no art any more. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is gone or no art any more. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:

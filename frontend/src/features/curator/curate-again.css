@@ -1,0 +1,90 @@
+/* The panel that asks what the Curator is to look at in the works on the wall. It
+   stands where the menu does, a little wider. */
+@layer components {
+  .curate-again {
+    gap: 0;
+    width: 400px;
+  }
+
+  .curate-again h2 {
+    margin: 0 0 6px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .curate-again-soft {
+    margin: 0 0 12px;
+    color: var(--surface-soft);
+  }
+
+  /* A choice as wide as the panel, with a line between the choices. */
+  .pick-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 44px;
+    padding-block: 6px;
+    border-top: 1px solid
+      color-mix(in srgb, var(--surface-ink) 18%, transparent);
+    font-size: 1.0625rem;
+    cursor: pointer;
+  }
+
+  /* Over the whole row, so that all of it is the target. */
+  .pick-row input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .pick-row .check-box {
+    margin-top: 0;
+  }
+
+  .pick-row small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.875rem;
+  }
+
+  .pick-row:has(:focus-visible) {
+    outline: 3px solid var(--surface-ink);
+    outline-offset: 2px;
+  }
+
+  .curate-again .segments {
+    margin: 14px 0 8px;
+  }
+
+  .curate-again-what {
+    margin: 0 0 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .curate-again-what:empty {
+    display: none;
+  }
+
+  .curate-again-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .curate-again-buttons .button-filled {
+    flex: 1;
+  }
+
+  .curate-again-buttons [aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.4;
+  }
+}

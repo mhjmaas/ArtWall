@@ -9,7 +9,9 @@ import { RandomMenuSection, RandomNotice } from "@/features/random-work/RandomWo
 import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
 import CuratorMenuSection from "@/features/curator/CuratorMenuSection";
 import CuratingChip from "@/features/curator/CuratingChip";
+import CurateAgainPanel from "@/features/curator/CurateAgainPanel";
 import { useQueue } from "@/features/curator/useQueue";
+import { useStoredModel } from "@/features/curator/useStoredModel";
 import SetupLinks from "@/features/wall/components/SetupLinks";
 import { animateStep } from "@/features/wall/lib/stepMotion";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
@@ -31,6 +33,7 @@ import {
   initialFilters,
   isFiltered,
   isScanning,
+  worksLabel,
   type FilterState,
   type WallState,
 } from "@/lib/wallState";
@@ -56,6 +59,9 @@ interface ArtworkWallProps {
   onOpenFilters: (covering: boolean) => void;
   onCloseFilters: () => void;
   onOpenDetail: (artworkId: string) => void;
+  /** Whether the panel is open that asks what the Curator is to curate again. */
+  curatingAgain: boolean;
+  onCuratingAgainChange: (open: boolean) => void;
   /** The Curator's page, which the menu leads to. */
   curatorLink: PageLink;
   /** The pages with settings that the menu leads to. */
@@ -82,6 +88,8 @@ export default function ArtworkWall({
   onOpenFilters,
   onCloseFilters,
   onOpenDetail,
+  curatingAgain,
+  onCuratingAgainChange: setCuratingAgain,
   curatorLink,
   setupLinks,
   onShow,
@@ -93,6 +101,8 @@ export default function ArtworkWall({
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
   const queue = useQueue();
+  const { model } = useStoredModel();
+  const filtered = isFiltered(filters);
   const drawer = useFilterDrawer({
     open: finding,
     hasWords: filters.query.trim() !== "",
@@ -174,7 +184,17 @@ export default function ArtworkWall({
             >
               {!scroll.rows && <RandomMenuSection random={random} />}
               <CatalogStatus state={state} onRescan={onRescan} />
-              <CuratorMenuSection link={curatorLink} queue={queue.status} />
+              <CuratorMenuSection
+                link={curatorLink}
+                model={model}
+                queue={queue.status}
+                curateAgain={{
+                  label: filtered
+                    ? `Curate these ${worksLabel(total)}`
+                    : "Curate everything again",
+                  onOpen: () => setCuratingAgain(true),
+                }}
+              />
               <SetupLinks links={setupLinks} />
               <LightsChoice lights={lights} />
             </WallMenu>
@@ -184,6 +204,17 @@ export default function ArtworkWall({
           onHome={() => scroll.moveTo(0)}
           onStep={stepTo}
         />
+        {curatingAgain && (
+          <CurateAgainPanel
+            filters={filters}
+            filtered={filtered}
+            onClose={() => setCuratingAgain(false)}
+            onAdded={() => {
+              setCuratingAgain(false);
+              curatorLink.onOpen();
+            }}
+          />
+        )}
         {drawer.open && (
           <FilterDrawer
             ref={drawer.drawerRef}
@@ -199,6 +230,14 @@ export default function ArtworkWall({
             onWordsUsed={drawer.focusStart}
             onOpenDetail={onOpenDetail}
             onClose={drawer.close}
+            onCurate={
+              model?.connected
+                ? () => {
+                    drawer.close();
+                    setCuratingAgain(true);
+                  }
+                : undefined
+            }
           />
         )}
       </header>

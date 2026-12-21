@@ -9,8 +9,9 @@ from pydantic_ai import Tool
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
+from artwall.catalog.choices import EVERYTHING, PARTS, Choices, Part
 from artwall.curator.curating.tool import Saved, save_details_tool
-from artwall.curator.task import Task, TaskLimits
+from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
 
 GOAL = (
@@ -26,6 +27,21 @@ GOAL = (
     " Then save the details of each work with save_details, and write short notes"
     " for the user in plain words: what you found, and why."
 )
+# Without the details, it chooses from the lists only.
+LISTS_GOAL = (
+    "Choose the style, tags, or collections of works of art in the user's"
+    " collection, only from the user's lists. Read each work: its file name, folder,"
+    " and details. Look at its picture when you can. Do not look the works up: their"
+    " title, artist, year, and description stay as they are. Then save what you"
+    " chose for each work with save_details, with the verdict “no clear match”, and"
+    " write short notes for the user in plain words: what you chose, and why."
+)
+PART_WORDS: dict[Part, str] = {
+    "details": "details from the sources (title, artist, year, and description)",
+    "style": "style",
+    "tags": "tags",
+    "collections": "collections",
+}
 LIMITS = TaskLimits()
 
 # One work of art per task, or a few by the same artist together. The test with a
@@ -61,29 +77,54 @@ def grouped(
     return [tuple(group) for group in groups]
 
 
+def _asked(choices: Choices) -> str:
+    """Tell what the user chose to look at, and how."""
+    parts = [PART_WORDS[part] for part in PARTS if part in choices.parts]
+    named = parts[0] if len(parts) == 1 else f"{', '.join(parts[:-1])} and {parts[-1]}"
+    again = [PART_WORDS[part] for part in PARTS if part in choices.again]
+    if not again:
+        how = "Only fill in what is missing: what the work has stays."
+    elif len(again) == len(parts):
+        how = "Choose them all again, but keep a value when nothing better is found."
+    else:
+        how = (
+            f"Choose its {' and '.join(again)} all again; for the rest, only fill in"
+            " what is missing."
+        )
+    return f"Look only at its {named}. {how}"
+
+
+# The tools of every task that curates, and those that look the details up.
+TOOLS: tuple[ToolName, ...] = (
+    "read_artwork",
+    "look_at_picture",
+    "find_art",
+    "read_lists",
+)
+SOURCE_TOOLS: tuple[ToolName, ...] = ("search_sources", "look_at_found_picture")
+
+
 def curating_task(
-    artwork_ids: tuple[str, ...], saved: Saved, limits: TaskLimits = LIMITS
+    artwork_ids: tuple[str, ...],
+    saved: Saved,
+    choices: Choices = EVERYTHING,
+    limits: TaskLimits = LIMITS,
 ) -> Task:
-    """Return the task for one work of art, or a few by the same artist. Its tool
-    keeps what it accepts in saved, until the task is done."""
+    """Return the task for one work of art, or a few by the same artist, that looks
+    at what the user chose. Its tool keeps what it accepts in saved, until the task
+    is done."""
     many = len(artwork_ids) > 1
     listed = ", ".join(f"“{artwork_id}”" for artwork_id in artwork_ids)
+    request = (
+        f"Curate the works of art with the IDs {listed}, by the same artist."
+        if many
+        else f"Curate the work of art with the ID {listed}."
+    )
     return Task(
         name="Curating",
-        goal=GOAL,
-        request=(
-            f"Curate the works of art with the IDs {listed}, by the same artist."
-            if many
-            else f"Curate the work of art with the ID {listed}."
-        ),
-        tools=(
-            "read_artwork",
-            "look_at_picture",
-            "find_art",
-            "read_lists",
-            "search_sources",
-            "look_at_found_picture",
-        ),
+        goal=GOAL if "details" in choices.parts else LISTS_GOAL,
+        request=request if choices == EVERYTHING else f"{request} {_asked(choices)}",
+        tools=TOOLS + (SOURCE_TOOLS if "details" in choices.parts else ()),
         extra=(Tool(reported(save_details_tool(artwork_ids, saved))),),
         limits=limits,
         artwork_ids=artwork_ids,

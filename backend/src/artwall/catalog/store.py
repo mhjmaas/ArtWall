@@ -12,6 +12,7 @@ from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
+from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.codec import detail_from_row, record_from_row, update_row
 from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
@@ -19,7 +20,7 @@ from artwall.catalog.edit import spelled_as_listed as spelled
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
 from artwall.catalog.lists.changes import following_lists
-from artwall.catalog.lists.entries import add_names_from_files
+from artwall.catalog.lists.entries import add_names_from_files, switched_off
 from artwall.catalog.lists.store import ListStore
 from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.matcher import CatalogMatcher
@@ -30,7 +31,12 @@ from artwall.catalog.queries import (
     select_position,
     summarize_matches,
 )
-from artwall.catalog.queue.entries import follow_scan, leave_queue, tidy
+from artwall.catalog.queue.entries import (
+    earlier_status,
+    follow_scan,
+    leave_queue,
+    tidy,
+)
 from artwall.catalog.queue.store import CuratorQueueStore
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
@@ -92,7 +98,7 @@ class Catalog:
         self.saved_searches = SavedSearchStore(data_dir)
         self.folder_marks = FolderMarkStore(data_dir)
         self.lists = ListStore(data_dir, self.saved_searches)
-        self.queue = CuratorQueueStore(data_dir)
+        self.queue = CuratorQueueStore(data_dir, self.saved_searches)
         self._sections = SnapshotCache(folder_sections)
         self._filter_options = FilterOptionsReader(self.saved_searches, self._sections)
 
@@ -328,7 +334,12 @@ class Catalog:
         return record
 
     def save_curation(
-        self, artwork_id: str, curation: Curation, *, publish: bool = True
+        self,
+        artwork_id: str,
+        curation: Curation,
+        *,
+        choices: Choices = EVERYTHING,
+        publish: bool = True,
     ) -> ArtworkRecord | None:
         """Save what the Curator found, and return the artwork, or None if unknown.
 
@@ -344,7 +355,14 @@ class Catalog:
             row = self._find(connection, artwork_id)
             if row is None:
                 return None
-            record = apply_curation(detail_from_row(row), curation)
+            earlier = earlier_status(connection, row["id"])
+            record = apply_curation(
+                detail_from_row(row),
+                curation,
+                choices,
+                earlier=earlier,
+                switched_off=switched_off(connection),
+            )
             update_row(connection, record)
             if publish:
                 advance_snapshot(connection)

@@ -4,11 +4,14 @@ on, and curating one work again, first in line."""
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
+from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from fastapi.responses import StreamingResponse
 
+from artwall.catalog.active_filters import ActiveFilters
+from artwall.catalog.choices import chosen
 from artwall.catalog.curation import NotArtError
 from artwall.core.form_input import validated
 from artwall.core.status_feed import EVENT_HEADERS, events
@@ -18,7 +21,8 @@ from artwall.curator.exceptions import (
     NoModelError,
 )
 from artwall.curator.queue.runner import CuratorQueue
-from artwall.curator.queue.schemas import CurateInput
+from artwall.curator.queue.schemas import CurateInput, SelectionInput
+from artwall.wall.dependencies import active_filters
 
 NO_MODEL = "Connect the Curator’s model first."
 
@@ -72,6 +76,27 @@ def create_queue_router(queue: CuratorQueue) -> APIRouter:
     async def try_again() -> dict[str, Any]:
         """Try the model again now."""
         return await queue.try_again()
+
+    @router.get("/queue/selection")
+    def read_selection(
+        filters: Annotated[ActiveFilters, Depends(active_filters)],
+    ) -> dict[str, int]:
+        """Tell how many works the search and filters choose, how many of them are
+        art, and how many of those the user checked."""
+        return asdict(queue.selection(filters))
+
+    @router.post("/queue/selection")
+    async def add_selection(
+        payload: Annotated[Any, Body()],
+        filters: Annotated[ActiveFilters, Depends(active_filters)],
+    ) -> dict[str, Any]:
+        """Queue the art that the search and filters choose now, with what the
+        Curator is to look at, after the works to curate again."""
+        asked = validated(SelectionInput, payload)
+        choices = chosen(asked.parts, again=asked.again)
+        return await asking(
+            lambda: queue.add_selection(filters, choices, checked=asked.checked)
+        )
 
     @router.get("/curating")
     def read_works() -> dict[str, Any]:

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
@@ -30,6 +31,8 @@ export default function App() {
   const { detail, sources, setup, curator, moved, chosen, finding } =
     navigation.view;
   const [chosenRows, chooseRows] = useChosenRows();
+  // The panel that asks what the Curator is to curate again, on the wall.
+  const [curatingAgain, setCuratingAgain] = useState(false);
   const lights = useLights();
   const random = useRandomWork({
     filters,
@@ -84,6 +87,10 @@ export default function App() {
         back={{ label: "Back to the wall", href: wallPath(filters) }}
         onClose={navigation.closePage}
         onOpenModel={() => navigation.openSetupFromCurator(MODEL_PANEL)}
+        onCurateAgain={() => {
+          setCuratingAgain(true);
+          navigation.closePage();
+        }}
         links={{
           status: (status) => {
             const only = { ...initialFilters, selectedStatuses: [status] };
@@ -116,6 +123,8 @@ export default function App() {
         onOpenFilters={navigation.openFilters}
         onCloseFilters={() => navigation.closeFilters()}
         onOpenDetail={navigation.openDetail}
+        curatingAgain={curatingAgain}
+        onCuratingAgainChange={setCuratingAgain}
         curatorLink={{
           name: "Open the Curator",
           href: curatorPath(filters),

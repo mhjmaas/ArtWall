@@ -8,7 +8,7 @@ from artwall.catalog.lists.entries import add_starter_entries
 from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean.
-STRUCTURE_VERSION = 8
+STRUCTURE_VERSION = 9
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -134,7 +134,10 @@ CREATE TABLE IF NOT EXISTS curator_queue (
     -- The Curator is curating it now. Nothing is busy after a restart.
     busy INTEGER NOT NULL DEFAULT 0,
     -- What the Curator is to look at, as a JSON list, or NULL for everything.
-    choices TEXT
+    choices TEXT,
+    -- The curation status that the work had before it waited, which it keeps
+    -- when a new run finds no match.
+    earlier TEXT NOT NULL DEFAULT 'not-curated'
 );
 CREATE INDEX IF NOT EXISTS curator_queue_order
     ON curator_queue (busy, place, added);

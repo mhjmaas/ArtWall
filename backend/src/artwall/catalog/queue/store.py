@@ -3,13 +3,21 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 
+from artwall.catalog.active_filters import ActiveFilters, filter_condition
+from artwall.catalog.choices import Choices
 from artwall.catalog.queue import entries
 from artwall.catalog.queue.entries import Place, Queued
 from artwall.catalog.queue.progress import QueueProgress, read_progress
+from artwall.catalog.queue.selection import (
+    Selection,
+    count_selection,
+    selected_art,
+)
+from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
@@ -19,9 +27,10 @@ class CuratorQueueStore:
     """Keep the works that wait for the Curator in the same SQLite database as the
     catalog, so that they survive restarts and follow scans in one transaction."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, saved_searches: SavedSearchStore) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
+        self._saved_searches = saved_searches
 
     def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
         initialize_database(self.data_dir, self.db_path)
@@ -48,13 +57,35 @@ class CuratorQueueStore:
         self,
         artwork_ids: Sequence[str],
         place: Place,
-        choices: Collection[str] | None = None,
+        choices: Choices | None = None,
     ) -> int:
         """Queue works of art at a place in the queue, with what the Curator is to
         look at, or everything. Return how many of them are art, and wait now."""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
             count = entries.add(connection, artwork_ids, place, choices)
+            advance_snapshot(connection)
+        return count
+
+    def selection(self, filters: ActiveFilters) -> Selection:
+        """Count the works that the search and filters choose, and of them, the
+        art, and the art that the user checked."""
+        with self._connect() as connection:
+            connection.execute("BEGIN")
+            matching = filter_condition(connection, filters, self._saved_searches)
+            return count_selection(connection, matching)
+
+    def add_selection(
+        self, filters: ActiveFilters, choices: Choices, *, checked: bool
+    ) -> int:
+        """Queue the art that the search and filters choose now, after the works to
+        curate again, with what the Curator is to look at. Art that the user checked
+        is left out, unless asked. Return how many works wait now."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            matching = filter_condition(connection, filters, self._saved_searches)
+            chosen = selected_art(connection, matching, checked=checked)
+            count = entries.add(connection, chosen, "chosen", choices)
             advance_snapshot(connection)
         return count
 

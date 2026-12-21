@@ -15,9 +15,12 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
+from artwall.catalog.active_filters import ActiveFilters
+from artwall.catalog.choices import Choices
 from artwall.catalog.curation import NotArtError
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.queue.progress import QueueProgress
+from artwall.catalog.queue.selection import Selection
 from artwall.catalog.store import Catalog
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.status_feed import Status, StatusFeed
@@ -116,6 +119,21 @@ class CuratorQueue:
         work = self._works.new(record.id, waiting=True)
         await self._changed()
         return work.status()
+
+    def selection(self, filters: ActiveFilters) -> Selection:
+        """Count the works that a search and filters choose, and their art."""
+        return self._queue.selection(filters)
+
+    async def add_selection(
+        self, filters: ActiveFilters, choices: Choices, *, checked: bool
+    ) -> dict[str, Any]:
+        """Queue the art that a search and filters choose now, with what to look at.
+        Return how many works were added, and the status."""
+        await self._need_model()
+        added = await run_in_threadpool(
+            lambda: self._queue.add_selection(filters, choices, checked=checked)
+        )
+        return {"added": added, **await self._changed()}
 
     async def _busy_ids(self) -> set[str]:
         """The IDs that the busy works have now, after a scan renamed any."""

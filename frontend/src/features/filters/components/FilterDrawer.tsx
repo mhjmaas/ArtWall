@@ -29,6 +29,9 @@ interface FilterDrawerProps {
   onWordsUsed: () => void;
   onOpenDetail: (artworkId: string) => void;
   onClose: () => void;
+  /** Have the Curator curate the works that the filters choose, when it can.
+   * Phones have it in the menu only. */
+  onCurate?: () => void;
   ref: RefObject<HTMLElement | null>;
 }
 
@@ -46,6 +49,7 @@ export default function FilterDrawer({
   onWordsUsed,
   onOpenDetail,
   onClose,
+  onCurate,
   ref,
 }: FilterDrawerProps) {
   const { options, error, reload } = loaded;
@@ -119,6 +123,7 @@ export default function FilterDrawer({
             filters={filters}
             onFiltersChange={onFiltersChange}
             onSavedSearchesChange={reload}
+            onCurate={narrow ? undefined : onCurate}
           >
             {current?.sortable && (
               <button

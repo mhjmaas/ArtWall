@@ -4,9 +4,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Collection, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
+
+from artwall.artworks.record import CurationStatus
+from artwall.catalog.choices import EVERYTHING, Choices, from_words
+from artwall.catalog.curation import without_a_match
 
 Place = Literal["first", "chosen", "rest"]
 
@@ -23,24 +27,24 @@ class Queued:
     """A work that the Curator is to curate now."""
 
     artwork_id: str
-    # What it is to look at, or None for everything.
-    choices: frozenset[str] | None
+    # What it is to look at.
+    choices: Choices
     # How often it tried before, and failed.
     tries: int
 
 
-def _combined(stored: str | None, new: Collection[str] | None) -> str | None:
+def _combined(stored: str | None, new: Choices | None) -> str | None:
     """Combine what to look at: None, for everything, wins."""
-    if stored is None or new is None:
+    if stored is None or new is None or new == EVERYTHING:
         return None
-    return json.dumps(sorted({*json.loads(stored), *new}))
+    return json.dumps(sorted({*json.loads(stored), *new.as_words()}))
 
 
 def add(
     connection: sqlite3.Connection,
     artwork_ids: Sequence[str],
     place: Place,
-    choices: Collection[str] | None,
+    choices: Choices | None,
 ) -> int:
     """Queue works of art, all at once, and return how many are now waiting.
 
@@ -58,7 +62,8 @@ def add(
     count = 0
     for artwork_id in artwork_ids:
         art = connection.execute(
-            "SELECT 1 FROM artworks WHERE id = ? AND kind = 'art'", (artwork_id,)
+            "SELECT curation_status FROM artworks WHERE id = ? AND kind = 'art'",
+            (artwork_id,),
         ).fetchone()
         if art is None:
             continue
@@ -68,9 +73,9 @@ def add(
         ).fetchone()
         if stored is None:
             connection.execute(
-                "INSERT INTO curator_queue (artwork_id, place, added, choices)"
-                " VALUES (?, ?, ?, ?)",
-                (artwork_id, rank, added, _combined("[]", choices)),
+                "INSERT INTO curator_queue"
+                " (artwork_id, place, added, choices, earlier) VALUES (?, ?, ?, ?, ?)",
+                (artwork_id, rank, added, _combined("[]", choices), art[0]),
             )
         else:
             moves = rank < stored["place"] or place == "first"
@@ -95,7 +100,11 @@ def add(
 
 
 def add_not_curated(connection: sqlite3.Connection) -> int:
-    """Queue all art that is not curated and not queued yet, as the rest."""
+    """Queue all art that is not curated, as the rest. Such art that waits already
+    is curated in full."""
+    connection.execute(
+        "UPDATE curator_queue SET choices = NULL WHERE earlier = 'not-curated'"
+    )
     cursor = connection.execute(
         """
         INSERT OR IGNORE INTO curator_queue (artwork_id, place, added)
@@ -116,7 +125,7 @@ def take(connection: sqlite3.Connection, most: int) -> list[Queued]:
     taken = [
         Queued(
             artwork_id,
-            None if choices is None else frozenset(json.loads(choices)),
+            EVERYTHING if choices is None else from_words(json.loads(choices)),
             tries,
         )
         for artwork_id, choices, tries in connection.execute(
@@ -159,20 +168,33 @@ def fail(connection: sqlite3.Connection, artwork_id: str, reason: str) -> bool:
     artwork_id = current_id(connection, artwork_id)
     cursor = connection.execute(
         "UPDATE curator_queue SET busy = 0, tries = tries + 1 WHERE artwork_id = ?"
-        " RETURNING tries",
+        " RETURNING tries, earlier",
         (artwork_id,),
     )
     row = cursor.fetchone()
     cursor.close()
-    if row is None or row[0] < MOST_TRIES:
+    if row is None or row["tries"] < MOST_TRIES:
         return False
+    status = without_a_match(row["earlier"])
     connection.execute("DELETE FROM curator_queue WHERE artwork_id = ?", (artwork_id,))
     connection.execute(
-        "UPDATE artworks SET curation_status = 'unable-to-match', curators_notes = ?"
+        "UPDATE artworks SET curation_status = ?, curators_notes = ?"
         " WHERE id = ? AND curation_status = 'waiting'",
-        (reason, artwork_id),
+        (status, reason, artwork_id),
     )
     return True
+
+
+def earlier_status(
+    connection: sqlite3.Connection, artwork_id: str
+) -> CurationStatus | None:
+    """Return the status that a work had before it waited, or None when it does
+    not wait."""
+    row = connection.execute(
+        "SELECT earlier FROM curator_queue WHERE artwork_id = ?", (artwork_id,)
+    ).fetchone()
+    status: CurationStatus | None = None if row is None else row["earlier"]
+    return status
 
 
 def leave_queue(connection: sqlite3.Connection, artwork_id: str) -> None:

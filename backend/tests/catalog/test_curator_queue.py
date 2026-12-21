@@ -8,6 +8,7 @@ from pathlib import Path
 
 from artwall.artworks.origins import Origins
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
+from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.curation import Curation
 from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.queue.entries import Queued
@@ -109,16 +110,16 @@ def test_chosen_works_go_after_those_to_curate_again_and_wait_only_once(
     catalog = _catalog(tmp_path, "A/1.png", "A/2.png", "B/1.png", "B/2.png")
     ids = [_id(catalog, path) for path in ("B/1.png", "B/2.png", "A/2.png")]
 
-    catalog.queue.add(ids[:2], "chosen", {"style"})
-    catalog.queue.add(ids[1:2], "chosen", {"tags"})
+    catalog.queue.add(ids[:2], "chosen", Choices(frozenset({"style"})))
+    catalog.queue.add(ids[1:2], "chosen", Choices(frozenset({"tags"})))
     catalog.queue.add(ids[2:], "first")
 
     taken = catalog.queue.take(10)
     assert _paths(catalog, taken) == ["A/2.png", "B/1.png", "B/2.png"]
     assert [work.choices for work in taken] == [
-        None,
-        frozenset({"style"}),
-        frozenset({"style", "tags"}),
+        EVERYTHING,
+        Choices(frozenset({"style"})),
+        Choices(frozenset({"style", "tags"})),
     ]
 
 
@@ -128,10 +129,12 @@ def test_a_work_that_waits_for_everything_keeps_waiting_for_everything(
     catalog = _catalog(tmp_path, "A/1.png")
     catalog.queue.start_run()
 
-    catalog.queue.add([_id(catalog, "A/1.png")], "chosen", {"style"})
+    catalog.queue.add(
+        [_id(catalog, "A/1.png")], "chosen", Choices(frozenset({"style"}))
+    )
 
     [work] = catalog.queue.take(10)
-    assert work.choices is None
+    assert work.choices == EVERYTHING
 
 
 def test_a_work_that_fails_three_times_is_unable_to_match_with_the_reason(

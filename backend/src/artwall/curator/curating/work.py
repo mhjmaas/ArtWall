@@ -54,7 +54,8 @@ async def curate_work(
     saved: Saved = {}
     artwork_ids = (work.artwork_id,)
     try:
-        outcome = await curator.run(curating_task(artwork_ids, saved), on_step=on_step)
+        task = curating_task(artwork_ids, saved, work.choices)
+        outcome = await curator.run(task, on_step=on_step)
     except NoModelError:
         return WorkResult("no-model", f"The Curator has no model. {NOTHING_CHANGED}")
     if outcome.problem == "unreachable":
@@ -75,6 +76,7 @@ async def curate_work(
             curator.library.catalog.save_curation,
             work.artwork_id,
             curation,
+            choices=work.choices,
             publish=False,
         )
     except NotArtError:

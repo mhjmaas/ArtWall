@@ -13,6 +13,8 @@ interface DrawerBarProps {
   onFiltersChange: (filters: FilterState) => void;
   /** The saved searches are not the same any more. */
   onSavedSearchesChange: () => void;
+  /** Have the Curator curate the works that the filters choose, when it can. */
+  onCurate?: () => void;
 }
 
 /** A question that takes the place of the bar for a while. */
@@ -27,6 +29,7 @@ export default function DrawerBar({
   children,
   onFiltersChange,
   onSavedSearchesChange,
+  onCurate,
 }: DrawerBarProps) {
   const [asking, setAsking] = useState<Question | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -144,6 +147,11 @@ export default function DrawerBar({
         )}
         {isFiltered(filters) && (
           <>
+            {onCurate && (
+              <button type="button" className="text-link" onClick={onCurate}>
+                Curate these
+              </button>
+            )}
             <button
               type="button"
               className="text-link"
