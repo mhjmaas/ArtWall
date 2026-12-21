@@ -8,6 +8,7 @@ with one of the given statements.
 
 from __future__ import annotations
 
+import gzip
 import json
 import re
 import threading
@@ -283,6 +284,9 @@ def open_wikidata() -> Iterator[Wikidata]:
                 self.end_headers()
                 return
             self.send_response(200)
+            if self.headers["Accept-Encoding"] == "gzip":
+                body = gzip.compress(body)
+                self.send_header("Content-Encoding", "gzip")
             self.end_headers()
             self.wfile.write(body)
 

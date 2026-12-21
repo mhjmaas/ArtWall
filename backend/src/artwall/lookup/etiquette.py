@@ -5,7 +5,9 @@ Checked in the documentation of each source on 2026-12-20:
 - Wikidata allows 200 requests a minute to a client that names itself with contact
   information, and 10 to one that does not, with at most 3 at the same time.
   Wikimedia limits all its sites together, so pictures from Commons count along.
+  It also asks for compressed answers, except for pictures, checked on 2026-12-21.
   https://www.mediawiki.org/wiki/Wikimedia_APIs/Rate_limits
+  https://wikitech.wikimedia.org/wiki/Robot_policy
 - The Art Institute of Chicago allows 60 a minute without an account. Its firewall
   refused a User-Agent with a link in it, so the contact goes in a header of its own.
   Its pictures are on another server, which refuses requests without that header,
@@ -46,6 +48,8 @@ class Etiquette:
     contact_in_user_agent: bool = False
     contact_header: str | None = None
     """The name of a header for "Artwall (contact)", for a source that asks for it."""
+    asks_for_gzip: bool = False
+    """Whether it wants its answers to be asked for compressed, to send less."""
     picture_server: Server | None = None
     """Where its pictures are, when that server wants to know who is asking as well."""
 
@@ -59,11 +63,13 @@ _KNOWN = {
         Limits(per_minute=200, at_once=1),
         "Wikidata allows 200 a minute when Artwall says who it is.",
         contact_in_user_agent=True,
+        asks_for_gzip=True,
     ),
     WIKIPEDIA_ID: Etiquette(
         Limits(per_minute=200, at_once=1),
         "Wikipedia shares the limit of Wikidata, 200 a minute for both together.",
         contact_in_user_agent=True,
+        asks_for_gzip=True,
     ),
     "art-institute-of-chicago": Etiquette(
         Limits(per_minute=60, at_once=1),

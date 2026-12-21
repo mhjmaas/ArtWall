@@ -16,9 +16,15 @@ from urllib.parse import quote
 
 import httpx
 
+from artwall.lookup.answer_body import (
+    GZIP,
+    UNCOMPRESSED,
+    RefusedAnswerError,
+    read_body,
+)
 from artwall.lookup.cache import Kind
 from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.etiquette import PLAIN_USER_AGENT
+from artwall.lookup.etiquette import PLAIN_USER_AGENT, etiquette_of
 from artwall.lookup.pace import BusyError, Priority
 from artwall.lookup.source import KEY_HEADER, Source, server_of, web_url
 from artwall.lookup.stored_key import StoredKey
@@ -29,6 +35,7 @@ MAX_ANSWER_BYTES = 3_000_000
 MAX_PICTURE_BYTES = 5_000_000
 MAX_REDIRECTS = 3
 BUSY_STATUSES = (429, 503)
+JSON_TYPE = "application/json"
 
 _log = logging.getLogger(__name__)
 # These log whole addresses and headers, where the key and the contact may be.
@@ -92,8 +99,7 @@ class SourceClient:
         self._client = httpx.AsyncClient(
             headers={
                 "User-Agent": PLAIN_USER_AGENT,
-                # A small compressed answer could become a huge one.
-                "Accept-Encoding": "identity",
+                "Accept-Encoding": UNCOMPRESSED,
             },
             # The environment could add passwords that belong to a host.
             trust_env=False,
@@ -138,7 +144,7 @@ class SourceClient:
     async def _load_json(self, address: str, label: str) -> bytes:
         """Return the JSON at an address, as text. A source that asks for more than
         an address has a client of its own, which does more here."""
-        return await self._load(address, label, "application/json", MAX_ANSWER_BYTES)
+        return await self._load(address, label, JSON_TYPE, MAX_ANSWER_BYTES)
 
     async def fetch_picture(self, address: str) -> bytes:
         """Return what is at the address of a picture, whatever it turns out to be."""
@@ -235,7 +241,7 @@ class SourceClient:
                 return await self._follow(url, media_type, max_bytes)
         except (TimeoutError, httpx.TimeoutException):
             raise failed(f"{url.host} took too long to answer.") from None
-        except _RefusedAnswer as error:
+        except RefusedAnswerError as error:
             raise failed(f"{url.host} {error}") from None
         except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
             raise failed(f"{url.host} could not be reached.") from None
@@ -247,6 +253,9 @@ class SourceClient:
         for _ in range(MAX_REDIRECTS + 1):
             source = self._source
             headers = {"Accept": media_type, **self._courtesy.headers(source, url)}
+            # Pictures are compressed already.
+            if media_type == JSON_TYPE and etiquette_of(source.id).asks_for_gzip:
+                headers["Accept-Encoding"] = GZIP
             # Only for the servers that the user set up.
             if (
                 source.key
@@ -259,15 +268,19 @@ class SourceClient:
                     return Answered(
                         response.status_code,
                         response.headers.get("retry-after"),
-                        await _read(response, max_bytes),
+                        await read_body(response, max_bytes),
                     )
                 target = web_url(str(url.join(response.headers["location"])))
             if target is None:
-                raise _RefusedAnswer("leads to something that is not a web address.")
+                raise RefusedAnswerError(
+                    "leads to something that is not a web address."
+                )
             if server_of(target) not in self._home and self._key.is_in(str(target)):
-                raise _RefusedAnswer("wants to send the API key on to another server.")
+                raise RefusedAnswerError(
+                    "wants to send the API key on to another server."
+                )
             url = target
-        raise _RefusedAnswer("redirects too many times.")
+        raise RefusedAnswerError("redirects too many times.")
 
 
 @dataclass(frozen=True)
@@ -297,19 +310,3 @@ def _seconds_until(retry_after: str | None) -> float | None:
 
 def _failed(label: str, reason: str) -> SourceError:
     return SourceError("address", f"The {label} address did not work: {reason}")
-
-
-class _RefusedAnswer(Exception):
-    """An answer that Artwall does not take. The message follows the host's name."""
-
-
-async def _read(response: httpx.Response, max_bytes: int) -> bytes:
-    """Read an answer, and stop as soon as it is too large."""
-    if response.headers.get("content-encoding", "identity").lower() != "identity":
-        raise _RefusedAnswer("sent a compressed answer, which was not asked for.")
-    body = bytearray()
-    async for chunk in response.aiter_raw():
-        body += chunk
-        if len(body) > max_bytes:
-            raise _RefusedAnswer("sent too much at once.")
-    return bytes(body)
