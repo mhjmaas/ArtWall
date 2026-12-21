@@ -1,5 +1,5 @@
 import { useId } from "react";
-import CheckMark from "./CheckMark";
+import CheckMark from "@/components/CheckMark";
 import type { CuratorModel, ModelTest } from "./api";
 import type { CuratorModelState } from "./useCuratorModel";
 

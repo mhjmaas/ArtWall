@@ -16,73 +16,6 @@
     gap: 0 18px;
   }
 
-  /* Whether Artwall is connected to the address. */
-  .model-link {
-    display: flex;
-    align-items: flex-start;
-    gap: 11px;
-    margin-top: 14px;
-    padding: 11px 14px;
-    background: color-mix(in srgb, var(--color-note) 50%, var(--surface));
-    line-height: 1.35;
-  }
-
-  .model-link[data-trouble] {
-    border: 1.5px solid var(--surface-ink);
-    background: var(--color-field);
-  }
-
-  /* High enough for a finger, without making the box higher. */
-  .model-link > .text-link {
-    flex: none;
-    margin-block: -11px;
-  }
-
-  .model-ring {
-    flex: none;
-    width: 19px;
-    height: 19px;
-    border: 2.5px solid var(--color-field-line);
-    border-top-color: var(--surface-ink);
-    border-radius: 50%;
-    animation: model-ring-turn 900ms linear infinite;
-  }
-
-  @keyframes model-ring-turn {
-    to {
-      rotate: 360deg;
-    }
-  }
-
-  .model-bang {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 19px;
-    height: 19px;
-    background: var(--surface-ink);
-    color: var(--surface-fill-ink);
-    font-size: 0.875rem;
-    font-weight: 700;
-    line-height: 1;
-  }
-
-  .model-link > .check-box {
-    margin-top: 0;
-  }
-
-  .model-link [role="status"] {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-
-  .model-link small {
-    display: block;
-    color: var(--surface-soft);
-    font-size: 0.9375rem;
-  }
-
   .model-picker {
     display: flex;
     align-items: center;
@@ -278,12 +211,6 @@
 
   .model-form > .text-link {
     margin-top: 10px;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .model-ring {
-      animation: none;
-    }
   }
 
   @media (hover: hover) {

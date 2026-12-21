@@ -1,0 +1,76 @@
+/* Whether Artwall is connected to something that the user set up, such as the
+   Curator's model: a check, a ring that turns, or what is wrong. */
+
+@layer components {
+  .connection-box {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+    margin-top: 14px;
+    padding: 11px 14px;
+    background: color-mix(in srgb, var(--color-note) 50%, var(--surface));
+    line-height: 1.35;
+  }
+
+  .connection-box[data-trouble] {
+    border: 1.5px solid var(--surface-ink);
+    background: var(--color-field);
+  }
+
+  /* High enough for a finger, without making the box higher. */
+  .connection-box > .text-link {
+    flex: none;
+    margin-block: -11px;
+  }
+
+  .connection-ring {
+    flex: none;
+    width: 19px;
+    height: 19px;
+    border: 2.5px solid var(--color-field-line);
+    border-top-color: var(--surface-ink);
+    border-radius: 50%;
+    animation: connection-ring-turn 900ms linear infinite;
+  }
+
+  @keyframes connection-ring-turn {
+    to {
+      rotate: 360deg;
+    }
+  }
+
+  .connection-bang {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .connection-box > .check-box {
+    margin-top: 0;
+  }
+
+  .connection-box [role="status"] {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .connection-box small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .connection-ring {
+      animation: none;
+    }
+  }
+}

@@ -112,7 +112,7 @@ def test_an_address_where_nothing_answers(
         page.route(NAMES, held.append)
         page.get_by_role("button", name="Try again").click()
         expect(link(page)).to_contain_text("Connecting to 127.0.0.1:9…")
-        expect(page.locator(".model-link")).to_be_focused()
+        expect(page.locator(".connection-box")).to_be_focused()
         expect(field(page, "Address")).to_have_attribute("aria-invalid", "false")
         wait_until(page, lambda: len(held) == 1, "a new lookup")
         held[0].fulfill(json={"names": ["qwen3"], "problem": None})
@@ -155,10 +155,10 @@ def test_the_ring_that_turns_while_it_connects_respects_reduced_motion(
     with opened_model(browser, art_root, tmp_path / "data") as page:
         page.route(NAMES, lambda _: None)
         enter(page, "Address", f"{NOWHERE}/v1")
-        ring = page.locator(".model-ring")
+        ring = page.locator(".connection-ring")
         expect(ring).to_have_css("animation-name", "none")
         page.emulate_media(reduced_motion="no-preference")
-        expect(ring).to_have_css("animation-name", "model-ring-turn")
+        expect(ring).to_have_css("animation-name", "connection-ring-turn")
 
 
 def test_a_late_answer_does_not_replace_a_newer_one(

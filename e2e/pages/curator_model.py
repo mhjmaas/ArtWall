@@ -44,7 +44,7 @@ def field(page: Page, name: str) -> Locator:
 
 def link(page: Page) -> Locator:
     """Return the words that tell whether Artwall is connected to the address."""
-    return page.get_by_role("status").and_(page.locator(".model-link [role=status]"))
+    return page.get_by_role("status").and_(page.locator(".connection-box [role=status]"))
 
 
 def picker(page: Page) -> Locator:
