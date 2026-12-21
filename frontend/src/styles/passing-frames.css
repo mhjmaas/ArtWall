@@ -1,0 +1,156 @@
+/* The shadows of frames that are carried past the wall during a long wait. It is
+   the same 16:9 frame every time, and some are turned upright. A shadow is sharp
+   while its frame is near the wall, and soft and fainter further from it. */
+
+@layer components {
+  /* Behind everything on the wall it is put in. */
+  .passing-frames {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    overflow: hidden;
+    container-type: size;
+    pointer-events: none;
+    animation: passing-appear 2.4s ease-out;
+  }
+
+  /* The words must stay easy to read when a shadow passes behind them. */
+  .wall-surface:has(.passing-frames) {
+    --surface-soft: var(--color-on-wall-passing);
+  }
+
+  .passing-row {
+    /* A frame's longest side, and how far a row moves before it starts over. The
+       wall can be as high as a long page, but a frame always fits the window. */
+    --passing-long: min(38cqb, 38dvh);
+    --passing-way: max(100cqi, 1600px);
+
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: var(--passing-way);
+    animation: passing-by 130s linear infinite;
+  }
+
+  .passing-row[data-distance="near"] {
+    --passing-sharp: 2.5px;
+    --passing-soft: 13px;
+
+    opacity: var(--passing-near);
+  }
+
+  /* A shadow grows with the distance of its frame from the wall. */
+  .passing-row[data-distance="far"] {
+    --passing-long: min(48cqb, 48dvh);
+    --passing-sharp: 9px;
+    --passing-soft: 22px;
+
+    opacity: var(--passing-far);
+    animation-duration: 210s;
+  }
+
+  .passing-stretch {
+    position: absolute;
+    inset-block: 0;
+    left: calc(var(--stretch) * 100%);
+    width: 100%;
+  }
+
+  .passing-frame {
+    position: absolute;
+    width: var(--passing-long);
+    aspect-ratio: 344 / 204;
+    animation: passing-tilt 11s ease-in-out var(--ahead) infinite alternate;
+  }
+
+  .passing-frame[data-upright] {
+    width: calc(var(--passing-long) * 204 / 344);
+    aspect-ratio: 204 / 344;
+  }
+
+  .passing-frame::before,
+  .passing-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border: calc(var(--passing-long) * 12 / 344) solid var(--color-shade);
+    background: color-mix(in srgb, var(--color-shade) 36%, transparent)
+      padding-box;
+  }
+
+  .passing-frame::before {
+    filter: blur(var(--passing-sharp));
+    opacity: 0.75;
+    animation: passing-leave 19s ease-in-out var(--ahead) infinite alternate;
+  }
+
+  .passing-frame::after {
+    filter: blur(var(--passing-soft));
+    opacity: 0.45;
+    transform: scale(1.07);
+    animation: passing-come 19s ease-in-out var(--ahead) infinite alternate;
+  }
+
+  @keyframes passing-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes passing-by {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+
+  @keyframes passing-tilt {
+    from {
+      transform: translateY(-5px) rotate(-0.8deg);
+    }
+
+    to {
+      transform: translateY(5px) rotate(0.8deg);
+    }
+  }
+
+  @keyframes passing-leave {
+    from {
+      opacity: 1;
+    }
+
+    to {
+      opacity: 0.1;
+    }
+  }
+
+  @keyframes passing-come {
+    from {
+      opacity: 0;
+    }
+
+    to {
+      opacity: 0.9;
+    }
+  }
+
+  @media (width < 40rem) {
+    .passing-row {
+      --passing-long: min(23cqb, 23dvh);
+      --passing-way: max(100cqi, 950px);
+    }
+
+    .passing-row[data-distance="far"] {
+      --passing-long: min(29cqb, 29dvh);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .passing-frames,
+    .passing-row,
+    .passing-frame,
+    .passing-frame::before,
+    .passing-frame::after {
+      animation: none;
+    }
+  }
+}

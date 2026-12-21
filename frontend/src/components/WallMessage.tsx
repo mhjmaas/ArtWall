@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import PassingFrames from "./PassingFrames";
 import {
   isFiltered,
   isScanning,
@@ -24,6 +25,8 @@ interface Message {
   role?: "alert" | "status";
   /** Appears only when the wait is long enough to notice. */
   delayed?: boolean;
+  /** Frames pass behind the words, because the wait is long. */
+  passing?: boolean;
 }
 
 const UNREACHABLE = "Artwall cannot be reached";
@@ -68,6 +71,7 @@ function emptyWallMessage({
       title: "Hanging your art",
       text: "Artwall is looking through your art folder. The first time can take a while.",
       detail: scanProgress(state),
+      passing: true,
     };
   }
   if (state.scanError) {
@@ -87,7 +91,7 @@ function emptyWallMessage({
       };
 }
 
-interface WallWordsProps extends Message {
+interface WallWordsProps extends Omit<Message, "passing"> {
   heading?: "h1" | "h2";
 }
 
@@ -130,8 +134,13 @@ export function WallWords({
 
 /** Words for a wall where no artwork hangs. */
 export function EmptyWallMessage(props: WallMessageProps) {
-  const message = emptyWallMessage(props);
-  return <WallWords key={message.title} {...message} />;
+  const { passing, ...message } = emptyWallMessage(props);
+  return (
+    <>
+      {passing && <PassingFrames />}
+      <WallWords key={message.title} {...message} />
+    </>
+  );
 }
 
 /** A small label about an error, with a way to try again. */

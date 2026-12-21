@@ -15,28 +15,11 @@ from pages.wall import artwork_link, wait_for_artwork
 from pages.wall_menu import menu, menu_button, open_menu
 from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE, TABLET
+from support.scan_events import FAKE_SCAN_EVENTS
 from support.server import running_server
 
 SMALL_PHONE = {"width": 360, "height": 640}
 LANDSCAPE_PHONE = {"width": 844, "height": 390}
-
-# Scan events that a test sends itself, with tell() and loseConnection().
-FAKE_SCAN_EVENTS = """
-    window.EventSource = class {
-        constructor() {
-            window.tell = (status) => {
-                this.onopen();
-                this.onmessage({ data: JSON.stringify({
-                    scan_id: 1, status: 'completed', last_trigger: 'manual',
-                    error: null, committed_at: null, count: 0, snapshot: null, scanned: 0,
-                    watch_error: null, stale: false, ...status,
-                }) });
-            };
-            window.loseConnection = () => this.onerror();
-        }
-        close() {}
-    };
-"""
 
 
 @contextmanager

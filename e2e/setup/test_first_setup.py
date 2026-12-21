@@ -17,6 +17,7 @@ from pages.first_setup import (
     step_count,
     summary_row,
 )
+from pages.passing_frames import passing_frames
 from pages.setup import holds, mark
 from pages.wall import wait_for_artwork
 from pages.wall_menu import menu, open_menu
@@ -162,6 +163,7 @@ def test_step_one_shows_the_first_scan_and_offers_the_model_meanwhile(
             "With 80,000 pictures, that takes about 15 minutes."
         )
         expect(ledge(page).get_by_role("button", name="Next")).to_be_hidden()
+        expect(passing_frames(page)).to_be_visible()
         scan.get_by_role("button", name="Connect the model meanwhile").click()
         expect(heading(page)).to_have_text("Who does the work?")
         press(page, "Skip for now")
@@ -171,6 +173,7 @@ def test_step_one_shows_the_first_scan_and_offers_the_model_meanwhile(
         page.unroute("**/api/scan/events")
         expect(holds(page, "Albums")).to_be_visible()
         expect(page.get_by_text("Artwall found 3 pictures.")).to_be_visible()
+        expect(passing_frames(page)).to_have_count(0)
         press(page, "Next")
         expect(heading(page)).to_have_text("Who does the work?")
 

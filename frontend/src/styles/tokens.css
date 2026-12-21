@@ -40,6 +40,10 @@
   --color-shade: rgb(20 32 30);
   --color-glow: rgb(255 255 255 / 0.42);
   --color-spotlight: transparent;
+  /* While the shadows of frames pass behind the words on the wall. */
+  --color-on-wall-passing: #2a3431;
+  --passing-near: 0.12;
+  --passing-far: 0.07;
 
   /* With its lip, without the safe area under it. */
   --ledge-height: 72px;
@@ -59,6 +63,9 @@
   --evening-shade: rgb(0 0 0);
   --evening-glow: rgb(255 240 214 / 0.08);
   --evening-spotlight: rgb(255 232 196 / 0.4);
+  --evening-on-wall-passing: #c3ccc7;
+  --evening-passing-near: 0.3;
+  --evening-passing-far: 0.17;
 
   --duration-quick: 150ms;
   --duration-lift: 350ms;
@@ -95,6 +102,9 @@
     --color-shade: var(--evening-shade);
     --color-glow: var(--evening-glow);
     --color-spotlight: var(--evening-spotlight);
+    --color-on-wall-passing: var(--evening-on-wall-passing);
+    --passing-near: var(--evening-passing-near);
+    --passing-far: var(--evening-passing-far);
   }
 
   @media (width >= 40rem) {

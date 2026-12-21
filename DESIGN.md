@@ -335,6 +335,15 @@ The label keeps one height while the Curator works, so that nothing around it mo
 
 `.wall-message` paints one heading (40 to 52px wall lettering), one sentence, and at most one button on the wall when no artwork hangs there: loading, a first scan with its count, an empty library, no match, a failed scan, or an Artwall that cannot be reached. `WallWords` draws it, also for an artwork that cannot be shown.
 
+### Passing frames
+
+`PassingFrames` keeps a long wait company: the shadows of frames that are carried past the wall, behind the words on it. It shows while Artwall looks through the art for the first time, on step 1 of the first-time setup and on the empty wall, and nowhere else.
+
+- **One frame:** every shadow is the same 16:9 frame with the same edge, and some are turned upright. Its longest side is 38% of the wall's height, or 23% on phones. Only frames cast a shadow, without a cord or anything that carries them.
+- **Two rows** drift to the left: one near the wall, a stretch in 130 seconds, and a fainter, softer, and larger one further from it, in 210 seconds. Each frame tilts a little, and takes turns being sharp near the wall and soft away from it.
+- **Strength:** `passing-near` and `passing-far`, 12% and 7% in daylight and 30% and 17% in the evening. Secondary text on the wall is `on-wall-passing` meanwhile, a little darker in daylight, so it keeps 4.5:1 with a shadow behind it.
+- **Reduced motion:** the shadows stand still.
+
 ### Buttons and links
 
 - **Button** (`.button`): 46px high with an ink border. Hover fills it with ink.
@@ -359,7 +368,7 @@ The label keeps one height while the Curator works, so that nothing around it mo
 
 ## Motion
 
-Frames settle in 350ms and controls change in 150ms. Opening an artwork from the wall zooms in on it in 650ms: its frame grows from its place into the middle while the wall moves with it like a camera, so the artworks around it go off at the sides, and its label grows out of the side towards it and fades in as it comes. Closing zooms out the same way, a moment after the label has started to shrink back into that side and fade, to the wall at the zoom level it had; when the artwork that was open is not on that part of the wall, the wall comes back with it in the middle. Opening an artwork from its address brings its frame closer in 600ms, while its label is there to read at once. Going on to the artwork before or after slides the row along the wall in turn, in about 800ms: the label drifts the same way and fades out, then the one beside glides into the middle and the one in the middle to the side in 600ms, starting gently, and the new label drifts in and fades in as the artwork arrives. Going on to a random artwork does not move anything. Stepping closer or back lets the artworks glide from their old places in 350ms, while new ones fade in. Another mat moves in around the artwork in 500ms. Changing the light fades the whole screen once in 400ms, like dimming a room, and the art does not change. The durations and the frame's lift are tokens that become zero under `prefers-reduced-motion`.
+Frames settle in 350ms and controls change in 150ms. Opening an artwork from the wall zooms in on it in 650ms: its frame grows from its place into the middle while the wall moves with it like a camera, so the artworks around it go off at the sides, and its label grows out of the side towards it and fades in as it comes. Closing zooms out the same way, a moment after the label has started to shrink back into that side and fade, to the wall at the zoom level it had; when the artwork that was open is not on that part of the wall, the wall comes back with it in the middle. Opening an artwork from its address brings its frame closer in 600ms, while its label is there to read at once. Going on to the artwork before or after slides the row along the wall in turn, in about 800ms: the label drifts the same way and fades out, then the one beside glides into the middle and the one in the middle to the side in 600ms, starting gently, and the new label drifts in and fades in as the artwork arrives. Going on to a random artwork does not move anything. Stepping closer or back lets the artworks glide from their old places in 350ms, while new ones fade in. Another mat moves in around the artwork in 500ms. Changing the light fades the whole screen once in 400ms, like dimming a room, and the art does not change. The durations and the frame's lift are tokens that become zero under `prefers-reduced-motion`. During the first scan the shadows of passing frames drift by themselves, slowly and for as long as it lasts.
 
 ## Do's and Don'ts
 
