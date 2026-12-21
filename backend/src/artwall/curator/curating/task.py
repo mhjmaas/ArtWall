@@ -41,6 +41,18 @@ WIKIART_GOAL = (
     " search_wikiart, before you say “no clear match”. When list_artist_works has no"
     " match either, use list_artist_works_in_wikiart in the same way."
 )
+# With Wikipedia switched on.
+WIKIPEDIA_GOAL = (
+    " Wikipedia is there mainly for more accurate descriptions. Once you know which"
+    " result is the same work, and the work still needs a description, read about it"
+    " with read_wikipedia and the reference of that result before you save. Then"
+    " rewrite the description in English from what it says about the work, with the"
+    " reference of the article as description_from. When Wikipedia tells nothing more,"
+    " use the description of the result, or leave it out when that says little. Never"
+    " add facts of your own. Only as a last resort, when no other source has the same"
+    " work, search Wikipedia with search_wikipedia before you say “no clear match”."
+    " Compare the pictures of what it finds as you do for the other sources."
+)
 # Without the details, it chooses from the lists only.
 LISTS_GOAL = (
     "Choose the style, tags, or collections of works of art in the user's"
@@ -124,6 +136,7 @@ WIKIART_TOOLS: tuple[ToolName, ...] = (
     "search_wikiart",
     "list_artist_works_in_wikiart",
 )
+WIKIPEDIA_TOOLS: tuple[ToolName, ...] = ("read_wikipedia", "search_wikipedia")
 
 
 def curating_task(
@@ -133,10 +146,11 @@ def curating_task(
     limits: TaskLimits = LIMITS,
     *,
     wikiart: bool = False,
+    wikipedia: bool = False,
 ) -> Task:
     """Return the task for one work of art, or a few by the same artist, that looks
-    at what the user chose, in WikiArt too when it is on. Its tool keeps what it
-    accepts in saved, until the task is done."""
+    at what the user chose, in WikiArt and Wikipedia too when they are on. Its tool
+    keeps what it accepts in saved, until the task is done."""
     many = len(artwork_ids) > 1
     listed = ", ".join(f"“{artwork_id}”" for artwork_id in artwork_ids)
     request = (
@@ -145,12 +159,17 @@ def curating_task(
         else f"Curate the work of art with the ID {listed}."
     )
     details = "details" in choices.parts
-    asks_wikiart = details and wikiart
     goal = GOAL if details else LISTS_GOAL
-    own = WIKIART_TOOLS if asks_wikiart else ()
+    own: tuple[ToolName, ...] = ()
+    if details and wikiart:
+        goal += WIKIART_GOAL
+        own += WIKIART_TOOLS
+    if details and wikipedia:
+        goal += WIKIPEDIA_GOAL
+        own += WIKIPEDIA_TOOLS
     return Task(
         name="Curating",
-        goal=goal + WIKIART_GOAL if asks_wikiart else goal,
+        goal=goal,
         request=request if choices == EVERYTHING else f"{request} {_asked(choices)}",
         tools=TOOLS + (SOURCE_TOOLS if details else ()) + own,
         extra=(Tool(reported(save_details_tool(artwork_ids, saved, choices))),),

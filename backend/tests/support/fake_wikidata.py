@@ -1,4 +1,5 @@
-"""Wikidata and Wikimedia Commons on this computer, so that tests never call them.
+"""Wikidata, Wikimedia Commons, and Wikipedia on this computer, so that tests never
+call them.
 
 It searches like Wikidata in the ways that Artwall relies on: every word has to be
 in a label or a description, in any language, and haswbstatement keeps only items
@@ -62,6 +63,15 @@ def work(
     }
 
 
+def in_wikipedia(item: dict[str, Any], **titles: str) -> dict[str, Any]:
+    """Return an item with the titles of the articles about it, by language."""
+    links = {
+        f"{language}wiki": {"site": f"{language}wiki", "title": title}
+        for language, title in titles.items()
+    }
+    return {**item, "sitelinks": links}
+
+
 def name(english: str) -> dict[str, Any]:
     """Return an item that is only referred to, such as an artist or a movement."""
     return work({"en": english}, kind=HUMAN)
@@ -92,6 +102,11 @@ NAMES = {
 }
 
 
+def wikipedia_at(base: str) -> str:
+    """Return where Wikipedia is on the server with this address."""
+    return f"{base}/{{language}}.wikipedia"
+
+
 @dataclass
 class Wikidata:
     """Answers from its items, and remembers what it was asked."""
@@ -106,6 +121,11 @@ class Wikidata:
     pictures: dict[str, bytes] = field(default_factory=dict)
     """What Commons has, by the name of the file. Others all look the same."""
 
+    articles: dict[str, dict[str, tuple[str, str]]] = field(default_factory=dict)
+    """What Wikipedia has, by language and title: the item that each article is about,
+    and its text."""
+    wikipedia_broken: bool = False
+
     @property
     def actions(self) -> list[str]:
         """What each request to the API asked for, such as query or wbgetentities."""
@@ -119,6 +139,7 @@ class Wikidata:
         """Return the IDs of the items that a full-text search finds."""
         kinds = re.findall(r"P31=(Q\d+)", words)
         creators = re.findall(r"P170=(Q\d+)", words)
+        numbers = re.findall(r"(P4610|P3634|P6002)=(\S+)", words)
         wanted = re.sub(r"haswbstatement:\S+", "", words).lower().split()
         found = []
         for item_id_, item in self.items.items():
@@ -134,6 +155,10 @@ class Wikidata:
                 all(word in text for word in wanted)
                 and (not kinds or kind in kinds)
                 and (not creators or set(creators) & set(by))
+                and all(
+                    text_value(number) in item["claims"].get(prop, [])
+                    for prop, number in numbers
+                )
             ):
                 found.append(item_id_)
         return found
@@ -190,6 +215,38 @@ class Wikidata:
             }
         return {"error": {"code": "badvalue", "info": "Unknown request."}}
 
+    def wikipedia(self, language: str, query: dict[str, list[str]]) -> dict[str, Any]:
+        """Answer a request to the Wikipedia in a language."""
+        if self.wikipedia_broken:
+            return {"error": {"code": "internal_api_error", "info": "Broken."}}
+        articles = self.articles.get(language, {})
+        intro = "exintro" in query
+        if "gsrsearch" in query:
+            words = query["gsrsearch"][0].lower().split()
+            titles = [
+                title
+                for title, (_, text) in articles.items()
+                if all(word in f"{title} {text}".lower() for word in words)
+            ]
+        else:
+            titles = query["titles"][0].split("|")
+        pages = []
+        for place, title in enumerate(titles, start=1):
+            if title not in articles:
+                pages.append({"title": title, "missing": True})
+                continue
+            item, text = articles[title]
+            pages.append(
+                {
+                    "title": title,
+                    "index": place,
+                    "extract": text.split("\n==")[0] if intro else text,
+                    "pageprops": {"wikibase_item": item},
+                }
+            )
+        # Without a page, there is no query. They come in the order of their IDs.
+        return {"query": {"pages": pages[::-1]}} if pages else {"batchcomplete": True}
+
 
 def picture() -> bytes:
     """Return a picture, as Commons sends it."""
@@ -216,6 +273,8 @@ def open_wikidata() -> Iterator[Wikidata]:
             )
             if address.path == "/w/api.php":
                 body = json.dumps(wikidata.answer(query)).encode()
+            elif wiki := re.fullmatch(r"/(\w\w)\.wikipedia/w/api\.php", address.path):
+                body = json.dumps(wikidata.wikipedia(wiki[1], query)).encode()
             elif address.path.startswith("/wiki/Special:FilePath/"):
                 file = unquote(address.path).rpartition("/")[2]
                 body = wikidata.pictures.get(file) or picture()

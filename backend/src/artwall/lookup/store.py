@@ -21,6 +21,8 @@ from artwall.lookup.source import (
     WIKIART_ID,
     WIKIDATA,
     WIKIDATA_ID,
+    WIKIPEDIA,
+    WIKIPEDIA_ID,
     Source,
 )
 
@@ -49,7 +51,8 @@ class NoKeysError(ValueError):
 
 def _in_order(stored: tuple[Source, ...]) -> tuple[Source, ...]:
     """Return the stored sources with those that are built in: Wikidata first, and
-    WikiArt after the sources that everybody starts with, until it is stored.
+    WikiArt after the sources that everybody starts with, followed by Wikipedia, until
+    they are stored.
 
     Only what a user can change of a built-in source is kept. The rest is Artwall's.
     """
@@ -59,8 +62,9 @@ def _in_order(stored: tuple[Source, ...]) -> tuple[Source, ...]:
         own = kept.get(source.id, source)
         return replace(source, enabled=own.enabled, limits=own.limits, codes=own.codes)
 
+    movable = {WIKIART_ID: WIKIART, WIKIPEDIA_ID: WIKIPEDIA}
     others = [
-        built_in(WIKIART) if one.id == WIKIART_ID else one
+        built_in(movable[one.id]) if one.id in movable else one
         for one in stored
         if one.id != WIKIDATA_ID
     ]
@@ -70,6 +74,9 @@ def _in_order(stored: tuple[Source, ...]) -> tuple[Source, ...]:
             place for place, one in enumerate(others, start=1) if one.id in starting
         ]
         others.insert(max(places, default=0), WIKIART)
+    if WIKIPEDIA_ID not in kept:
+        after = next(i for i, one in enumerate(others, 1) if one.id == WIKIART_ID)
+        others.insert(after, WIKIPEDIA)
     return (built_in(WIKIDATA), *others)
 
 

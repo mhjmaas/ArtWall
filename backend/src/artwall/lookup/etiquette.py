@@ -23,7 +23,7 @@ from dataclasses import dataclass
 import httpx
 
 from artwall import __version__
-from artwall.lookup.source import WIKIART_ID, Limits, Server, Source
+from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID, Limits, Server, Source
 
 PROJECT_PAGE = "https://github.com/mhjmaas/ArtWall"
 """The contact information when the user gave no contact address."""
@@ -60,6 +60,11 @@ _KNOWN = {
         "Wikidata allows 200 a minute when Artwall says who it is.",
         contact_in_user_agent=True,
     ),
+    WIKIPEDIA_ID: Etiquette(
+        Limits(per_minute=200, at_once=1),
+        "Wikipedia shares the limit of Wikidata, 200 a minute for both together.",
+        contact_in_user_agent=True,
+    ),
     "art-institute-of-chicago": Etiquette(
         Limits(per_minute=60, at_once=1),
         "The Art Institute allows 60 a minute.",
@@ -93,6 +98,8 @@ def limits_of(source: Source) -> Limits:
 
 def pool_of(source_id: str, url: httpx.URL) -> str:
     """Return whose limit a request counts toward: its source's, or Wikimedia's."""
+    if source_id == WIKIPEDIA_ID:
+        return WIKIDATA  # It asks no other sites than those of Wikimedia.
     host = url.host.lower()
     if any(host == site or host.endswith(f".{site}") for site in _WIKIMEDIA_SITES):
         return WIKIDATA

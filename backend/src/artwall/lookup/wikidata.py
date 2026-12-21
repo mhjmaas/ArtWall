@@ -33,6 +33,7 @@ KINDS_OF_ART = (
     "Q18761202",  # woodblock print
     "Q93184",  # drawing
     "Q838948",  # work of art
+    "Q15727816",  # painting series
 )
 """What a result is an instance of. Add a kind here to find it too."""
 
@@ -44,6 +45,7 @@ MOVEMENT = "P135"
 GENRE = "P136"
 DEPICTS = "P180"
 IMAGE = "P18"
+KIND = "P31"
 LANGUAGES = ("en", "mul")
 """For titles and names, before any other language that an item has."""
 
@@ -89,10 +91,23 @@ async def search_wikidata(
         for hit in hits
         if isinstance(title := value_at(hit, "title"), str) and title.startswith("Q")
     ][:MAX_WORKS]
+    return await works_of(fetch, sites, ids)
+
+
+async def works_of(
+    fetch: Fetch, sites: WikidataSites, ids: list[str]
+) -> list[dict[str, Any]]:
+    """Return the works of art among these items, in their order, in two requests."""
     if not ids:
         return []
+    api = f"{sites.wikidata}/w/api.php"
     items = await entities_of(fetch, api, ids, "labels|claims", "details")
-    works = [item for one in ids if isinstance(item := items.get(one), dict)]
+    works = [
+        item
+        for one in ids
+        if isinstance(item := items.get(one), dict)
+        and set(KINDS_OF_ART) & set(referred_ids(item, KIND))
+    ]
     referred = unique(
         one
         for prop in (CREATOR, MOVEMENT, GENRE, DEPICTS)
@@ -163,11 +178,10 @@ def _not_kept(_: object) -> bool:
     return False
 
 
-def unexpected() -> SourceError:
-    """Tell that Wikidata answered with an error, or with something else."""
-    return SourceError(
-        "address", "Wikidata did not answer as expected. Try again later."
-    )
+def unexpected(who: str = "Wikidata") -> SourceError:
+    """Tell that Wikidata, or a site like it, answered with an error, or with
+    something else."""
+    return SourceError("address", f"{who} did not answer as expected. Try again later.")
 
 
 def value_at(value: object, *path: str) -> object:

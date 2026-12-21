@@ -60,8 +60,13 @@ async def curate_work(
     artwork_ids = (work.artwork_id,)
     try:
         wikiart = await run_in_threadpool(curator.library.wikiart_per_hour)
+        wikipedia = await run_in_threadpool(curator.library.uses_wikipedia)
         task = curating_task(
-            artwork_ids, saved, work.choices, wikiart=wikiart is not None
+            artwork_ids,
+            saved,
+            work.choices,
+            wikiart=wikiart is not None,
+            wikipedia=wikipedia,
         )
         outcome = await curator.run(task, on_step=on_step, on_doing=on_doing)
     except NoModelError:

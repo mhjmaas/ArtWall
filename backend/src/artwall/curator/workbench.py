@@ -12,7 +12,7 @@ from artwall.curator.log import Entry
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import limits_of
 from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.source import WIKIART_ID
+from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID
 from artwall.lookup.store import SourceStore, UnreadableSourcesError
 from artwall.thumbnails.store import ThumbnailStore
 
@@ -35,6 +35,13 @@ class Library:
         except UnreadableSourcesError:
             return None  # Searching the sources tells what is wrong.
         return limits_of(wikiart).per_hour if wikiart.enabled else None
+
+    def uses_wikipedia(self) -> bool:
+        """Tell whether Wikipedia is on."""
+        try:
+            return self.sources.get(WIKIPEDIA_ID).enabled
+        except UnreadableSourcesError:
+            return False  # Searching the sources tells what is wrong.
 
 
 @dataclass(frozen=True)
@@ -86,8 +93,13 @@ class Workbench:
     looked_at: set[str] = field(default_factory=set)
     # When the task has to be done, by the monotonic clock.
     ends_at: float = math.inf
-    # The sources other than WikiArt were searched, or there are none.
+    # The articles of Wikipedia that it read, by their references, with the reference
+    # of the result that each is about.
+    articles: dict[str, str] = field(default_factory=dict)
+    # The sources other than WikiArt and Wikipedia were searched, or there are none.
     searched_others: bool = False
+    # WikiArt was searched as well.
+    searched_wikiart: bool = False
     # The artists, by key, whose works those sources were asked for.
     listed_others: set[str] = field(default_factory=set)
     # When WikiArt can be asked again, once this task could not ask it. The task

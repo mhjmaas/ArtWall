@@ -163,15 +163,39 @@ WIKIART = Source(
 )
 """Built in: off until the user gives the keys that WikiArt gave them."""
 
-BUILT_IN_IDS = (WIKIDATA_ID, WIKIART_ID)
+WIKIPEDIA_ID = "wikipedia"
+WIKIPEDIA = Source(
+    id=WIKIPEDIA_ID,
+    name="Wikipedia",
+    enabled=True,
+    search_address="",
+    results_path="",
+    details_address="",
+    # What Artwall makes of each article, with the facts from Wikidata.
+    fields=FieldMapping(
+        title="title",
+        artist="artist",
+        year="year",
+        style="style",
+        description="description",
+        tags="tags",
+        picture="picture",
+        link="link",
+    ),
+)
+"""Built in: mainly for better descriptions of works that another source knows."""
+
+BUILT_IN_IDS = (WIKIDATA_ID, WIKIART_ID, WIKIPEDIA_ID)
 
 
 @dataclass(frozen=True)
 class WikidataSites:
-    """Where Wikidata and the pictures of Wikimedia Commons are."""
+    """Where Wikidata, the pictures of Wikimedia Commons, and Wikipedia are."""
 
     wikidata: str
     commons: str
+    wikipedia: str
+    """Has {language} for the language of a Wikipedia, such as en."""
 
 
 STARTING_SOURCES = (
@@ -181,7 +205,7 @@ STARTING_SOURCES = (
         enabled=True,
         search_address="https://api.artic.edu/api/v1/artworks/search?q={query}"
         "&limit=10&fields=id,title,artist_title,date_start,style_title,"
-        "short_description,term_titles,image_id",
+        "description,term_titles,image_id",
         results_path="data",
         details_address="",
         fields=FieldMapping(
@@ -189,7 +213,7 @@ STARTING_SOURCES = (
             artist="artist_title",
             year="date_start",
             style="style_title",
-            description="short_description",
+            description="description",
             tags="term_titles",
             picture="https://www.artic.edu/iiif/2/{image_id}/full/843,/0/default.jpg",
             link="https://www.artic.edu/artworks/{id}",

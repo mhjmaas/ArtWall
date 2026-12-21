@@ -92,7 +92,11 @@ def create_app(
     sources = SourceStore(settings.data_dir)
     courtesy = Courtesy(
         settings.data_dir,
-        WikidataSites(settings.wikidata_address, settings.commons_address),
+        WikidataSites(
+            settings.wikidata_address,
+            settings.commons_address,
+            settings.wikipedia_address,
+        ),
         settings.wikiart_address,
     )
     recent = RecentResults()

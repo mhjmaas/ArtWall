@@ -24,6 +24,7 @@ from artwall.lookup.etiquette import (
 from artwall.lookup.pace import Pacer, Pacers
 from artwall.lookup.source import (
     WIKIART_ID,
+    WIKIPEDIA_ID,
     Server,
     Source,
     WikidataSites,
@@ -78,12 +79,13 @@ class Courtesy:
         """Return the headers that say who asks for the address.
 
         Only the servers of the source learn the contact, the one that is known to
-        have its pictures, and for Wikidata every Wikimedia site, because Wikimedia
-        asks that of all of them.
+        have its pictures, and for Wikidata and Wikipedia every Wikimedia site,
+        because Wikimedia asks that of all of them.
         """
         server = server_of(url)
         own_site = server in source.servers() or (
-            source.id == WIKIDATA and pool_of(source.id, url) == WIKIDATA
+            source.id in (WIKIDATA, WIKIPEDIA_ID)
+            and pool_of(source.id, url) == WIKIDATA
         )
         if not own_site and server != etiquette_of(source.id).picture_server:
             return {"User-Agent": PLAIN_USER_AGENT}

@@ -1,11 +1,14 @@
 import ContactField from "./ContactField";
-import type { Source } from "./sourceApi";
+import { WIKIPEDIA_ID, type Source } from "./sourceApi";
 import { WIKIART_ID } from "./wikiArtApi";
 
 /** What a user may want to know about a source before opening it. */
 function sourceNote(source: Source): string {
   if (source.id === WIKIART_ID) {
     return source.has_key ? "Uses your keys" : "Needs your free keys";
+  }
+  if (source.id === WIKIPEDIA_ID) {
+    return "Mainly for descriptions";
   }
   if (source.built_in) {
     return "Built in";

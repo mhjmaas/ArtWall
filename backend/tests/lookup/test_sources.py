@@ -38,7 +38,7 @@ def problems(response: Any) -> dict[str, str]:
 
 def test_a_new_library_starts_with_two_museums(client: TestClient) -> None:
     """Between Wikidata and WikiArt. They need no key, and both are on."""
-    _, chicago, met, _ = sources(client)
+    _, chicago, met, *_ = sources(client)
     assert chicago["name"] == "Art Institute of Chicago"
     assert chicago["fields"]["artist"] == "artist_title"
     assert met["name"] == "The Met"
@@ -52,7 +52,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
 ) -> None:
     """All of it outlives a restart, and removed ones do not come back."""
     with client_factory() as client:
-        wikidata, chicago, met, wikiart = sources(client)
+        wikidata, chicago, met, wikiart, wikipedia = sources(client)
         added = add(client, museum.settings(name="  My   museum "))
         assert added["name"] == "My museum"
         assert added["enabled"] is True
@@ -62,6 +62,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
             chicago["name"],
             met["name"],
             "WikiArt",
+            "Wikipedia",
             "My museum",
         ]
 
@@ -79,6 +80,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
             "Wikidata",
             "Chicago",
             "WikiArt",
+            "Wikipedia",
             "My museum",
         ]
     with client_factory() as client:
@@ -86,7 +88,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
         for one in after[1:]:
             client.delete(f"/api/sources/{one['id']}")
     with client_factory() as client:
-        assert sources(client) == [wikidata, wikiart]
+        assert sources(client) == [wikidata, wikiart, wikipedia]
         gone = client.put(f"/api/sources/{met['id']}", json=museum.settings())
         assert gone.status_code == 404
         assert client.delete(f"/api/sources/{met['id']}").status_code == 404

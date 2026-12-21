@@ -82,10 +82,10 @@ async def list_artist_works(
     returns only the 10 closest, the closest first. A close picture can still be
     another work, so look at both before you say that it is the same.
     """
-    sources, wikiart = await switched_on(ctx.deps)
-    if not sources and wikiart is None:
+    in_use = await switched_on(ctx.deps)
+    if in_use.none:
         raise ToolProblemError(DOING, "No source is switched on.")
-    answer = await _listed(ctx, sources, artist, like, page)
+    answer = await _listed(ctx, in_use.first, artist, like, page)
     # Not before they answered, because a model may ask WikiArt in the same turn.
     ctx.deps.listed_others.add(artist_key(artist))
     return answer
@@ -96,13 +96,13 @@ async def list_artist_works_in_wikiart(
 ) -> Answer:
     """List the works of an artist that WikiArt has, as list_artist_works does for
     the other sources. Use it only when none of those has the same work."""
-    sources, wikiart = await switched_on(ctx.deps)
-    if wikiart is None:
+    in_use = await switched_on(ctx.deps)
+    if in_use.wikiart is None:
         raise ToolProblemError(DOING, "WikiArt is switched off.")
-    if sources and artist_key(artist) not in ctx.deps.listed_others:
+    if in_use.first and artist_key(artist) not in ctx.deps.listed_others:
         raise RefusedError(WIKIART_LAST, OTHERS_FIRST)
     try:
-        return await _listed(ctx, [wikiart], artist, like, page)
+        return await _listed(ctx, [in_use.wikiart], artist, like, page)
     except SourceSpentError as spent:
         raise waiting(ctx.deps, spent) from spent
 

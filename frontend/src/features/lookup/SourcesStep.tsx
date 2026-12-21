@@ -9,6 +9,7 @@ const ABOUT: Partial<Record<string, string>> = {
   wikidata: "Art from museums all over the world",
   "art-institute-of-chicago": "Its own collection, often with a description",
   "the-met": "Its own collection",
+  wikipedia: "Mainly for more accurate descriptions of well-known works",
 };
 
 function aboutOf(source: Source): string {

@@ -9,18 +9,20 @@ from dotenv import load_dotenv
 WIKIDATA_ADDRESS = "https://www.wikidata.org"
 COMMONS_ADDRESS = "https://commons.wikimedia.org"
 WIKIART_ADDRESS = "https://www.wikiart.org"
+WIKIPEDIA_ADDRESS = "https://{language}.wikipedia.org"
 
 
 @dataclass(frozen=True)
 class Settings:
     """Filesystem locations for the art root, whose files Artwall never changes, and
-    private app data, and where Wikidata and WikiArt are, which tests change."""
+    private app data, and where the wikis and WikiArt are, which tests change."""
 
     art_root: Path
     data_dir: Path
     wikidata_address: str = WIKIDATA_ADDRESS
     commons_address: str = COMMONS_ADDRESS
     wikiart_address: str = WIKIART_ADDRESS
+    wikipedia_address: str = WIKIPEDIA_ADDRESS
     # How long to wait between looking for changed art that no event told about.
     art_check_seconds: float = 300
     # How long the Curator's model may take to answer one request. A large model on
@@ -41,4 +43,5 @@ class Settings:
             wikidata_address=os.environ.get("WIKIDATA_ADDRESS") or WIKIDATA_ADDRESS,
             commons_address=os.environ.get("COMMONS_ADDRESS") or COMMONS_ADDRESS,
             wikiart_address=os.environ.get("WIKIART_ADDRESS") or WIKIART_ADDRESS,
+            wikipedia_address=os.environ.get("WIKIPEDIA_ADDRESS") or WIKIPEDIA_ADDRESS,
         )

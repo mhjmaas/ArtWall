@@ -139,9 +139,12 @@ async def _try_way(
     for group in grouped(records, way.together):
         saved: Saved = {}
         wikiart = await run_in_threadpool(curator.library.wikiart_per_hour)
+        wikipedia = await run_in_threadpool(curator.library.uses_wikipedia)
         started = time.monotonic()
         outcome = await curator.run(
-            curating_task(group, saved, wikiart=wikiart is not None),
+            curating_task(
+                group, saved, wikiart=wikiart is not None, wikipedia=wikipedia
+            ),
             ways=Ways(code=way.at_once, pictures=pictures),
             keep_steps=False,
         )
@@ -183,7 +186,11 @@ def curator_from(settings: Settings) -> Curator:
         SourceStore(settings.data_dir),
         Courtesy(
             settings.data_dir,
-            WikidataSites(settings.wikidata_address, settings.commons_address),
+            WikidataSites(
+                settings.wikidata_address,
+                settings.commons_address,
+                settings.wikipedia_address,
+            ),
             settings.wikiart_address,
         ),
         RecentResults(),

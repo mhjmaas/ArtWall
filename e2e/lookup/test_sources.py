@@ -22,7 +22,7 @@ from support.waiting import released, wait_until
 SECRET = "s3cret-key-of-the-user"
 CHICAGO = "Art Institute of Chicago"
 WIKIDATA = "Wikidata"
-STARTING = [WIKIDATA, CHICAGO, "The Met", "WikiArt"]
+STARTING = [WIKIDATA, CHICAGO, "The Met", "WikiArt", "Wikipedia"]
 
 
 @contextmanager
@@ -157,7 +157,7 @@ def test_source_is_tried_added_changed_and_removed(
             heading(page, name).wait_for()
             button(page, "Remove").click()
             page.get_by_role("alertdialog").get_by_role("button", name="Remove").click()
-        expect(shown).to_have_text([WIKIDATA, "WikiArt"])
+        expect(shown).to_have_text([WIKIDATA, "WikiArt", "Wikipedia"])
         page.reload()
         heading(page, WIKIDATA).wait_for()
 
@@ -389,7 +389,9 @@ def test_extra_header_is_saved_and_named_as_receiving_the_contact(
 ) -> None:
     with opened_sources(browser, art_root, tmp_path) as page:
         note = page.locator(".source-contact-note")
-        expect(note).to_contain_text("Wikidata and Art Institute of Chicago receive it")
+        expect(note).to_contain_text(
+            "Wikidata, Art Institute of Chicago and Wikipedia receive it"
+        )
         button(page, "Add a source").click()
         fill_in(page, museum)
         more(page).click()
@@ -398,7 +400,7 @@ def test_extra_header_is_saved_and_named_as_receiving_the_contact(
         button(page, "Save source").click()
         expect(count(page)).to_have_text("Source saved.")
         expect(note).to_contain_text(
-            "Wikidata, Art Institute of Chicago and Museum receive it"
+            "Wikidata, Art Institute of Chicago, Wikipedia and Museum receive it"
         )
         button(page, "Test source").click()
         expect(report(page)).to_contain_text("It works.")
@@ -494,3 +496,17 @@ def test_wikidata_is_built_in(
         expect(per_minute).to_have_value("100")
         expect(switch(page, WIKIDATA)).not_to_be_checked()
         assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
+
+
+def test_wikipedia_says_what_it_is_for(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """Mainly descriptions, and without limits, because it shares Wikidata's."""
+    with opened_sources(browser, art_root, tmp_path) as page:
+        expect(row(page, "Wikipedia")).to_contain_text("Mainly for descriptions")
+        expect(switch(page, "Wikipedia")).to_be_checked()
+        row(page, "Wikipedia").click()
+        heading(page, "Wikipedia").wait_for()
+        expect(page.get_by_text("more accurate descriptions")).to_be_visible()
+        expect(button(page, "More settings")).to_have_count(0)
+        expect(button(page, "Remove")).to_have_count(0)

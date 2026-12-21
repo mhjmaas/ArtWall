@@ -37,7 +37,7 @@ class ArtistWorks:
 
 def can_list(source: Source) -> bool:
     """Tell whether a source can be asked for the works of an artist."""
-    return source.built_in or is_known_museum(source)
+    return source.id in (WIKIDATA_ID, WIKIART_ID) or is_known_museum(source)
 
 
 async def works_by(source: Source, artist: str, courtesy: Courtesy) -> ArtistWorks:

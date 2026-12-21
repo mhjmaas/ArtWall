@@ -1,7 +1,12 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import EditField from "@/components/EditField";
 import QuestionDialog from "@/components/QuestionDialog";
-import { DETAILS, type Source, type SourceTextField } from "./sourceApi";
+import {
+  DETAILS,
+  WIKIPEDIA_ID,
+  type Source,
+  type SourceTextField,
+} from "./sourceApi";
 import SourceLimits from "./SourceLimits";
 import SourceTester from "./SourceTester";
 import { WIKIART_ID } from "./wikiArtApi";
@@ -132,6 +137,21 @@ export default function SourceForm({
             </p>
             <WikiArtKeys source={source} onChanged={onChanged} />
           </>
+        ) : source?.id === WIKIPEDIA_ID ? (
+          <>
+            <p className="source-built-in">
+              Built in and free, and mainly there for more accurate
+              descriptions. Once a work is found in another source, the Curator
+              reads what Wikipedia says about it and writes a short description
+              from that, with a link to the article.
+            </p>
+            <p className="source-built-in">
+              Many well-known works have an article, but most others do not. The
+              Curator searches Wikipedia for a work itself only when no other
+              source has it. Artwall asks Wikipedia no more often than it may
+              ask Wikidata.
+            </p>
+          </>
         ) : source?.built_in ? (
           <p className="source-built-in">
             Built in and free, so there is nothing to set up. Artwall knows how
@@ -192,8 +212,11 @@ export default function SourceForm({
             </p>
           </>
         )}
-        {/* Closed again for each source, as its other settings are. */}
-        <SourceLimits key={source?.id ?? ""} form={form} field={field} />
+        {/* Closed again for each source, as its other settings are. Wikipedia
+            has no limits of its own, but those of Wikidata. */}
+        {source?.id !== WIKIPEDIA_ID && (
+          <SourceLimits key={source?.id ?? ""} form={form} field={field} />
+        )}
       </form>
       <SourceTester form={form} />
       {removing && source && (

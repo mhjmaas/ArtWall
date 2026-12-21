@@ -205,12 +205,13 @@ def _described(
     match: str | None,
 ) -> tuple[str, Origin]:
     """Return a description that the Curator rewrote from the match's, with an
-    origin that names both, or refuse it: another result is another work."""
+    origin that names both, or refuse it: another result is another work. An article
+    of Wikipedia about the match is as good."""
     if not rewritten_from:
         raise RefusedError(
             NOT_ACCEPTED, "Say which result the description is rewritten from."
         )
-    if rewritten_from != match:
+    if ctx.deps.articles.get(rewritten_from, rewritten_from) != match:
         raise RefusedError(NOT_ACCEPTED, NOT_THE_MATCH)
     found = _found(ctx, rewritten_from)
     if not found.result.description:
@@ -271,6 +272,9 @@ def save_details_tool(
         other_title = ""
         late: dict[str, object] = {}
         match_reference = result if verdict == "the same work" else None
+        if match_reference in ctx.deps.articles:
+            # The article is about the match, whose source has the facts.
+            match_reference = ctx.deps.articles[match_reference]
         if match_reference is not None:
             before = _found(ctx, match_reference)
             other_title = check_title(

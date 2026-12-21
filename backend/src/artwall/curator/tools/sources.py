@@ -23,11 +23,12 @@ from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.pictures import small_copy
 from artwall.curator.workbench import Workbench
 from artwall.lookup.client import SourceError
+from artwall.lookup.found_text import shortened
 from artwall.lookup.pace import Priority
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import FoundResult
 from artwall.lookup.search import SourceResult, search
-from artwall.lookup.source import WIKIART_ID, Source
+from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID, Source
 from artwall.lookup.spent import SourceSpentError
 from artwall.lookup.wikiart.details import completed
 
@@ -41,6 +42,29 @@ ASK_WIKIART = (
 )
 WAITS = "WikiArt was asked as often as it allows in an hour, so this work waits."
 SEARCHING_WIKIART = "search WikiArt"
+ASK_WIKIPEDIA = (
+    "Not searched. It is mainly for a better description: read about the result that"
+    " is the same work with read_wikipedia. Only when no other source has the work,"
+    " search it with search_wikipedia."
+)
+MAX_DESCRIPTION = 1_500
+"""How much of a description a model gets with each result. Some museums tell pages
+about a work, and ten of those would leave no room for the rest."""
+
+
+@dataclass(frozen=True)
+class SwitchedOn:
+    """The sources that are on, by when they are asked."""
+
+    first: list[Source]
+    """Those that are searched first, in the user's order."""
+    wikiart: Source | None
+    wikipedia: Source | None
+
+    @property
+    def none(self) -> bool:
+        """Whether every source is off."""
+        return not self.first and self.wikiart is None and self.wikipedia is None
 
 
 @dataclass(frozen=True)
@@ -57,7 +81,8 @@ def result_for_model(reference: str, result: SourceResult) -> dict[str, object]:
         "artist": result.artist,
         "year": result.year,
         "style": result.style,
-        "description": result.description,
+        "description": result.description
+        and shortened(result.description, MAX_DESCRIPTION),
         "tags": list(result.tags),
         "link": result.link,
         "has_picture": result.picture is not None,
@@ -69,17 +94,23 @@ async def search_sources(ctx: RunContext[Workbench], words: Words) -> Answer:
 
     Each result has a reference, by which you can look at its picture.
     """
-    sources, wikiart = await switched_on(ctx.deps)
-    if not sources and wikiart is None:
+    in_use = await switched_on(ctx.deps)
+    if in_use.none:
         raise ToolProblemError("search the sources", "No source is switched on.")
-    found = await _searched(ctx.deps, sources, words)
+    found = await searched(ctx.deps, in_use.first, words)
     # Not before they answered, because a model may search WikiArt in the same turn.
     ctx.deps.searched_others = True
-    if wikiart is None:
+    later: dict[str, object] = {}
+    if in_use.wikiart is not None:
+        # It answers only so many requests in an hour, so it is asked by itself.
+        later["wikiart"] = ASK_WIKIART
+    if in_use.wikipedia is not None:
+        later["wikipedia"] = ASK_WIKIPEDIA
+    if not later:
         return found
-    # It answers only so many requests in an hour, so it is asked by itself.
-    steps = found.steps or ("Found no other source than WikiArt to search",)
-    return Answer({**found.value, "wikiart": ASK_WIKIART}, steps, failed=found.failed)
+    only = "WikiArt" if in_use.wikiart is not None else "Wikipedia"
+    steps = found.steps or (f"Found no other source than {only} to search",)
+    return Answer({**found.value, **later}, steps, failed=found.failed)
 
 
 async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
@@ -88,15 +119,17 @@ async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
 
     Each result has a reference, by which you can look at its picture.
     """
-    sources, wikiart = await switched_on(ctx.deps)
-    if wikiart is None:
+    in_use = await switched_on(ctx.deps)
+    if in_use.wikiart is None:
         raise ToolProblemError(SEARCHING_WIKIART, "WikiArt is switched off.")
-    if sources and not ctx.deps.searched_others:
+    if in_use.first and not ctx.deps.searched_others:
         raise RefusedError(WIKIART_LAST, OTHERS_FIRST)
     try:
-        return await _searched(ctx.deps, [wikiart], words)
+        found = await searched(ctx.deps, [in_use.wikiart], words)
     except SourceSpentError as spent:
         raise waiting(ctx.deps, spent) from spent
+    ctx.deps.searched_wikiart = True
+    return found
 
 
 async def with_details(ctx: RunContext[Workbench], found: FoundResult) -> FoundResult:
@@ -124,18 +157,19 @@ def waiting(workbench: Workbench, spent: SourceSpentError) -> ToolProblemError:
     return ToolProblemError(SEARCHING_WIKIART, WAITS)
 
 
-async def switched_on(workbench: Workbench) -> tuple[list[Source], Source | None]:
-    """Return the sources that are on, with WikiArt by itself."""
-    sources = [
-        source
+async def switched_on(workbench: Workbench) -> SwitchedOn:
+    """Return the sources that are on, with WikiArt and Wikipedia by themselves."""
+    sources = {
+        source.id: source
         for source in await run_in_threadpool(workbench.library.sources.list)
         if source.enabled
-    ]
-    wikiart = next((one for one in sources if one.id == WIKIART_ID), None)
-    return [one for one in sources if one.id != WIKIART_ID], wikiart
+    }
+    wikiart = sources.pop(WIKIART_ID, None)
+    wikipedia = sources.pop(WIKIPEDIA_ID, None)
+    return SwitchedOn(list(sources.values()), wikiart, wikipedia)
 
 
-async def _searched(
+async def searched(
     workbench: Workbench, sources: list[Source], words: str
 ) -> SearchAnswer:
     """Search the sources one after the other. One that fails tells why, except

@@ -92,6 +92,7 @@ def shown_result(result: SourceResult) -> dict[str, Any]:
     shown = asdict(result)
     del shown["details_id"]
     del shown["names"]
+    del shown["wikidata_id"]
     return shown
 
 

@@ -48,7 +48,7 @@ def ask(tmp_path: Path, wikidata: Wikidata, wikiart: WikiArt) -> Ask:
 
     def asked(source: Source, artist: str) -> ArtistWorks:
         async def run() -> ArtistWorks:
-            sites = WikidataSites(wikidata.base, wikidata.base)
+            sites = WikidataSites(wikidata.base, wikidata.base, wikidata.base)
             courtesy = Courtesy(tmp_path, sites, wikiart.base)
             quick = source if source.limits else replace(source, limits=AT_ONCE)
             return await works_by(quick, artist, courtesy)

@@ -70,7 +70,9 @@ def test_wikidata_gets_the_version_and_contact_in_the_user_agent(
     tmp_path: Path,
 ) -> None:
     with open_wikidata() as wikidata:
-        courtesy = Courtesy(tmp_path, WikidataSites(wikidata.base, wikidata.base))
+        courtesy = Courtesy(
+            tmp_path, WikidataSites(wikidata.base, wikidata.base, wikidata.base)
+        )
         asyncio.run(search(WIKIDATA, "nothing one", courtesy))
         courtesy.contact.set(CONTACT)
         asyncio.run(search(WIKIDATA, "nothing two", courtesy))

@@ -45,6 +45,7 @@ def settings(art_root: Path, tmp_path: Path) -> Settings:
         wikidata_address=NOWHERE,
         commons_address=NOWHERE,
         wikiart_address=NOWHERE,
+        wikipedia_address=NOWHERE,
     )
 
 

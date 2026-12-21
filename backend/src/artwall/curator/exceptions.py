@@ -33,6 +33,7 @@ class RefusedError(ToolProblemError):
 # What users hear when the model asks for something that does not exist.
 NOT_THERE = "Asked for something that is not there, and tries another way"
 WIKIART_LAST = "Wanted to ask WikiArt, which comes after the other sources"
+WIKIPEDIA_LAST = "Wanted to ask Wikipedia, which comes after the other sources"
 
 
 class NoArtworkError(LookupError):

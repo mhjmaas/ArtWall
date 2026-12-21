@@ -17,7 +17,7 @@ CONTACT = "art.lover@example.org"
 CHICAGO = "art-institute-of-chicago"
 NOWHERE = "http://127.0.0.1:9"
 """Where nothing answers, in place of Wikidata, so that no test ever calls it."""
-NO_WIKIDATA = WikidataSites(NOWHERE, NOWHERE)
+NO_WIKIDATA = WikidataSites(NOWHERE, NOWHERE, NOWHERE)
 
 
 def settings_with_pictures(museum: Museum, **changes: object) -> dict[str, Any]:

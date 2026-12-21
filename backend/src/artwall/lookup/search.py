@@ -20,10 +20,11 @@ from artwall.lookup.found_text import (
 )
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
-from artwall.lookup.source import WIKIART_ID, WIKIDATA_ID, Source
+from artwall.lookup.source import WIKIART_ID, WIKIDATA_ID, WIKIPEDIA_ID, Source
 from artwall.lookup.wikiart.client import WikiArtClient
 from artwall.lookup.wikiart.search import search_wikiart, wikiart_details
 from artwall.lookup.wikidata import search_wikidata
+from artwall.lookup.wikipedia.search import search_wikipedia
 
 MAX_RESULTS = 10
 MAX_TAGS = 50
@@ -47,6 +48,8 @@ class SourceResult:
     """Its titles in every language, when the source tells them."""
     details_id: str | None = None
     """What to ask its other details by, when the search did not ask for them."""
+    wikidata_id: str | None = None
+    """The item of the work in Wikidata, when the source tells it."""
 
 
 async def search(
@@ -57,7 +60,8 @@ async def search(
     priority: Priority = Priority.BY_HAND,
     fresh: bool = False,
 ) -> list[SourceResult]:
-    """Return up to ten results in the source's order, five of Wikidata.
+    """Return up to ten results in the source's order, five of Wikidata
+    and Wikipedia.
 
     Raises SourceError. Manual lookup searches by hand, and the Curator with its own
     priority.
@@ -77,6 +81,9 @@ async def search(
     async with SourceClient(source, courtesy, priority=priority, fresh=fresh) as client:
         if source.id == WIKIDATA_ID:
             works = await search_wikidata(client.fetch, courtesy.wikidata, words)
+            return [read_from_wikidata(source, work) for work in works]
+        if source.id == WIKIPEDIA_ID:
+            works = await search_wikipedia(client.fetch, courtesy.wikidata, words)
             return [read_from_wikidata(source, work) for work in works]
         answer = await client.fetch(source.search_url(words), "search")
         results = listed_results(source, answer)
@@ -119,9 +126,10 @@ async def with_details(
 
 
 def read_from_wikidata(source: Source, result: dict[str, Any]) -> SourceResult:
-    """Read a work of Wikidata, which has its title in many languages."""
+    """Read a work of Wikidata, which has its title in many languages, or the article
+    of Wikipedia about it."""
     names = tuple(filter(None, map(clean_line, result["names"])))
-    return replace(read_result(source, result), names=names)
+    return replace(read_result(source, result), names=names, wikidata_id=result["id"])
 
 
 def read_from_wikiart(source: Source, result: dict[str, Any]) -> SourceResult:
