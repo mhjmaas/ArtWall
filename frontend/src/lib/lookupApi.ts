@@ -53,10 +53,14 @@ function isAnswer(value: unknown): value is { results: SourceResult[] } {
   );
 }
 
-/** Search one source, so that a slow one does not hold up the others. */
+/**
+ * Search one source, so that a slow one does not hold up the others. What it
+ * answered before is used again, unless the search is fresh.
+ */
 export async function searchSource(
   source: { id: string; name: string },
   words: string,
+  fresh: boolean,
   signal: AbortSignal,
 ): Promise<FoundResult[]> {
   const { results } = await requestValidated(
@@ -64,7 +68,7 @@ export async function searchSource(
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ words }),
+      body: JSON.stringify({ words, fresh }),
       signal,
     },
     isAnswer,

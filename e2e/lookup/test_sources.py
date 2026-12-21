@@ -299,3 +299,113 @@ def test_menu_shows_all_of_it_on_a_phone_on_its_side(
         wait_for_artwork(page)
         open_menu(page)
         assert menu(page).evaluate("menu => menu.scrollHeight <= menu.clientHeight")
+
+
+def more(page: Page) -> Locator:
+    """Return the button that shows the limits of a source."""
+    return button(page, "More settings")
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE])
+def test_limits_are_changed_and_restored(
+    browser: Browser, art_root: Path, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    """They start with what the source allows. Only an own source has a header."""
+    with opened_sources(browser, art_root, tmp_path, screen) as page:
+        per_minute = text(page, "Requests per minute")
+        at_once = page.get_by_role("combobox", name="At the same time")
+        row(page, "The Met").click()
+        heading(page, "The Met").wait_for()
+        expect(more(page)).to_have_attribute("aria-expanded", "false")
+        expect(per_minute).to_have_count(0)
+        more(page).click()
+        expect(more(page)).to_have_attribute("aria-expanded", "true")
+        expect(per_minute).to_have_value("4800")
+        expect(at_once).to_have_value("1")
+        expect(page.get_by_text("The Met allows 80 a second.")).to_be_visible()
+        expect(text(page, "Extra header, if it asks for one")).to_have_count(0)
+
+        per_minute.fill("100")
+        at_once.select_option("2")
+        expect(count(page)).to_have_text("2 changes, not saved yet")
+        button(page, "Save source").click()
+        expect(count(page)).to_have_text("Source saved.")
+        page.reload()
+        heading(page, CHICAGO).wait_for()
+        row(page, "The Met").click()
+        more(page).click()
+        expect(per_minute).to_have_value("100")
+        button(page, "Restore the defaults").click()
+        expect(per_minute).to_have_value("4800")
+        expect(at_once).to_have_value("1")
+        per_minute.fill("0")
+        button(page, "Save source").click()
+        expect(per_minute).to_be_focused()
+        expect(page.locator(".edit-problem")).to_have_text(
+            "Enter a number from 1 to 6,000."
+        )
+        per_minute.fill("4800")
+        button(page, "Save source").click()
+        expect(count(page)).to_have_text("Source saved.")
+        assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
+
+        button(page, "Add a source").click()
+        more(page).click()
+        expect(per_minute).to_have_value("60")
+        expect(
+            page.get_by_text("Artwall does not know this source’s limit")
+        ).to_be_visible()
+        header = text(page, "Extra header, if it asks for one")
+        header.scroll_into_view_if_needed()
+        expect(header).to_be_in_viewport()
+        expect(text(page, "Its value")).to_have_attribute(
+            "placeholder", "Artwall ({contact})"
+        )
+
+
+def test_extra_header_is_saved_and_named_as_receiving_the_contact(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with opened_sources(browser, art_root, tmp_path) as page:
+        note = page.locator(".source-contact-note")
+        expect(note).to_contain_text("Art Institute of Chicago receives it")
+        button(page, "Add a source").click()
+        fill_in(page, museum)
+        more(page).click()
+        text(page, "Extra header, if it asks for one").fill("From")
+        text(page, "Its value").fill("Artwall ({contact})")
+        button(page, "Save source").click()
+        expect(count(page)).to_have_text("Source saved.")
+        expect(note).to_contain_text(
+            "Art Institute of Chicago and Museum receive it"
+        )
+        button(page, "Test source").click()
+        expect(report(page)).to_contain_text("It works.")
+        assert museum.requests[-1]["headers"]["from"] == (
+            "Artwall (https://github.com/mhjmaas/ArtWall)"
+        )
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE])
+def test_contact_address_is_checked_and_saved(
+    browser: Browser, art_root: Path, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    with opened_sources(browser, art_root, tmp_path, screen) as page:
+        contact = page.get_by_role("textbox", name="Your contact address, if you like")
+        contact.fill("art lover")
+        contact.press("Enter")
+        expect(contact).to_have_attribute("aria-invalid", "true")
+        expect(page.get_by_text("Enter an email address, such as you@example.org.")).to_be_visible()
+        contact.fill("art.lover@example.org")
+        contact.press("Tab")
+        expect(contact).to_have_attribute("aria-invalid", "false")
+        expect(page.get_by_text("Contact address saved.")).to_be_visible()
+        assert page.request.get("/api/lookup/contact").json() == {
+            "address": "art.lover@example.org"
+        }
+        page.reload()
+        expect(contact).to_have_value("art.lover@example.org")
+        contact.fill("")
+        contact.press("Enter")
+        expect(page.get_by_text("Contact address removed.")).to_be_visible()
+        assert page.request.get("/api/lookup/contact").json() == {"address": None}

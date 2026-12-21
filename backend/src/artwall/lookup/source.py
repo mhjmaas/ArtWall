@@ -29,6 +29,14 @@ class FieldMapping:
 
 
 @dataclass(frozen=True)
+class Limits:
+    """How many requests a source takes."""
+
+    per_minute: int
+    at_once: int
+
+
+@dataclass(frozen=True)
 class Source:
     """One API to search for the details of artworks."""
 
@@ -42,6 +50,12 @@ class Source:
     details_address: str
     """Has {id}, for a search that only answers with IDs. Otherwise empty."""
     fields: FieldMapping
+    limits: Limits | None = None
+    """None for what the source allows, as far as Artwall knows."""
+    header_name: str = ""
+    """An extra header that the source asks for, with its value. Empty for none."""
+    header_value: str = ""
+    """May have {contact}, for the contact information."""
     # Never shown, so it stays out of logs and tracebacks too.
     key: str | None = field(default=None, repr=False)
 

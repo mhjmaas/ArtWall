@@ -72,7 +72,8 @@ def test_a_search_that_does_not_work_tells_why(
 def test_picture_comes_small_and_made_again(
     client: TestClient, museum: Museum, settings: Settings, art_root: Path
 ) -> None:
-    """It is fetched only when asked for, without the key, and stored nowhere."""
+    """It is fetched only when asked for, without the key, and kept in the data
+    directory only, with no key in what is kept."""
     before = sorted(settings.data_dir.rglob("*")), sorted(art_root.rglob("*"))
     museum.answers[PICTURE_PATH] = picture()
     source_id = add_museum(client, museum, key="s3cret-key-of-the-user")
@@ -86,8 +87,15 @@ def test_picture_comes_small_and_made_again(
         assert (image.format, image.size) == ("WEBP", (400, 300))
     assert museum.paths == ["/search", PICTURE_PATH]
     assert "x-api-key" not in museum.requests[1]["headers"]
+    # The small copy was kept.
+    assert client.get(found["picture_url"]).content == response.content
+    assert museum.paths == ["/search", PICTURE_PATH]
     after = sorted(settings.data_dir.rglob("*")), sorted(art_root.rglob("*"))
-    assert [p for p in after[0] if p.name != "sources.json"] == before[0]
+    kept = settings.data_dir / "source-answers"
+    new = [p for p in after[0] if p.name != "sources.json" and kept not in p.parents]
+    assert new == sorted([*before[0], kept])
+    assert sorted(path.suffix for path in kept.iterdir()) == [".json", ".webp"]
+    assert all(b"s3cret" not in path.read_bytes() for path in kept.iterdir())
     assert after[1] == before[1]
 
 

@@ -3,15 +3,10 @@ import { SearchIcon } from "@/components/icons";
 import ResultRow from "./ResultRow";
 import { isPlainLeftClick } from "@/lib/navigation/routing";
 import type { Lookup, SourceAnswer } from "./useLookup";
+import { inWords } from "./words";
 
 // As many as the server takes.
 const MAX_WORDS = 500;
-
-function inWords(names: string[]): string {
-  return names.length < 2
-    ? names.join("")
-    : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
-}
 
 /** Tell how the search is going, and what there is to do. */
 function statusOf({
@@ -71,7 +66,10 @@ function SourcesLink({ href, onOpen, children }: SourcesLinkProps) {
 }
 
 function Problem({ answer }: { answer: SourceAnswer }) {
-  return (
+  // A busy one says by itself how long to wait.
+  return answer.busy ? (
+    <p className="lookup-problem">{answer.problem}</p>
+  ) : (
     <p className="lookup-problem">
       <b>{answer.name} could not be searched.</b> {answer.problem}
     </p>
@@ -170,7 +168,7 @@ export default function LookupPanel({
               onClick={(event) => {
                 // This button goes away, so the focus moves to what it is about.
                 event.currentTarget.closest("section")?.focus();
-                lookup.search();
+                lookup.searchAgain();
               }}
             >
               Search again

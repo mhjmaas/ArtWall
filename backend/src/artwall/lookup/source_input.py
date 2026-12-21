@@ -7,12 +7,31 @@ import re
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.core.form_input import problem, tidy_text
+from artwall.lookup.contact import is_email_address
 from artwall.lookup.mapping import PLACE, is_mapping, is_path
-from artwall.lookup.source import web_url
+from artwall.lookup.source import KEY_HEADER, web_url
 
 MAX_NAME_LENGTH = 100
 MAX_SETTING_LENGTH = 2_000
 MAX_WORDS_LENGTH = 500
+MAX_PER_MINUTE = 6_000
+MAX_AT_ONCE = 3
+MAX_HEADER_LENGTH = 500
+# What a header's name may be, by RFC 9110.
+_HEADER_NAME = re.compile(r"[!#$%&'*+.^_`|~0-9A-Za-z-]{1,100}")
+# Headers that Artwall sets itself, or that would change how it asks.
+_OWN_HEADERS = {
+    name.lower()
+    for name in (
+        "Accept",
+        "Accept-Encoding",
+        "Connection",
+        "Content-Length",
+        "Host",
+        "Transfer-Encoding",
+        KEY_HEADER,
+    )
+}
 # Takes the place of what is still to be filled in, to check the rest.
 _FILLER = "filled-in"
 
@@ -74,6 +93,11 @@ class TriedSourceInput(BaseModel):
     details_address: str = ""
     fields: MappingInput
     key: str | None = None
+    per_minute: int | None = None
+    """Left out, it stays as it is."""
+    at_once: int | None = None
+    header_name: str = ""
+    header_value: str = ""
 
     @field_validator("search_address", "details_address", mode="before")
     @classmethod
@@ -106,6 +130,61 @@ class TriedSourceInput(BaseModel):
             raise problem("A key has only letters, digits, and signs, without spaces.")
         return key
 
+    @field_validator("per_minute", mode="before")
+    @classmethod
+    def _check_per_minute(cls, value: object) -> int | None:
+        return _number(
+            value, MAX_PER_MINUTE, f"Enter a number from 1 to {MAX_PER_MINUTE:,}."
+        )
+
+    @field_validator("at_once", mode="before")
+    @classmethod
+    def _check_at_once(cls, value: object) -> int | None:
+        return _number(value, MAX_AT_ONCE, f"Choose from 1 to {MAX_AT_ONCE}.")
+
+    @field_validator("header_name", mode="before")
+    @classmethod
+    def _check_header_name(cls, value: object) -> str:
+        name = _setting(value)
+        if name and not _HEADER_NAME.fullmatch(name):
+            raise problem("A name has only letters, digits, and - without spaces.")
+        if name.lower() in _OWN_HEADERS:
+            raise problem("Artwall sets this header itself. Choose another.")
+        return name
+
+    @field_validator("header_value", mode="before")
+    @classmethod
+    def _check_header_value(cls, value: object, info: ValidationInfo) -> str:
+        text = _setting(value)
+        # What a header can hold.
+        if len(text) > MAX_HEADER_LENGTH or not re.fullmatch(r"[ -~]*", text):
+            raise problem(
+                "A value has only letters, digits, signs and spaces, "
+                f"at most {MAX_HEADER_LENGTH}."
+            )
+        # Empty when the name was not accepted either.
+        name = info.data.get("header_name", "")
+        if text and "header_name" in info.data and not name:
+            raise problem("Enter the name of the header too.")
+        if name and not text:
+            raise problem("Enter the value of the header.")
+        return text
+
+
+def _number(value: object, largest: int, message: str) -> int | None:
+    """Read a whole number from 1 to the largest, from a form or a number."""
+    if value is None:
+        return None
+    if isinstance(value, str) and re.fullmatch(r"\s*[0-9][0-9,]*\s*", value):
+        value = int(value.replace(",", ""))
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, int)
+        or not 1 <= value <= largest
+    ):
+        raise problem(message)
+    return value
+
 
 class SourceInput(TriedSourceInput):
     """Everything that a user can set about a source."""
@@ -127,6 +206,8 @@ class SearchInput(BaseModel):
     """The words to search for."""
 
     words: str
+    fresh: bool = False
+    """Ask the sources again, rather than use what they answered before."""
 
     @field_validator("words", mode="before")
     @classmethod
@@ -144,3 +225,21 @@ class SourceTestInput(SearchInput, TriedSourceInput):
 
     id: str | None = None
     """The stored source that it is about, if there is one."""
+
+
+class ContactInput(BaseModel):
+    """The user's contact address. Empty removes it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    address: str | None
+
+    @field_validator("address", mode="before")
+    @classmethod
+    def _check_address(cls, value: object) -> str | None:
+        address = tidy_text(value) if value is not None else ""
+        if not address:
+            return None
+        if not is_email_address(address):
+            raise problem("Enter an email address, such as you@example.org.")
+        return address

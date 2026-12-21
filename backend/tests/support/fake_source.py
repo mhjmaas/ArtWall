@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -37,11 +38,18 @@ class Answer:
 
 
 @dataclass
+class InTurns:
+    """Answers one after the other, and then the last one again."""
+
+    answers: list[Answer]
+
+
+@dataclass
 class Museum:
     """Answers by path, and remembers what it was asked."""
 
     base: str
-    answers: dict[str, Answer | object] = field(default_factory=dict)
+    answers: dict[str, InTurns | Answer | object] = field(default_factory=dict)
     requests: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -84,9 +92,13 @@ def open_museum() -> Iterator[Museum]:
                     "path": address.path,
                     "query": parse_qs(address.query),
                     "headers": {k.lower(): v for k, v in self.headers.items()},
+                    "at": time.monotonic(),
                 }
             )
             found = museum.answers.get(address.path, Answer({}, 404))
+            if isinstance(found, InTurns):
+                turns = found.answers
+                found = turns.pop(0) if len(turns) > 1 else turns[0]
             answer = found if isinstance(found, Answer) else Answer(found)
             body = (
                 answer.body

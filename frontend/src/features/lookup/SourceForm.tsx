@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import EditField from "@/components/EditField";
 import QuestionDialog from "@/components/QuestionDialog";
 import { DETAILS, type SourceTextField } from "./sourceApi";
+import SourceLimits from "./SourceLimits";
 import SourceTester from "./SourceTester";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { SourceForm as SourceFormState } from "./useSources";
@@ -63,6 +64,7 @@ export default function SourceForm({ id, form, onEscape }: SourceFormProps) {
           className="edit-input"
           // Browsers offer saved passwords of the user for a plain one.
           type={name === "key" ? "password" : "text"}
+          inputMode={name === "per_minute" ? "numeric" : undefined}
           autoComplete={name === "key" ? "new-password" : "off"}
           autoCapitalize="off"
           spellCheck={false}
@@ -162,6 +164,8 @@ export default function SourceForm({ id, form, onEscape }: SourceFormProps) {
           A field, a path such as tags[].term, or an address with fields in it,
           such as https://museum.example/{"{image_id}"}.jpg.
         </p>
+        {/* Closed again for each source, as its other settings are. */}
+        <SourceLimits key={source?.id ?? ""} form={form} field={field} />
       </form>
       <SourceTester form={form} />
       {removing && source && (

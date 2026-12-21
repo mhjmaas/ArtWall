@@ -8,6 +8,7 @@ from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 
 from artwall.lookup.client import SourceClient
+from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.source import Source
 from artwall.thumbnails.store import render_webp
 
@@ -21,14 +22,19 @@ class UnusablePictureError(Exception):
     """What a source has at a picture's address is no picture that can be shown."""
 
 
-async def fetch_small_picture(source: Source, address: str) -> bytes:
-    """Return the picture at an address as a small WebP file.
+async def fetch_small_picture(
+    source: Source, address: str, courtesy: Courtesy
+) -> bytes:
+    """Return the picture at an address as a small WebP file, the kept one if any.
 
     Raises SourceError or UnusablePictureError.
     """
-    async with SourceClient(source) as client:
-        content = await client.fetch_picture(address)
-    return await run_in_threadpool(_small, content)
+    async with SourceClient(source, courtesy) as client:
+        small = await client.kept(address, "webp")
+        if small is None:
+            small = await run_in_threadpool(_small, await client.fetch_picture(address))
+            await client.keep(address, "webp", small)
+    return small
 
 
 def _small(content: bytes) -> bytes:

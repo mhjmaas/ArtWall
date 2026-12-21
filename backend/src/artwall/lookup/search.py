@@ -7,7 +7,8 @@ from dataclasses import dataclass
 
 from artwall.artworks.search_text import name_key
 from artwall.catalog.edit import MAX_LENGTHS
-from artwall.lookup.client import SourceClient, SourceError
+from artwall.lookup.client import SourceBusyError, SourceClient, SourceError
+from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.found_text import (
     clean_line,
     clean_text,
@@ -16,10 +17,10 @@ from artwall.lookup.found_text import (
     web_address,
 )
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
+from artwall.lookup.pace import Priority
 from artwall.lookup.source import Source
 
 MAX_RESULTS = 10
-DETAILS_AT_ONCE = 4
 MAX_TAGS = 50
 
 
@@ -39,14 +40,23 @@ class SourceResult:
     """The page about it, for people."""
 
 
-async def search(source: Source, words: str) -> list[SourceResult]:
+async def search(
+    source: Source,
+    words: str,
+    courtesy: Courtesy,
+    *,
+    priority: Priority = Priority.BY_HAND,
+    fresh: bool = False,
+) -> list[SourceResult]:
     """Return up to ten results in the source's order. Raises SourceError.
 
     A source also answers with works that do not match, so none is a match by itself.
+    What the source answered before is used again, unless the search is fresh.
     """
     if source.has_place_for_key and not source.key:
         raise SourceError("key", "The address has a place for an API key. Enter one.")
-    async with SourceClient(source) as client:
+    client = SourceClient(source, courtesy, priority=priority, fresh=fresh)
+    async with client:
         answer = await client.fetch(source.search_url(words), "search")
         results = _listed(source, answer)
         if source.details_address:
@@ -110,17 +120,22 @@ def _names_in(value: object) -> str:
 async def _with_details(
     source: Source, client: SourceClient, results: list[object]
 ) -> list[object]:
-    """Ask for each result, and leave out those that fail unless all of them do."""
-    turns = asyncio.Semaphore(DETAILS_AT_ONCE)
+    """Ask for each result, and leave out those that fail unless all of them do.
+
+    They wait for their turns, as many at the same time as the source takes.
+    """
 
     async def details(result: object) -> object:
-        async with turns:
-            try:
-                return await client.fetch(source.details_url(_id_of(result)), "details")
-            except SourceError as error:
-                return error
+        try:
+            return await client.fetch(source.details_url(_id_of(result)), "details")
+        except SourceError as error:
+            return error
 
     answers = await asyncio.gather(*map(details, results))
+    for answer in answers:
+        # Fewer results without a word would look like all there is.
+        if isinstance(answer, SourceBusyError):
+            raise answer
     usable = [answer for answer in answers if isinstance(answer, dict)]
     if answers and not usable:
         for answer in answers:

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { RequestError } from "@/lib/api";
 import { searchSource, type FoundResult } from "@/lib/lookupApi";
 import { requestSources } from "./sourceApi";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -15,6 +16,8 @@ export interface SourceAnswer {
   results: FoundResult[];
   /** Why it could not be searched. */
   problem: string | null;
+  /** It asked to wait, and the problem says how long. */
+  busy: boolean;
 }
 
 interface LookupState {
@@ -47,6 +50,8 @@ export interface Lookup extends LookupState {
   close: () => void;
   setWords: (words: string) => void;
   search: () => void;
+  /** Search with the same words, and ask every source again. */
+  searchAgain: () => void;
   choose: (result: FoundResult) => void;
 }
 
@@ -78,7 +83,7 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
     }
   }, [atSources]);
 
-  const search = async (words: string) => {
+  const search = async (words: string, fresh = false) => {
     requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
@@ -124,12 +129,17 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
         searching: true,
         results: [],
         problem: null,
+        busy: false,
       })),
     }));
     for (const source of sources) {
-      searchSource(source, words, limited()).then(
+      searchSource(source, words, fresh, limited()).then(
         (results) => answered(source.id, { results }),
-        (error: unknown) => answered(source.id, { problem: reasonOf(error) }),
+        (error: unknown) =>
+          answered(source.id, {
+            problem: reasonOf(error),
+            busy: error instanceof RequestError && error.status === 503,
+          }),
       );
     }
   };
@@ -153,6 +163,7 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
     },
     setWords: (words) => update({ words }),
     search: () => void search(state.words),
+    searchAgain: () => void search(state.words, true),
     choose: (chosen) => {
       if (beside) {
         update({ chosen });

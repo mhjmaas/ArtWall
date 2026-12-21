@@ -1,3 +1,4 @@
+import ContactField from "./ContactField";
 import type { Source } from "./sourceApi";
 
 /** What a user may want to know about a source before opening it. */
@@ -72,6 +73,7 @@ export default function SourceList({
       >
         Add a source
       </button>
+      <ContactField sources={sources} />
     </section>
   );
 }

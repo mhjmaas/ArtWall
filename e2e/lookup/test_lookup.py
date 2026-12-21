@@ -166,6 +166,25 @@ def test_sources_answer_by_themselves(
         assert len(searches(museum)) == len(sources)
 
 
+def test_busy_source_says_when_to_try_again(
+    browser: Browser, titled: Path, tmp_path: Path, museum: Museum
+) -> None:
+    """The others still show what they found, and Search again asks again."""
+    museum.answers["/busy"] = Answer({}, 429, {"Retry-After": "30"})
+    sources = {"Busy": "/busy", "Museum": "/search"}
+    with open_titled(browser, titled, tmp_path, museum, sources=sources) as page:
+        button(page, "Look it up").click()
+        expect(result(page, "The Bedroom")).to_be_visible()
+        expect(panel(page)).to_contain_text("Busy is busy. Try again in 30 seconds.")
+        expect(panel(page)).not_to_contain_text("could not be searched")
+        asked = len(searches(museum))
+        button(page, "Search again").click()
+        expect(panel(page)).to_contain_text("Busy is busy. Try again in")
+        expect(result(page, "The Bedroom")).to_be_visible()
+        # The busy one waits, and the other is asked again.
+        assert len(searches(museum)) == asked + 1
+
+
 def test_new_search_replaces_the_one_before(
     browser: Browser, titled: Path, tmp_path: Path, museum: Museum
 ) -> None:
@@ -207,6 +226,7 @@ def test_each_empty_outcome_says_what_to_do(
         )
         museum.answers["/search"] = {"data": [{"title": "Boats", "term_titles": []}]}
         text(page, "Title").fill("BOATS")
+        words(page).fill("boats")
         button(page, "Search").click()
         result(page, "Boats").click()
         expect(page.locator(".fill-box")).to_have_text(

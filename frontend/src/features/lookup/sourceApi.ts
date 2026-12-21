@@ -21,8 +21,17 @@ const SETTINGS = [
   "search_address",
   "results_path",
   "details_address",
+  "header_name",
+  "header_value",
 ] as const;
 type Setting = (typeof SETTINGS)[number];
+
+/** How many requests a source takes, as the form has them. */
+const LIMITS = ["per_minute", "at_once"] as const;
+type Limit = (typeof LIMITS)[number];
+
+/** As many at the same time as a source may take. */
+export const AT_ONCE_CHOICES = ["1", "2", "3"];
 
 type Texts<Name extends string> = Record<Name, string>;
 
@@ -33,16 +42,27 @@ export interface Source extends Texts<Setting> {
   fields: Texts<Detail>;
   /** The key itself never leaves the server. */
   has_key: boolean;
+  per_minute: number;
+  at_once: number;
+  /** What the source allows, which "Restore the defaults" puts back. */
+  default_per_minute: number;
+  default_at_once: number;
+  /** The same, in words. */
+  limits_note: string;
+  /** Artwall knows what this source asks, so it has no extra header to set. */
+  known: boolean;
+  /** Its requests carry the contact address. */
+  receives_contact: boolean;
 }
 
 /** What is in the form. */
-export interface SourceDraft extends Texts<Setting | Detail> {
+export interface SourceDraft extends Texts<Setting | Detail | Limit> {
   /** A new key. Empty keeps what is stored, unless that is removed. */
   key: string;
   keyRemoved: boolean;
 }
 
-export type SourceTextField = Setting | Detail | "key";
+export type SourceTextField = Setting | Detail | Limit | "key";
 
 function hasTexts<Name extends string>(
   value: unknown,
@@ -53,12 +73,24 @@ function hasTexts<Name extends string>(
   );
 }
 
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value > 0;
+
 function isSource(value: unknown): value is Source {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.enabled === "boolean" &&
     typeof value.has_key === "boolean" &&
+    [
+      value.per_minute,
+      value.at_once,
+      value.default_per_minute,
+      value.default_at_once,
+    ].every(isCount) &&
+    typeof value.limits_note === "string" &&
+    typeof value.known === "boolean" &&
+    typeof value.receives_contact === "boolean" &&
     hasTexts(
       value.fields,
       DETAILS.map(({ id }) => id),
@@ -84,6 +116,10 @@ const EMPTY_DRAFT: SourceDraft = {
   search_address: "",
   results_path: "",
   details_address: "",
+  header_name: "",
+  header_value: "",
+  per_minute: "60",
+  at_once: "1",
   title: "",
   artist: "",
   year: "",
@@ -101,21 +137,29 @@ export function draftOf(source: Source | null): SourceDraft {
   if (!source) {
     return EMPTY_DRAFT;
   }
-  const { name, search_address, results_path, details_address } = source;
   return {
     ...EMPTY_DRAFT,
     ...source.fields,
-    name,
-    search_address,
-    results_path,
-    details_address,
+    ...Object.fromEntries(SETTINGS.map((name) => [name, source[name]])),
+    per_minute: String(source.per_minute),
+    at_once: String(source.at_once),
   };
+}
+
+/** The limits of what the source allows, in the form. */
+export function defaultLimits(source: Source | null): Pick<SourceDraft, Limit> {
+  return source
+    ? {
+        per_minute: String(source.default_per_minute),
+        at_once: String(source.default_at_once),
+      }
+    : { per_minute: EMPTY_DRAFT.per_minute, at_once: EMPTY_DRAFT.at_once };
 }
 
 /** Count what differs from the stored source. */
 export function changeCount(source: Source | null, draft: SourceDraft): number {
   const stored = draftOf(source);
-  const texts = [...SETTINGS, ...DETAILS.map(({ id }) => id)];
+  const texts = [...SETTINGS, ...LIMITS, ...DETAILS.map(({ id }) => id)];
   const changed = texts.filter((name) => draft[name] !== stored[name]);
   return changed.length + (draft.key || draft.keyRemoved ? 1 : 0);
 }
@@ -125,6 +169,11 @@ function searchSettings(draft: SourceDraft): Record<string, unknown> {
     search_address: draft.search_address,
     results_path: draft.results_path,
     details_address: draft.details_address,
+    header_name: draft.header_name,
+    header_value: draft.header_value,
+    // The server tells what is not a number.
+    per_minute: draft.per_minute,
+    at_once: draft.at_once,
     fields: Object.fromEntries(DETAILS.map(({ id }) => [id, draft[id]])),
     // Left out, the stored one stays.
     ...(draft.key
@@ -184,4 +233,33 @@ export async function testSource(
     isTestAnswer,
   );
   return message;
+}
+
+function isContact(value: unknown): value is { address: string | null } {
+  return (
+    isRecord(value) &&
+    (value.address === null || typeof value.address === "string")
+  );
+}
+
+const CONTACT_ADDRESS = "/api/lookup/contact";
+
+/** The contact address that some sources receive. Null when there is none. */
+export async function requestContact(signal: AbortSignal): Promise<string | null> {
+  const { address } = await requestValidated(
+    CONTACT_ADDRESS,
+    { signal },
+    isContact,
+  );
+  return address;
+}
+
+/** Store the contact address, or remove it when it is empty. */
+export async function saveContact(address: string): Promise<string | null> {
+  const saved = await requestValidated(
+    CONTACT_ADDRESS,
+    withBody("PUT", { address }),
+    isContact,
+  );
+  return saved.address;
 }

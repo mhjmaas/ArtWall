@@ -135,7 +135,13 @@ def test_found_text_is_not_trusted(client: TestClient, museum: Museum) -> None:
 
 @pytest.mark.parametrize(
     "broken",
-    ["https://xn--a/x.jpg", "https://a:99999/", "https://a/\ud800", "\ud800", "http://["],
+    [
+        "https://xn--a/x.jpg",
+        "https://a:99999/",
+        "https://a/\ud800",
+        "\ud800",
+        "http://[",
+    ],
 )
 def test_broken_address_is_no_address(
     client: TestClient, museum: Museum, broken: str
@@ -215,7 +221,7 @@ def test_wrong_settings_are_told_apart(client: TestClient, museum: Museum) -> No
     [
         (Answer({}, 401), "key", "may need an API key"),
         (Answer({}, 403), "key", "may need an API key"),
-        (Answer({}, 429), "address", "Try again later"),
+        (Answer({}, 429), "busy", "This source is busy. Try again in 5 seconds."),
         (Answer({}, 500), "address", "error 500"),
         (Answer(b"<html>"), "address", "JSON"),
         (Answer(b"\xff\xfe\xff"), "address", "JSON"),

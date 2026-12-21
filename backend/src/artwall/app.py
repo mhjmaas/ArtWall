@@ -12,6 +12,7 @@ from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.server_log import show_server_log
 from artwall.editing.router import create_edit_router
+from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.router import create_lookup_router, create_source_router
 from artwall.lookup.store import SourceStore
@@ -86,8 +87,9 @@ def create_app(
     )
     app.include_router(create_saved_search_router(catalog.saved_searches))
     sources = SourceStore(settings.data_dir)
-    app.include_router(create_source_router(sources))
-    app.include_router(create_lookup_router(sources, recent))
+    courtesy = Courtesy(settings.data_dir)
+    app.include_router(create_source_router(sources, courtesy))
+    app.include_router(create_lookup_router(sources, recent, courtesy))
     app.include_router(create_sending_router(catalog, sender or MockSender()))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())
