@@ -11,6 +11,9 @@ from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.server_log import show_server_log
+from artwall.curator.connection import Limits
+from artwall.curator.router import create_curator_model_router
+from artwall.curator.store import ModelStore
 from artwall.editing.router import create_edit_router
 from artwall.folder_marks.router import create_folder_mark_router
 from artwall.lists.router import create_list_router
@@ -100,6 +103,12 @@ def create_app(
     )
     app.include_router(create_source_router(sources, courtesy))
     app.include_router(create_lookup_router(sources, recent, courtesy))
+    app.include_router(
+        create_curator_model_router(
+            ModelStore(settings.data_dir),
+            Limits(answer_seconds=settings.model_answer_seconds),
+        )
+    )
     app.include_router(create_sending_router(catalog, sender or MockSender()))
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())

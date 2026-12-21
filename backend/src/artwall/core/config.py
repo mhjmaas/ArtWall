@@ -19,6 +19,9 @@ class Settings:
     data_dir: Path
     wikidata_address: str = WIKIDATA_ADDRESS
     commons_address: str = COMMONS_ADDRESS
+    # How long the Curator's model may take to answer one request. A large model on
+    # a home computer may think for minutes.
+    model_answer_seconds: float = 900
 
     @classmethod
     def from_env(cls, env_file: Path | None = None) -> Settings:

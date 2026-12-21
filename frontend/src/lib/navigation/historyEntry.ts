@@ -13,7 +13,8 @@ export interface SheetPair {
 /** What the browser's history keeps with an address. */
 export type HistoryEntry =
   | ({ anchor: ArtworkAnchor | null } & SheetPair)
-  | { openedFromWall: boolean }
+  /** A page of its own; for Artwall setup, the part that it opened at. */
+  | { openedFromWall: boolean; setupPanel?: string }
   /** The metadata sources, over the form with the details of this artwork. */
   | { openedFromForm: string }
   /** The metadata sources, opened from Artwall setup. */
@@ -57,6 +58,12 @@ export function savedPair(): SheetPair {
 
 export function wasOpenedFromWall(): boolean {
   return currentEntry().openedFromWall === true;
+}
+
+/** The part of Artwall setup that its entry opened at, if it says. */
+export function savedSetupPanel(): string | undefined {
+  const { setupPanel } = currentEntry();
+  return typeof setupPanel === "string" ? setupPanel : undefined;
 }
 
 /** The artwork whose form is one entry before the metadata sources, if it is. */

@@ -124,6 +124,15 @@
     }
   }
 
+  /* A wider one has room for a third column, so that all of it shows at once. */
+  @media (width >= 50rem) and (height < 30rem) {
+    .wall-menu {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px 20px;
+      width: 800px;
+    }
+  }
+
   @media (width < 40rem) {
     .wall-menu {
       width: 100%;

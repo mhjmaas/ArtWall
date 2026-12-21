@@ -3,15 +3,18 @@ import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import {
   formBehindSources,
+  savedSetupPanel,
   setupBehindSources,
 } from "@/lib/navigation/historyEntry";
 import {
+  curatorPath,
   detailPath,
   setupPath,
   sourcesPath,
   wallPath,
 } from "@/lib/navigation/routing";
-import SetupScreen from "./SetupScreen";
+import SetupScreen, { MODEL_PANEL } from "./SetupScreen";
+import CuratorPage from "@/features/curator/CuratorPage";
 import SourcesPage from "@/features/lookup/SourcesPage";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
@@ -24,7 +27,8 @@ export default function App() {
   const navigation = useNavigation();
   const { wall, changeFilters } = navigation;
   const { state, filters } = wall;
-  const { detail, sources, setup, moved, chosen, finding } = navigation.view;
+  const { detail, sources, setup, curator, moved, chosen, finding } =
+    navigation.view;
   const [chosenRows, chooseRows] = useChosenRows();
   const lights = useLights();
   const random = useRandomWork({
@@ -65,10 +69,21 @@ export default function App() {
   if (setup) {
     return (
       <SetupScreen
+        startPanel={savedSetupPanel()}
         wallHref={wallPath(filters)}
         sourcesHref={sourcesPath(filters)}
         onOpenSources={navigation.openSourcesFromSetup}
         onClose={navigation.closePage}
+      />
+    );
+  }
+
+  if (curator) {
+    return (
+      <CuratorPage
+        back={{ label: "Back to the wall", href: wallPath(filters) }}
+        onClose={navigation.closePage}
+        onOpenModel={() => navigation.openSetupFromCurator(MODEL_PANEL)}
       />
     );
   }
@@ -91,6 +106,11 @@ export default function App() {
         onOpenFilters={navigation.openFilters}
         onCloseFilters={() => navigation.closeFilters()}
         onOpenDetail={navigation.openDetail}
+        curatorLink={{
+          name: "Open the Curator",
+          href: curatorPath(filters),
+          onOpen: navigation.openCurator,
+        }}
         setupLinks={[
           {
             name: "Artwall setup",

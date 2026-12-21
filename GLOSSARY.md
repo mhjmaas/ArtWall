@@ -89,7 +89,7 @@ What a user said a folder holds: Art, AI images, or Other. A folder without one 
 _Avoid_: folder type, label, tag
 
 **Artwall setup**:
-The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the lists, and later the Curator's model.
+The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Curator's model, and the lists.
 _Avoid_: settings, preferences, onboarding
 
 **Curation status**:
@@ -107,6 +107,10 @@ _Avoid_: provider, integration, plugin
 **Lookup**:
 Searching the sources for the details of the artwork in the edit form, for the user to pick a result and to choose which of its values to use.
 _Avoid_: match, import, autofill
+
+**Curator's model**:
+The language model that does all of the Curator's work, reached at an address that speaks the OpenAI chat completions format, on the user's own network or online. Testing it tells in plain words what it can do; the test advises and never blocks.
+_Avoid_: LLM, provider, endpoint (in the interface)
 
 **Curator's notes**:
 The Curator's short explanation of what it found and why.

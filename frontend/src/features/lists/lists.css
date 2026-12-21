@@ -81,8 +81,7 @@
     font-weight: 600;
   }
 
-  .list-name small,
-  .list-switch small {
+  .list-name small {
     display: block;
     color: var(--surface-soft);
     font-size: 0.9375rem;
@@ -137,17 +136,6 @@
     padding-block: 10px;
     line-height: 1.4;
     resize: vertical;
-  }
-
-  .list-switch {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    margin-top: 14px;
-    padding-top: 8px;
-    border-top: 1px solid var(--color-label-line);
-    font-weight: 600;
   }
 
   .list-question {

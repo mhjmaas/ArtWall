@@ -14,8 +14,9 @@ export interface SetupPanel {
 }
 
 interface SetupPageProps {
-  /** The first one shows at the start. */
   panels: SetupPanel[];
+  /** The one that shows at the start; without it, the first one. */
+  startId?: string;
   /** Pages of their own that belong with the setup, after the panels. */
   links: (PageLink & { note: string })[];
   /** The way back to the wall. */
@@ -26,11 +27,12 @@ interface SetupPageProps {
 /** Artwall setup: its parts at the side, and the one that is open beside them. */
 export default function SetupPage({
   panels,
+  startId,
   links,
   back,
   onClose,
 }: SetupPageProps) {
-  const [openId, setOpenId] = useState(panels[0]?.id);
+  const [openId, setOpenId] = useState(startId ?? panels[0]?.id);
   const panel = panels.find(({ id }) => id === openId) ?? panels[0];
   usePageKeys({ Escape: onClose });
 

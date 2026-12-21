@@ -10,7 +10,15 @@ requires-python = ">=3.11"
 dependencies = [
   "fastapi>=0.115",
   "httpx>=0.27",
+  # The client that Pydantic AI and the OpenAI library send requests with, which
+  # the Curator's model connection limits.
+  "httpx2>=2.7",
   "pillow>=10",
+  # The Curator calls its model through Pydantic AI, with the chat completions
+  # format only. Working in code is a separate package that still changes, so its
+  # version is fixed, and it fixes Pydantic AI's.
+  "pydantic-ai-slim[openai]==2.83.0",
+  "pydantic-ai-harness[codemode]==0.83.0",
   "watchdog>=6.0",
   "python-dotenv>=1.0",
   "uvicorn>=0.30",
@@ -50,6 +58,9 @@ name = "Packages import only the layers below them"
 type = "layers"
 layers = [
   "artwall.app",
+  # Above editing and lookup, because the Curator is to look details up and save
+  # them as an edit does.
+  "artwall.curator",
   "artwall.editing",
   "artwall.lookup | artwall.wall | artwall.saved_searches | artwall.folder_marks | artwall.lists | artwall.sending | artwall.shell",
   "artwall.scanning | artwall.thumbnails",

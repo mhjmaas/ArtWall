@@ -75,7 +75,7 @@ export default function EntryForm({
           }}
         />
       </label>
-      <div className="list-switch">
+      <div className="switch-row">
         <span>
           <span>The Curator may use it</span>
           <small id={textId}>{switchText(entry)}</small>

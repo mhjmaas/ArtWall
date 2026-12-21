@@ -1,10 +1,17 @@
 import FoldersPanel from "@/features/folders/FoldersPanel";
 import { useFolders } from "@/features/folders/useFolders";
+import ModelPanel from "@/features/curator/ModelPanel";
+import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import ListsPanel from "@/features/lists/ListsPanel";
 import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
 import SetupPage from "@/features/setup/SetupPage";
 
+/** The part of the setup that shows the Curator's model. */
+export const MODEL_PANEL = "model";
+
 interface SetupScreenProps {
+  /** The part that shows at the start; without it, the folders. */
+  startPanel?: string;
   wallHref: string;
   sourcesHref: string;
   onOpenSources: () => void;
@@ -13,6 +20,7 @@ interface SetupScreenProps {
 
 /** Artwall setup, with the panels of the features that have something to set up. */
 export default function SetupScreen({
+  startPanel,
   wallHref,
   sourcesHref,
   onOpenSources,
@@ -20,8 +28,11 @@ export default function SetupScreen({
 }: SetupScreenProps) {
   const folders = useFolders();
   const sourcesInUse = useSourcesInUse();
+  const curatorModel = useCuratorModel();
+  const { model } = curatorModel;
   return (
     <SetupPage
+      startId={startPanel}
       panels={[
         {
           id: "folders",
@@ -30,6 +41,14 @@ export default function SetupScreen({
           title: "What is in each folder",
           hint: "A folder follows the one around it until you mark it.",
           content: <FoldersPanel marks={folders} />,
+        },
+        {
+          id: MODEL_PANEL,
+          name: "Curator’s model",
+          note: model ? (model.connected ? model.model : "Not connected") : "",
+          title: "The Curator’s model",
+          hint: "On a computer of your own or an online service. It has to work with the OpenAI format.",
+          content: <ModelPanel state={curatorModel} />,
         },
         {
           id: "lists",

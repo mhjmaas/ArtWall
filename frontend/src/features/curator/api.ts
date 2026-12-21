@@ -1,0 +1,151 @@
+/** The Curator's model: its settings, the names of models, and testing it. */
+
+import {
+  isRecord,
+  isStringArray,
+  requestResponse,
+  requestValidated,
+} from "@/lib/api";
+
+const ADDRESS = "/api/curator/model";
+
+export const AT_ONCE = [1, 2, 4, 8] as const;
+export type AtOnce = (typeof AT_ONCE)[number];
+
+/** Which setting a test found wrong. */
+export type WrongPart = "address" | "key" | "model";
+
+/** One thing the model was tried on. */
+export interface TestLine {
+  id: string;
+  name: string;
+  passed: boolean;
+  /** What it means, or how long it took. Empty when there is nothing to say. */
+  note: string;
+}
+
+export interface ModelTest {
+  /** Whether it can do what the Curator cannot do without. */
+  ready: boolean;
+  summary: string;
+  problem: WrongPart | null;
+  lines: TestLine[];
+}
+
+/** The model as it is stored, without its key. */
+export interface CuratorModel {
+  /** It has an address and a name. */
+  connected: boolean;
+  address: string;
+  model: string;
+  has_key: boolean;
+  show_pictures: boolean;
+  at_once: AtOnce;
+  /** The last test of this model. */
+  test: ModelTest | null;
+  /** The user chose to use it although it missed something. */
+  use_anyway: boolean;
+}
+
+/** What is sent to store the model. Without a key, the stored one stays. */
+export interface ModelSettings {
+  address: string;
+  model: string;
+  /** A new key, or null to remove it. */
+  key?: string | null;
+  show_pictures: boolean;
+  at_once: AtOnce;
+}
+
+const isWrongPart = (value: unknown): value is WrongPart | null =>
+  value === null || value === "address" || value === "key" || value === "model";
+
+function isTestLine(value: unknown): value is TestLine {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.name === "string" &&
+    typeof value.passed === "boolean" &&
+    typeof value.note === "string"
+  );
+}
+
+function isModelTest(value: unknown): value is ModelTest {
+  return (
+    isRecord(value) &&
+    typeof value.ready === "boolean" &&
+    typeof value.summary === "string" &&
+    isWrongPart(value.problem) &&
+    Array.isArray(value.lines) &&
+    value.lines.every(isTestLine)
+  );
+}
+
+function isCuratorModel(value: unknown): value is CuratorModel {
+  return (
+    isRecord(value) &&
+    typeof value.connected === "boolean" &&
+    typeof value.address === "string" &&
+    typeof value.model === "string" &&
+    typeof value.has_key === "boolean" &&
+    typeof value.show_pictures === "boolean" &&
+    AT_ONCE.some((count) => count === value.at_once) &&
+    (value.test === null || isModelTest(value.test)) &&
+    typeof value.use_anyway === "boolean"
+  );
+}
+
+const isNames = (value: unknown): value is { names: string[] } =>
+  isRecord(value) && isStringArray(value.names);
+
+function post<T>(
+  address: string,
+  guard: (value: unknown) => value is T,
+  body?: object,
+): Promise<T> {
+  return requestValidated(
+    address,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: body && JSON.stringify(body),
+    },
+    guard,
+  );
+}
+
+export function requestModel(signal?: AbortSignal): Promise<CuratorModel> {
+  return requestValidated(ADDRESS, { signal }, isCuratorModel);
+}
+
+export function saveModel(settings: ModelSettings): Promise<CuratorModel> {
+  return requestValidated(
+    ADDRESS,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(settings),
+    },
+    isCuratorModel,
+  );
+}
+
+/** Remove the model with its key. */
+export async function removeModel(): Promise<void> {
+  await requestResponse(ADDRESS, { method: "DELETE" });
+}
+
+/** Ask the address for the names of its models, with the stored key. */
+export async function requestNames(address: string): Promise<string[]> {
+  return (await post(`${ADDRESS}/names`, isNames, { address })).names;
+}
+
+/** Try the stored model out with made-up examples. */
+export function testModel(): Promise<ModelTest> {
+  return post(`${ADDRESS}/test`, isModelTest);
+}
+
+/** Use the model although its test found that it misses something. */
+export function chooseModelAnyway(): Promise<CuratorModel> {
+  return post(`${ADDRESS}/use-anyway`, isCuratorModel);
+}

@@ -108,6 +108,27 @@
     opacity: 1;
   }
 
+  /* A setting that is on or off, or one of a few, with what it does below its
+     name and the control at the end. */
+  .switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    margin-top: 14px;
+    padding-top: 8px;
+    border-top: 1px solid var(--color-label-line);
+    font-weight: 600;
+  }
+
+  .switch-row small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1.35;
+  }
+
   /* The button is as high as its field, for a finger. The tag in it is smaller. */
   .filter-token {
     display: inline-flex;

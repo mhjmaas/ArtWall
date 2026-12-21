@@ -13,6 +13,8 @@ export interface View {
   sources: boolean;
   /** Artwall setup is open, behind the metadata sources when those are open too. */
   setup: boolean;
+  /** The Curator's page is open. */
+  curator: boolean;
   /** The artwork came after another one, and not from the wall or an address. */
   moved: boolean;
   /** What is known about the artwork when it was chosen at random. */
@@ -27,6 +29,7 @@ export const WALL: View = {
   detail: null,
   sources: false,
   setup: false,
+  curator: false,
   moved: false,
   chosen: null,
   finding: false,

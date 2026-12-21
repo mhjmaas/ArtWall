@@ -7,6 +7,7 @@ import HangingWall from "@/features/wall/components/HangingWall";
 import LightsChoice from "@/features/wall/components/LightsChoice";
 import { RandomMenuSection, RandomNotice } from "@/features/random-work/RandomWork";
 import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
+import CuratorMenuSection from "@/features/curator/CuratorMenuSection";
 import SetupLinks from "@/features/wall/components/SetupLinks";
 import { animateStep } from "@/features/wall/lib/stepMotion";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
@@ -53,6 +54,8 @@ interface ArtworkWallProps {
   onOpenFilters: (covering: boolean) => void;
   onCloseFilters: () => void;
   onOpenDetail: (artworkId: string) => void;
+  /** The Curator's page, which the menu leads to. */
+  curatorLink: PageLink;
   /** The pages with settings that the menu leads to. */
   setupLinks: PageLink[];
   onShow: (start: number, end: number) => void;
@@ -77,6 +80,7 @@ export default function ArtworkWall({
   onOpenFilters,
   onCloseFilters,
   onOpenDetail,
+  curatorLink,
   setupLinks,
   onShow,
   onFiltersChange,
@@ -167,6 +171,7 @@ export default function ArtworkWall({
             >
               {!scroll.rows && <RandomMenuSection random={random} />}
               <CatalogStatus state={state} onRescan={onRescan} />
+              <CuratorMenuSection link={curatorLink} />
               <SetupLinks links={setupLinks} />
               <LightsChoice lights={lights} />
             </WallMenu>

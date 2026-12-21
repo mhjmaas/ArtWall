@@ -5,6 +5,7 @@ import type { FilterState } from "@/lib/wallState";
 const DETAIL_PREFIX = "/artwork/";
 const SOURCES_PATH = "/sources";
 const SETUP_PATH = "/setup";
+const CURATOR_PATH = "/curator";
 const INVALID_DETAIL_MESSAGE = "This artwork detail URL is invalid.";
 
 export interface DetailLocation {
@@ -19,6 +20,8 @@ export interface AppLocation {
   sources: boolean;
   /** Artwall setup is open. */
   setup: boolean;
+  /** The Curator's page is open. */
+  curator: boolean;
   filters: FilterState;
 }
 
@@ -41,6 +44,11 @@ export function setupPath(filters: FilterState): string {
   return `${SETUP_PATH}${filterSearch(filters)}`;
 }
 
+/** The address of the Curator's page, with the filters of the wall behind it. */
+export function curatorPath(filters: FilterState): string {
+  return `${CURATOR_PATH}${filterSearch(filters)}`;
+}
+
 /** A page that the menu leads to, with its own address. */
 export interface PageLink {
   name: string;
@@ -55,6 +63,7 @@ export function currentLocation(): AppLocation {
     detail: detailLocation(pathname),
     sources: pathname === SOURCES_PATH,
     setup: pathname === SETUP_PATH,
+    curator: pathname === CURATOR_PATH,
     filters: filtersFromParameters(new URLSearchParams(search)),
   };
 }

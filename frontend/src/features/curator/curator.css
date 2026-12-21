@@ -1,0 +1,127 @@
+/* The Curator's model in Artwall setup: its settings, and what its test found. */
+
+@layer components {
+  .model-form .edit-input {
+    font-size: 1rem;
+  }
+
+  .model-pair {
+    display: grid;
+    align-items: start;
+    gap: 0 18px;
+  }
+
+  .model-at-once {
+    flex: none;
+    width: 76px;
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+
+  .model-test {
+    display: flex;
+    flex-direction: column;
+    margin-top: 18px;
+  }
+
+  .model-result {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 14px;
+    background: var(--color-note);
+  }
+
+  .model-result:empty {
+    display: none;
+  }
+
+  .model-result p {
+    margin: 0;
+  }
+
+  .model-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .model-lines li {
+    display: flex;
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .model-lines small {
+    margin-left: 8px;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  /* What a missing line means stands on a line of its own. */
+  .model-lines li[data-missed] small {
+    display: block;
+    margin-left: 0;
+  }
+
+  .check-box {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 19px;
+    height: 19px;
+    margin-top: 2px;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .check-box:has(svg) {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .model-anyway {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+  }
+
+  .model-anyway span {
+    flex: 1 1 260px;
+  }
+
+  .model-sent {
+    margin: 14px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .model-form > .text-link {
+    margin-top: 10px;
+  }
+
+  @container setup-panel (width >= 34rem) {
+    .model-pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+/* The Curator's page: words on the wall above the ledge. */
+@layer components {
+  .curator-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  .curator-main {
+    position: relative;
+    flex: 1 0 auto;
+    min-height: 420px;
+  }
+}

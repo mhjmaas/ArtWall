@@ -18,6 +18,7 @@ import {
 } from "@/lib/navigation/navigationView";
 import {
   currentLocation,
+  curatorPath,
   type AppLocation,
   detailPath,
   setupPath,
@@ -34,8 +35,9 @@ import { positionOf, type FilterState } from "@/lib/wallState";
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
  * The wall's entry holds the filters and the anchor. A detail page is one entry
- * after it, whichever artworks it goes on to, and so are the metadata sources and
- * Artwall setup. The sources that setup opens are one entry after that.
+ * after it, whichever artworks it goes on to, and so are the metadata sources,
+ * Artwall setup, and the Curator's page, which setup can take the place of. The
+ * sources that setup opens are one entry after that.
  * Filters that cover the wall are one entry after it too, so that Back closes them.
  * The wall keeps what was chosen.
  */
@@ -49,6 +51,7 @@ export function useNavigation() {
     detail: startLocation.detail,
     sources: startLocation.sources,
     setup: setupShown(startLocation),
+    curator: startLocation.curator,
     finding: savedPair().sheetOver !== undefined,
   });
   const [startAnchor] = useState(() => anchorFor(startLocation, new Map()));
@@ -81,7 +84,7 @@ export function useNavigation() {
       return;
     }
     const location = currentLocation();
-    const { detail, sources, setup } = location;
+    const { detail, sources, setup, curator } = location;
     const before = pairRef.current;
     const now = savedPair();
     const after = afterSheetRef.current;
@@ -105,12 +108,14 @@ export function useNavigation() {
       before.sheetOver === undefined &&
       !detail &&
       !sources &&
-      !setup;
+      !setup &&
+      !curator;
     setView({
       ...WALL,
       detail,
       sources,
       setup: setupShown(location),
+      curator,
       finding: covering || staysOpen,
     });
   };
@@ -215,6 +220,17 @@ export function useNavigation() {
     });
   const openSources = () => openPage(sourcesPath(filters), { sources: true });
   const openSetup = () => openPage(setupPath(filters), { setup: true });
+  const openCurator = () =>
+    openPage(curatorPath(filters), { curator: true });
+
+  /** Open Artwall setup at one of its parts, in the place of the Curator's page. */
+  const openSetupFromCurator = (panel: string) => {
+    replaceEntry(
+      { openedFromWall: wasOpenedFromWall(), setupPanel: panel },
+      setupPath(filters),
+    );
+    setView({ ...WALL, setup: true });
+  };
 
   /** Open the metadata sources over Artwall setup, one entry after it. */
   const openSourcesFromSetup = () => {
@@ -353,6 +369,8 @@ export function useNavigation() {
     openSourcesFromForm,
     openSetup,
     openSourcesFromSetup,
+    openCurator,
+    openSetupFromCurator,
     openWall,
   };
 }
