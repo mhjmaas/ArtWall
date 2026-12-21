@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,6 +7,9 @@ name = "artwall"
 version = "0.1.0"
 description = "A local-first artwork gallery"
 requires-python = ">=3.11"
+# Artwall, and the code in sending/samsung/ that talks to the TV.
+license = "LicenseRef-MIT-Commons-Clause AND MIT"
+license-files = ["LICENSE", "src/artwall/sending/samsung/LICENSE"]
 dependencies = [
   # The websockets that a Frame is spoken to with, as FrameDeck's TV code does.
   "aiohttp>=3.10",

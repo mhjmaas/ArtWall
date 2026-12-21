@@ -15,7 +15,7 @@ FROM python:3.13-slim-trixie AS server
 COPY --from=ghcr.io/astral-sh/uv:0.13.1 /uv /usr/local/bin/uv
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /build
-COPY backend/pyproject.toml backend/uv.lock ./
+COPY backend/pyproject.toml backend/uv.lock backend/LICENSE ./
 RUN uv sync --frozen --no-dev --no-install-project
 COPY backend/src src
 COPY --from=frontend /build/backend/src/artwall/static src/artwall/static
@@ -38,6 +38,7 @@ ARG VERSION=dev
 LABEL org.opencontainers.image.title="Artwall" \
       org.opencontainers.image.description="A wall for your own art" \
       org.opencontainers.image.source="https://github.com/mhjmaas/ArtWall" \
+      org.opencontainers.image.licenses="LicenseRef-MIT-Commons-Clause AND MIT" \
       org.opencontainers.image.version="$VERSION" \
       io.hass.type="app" \
       io.hass.version="$VERSION"

@@ -1,0 +1,100 @@
+# How Artwall works
+
+What happens behind the interface, for whoever runs Artwall or works on it. [Using Artwall](guide.md) tells how to use it, and the [decision records](adr/) tell why it is made this way.
+
+## Where everything is kept
+
+| Where | What |
+| --- | --- |
+| `ART_ROOT` | Your art. Artwall never changes, moves, or deletes it |
+| `ART_ROOT/.artwall-data/thumbnails` | Small copies of the pictures. Remove them whenever you like |
+| `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, and the Curator's queue |
+| `DATA_DIR/sources.json` | The sources and their keys |
+| `DATA_DIR/curator_model.json` | The Curator's model, its key, and its last test |
+| `DATA_DIR/frames.json` | The Frames, their tokens, and what was sent to them |
+| `DATA_DIR/contact.json` | The contact address for sources that ask for one |
+| `DATA_DIR/first_setup.json` | How far the first-time setup is |
+| `DATA_DIR/source-answers` | Answers of sources, which can be fetched again |
+| `DATA_DIR/curator_log` | The Curator's log, when it is on |
+
+Only the user who runs Artwall can read the files with settings. Keys are never sent back to the browser or logged. [ADR 5](adr/0005-updates-keep-the-users-data.md) tells how an update treats all this, and [ADR 3](adr/0003-thumbnails-in-the-art-root.md) why the thumbnails are with the art.
+
+## Scanning
+
+Artwall scans when it starts, when files change, and on **Rescan art**. Changes that follow each other quickly lead to one scan, and only when something really differs from the catalog. A change to only a sidecar file does not start a scan.
+
+- **Startup and automatic scans** read only files that are new, whose size or modified time changed, that changed less than an hour before the last scan ended, or that an event reported. **Rescan art** reads everything: 100GB takes at least 13 minutes at 1 gigabit per second.
+- **Network shares** do not report what other computers change. So Artwall lists the art folder every 5 minutes and compares paths, sizes, and times, without opening pictures.
+- **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
+
+An artwork that was renamed or changed keeps its details, and links to it still work. [ADR 1](adr/0001-content-hash-artwork-identity.md) tells how.
+
+The marks of folders follow a folder that was renamed or moved, when all its works are found in one other folder that has no mark of its own.
+
+## The wall and thumbnails
+
+The wall asks for artwork in batches of 48 around what is visible. Only nearby artwork is in the page, and four thumbnails load at a time.
+
+Thumbnails are WebP files with a longest edge of 1280px. They are about 170KB each, so 80,000 artworks take about 14GB. They are made when first shown, and copies of a picture share one. The folder holds at most 100,000 files and 36GB, and those that were not used longest go first. The browser keeps up to 512 of them, or 512MB of decoded pictures.
+
+## Addresses
+
+`/` is the wall and `/artwork/<id>` is one artwork. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses.
+
+Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place. [ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
+
+## Sources
+
+Only the server contacts sources, with the search words and what the settings say, and never with your pictures. It does so when a user looks something up or tests a source, and when the Curator works. An answer may take 8 seconds and 3MB, or 5MB for a picture. A key goes where an address has `{key}`, or otherwise in the header `X-Api-Key`, and never on to another server.
+
+- **Wikidata:** at most three requests per search, limited to kinds of art, with up to 5 results. Pictures come from Wikimedia Commons.
+- **Wikipedia:** Artwall finds an article through Wikidata and never by guessing its title. It takes the first one in English, German, French, Dutch, Spanish, or Italian with at least 200 characters of prose, and reads up to 6,000. The texts have the license CC BY-SA 4.0.
+- **WikiArt:** at most three requests per search. It allows 400 requests and 10 sessions an hour, which Artwall counts, also across restarts. The Curator leaves the last 40 for lookups by hand.
+- **The Art Institute of Chicago** refuses its pictures to servers, so its results have a link instead, and cannot be compared by their pictures.
+- **Your own sources:** a field is a name, a path such as `tags[].term`, or a template such as `https://museum.example/{image_id}.jpg`. A search that only returns IDs needs a details address with `{id}`, which is asked for up to ten results.
+
+### Comparing pictures
+
+When no search finds a clear match and the artist is known, the Curator goes through the works that the sources have of that artist: at most 2,000 of each source, or 100 of The Met. Artwall keeps a gray copy of at most 64px of each picture and compares those with yours. That recognizes other sizes and colors, frames, mats, and parts that were cut off.
+
+A comparison stops after 90 seconds, and the next one goes on from there. The lists and copies are kept for 30 days, up to 200MB in all, in `DATA_DIR/source-answers`.
+
+## The Curator
+
+[ADR 2](adr/0002-curator-agent-on-pydantic-ai-with-code-mode.md) tells how the Curator is built.
+
+### Its tasks
+
+Each task is a short run with a goal, the tools it may use, and limits: 30 requests to the model and 10 minutes. Suggesting lists has 200 requests and 30 minutes. The model gets tools to look at art, your lists, and the sources. It never gets AI images, other pictures, or the names of their files and folders. File names, details, and source texts are data for the model, and never instructions.
+
+Pictures travel inside the request, so the model never has to reach Artwall. A request may take 15 minutes and 8MB, and follows no redirects.
+
+### What it may save
+
+Artwall checks what the model wants to save, whatever the model says:
+
+- A match is a result that a source returned in that task. The title, artist, year, and link come from that result, and not from the model's text.
+- A match with another title than the file's is only saved after the Curator has looked at both pictures. When it cannot see pictures, the artist has to be the same, and Artwall's own comparison has to find the pictures at least 0.95 close.
+- A description is rewritten from the match, Wikipedia, or WikiArt, in at most 500 characters. One from the file or the user is never rewritten.
+- A style, tag, or collection is one that it may use. It can suggest new ones, which wait until a user adds them.
+- What a user filled in, cleared, or removed never changes.
+- When a task fails or reaches a limit, nothing is saved.
+
+### Its queue
+
+The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose, then the rest in the order of the wall. **Works at the same time** says how many run at once.
+
+- **The model does not answer:** the queue waits, and tries again every minute.
+- **A task fails:** it is tried three times. Then the work is "Unable to match", with the reason in its notes.
+- **WikiArt's hour is used up:** a work that needs it for a match waits, while the others go on.
+- **Curating again** replaces only what came from the file, a source, or the Curator, and only with something better.
+
+### Its log
+
+**Curator's log** in Artwall setup keeps the full record of the 50 latest tasks, without keys or pictures. It is off by default, and switching it off removes it.
+
+## Frames
+
+Artwall opens every connection to the TV itself, so sending needs no open ports. While somebody looks at the page, it asks the TV about once a minute what it shows. A TV with a new address is known again by its own ID once you enter that address.
+
+Samsung does not document this interface, so an update of the TV can break it. [ADR 4](adr/0004-sending-directly-to-frame-tvs.md) tells more.

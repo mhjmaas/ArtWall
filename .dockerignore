@@ -12,6 +12,7 @@
 !frontend/public
 !backend/pyproject.toml
 !backend/uv.lock
+!backend/LICENSE
 !backend/src/artwall
 
 # What must not come along with those folders.

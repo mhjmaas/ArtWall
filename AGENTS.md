@@ -33,7 +33,7 @@ Use the `impeccable` skill for frontend UI design, refinement, and review. Produ
 | `e2e/` | Browser tests that run the built frontend against a real server; a uv project of its own | Python (pytest, Playwright) |
 | `home_assistant/` | The Home Assistant app: its configuration, documentation, and changelog. `repository.yaml` at the root lets Home Assistant find it | YAML, Markdown |
 | `Dockerfile`, `compose.yaml` | The image that runs in Docker and as the app; `.github/workflows/` tries and publishes it | — |
-| `docs/` | ADRs and agent docs | Markdown |
+| `docs/` | How to use Artwall, how it works, developing it, and its API; ADRs and agent docs. `README.md` only introduces and installs: details go here | Markdown |
 | `scripts/` | Development helpers, such as building the frontend only when it changed | JavaScript (Node) |
 | `reference/` | `ha-framedeck`, linked from the sibling repository; not part of Artwall | — |
 

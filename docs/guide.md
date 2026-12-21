@@ -1,0 +1,111 @@
+# Using Artwall
+
+How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what happens behind it.
+
+- [The wall](#the-wall)
+- [Searching and filtering](#searching-and-filtering)
+- [Editing an artwork](#editing-an-artwork)
+- [Marking what your folders hold](#marking-what-your-folders-hold)
+- [Styles, tags, and collections](#styles-tags-and-collections)
+- [Sources for details](#sources-for-details)
+- [The Curator](#the-curator)
+- [Sending to a Frame](#sending-to-a-frame)
+- [Running in Docker](#running-in-docker)
+
+## The wall
+
+The wall scrolls sideways, folder by folder. The map below it shows every folder by its size, and takes you anywhere. The two buttons beside it step closer or back. **Random work** opens any artwork that matches your search and filters.
+
+New, changed, and deleted pictures show up by themselves. For art on a network share that takes about five minutes. **Rescan art** in the menu reads every picture again, which also finds damaged files and changes that left no trace in the file's date. Over a network that can take a while.
+
+A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps what it has, because most likely a drive is not connected.
+
+A link to the wall or to an artwork holds the search and filters, so whoever opens it sees the same.
+
+## Searching and filtering
+
+Type in the search field, or open **Filters**, to choose collections, folders, artists, styles, years, and tags. **Kind and status** tells art from AI images, and what the Curator did. Capitals and accents do not matter: "etretat" finds "Étretat".
+
+Two artists show the works of either one. An artist and a style show only works with both.
+
+**Save as collection** keeps a search and its filters under a name. The collection follows your art: a new picture that matches is in it at once. Favorites and other saved searches cannot be a part of one.
+
+## Editing an artwork
+
+**Edit** on an artwork's label changes its title, artist, year, style, kind, description, tags, and collections. Each field tells where its value came from. Edits are kept in Artwall, survive every rescan, and are never written to your files.
+
+Two people can edit the same artwork at once. Only the fields that you changed are saved, and the last one to save a field wins. Edits that you did not save stay in your browser, and the form offers them when you open it again.
+
+**Look it up** searches your sources with the title and the artist. Pick a result, and use what you like from it. Nothing is filled in by itself. Check a source's license before you share its descriptions outside your household.
+
+## Marking what your folders hold
+
+Under **Folders** in Artwall setup, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it.
+
+The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form.
+
+## Styles, tags, and collections
+
+The lists in Artwall setup are what you and the Curator choose from. They start with common styles and tags, and without collections, because those are personal.
+
+Say in a sentence what belongs in each entry, because the Curator goes by that. You can also switch an entry off for the Curator, so that only you use it. Renaming changes the name on every artwork. Removing and combining cannot be undone, so Artwall asks first and says how many works change.
+
+**Ask the Curator for suggestions** has it study your art and suggest lists that suit it. Nothing changes until you have looked through them.
+
+## Sources for details
+
+**Metadata sources** in the menu lists where Artwall looks up artworks:
+
+- **Wikidata**, **Wikipedia**, **the Art Institute of Chicago**, and **The Met** are on from the start.
+- **WikiArt** needs two free keys, which you get at [wikiart.org](https://www.wikiart.org/en/App/GetApi/GetKeys).
+- **Any other public API** can be added without code. Tell where to search, and which fields hold the title, artist, and so on. **Test source** tries it.
+
+## The Curator
+
+The Curator finds out what your art is: its title, artist, year, style, and a short description, with tags and collections from your lists. It is optional, and everything else works without it.
+
+### Connecting a model
+
+The Curator needs a language model at an address that speaks the OpenAI chat completions format. That can be a model server at home, such as `http://192.168.1.20:8000/v1`, or a service on the internet. Fill in the address, and a key if it needs one, under **Curator's model** in Artwall setup, choose a model, and press **Test the model**.
+
+With **Show it the pictures**, small copies of your art go to that model. Without it, only the names of files and folders and other details do.
+
+### Curating
+
+The first-time setup offers to try a few works first. After that, **Start curating** goes through all your art in the background, and new art joins by itself. **Open the Curator** in the menu shows how far it is, where you can pause it.
+
+- It only saves a title, artist, and year that one of your sources gave, with a link to it.
+- Without a clear match it changes none of those, and marks the work "Unable to match". You can look at what it considered.
+- It never changes what you filled in, cleared, or removed yourself.
+
+The **Curator's notes** on an artwork's label tell what it did and why. **Curate again** there does one work again. After you changed your lists, sources, or model, the menu does the same for everything, or for what you filtered.
+
+## Sending to a Frame
+
+Artwall works with Samsung The Frame TVs from 2020 or later, on the same network. Under **Your Frames** in Artwall setup, enter the address that the TV shows in its network settings, press **Connect**, and choose Allow with the remote.
+
+**Send to Frame** on an artwork then shows the mats of your TV around it. The artwork is sent whole and never cropped. A red dot marks what is on a Frame now.
+
+With several Frames, the one with the star is where sending goes. Use the arrow beside the send button to choose another.
+
+Artwall keeps the latest 20 works that it sent on each TV, or as many as you choose. It only ever deletes pictures that it sent itself, and never a favorite or what is on the screen.
+
+## Running in Docker
+
+The [README](../README.md#docker) tells how to start with Compose. Without it:
+
+```bash
+docker run --detach --name artwall --init --restart unless-stopped \
+  --publish 8080:8080 \
+  --user "$(id -u):$(id -g)" \
+  --mount type=bind,source=/path/to/your/art,target=/art \
+  --mount type=bind,source=/path/to/artwall-data,target=/data \
+  ghcr.io/mhjmaas/artwall:latest
+```
+
+- **A proxy** in front of Artwall has to serve it at an address of its own, such as `artwall.example.org`, and not below a path of another site.
+- **The user** owns the files that Artwall writes. It has to be able to read your art and to write to the data folder.
+- **Read-only art** works too: add `,readonly` after the art folder, or `read_only: true` in the Compose file. Artwall then makes its small pictures anew each time, which is slower.
+- **A model on the same computer** is not at `localhost`, because in the container that is Artwall itself. Use the computer's IP address.
+- **A TV that is off** may not wake up, because the signal for that does not leave Docker's own network. Turn the TV on first.
+- **A backup** is a copy of the data folder. Stop Artwall while you make it.
