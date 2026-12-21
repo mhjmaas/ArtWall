@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 
 from artwall.artworks.starter_lists import starter_entries
 from artwall.catalog.lists.entries import LIST_NAMES
-from artwall.catalog.lists.proposal import Proposal, ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposal import Proposal
+from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
 from artwall.catalog.store import Catalog
 from support.scripted_model import Turn
 

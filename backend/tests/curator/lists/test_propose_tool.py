@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from artwall.catalog.lists.proposal import ProposedEntry
+from artwall.catalog.lists.suggestions import ProposedEntry
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
 from artwall.curator.lists.task import proposing_task

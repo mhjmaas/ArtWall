@@ -22,15 +22,17 @@ from artwall.catalog.lists.entries import (
 from artwall.catalog.lists.proposal import (
     ChosenLists,
     Proposal,
-    ProposedLists,
     Replacement,
-    add_suggestion,
     dismiss_proposal,
-    dismiss_suggestion,
     keep_proposal,
     plan_replacement,
     replace_lists,
     waiting_proposal,
+)
+from artwall.catalog.lists.suggestions import (
+    ProposedLists,
+    add_suggestion,
+    dismiss_suggestion,
     waiting_suggestions,
 )
 from artwall.catalog.saved_searches import SavedSearchStore

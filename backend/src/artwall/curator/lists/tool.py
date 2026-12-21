@@ -14,7 +14,8 @@ from pydantic_ai import RunContext
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, starter_entries
 from artwall.catalog.lists.entries import LIST_NAMES
-from artwall.catalog.lists.proposal import Proposal, ProposedEntry, ProposedLists
+from artwall.catalog.lists.proposal import Proposal
+from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
 from artwall.core.text import tidy_name
 from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.lists.coverage import Coverage, coverage_of
