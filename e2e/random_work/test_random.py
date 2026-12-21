@@ -6,7 +6,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-from playwright.sync_api import Browser, Locator, Page, Route, expect
+from playwright.sync_api import Browser, Locator, Page, Request, Route, expect
 
 from pages.filter_drawer import open_filters, show
 from pages.wall import artwork_link, wait_for_artwork
@@ -14,6 +14,7 @@ from pages.wall_menu import menu, open_menu
 from pages.wall_steps import CALM, SCROLL_LEFT, scroll_to
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.numbered_walls import numbered_wall, wait_for_detail
+from support.waiting import handled, next_frames, released, wait_until
 
 RANDOM = "**/api/art/random?*"
 LANDSCAPE_PHONE = {"width": 844, "height": 390}
@@ -43,6 +44,11 @@ def choose(page: Page, position: int) -> None:
         RANDOM,
         lambda route: route.fulfill(json={"artwork": artwork, "position": position}),
     )
+
+
+def is_random(request: Request) -> bool:
+    """Tell whether a request asks for a choice."""
+    return "/api/art/random?" in request.url
 
 
 def refuse(page: Page) -> None:
@@ -158,9 +164,9 @@ def test_random_shows_before_anything_else_arrives(
             lambda response: (
                 "/api/art/thumbnail" in response.url and "125" in response.url
             )
-        ):
+        ) as thumbnail:
             page.reload()
-        page.wait_for_timeout(200)
+        handled(page, thumbnail.value)
         page.route("**/api/**", lambda route: None)
         random_button(page).click()
         wait_for_detail(page, "Piece 125")
@@ -176,15 +182,15 @@ def test_quick_presses_ask_once_and_open_once(browser: Browser, tmp_path: Path) 
         artwork_link(page, "Piece 000").wait_for()
         for _ in range(4):
             random_button(page).click()
-        page.wait_for_timeout(200)
+        wait_until(page, lambda: bool(held), "a choice")
+        next_frames(page)
         assert len(held) == 1
 
         # The user opens something else before the answer.
         late = held.pop()
         artwork_link(page, "Piece 001").click()
         wait_for_detail(page, "Piece 001")
-        late.continue_()
-        page.wait_for_timeout(300)
+        released(page, late)
         assert page.evaluate(TITLE) == "Piece 001"
 
         assert len(held) == 1
@@ -195,7 +201,8 @@ def test_quick_presses_ask_once_and_open_once(browser: Browser, tmp_path: Path) 
         page.wait_for_function(f"{TITLE} !== 'Piece 001'")
         assert page.evaluate("history.length") == entries
         # Nothing but the choice for the next press.
-        page.wait_for_timeout(200)
+        wait_until(page, lambda: bool(held), "the next choice")
+        next_frames(page)
         assert len(held) == 1
 
 
@@ -205,9 +212,10 @@ def test_failure_is_explained_and_can_be_retried(
     """Both pages tell when no work could be chosen, and only once asked."""
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         refuse(page)
-        page.reload()
+        with page.expect_event("requestfailed", is_random):
+            page.reload()
         artwork_link(page, "Piece 000").wait_for()
-        page.wait_for_timeout(300)
+        next_frames(page)
         notice = page.get_by_role("alert")
         expect(notice).to_have_count(0)
         random_button(page).click()
@@ -246,8 +254,7 @@ def test_a_late_choice_does_not_interrupt_the_filters(
         artwork_link(page, "Piece 000").wait_for()
         random_button(page).click()
         open_filters(page)
-        held.pop().continue_()
-        page.wait_for_timeout(300)
+        released(page, held.pop())
         expect(show(page)).to_be_visible()
 
 
@@ -259,10 +266,11 @@ def test_results_that_just_became_empty(browser: Browser, tmp_path: Path) -> Non
         refuse(page)
         for path in ("/?favorite=true", f"/artwork/{artwork['id']}?favorite=true"):
             page.request.put(address, data={"favorite": True})
-            page.goto(path)
+            with page.expect_event("requestfailed", is_random):
+                page.goto(path)
             shown = [artwork_link(page, "Piece 003"), page.locator(".detail-label")]
             shown[0].or_(shown[1]).wait_for()
-            page.wait_for_timeout(300)
+            next_frames(page)
             page.request.put(address, data={"favorite": False})
             page.unroute(RANDOM)
             random_button(page).click()

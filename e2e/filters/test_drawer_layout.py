@@ -20,6 +20,7 @@ from pages.wall import wait_for_artwork, wait_for_titles
 from pages.wall_steps import ROWS, scroll_to
 from support.files import put_in
 from support.folder_walls import DESKTOP, PHONE, TABLET, fill_folders
+from support.waiting import next_frames, wait_until
 
 LARGE = {"width": 1920, "height": 1080}
 LANDSCAPE_PHONE = {"width": 844, "height": 390}
@@ -158,22 +159,30 @@ def test_covers_load_when_they_show_and_after_the_wall(
         page.on("request", lambda request: requests.append(request.url))
         assert not any("/api/art/options" in url for url in requests)
         page.wait_for_load_state("networkidle")
-        page.wait_for_timeout(500)
         requests.clear()
 
         held: list[Route] = []
         page.route("**/api/art/thumbnail*", held.append)
+
+        def covers_held() -> list[Route]:
+            return [route for route in held if "%3AB%2F" in route.request.url]
+
         open_filters(page)
-        page.wait_for_timeout(500)
+        wait_until(page, lambda: len(covers_held()) >= 2, "covers on their way")
+        next_frames(page)
         # Two connections stay free for artwork that comes near.
-        assert len([route for route in held if "%3AB%2F" in route.request.url]) == 2
+        assert len(covers_held()) == 2
+        page.unroute("**/api/art/thumbnail*")
         while held:
             held.pop().continue_()
-            page.wait_for_timeout(20)
         page.wait_for_function(
             "document.querySelectorAll('.option-cover img').length > 10"
         )
-        page.wait_for_timeout(700)
+        # Each cover with artwork loads, however long its queue.
+        page.wait_for_function(
+            """() => document.querySelectorAll('.option-cover img').length ===
+                document.querySelectorAll('.option-cover:not([data-empty])').length"""
+        )
         covers = [url for url in requests if "/api/art/thumbnail" in url]
         shown = page.locator(".option-cover img").count()
         # Those of the list that show, and the few on the wall that were not loaded.
@@ -183,6 +192,6 @@ def test_covers_load_when_they_show_and_after_the_wall(
         requests.clear()
         close_filters(page)
         open_filters(page)
-        page.wait_for_timeout(500)
-        assert page.locator(".option-cover img").count() == shown
+        expect(page.locator(".option-cover img")).to_have_count(shown)
+        next_frames(page)
         assert not any("/api/art/thumbnail" in url for url in requests)

@@ -12,6 +12,8 @@ from pages.wall import artwork_link
 from support.numbered_walls import numbered_wall, wait_for_detail, wait_for_zoom
 
 DESKTOP = {"width": 1440, "height": 900}
+# The browser fixture leaves out motion, and these tests are about it.
+MOVING = {"reduced_motion": "no-preference"}
 
 # Notes every part of the zoom that moves, until the zoom is over.
 WATCH_ZOOM = """() => {
@@ -60,7 +62,7 @@ def test_opening_zooms_in_and_closing_zooms_out(
     browser: Browser, tmp_path: Path
 ) -> None:
     """The frame moves between the wall and the page, and the wall moves along."""
-    with numbered_wall(browser, tmp_path, 40, viewport=DESKTOP) as page:
+    with numbered_wall(browser, tmp_path, 40, viewport=DESKTOP, **MOVING) as page:
         seen = watched_zoom(page, lambda: artwork_link(page, "Piece 004").click())
         wait_for_detail(page, "Piece 004")
         assert moved(seen, "::view-transition-old(zoom-artwork)")
@@ -90,7 +92,7 @@ def test_the_wall_comes_back_with_the_artwork_that_was_open(
     browser: Browser, tmp_path: Path
 ) -> None:
     """After going on far enough, closing shows the last artwork on the wall."""
-    with numbered_wall(browser, tmp_path, 120, viewport=DESKTOP) as page:
+    with numbered_wall(browser, tmp_path, 120, viewport=DESKTOP, **MOVING) as page:
         artwork_link(page, "Piece 002").click()
         wait_for_detail(page, "Piece 002")
         for number in range(3, 60):
@@ -109,7 +111,7 @@ def test_an_artwork_opened_by_its_address_zooms_out_to_the_wall(
     browser: Browser, tmp_path: Path
 ) -> None:
     """Without a wall before it, the page comes closer by itself, and still leaves."""
-    with numbered_wall(browser, tmp_path, 40, viewport=DESKTOP) as page:
+    with numbered_wall(browser, tmp_path, 40, viewport=DESKTOP, **MOVING) as page:
         artwork_link(page, "Piece 010").click()
         wait_for_detail(page, "Piece 010")
         page.goto(urlsplit(page.url).path)
@@ -129,7 +131,7 @@ def test_a_double_click_opens_the_artwork_once(
     browser: Browser, tmp_path: Path
 ) -> None:
     """Opening waits a frame for the zoom, which a second click does not repeat."""
-    with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP) as page:
+    with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP, **MOVING) as page:
         entries = page.evaluate("history.length")
         artwork_link(page, "Piece 003").dblclick()
         wait_for_detail(page, "Piece 003")

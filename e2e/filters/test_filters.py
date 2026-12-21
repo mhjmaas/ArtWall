@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 from playwright.sync_api import Browser, Route, expect
@@ -11,6 +10,7 @@ from pages.filter_drawer import folder, open_filters, show
 from pages.wall import artwork_link, wait_for_artwork, wait_for_titles
 from support.files import make_image
 from support.server import running_server
+from support.waiting import wait_until
 
 
 def test_browser_filters_replace_loaded_wall_and_reset_paging(
@@ -118,18 +118,20 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     """Search keeps chrome stable while loaded wall state resets."""
-    delay_filter = False
+    hold_search = False
+    held: list[Route] = []
 
-    def delay_art(route: Route) -> None:
-        if delay_filter and "q=copy" in route.request.url:
-            time.sleep(0.4)
-        route.continue_()
+    def hold_art(route: Route) -> None:
+        if hold_search and "q=copy" in route.request.url:
+            held.append(route)
+        else:
+            route.continue_()
 
     with running_server(
         art_root, tmp_path / "browser-stable-filter-private-data"
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.route("**/api/art?*", delay_art)
+        page.route("**/api/art?*", hold_art)
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
         open_filters(page)
@@ -171,8 +173,16 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
             }"""
         )
 
-        delay_filter = True
+        hold_search = True
         page.get_by_role("searchbox", name="Search artwork").fill("copy")
+        wait_until(page, lambda: bool(held), "the search for copy")
+        # While the answer is on its way, the wall has nothing to show.
+        page.wait_for_function(
+            "() => window.__filterTransitions.some((item) => item.visibleCards === 0)"
+        )
+        hold_search = False
+        while held:
+            held.pop().continue_()
         page.wait_for_function(
             """() => {
                 const cards = document.querySelectorAll('[data-artwork-id]');

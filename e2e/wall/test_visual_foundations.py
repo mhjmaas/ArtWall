@@ -277,7 +277,9 @@ def test_reduced_motion_stops_movement(
             !getComputedStyle(frame).transform.endsWith(' 0, 0)') &&
             !getComputedStyle(frame).transform.endsWith(', 0)');
     }"""
-    with open_wall(browser, art_root, tmp_path / "data") as page:
+    with open_wall(
+        browser, art_root, tmp_path / "data", reduced_motion="no-preference"
+    ) as page:
         card = page.locator("#wall [data-artwork-id]").first
         card.locator(".framed-picture").hover()
         page.wait_for_function(lifted)

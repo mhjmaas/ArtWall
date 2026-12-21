@@ -161,14 +161,15 @@ e2e/
   pyproject.toml  its own uv project: pytest, Playwright, and the backend by path
   conftest.py     the art root, a running server with the built frontend, and the browser
   pages/          helpers for one part of the screen each, named as a user sees it (filter_drawer, wall_menu, lookup_panel, edit_form)
-  support/        the art that tests hang: numbered walls, folder walls, described works
+  support/        the art that tests hang: numbered walls, folder walls, described works; waiting for what a page does
   <feature>/      tests per frontend feature, mirroring frontend/src/features/ (wall/, filters/, detail/, edit/, …)
 ```
 
 - **Test through the browser only what needs one.** Anything that can be checked through the API is a backend test, which is faster and fails more precisely.
 - **Keep `e2e/` apart from `backend/tests/`.** It imports nothing from there. It may import the `artwall` package only to configure and start a server and its data. A helper that both need is written twice, or moves into the `artwall` package when the app itself uses it.
 - **Find elements the way a user does.** Prefer Playwright's `get_by_role`, `get_by_label`, and `get_by_text` to CSS selectors. Use a CSS selector only for what has no role or name, and keep it in a page helper.
-- **Wait for a condition, not for time.** Use Playwright's auto-waiting and `expect`. A fixed wait (`wait_for_timeout`, `time.sleep`) is allowed only to show that something does not happen, with a comment that says so.
+- **Wait for a condition, not for time.** Use Playwright's auto-waiting and `expect`, and `support/waiting.py`: `wait_until` for what a test collects, such as held requests, `released` or `handled` for an answer the page must have handled, and `next_frames` to let the page show what it already has. Hold a request with a route to see the page while it waits, instead of slowing the answer down. A fixed wait (`wait_for_timeout`, `time.sleep`) is allowed only to show that something does not happen, with a comment that says so.
+- **Pages leave out motion, and give up soon.** The `browser` fixture opens pages with reduced motion, so a test need not wait for movement; a test of the movement itself asks for `reduced_motion="no-preference"`. A page waits at most 5 seconds for anything, and a test fails after 60.
 - **Each test uses its own server, art root, and data directory,** so it can run alone and in any order.
 
 ## Robustness, security, and verification

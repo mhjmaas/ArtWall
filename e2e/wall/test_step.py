@@ -105,9 +105,11 @@ def test_artworks_glide_to_their_new_places(browser: Browser, tmp_path: Path) ->
     options = {**CALM, "reduced_motion": "no-preference"}
     with numbered_wall(browser, tmp_path, 130, **options) as page:
         page.wait_for_function(
-            "() => document.querySelectorAll('#wall [data-picture=loaded]').length > 15"
+            """() => document.querySelectorAll('#wall [data-picture=loaded]').length > 15
+                && document.querySelectorAll('#wall a')[3]
+                    ?.querySelector('[data-picture=loaded]')
+                && document.getAnimations().every((one) => one.playState !== 'running')"""
         )
-        page.wait_for_timeout(300)
         start, after = page.evaluate(
             """() => {
                 const place = document.querySelectorAll('#wall a')[3];

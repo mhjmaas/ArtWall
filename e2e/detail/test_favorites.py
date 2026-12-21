@@ -11,6 +11,7 @@ from playwright.sync_api import Browser, Page, Route, expect
 from pages.filter_drawer import favorites, open_filters
 from pages.wall import artwork_link, wait_for_artwork, wait_for_titles
 from support.server import running_server
+from support.waiting import wait_until
 
 
 @contextmanager
@@ -31,13 +32,9 @@ def open_detail(page: Page, title: str) -> None:
     page.get_by_role("heading", name=title, level=1).wait_for()
 
 
-def wait_until(page: Page, requests: list[object]) -> None:
-    """Wait until a route or request handler has collected something."""
-    for _ in range(100):
-        if requests:
-            return
-        page.wait_for_timeout(25)
-    raise AssertionError("Expected a request")
+def wait_for_request(page: Page, requests: list[Route]) -> None:
+    """Wait until a route handler has held a request."""
+    wait_until(page, lambda: bool(requests), "a request")
 
 
 def test_browser_favorites_filter_follows_the_detail_toggle(
@@ -87,7 +84,7 @@ def test_browser_newer_filter_wins_over_a_favorites_refresh(
         held: list[Route] = []
         page.route("**/api/art?*", held.append)
         page.get_by_role("button", name="Favorited").click()
-        wait_until(page, held)
+        wait_for_request(page, held)
         page.unroute("**/api/art?*")
 
         page.go_back()
@@ -129,7 +126,7 @@ def test_browser_favorite_change_finishes_after_leaving(
         held: list[Route] = []
         page.route("**/favorite", held.append)
         page.get_by_role("button", name="Favorite", exact=True).click()
-        wait_until(page, held)
+        wait_for_request(page, held)
 
         page.keyboard.press("ArrowRight")
         page.get_by_role("heading", name="Sunset One", level=1).wait_for()
@@ -146,7 +143,7 @@ def test_browser_favorite_change_finishes_after_leaving(
         open_detail(page, "Copy")
         held.clear()
         page.get_by_role("button", name="Favorited").click()
-        wait_until(page, held)
+        wait_for_request(page, held)
         page.keyboard.press("Escape")
         wait_for_titles(page, ["Copy"])
         held[0].continue_()

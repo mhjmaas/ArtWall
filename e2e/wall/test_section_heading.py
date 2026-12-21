@@ -18,6 +18,7 @@ from support.folder_walls import (
     open_folders,
     slider,
 )
+from support.waiting import next_frames
 
 LANDSCAPE = {"width": 844, "height": 390}
 
@@ -33,7 +34,7 @@ def test_each_folder_starts_with_its_name(
         for _ in range(12):
             seen += [words for words in heading_words(page) if words not in seen]
             page.keyboard.press("PageDown")
-            page.wait_for_timeout(30)
+            next_frames(page)
         assert seen == [
             ["By Style", "1 work"],
             ["Art Nouveau", "By Style", "9 works"],
@@ -75,7 +76,7 @@ def test_names_of_any_length_stay_clear_of_the_artwork(
             assert page.evaluate(HEADING_PROBLEMS) == []
             checked |= {words[0] for words in heading_words(page)}
             page.keyboard.press("PageDown")
-            page.wait_for_timeout(20)
+            next_frames(page)
         assert len(checked) == len(folders)
         # A number is one word, and stays on its line.
         page.goto("/?folder=1888")

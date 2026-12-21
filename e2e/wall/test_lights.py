@@ -14,6 +14,7 @@ from pages.wall import artwork_link, wait_for_artwork
 from pages.wall_menu import choose_light, menu, open_menu
 from support.folder_walls import DESKTOP
 from support.server import running_server
+from support.waiting import next_frames
 
 DAYLIGHT = ("rgb(185, 195, 191)", "light", "#b9c3bf")
 EVENING = ("rgb(57, 66, 63)", "dark", "#39423f")
@@ -66,7 +67,7 @@ def test_lights_follow_the_device_until_one_is_chosen(
         choose_light(page, "Daylight")
         expect_look(page, DAYLIGHT)
         page.emulate_media(color_scheme="dark")
-        page.wait_for_timeout(100)
+        next_frames(page)
         assert tuple(page.evaluate(LOOK)) == DAYLIGHT
 
         choose_light(page, "Match device")

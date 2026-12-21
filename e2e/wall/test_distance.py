@@ -21,6 +21,7 @@ from support.folder_walls import (
 )
 from support.numbered_walls import fake_catalog, numbered_wall, wait_for_detail
 from support.server import running_server
+from support.waiting import next_frames
 
 LANDSCAPE_PHONE = {"width": 844, "height": 390}
 # Labels that touch an artwork, another label, or an edge of the wall.
@@ -191,7 +192,7 @@ def test_headings_fit_at_every_distance(browser: Browser, tmp_path: Path) -> Non
                 assert page.evaluate(HEADING_PROBLEMS) == []
                 seen |= {words[0] for words in heading_words(page)}
                 page.keyboard.press("PageDown")
-                page.wait_for_timeout(20)
+                next_frames(page)
             assert len(seen) == len(folders)
             if rows > 2:
                 closer(page).click()

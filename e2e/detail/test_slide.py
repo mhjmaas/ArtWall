@@ -11,6 +11,8 @@ from support.numbered_walls import numbered_wall, wait_for_detail
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
+# The browser fixture leaves out motion, and these tests are about it.
+MOVING = {"reduced_motion": "no-preference"}
 
 # Long enough to look at the slide while it is on its way.
 SLOW = "3s"
@@ -80,7 +82,7 @@ def test_next_slides_the_row_along_and_fades_the_label(
     browser: Browser, tmp_path: Path
 ) -> None:
     """The artwork beside glides into the middle, and the label fades meanwhile."""
-    with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP) as page:
+    with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP, **MOVING) as page:
         open_slowly(page, 3)
 
         slide = watched_slide(page, "ArrowRight")
@@ -104,7 +106,7 @@ def test_previous_slides_the_other_way_on_a_phone(
     browser: Browser, tmp_path: Path
 ) -> None:
     """Without artworks beside, the one in the middle makes way for the next."""
-    with numbered_wall(browser, tmp_path, 12, viewport=PHONE) as page:
+    with numbered_wall(browser, tmp_path, 12, viewport=PHONE, **MOVING) as page:
         open_slowly(page, 3)
 
         slide = watched_slide(page, "ArrowLeft")
@@ -119,7 +121,7 @@ def test_a_step_during_a_slide_ends_on_the_right_artwork(
     browser: Browser, tmp_path: Path
 ) -> None:
     """Steps that follow each other quickly each go on by one artwork."""
-    with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP) as page:
+    with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP, **MOVING) as page:
         open_slowly(page, 3)
 
         page.keyboard.press("ArrowRight")

@@ -17,7 +17,7 @@ import pytest
 
 def wait_for_server(process: subprocess.Popen[bytes], port: int) -> None:
     """Wait until the standalone server answers health checks."""
-    deadline = time.monotonic() + 20
+    deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         if process.poll() is not None:
             pytest.fail("Artwall server exited early")

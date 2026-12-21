@@ -8,6 +8,7 @@ dependencies = [
   "pillow>=10",
   "playwright>=1.66.1",
   "pytest>=8",
+  "pytest-timeout>=2.3",
   "pytest-xdist>=3.6",
 ]
 
@@ -23,6 +24,8 @@ artwall = { path = "../backend", editable = true }
 # leave the computer room for anything else. Pass -n0 to run in one process, as
 # pdb and -s need.
 addopts = ["-ra", "--import-mode=importlib", "-n", "auto", "--maxprocesses", "6"]
+# A test that hangs fails after this many seconds; the slowest take about ten.
+timeout = 60
 # Makes pages/ and support/ importable.
 pythonpath = ["."]
 

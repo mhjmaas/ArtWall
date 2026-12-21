@@ -13,6 +13,7 @@ from pages.wall import artwork_link, wait_for_artwork
 from support.files import make_image
 from support.numbered_walls import numbered_wall, wait_for_detail
 from support.server import running_server
+from support.waiting import next_frames, released
 
 CALM: dict[str, Any] = {
     "reduced_motion": "reduce",
@@ -119,7 +120,7 @@ def test_neither_keys_nor_swipes_leave_the_form(
         open_piece(page, 3)
         open_form(page, "Add details")
         page.keyboard.press("ArrowRight")
-        page.wait_for_timeout(200)
+        next_frames(page)
         wait_for_detail(page, "Edit details")
         expect(text(page, "Title")).to_have_value("Piece 003")
         for name in ("Next artwork", "Random work", "Send to Frame", "Favorite"):
@@ -183,6 +184,7 @@ def test_edit_that_stops_matching_stays_open(browser: Browser, tmp_path: Path) -
         button(page, "Save details").click()
         expect(page.get_by_text("Details saved.")).to_be_visible()
         expect(page.locator(".detail-position")).to_have_count(0)
+        # Nothing tells when the page would close after all, so it gets a moment.
         page.wait_for_timeout(400)
         expect(button(page, "Bea")).to_be_visible()
         page.get_by_role("link", name="Back to wall").click()
@@ -274,9 +276,7 @@ def test_answers_that_come_late_leave_the_next_artwork_alone(
         button(page, "Next artwork").click()
         wait_for_detail(page, "Piece 003")
         expect(button(page, "Add details")).to_be_enabled()
-        with page.expect_response("**/favorite"):
-            held.pop(0).continue_()
-        page.wait_for_timeout(200)
+        released(page, held.pop(0))
         open_form(page, "Add details")
 
         text(page, "Title").fill("First")
@@ -290,9 +290,7 @@ def test_answers_that_come_late_leave_the_next_artwork_alone(
         open_piece(page, 5)
         open_form(page, "Add details")
         text(page, "Title").fill("Second")
-        with page.expect_response("**/api/art/*"):
-            held.pop(0).continue_()
-        page.wait_for_timeout(300)
+        released(page, held.pop(0))
         expect(text(page, "Title")).to_have_value("Second")
         button(page, "Cancel").click()
         button(page, "Discard").click()

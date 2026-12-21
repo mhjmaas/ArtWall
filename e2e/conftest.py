@@ -6,13 +6,15 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
-from playwright.sync_api import Browser, sync_playwright
+from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
 from support.fake_source import Museum, open_museum
 from support.files import make_image
+from support.waiting import WAIT_MS
 
 
 @pytest.fixture
@@ -40,6 +42,32 @@ def museum() -> Iterator[Museum]:
         yield museum
 
 
+def hold_still(browser: Browser) -> None:
+    """Make the browser's new pages and contexts ask for reduced motion, and wait
+    at most WAIT_MS.
+
+    Then the wall jumps and artworks open at once, and a test need not wait for
+    movement. A test of the movement itself asks for it with
+    reduced_motion="no-preference" or page.emulate_media.
+    """
+    make_page, make_context = browser.new_page, browser.new_context
+
+    def new_page(*args: Any, **options: Any) -> Page:
+        options.setdefault("reduced_motion", "reduce")
+        page = make_page(*args, **options)
+        page.context.set_default_timeout(WAIT_MS)
+        return page
+
+    def new_context(*args: Any, **options: Any) -> BrowserContext:
+        options.setdefault("reduced_motion", "reduce")
+        context = make_context(*args, **options)
+        context.set_default_timeout(WAIT_MS)
+        return context
+
+    browser.new_page = new_page  # type: ignore[method-assign]
+    browser.new_context = new_context  # type: ignore[method-assign]
+
+
 @pytest.fixture(scope="module")
 def browser() -> Iterator[Browser]:
     """Provide a shared headless Chromium instance when available."""
@@ -49,6 +77,7 @@ def browser() -> Iterator[Browser]:
         except PlaywrightError as error:
             pytest.skip(f"Chromium is not available: {error}")
         else:
+            hold_still(browser)
             yield browser
             browser.close()
 

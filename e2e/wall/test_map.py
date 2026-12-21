@@ -20,6 +20,7 @@ from support.folder_walls import (
 )
 from support.numbered_walls import fake_catalog
 from support.server import running_server
+from support.waiting import next_frames
 
 ALL_VISIBLE_HANG = """() => [...document.querySelectorAll('[data-empty-place]')]
     .every((place) => {
@@ -187,7 +188,8 @@ def test_dragging_does_not_load_what_it_passes(
         page.mouse.down()
         for step in range(60):
             page.mouse.move(box["x"] + box["width"] * (step + 1) / 80, box["y"] + 4)
-            page.wait_for_timeout(16)
+            # One move a frame, as a hand drags.
+            next_frames(page, 1)
         page.mouse.up()
         page.wait_for_function(ALL_VISIBLE_HANG)
         batches = [url for url in requests if "/api/art?" in url]

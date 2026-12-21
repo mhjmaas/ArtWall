@@ -13,6 +13,7 @@ from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE
 from support.numbered_walls import numbered_wall, wait_for_detail
 from support.server import running_server
+from support.waiting import handled, next_frames
 
 GONE = "no longer in your art folder"
 UNMATCHED = "no longer matches the search and filters"
@@ -92,9 +93,9 @@ def test_artwork_outside_the_results_stays_open_while_it_exists(
     with numbered_wall(browser, tmp_path, 30) as page:
         open_address(page, "Piece 020", "00")
         picture(tmp_path, 5).unlink()
-        with page.expect_response("**/api/art/position?*"):
+        with page.expect_response("**/api/art/position?*") as position:
             pass
-        page.wait_for_timeout(500)
+        handled(page, position.value)
         wait_for_detail(page, "Piece 020")
 
         picture(tmp_path, 20).unlink()
@@ -114,9 +115,9 @@ def test_no_longer_a_favorite_stays_open(browser: Browser, tmp_path: Path) -> No
         favorite = page.get_by_role("button", name="Favorite").first
         favorite.click()
         expect(page.locator(".detail-position")).to_have_count(0)
-        with page.expect_response("**/api/art/position?*"):
+        with page.expect_response("**/api/art/position?*") as position:
             make_image(tmp_path / "art" / "Another.png", (3, 3, 3))
-        page.wait_for_timeout(500)
+        handled(page, position.value)
         wait_for_detail(page, "Piece 000")
 
 
@@ -166,7 +167,8 @@ def test_filter_drawer_survives_a_snapshot(browser: Browser, tmp_path: Path) -> 
         show.wait_for()
         scroller = page.locator(".wall-scroller")
         scroller.evaluate("(wall) => { wall.scrollLeft = 1500; }")
-        page.wait_for_timeout(300)
+        page.locator("#wall[aria-busy='false']").wait_for()
+        next_frames(page)
         # After everything else, so nothing moves.
         make_image(tmp_path / "art" / "Piece_900.png", (3, 3, 3))
 

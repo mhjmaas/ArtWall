@@ -12,6 +12,7 @@ from playwright.sync_api import Browser, FloatRect, Locator, Page, Route, expect
 
 from pages.detail import label_of, opened_artwork
 from support.numbered_walls import numbered_wall, wait_for_detail
+from support.waiting import next_frames, released, wait_until
 
 PRACTICE_MESSAGE = (
     "Practice send finished. No TV was contacted, because no Frame is connected yet."
@@ -44,11 +45,7 @@ def open_panel(page: Page) -> None:
 
 def wait_until_held(page: Page, held: list[Route], count: int = 1) -> None:
     """Wait until this many sends are on their way."""
-    for _ in range(100):
-        if len(held) >= count:
-            return
-        page.wait_for_timeout(25)
-    raise AssertionError("Expected a send")
+    wait_until(page, lambda: len(held) >= count, f"{count} sends")
 
 
 @contextmanager
@@ -147,7 +144,7 @@ def test_failed_send_keeps_the_mat_and_can_be_tried_again(
         expect(button(page, "Sending…")).to_have_attribute("aria-busy", "true")
         expect(swatch(page, "Navy")).to_be_disabled()
         button(page, "Sending…").click()
-        page.wait_for_timeout(100)
+        next_frames(page)
         assert len(held) == 1
 
         held[0].fulfill(status=502, json={"detail": "The Frame does not answer."})
@@ -207,9 +204,7 @@ def test_send_goes_on_when_the_panel_or_the_artwork_is_left(
         button(page, "Next artwork").click()
         wait_for_detail(page, "Piece 001")
         label_of(page).wait_for()
-        with page.expect_response("**/send"):
-            held[1].continue_()
-        page.wait_for_timeout(100)
+        released(page, held[1])
         assert page.get_by_text("Practice send").count() == 0
 
         open_panel(page)
@@ -217,8 +212,7 @@ def test_send_goes_on_when_the_panel_or_the_artwork_is_left(
         wait_until_held(page, held, 3)
         page.get_by_role("link", name="Back to wall").click()
         page.locator("#wall").wait_for()
-        held[2].continue_()
-        page.wait_for_timeout(100)
+        released(page, held[2])
         assert errors == []
 
 

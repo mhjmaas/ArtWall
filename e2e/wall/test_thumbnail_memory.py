@@ -13,6 +13,7 @@ from playwright.sync_api import Browser, Page, Route
 from pages.wall import wait_for_artwork
 from support.files import hang_pictures
 from support.server import running_server
+from support.waiting import next_frames, wait_until
 
 DESKTOP = {"width": 1440, "height": 900}
 THUMBNAILS = "**/api/art/thumbnail*"
@@ -22,6 +23,10 @@ ON_SCREEN = """() => [...document.querySelectorAll('[data-artwork-id]')]
         const { left, right } = link.getBoundingClientRect();
         return right > 0 && left < window.innerWidth;
     })"""
+# Whether every artwork on the wall with one of these contents has its picture.
+LOADED = """(contents) => [...document.querySelectorAll('[data-artwork-id]')]
+    .filter((link) => contents.includes(link.dataset.artworkId.split(':')[1]))
+    .every((link) => !link.querySelector("[data-picture='loading']"))"""
 ALL_ON_SCREEN_LOADED = f"""() => {{
     const links = ({ON_SCREEN})();
     return links.length > 5 &&
@@ -67,6 +72,8 @@ def test_artwork_on_screen_stays_in_memory_when_it_is_full(
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
         page.wait_for_function(ALL_ON_SCREEN_LOADED)
+        # Nothing tells when a picture would load a second time, so this gives it
+        # a moment.
         page.wait_for_timeout(1000)
         first = hashes_on_screen(page)
         assert len(first) > 8
@@ -85,6 +92,7 @@ def test_artwork_on_screen_stays_in_memory_when_it_is_full(
         # What left the screen made room, so it loads again, and only once.
         page.keyboard.press("Home")
         page.wait_for_function(ALL_ON_SCREEN_LOADED)
+        # As above, a third time would come late.
         page.wait_for_timeout(1000)
         assert hashes_on_screen(page) == first
         assert {requests[artwork] for artwork in first} == {2}
@@ -104,7 +112,8 @@ def test_artwork_on_screen_loads_before_the_rest(
         page.route(RANDOM, lambda route: route.abort())
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
-        page.wait_for_timeout(500)
+        wait_until(page, lambda: len(held) >= 4, "four thumbnails")
+        next_frames(page)
         # Other requests keep a free connection while thumbnails load.
         assert len(held) == 4
         started = {requested(route) for route in held}
@@ -112,16 +121,22 @@ def test_artwork_on_screen_loads_before_the_rest(
 
         page.keyboard.press("End")
         page.wait_for_function("() => !document.querySelector('[data-empty-place]')")
-        page.wait_for_timeout(500)
+        next_frames(page)
         on_screen = hashes_on_screen(page)
         order: list[str] = []
-        while held:
-            while held:
-                route = held.pop(0)
-                order.append(requested(route))
-                route.continue_()
-                page.wait_for_timeout(50)
-            page.wait_for_timeout(500)
+        while True:
+            # The page asks for the next thumbnail before it shows the last one.
+            wait_until(
+                page,
+                lambda: bool(held) or page.evaluate(LOADED, order),
+                "another thumbnail, or the last one shown",
+            )
+            next_frames(page)
+            if not held:
+                break
+            route = held.pop(0)
+            order.append(requested(route))
+            route.continue_()
 
         assert set(order[:4]) == started
         assert set(order[4 : 4 + len(on_screen)]) == on_screen

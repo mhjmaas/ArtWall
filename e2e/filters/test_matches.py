@@ -20,6 +20,7 @@ from pages.wall import wait_for_titles
 from support.described_works import filters_in_address, hang_works
 from support.folder_walls import DESKTOP, PHONE, TABLET, heading_words
 from support.numbered_walls import wait_for_detail
+from support.waiting import next_frames, released, wait_until
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, TABLET, PHONE])
@@ -181,13 +182,13 @@ def test_older_titles_never_replace_newer_ones(
         search = page.get_by_role("searchbox")
         search.fill("mon")
         page.locator(".match-column", has_text="Artists").wait_for()
-        page.wait_for_timeout(100)
+        wait_until(page, lambda: bool(held), "the search for mon")
+        next_frames(page)
         assert len(held) == 1
         search.fill("monk")
         page.get_by_role("link", name="Monkshood", exact=True).wait_for()
         for route in held:
-            route.continue_()
-        page.wait_for_timeout(300)
+            released(page, route)
         assert matches(page, "Titles") == ["Monkshood"]
 
         page.route("**/api/art?*title=harbor*", lambda route: route.abort())

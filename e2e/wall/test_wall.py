@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import pytest
@@ -45,18 +44,20 @@ def test_browser_placeholder_then_fresh_thumbnail_after_content_change(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     """A changed source shows a placeholder before its fresh WebP loads."""
-    delay_thumbnails = False
+    hold_thumbnails = False
+    held: list[Route] = []
 
-    def delay_thumbnail(route: Route) -> None:
-        if delay_thumbnails:
-            time.sleep(0.75)
-        route.continue_()
+    def hold_thumbnail(route: Route) -> None:
+        if hold_thumbnails:
+            held.append(route)
+        else:
+            route.continue_()
 
     with running_server(
         art_root, tmp_path / "browser-thumbnail-private-data"
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
-        page.route("**/api/art/thumbnail*", delay_thumbnail)
+        page.route("**/api/art/thumbnail*", hold_thumbnail)
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
         card = artwork_link(page, "Blue Ray")
@@ -71,7 +72,7 @@ def test_browser_placeholder_then_fresh_thumbnail_after_content_change(
         old_src = image.get_attribute("src")
         assert old_src is not None
 
-        delay_thumbnails = True
+        hold_thumbnails = True
         make_image(art_root / "Albums" / "Nested" / "Blue-Ray.png", (200, 10, 20))
         rescan_from_menu(page)
         page.wait_for_function(
@@ -85,6 +86,9 @@ def test_browser_placeholder_then_fresh_thumbnail_after_content_change(
             arg=old_src,
         )
         assert image.get_attribute("src") != old_src
+        hold_thumbnails = False
+        while held:
+            held.pop().continue_()
 
         page.wait_for_function(
             """() => {

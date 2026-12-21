@@ -12,6 +12,7 @@ from pages.detail import opened_artwork
 from pages.wall import artwork_link, wait_for_titles
 from support.files import make_image
 from support.numbered_walls import numbered_wall, wait_for_detail
+from support.waiting import wait_until
 
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}
@@ -258,10 +259,7 @@ def test_moving_on_during_a_rescan_keeps_the_way(
         page.route("**/api/art?*", held.append)
         for index in range(60):
             make_image(tmp_path / "art" / f"A_{index:02d}.png", (index, 1, 2))
-        for _ in range(200):
-            if held:
-                break
-            page.wait_for_timeout(50)
+        wait_until(page, lambda: bool(held), "the next batch")
         for number in range(148, 20, -1):
             page.keyboard.press("ArrowLeft")
             wait_for_detail(page, f"Piece {number:03d}")

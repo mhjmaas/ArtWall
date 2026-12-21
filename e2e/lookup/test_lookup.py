@@ -24,6 +24,7 @@ from pages.lookup_panel import (
 from support.fake_source import BEDROOM, Answer, Museum
 from support.files import describe_sunset
 from support.museum_pictures import PICTURE_PATH, picture
+from support.waiting import answered
 
 DESCRIPTION = "His room in Arles & its bed.\n\nOne of 3."
 
@@ -174,7 +175,8 @@ def test_new_search_replaces_the_one_before(
         look_up_bedroom(page)
         museum.answers["/search"] = held(release, b'{"data": [{"title": "Old"}]}')
         words(page).fill("first")
-        words(page).press("Enter")
+        with page.expect_request(lambda request: "/search" in request.url) as first:
+            words(page).press("Enter")
         expect(page.locator(".result-row")).to_have_count(0)
         expect(page.locator(".fill-box")).to_have_count(0)
         expect(status(page)).to_have_text("Searching Museum…")
@@ -183,7 +185,7 @@ def test_new_search_replaces_the_one_before(
         button(page, "Search").click()
         expect(result(page, "New")).to_be_visible()
         release.set()
-        page.wait_for_timeout(300)
+        answered(page, first.value)
         expect(page.locator(".result-row")).to_have_count(1)
         assert searches(museum) == ["Vincent van Gogh The bedroom", "first", "second"]
 
