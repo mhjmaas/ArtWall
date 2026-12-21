@@ -15,9 +15,15 @@ from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from artwall.curator.connection import Connection, Limits
-from artwall.curator.curator import Curator
+from artwall.curator.curator import (
+    NOT_TESTED,
+    PICTURES_MISSED,
+    TESTING,
+    Curator,
+    TryOut,
+)
 from artwall.curator.store import ModelStore
-from artwall.curator.task import Task
+from artwall.curator.task import Task, TaskOutcome
 from artwall.curator.trial import Line, TrialResult
 from support.client import rescan
 from support.curator_runs import artwork_id, connected_to, stored
@@ -126,6 +132,96 @@ def test_the_curator_works_in_the_way_that_its_model_passed_the_test(
     assert offered(
         curator, tmp_path / "e", "answers", "tools", "pictures", show_pictures=False
     ) == ["find_art"]
+
+
+def trying(*passed: str, tried: list[str]) -> TryOut:
+    """A test of the model that finds that it can do these things."""
+
+    async def try_out(connection: Connection) -> TrialResult:
+        tried.append(connection.model)
+        await asyncio.sleep(0.01)
+        return TrialResult(tuple(Line(one, passed=True) for one in passed))
+
+    return try_out
+
+
+def test_a_model_that_was_never_tested_is_tested_once_before_it_works(
+    curator: Curator, tmp_path: Path
+) -> None:
+    tried: list[str] = []
+    store = stored(tmp_path / "model", at_once=2)
+    scripts = [Script(), Script()]
+    working = Curator(
+        curator.library,
+        store,
+        Limits(answer_seconds=5),
+        curator.log,
+        connect=connected_to(*scripts),
+        try_out=trying("answers", "tools", "pictures", tried=tried),
+    )
+    task = Task(name="Looking", goal="Look.", request="Go.", tools=("look_at_picture",))
+    told: list[str | None] = []
+
+    async def run_two() -> list[TaskOutcome]:
+        return await asyncio.gather(
+            *(
+                working.run(task, on_doing=lambda now: told.append(now and now.text))
+                for _ in range(2)
+            )
+        )
+
+    outcomes = asyncio.run(run_two())
+
+    assert len(tried) == 1
+    assert told == [TESTING, None]
+    assert [script.offered[0] for script in scripts] == [["look_at_picture"]] * 2
+    assert all(outcome.steps == () for outcome in outcomes)
+    test = store.get().test
+    assert test is not None and test.passed("pictures")
+
+
+def test_a_model_that_did_not_answer_its_test_is_tested_again(
+    curator: Curator, tmp_path: Path
+) -> None:
+    tried: list[str] = []
+    store = stored(tmp_path / "model")
+    working = Curator(
+        curator.library,
+        store,
+        Limits(answer_seconds=5),
+        curator.log,
+        connect=connected_to(Script(), Script()),
+        try_out=trying(tried=tried),
+    )
+    task = Task(name="Looking", goal="Look.", request="Go.", tools=("look_at_picture",))
+
+    outcome = asyncio.run(working.run(task))
+    asyncio.run(working.run(task))
+
+    assert outcome.steps == (NOT_TESTED,)
+    assert len(tried) == 2
+    assert store.get().test is None
+
+
+def test_a_task_tells_that_the_model_cannot_see_pictures(
+    curator: Curator, tmp_path: Path
+) -> None:
+    store = stored(tmp_path / "model")
+    record_test(store, "answers", "tools")
+    working = Curator(
+        curator.library,
+        store,
+        Limits(answer_seconds=5),
+        curator.log,
+        connect=connected_to(Script(), Script()),
+    )
+    looking = Task(
+        name="Looking", goal="Look.", request="Go.", tools=("look_at_picture",)
+    )
+    finding = Task(name="Finding", goal="Find.", request="Go.", tools=("find_art",))
+
+    assert asyncio.run(working.run(looking)).steps == (PICTURES_MISSED,)
+    assert asyncio.run(working.run(finding)).steps == ()
 
 
 def test_as_many_tasks_run_at_the_same_time_as_the_user_chose(

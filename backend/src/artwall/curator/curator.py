@@ -1,11 +1,13 @@
 """The Curator: runs its tasks on the stored model, in the way that the model's test
-found, and keeps what they did."""
+found, and keeps what they did. A model that was never tested is tested first."""
 
 from __future__ import annotations
 
+import asyncio
+import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
 
 from fastapi.concurrency import run_in_threadpool
@@ -18,9 +20,20 @@ from artwall.curator.exceptions import NoModelError
 from artwall.curator.log import CuratorLog, LoggedTask
 from artwall.curator.store import ModelStore, StoredModel
 from artwall.curator.task import Task, TaskOutcome, Ways
-from artwall.curator.workbench import Library, OnDoing, OnStep
+from artwall.curator.trial import TrialResult
+from artwall.curator.workbench import Doing, Library, OnDoing, OnStep
+
+logger = logging.getLogger(__name__)
 
 Connect = Callable[[Connection], AbstractAsyncContextManager[Model]]
+TryOut = Callable[[Connection], Awaitable[TrialResult]]
+
+TESTING = "Testing the model before its first work"
+PICTURES_OFF = "Works without pictures, because “Show it the pictures” is off"
+PICTURES_MISSED = (
+    "Works without pictures, because the model did not pass “It can see pictures”"
+)
+NOT_TESTED = "Works without pictures, because the model could not be tested"
 
 
 def connected_model(limits: Limits) -> Connect:
@@ -40,11 +53,17 @@ def connected_model(limits: Limits) -> Connect:
 def ways_of(stored: StoredModel) -> Ways:
     """Return how to work with a model, by what its last test found."""
     test = stored.test
+    without = ""
+    if not stored.connection.show_pictures:
+        without = PICTURES_OFF
+    elif test is None:
+        without = NOT_TESTED
+    elif not test.passed("pictures"):
+        without = PICTURES_MISSED
     return Ways(
         code=test is not None and test.passed("steps"),
-        pictures=stored.connection.show_pictures
-        and test is not None
-        and test.passed("pictures"),
+        pictures=not without,
+        without_pictures=without,
     )
 
 
@@ -59,16 +78,49 @@ class Curator:
         log: CuratorLog,
         *,
         connect: Connect | None = None,
+        try_out: TryOut | None = None,
     ) -> None:
         self.library = library
         self.log = log
         self._store = store
         self._connect = connect or connected_model(limits)
         self._at_once = AtOnce()
+        self._try_out = try_out
+        self._testing = asyncio.Lock()
 
-    def ways(self) -> Ways:
+    async def ways(self) -> Ways:
         """Return how to work with the stored model, by what its last test found."""
-        return ways_of(self._store.get())
+        return ways_of(await self._tested())
+
+    async def _tested(self, on_doing: OnDoing | None = None) -> StoredModel:
+        """Return the stored model, tested first if it never was. Otherwise it would
+        work without pictures, although it can see them."""
+        stored = await run_in_threadpool(self._store.get)
+        if self._try_out is None or stored.test or not stored.connection.complete:
+            return stored
+        async with self._testing:
+            # Another task may have tested it while this one waited.
+            stored = await run_in_threadpool(self._store.get)
+            tested = stored.connection
+            if stored.test or not tested.complete:
+                return stored
+            if on_doing is not None:
+                on_doing(Doing(TESTING))
+            try:
+                result = await self._try_out(tested)
+            finally:
+                if on_doing is not None:
+                    on_doing(None)
+            if not result.passed("answers"):
+                # It tells nothing about the model, so the next task tests it again.
+                return stored
+            try:
+                return await run_in_threadpool(
+                    self._store.change, lambda now: now.with_test(tested, result)
+                )
+            except OSError:
+                logger.exception("The test of the Curator’s model could not be stored")
+                return stored.with_test(tested, result)
 
     def connected(self) -> bool:
         """Tell whether there is a model to run tasks on."""
@@ -94,7 +146,7 @@ class Curator:
         It works with the model in the ways that its test found, unless told
         others. Unless told not to, the steps are kept with the task's artworks.
         """
-        stored = await run_in_threadpool(self._store.get)
+        stored = await self._tested(on_doing)
         if not stored.connection.complete:
             raise NoModelError
         async with (

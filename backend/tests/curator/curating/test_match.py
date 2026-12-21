@@ -42,7 +42,7 @@ def test_with_a_match_the_title_artist_and_year_come_from_the_result(
     assert work["curators_notes"] == "The file name gives the artist and the title."
     for field in ("title", "artist", "year"):
         assert work["origins"][field] == museum_origin(1)
-    assert work["curator_steps"][0] == "Searched Museum 1 for “Signac La Rochelle”"
+    assert "Searched Museum 1 for “Signac La Rochelle”" in work["curator_steps"]
 
 
 def test_without_a_match_the_details_stay_and_the_candidates_are_kept(

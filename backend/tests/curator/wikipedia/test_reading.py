@@ -127,6 +127,19 @@ def test_a_result_without_an_article_is_told(
     assert "leave the description out" in script.answers[1]["why"]
 
 
+def test_without_an_article_wikiart_comes_next(
+    client: TestClient, scripts: list[Script], signac: str, wikidata: Wikidata
+) -> None:
+    give_keys(client)
+    wikidata.articles.clear()
+    script = Script([searching("Signac La Rochelle"), reading(), saving(signac)])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert "read_wikiart" in script.answers[1]["why"]
+
+
 def test_a_reference_that_was_not_found_is_refused(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:

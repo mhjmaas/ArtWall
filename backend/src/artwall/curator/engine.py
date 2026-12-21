@@ -26,7 +26,7 @@ from artwall.curator.record import (
 )
 from artwall.curator.task import Limit, Problem, Task, TaskOutcome, Ways
 from artwall.curator.tools.registry import PICTURE_TOOLS, TOOLS
-from artwall.curator.workbench import Library, OnDoing, OnStep, Workbench
+from artwall.curator.workbench import Library, OnDoing, OnStep, Step, Workbench
 
 # What every task's model learns before its goal. The tools enforce it as well.
 RULES = (
@@ -101,6 +101,8 @@ async def run_task(
             workbench.entries.append(why_stopped(found.result))
         return replace(found, entries=tuple(workbench.entries))
 
+    if ways.without_pictures and PICTURE_TOOLS.intersection(task.tools):
+        workbench.report(Step(ways.without_pictures))
     workbench.ends_at = time.monotonic() + task.limits.seconds
     limit = asyncio.timeout(task.limits.seconds)
     try:

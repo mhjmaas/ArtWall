@@ -9,12 +9,15 @@ from urllib.parse import quote
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import chosen
+from artwall.curator.curating.titles import COMPARED
+from artwall.curator.curator import PICTURES_OFF
 from artwall.curator.store import ModelStore
 from artwall.curator.trial import Line, TrialResult
 from support.by_artist import (
     ARTIST,
     RIGHT,
     RIGHT_TITLE,
+    SISLEY,
     WRONG_TITLE,
     listed,
     listing,
@@ -22,7 +25,7 @@ from support.by_artist import (
     saving_listed,
 )
 from support.curating import curated, details, saving, searching
-from support.fake_wikidata import Wikidata, item_id, work
+from support.fake_wikidata import Wikidata, item_id, name, work
 from support.scripted_model import Calls, Script
 
 LOOK_FIRST = "Look at both pictures first"
@@ -192,14 +195,58 @@ def test_looking_at_another_result_does_not_count(
     assert LOOK_FIRST in script.answers[-1]["problem"]
 
 
-def test_a_model_that_sees_no_pictures_leaves_it_unmatched_with_the_closest(
-    client: TestClient, scripts: list[Script], winter: str, model: ModelStore
-) -> None:
+def without_pictures(model: ModelStore) -> None:
+    """Switch "Show it the pictures" off."""
     model.change(
         lambda one: replace(
             one, connection=replace(one.connection, show_pictures=False)
         )
     )
+
+
+def test_a_model_that_sees_no_pictures_can_save_a_very_close_one(
+    client: TestClient, scripts: list[Script], winter: str, model: ModelStore
+) -> None:
+    without_pictures(model)
+    script = Script([listing(like=winter), saving_listed(winter, notes="Found it.")])
+    scripts.append(script)
+
+    assert curated(client, winter)["result"] == "curated"
+
+    assert "save it now" in script.answers[0]["pictures"]["next"]
+    assert script.pictures == []
+    after = details(client, winter)
+    assert after["title"] == RIGHT_TITLE
+    assert after["curators_notes"] == (
+        f"The file calls it “{details_before(WRONG_TITLE)}”, but the picture is"
+        f" “{RIGHT_TITLE}”. {COMPARED} Found it."
+    )
+    assert PICTURES_OFF in after["curator_steps"]
+
+
+def test_a_very_close_picture_by_another_artist_is_no_match(
+    client: TestClient,
+    scripts: list[Script],
+    winter: str,
+    model: ModelStore,
+    wikidata: Wikidata,
+) -> None:
+    without_pictures(model)
+    wikidata.items[SISLEY] = name("Alfred Stevens")
+    script = Script([listing("Alfred Stevens", like=winter), saving_listed(winter)])
+    scripts.append(script)
+
+    curated(client, winter)
+
+    assert script.answers[0]["works"][0]["closeness"] >= 0.95
+    assert "You do not see pictures" in script.answers[1]["problem"]
+    assert details(client, winter)["title"] == details_before(WRONG_TITLE)
+
+
+def test_a_model_that_sees_no_pictures_leaves_it_unmatched_with_the_closest(
+    client: TestClient, scripts: list[Script], winter: str, model: ModelStore
+) -> None:
+    without_pictures(model)
 
     def considering(script: Script) -> Calls:
         turn = saving(winter, notes="One looks the same.")
@@ -208,7 +255,14 @@ def test_a_model_that_sees_no_pictures_leaves_it_unmatched_with_the_closest(
         why = {"result": listed(script), "why": "Its picture is very close"}
         return [(tool, {**given, "considered": [why]})]
 
-    script = Script([listing(like=winter), saving_listed(winter), considering])
+    script = Script(
+        [
+            listing(like=winter),
+            # The second is by the artist too, but its picture is not very close.
+            saving_listed(winter, 1),
+            considering,
+        ]
+    )
     scripts.append(script)
 
     assert curated(client, winter)["result"] == "unable-to-match"
@@ -261,6 +315,32 @@ def test_words_in_a_description_do_not_make_the_title_the_same(
     curated(client, winter)
 
     assert LOOK_FIRST in script.answers[-1]["problem"]
+
+
+def test_a_longer_title_of_the_source_needs_a_look_and_is_told(
+    client: TestClient, scripts: list[Script], winter: str, wikidata: Wikidata
+) -> None:
+    longer = "Winter Landscape near the Village of Louveciennes"
+    wikidata.items[f"Q{9_000 + RIGHT}"]["labels"]["en"]["value"] = longer
+    script = Script(
+        [
+            listing(like=winter),
+            saving_listed(winter),
+            looking(winter),
+            saving_listed(winter),
+        ]
+    )
+    scripts.append(script)
+
+    assert curated(client, winter)["result"] == "curated"
+
+    assert "says more than the file's" in script.answers[1]["problem"]
+    after = details(client, winter)
+    assert after["title"] == longer
+    assert after["curators_notes"].startswith(
+        f"The file calls it “{details_before(WRONG_TITLE)}”, and its full title is"
+        f" “{longer}”."
+    )
 
 
 def test_a_title_of_the_user_stays_and_the_notes_do_not_say_otherwise(
@@ -324,6 +404,7 @@ def test_the_goal_says_that_a_title_can_be_wrong(
     curated(client, winter)
 
     told = str(script.instructions[0])
-    assert "title in a file can be wrong" in told
+    assert "correcting them is part of your work" in told
+    assert "never by itself a reason to dismiss a result" in told
     assert "list_artist_works" in told
     assert "list_artist_works" in script.offered[0]

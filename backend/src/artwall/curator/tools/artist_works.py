@@ -10,6 +10,7 @@ from typing import Annotated
 from pydantic import Field
 from pydantic_ai import RunContext
 
+from artwall.artworks.record import ArtworkRecord
 from artwall.curator.exceptions import WIKIART_LAST, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import UNREADABLE, ArtworkId, Page, picture_of
@@ -52,6 +53,11 @@ LOOK_NOW = (
     "The first picture is so close that the rest was not compared. Look at it and at"
     " the user's picture. When it is the same work, save it now. Only when it is not,"
     " ask again with the same artist and picture to go on."
+)
+SAVE_NOW = (
+    "The first picture is so close that the rest was not compared. When it is by the"
+    " same artist, it is the same work, also when its title differs: save it now."
+    " Only when the artist is another, ask again to go on."
 )
 DECIDE = (
     "This task has no time to compare the rest. Decide with those that were compared,"
@@ -116,13 +122,13 @@ async def _listed(
 ) -> Answer:
     # Before asking the sources, which can take long.
     ctx.deps.doing(f"Looking up the works by {artist}")
-    picture = None if like is None else (await picture_of(ctx, like, DOING))[1]
+    compared_with = None if like is None else await picture_of(ctx, like, DOING)
     listed = await _works(ctx.deps, sources, artist)
     works, steps = listed.works, listed.steps
-    if picture is None:
+    if compared_with is None:
         found = _on_page(ctx.deps, works, page)
     else:
-        found, step = await _closest(ctx.deps, works, picture, artist)
+        found, step = await _closest(ctx.deps, works, *compared_with, artist)
         steps += [step] if works else []
     return Answer(
         {"sources": listed.told, **found},
@@ -155,7 +161,11 @@ def _on_page(workbench: Workbench, works: Works, page: int) -> dict[str, object]
 
 
 async def _closest(
-    workbench: Workbench, works: Works, picture: bytes, artist: str
+    workbench: Workbench,
+    works: Works,
+    record: ArtworkRecord,
+    picture: bytes,
+    artist: str,
 ) -> tuple[dict[str, object], str]:
     """Return the works whose pictures are closest, and the step that it took.
 
@@ -186,7 +196,11 @@ async def _closest(
     workbench.very_close.update(
         works[number][1].picture or "" for number in compared.very_close
     )
-    what_next = LOOK_NOW if compared.very_close else GO_ON if can_go_on else DECIDE
+    for close in compared.closest:
+        address = works[close.number][1].picture or ""
+        workbench.closeness[record.id, address] = close.closeness
+    look = LOOK_NOW if workbench.sees_pictures else SAVE_NOW
+    what_next = look if compared.very_close else GO_ON if can_go_on else DECIDE
     closest = compared.closest[:CLOSEST]
     shown = [works[close.number] for close in closest]
     found: dict[str, object] = {

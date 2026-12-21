@@ -20,6 +20,8 @@ from typing import Any
 
 # What a model that sees the test picture says about it.
 PICTURE_ANSWER = "It is red."
+# How the instructions of the Curator's tasks start.
+CURATOR = "You are the Curator"
 # A program as a model writes it: it calls the tool in the sandbox three times.
 PROGRAM = (
     "import asyncio\n"
@@ -48,7 +50,7 @@ class FakeModel:
     sees: bool = True
     writes_programs: bool = True
     delay: float = 0.0
-    # The tool calls of each turn, in place of what it would call by itself. A
+    # The tool calls of each turn of a task of the Curator, in place of what it would call by itself. A
     # value FOUND.format(number) stands for the reference of a result that its
     # searches found, and THIS_WORK for the ID of the artwork that it is asked about.
     script: list[list[tuple[str, dict[str, Any]]]] | None = None
@@ -81,6 +83,10 @@ class FakeModel:
                 return 400, _error("Image input is not supported")
             return 200, _said(PICTURE_ANSWER)
         if self.script is not None:
+            if not text.startswith(CURATOR):
+                # Artwall tests a new model before its first task. This one answers,
+                # and does nothing else, so its tasks call the tools one at a time.
+                return 200, _said("Ready.")
             return 200, self._scripted(messages)
         if last.get("role") == "tool":
             return 200, _said(f"Done: {last.get('content')}")

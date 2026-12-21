@@ -191,6 +191,11 @@ def _usable(
     return tuple(dict.fromkeys(spelled))
 
 
+COMPARE_FIRST = (
+    "This work of WikiArt can be another one. Look at both pictures first, with"
+    " look_at_picture and look_at_found_picture, and use its description only when it is"
+    " the same work."
+)
 NOT_THE_MATCH = "Rewrite a description only from the result that is the same work."
 STYLE_NOT_NAMED = (
     "A style comes from a source only when the result that is the same work names"
@@ -200,19 +205,23 @@ STYLE_NOT_NAMED = (
 
 def _described(
     ctx: RunContext[Workbench],
+    artwork_id: str,
     description: str,
     rewritten_from: str | None,
     match: str | None,
 ) -> tuple[str, Origin]:
     """Return a description that the Curator rewrote from the match's, with an
     origin that names both, or refuse it: another result is another work. An article
-    of Wikipedia about the match is as good."""
+    of Wikipedia about the match is as good, and so is what WikiArt tells about it."""
     if not rewritten_from:
         raise RefusedError(
             NOT_ACCEPTED, "Say which result the description is rewritten from."
         )
     if ctx.deps.articles.get(rewritten_from, rewritten_from) != match:
         raise RefusedError(NOT_ACCEPTED, NOT_THE_MATCH)
+    compared = {artwork_id, rewritten_from} <= ctx.deps.looked_at
+    if rewritten_from in ctx.deps.to_compare and not compared:
+        raise RefusedError(NOT_ACCEPTED, COMPARE_FIRST)
     found = _found(ctx, rewritten_from)
     if not found.result.description:
         raise RefusedError(
@@ -273,7 +282,7 @@ def save_details_tool(
         late: dict[str, object] = {}
         match_reference = result if verdict == "the same work" else None
         if match_reference in ctx.deps.articles:
-            # The article is about the match, whose source has the facts.
+            # What it read is about the match, whose source has the facts.
             match_reference = ctx.deps.articles[match_reference]
         if match_reference is not None:
             before = _found(ctx, match_reference)
@@ -294,7 +303,7 @@ def save_details_tool(
             match = _candidate(found, "")
         if description:
             fields["description"] = _described(
-                ctx, description, description_from, match_reference
+                ctx, record.id, description, description_from, match_reference
             )
         lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
         if style:

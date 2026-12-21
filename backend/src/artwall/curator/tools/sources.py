@@ -38,7 +38,8 @@ UNKNOWN_REFERENCE = "There is no found result with this reference."
 OTHERS_FIRST = "Search the other sources first, with search_sources."
 ASK_WIKIART = (
     "Not searched. Only when none of these results is the same work, search it with"
-    " search_wikiart."
+    " search_wikiart. When one is, but nothing describes it well enough, look for a"
+    " description with read_wikiart."
 )
 WAITS = "WikiArt was asked as often as it allows in an hour, so this work waits."
 SEARCHING_WIKIART = "search WikiArt"

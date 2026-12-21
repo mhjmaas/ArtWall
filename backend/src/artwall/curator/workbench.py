@@ -93,9 +93,11 @@ class Workbench:
     looked_at: set[str] = field(default_factory=set)
     # When the task has to be done, by the monotonic clock.
     ends_at: float = math.inf
-    # The articles of Wikipedia that it read, by their references, with the reference
-    # of the result that each is about.
+    # The articles of Wikipedia and the descriptions of WikiArt that it read, by their
+    # references, with the reference of the result that each is about.
     articles: dict[str, str] = field(default_factory=dict)
+    # Those of WikiArt that may be about another work, until it saw their pictures.
+    to_compare: set[str] = field(default_factory=set)
     # The sources other than WikiArt and Wikipedia were searched, or there are none.
     searched_others: bool = False
     # WikiArt was searched as well.
@@ -108,6 +110,9 @@ class Workbench:
     # The addresses of pictures so close to the user's that a comparison stopped
     # for the model to look. It goes on past them when it is asked again.
     very_close: set[str] = field(default_factory=set)
+    # How close Artwall found the picture of a result to that of a work, by the ID of
+    # the work and the address of the result's picture.
+    closeness: dict[tuple[str, str], float] = field(default_factory=dict)
     _tools_running: int = 0
 
     def pictures_arrive(self, pictures: Collection[bytes]) -> None:

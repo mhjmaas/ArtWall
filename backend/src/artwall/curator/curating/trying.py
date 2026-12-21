@@ -17,6 +17,7 @@ import random
 import time
 from collections.abc import Sequence
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 
 from fastapi.concurrency import run_in_threadpool
@@ -37,6 +38,7 @@ from artwall.curator.settings import environment_connection
 from artwall.curator.store import ModelStore
 from artwall.curator.task import TaskOutcome, Ways
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
+from artwall.curator.trial import try_model
 from artwall.curator.workbench import Library
 from artwall.lookup.client import SourceError
 from artwall.lookup.courtesy import Courtesy
@@ -165,7 +167,7 @@ async def try_curating(
     """Curate a number of works in each way, and return the report page."""
     catalog = curator.library.catalog
     records = await run_in_threadpool(_chosen, catalog, works, seed)
-    pictures = (await run_in_threadpool(curator.ways)).pictures
+    pictures = (await curator.ways()).pictures
     sections = [(way, await _try_way(curator, records, way, pictures)) for way in ways]
     folder = catalog.data_dir / FOLDER
     folder.mkdir(parents=True, exist_ok=True)
@@ -196,11 +198,13 @@ def curator_from(settings: Settings) -> Curator:
         ),
         RecentResults(),
     )
+    limits = Limits(answer_seconds=settings.model_answer_seconds)
     return Curator(
         library,
         ModelStore(settings.data_dir, defaults=environment_connection(settings)),
-        Limits(answer_seconds=settings.model_answer_seconds),
+        limits,
         CuratorLog(settings.data_dir),
+        try_out=partial(try_model, limits=limits),
     )
 
 

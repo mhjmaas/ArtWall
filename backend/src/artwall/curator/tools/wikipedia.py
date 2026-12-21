@@ -26,6 +26,7 @@ from artwall.curator.tools.sources import (
 from artwall.curator.workbench import Workbench
 from artwall.lookup.client import SourceClient, SourceError
 from artwall.lookup.pace import Priority
+from artwall.lookup.source import WIKIART_ID
 from artwall.lookup.wikipedia.article import article_about, item_of
 
 SWITCHED_OFF = "Wikipedia is switched off."
@@ -37,6 +38,11 @@ NOTHING_MORE = (
     "Wikipedia has no article about this work, or one that hardly tells anything. Use"
     " the description of the result, or leave the description out."
 )
+TRY_WIKIART = (
+    "Wikipedia has no article about this work, or one that hardly tells anything. Use"
+    " the description of the result. When that says little, look for one with"
+    " read_wikiart."
+)
 USE_IT = (
     "When the result is the same work, rewrite the description from this text, with"
     " this reference as description_from. The result itself stays the match."
@@ -47,7 +53,8 @@ async def read_wikipedia(ctx: RunContext[Workbench], reference: Reference) -> An
     """Read what Wikipedia tells about a result that is the same work as the user's,
     to write a more accurate description. It finds the article by itself."""
     workbench = ctx.deps
-    wikipedia = (await switched_on(workbench)).wikipedia
+    in_use = await switched_on(workbench)
+    wikipedia = in_use.wikipedia
     if wikipedia is None:
         raise ToolProblemError(READING, SWITCHED_OFF)
     # An article that was read already stands for its result.
@@ -80,7 +87,9 @@ async def read_wikipedia(ctx: RunContext[Workbench], reference: Reference) -> An
         raise ToolProblemError(READING, str(error)) from error
     if article is None:
         step = f"Found nothing more about “{name}” in Wikipedia"
-        return Answer({"article": None, "why": NOTHING_MORE, **more}, (step,))
+        asks_wikiart = in_use.wikiart is not None and before.source.id != WIKIART_ID
+        why = TRY_WIKIART if asks_wikiart else NOTHING_MORE
+        return Answer({"article": None, "why": why, **more}, (step,))
     result = replace(
         found.result, description=article.text, link=article.link, details_id=None
     )

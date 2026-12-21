@@ -14,7 +14,7 @@ from artwall.app import create_app
 from artwall.core.config import Settings
 from artwall.curator.connection import Connection
 from support.client import wait_for_initial_scan
-from support.curator_runs import MARKS, mark_folders, stored
+from support.curator_runs import MARKS, mark_folders, seeing, stored
 from support.scripted_model import Script
 
 
@@ -34,7 +34,7 @@ def marks() -> dict[str, str]:
 def client(
     settings: Settings, scripts: list[Script], marks: dict[str, str]
 ) -> Iterator[TestClient]:
-    stored(settings.data_dir)
+    seeing(stored(settings.data_dir))
 
     @asynccontextmanager
     async def connect(connection: Connection) -> AsyncIterator[Model]:

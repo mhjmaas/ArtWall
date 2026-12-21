@@ -105,7 +105,7 @@ Where the stored value of a field, or a single tag or collection, came from: the
 _Avoid_: provenance, override
 
 **Source**:
-A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork.
+A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. The Curator asks it for works that no other source has, and for a description when nothing else has one. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork.
 _Avoid_: provider, integration, plugin
 
 **Lookup**:
@@ -121,7 +121,7 @@ One short run of the Curator with a goal, the tools it may use, and limits on it
 _Avoid_: job, agent run (in the interface)
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is gone or no art any more. A work that needs WikiArt after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is gone or no art any more. A work that needs WikiArt for a match after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:
@@ -141,11 +141,11 @@ The Curator's short explanation of what it found and why, in plain text.
 _Avoid_: comments, log
 
 **Match**:
-A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it. A result with another title than the file's is only a match once the Curator has looked at both pictures.
+A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall found the pictures at least 0.95 close, which the notes say.
 _Avoid_: hit, identification
 
 **Print**:
-A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself.
+A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself for a model that sees pictures; for one that does not, see Match.
 _Avoid_: fingerprint, hash, embedding
 
 **Trial of the Curator**:

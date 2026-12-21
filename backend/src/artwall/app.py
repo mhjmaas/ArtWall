@@ -26,6 +26,7 @@ from artwall.curator.router import (
 )
 from artwall.curator.settings import environment_connection
 from artwall.curator.store import ModelStore
+from artwall.curator.trial import try_model
 from artwall.curator.workbench import Library
 from artwall.editing.router import create_edit_router
 from artwall.first_setup.router import create_first_setup_router
@@ -112,6 +113,8 @@ def create_app(
         model_limits,
         curator_log,
         connect=connect,
+        # A model that tests give is not at the stored address, so it is not tried.
+        try_out=None if connect else partial(try_model, limits=model_limits),
     )
     proposing = ListProposing(curator)
     queue = CuratorQueue(

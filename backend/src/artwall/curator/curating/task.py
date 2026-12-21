@@ -13,25 +13,33 @@ from artwall.catalog.choices import EVERYTHING, PARTS, Choices, Part
 from artwall.curator.curating.tool import Saved, save_details_tool
 from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
+from artwall.lookup.by_artist.likeness import VERY_CLOSE
 
 GOAL = (
     "Fill in the details of works of art in the user's collection, with facts from"
     " the user's metadata sources. Read each work: its file name and folder often"
-    " hold the artist and the title, in many forms. Look at its picture when you"
-    " can. Search the sources with the words that most likely find it, and compare"
+    " hold the artist and the title, in many forms. They are often wrong or"
+    " incomplete, and correcting them is part of your work. A different title is"
+    " never by itself a reason to dismiss a result: the pictures decide. A title that"
+    " only says more than the file's is often the full title of the same work."
+    " Look at its picture when you can. Search the sources with the words that most"
+    " likely find it, and compare"
     " the pictures of the results with the user's picture. The year does not decide"
     " a match, because files rarely have it. Say “the same work” only when a result"
     " is clearly the same work, and give its reference; otherwise say “no clear"
     " match”, with the results you considered and why none is the same. Never give"
     " a title, artist, year, or link of your own: they come only from the result."
-    " The title in a file can be wrong. When searching finds no clear match and you"
-    " know the artist, use list_artist_works with the artist, and with the ID of the"
+    " When searching finds no clear match and you know the artist, use"
+    " list_artist_works with the artist, and with the ID of the"
     " work as like, to get the artist's works whose pictures are closest to it. Look"
     " at the user's picture and at the closest ones before you say “the same work”."
     " As soon as you have seen that a result is clearly the same work, stop searching"
     " and comparing, and save it."
-    " When you cannot look at pictures, say “no clear match”, with the closest among"
-    " the results you considered."
+    " When you have no tool to look at pictures, let list_artist_works compare them"
+    f" for you: a result by the same artist with a closeness of at least {VERY_CLOSE}"
+    " is the same work, also when its title differs. When none is that close and none"
+    " has the same title, say “no clear match”, with the closest among the results you"
+    " considered."
     " Then save the details of each work with save_details, and write short notes"
     " for the user in plain words: what you found, and why."
 )
@@ -52,6 +60,15 @@ WIKIPEDIA_GOAL = (
     " add facts of your own. Only as a last resort, when no other source has the same"
     " work, search Wikipedia with search_wikipedia before you say “no clear match”."
     " Compare the pictures of what it finds as you do for the other sources."
+)
+# With WikiArt switched on, after what is said about Wikipedia.
+WIKIART_DESCRIPTION_GOAL = (
+    " WikiArt can also have a description of a work that another source found. When you"
+    " know which result is the same work, the work still needs a description, and"
+    " nothing you read so far tells enough to write one, use read_wikiart with the"
+    " reference of that result before you leave the description out. Then rewrite the"
+    " description in English from its text, with the reference it gives as"
+    " description_from. The match stays the result that you found first."
 )
 # Without the details, it chooses from the lists only.
 LISTS_GOAL = (
@@ -134,6 +151,7 @@ SOURCE_TOOLS: tuple[ToolName, ...] = (
 )
 WIKIART_TOOLS: tuple[ToolName, ...] = (
     "search_wikiart",
+    "read_wikiart",
     "list_artist_works_in_wikiart",
 )
 WIKIPEDIA_TOOLS: tuple[ToolName, ...] = ("read_wikipedia", "search_wikipedia")
@@ -167,6 +185,8 @@ def curating_task(
     if details and wikipedia:
         goal += WIKIPEDIA_GOAL
         own += WIKIPEDIA_TOOLS
+    if details and wikiart:
+        goal += WIKIART_DESCRIPTION_GOAL
     return Task(
         name="Curating",
         goal=goal,
