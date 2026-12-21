@@ -46,7 +46,9 @@ class FakeModel:
     sees: bool = True
     writes_programs: bool = True
     delay: float = 0.0
-    # The tool calls of each turn, in place of what it would call by itself.
+    # The tool calls of each turn, in place of what it would call by itself. A
+    # value FOUND.format(number) stands for the reference of a result that its
+    # searches found, and THIS_WORK for the ID of the artwork that it is asked about.
     script: list[list[tuple[str, dict[str, Any]]]] | None = None
     # The turn before which it waits until the gate opens, as a slow model does.
     hold_before: int | None = None
@@ -93,7 +95,6 @@ class FakeModel:
             return 200, _said(f"{kept[:200]} … {kept[-200:]}")
         return 200, _said("Ready.")
 
-
     def _scripted(self, messages: list[dict[str, Any]]) -> dict[str, Any]:
         """Take the turn of the script that the conversation is at."""
         assert self.script is not None
@@ -102,7 +103,33 @@ class FakeModel:
             self.gate.wait(10)
         if turn >= len(self.script):
             return _said("Done.")
-        return _calling(self.script[turn])
+        return _calling(_filled(self.script[turn], messages))
+
+
+FOUND = "<found {}>"
+THIS_WORK = "<this work>"
+
+
+def _filled(
+    calls: list[tuple[str, dict[str, Any]]], messages: list[dict[str, Any]]
+) -> list[tuple[str, dict[str, Any]]]:
+    """Put in the references and the artwork that the conversation has so far."""
+    text = "\n".join(_texts(messages))
+    found = re.findall(r'"reference":\s*"([^"]+)"', text)
+    work = re.search(r"“(sha256:[^”]+)”", text)
+
+    def filled(value: Any) -> Any:
+        if value == THIS_WORK and work:
+            return work.group(1)
+        if isinstance(value, str) and (match := re.fullmatch(r"<found (\d+)>", value)):
+            return found[int(match.group(1))]
+        if isinstance(value, list):
+            return [filled(one) for one in value]
+        if isinstance(value, dict):
+            return {key: filled(one) for key, one in value.items()}
+        return value
+
+    return [(name, filled(arguments)) for name, arguments in calls]
 
 
 def _texts(messages: list[dict[str, Any]]) -> Iterator[str]:

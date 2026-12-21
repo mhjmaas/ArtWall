@@ -3,12 +3,14 @@
 import {
   fieldProblems,
   isArtwork,
+  isNullableNumber,
   isNullableString,
   isRecord,
   isStringArray,
   requestValidated,
   type Artwork,
 } from "./api";
+import { isStatus, type CurationStatus } from "./curation";
 
 export const KINDS = [
   { id: "art", name: "Art" },
@@ -20,7 +22,8 @@ export type Kind = (typeof KINDS)[number]["id"];
 export const isKind = (value: unknown): value is Kind =>
   KINDS.some(({ id }) => id === value);
 
-/** Where a stored value came from. Only a source has a name and a link. */
+/** Where a stored value came from. A source has a name and a link, and so has the
+ * Curator for a description that it rewrote from a source's. */
 export interface Origin {
   type: "file" | "user" | "source" | "curator";
   name?: string;
@@ -46,6 +49,17 @@ export type DetailField = SingleField | NameField;
 export type Origins = Record<SingleField, Origin | null> &
   Record<NameField, Record<string, Origin>>;
 
+/** A result that the Curator considered, without finding it the same work. */
+export interface Candidate {
+  source: string;
+  title: string | null;
+  artist: string | null;
+  year: number | null;
+  link: string | null;
+  /** Why it is not the same work, in the Curator's words. */
+  why: string;
+}
+
 /** A single artwork, as returned by the detail, edit, and favorite endpoints. */
 export interface CompleteArtwork extends Artwork {
   description: string | null;
@@ -56,6 +70,11 @@ export interface CompleteArtwork extends Artwork {
   origins: Origins;
   removed_tags: string[];
   removed_collections: string[];
+  curation_status: CurationStatus;
+  curators_notes: string | null;
+  /** What the Curator's latest task on it did, in plain words. */
+  curator_steps: string[];
+  curator_candidates: Candidate[];
 }
 
 /** New values. Those that are left out stay, and null clears one. */
@@ -76,7 +95,7 @@ function isOrigin(value: unknown): value is Origin {
     isRecord(value) &&
     ORIGIN_TYPES.some((type) => type === value.type) &&
     (value.name === undefined || typeof value.name === "string") &&
-    (value.link === undefined || typeof value.link === "string")
+    (value.link === undefined || isWebLink(value.link))
   );
 }
 
@@ -93,9 +112,29 @@ function isOrigins(value: unknown): value is Origins {
   );
 }
 
+const isWebLink = (value: unknown): value is string | null =>
+  value === null || (typeof value === "string" && /^https?:\/\//.test(value));
+
+function isCandidate(value: unknown): value is Candidate {
+  return (
+    isRecord(value) &&
+    typeof value.source === "string" &&
+    isNullableString(value.title) &&
+    isNullableString(value.artist) &&
+    isNullableNumber(value.year) &&
+    isWebLink(value.link) &&
+    typeof value.why === "string"
+  );
+}
+
 function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (
     isRecord(value) &&
+    isStatus(value.curation_status) &&
+    isNullableString(value.curators_notes) &&
+    isStringArray(value.curator_steps) &&
+    Array.isArray(value.curator_candidates) &&
+    value.curator_candidates.every(isCandidate) &&
     isNullableString(value.description) &&
     isNullableString(value.style) &&
     isKind(value.kind) &&

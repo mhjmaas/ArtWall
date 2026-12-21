@@ -1,0 +1,112 @@
+import { useEffect, useRef, useState } from "react";
+import { reasonOf } from "@/lib/api";
+import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
+import {
+  CURATING_EVENTS,
+  curatingStatuses,
+  startCurating,
+  type WorkStatus,
+} from "./api";
+
+const RECONNECT_MS = 3000;
+
+export interface Curating {
+  /** How the Curator does with this work; null when it has not this time. */
+  status: WorkStatus | null;
+  /** Why it could not start. */
+  problem: string | null;
+  start: () => void;
+}
+
+/**
+ * Have the Curator curate one artwork now, follow how it goes, and load the
+ * artwork again once it is done.
+ */
+export function useCurating(
+  artworkId: string,
+  onCurated: (artwork: CompleteArtwork) => void,
+): Curating {
+  const [statuses, setStatuses] = useState<Record<string, WorkStatus>>({});
+  const [followed, setFollowed] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{ id: string; text: string } | null>(
+    null,
+  );
+  const runningRef = useRef<Record<string, boolean>>({});
+  const onCuratedRef = useRef(onCurated);
+  onCuratedRef.current = onCurated;
+  const shownIdRef = useRef(artworkId);
+  shownIdRef.current = artworkId;
+
+  useEffect(() => {
+    let source: EventSource;
+    let reconnectTimer: number | undefined;
+    const controller = new AbortController();
+    const reload = (curatedId: string) => {
+      requestArtwork(`/api/art/${encodeURIComponent(curatedId)}`, {
+        signal: controller.signal,
+      }).then(
+        (artwork) => {
+          if (shownIdRef.current === curatedId) {
+            onCuratedRef.current(artwork);
+          }
+        },
+        // The page loads it again with the next snapshot anyway.
+        () => undefined,
+      );
+    };
+    const connect = () => {
+      source = new EventSource(CURATING_EVENTS);
+      source.onmessage = (event: MessageEvent<string>) => {
+        let told;
+        try {
+          told = curatingStatuses(JSON.parse(event.data));
+        } catch {
+          // Not a status. The next event tells it again.
+          return;
+        }
+        if (!told) {
+          return;
+        }
+        for (const [id, status] of Object.entries(told)) {
+          const ended = runningRef.current[id] && !status.running;
+          runningRef.current[id] = status.running;
+          if (ended && status.ended?.result !== "failed") {
+            reload(id);
+          }
+        }
+        setStatuses(told);
+      };
+      source.onerror = () => {
+        if (source.readyState === EventSource.CLOSED) {
+          reconnectTimer = window.setTimeout(connect, RECONNECT_MS);
+        }
+      };
+    };
+    connect();
+    return () => {
+      window.clearTimeout(reconnectTimer);
+      controller.abort();
+      source.close();
+    };
+  }, []);
+
+  const status = statuses[artworkId] ?? null;
+  return {
+    // How an earlier task ended is told only on the page that started it.
+    status: status && (status.running || followed === artworkId) ? status : null,
+    problem: problem?.id === artworkId ? problem.text : null,
+    start: () => {
+      setProblem(null);
+      setFollowed(artworkId);
+      runningRef.current[artworkId] = true;
+      // The events tell that it runs, and they may tell that it is done before
+      // this answer comes.
+      startCurating(artworkId).catch((reason: unknown) =>
+        setProblem({
+          id: artworkId,
+          text: `The Curator could not start. ${reasonOf(reason)}`,
+        }),
+      );
+    },
+  };
+}

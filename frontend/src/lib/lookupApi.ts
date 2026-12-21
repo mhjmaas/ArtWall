@@ -75,3 +75,51 @@ export async function searchSource(
   );
   return results.map((result) => ({ ...result, source: source.name }));
 }
+
+/** The results of one source that the Curator considered. */
+export interface ConsideredSource {
+  id: string;
+  name: string;
+  results: FoundResult[];
+}
+
+function isConsidered(
+  value: unknown,
+): value is { sources: { id: string; name: string; results: SourceResult[] }[] } {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.sources) &&
+    value.sources.every(
+      (source) =>
+        isRecord(source) &&
+        typeof source.id === "string" &&
+        typeof source.name === "string" &&
+        isAnswer(source),
+    )
+  );
+}
+
+/**
+ * Return the results that the Curator considered for an artwork, by source, to
+ * choose from as from a search.
+ */
+export async function requestConsidered(
+  artworkId: string,
+  signal: AbortSignal,
+): Promise<ConsideredSource[]> {
+  const { sources } = await requestValidated(
+    "/api/lookup/considered",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: artworkId }),
+      signal,
+    },
+    isConsidered,
+  );
+  return sources.map(({ id, name, results }) => ({
+    id,
+    name,
+    results: results.map((result) => ({ ...result, source: name })),
+  }));
+}

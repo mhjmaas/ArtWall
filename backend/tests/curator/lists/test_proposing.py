@@ -54,6 +54,7 @@ def test_the_curator_proposes_the_lists_in_the_background(
             "description": "Works of Pointillism.",
             "reason": "From the folder By Artist/Signac",
             "starter": False,
+            "works": 0,
         }
     ]
     assert waiting["tags"][0]["starter"] is True
@@ -209,6 +210,7 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
                 "description": "Works of Tonalism.",
                 "reason": "From the folder Seascapes",
                 "starter": False,
+                "works": 0,
             }
         ],
         "tags": [
@@ -217,6 +219,7 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
                 "description": "Works of evening.",
                 "reason": "Dusk in many folders",
                 "starter": True,
+                "works": 0,
             }
         ],
         "collections": [],

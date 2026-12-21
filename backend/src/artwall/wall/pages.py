@@ -37,6 +37,17 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "curation_status": record.curation_status,
         "curators_notes": record.curators_notes,
         "curator_steps": list(record.curator_steps),
+        "curator_candidates": [
+            {
+                "source": one.source,
+                "title": one.title,
+                "artist": one.artist,
+                "year": one.year,
+                "link": one.link,
+                "why": one.why,
+            }
+            for one in record.curator_candidates
+        ],
         "origins": origins_payload(record),
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),

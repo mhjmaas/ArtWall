@@ -31,10 +31,10 @@ def test_label_lists_the_art_first_and_in_order(
         tags=["dusk", "oil"],
     )
     with opened_artwork(browser, art_root, tmp_path / "data") as page:
-        assert label_of(page).inner_text().split() == (
-            "Sunset One Ada Painter 1888 A quiet harbor. "
-            "Seascapes Harbors dusk oil File details Edit"
-        ).split()
+        assert (
+            label_of(page).inner_text().split()
+            == ["Sunset", "One", "Ada", "Painter", "1888", "A", "quiet", "harbor.", "Seascapes", "Harbors", "dusk", "oil", "Curator’s", "notes", "Not", "curated", "File", "details", "Edit"]
+        )
 
 
 def test_label_without_metadata_leaves_no_gaps(
@@ -46,7 +46,7 @@ def test_label_without_metadata_leaves_no_gaps(
         assert label.inner_text().split("\n\n") == [
             "Sunset One",
             "Artist unknown",
-            "File details\nAdd details",
+            "Curator’s notes\nNot curated\nFile details\nAdd details",
         ]
         assert label.get_by_role("list").count() == 0
 
@@ -64,10 +64,10 @@ def test_label_shows_the_style_under_the_year(
         page.request.patch(address, data={"style": "Post-Impressionism"})
         label = label_of(page)
         expect(label.get_by_text("Post-Impressionism", exact=True)).to_be_visible()
-        assert label.inner_text().split() == (
-            "Sunset One Artist unknown 1888 Post-Impressionism A quiet harbor. "
-            "File details Add details"
-        ).split()
+        assert (
+            label.inner_text().split()
+            == ["Sunset", "One", "Artist", "unknown", "1888", "Post-Impressionism", "A", "quiet", "harbor.", "Curator’s", "notes", "Checked", "by", "you", "File", "details", "Add", "details"]
+        )
 
 
 def test_file_details_open_on_request(
@@ -80,7 +80,8 @@ def test_file_details_open_on_request(
 
         page.keyboard.press("Tab")
         expect(page.get_by_role("link", name="Back to wall")).to_be_focused()
-        for _ in range(6):  # The buttons and the artwork on either side.
+        # The buttons, the artwork on either side, and the Curator's notes.
+        for _ in range(7):
             page.keyboard.press("Tab")
         toggle = label.get_by_role("button", name="File details")
         expect(toggle).to_be_focused()

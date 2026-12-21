@@ -14,9 +14,15 @@ function statusOf({
   starting,
   words,
   sourcesVisited,
+  considered,
 }: Lookup): string {
   if (starting) {
-    return "Searching…";
+    return considered ? "Loading what the Curator considered…" : "Searching…";
+  }
+  if (considered && answers) {
+    return answers.length > 0
+      ? "The Curator considered these. Pick the one that matches your picture, or search again."
+      : "The Curator considered nothing that is still there. Search again.";
   }
   if (!answers) {
     return words.trim() ? "" : "Enter a title or an artist to search for.";

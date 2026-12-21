@@ -8,6 +8,8 @@ from dataclasses import dataclass
 
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
+from artwall.catalog.codec import detail_from_row, update_row
+from artwall.catalog.curation import Suggested, with_suggested
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry
 
 ProposedLists = dict[ListName, tuple["ProposedEntry", ...]]
@@ -24,6 +26,8 @@ class ProposedEntry:
     reason: str
     # It is one of the starter lists'.
     starter: bool
+    # The works for which the Curator suggested it while curating.
+    works: int = 0
 
 
 def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
@@ -51,6 +55,40 @@ def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
     )
 
 
+def suggest_for_work(
+    connection: sqlite3.Connection, suggested: Suggested, artwork_id: str
+) -> None:
+    """Suggest an entry that the lists lack for a work, unless it was dismissed."""
+    list_name, key = suggested.list_name, name_key(suggested.name)
+    entry = ProposedEntry(suggested.name, suggested.description, "", False)
+    suggest(connection, {list_name: (entry,)})
+    connection.execute(
+        "INSERT INTO list_suggestion_works (list_name, name_key, artwork_id)"
+        " SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM list_suggestions"
+        " WHERE list_name = ? AND name_key = ? AND NOT dismissed)"
+        " ON CONFLICT DO NOTHING",
+        (list_name, key, artwork_id, list_name, key),
+    )
+
+
+def _give(
+    connection: sqlite3.Connection, list_name: ListName, key: str, name: str
+) -> None:
+    """Give a new entry to the works for which the Curator suggested it."""
+    for row in connection.execute(
+        "DELETE FROM list_suggestion_works WHERE list_name = ? AND name_key = ?"
+        " RETURNING artwork_id",
+        (list_name, key),
+    ).fetchall():
+        found = connection.execute(
+            "SELECT * FROM artworks WHERE id = ?", (row["artwork_id"],)
+        ).fetchone()
+        if found is not None:
+            update_row(
+                connection, with_suggested(detail_from_row(found), list_name, name)
+            )
+
+
 def add_suggestion(
     connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> bool:
@@ -65,6 +103,7 @@ def add_suggestion(
     add_entry(
         connection, list_name, row["name"], description=row["description"], by_user=True
     )
+    _give(connection, list_name, name_key(name), row["name"])
     return True
 
 
@@ -72,6 +111,10 @@ def dismiss_suggestion(
     connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> bool:
     """Dismiss a suggestion for good, or tell that there is no such suggestion."""
+    connection.execute(
+        "DELETE FROM list_suggestion_works WHERE list_name = ? AND name_key = ?",
+        (list_name, name_key(name)),
+    )
     return bool(
         connection.execute(
             "UPDATE list_suggestions SET dismissed = 1"
@@ -85,11 +128,19 @@ def waiting_suggestions(connection: sqlite3.Connection) -> ProposedLists:
     """Return the suggestions that wait for the user, in the order of their names."""
     found: dict[ListName, list[ProposedEntry]] = {name: [] for name in LIST_NAMES}
     for row in connection.execute(
-        "SELECT * FROM list_suggestions WHERE NOT dismissed ORDER BY name_key"
+        "SELECT *, (SELECT count(*) FROM list_suggestion_works AS one"
+        " JOIN artworks ON artworks.id = one.artwork_id"
+        " WHERE one.list_name = suggested.list_name"
+        " AND one.name_key = suggested.name_key) AS works"
+        " FROM list_suggestions AS suggested WHERE NOT dismissed ORDER BY name_key"
     ):
         found[row["list_name"]].append(
             ProposedEntry(
-                row["name"], row["description"], row["reason"], bool(row["starter"])
+                row["name"],
+                row["description"],
+                row["reason"],
+                bool(row["starter"]),
+                row["works"],
             )
         )
     return {name: tuple(entries) for name, entries in found.items()}

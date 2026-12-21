@@ -97,7 +97,7 @@ How far an artwork's details have come: Not curated, Waiting, Curated, Unable to
 _Avoid_: state, progress
 
 **Origin**:
-Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin, not a value for each origin.
+Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin, not a value for each origin.
 _Avoid_: provenance, override
 
 **Source**:
@@ -121,7 +121,7 @@ The complete lists of styles, tags, and collections that the Curator proposes af
 _Avoid_: taxonomy, generated lists
 
 **Suggestion**:
-An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used. It waits on the lists until the user adds or dismisses it, and a dismissed one is not offered again.
+An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used, or that the Curator offers for the works it curates, with the number of those works. It waits on the lists until the user adds it, which gives it to those works, or dismisses it, and a dismissed one is not offered again.
 _Avoid_: recommendation
 
 **Curator's log**:
@@ -129,8 +129,16 @@ The full record of the 50 latest tasks, which a user can switch on in Artwall se
 _Avoid_: trace, debug log
 
 **Curator's notes**:
-The Curator's short explanation of what it found and why.
+The Curator's short explanation of what it found and why, in plain text.
 _Avoid_: comments, log
+
+**Match**:
+A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it.
+_Avoid_: hit, identification
+
+**Trial of the Curator**:
+Curating many works with the connected model in each way of working, into a report page that the owner marks right or wrong, without changing the catalog.
+_Avoid_: benchmark, evaluation
 
 **Favorite**:
 An artwork marked as a personal shortcut, distinct from a collection.

@@ -38,7 +38,7 @@ def reading(artwork: str) -> Task:
         goal="Read the artwork and describe it.",
         request=f"Read the artwork {artwork}.",
         tools=("read_artwork", "find_art"),
-        artwork_id=artwork,
+        artwork_ids=(artwork,),
     )
 
 

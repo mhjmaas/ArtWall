@@ -10,6 +10,18 @@ interface SuggestionsProps {
   onDismiss: (entry: ProposedEntry) => void;
 }
 
+/** Why the Curator suggests an entry: what it said, or the works that it fits. */
+function reasonOf(list: ListName, { reason, works }: ProposedEntry): string {
+  if (reason || !works) {
+    return reason;
+  }
+  const counted = works === 1 ? "1 work" : `${works.toLocaleString("en-US")} works`;
+  if (list === "styles") {
+    return `${counted} ${works === 1 ? "fits" : "fit"} none of yours well.`;
+  }
+  return `It fits ${counted}.`;
+}
+
 /** What later suggestions of the Curator add to a list, until the user decides. */
 export default function Suggestions({
   list,
@@ -28,7 +40,7 @@ export default function Suggestions({
             <b>
               The Curator suggests a {LIST_WORDS[list].one}: {entry.name}.
             </b>{" "}
-            {entry.reason}
+            {reasonOf(list, entry)}
           </p>
           <button type="button" className="text-link" onClick={() => onAdd(entry)}>
             Add it

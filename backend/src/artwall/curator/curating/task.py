@@ -1,0 +1,89 @@
+"""The task that curates artwork: its goal, its tools, and its limits."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Literal
+
+from pydantic_ai import Tool
+
+from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.search_text import name_key
+from artwall.curator.curating.tool import Saved, save_details_tool
+from artwall.curator.task import Task, TaskLimits
+from artwall.curator.tools.answers import reported
+
+GOAL = (
+    "Fill in the details of works of art in the user's collection, with facts from"
+    " the user's metadata sources. Read each work: its file name and folder often"
+    " hold the artist and the title, in many forms. Look at its picture when you"
+    " can. Search the sources with the words that most likely find it, and compare"
+    " the pictures of the results with the user's picture. The year does not decide"
+    " a match, because files rarely have it. Say “the same work” only when a result"
+    " is clearly the same work, and give its reference; otherwise say “no clear"
+    " match”, with the results you considered and why none is the same. Never give"
+    " a title, artist, year, or link of your own: they come only from the result."
+    " Then save the details of each work with save_details, and write short notes"
+    " for the user in plain words: what you found, and why."
+)
+LIMITS = TaskLimits()
+
+# One work of art per task, or a few by the same artist together. The test with a
+# real model (#57) tells which works best; the queue (#58) uses this setting.
+Together = Literal["one", "by-artist"]
+TOGETHER: Together = "one"
+# At most this many works by the same artist in one task.
+MOST_TOGETHER = 4
+
+
+def grouped(
+    records: Sequence[ArtworkRecord], together: Together = TOGETHER
+) -> list[tuple[str, ...]]:
+    """Return the Artwork IDs of each task, in the order of their first work.
+
+    Works without an artist go alone, because nothing tells that they belong
+    together.
+    """
+    if together == "one":
+        return [(record.id,) for record in records]
+    groups: list[list[str]] = []
+    filling: dict[str, list[str]] = {}
+    for record in records:
+        key = name_key(record.artist or "")
+        group = filling.get(key) if key else None
+        if group is None or len(group) == MOST_TOGETHER:
+            group = []
+            groups.append(group)
+            if key:
+                filling[key] = group
+        group.append(record.id)
+    return [tuple(group) for group in groups]
+
+
+def curating_task(
+    artwork_ids: tuple[str, ...], saved: Saved, limits: TaskLimits = LIMITS
+) -> Task:
+    """Return the task for one work of art, or a few by the same artist. Its tool
+    keeps what it accepts in saved, until the task is done."""
+    many = len(artwork_ids) > 1
+    listed = ", ".join(f"“{artwork_id}”" for artwork_id in artwork_ids)
+    return Task(
+        name="Curating",
+        goal=GOAL,
+        request=(
+            f"Curate the works of art with the IDs {listed}, by the same artist."
+            if many
+            else f"Curate the work of art with the ID {listed}."
+        ),
+        tools=(
+            "read_artwork",
+            "look_at_picture",
+            "find_art",
+            "read_lists",
+            "search_sources",
+            "look_at_found_picture",
+        ),
+        extra=(Tool(reported(save_details_tool(artwork_ids, saved))),),
+        limits=limits,
+        artwork_ids=artwork_ids,
+    )

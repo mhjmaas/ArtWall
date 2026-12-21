@@ -1,0 +1,142 @@
+"""Browser coverage for the Curator's notes on the label, and curating one artwork
+again from there."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+from playwright.sync_api import Browser, expect
+
+from pages.curator_notes import (
+    MATCH,
+    NO_MATCH,
+    curate_again,
+    curator_at_work,
+    open_notes,
+    status,
+)
+from pages.detail import label_of, position_of
+from pages.lookup_panel import fill_box, result, result_rows
+from pages.lookup_panel import status as lookup_status
+from support.fake_source import Museum
+from support.folder_walls import PHONE
+
+
+def test_curate_again_finds_the_same_work_and_tells_where_its_details_came_from(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_at_work(browser, art_root, tmp_path / "data", museum, MATCH) as (
+        page,
+        _,
+    ):
+        expect(status(page)).to_have_text("Not curated")
+        opened = open_notes(page)
+        expect(opened).to_contain_text("The Curator has not looked at this work yet.")
+
+        curate_again(page)
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("The Bedroom")
+        expect(status(page)).to_have_text("Curated")
+        expect(opened).to_contain_text(
+            "The file name gives the title, and the museum lists this work."
+        )
+        origins = opened.get_by_role("definition")
+        expect(opened.get_by_role("term")).to_have_text(["Museum", "Curator"])
+        expect(origins).to_have_text(
+            ["Title, artist, year, style", "Description, rewritten from Museum"]
+        )
+        expect(label_of(page)).to_contain_text("His room in Arles, with its bed.")
+        link = opened.get_by_role("link", name="Open on Museum")
+        expect(link).to_have_attribute("href", "https://museum.example/works/28560")
+        opened.get_by_text("What it did").click()
+        expect(opened.get_by_role("listitem").first).to_have_text(
+            "Searched Museum for “Sunset One”"
+        )
+        expect(label_of(page)).to_contain_text("Vincent van Gogh")
+
+
+def test_unable_to_match_stands_out_and_its_candidates_open_in_the_lookup(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_at_work(browser, art_root, tmp_path / "data", museum, NO_MATCH) as (
+        page,
+        _,
+    ):
+        opened = open_notes(page)
+        curate_again(page)
+
+        expect(status(page)).to_have_text("Unable to match")
+        expect(status(page)).to_have_class(re.compile("curation-status-unmatched"))
+        expect(opened).to_contain_text("No result is clearly yours.")
+        expect(page.get_by_role("heading", level=1)).to_have_text("Sunset One")
+        expect(opened.get_by_role("term")).to_have_text(["Your file", "Curator"])
+        expect(opened.get_by_role("definition")).to_have_text(["Title", "Tags"])
+        opened.get_by_text("It considered 2 works").click()
+        link = opened.get_by_role("link", name="The Blue Room")
+        expect(link).to_have_attribute("href", "https://museum.example/works/100")
+        expect(opened.get_by_text("Other colours")).to_be_visible()
+        searched = len(museum.requests)
+
+        opened.get_by_role("button", name="Look it up yourself").click()
+
+        expect(lookup_status(page)).to_contain_text("The Curator considered these.")
+        expect(result_rows(page)).to_have_count(2)
+        expect(result(page, "The Blue Room")).to_be_visible()
+        assert len(museum.requests) == searched
+        result(page, "The Bedroom").click()
+        expect(fill_box(page)).to_contain_text("Museum has")
+
+
+def test_a_curated_work_that_leaves_the_filters_stays_open_with_its_neighbors(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_at_work(
+        browser,
+        art_root,
+        tmp_path / "data",
+        museum,
+        MATCH,
+        address="/?status=not-curated",
+    ) as (page, _):
+        open_notes(page)
+        curate_again(page)
+
+        expect(page.get_by_role("heading", level=1)).to_have_text("The Bedroom")
+        expect(position_of(page)).to_contain_text("No longer among")
+        expect(page.get_by_role("button", name="Next artwork")).to_be_enabled()
+
+
+def test_when_the_task_fails_it_says_so_and_nothing_changes(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    wrong = [[("save_details", {"id": "<this work>", "verdict": "maybe"})]] * 5
+    with curator_at_work(browser, art_root, tmp_path / "data", museum, wrong) as (
+        page,
+        _,
+    ):
+        opened = open_notes(page)
+        curate_again(page)
+
+        expect(opened.get_by_role("status")).to_have_text(
+            "Stopped: the model kept asking for what its tools cannot do."
+            " Nothing about this work changed."
+        )
+        expect(status(page)).to_have_text("Not curated")
+        expect(opened.get_by_role("button", name="Curate again")).to_be_visible()
+
+
+def test_on_a_phone_the_notes_and_the_lookup_fit(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_at_work(
+        browser, art_root, tmp_path / "data", museum, NO_MATCH, screen=PHONE
+    ) as (page, _):
+        opened = open_notes(page)
+        curate_again(page)
+        expect(status(page)).to_have_text("Unable to match")
+        width = page.evaluate("document.documentElement.scrollWidth")
+        assert width <= PHONE["width"]
+        opened.get_by_role("button", name="Look it up yourself").click()
+
+        expect(result(page, "The Blue Room")).to_be_visible()

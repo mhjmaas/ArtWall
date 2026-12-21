@@ -36,3 +36,8 @@ def opened_artwork(
 def label_of(page: Page) -> Locator:
     """Return the museum label."""
     return page.get_by_role("region", name="Artwork label")
+
+
+def position_of(page: Page) -> Locator:
+    """Return where the artwork is among the works of the wall, on the ledge."""
+    return page.locator(".detail-position")

@@ -12,6 +12,8 @@ from pydantic_ai.models import Model
 
 from artwall.curator.connection import Connection
 from artwall.curator.store import ModelStore, StoredModel
+from support.fake_source import Museum
+from support.lookup_requests import add_museum
 from support.scripted_model import Script
 
 
@@ -57,3 +59,16 @@ def mark_folders(client: TestClient, marks: dict[str, str] = MARKS) -> None:
             "/api/folders/mark", json={"folder": folder, "kind": kind}
         )
         assert response.status_code == 200, response.text
+
+
+def only_sources(client: TestClient, *museums: Museum) -> list[str]:
+    """Switch the starting sources off, and add the museums."""
+    for source in client.get("/api/sources").json()["sources"]:
+        switched = client.put(
+            f"/api/sources/{source['id']}/enabled", json={"enabled": False}
+        )
+        assert switched.status_code == 200, switched.text
+    return [
+        add_museum(client, museum, name=f"Museum {number}")
+        for number, museum in enumerate(museums, start=1)
+    ]

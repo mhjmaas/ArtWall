@@ -1,0 +1,68 @@
+"""The results that the Curator considered for an artwork, to look up from."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from artwall.artworks.record import Candidate
+from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.search import SourceResult
+from artwall.lookup.settings import blank
+from artwall.lookup.source import Source
+from artwall.lookup.store import SourceNotFoundError, SourceStore
+
+
+@dataclass
+class ConsideredSource:
+    """One source with the results of it that the Curator considered."""
+
+    source: Source
+    # It was removed since, so that its pictures cannot be fetched.
+    gone: bool = False
+    results: list[SourceResult] = field(default_factory=list)
+
+
+def _result(candidate: Candidate, picture: bool) -> SourceResult:
+    return SourceResult(
+        title=candidate.title,
+        artist=candidate.artist,
+        year=candidate.year,
+        style=candidate.style,
+        description=candidate.description,
+        tags=candidate.tags,
+        picture=candidate.picture if picture else None,
+        link=candidate.link,
+    )
+
+
+def considered_by_source(
+    candidates: tuple[Candidate, ...], sources: SourceStore
+) -> list[ConsideredSource]:
+    """Return the considered results by source, in the order of the candidates.
+
+    A source that is gone has no settings to fetch a picture with, so its results
+    come without one.
+    """
+    by_source: dict[str, ConsideredSource] = {}
+    for candidate in candidates:
+        found = by_source.get(candidate.source_id)
+        if found is None:
+            try:
+                found = ConsideredSource(sources.get(candidate.source_id))
+            except SourceNotFoundError:
+                found = ConsideredSource(
+                    blank(candidate.source_id, candidate.source), gone=True
+                )
+            by_source[candidate.source_id] = found
+        found.results.append(_result(candidate, picture=not found.gone))
+    return list(by_source.values())
+
+
+def remembered(
+    considered: list[ConsideredSource], recent: RecentResults
+) -> list[tuple[Source, list[str], list[SourceResult]]]:
+    """Give each result a reference, as a search does."""
+    return [
+        (one.source, recent.remember(one.source, one.results), one.results)
+        for one in considered
+    ]

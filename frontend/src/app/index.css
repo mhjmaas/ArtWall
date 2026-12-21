@@ -9,6 +9,7 @@
 @import "../features/filters/options.css";
 @import "../features/filters/matches.css";
 @import "../features/detail/detail.css";
+@import "../features/curating/curating.css";
 @import "../features/detail/detail-ledge.css";
 @import "../features/detail/detail-slide.css";
 @import "../features/detail/detail-zoom.css";

@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { reasonOf, RequestError } from "@/lib/api";
-import { searchSource, type FoundResult } from "@/lib/lookupApi";
+import {
+  requestConsidered,
+  searchSource,
+  type FoundResult,
+} from "@/lib/lookupApi";
 import { requestSources } from "./sourceApi";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
@@ -30,6 +34,8 @@ interface LookupState {
   /** The user was at the metadata sources after the last search. */
   sourcesVisited: boolean;
   chosen: FoundResult | null;
+  /** The answers are what the Curator considered, not a search. */
+  considered: boolean;
 }
 
 const CLOSED: LookupState = {
@@ -40,12 +46,15 @@ const CLOSED: LookupState = {
   error: null,
   sourcesVisited: false,
   chosen: null,
+  considered: false,
 };
 
 export interface Lookup extends LookupState {
   /** There is room for the results beside the form. Otherwise they take its place. */
   beside: boolean;
   show: (words: string) => void;
+  /** Open with the results that the Curator considered for an artwork. */
+  showConsidered: (artworkId: string, words: string) => void;
   close: () => void;
   setWords: (words: string) => void;
   search: () => void;
@@ -103,7 +112,7 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
           ) ?? null,
       }));
 
-    const start = { answers: null, error: null, chosen: null };
+    const start = { answers: null, error: null, chosen: null, considered: false };
     if (!words.trim()) {
       update({ ...start, starting: false });
       return;
@@ -143,9 +152,43 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
     }
   };
 
+  const showConsidered = async (artworkId: string, words: string) => {
+    requestRef.current?.abort();
+    const request = new AbortController();
+    requestRef.current = request;
+    setState({ ...CLOSED, open: true, words, starting: true, considered: true });
+    try {
+      const sources = await requestConsidered(
+        artworkId,
+        AbortSignal.any([request.signal, AbortSignal.timeout(TIMEOUT_MS)]),
+      );
+      if (!request.signal.aborted) {
+        update({
+          starting: false,
+          answers: sources.map(({ id, name, results }) => ({
+            id,
+            name,
+            results,
+            searching: false,
+            problem: null,
+            busy: false,
+          })),
+        });
+      }
+    } catch (error: unknown) {
+      if (!request.signal.aborted) {
+        update({
+          starting: false,
+          error: `What the Curator considered could not be loaded. ${reasonOf(error)}`,
+        });
+      }
+    }
+  };
+
   return {
     ...state,
     beside,
+    showConsidered: (artworkId, words) => void showConsidered(artworkId, words),
     show: (words) => {
       update({ open: true });
       // What was typed and found before is still there.

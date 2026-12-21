@@ -66,6 +66,10 @@ class Curator:
         self._connect = connect or connected_model(limits)
         self._at_once = AtOnce()
 
+    def ways(self) -> Ways:
+        """Return how to work with the stored model, by what its last test found."""
+        return ways_of(self._store.get())
+
     def connected(self) -> bool:
         """Tell whether there is a model to run tasks on."""
         return self._store.get().connection.complete
@@ -76,9 +80,15 @@ class Curator:
         *,
         on_step: Callable[[str], None] | None = None,
         seen: dict[str, str] | None = None,
+        ways: Ways | None = None,
+        keep_steps: bool = True,
     ) -> TaskOutcome:
         """Run a task on the stored model, telling every step as it is taken, and
-        keeping the works of art that it sees in seen."""
+        keeping the works of art that it sees in seen.
+
+        It works with the model in the ways that its test found, unless told
+        others. Unless told not to, the steps are kept with the task's artworks.
+        """
         stored = await run_in_threadpool(self._store.get)
         if not stored.connection.complete:
             raise NoModelError
@@ -90,30 +100,39 @@ class Curator:
             outcome = await run_task(
                 task,
                 model,
-                ways_of(stored),
+                ways or ways_of(stored),
                 self.library,
                 on_step=on_step,
                 seen=seen,
             )
             seconds = time.monotonic() - started
-        await run_in_threadpool(self._keep, task, outcome, started_at, seconds)
+        await run_in_threadpool(
+            self._keep, task, outcome, started_at, seconds, keep_steps
+        )
         return outcome
 
     def _keep(
-        self, task: Task, outcome: TaskOutcome, started_at: float, seconds: float
+        self,
+        task: Task,
+        outcome: TaskOutcome,
+        started_at: float,
+        seconds: float,
+        steps: bool,
     ) -> None:
-        """Keep the steps with the artwork, and the record in the log if it is on."""
-        title = task.name
-        if task.artwork_id is not None:
-            catalog = self.library.catalog
-            catalog.keep_curator_steps(task.artwork_id, outcome.steps)
-            artwork = catalog.find(task.artwork_id)
-            title = artwork.title if artwork is not None else title
+        """Keep the steps with the artworks, and the record in the log if it is on."""
+        titles = []
+        catalog = self.library.catalog
+        for artwork_id in task.artwork_ids:
+            if steps:
+                catalog.keep_curator_steps(artwork_id, outcome.steps)
+            artwork = catalog.find(artwork_id)
+            if artwork is not None:
+                titles.append(artwork.title)
         self.log.keep(
             LoggedTask(
                 id=uuid.uuid4().hex,
                 started_at=started_at,
-                title=title,
+                title=", ".join(titles) or task.name,
                 result=outcome.result,
                 seconds=round(seconds, 1),
                 entries=outcome.entries,

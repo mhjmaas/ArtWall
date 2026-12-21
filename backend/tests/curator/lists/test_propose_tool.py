@@ -179,7 +179,7 @@ def test_the_task_reads_the_art_and_proposes_but_searches_and_changes_nothing() 
     )
     assert [tool.name for tool in task.extra] == ["propose_lists"]
     assert task.limits == TaskLimits(requests=200, seconds=30 * 60)
-    assert task.artwork_id is None
+    assert task.artwork_ids == ()
 
 
 def test_reading_an_artwork_counts_as_looking_into_its_folder(

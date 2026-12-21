@@ -72,8 +72,8 @@ class Task:
     # tools.answers.reported, so that it reports its steps as the others do.
     extra: tuple[Tool[Workbench], ...] = ()
     limits: TaskLimits = TaskLimits()
-    # The artwork it is about, which keeps the steps of its latest task.
-    artwork_id: str | None = None
+    # The artworks it is about, which keep the steps of their latest task.
+    artwork_ids: tuple[str, ...] = ()
 
 
 # The limit that stopped a task, and what else did.

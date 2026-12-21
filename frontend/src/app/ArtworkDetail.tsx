@@ -25,6 +25,8 @@ import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useSending } from "@/features/sending/useSending";
 import { useSwipe } from "@/features/detail/useSwipe";
 import { ErrorNotice, WallWords } from "@/components/WallMessage";
+import CuratorNotes from "@/features/curating/CuratorNotes";
+import { useCurating } from "@/features/curating/useCurating";
 import { placeLabel, type FilterState, type WallState } from "@/lib/wallState";
 
 interface ArtworkDetailProps {
@@ -42,6 +44,8 @@ interface ArtworkDetailProps {
   /** It has gone from the catalog while the form is open. */
   missing: boolean;
   onEdited: (artwork: CompleteArtwork) => void;
+  /** The Curator curates it now, so that it stays open as after an edit. */
+  onCurating: () => void;
   /** Its file was renamed or changed, which gave it another Artwork ID. */
   onFollow: (artworkId: string) => void;
   onMove: (artworkId: string) => void;
@@ -69,6 +73,7 @@ export default function ArtworkDetail({
   onEditingChange,
   missing,
   onEdited,
+  onCurating,
   onFollow,
   onMove,
   onShow,
@@ -114,6 +119,15 @@ export default function ArtworkDetail({
   });
   const { form } = editing;
   const lookup = useLookup(editingOpen, covered);
+  // As after saving its details, a curated work stays open with its neighbors.
+  const curating = useCurating(artworkId, (curated) => {
+    replace(curated);
+    onEdited(curated);
+  });
+  const curateAgain = () => {
+    onCurating();
+    curating.start();
+  };
   const rememberPlace = useBehindSources(covered);
   // The one in the form stays there, whatever becomes of it in the catalog.
   const shown = artwork ?? form?.original ?? null;
@@ -273,6 +287,20 @@ export default function ArtworkDetail({
             onOpenWall={onOpenWall}
             onEdit={sending.pending ? null : editing.start}
             editButtonRef={editFocus.sideButtonRef}
+            curatorNotes={
+              <CuratorNotes
+                artwork={shown}
+                curating={{ ...curating, start: curateAgain }}
+                onLookItUp={
+                  sending.pending || !editing.start
+                    ? null
+                    : () => {
+                        editing.start?.();
+                        lookup.showConsidered(shown.id, shown.title);
+                      }
+                }
+              />
+            }
           />
         )}
         {/* Always there, so that a new text in it is announced. */}

@@ -12,7 +12,8 @@ from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
-from artwall.catalog.codec import detail_from_row, record_from_row, row_from_record
+from artwall.catalog.codec import detail_from_row, record_from_row, update_row
+from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
 from artwall.catalog.edit import spelled_as_listed as spelled
 from artwall.catalog.folder_mark_store import FolderMarkStore
@@ -20,6 +21,7 @@ from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folder
 from artwall.catalog.lists.changes import following_lists
 from artwall.catalog.lists.entries import add_names_from_files
 from artwall.catalog.lists.store import ListStore
+from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.matcher import CatalogMatcher
 from artwall.catalog.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.queries import (
@@ -317,8 +319,31 @@ class Catalog:
             record = detail_from_row(row)
             record = apply_edit(record, spelled(connection, record, edit))
             add_to_lists(connection, record)
-            values = row_from_record(record)
-            columns = ", ".join(f"{column} = :{column}" for column in values)
-            connection.execute(f"UPDATE artworks SET {columns} WHERE id = :id", values)
-            advance_snapshot(connection)
+            _write(connection, record)
         return record
+
+    def save_curation(
+        self, artwork_id: str, curation: Curation
+    ) -> ArtworkRecord | None:
+        """Save what the Curator found, and return the artwork, or None if unknown.
+
+        What the artwork is now decides, so values that a user filled in while the
+        Curator was busy stay. Raises NotArtError for what is no art (any more).
+        """
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = self._find(connection, artwork_id)
+            if row is None:
+                return None
+            record = apply_curation(detail_from_row(row), curation)
+            _write(connection, record)
+            for one in curation.suggestions:
+                suggest_for_work(connection, one, record.id)
+        return record
+
+
+def _write(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
+    """Store an artwork as it is now, in a new snapshot."""
+    update_row(connection, record)
+    advance_snapshot(connection)

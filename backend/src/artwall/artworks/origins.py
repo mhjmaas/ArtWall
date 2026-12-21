@@ -13,7 +13,8 @@ NameOrigins = Mapping[str, "Origin"]
 
 @dataclass(frozen=True)
 class Origin:
-    """Who provided a value. Only a source has a name and a link."""
+    """Who provided a value. A source has a name and a link, and so has the Curator
+    for a value that it rewrote from a source's."""
 
     type: OriginType
     name: str | None = None

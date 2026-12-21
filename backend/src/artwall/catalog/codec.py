@@ -5,11 +5,11 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Mapping
-from dataclasses import replace
+from dataclasses import asdict, replace
 from typing import Any
 
 from artwall.artworks.origins import Origin, Origins
-from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.record import ArtworkRecord, Candidate
 from artwall.artworks.search_text import search_columns
 
 
@@ -53,6 +53,16 @@ def _decode_origins(value: str) -> Origins:
         raise ValueError("Invalid origins in catalog") from error
 
 
+def _decode_candidates(value: str) -> tuple[Candidate, ...]:
+    try:
+        return tuple(
+            Candidate(**{**one, "tags": tuple(one["tags"])})
+            for one in json.loads(value)
+        )
+    except (TypeError, KeyError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid candidates in catalog") from error
+
+
 def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
     """Return every column of an artwork but its place in the catalog order."""
     return {
@@ -62,6 +72,9 @@ def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
         "removed_tags": json.dumps(record.removed_tags),
         "removed_collections": json.dumps(record.removed_collections),
         "curator_steps": json.dumps(record.curator_steps),
+        "curator_candidates": json.dumps(
+            [asdict(one) for one in record.curator_candidates]
+        ),
         "origins": _encode_origins(record.origins),
         **search_columns(record),
     }
@@ -99,7 +112,15 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
         curation_status=row["curation_status"],
         curators_notes=row["curators_notes"],
         curator_steps=string_list(row["curator_steps"]),
+        curator_candidates=_decode_candidates(row["curator_candidates"]),
         origins=_decode_origins(row["origins"]),
         removed_tags=string_list(row["removed_tags"]),
         removed_collections=string_list(row["removed_collections"]),
     )
+
+
+def update_row(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
+    """Store everything about an artwork as it is now."""
+    values = row_from_record(record)
+    columns = ", ".join(f"{column} = :{column}" for column in values)
+    connection.execute(f"UPDATE artworks SET {columns} WHERE id = :id", values)

@@ -15,6 +15,25 @@ CurationStatus = Literal[
 
 
 @dataclass(frozen=True)
+class Candidate:
+    """A result that the Curator considered, without finding it the same work."""
+
+    # The source as it was then, by its ID and name.
+    source_id: str
+    source: str
+    title: str | None
+    artist: str | None
+    year: int | None
+    style: str | None
+    description: str | None
+    tags: tuple[str, ...]
+    picture: str | None
+    link: str | None
+    # Why the Curator found it no clear match, in its words.
+    why: str
+
+
+@dataclass(frozen=True)
 class ArtworkRecord:
     """Cataloged artwork; collections are sidecar names, not folder membership.
 
@@ -46,6 +65,8 @@ class ArtworkRecord:
     curators_notes: str | None = None
     # What the Curator's latest task on it did, in plain words.
     curator_steps: tuple[str, ...] = ()
+    # The results that the Curator considered, when it found no clear match.
+    curator_candidates: tuple[Candidate, ...] = ()
     origins: Origins = field(default_factory=Origins)
     # What a user took off, so that nothing but a user adds it again.
     removed_tags: tuple[str, ...] = ()

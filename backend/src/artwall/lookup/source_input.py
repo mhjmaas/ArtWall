@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 import re
+from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
 from artwall.core.form_input import problem, tidy_text
 from artwall.lookup.contact import is_email_address
@@ -254,3 +255,11 @@ class ContactInput(BaseModel):
         if not is_email_address(address):
             raise problem("Enter an email address, such as you@example.org.")
         return address
+
+
+class ConsideredInput(BaseModel):
+    """The artwork whose results that the Curator considered to look up from."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: Annotated[str, Field(min_length=1, max_length=4_000)]

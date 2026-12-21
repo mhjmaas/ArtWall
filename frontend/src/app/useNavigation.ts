@@ -266,6 +266,12 @@ export function useNavigation() {
     moveTo(artworkId, null, view.editing);
   };
 
+  /** Keep the artwork open whatever becomes of it, as while it is edited: the
+   * Curator curates it now. */
+  const keepOpen = () => {
+    editedRef.current = view.detail?.artworkId ?? null;
+  };
+
   /** Open or close the form with the details of the artwork. */
   const changeEditing = (editing: boolean) => {
     if (editing) {
@@ -363,6 +369,7 @@ export function useNavigation() {
     moveTo,
     follow,
     changeEditing,
+    keepOpen,
     missing,
     closePage,
     openSources,

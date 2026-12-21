@@ -10,22 +10,10 @@ from fastapi.testclient import TestClient
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
 from artwall.curator.task import PLAIN, Task, Ways
+from support.curator_runs import only_sources
 from support.fake_source import Museum
-from support.lookup_requests import PICTURE_PATH, add_museum, picture
+from support.lookup_requests import PICTURE_PATH, picture
 from support.scripted_model import Script, Turn
-
-
-def only_sources(client: TestClient, *museums: Museum) -> list[str]:
-    """Switch the starting sources off, and add the museums."""
-    for source in client.get("/api/sources").json()["sources"]:
-        switched = client.put(
-            f"/api/sources/{source['id']}/enabled", json={"enabled": False}
-        )
-        assert switched.status_code == 200, switched.text
-    return [
-        add_museum(client, museum, name=f"Museum {number}")
-        for number, museum in enumerate(museums, start=1)
-    ]
 
 
 def run(curator: Curator, *turns: Turn, ways: Ways = PLAIN) -> Script:

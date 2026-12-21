@@ -15,8 +15,10 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+from artwall.catalog.store import Catalog
 from artwall.core.form_input import refused_field, validated
 from artwall.lookup.client import SourceBusyError, SourceError
+from artwall.lookup.considered import considered_by_source, remembered
 from artwall.lookup.contact import UnreadableContactError
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import (
@@ -32,6 +34,7 @@ from artwall.lookup.settings import applied, blank, paced
 from artwall.lookup.source import WIKIDATA_ID, FieldMapping, Source
 from artwall.lookup.source_input import (
     BuiltInTestInput,
+    ConsideredInput,
     ContactInput,
     LimitsInput,
     SearchInput,
@@ -225,10 +228,31 @@ def _busy(error: SourceBusyError) -> HTTPException:
 
 
 def create_lookup_router(
-    store: SourceStore, recent: RecentResults, courtesy: Courtesy
+    store: SourceStore, recent: RecentResults, courtesy: Courtesy, catalog: Catalog
 ) -> APIRouter:
     """Build the routes that contact a source because a user looks something up."""
     router = APIRouter()
+
+    @router.post("/api/lookup/considered")
+    def look_at_considered(payload: Annotated[Any, Body()]) -> dict[str, Any]:
+        """Return the results that the Curator considered for an artwork, by
+        source, to choose from as from a search."""
+        asked = validated(ConsideredInput, payload)
+        record = catalog.find(asked.id)
+        if record is None:
+            raise HTTPException(404, "Artwork not found")
+        with store_problems():
+            considered = considered_by_source(record.curator_candidates, store)
+        return {
+            "sources": [
+                {
+                    "id": source.id,
+                    "name": source.name,
+                    "results": list(map(_payload, references, results)),
+                }
+                for source, references, results in remembered(considered, recent)
+            ]
+        }
 
     @router.post("/api/sources/{source_id}/search")
     async def search_source(

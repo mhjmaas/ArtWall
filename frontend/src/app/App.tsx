@@ -161,6 +161,7 @@ export default function App() {
         onEditingChange={navigation.changeEditing}
         missing={navigation.missing}
         onEdited={wall.artworkEdited}
+        onCurating={navigation.keepOpen}
         onFollow={navigation.follow}
         onMove={navigation.moveTo}
         onShow={wall.showPositions}

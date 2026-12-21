@@ -1,4 +1,4 @@
-import { useId, useState, type Ref } from "react";
+import { useId, useState, type ReactNode, type Ref } from "react";
 import type { Artwork } from "@/lib/api";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import FileDetails from "./FileDetails";
@@ -13,6 +13,8 @@ interface ArtworkLabelProps {
   /** Open the form. Null while that is not possible. */
   onEdit: (() => void) | null;
   editButtonRef?: Ref<HTMLButtonElement>;
+  /** What the Curator did, above the file details. */
+  curatorNotes?: ReactNode;
 }
 
 /** Sidecars may repeat a name. */
@@ -32,6 +34,7 @@ export default function ArtworkLabel({
   onOpenWall,
   onEdit,
   editButtonRef,
+  curatorNotes,
 }: ArtworkLabelProps) {
   const [fileOpen, setFileOpen] = useState(false);
   const fileDetailsId = useId();
@@ -125,7 +128,10 @@ export default function ArtworkLabel({
           ))}
         </ul>
       )}
-      <div className="mt-3 flex items-center justify-between gap-4 border-t border-label-line">
+      {curatorNotes}
+      <div
+        className={`flex items-center justify-between gap-4 border-t border-label-line ${curatorNotes ? "" : "mt-3"}`}
+      >
         <button
           type="button"
           className="flex h-11.5 cursor-pointer items-center gap-2.5 pb-px font-semibold text-(--surface-soft) hover:text-(--surface-ink)"

@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import json
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -27,8 +28,10 @@ from pydantic_ai.messages import (
 )
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
-# A turn: tool calls by name and arguments, or a program as text.
-Turn = list[tuple[str, dict[str, Any]]] | str
+Calls = list[tuple[str, dict[str, Any]]]
+# A turn: tool calls by name and arguments, a program as text, or what makes the
+# calls from what the tools answered so far, such as the references they gave.
+Turn = Calls | str | Callable[["Script"], Calls]
 
 
 @dataclass
@@ -65,6 +68,8 @@ class Script:
         if turn_number >= len(self.turns):
             return ModelResponse(parts=[TextPart(self.last_words)])
         turn = self.turns[turn_number]
+        if callable(turn):
+            turn = turn(self)
         if isinstance(turn, str):
             return ModelResponse(parts=[ToolCallPart("run_code", {"code": turn})])
         return ModelResponse(

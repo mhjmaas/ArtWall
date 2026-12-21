@@ -1,0 +1,145 @@
+"""Test helpers that have the Curator curate one artwork, with a scripted model."""
+
+from __future__ import annotations
+
+import re
+import time
+from typing import Any
+from urllib.parse import quote
+
+from fastapi.testclient import TestClient
+
+from support.scripted_model import Calls, Script, Turn
+
+# A work of the fake museum that is the same as the Signac in the art root.
+LA_ROCHELLE = {
+    "id": 1,
+    "title": "La Rochelle",
+    "artist_title": "Paul Signac",
+    "date_start": 1912,
+    "style_title": "Pointillism",
+    "short_description": (
+        "<p>A harbour at La Rochelle in small dots of colour. Boats lie at the quay"
+        " under a light sky. Signac painted the port many times.</p>"
+    ),
+    "term_titles": ["harbour", "boats"],
+    "image_id": "1/rochelle",
+}
+# Another work of the same place, which is not the same work.
+ENTRANCE = {
+    **LA_ROCHELLE,
+    "id": 2,
+    "title": "Entrance to the Port of La Rochelle",
+    "date_start": 1921,
+    "short_description": None,
+    "image_id": "2/entrance",
+}
+MUSEUM_LINK = "https://museum.example/works/{}"
+
+
+def searching(words: str) -> Turn:
+    """A turn that searches the sources."""
+    return [("search_sources", {"words": words})]
+
+
+def found(script: Script, number: int = 0) -> str:
+    """Return the reference of a result that the searches of the task found."""
+    references = [
+        result["reference"]
+        for answer in script.answers
+        if isinstance(answer, dict)
+        for one in answer.get("sources", [])
+        for result in one.get("results", [])
+    ]
+    return references[number]
+
+
+def saving(artwork: str, **details: Any) -> Turn:
+    """A turn that saves details. A result given by its number among those that
+    were found is told by its reference, as the model has it."""
+    by_number = ("result", "description_from", "style_from")
+
+    def calls(script: Script) -> Calls:
+        given = {
+            name: found(script, value)
+            if name in by_number and isinstance(value, int)
+            else value
+            for name, value in details.items()
+        }
+        if "considered" in given:
+            given["considered"] = [
+                {"result": found(script, number), "why": why}
+                for number, why in given["considered"]
+            ]
+        return [
+            (
+                "save_details",
+                {
+                    "id": artwork,
+                    "verdict": "no clear match",
+                    "notes": "Nothing clear.",
+                    **given,
+                },
+            )
+        ]
+
+    return calls
+
+
+def statuses(client: TestClient) -> dict[str, Any]:
+    """Return how the Curator does with each work that it curates now or did."""
+    response = client.get("/api/curator/curating")
+    assert response.status_code == 200, response.text
+    works: dict[str, Any] = response.json()["works"]
+    return works
+
+
+def start(client: TestClient, artwork: str) -> dict[str, Any]:
+    """Ask the Curator to curate a work now."""
+    response = client.post("/api/curator/curating", json={"id": artwork})
+    assert response.status_code == 202, response.text
+    found: dict[str, Any] = response.json()
+    return found
+
+
+def curated(client: TestClient, artwork: str, timeout: float = 10) -> dict[str, Any]:
+    """Curate a work, and return how it ended once it is done."""
+    start(client, artwork)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = statuses(client).get(artwork)
+        if status is not None and not status["running"]:
+            ended: dict[str, Any] = status["ended"]
+            return ended
+        time.sleep(0.02)
+    raise AssertionError(f"The Curator did not finish: {statuses(client)}")
+
+
+def details(client: TestClient, artwork: str) -> dict[str, Any]:
+    """Return everything that is stored about a work."""
+    response = client.get(f"/api/art/{quote(artwork, safe='')}")
+    assert response.status_code == 200, response.text
+    found: dict[str, Any] = response.json()
+    return found
+
+
+def matching_each(words: str) -> Script:
+    """A model that searches once, and finds the first result the same work as
+    each work of its task."""
+
+    def save_each(script: Script) -> Calls:
+        asked = str(script.first_request())
+        return [
+            (
+                "save_details",
+                {
+                    "id": artwork,
+                    "verdict": "the same work",
+                    "result": found(script),
+                    "notes": "The file name gives the title.",
+                },
+            )
+            for artwork in re.findall(r"“(sha256:[^”]+)”", asked)
+        ]
+
+    return Script([searching(words), save_each])
