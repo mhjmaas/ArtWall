@@ -39,6 +39,8 @@ class FakeModel:
     key: str | None = None
     # Whether it tells about its models without the key.
     open_list: bool = False
+    # Whether it only takes what a web page needs, and refuses every POST.
+    only_pages: bool = False
     # The status and body that it answers with in place of its names.
     list_answer: tuple[int, str] | None = None
     # Whether it sends its names without ever coming to an end.
@@ -223,6 +225,9 @@ def open_model(**abilities: Any) -> Iterator[FakeModel]:
                 self.connection.close()
                 return
             if not self._allowed():
+                return
+            if model.only_pages:
+                self._send(405, _error("Method not allowed"))
                 return
             if self.path != "/v1/chat/completions" or not model.answers:
                 self._send(404, _error("Not found"))

@@ -7,15 +7,19 @@ import asyncio
 from openai import (
     APIStatusError,
     AuthenticationError,
-    NotFoundError,
     PermissionDeniedError,
 )
 
-from artwall.curator.connection import Limits, ask_nothing, model_names
+from artwall.curator.connection import (
+    Limits,
+    NoListError,
+    ask_nothing,
+    model_names,
+)
 from artwall.curator.problems import LOOKUP_FAILURES, Problem, lookup_problem
 
 # What a server answers to a path that it does not have, or not for this.
-_NO_LIST = (404, 405)
+_NOT_THERE = (404, 405)
 
 
 async def look_up_names(
@@ -37,13 +41,14 @@ async def _names(address: str, key: str | None, limits: Limits) -> list[str]:
     try:
         return await model_names(address, key, limits)
     except APIStatusError as error:
-        if error.status_code not in _NO_LIST:
+        if error.status_code not in _NOT_THERE:
             raise
     try:
         await ask_nothing(address, key, limits)
-    except (NotFoundError, AuthenticationError, PermissionDeniedError):
+    except (AuthenticationError, PermissionDeniedError):
         raise
-    except APIStatusError:
+    except APIStatusError as error:
+        if error.status_code in _NOT_THERE:
+            raise NoListError from error
         # It understood enough to refuse.
-        pass
     return []

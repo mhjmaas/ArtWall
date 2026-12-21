@@ -90,6 +90,14 @@ def test_an_answer_that_is_no_list(client: TestClient, answer: tuple[int, str]) 
     assert found["problem"]["message"] == "Something answers, but not as a model server"
 
 
+def test_a_web_server_that_refuses_the_request(client: TestClient) -> None:
+    """A model server would never refuse to be asked something."""
+    with open_model(names=None, only_pages=True) as model:
+        found = look_up(client, model.address)
+    assert found["problem"] is not None
+    assert found["problem"]["message"] == "Something answers, but not as a model server"
+
+
 def test_https_where_only_http_answers(client: TestClient) -> None:
     with open_model() as model:
         found = look_up(client, model.address.replace("http://", "https://"))
