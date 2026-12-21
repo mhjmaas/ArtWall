@@ -80,6 +80,24 @@ def stage_records(
         _stage_record(connection, merge_record(record, previous))
 
 
+def moved_paths(
+    connection: sqlite3.Connection,
+    records: Sequence[ArtworkRecord],
+    previous_ids: Sequence[str | None],
+) -> list[tuple[str, str]]:
+    """Return the old and new path of every artwork that moved, before publishing."""
+    moves = []
+    for record, previous_id in zip(records, previous_ids, strict=True):
+        if previous_id is None or previous_id == record.id:
+            continue
+        row = connection.execute(
+            "SELECT relative_path FROM artworks WHERE id = ?", (previous_id,)
+        ).fetchone()
+        if row["relative_path"] != record.relative_path:
+            moves.append((row["relative_path"], record.relative_path))
+    return moves
+
+
 def remember_former_ids(
     connection: sqlite3.Connection,
     records: Sequence[ArtworkRecord],

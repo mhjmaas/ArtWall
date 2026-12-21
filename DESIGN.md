@@ -294,12 +294,18 @@ In the page the ledge comes before the wall, so the keyboard reaches its control
 `WallMenu` holds what is needed now and then, on a label that rises 12px above the end of the ledge: 340px wide, or as wide as a phone. Each `MenuSection` has a title and its controls, 20px apart, and more sections only need to be put in. Escape, the button, and a press beside it close it, and the keyboard returns to the button. A press on the wall then does nothing else. Going on to another control closes it too. On a phone on its side the sections stand in two columns, so that all of it fits.
 
 - **Catalog:** the number of works and when they were last checked, such as "80,214 works, checked 12 minutes ago", and "Rescan art". While a scan runs, it counts the works so far. An error stands above the button, and so does that the catalog may be out of date. A running or failed scan shows on the wall too.
-- **Setup:** links to the pages with settings, such as "Metadata sources".
+- **Setup:** links to the pages with settings: "Artwall setup" and "Metadata sources".
 - **Lights:** "Daylight", "Evening", and "Match device", which follows the device and is on until another is chosen. The choice is remembered on the device.
 
 `.segments` are a few choices of which one is on, side by side in one border, 44px high. The chosen one is filled with ink.
 
 `.button-badge` on the menu's button is a 16px square of ink with an exclamation mark, at its top right corner. It means "The catalog may be out of date", which is also the button's description. Changes that are cataloged within 10 seconds never show it, so it does not flicker.
+
+### Artwall setup
+
+A page of its own on the wall, above a ledge with "Back to the wall" and "Changes are saved as you make them." Its parts are rows on a label at the side, 350px wide: a name and a note, such as "Folders" and "What is art, and what is not", with the open one filled with ink. Pages of their own, such as "Metadata sources", come after them as links. The open part is a label beside them, up to 1180px for both together, and below them under 1024px wide.
+
+- **Folders** (`FoldersPanel`): a row of at least 54px for the art root, its folders, and the folders in those that are open, each 42px further in, with a chevron for a folder that has folders. The count of pictures follows the name, with "12 set by you" for works with a kind of their own. At the end are three choices in one border, 38px high: "Art", "AI images", and "Other". A folder's own mark is filled with ink, and one that follows the folder around it is filled with `label-line`. On phones the choices go below the name, as wide as the row and 44px high. The list scrolls by itself from 500px on wider screens. A summary below it counts the works of art, and what is never sent to a model.
 
 ### Filter drawer
 

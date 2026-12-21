@@ -30,7 +30,8 @@ export interface Draft {
   artist: string;
   year: string;
   style: string;
-  kind: Kind;
+  /** Empty: as its folder. */
+  kind: Kind | "";
   description: string;
   tags: string[];
   collections: string[];
@@ -60,13 +61,18 @@ export function draftOf(artwork: CompleteArtwork): Draft {
     artist: artwork.artist ?? "",
     year: artwork.year === null ? "" : String(artwork.year),
     style: artwork.style ?? "",
-    kind: artwork.kind,
+    kind: ownKind(artwork),
     description: artwork.description ?? "",
     tags: artwork.tags,
     collections: artwork.collections,
     newTag: "",
     newCollection: "",
   };
+}
+
+/** The kind that a user chose for an artwork, or "" when it follows its folder. */
+function ownKind(artwork: CompleteArtwork): Kind | "" {
+  return artwork.origins.kind ? artwork.kind : "";
 }
 
 /** Find the existing spelling of a name. */
@@ -159,8 +165,8 @@ export function reviewDraft(
       problems.style = "Choose a style from the list, or none.";
     }
   }
-  if (draft.kind !== original.kind) {
-    changes.kind = draft.kind;
+  if (draft.kind !== ownKind(original)) {
+    changes.kind = draft.kind || null;
   }
   const description = tidyLines(draft.description);
   if (description !== tidyLines(original.description ?? "")) {

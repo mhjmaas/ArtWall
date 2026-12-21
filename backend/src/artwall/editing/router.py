@@ -33,7 +33,8 @@ class DetailsInput(BaseModel):
     artist: str | None = None
     year: int | None = None
     style: str | None = None
-    kind: ArtworkKind = "other"
+    # None follows the folder.
+    kind: ArtworkKind | None = None
     description: str | None = None
     tags: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
@@ -68,7 +69,7 @@ class DetailsInput(BaseModel):
     @field_validator("kind", mode="before")
     @classmethod
     def _check_kind(cls, value: object) -> object:
-        if value not in get_args(ArtworkKind):
+        if value is not None and value not in get_args(ArtworkKind):
             raise problem("Choose Art, AI image, or Other.")
         return value
 

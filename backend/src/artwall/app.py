@@ -12,6 +12,7 @@ from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.server_log import show_server_log
 from artwall.editing.router import create_edit_router
+from artwall.folder_marks.router import create_folder_mark_router
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.router import create_lookup_router, create_source_router
@@ -87,6 +88,9 @@ def create_app(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
     )
     app.include_router(create_saved_search_router(catalog.saved_searches))
+    app.include_router(
+        create_folder_mark_router(catalog.folder_marks, settings.art_root, follow_edit)
+    )
     sources = SourceStore(settings.data_dir)
     courtesy = Courtesy(
         settings.data_dir,

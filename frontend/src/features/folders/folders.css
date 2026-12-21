@@ -1,0 +1,156 @@
+/* The folders of the art root, each with the choice of what it holds. On phones,
+   the choice goes below the name, as wide as the row. */
+
+@layer components {
+  .folder-list {
+    max-height: 500px;
+    margin: 0 -8px;
+    padding: 0 8px;
+    overflow: hidden auto;
+    list-style: none;
+    scrollbar-width: thin;
+  }
+
+  .folder-row {
+    --indent: calc(max(0, var(--depth) * 42 - 18) * 1px);
+
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-height: 54px;
+    padding-inline-start: var(--indent);
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .folder-name {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 1.0625rem;
+    font-weight: 600;
+  }
+
+  .folder-name b {
+    min-width: 0;
+    font-weight: 600;
+  }
+
+  .folder-count {
+    flex: none;
+    margin-inline-start: 6px;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folder-open {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 30px;
+    height: 44px;
+    margin-inline-start: -6px;
+    cursor: pointer;
+  }
+
+  .folder-open svg {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    transition: rotate var(--duration-quick);
+  }
+
+  .folder-open[aria-expanded="true"] svg {
+    rotate: 90deg;
+  }
+
+  .folder-marks {
+    display: flex;
+    flex: none;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .folder-marks button {
+    height: 38px;
+    padding: 0 13px 1px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-quick),
+      color var(--duration-quick);
+  }
+
+  .folder-marks button + button {
+    border-inline-start: 1px solid
+      color-mix(in srgb, var(--surface-ink) 50%, var(--surface));
+  }
+
+  /* A folder that follows the one around it shows that one's mark, but lighter. */
+  .folder-marks button[aria-pressed="true"] {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .folder-marks button[data-followed] {
+    background: var(--color-label-line);
+    color: var(--surface-ink);
+  }
+
+  .folder-marks button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) {
+    .folder-marks button:hover:not([aria-pressed="true"]) {
+      background: color-mix(in srgb, var(--surface-ink) 10%, var(--surface));
+    }
+  }
+
+  .folders-summary {
+    margin: 16px 0 0;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+  }
+
+  .folders-problem {
+    margin: 12px 0 0;
+    font-weight: 600;
+  }
+
+  .folders-problem p {
+    margin: 0 0 12px;
+  }
+
+  @media (width < 40rem) {
+    .folder-list {
+      max-height: none;
+    }
+
+    .folder-row {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 4px;
+      padding-block: 9px 12px;
+      padding-inline-start: calc(var(--indent) / 2);
+    }
+
+    .folder-name {
+      flex: none;
+      min-height: 30px;
+    }
+
+    .folder-open {
+      height: 30px;
+    }
+
+    .folder-marks button {
+      flex: 1;
+      height: 44px;
+      text-align: center;
+    }
+  }
+}

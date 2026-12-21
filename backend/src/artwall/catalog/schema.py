@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import sqlite3
 from pathlib import Path
 
 from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean.
-STRUCTURE_VERSION = 1
+STRUCTURE_VERSION = 2
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -34,6 +33,8 @@ CREATE TABLE IF NOT EXISTS artworks (
     search_text TEXT NOT NULL,
     -- Last, because filters and the wall do not read what is below.
     style TEXT,
+    -- What its folder gives it, and what it is: that, or what a user chose.
+    folder_kind TEXT NOT NULL,
     kind TEXT NOT NULL,
     curation_status TEXT NOT NULL,
     removed_tags TEXT NOT NULL,
@@ -59,6 +60,12 @@ CREATE INDEX IF NOT EXISTS former_ids_artwork_id
 CREATE TABLE IF NOT EXISTS catalog_commit (
     committed_at REAL NOT NULL,
     count INTEGER NOT NULL
+);
+-- What a user said a folder holds, by its path, "" for the art root. Kept while
+-- the folder is missing, for when it returns.
+CREATE TABLE IF NOT EXISTS folder_marks (
+    folder TEXT PRIMARY KEY,
+    kind TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS saved_searches (
     name TEXT PRIMARY KEY,

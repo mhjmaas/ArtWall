@@ -13,7 +13,10 @@ from artwall.artworks.search_text import name_key
 from artwall.catalog.codec import string_list
 from artwall.core.text import tidy_name
 
-_SINGLE_FIELDS: tuple[OriginField, ...] = get_args(OriginField)
+# The kind is not one of them, because it follows the folder until a user chose it.
+_SINGLE_FIELDS: tuple[OriginField, ...] = tuple(
+    name for name in get_args(OriginField) if name != "kind"
+)
 
 FIRST_YEAR, LAST_YEAR = 1, 2100
 # In characters. The frontend has the same limits, in editRules.ts.
@@ -34,7 +37,8 @@ class EditedFields(TypedDict, total=False):
     artist: str | None
     year: int | None
     style: str | None
-    kind: ArtworkKind
+    # None lets it follow its folder again.
+    kind: ArtworkKind | None
     description: str | None
     tags: tuple[str, ...]
     collections: tuple[str, ...]
@@ -104,19 +108,27 @@ def apply_edit(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
         collections = collections.changed_to(
             changes["collections"], edit.origins.collections
         )
+    fields = {
+        **record.origins.fields,
+        **{name: edit.origins.fields.get(name, USER) for name in values},
+    }
+    own_kind = record.kind if "kind" in fields else None
+    kind = changes.get("kind", own_kind)
+    if kind != own_kind:
+        fields.pop("kind", None)
+        if kind is not None:
+            fields["kind"] = edit.origins.fields.get("kind", USER)
     return replace(
         record,
         **values,
+        kind=kind or record.folder_kind,
         tags=tags.names,
         removed_tags=tags.removed,
         collections=collections.names,
         removed_collections=collections.removed,
         curation_status="checked-by-you",
         origins=Origins(
-            fields={
-                **record.origins.fields,
-                **{name: edit.origins.fields.get(name, USER) for name in values},
-            },
+            fields=fields,
             tags=tags.origins,
             collections=collections.origins,
         ),

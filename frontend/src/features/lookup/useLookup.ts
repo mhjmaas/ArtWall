@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { RequestError } from "@/lib/api";
+import { reasonOf, RequestError } from "@/lib/api";
 import { searchSource, type FoundResult } from "@/lib/lookupApi";
 import { requestSources } from "./sourceApi";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { reasonOf } from "./useSources";
 
 // Longer than the server takes for a source that answers as slowly as it may.
 const TIMEOUT_MS = 45_000;

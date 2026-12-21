@@ -33,6 +33,7 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "description": record.description,
         "style": record.style,
         "kind": record.kind,
+        "folder_kind": record.folder_kind,
         "curation_status": record.curation_status,
         "curators_notes": record.curators_notes,
         "origins": _origins_payload(record),
@@ -48,7 +49,8 @@ def _origins_payload(record: ArtworkRecord) -> dict[str, Any]:
         "artist": record.artist,
         "year": record.year,
         "style": record.style,
-        # No file tells its kind, so this has an origin only once someone chose it.
+        # No file tells its kind, so this has an origin only once a user chose it.
+        # Until then, it is what its folder gives it.
         "kind": None,
         "description": record.description,
     }

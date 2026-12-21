@@ -11,6 +11,8 @@ export interface View {
   detail: DetailLocation | null;
   /** The metadata sources are open, over the form when that is open too. */
   sources: boolean;
+  /** Artwall setup is open, behind the metadata sources when those are open too. */
+  setup: boolean;
   /** The artwork came after another one, and not from the wall or an address. */
   moved: boolean;
   /** What is known about the artwork when it was chosen at random. */
@@ -24,6 +26,7 @@ export interface View {
 export const WALL: View = {
   detail: null,
   sources: false,
+  setup: false,
   moved: false,
   chosen: null,
   finding: false,

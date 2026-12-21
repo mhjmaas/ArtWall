@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, type Ref } from "react";
 import type { ChosenResult } from "./chosenResult";
-import { KINDS, type SingleField } from "@/lib/completeArtwork";
+import { KINDS, type Kind, type SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
 import { fieldOrigin, namesOrigin, withName } from "./editRules";
 import FillBox from "./FillBox";
@@ -30,6 +30,10 @@ interface EditFormProps {
   onEscape: () => void;
   lookupButtonRef: Ref<HTMLButtonElement>;
   ref?: Ref<HTMLElement>;
+}
+
+function kindName(kind: Kind): string {
+  return KINDS.find(({ id }) => id === kind)?.name ?? kind;
 }
 
 /** Takes the label's place to change what is stored about the artwork. */
@@ -187,7 +191,11 @@ export default function EditForm({
               />
             )}
           </EditField>
-          <EditField label="Kind" {...about("kind")}>
+          <EditField
+            label="Kind"
+            {...about("kind")}
+            origin={draft.kind ? about("kind").origin : null}
+          >
             {(control) => (
               <select
                 {...control}
@@ -196,11 +204,12 @@ export default function EditForm({
                 aria-disabled={saving}
                 onChange={({ target }) => {
                   const chosen = KINDS.find(({ id }) => id === target.value);
-                  if (chosen) {
-                    change({ kind: chosen.id });
-                  }
+                  change({ kind: chosen?.id ?? "" });
                 }}
               >
+                <option value="">
+                  {kindName(original.folder_kind)}, as its folder
+                </option>
                 {KINDS.map((kind) => (
                   <option key={kind.id} value={kind.id}>
                     {kind.name}

@@ -67,7 +67,10 @@ def test_every_field_can_be_changed(
         expect(text(page, "Year")).to_have_value("1888")
         expect(box(page, "Style")).to_have_value("")
         expect(box(page, "Style")).to_have_accessible_description("")
-        expect(box(page, "Kind")).to_have_value("other")
+        expect(box(page, "Kind")).to_have_value("")
+        expect(box(page, "Kind").locator("option:checked")).to_have_text(
+            "Other, as its folder"
+        )
         expect(text(page, "Description")).to_have_value("A quiet harbor.")
         expect(form(page)).to_contain_text("Your picture file never changes.")
         expect(form(page)).not_to_contain_text("Albums")

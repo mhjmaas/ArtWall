@@ -6,7 +6,7 @@ import type { Rows } from "@/lib/hangGroups";
 import HangingWall from "@/features/wall/components/HangingWall";
 import LightsChoice from "@/features/wall/components/LightsChoice";
 import { RandomMenuSection, RandomNotice } from "@/features/random-work/RandomWork";
-import { isPlainLeftClick } from "@/lib/navigation/routing";
+import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
 import SetupLinks from "@/features/wall/components/SetupLinks";
 import { animateStep } from "@/features/wall/lib/stepMotion";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
@@ -53,9 +53,8 @@ interface ArtworkWallProps {
   onOpenFilters: (covering: boolean) => void;
   onCloseFilters: () => void;
   onOpenDetail: (artworkId: string) => void;
-  /** The address of the metadata sources. */
-  sourcesHref: string;
-  onOpenSources: () => void;
+  /** The pages with settings that the menu leads to. */
+  setupLinks: PageLink[];
   onShow: (start: number, end: number) => void;
   onFiltersChange: (filters: FilterState) => void;
   onRescan: () => void;
@@ -78,8 +77,7 @@ export default function ArtworkWall({
   onOpenFilters,
   onCloseFilters,
   onOpenDetail,
-  sourcesHref,
-  onOpenSources,
+  setupLinks,
   onShow,
   onFiltersChange,
   onRescan,
@@ -169,7 +167,7 @@ export default function ArtworkWall({
             >
               {!scroll.rows && <RandomMenuSection random={random} />}
               <CatalogStatus state={state} onRescan={onRescan} />
-              <SetupLinks sourcesHref={sourcesHref} onOpenSources={onOpenSources} />
+              <SetupLinks links={setupLinks} />
               <LightsChoice lights={lights} />
             </WallMenu>
           }

@@ -1,0 +1,109 @@
+/* Artwall setup: its parts at the side, and the one that is open beside them. They
+   stand below each other until the window has room for both side by side. */
+
+@layer components {
+  .setup-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 100dvh;
+  }
+
+  .setup-main {
+    display: grid;
+    flex: 1 0 auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: safe center;
+    gap: 20px;
+    width: 100%;
+    max-width: calc(1180px + 80px);
+    margin-inline: auto;
+    padding: 16px max(14px, env(safe-area-inset-right)) 24px
+      max(14px, env(safe-area-inset-left));
+  }
+
+  .setup-nav,
+  .setup-panel {
+    padding: 20px 20px 22px;
+    overflow-wrap: anywhere;
+  }
+
+  .setup-nav h1,
+  .setup-panel h2 {
+    margin: 0 0 14px;
+    font-size: 1.6875rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+
+  .setup-panel h2 {
+    margin-bottom: 4px;
+  }
+
+  .setup-nav ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .setup-nav li {
+    margin-inline: -12px;
+    padding-inline: 12px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .setup-nav li[data-open] {
+    --surface-soft: color-mix(
+      in srgb,
+      var(--surface-fill-ink) 82%,
+      var(--surface-ink)
+    );
+
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .setup-pick {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    min-height: 64px;
+    padding-block: 8px;
+    color: inherit;
+    line-height: 1.3;
+    text-align: start;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .setup-pick b {
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  .setup-pick span {
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .setup-nav :focus-visible {
+    outline-offset: -3px;
+  }
+
+  .setup-hint {
+    margin: 0 0 14px;
+    color: var(--surface-soft);
+  }
+
+  @media (width >= 64rem) {
+    .setup-main {
+      grid-template-columns: 350px minmax(0, 1fr);
+      align-items: start;
+      gap: 26px;
+      padding: 24px max(40px, env(safe-area-inset-right)) 24px
+        max(40px, env(safe-area-inset-left));
+    }
+  }
+}

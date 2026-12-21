@@ -1,0 +1,51 @@
+"""Reading and changing the marks of folders, in the catalog's database."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from artwall.artworks.record import ArtworkKind
+from artwall.catalog.folder_marks import (
+    FolderKinds,
+    apply_folder_marks,
+    folder_kinds,
+    has_folder,
+    set_mark,
+)
+from artwall.catalog.schema import initialize_database
+from artwall.catalog.snapshot import advance_snapshot
+from artwall.core.database import connect_database
+
+
+class UnknownFolderError(LookupError):
+    """Raised for a folder that holds no artwork."""
+
+
+class FolderMarkStore:
+    """Keep what each folder holds in the same SQLite database as the catalog."""
+
+    def __init__(self, data_dir: Path) -> None:
+        self.data_dir = data_dir
+        self.db_path = data_dir / "catalog.sqlite3"
+
+    def folders(self) -> FolderKinds:
+        """Return every folder with what it holds, and the artworks by kind."""
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute("BEGIN")
+            return folder_kinds(connection)
+
+    def mark(self, folder: str, kind: ArtworkKind | None) -> FolderKinds:
+        """Mark what a folder holds, or let it follow the one around it with None.
+
+        Its artworks get their kind at once, except for those with one of their own.
+        """
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if not has_folder(connection, folder):
+                raise UnknownFolderError(folder)
+            set_mark(connection, folder, kind)
+            apply_folder_marks(connection)
+            advance_snapshot(connection)
+            return folder_kinds(connection)

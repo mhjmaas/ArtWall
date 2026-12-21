@@ -20,6 +20,8 @@
 @import "../features/edit/found-values.css";
 @import "../features/wall/menu.css";
 @import "../features/lookup/sources.css";
+@import "../features/setup/setup.css";
+@import "../features/folders/folders.css";
 
 @layer base {
   body {

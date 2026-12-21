@@ -248,7 +248,7 @@ def test_changes_are_counted_for_each_field(browser: Browser, tmp_path: Path) ->
         text(page, "Title").fill("Piece  003 ")
         box(page, "Kind").select_option("Art")
         expect(count(page)).to_have_text("1 change, not saved yet")
-        box(page, "Kind").select_option("Other")
+        box(page, "Kind").select_option("Other, as its folder")
         expect(count(page)).to_have_text("No changes yet")
         box(page, "Tags").fill("new")
         page.keyboard.press("Enter")

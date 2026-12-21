@@ -38,7 +38,9 @@ class ArtworkRecord:
     favorite: bool = False
     description: str | None = None
     style: str | None = None
+    # What it is: what its folder gives it, unless a user chose its own kind.
     kind: ArtworkKind = "other"
+    folder_kind: ArtworkKind = "other"
     curation_status: CurationStatus = "not-curated"
     curators_notes: str | None = None
     origins: Origins = field(default_factory=Origins)

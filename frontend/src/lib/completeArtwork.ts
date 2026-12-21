@@ -17,6 +17,9 @@ export const KINDS = [
 ] as const;
 export type Kind = (typeof KINDS)[number]["id"];
 
+export const isKind = (value: unknown): value is Kind =>
+  KINDS.some(({ id }) => id === value);
+
 /** Where a stored value came from. Only a source has a name and a link. */
 export interface Origin {
   type: "file" | "user" | "source" | "curator";
@@ -47,7 +50,9 @@ export type Origins = Record<SingleField, Origin | null> &
 export interface CompleteArtwork extends Artwork {
   description: string | null;
   style: string | null;
+  /** What it is: what its folder gives it, unless a user chose its own kind. */
   kind: Kind;
+  folder_kind: Kind;
   origins: Origins;
   removed_tags: string[];
   removed_collections: string[];
@@ -59,7 +64,8 @@ export interface DetailChanges {
   artist?: string | null;
   year?: number | null;
   style?: string | null;
-  kind?: Kind;
+  /** Null lets it follow its folder again. */
+  kind?: Kind | null;
   description?: string | null;
   tags?: string[];
   collections?: string[];
@@ -92,7 +98,8 @@ function isCompleteArtwork(value: unknown): value is CompleteArtwork {
     isRecord(value) &&
     isNullableString(value.description) &&
     isNullableString(value.style) &&
-    KINDS.some(({ id }) => id === value.kind) &&
+    isKind(value.kind) &&
+    isKind(value.folder_kind) &&
     isOrigins(value.origins) &&
     isStringArray(value.removed_tags) &&
     isStringArray(value.removed_collections) &&

@@ -51,7 +51,7 @@ type = "layers"
 layers = [
   "artwall.app",
   "artwall.editing",
-  "artwall.lookup | artwall.wall | artwall.saved_searches | artwall.sending | artwall.shell",
+  "artwall.lookup | artwall.wall | artwall.saved_searches | artwall.folder_marks | artwall.sending | artwall.shell",
   "artwall.scanning | artwall.thumbnails",
   "artwall.catalog",
   "artwall.art_root",

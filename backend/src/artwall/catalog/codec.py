@@ -94,6 +94,7 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
         description=row["description"],
         style=row["style"],
         kind=row["kind"],
+        folder_kind=row["folder_kind"],
         curation_status=row["curation_status"],
         curators_notes=row["curators_notes"],
         origins=_decode_origins(row["origins"]),

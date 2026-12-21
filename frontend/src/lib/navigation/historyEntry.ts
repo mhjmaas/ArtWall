@@ -15,7 +15,9 @@ export type HistoryEntry =
   | ({ anchor: ArtworkAnchor | null } & SheetPair)
   | { openedFromWall: boolean }
   /** The metadata sources, over the form with the details of this artwork. */
-  | { openedFromForm: string };
+  | { openedFromForm: string }
+  /** The metadata sources, opened from Artwall setup. */
+  | { openedFromSetup: true };
 
 function currentEntry(): Record<string, unknown> {
   const entry: unknown = window.history.state;
@@ -61,6 +63,11 @@ export function wasOpenedFromWall(): boolean {
 export function formBehindSources(): string | null {
   const { openedFromForm } = currentEntry();
   return typeof openedFromForm === "string" ? openedFromForm : null;
+}
+
+/** Tell whether Artwall setup is one entry before the metadata sources. */
+export function setupBehindSources(): boolean {
+  return currentEntry().openedFromSetup === true;
 }
 
 /** Count the entries before this one, to tell Back from Forward. */

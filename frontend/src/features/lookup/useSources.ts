@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { errorMessage, fieldProblems, RequestError } from "@/lib/api";
+import { fieldProblems, reasonOf, RequestError } from "@/lib/api";
 import {
   changeCount,
   draftOf,
@@ -47,11 +47,6 @@ export interface Sources {
   /** What went wrong last, and what went well. */
   error: string | null;
   note: string | null;
-}
-
-/** Why something did not work, in the words of the server if it told. */
-export function reasonOf(error: unknown): string {
-  return (error instanceof RequestError && error.reason) || errorMessage(error);
 }
 
 /** Load the metadata sources, and change them one at a time in a form. */

@@ -1,8 +1,17 @@
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
-import { formBehindSources } from "@/lib/navigation/historyEntry";
-import { detailPath, sourcesPath, wallPath } from "@/lib/navigation/routing";
+import {
+  formBehindSources,
+  setupBehindSources,
+} from "@/lib/navigation/historyEntry";
+import {
+  detailPath,
+  setupPath,
+  sourcesPath,
+  wallPath,
+} from "@/lib/navigation/routing";
+import SetupScreen from "./SetupScreen";
 import SourcesPage from "@/features/lookup/SourcesPage";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
@@ -15,7 +24,7 @@ export default function App() {
   const navigation = useNavigation();
   const { wall, changeFilters } = navigation;
   const { state, filters } = wall;
-  const { detail, sources, moved, chosen, finding } = navigation.view;
+  const { detail, sources, setup, moved, chosen, finding } = navigation.view;
   const [chosenRows, chooseRows] = useChosenRows();
   const lights = useLights();
   const random = useRandomWork({
@@ -30,24 +39,38 @@ export default function App() {
     navigation.openWall({ ...initialFilters, ...chosen });
 
   const formArtworkId = sources ? formBehindSources() : null;
+  /** The way back from the metadata sources, to where they were opened. */
+  const sourcesBack = () => {
+    if (setup && setupBehindSources()) {
+      return { label: "Back to setup", href: setupPath(filters) };
+    }
+    if (formArtworkId === null) {
+      return { label: "Back to the wall", href: wallPath(filters) };
+    }
+    return {
+      // After a reload, the form is not there any more.
+      label: navigation.view.editing
+        ? "Back to editing"
+        : "Back to the artwork",
+      href: detailPath(formArtworkId, filters),
+    };
+  };
   const sourcesPage = sources && (
-    <SourcesPage
-      back={
-        formArtworkId === null
-          ? { label: "Back to the wall", href: wallPath(filters) }
-          : {
-              // After a reload, the form is not there any more.
-              label: navigation.view.editing
-                ? "Back to editing"
-                : "Back to the artwork",
-              href: detailPath(formArtworkId, filters),
-            }
-      }
-      onClose={navigation.closePage}
-    />
+    <SourcesPage back={sourcesBack()} onClose={navigation.closePage} />
   );
   if (sourcesPage && !detail) {
     return sourcesPage;
+  }
+
+  if (setup) {
+    return (
+      <SetupScreen
+        wallHref={wallPath(filters)}
+        sourcesHref={sourcesPath(filters)}
+        onOpenSources={navigation.openSourcesFromSetup}
+        onClose={navigation.closePage}
+      />
+    );
   }
 
   if (!detail) {
@@ -68,8 +91,18 @@ export default function App() {
         onOpenFilters={navigation.openFilters}
         onCloseFilters={() => navigation.closeFilters()}
         onOpenDetail={navigation.openDetail}
-        sourcesHref={sourcesPath(filters)}
-        onOpenSources={navigation.openSources}
+        setupLinks={[
+          {
+            name: "Artwall setup",
+            href: setupPath(filters),
+            onOpen: navigation.openSetup,
+          },
+          {
+            name: "Metadata sources",
+            href: sourcesPath(filters),
+            onOpen: navigation.openSources,
+          },
+        ]}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}
         onRescan={() => void wall.rescan()}

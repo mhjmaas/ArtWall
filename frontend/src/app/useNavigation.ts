@@ -7,10 +7,23 @@ import {
   replaceAddress,
   replaceEntry,
   savedPair,
+  setupBehindSources,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
-import { anchorFor, centered, WALL, type View } from "@/lib/navigation/navigationView";
-import { currentLocation, detailPath, sourcesPath, wallPath } from "@/lib/navigation/routing";
+import {
+  anchorFor,
+  centered,
+  WALL,
+  type View,
+} from "@/lib/navigation/navigationView";
+import {
+  currentLocation,
+  type AppLocation,
+  detailPath,
+  setupPath,
+  sourcesPath,
+  wallPath,
+} from "@/lib/navigation/routing";
 import { useDetailCheck } from "./useDetailCheck";
 import { useFormEntry } from "./useFormEntry";
 import { useWallData } from "@/features/wall/hooks/useWallData";
@@ -21,16 +34,21 @@ import { positionOf, type FilterState } from "@/lib/wallState";
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
  * The wall's entry holds the filters and the anchor. A detail page is one entry
- * after it, whichever artworks it goes on to, and so are the metadata sources.
+ * after it, whichever artworks it goes on to, and so are the metadata sources and
+ * Artwall setup. The sources that setup opens are one entry after that.
  * Filters that cover the wall are one entry after it too, so that Back closes them.
  * The wall keeps what was chosen.
  */
 export function useNavigation() {
   const [startLocation] = useState(currentLocation);
+  // Artwall setup stays behind the sources that it opened, after a reload too.
+  const setupShown = ({ setup, sources }: AppLocation) =>
+    setup || (sources && setupBehindSources());
   const [view, setView] = useState<View>({
     ...WALL,
     detail: startLocation.detail,
     sources: startLocation.sources,
+    setup: setupShown(startLocation),
     finding: savedPair().sheetOver !== undefined,
   });
   const [startAnchor] = useState(() => anchorFor(startLocation, new Map()));
@@ -63,7 +81,7 @@ export function useNavigation() {
       return;
     }
     const location = currentLocation();
-    const { detail, sources } = location;
+    const { detail, sources, setup } = location;
     const before = pairRef.current;
     const now = savedPair();
     const after = afterSheetRef.current;
@@ -83,8 +101,18 @@ export function useNavigation() {
     }
     wall.returnTo(location.filters, anchorFor(location, state.batches));
     const staysOpen =
-      view.finding && before.sheetOver === undefined && !detail && !sources;
-    setView({ ...WALL, detail, sources, finding: covering || staysOpen });
+      view.finding &&
+      before.sheetOver === undefined &&
+      !detail &&
+      !sources &&
+      !setup;
+    setView({
+      ...WALL,
+      detail,
+      sources,
+      setup: setupShown(location),
+      finding: covering || staysOpen,
+    });
   };
   const followHistoryRef = useRef(followHistory);
   followHistoryRef.current = followHistory;
@@ -176,15 +204,23 @@ export function useNavigation() {
   const openDetail = (artworkId: string, chosen: RandomChoice | null = null) =>
     closeFilters(() => openFromWall(artworkId, chosen));
 
-  /** Open the metadata sources, one entry after the wall. */
-  const openSources = () =>
+  /** Open a page of its own, one entry after the wall. */
+  const openPage = (path: string, page: Partial<View>) =>
     closeFilters(() => {
       saveWall();
       pairRef.current = {};
-      pushEntry({ openedFromWall: true }, sourcesPath(filters));
+      pushEntry({ openedFromWall: true }, path);
       setClosedNote(null);
-      setView({ ...WALL, sources: true });
+      setView({ ...WALL, ...page });
     });
+  const openSources = () => openPage(sourcesPath(filters), { sources: true });
+  const openSetup = () => openPage(setupPath(filters), { setup: true });
+
+  /** Open the metadata sources over Artwall setup, one entry after it. */
+  const openSourcesFromSetup = () => {
+    pushEntry({ openedFromSetup: true }, sourcesPath(filters));
+    setView({ ...WALL, setup: true, sources: true });
+  };
 
   /** Open the metadata sources over the form, which stays as it is. */
   const openSourcesFromForm = (artworkId: string) => {
@@ -242,7 +278,11 @@ export function useNavigation() {
     if (goingBackRef.current) {
       return;
     }
-    if (wasOpenedFromWall() || formBehindSources() !== null) {
+    if (
+      wasOpenedFromWall() ||
+      formBehindSources() !== null ||
+      setupBehindSources()
+    ) {
       goingBackRef.current = true;
       window.history.back();
       return;
@@ -311,6 +351,8 @@ export function useNavigation() {
     closePage,
     openSources,
     openSourcesFromForm,
+    openSetup,
+    openSourcesFromSetup,
     openWall,
   };
 }

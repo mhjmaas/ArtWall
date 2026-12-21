@@ -1,30 +1,22 @@
-import { isPlainLeftClick } from "@/lib/navigation/routing";
+import { followInPage, type PageLink } from "@/lib/navigation/routing";
 import { MenuSection } from "./WallMenu";
 
-interface SetupLinksProps {
-  sourcesHref: string;
-  onOpenSources: () => void;
-}
-
 /** The ways from the menu to the pages with settings. */
-export default function SetupLinks({
-  sourcesHref,
-  onOpenSources,
-}: SetupLinksProps) {
+export default function SetupLinks({ links }: { links: PageLink[] }) {
   return (
     <MenuSection title="Setup">
-      <a
-        href={sourcesHref}
-        className="button w-full"
-        onClick={(event) => {
-          if (isPlainLeftClick(event)) {
-            event.preventDefault();
-            onOpenSources();
-          }
-        }}
-      >
-        Metadata sources
-      </a>
+      <div className="flex flex-col gap-2">
+        {links.map(({ name, href, onOpen }) => (
+          <a
+            key={name}
+            href={href}
+            className="button w-full"
+            onClick={followInPage(onOpen)}
+          >
+            {name}
+          </a>
+        ))}
+      </div>
     </MenuSection>
   );
 }

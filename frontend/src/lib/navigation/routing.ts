@@ -4,6 +4,7 @@ import type { FilterState } from "@/lib/wallState";
 
 const DETAIL_PREFIX = "/artwork/";
 const SOURCES_PATH = "/sources";
+const SETUP_PATH = "/setup";
 const INVALID_DETAIL_MESSAGE = "This artwork detail URL is invalid.";
 
 export interface DetailLocation {
@@ -16,6 +17,8 @@ export interface AppLocation {
   detail: DetailLocation | null;
   /** The page with the metadata sources is open. */
   sources: boolean;
+  /** Artwall setup is open. */
+  setup: boolean;
   filters: FilterState;
 }
 
@@ -33,12 +36,25 @@ export function sourcesPath(filters: FilterState): string {
   return `${SOURCES_PATH}${filterSearch(filters)}`;
 }
 
+/** The address of Artwall setup, with the filters of the wall behind it. */
+export function setupPath(filters: FilterState): string {
+  return `${SETUP_PATH}${filterSearch(filters)}`;
+}
+
+/** A page that the menu leads to, with its own address. */
+export interface PageLink {
+  name: string;
+  href: string;
+  onOpen: () => void;
+}
+
 /** Read what the browser's address asks for. */
 export function currentLocation(): AppLocation {
   const { pathname, search } = window.location;
   return {
     detail: detailLocation(pathname),
     sources: pathname === SOURCES_PATH,
+    setup: pathname === SETUP_PATH,
     filters: filtersFromParameters(new URLSearchParams(search)),
   };
 }
@@ -56,6 +72,16 @@ function detailLocation(pathname: string): DetailLocation | null {
     // A broken escape sequence is as useless as no Artwork ID.
   }
   return { artworkId: null, error: INVALID_DETAIL_MESSAGE };
+}
+
+/** Follow a link in the page itself, unless the browser is to open it elsewhere. */
+export function followInPage(open: () => void) {
+  return (event: MouseEvent) => {
+    if (isPlainLeftClick(event)) {
+      event.preventDefault();
+      open();
+    }
+  };
 }
 
 export function isPlainLeftClick(event: MouseEvent): boolean {

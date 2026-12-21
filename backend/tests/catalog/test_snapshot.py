@@ -102,7 +102,11 @@ def test_merge_keeps_what_the_curator_stores(
         curators_notes="The file name has the title.\nThe picture matches.",
         tags=("sea",),
         origins=Origins(
-            fields={"title": Origin("source", "Museum of Boats", "https://a.example")},
+            fields={
+                "title": Origin("source", "Museum of Boats", "https://a.example"),
+                # Chosen, because otherwise it is what its folder gives.
+                "kind": Origin("user"),
+            },
             tags={"sea": Origin("curator")},
         ),
         removed_tags=("paint",),

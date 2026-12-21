@@ -26,7 +26,7 @@ def _set_version(settings: Settings, version: int) -> None:
     connection.close()
 
 
-@pytest.mark.parametrize("version", [0, 2])
+@pytest.mark.parametrize("version", [0, 3])
 def test_app_does_not_start_with_a_catalog_of_another_version(
     settings: Settings, version: int
 ) -> None:

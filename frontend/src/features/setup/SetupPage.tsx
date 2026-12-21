@@ -1,0 +1,100 @@
+import { useState, type ReactNode } from "react";
+import { usePageKeys } from "@/lib/keyboard";
+import { followInPage, type PageLink } from "@/lib/navigation/routing";
+
+/** One part of the setup, which the side shows by its name and a note. */
+export interface SetupPanel {
+  id: string;
+  name: string;
+  note: string;
+  /** The heading of the panel, and what to know before using it. */
+  title: string;
+  hint: string;
+  content: ReactNode;
+}
+
+interface SetupPageProps {
+  /** The first one shows at the start. */
+  panels: SetupPanel[];
+  /** Pages of their own that belong with the setup, after the panels. */
+  links: (PageLink & { note: string })[];
+  /** The way back to the wall. */
+  back: { label: string; href: string };
+  onClose: () => void;
+}
+
+/** Artwall setup: its parts at the side, and the one that is open beside them. */
+export default function SetupPage({
+  panels,
+  links,
+  back,
+  onClose,
+}: SetupPageProps) {
+  const [openId, setOpenId] = useState(panels[0]?.id);
+  const panel = panels.find(({ id }) => id === openId) ?? panels[0];
+  usePageKeys({ Escape: onClose });
+
+  // As on the wall, the ledge comes first in the page and only looks last.
+  return (
+    <div className="wall-surface setup-page">
+      <header className="detail-header">
+        <div className="wall-ledge form-ledge ledge">
+          <a
+            href={back.href}
+            className="button max-sm:px-3"
+            onClick={followInPage(onClose)}
+          >
+            {back.label}
+          </a>
+          <p role="status" className="edit-count">
+            <span className="max-sm:sr-only">
+              Changes are saved as you make them.
+            </span>
+          </p>
+        </div>
+      </header>
+      <main className="setup-main">
+        <nav className="setup-nav label-card" aria-label="Artwall setup">
+          <h1>Artwall setup</h1>
+          <ul>
+            {panels.map(({ id, name, note }) => (
+              <li key={id} data-open={id === panel?.id || undefined}>
+                <button
+                  type="button"
+                  className="setup-pick"
+                  aria-current={id === panel?.id ? "page" : undefined}
+                  onClick={() => setOpenId(id)}
+                >
+                  <b>{name}</b>
+                  <span>{note}</span>
+                </button>
+              </li>
+            ))}
+            {links.map(({ name, note, href, onOpen }) => (
+              <li key={name}>
+                <a
+                  href={href}
+                  className="setup-pick"
+                  onClick={followInPage(onOpen)}
+                >
+                  <b>{name}</b>
+                  <span>{note}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {panel && (
+          <section
+            className="setup-panel label-card"
+            aria-labelledby="setup-panel-heading"
+          >
+            <h2 id="setup-panel-heading">{panel.title}</h2>
+            <p className="setup-hint">{panel.hint}</p>
+            {panel.content}
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}

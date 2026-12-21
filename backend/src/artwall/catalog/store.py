@@ -14,6 +14,8 @@ from artwall.artworks.styles import find_style
 from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
 from artwall.catalog.codec import detail_from_row, record_from_row, row_from_record
 from artwall.catalog.edit import ArtworkEdit, apply_edit, with_known_collections
+from artwall.catalog.folder_mark_store import FolderMarkStore
+from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
 from artwall.catalog.matcher import CatalogMatcher
 from artwall.catalog.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.queries import (
@@ -30,6 +32,7 @@ from artwall.catalog.snapshot import (
     NoArtFoundError,
     advance_snapshot,
     last_commit,
+    moved_paths,
     publish_staged_records,
     remember_former_ids,
     snapshot_version,
@@ -74,6 +77,7 @@ class Catalog:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
         self.saved_searches = SavedSearchStore(data_dir)
+        self.folder_marks = FolderMarkStore(data_dir)
         self._sections = SnapshotCache(folder_sections)
         self._filter_options = FilterOptionsReader(self.saved_searches, self._sections)
 
@@ -105,7 +109,10 @@ class Catalog:
             matcher = CatalogMatcher(connection)
             previous_ids = matcher.plan(records)
             stage_records(connection, records, previous_ids, matcher.get)
+            moves = moved_paths(connection, records, previous_ids)
             publish_staged_records(connection)
+            follow_moved_folders(connection, moves)
+            apply_folder_marks(connection)
             remember_former_ids(connection, records, previous_ids)
 
     def last_commit(self) -> CatalogCommit | None:

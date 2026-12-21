@@ -120,6 +120,7 @@
       align-items: start;
       gap: 16px 24px;
       width: 640px;
+      padding-block: 14px 16px;
     }
   }
 

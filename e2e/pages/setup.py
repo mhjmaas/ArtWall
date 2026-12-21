@@ -1,0 +1,56 @@
+"""Browser test helpers for Artwall setup and its folders."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
+from playwright.sync_api import Browser, Locator, Page
+
+from pages.wall import wait_for_artwork
+from pages.wall_menu import open_menu
+from support.folder_walls import DESKTOP
+from support.server import running_server
+
+
+@contextmanager
+def opened_setup(
+    browser: Browser,
+    art_root: Path,
+    data_dir: Path,
+    screen: dict[str, int] = DESKTOP,
+) -> Iterator[Page]:
+    """Open Artwall setup of a fresh server from the menu of the wall."""
+    with running_server(art_root, data_dir) as base_url:
+        page = browser.new_page(base_url=base_url, viewport=screen)
+        page.goto("/", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        open_menu(page).get_by_role("link", name="Artwall setup").click()
+        folder_row(page, "Albums").wait_for()
+        yield page
+
+
+def folder_row(page: Page, name: str) -> Locator:
+    """Return the row of a folder in the list, by the name it shows."""
+    return page.get_by_role("listitem").filter(has=page.get_by_text(name, exact=True))
+
+
+def holds(page: Page, name: str) -> Locator:
+    """Return the choice of what a folder holds."""
+    return page.get_by_role("group", name=f"What {name} holds")
+
+
+def mark(page: Page, name: str, kind: str) -> None:
+    """Press one of the choices of what a folder holds."""
+    holds(page, name).get_by_role("button").filter(has_text=kind).click()
+
+
+def summary(page: Page) -> Locator:
+    """Return the words that count the works of each kind."""
+    return page.locator(".folders-summary")
+
+
+def open_folder(page: Page, name: str) -> None:
+    """Show the folders in a folder."""
+    page.get_by_role("button", name=f"Show folders in {name}").click()

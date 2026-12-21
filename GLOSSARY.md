@@ -77,8 +77,16 @@ The one art style of an artwork, such as "Impressionism", or none. Anything more
 _Avoid_: movement, genre
 
 **Kind**:
-What a picture is: Art, AI image, or Other. It is Other until something says otherwise.
+What a picture is: Art, AI image, or Other. It is what the mark of its folder says, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Only art is ever sent to a model.
 _Avoid_: type, category
+
+**Folder mark**:
+What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A mark goes along when its folder is renamed or moved, and waits while the folder is missing.
+_Avoid_: folder type, label, tag
+
+**Artwall setup**:
+The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, and later the Curator's model and lists.
+_Avoid_: settings, preferences, onboarding
 
 **Curation status**:
 How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them.

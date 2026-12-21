@@ -133,7 +133,6 @@ def test_an_untouched_kind_stays_unchosen(client: TestClient) -> None:
         ({"year": True}, {"year": YEAR}),
         ({"style": "Doodles"}, {"style": "Choose a style from the list, or none."}),
         ({"kind": "poster"}, {"kind": "Choose Art, AI image, or Other."}),
-        ({"kind": None}, {"kind": "Choose Art, AI image, or Other."}),
         (
             {"description": "x" * 10_001},
             {"description": "Use at most 10,000 characters."},
