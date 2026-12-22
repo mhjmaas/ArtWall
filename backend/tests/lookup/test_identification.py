@@ -12,6 +12,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall import __version__
 from artwall.core.config import Settings
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.search import search
@@ -77,7 +78,10 @@ def test_wikidata_gets_the_version_and_contact_in_the_user_agent(
         courtesy.contact.set(CONTACT)
         asyncio.run(search(WIKIDATA, "nothing two", courtesy))
     agents = [request["headers"]["user-agent"] for request in wikidata.requests]
-    assert agents == [f"Artwall/0.1.0 ({PROJECT_PAGE})", f"Artwall/0.1.0 ({CONTACT})"]
+    assert agents == [
+        f"Artwall/{__version__} ({PROJECT_PAGE})",
+        f"Artwall/{__version__} ({CONTACT})",
+    ]
 
 
 def test_own_source_may_have_an_extra_header_with_the_contact(
@@ -133,7 +137,7 @@ def test_wikidata_pictures_on_commons_get_its_user_agent(tmp_path: Path) -> None
     own = museum_source(museum_like("https://museum.example"), "own")
     commons = httpx.URL("https://upload.wikimedia.org/a.jpg")
     assert courtesy.headers(wikidata, commons)["User-Agent"] == (
-        f"Artwall/0.1.0 ({CONTACT})"
+        f"Artwall/{__version__} ({CONTACT})"
     )
     assert courtesy.headers(own, commons) == {"User-Agent": "Artwall"}
 

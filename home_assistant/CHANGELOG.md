@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.2.0
+
+New:
+
+- Group the wall by style, artist, year, tag, or collection, and not only by folder.
+  Choose it in the menu.
+- Start over in Artwall setup empties the catalog, without installing the app again. Your
+  art stays, and your settings and keys too, unless you choose otherwise.
+- Artwall recognizes many more works by comparing pictures, also when yours was cropped
+  or framed. It no longer takes another version of a painting for the same one.
+- The documentation tells three ways to bring your art to Home Assistant.
+
+Fixed:
+
+- The wall shows up on a slow connection while the Curator is busy.
+- The wall is no longer empty in Safari after you close an artwork.
+- The Curator's pictures and the small Frames have the right shape.
+
 ## 0.1.0
 
 The first version that you can install. From here on, an update keeps your catalog and
