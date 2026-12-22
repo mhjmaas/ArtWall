@@ -26,9 +26,10 @@ ART = {"By Artist/Signac": 10, "Portraits": 2, "Seascapes": 2}
 @pytest.fixture
 def art_root(tmp_path: Path) -> Path:
     root = tmp_path / "art"
-    for folder, count in ART.items():
+    for index, (folder, count) in enumerate(ART.items()):
         for number in range(count):
-            make_image(root / folder / f"Work {number}.jpg", (number * 20, 90, 160))
+            color = (number * 20, 90 + index * 40, 160)
+            make_image(root / folder / f"Work {number}.jpg", color)
     make_image(root / "Family photos" / "IMG_0001.jpg", (200, 180, 160))
     return root
 

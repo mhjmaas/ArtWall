@@ -63,7 +63,7 @@ def test_browser_favorites_filter_follows_the_detail_toggle(
 
         open_filters(page)
         favorites(page).uncheck()
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
 
 
 def test_browser_newer_filter_wins_over_a_favorites_refresh(
@@ -122,7 +122,7 @@ def test_browser_favorite_change_finishes_after_leaving(
 ) -> None:
     """The wall learns the result of a change that the page did not wait for."""
     with open_wall(browser, art_root, tmp_path / "data") as page:
-        open_detail(page, "Copy")
+        open_detail(page, "Dawn")
         held: list[Route] = []
         page.route("**/favorite", held.append)
         page.get_by_role("button", name="Favorite", exact=True).click()
@@ -138,13 +138,13 @@ def test_browser_favorite_change_finishes_after_leaving(
         page.get_by_role("link", name="Back to wall").click()
         open_filters(page)
         favorites(page).check()
-        wait_for_titles(page, ["Copy"])
+        wait_for_titles(page, ["Dawn"])
         page.keyboard.press("Escape")
-        open_detail(page, "Copy")
+        open_detail(page, "Dawn")
         held.clear()
         page.get_by_role("button", name="Favorited").click()
         wait_for_request(page, held)
         page.keyboard.press("Escape")
-        wait_for_titles(page, ["Copy"])
+        wait_for_titles(page, ["Dawn"])
         held[0].continue_()
         wait_for_titles(page, [])

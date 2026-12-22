@@ -1,30 +1,71 @@
 import { useEffect, useRef, useState } from "react";
 import QuestionDialog from "@/components/QuestionDialog";
 import { reasonOf } from "@/lib/api";
-import { removeMissingWorks } from "@/lib/scanApi";
-import { worksLabel } from "@/lib/wallState";
+import { removeMissing, type Missing } from "@/lib/scanApi";
+import { counted, worksLabel } from "@/lib/wallState";
+
+const countOf = ({ works, copies }: Missing) => works + copies;
+
+/** Say what is missing, as in "2 works and 1 copy of another work are missing." */
+function missingLine(missing: Missing): string {
+  const { works, copies } = missing;
+  const ofWorks = works
+    ? counted(copies, "copy of another work", "copies of other works")
+    : counted(copies, "copy of a work", "copies of works");
+  const parts = [works && worksLabel(works), copies && ofWorks].filter(Boolean);
+  const verb = countOf(missing) === 1 ? "is" : "are";
+  return `${parts.join(" and ")} ${verb} missing.`;
+}
+
+function question({ works, copies }: Missing): { title: string; text: string } {
+  const what = [
+    works && counted(works, "missing work", "missing works"),
+    copies && counted(copies, "missing copy", "missing copies"),
+  ].filter(Boolean);
+  const lost =
+    works > 0 &&
+    `What you filled in, your favorites and what the Curator found for ${
+      works === 1 ? "this missing work" : "these missing works"
+    } go, for everybody who uses this Artwall.`;
+  const stays =
+    copies > 0 &&
+    (copies === 1
+      ? "The work of the missing copy stays, without the mark of that folder."
+      : "The works of the missing copies stay, without the marks of those folders.");
+  return {
+    title: `Remove ${what.join(" and ")} for good?`,
+    text: [
+      lost,
+      stays,
+      "This cannot be undone. If a drive is not connected, connect it instead.",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  };
+}
 
 interface MissingWorksProps {
-  count: number;
+  missing: Missing;
   /** Artwall cannot be reached. */
   disconnected: boolean;
-  /** None are missing any more, and what had the focus is gone with them. */
+  /** Nothing is missing any more, and what had the focus is gone with it. */
   onGone: () => void;
 }
 
-/** Tells how many works are missing, and removes them for good once the user agrees.
- * Shows nothing while none are. */
+/** Tells how many works and copies are missing, and removes them for good once the
+ * user agrees. Shows nothing while none are. */
 export default function MissingWorks({
-  count,
+  missing,
   disconnected,
   onGone,
 }: MissingWorksProps) {
-  // The number that the question tells, which stays while more go missing.
-  const [asked, setAsked] = useState<number | null>(null);
+  // The numbers that the question tells, which stay while more go missing.
+  const [asked, setAsked] = useState<Missing | null>(null);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const shownRef = useRef(false);
   const unavailable = busy || disconnected;
+  const count = countOf(missing);
 
   useEffect(() => {
     if (count === 0 && shownRef.current) {
@@ -37,12 +78,12 @@ export default function MissingWorks({
     shownRef.current = count > 0;
   }, [count, onGone]);
 
-  const remove = async (told: number) => {
+  const remove = async (told: Missing) => {
     setAsked(null);
     setProblem(null);
     setBusy(true);
     try {
-      await removeMissingWorks(told);
+      await removeMissing(told);
     } catch (reason: unknown) {
       setProblem(reasonOf(reason));
     } finally {
@@ -55,8 +96,8 @@ export default function MissingWorks({
       {count > 0 && (
         <>
           <p className="menu-remark">
-            {worksLabel(count)} {count === 1 ? "is" : "are"} missing. Artwall keeps
-            what it knows about {count === 1 ? "it" : "them"} for when{" "}
+            {missingLine(missing)} Artwall keeps what it knows about{" "}
+            {count === 1 ? "it" : "them"} for when{" "}
             {count === 1 ? "it is" : "they are"} back.
           </p>
           <button
@@ -66,7 +107,7 @@ export default function MissingWorks({
             aria-disabled={unavailable || undefined}
             onClick={() => {
               if (!unavailable) {
-                setAsked(count);
+                setAsked(missing);
               }
             }}
           >
@@ -81,11 +122,8 @@ export default function MissingWorks({
       )}
       {asked !== null && count > 0 && (
         <QuestionDialog
-          title={`Remove ${asked.toLocaleString("en")} missing ${asked === 1 ? "work" : "works"} for good?`}
-          text={`What you filled in, your favorites and what the Curator found for ${
-            asked === 1 ? "this missing work" : "these missing works"
-          } go, for everybody who uses this Artwall. This cannot be undone. If a drive is not connected, connect it instead.`}
-          keepLabel={asked === 1 ? "Keep it" : "Keep them"}
+          {...question(asked)}
+          keepLabel={countOf(asked) === 1 ? "Keep it" : "Keep them"}
           onKeep={() => setAsked(null)}
           confirmLabel="Remove for good"
           onConfirm={() => void remove(asked)}

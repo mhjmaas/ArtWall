@@ -7,7 +7,7 @@ from pathlib import Path
 
 from playwright.sync_api import Browser, Page
 
-from support.numbered_walls import numbered_wall, wait_for_detail
+from support.numbered_walls import numbered_wall, piece_id, wait_for_detail
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
@@ -20,12 +20,17 @@ SLOW = "3s"
 
 @dataclass
 class Slide:
-    """What took part in a slide, by artwork file and by the label's parts."""
+    """What took part in a slide, by content hash and by the label's parts."""
 
     glided: set[str]
     left: dict[str, str]
     arrived: dict[str, str]
     faded: dict[str, str]
+
+
+def hash_of(tmp_path: Path, number: int) -> str:
+    """Return the content hash of a numbered artwork."""
+    return piece_id(tmp_path, number).removeprefix("sha256:")
 
 
 def open_slowly(page: Page, number: int) -> None:
@@ -87,9 +92,10 @@ def test_next_slides_the_row_along_and_fades_the_label(
 
         slide = watched_slide(page, "ArrowRight")
         wait_for_detail(page, "Piece 004")
-        assert slide.glided == {"Piece_003.png", "Piece_004.png"}
-        assert slide.left == {"Piece_002.png": "slide-out-before"}
-        assert slide.arrived == {"Piece_005.png": "slide-in-after"}
+        two, three, four, five = (hash_of(tmp_path, number) for number in range(2, 6))
+        assert slide.glided == {three, four}
+        assert slide.left == {two: "slide-out-before"}
+        assert slide.arrived == {five: "slide-in-after"}
         assert slide.faded == {
             "detail-label old": "label-away",
             "detail-label new": "label-back",
@@ -112,8 +118,8 @@ def test_previous_slides_the_other_way_on_a_phone(
         slide = watched_slide(page, "ArrowLeft")
         wait_for_detail(page, "Piece 002")
         assert slide.glided == set()
-        assert slide.left == {"Piece_003.png": "slide-out-after"}
-        assert slide.arrived == {"Piece_002.png": "slide-in-before"}
+        assert slide.left == {hash_of(tmp_path, 3): "slide-out-after"}
+        assert slide.arrived == {hash_of(tmp_path, 2): "slide-in-before"}
         wait_until_still(page)
 
 

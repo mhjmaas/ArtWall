@@ -36,14 +36,12 @@ def counts_of(options: dict[str, Any]) -> dict[str, int]:
     }
 
 
-def cover_path(option: dict[str, Any]) -> str:
+def cover_path(client: TestClient, option: dict[str, Any]) -> str:
     """Return the relative path of the artwork on an option's cover."""
     query = parse_qs(urlsplit(option["cover"]["thumbnail_url"]).query)
-    sha256, _, path = (
-        from_address(query["id"][0]).removeprefix("sha256:").partition(":")
-    )
-    assert sha256 == option["cover"]["sha256"]
-    return path
+    work = client.get(f"/api/art/{from_address(query['id'][0])}").json()
+    assert work["sha256"] == option["cover"]["sha256"]
+    return str(work["relative_path"])
 
 
 def test_folders_count_their_descendants_in_wall_order(
@@ -83,7 +81,7 @@ def test_collections_have_a_count_and_a_cover_of_their_own(
             "sidecar:Warm": 1,
             "sidecar:Zest": 1,
         }
-        assert [cover_path(option) for option in options["collections"]] == [
+        assert [cover_path(client, option) for option in options["collections"]] == [
             "Albums/Nested/Blue-Ray.png",
             "Albums/Sunset_One.jpg",
             "Albums/Sunset_One.jpg",
@@ -100,7 +98,7 @@ def test_favorites_are_counted_as_they_change(client: TestClient) -> None:
         client.put(f"/api/art/{item['id']}/favorite", json={"favorite": True})
     favorites = options_of(client)["favorites"]
     assert favorites["count"] == 2
-    assert cover_path(favorites) == items[1]["relative_path"]
+    assert cover_path(client, favorites) == items[1]["relative_path"]
 
 
 def test_saved_searches_count_what_they_find_now(
@@ -129,9 +127,9 @@ def test_saved_searches_count_what_they_find_now(
         }
         by_count = {option["count"]: option for option in options["collections"]}
         assert by_count[0]["cover"] is None
-        assert cover_path(by_count[3]) == "Albums/Copy.jpg"
+        assert cover_path(client, by_count[3]) == "Albums/Dawn.jpg"
 
-        save("PUT", "Sea", query="sunset copy")
+        save("PUT", "Sea", query="sunset dawn")
         assert counts_of(options_of(client))["saved-search:Sea"] == 0
         save("PUT", "Sea", query="albums")
         assert counts_of(options_of(client))["saved-search:Sea"] == 3
@@ -144,7 +142,7 @@ def test_saved_searches_count_what_they_find_now(
             if option["name"] == "Sea" and option["source"] == "saved-search"
         )
         assert sea["count"] == 4
-        assert cover_path(sea) == "Albums/Another.png"
+        assert cover_path(client, sea) == "Albums/Another.png"
 
         assert client.delete("/api/saved-searches/Sea").status_code == 204
         assert "saved-search:Sea" not in counts_of(options_of(client))

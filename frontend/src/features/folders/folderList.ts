@@ -2,6 +2,7 @@
 
 import type { Kind } from "@/lib/completeArtwork";
 import { folderName, parentOf } from "@/lib/wallSections";
+import { counted } from "@/lib/wallState";
 import type { Folder, KindCounts } from "./api";
 
 /** The choices of what a folder holds, in the words of the list. */
@@ -49,13 +50,17 @@ export function visibleRows(
     });
 }
 
-const counted = (count: number, one: string, many: string): string =>
-  `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
-
-/** How many pictures a folder has, and how many of them have a kind of their own. */
-export function countText({ count, own }: Folder): string {
-  const pictures = count.toLocaleString("en");
-  return own ? `${pictures}, ${own.toLocaleString("en")} set by you` : pictures;
+/** How many pictures a folder has, and how many of them are of another kind: by the
+ * user's choice, or because of a copy in another folder. */
+export function countText(folder: Folder): string {
+  const { count, own, by_other_folder: byOthers } = folder;
+  return [
+    count.toLocaleString("en"),
+    own && `${own.toLocaleString("en")} set by you`,
+    byOthers && `${byOthers.toLocaleString("en")} set by another folder`,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
 /** How many works are art, and that the rest is never sent to a model. */

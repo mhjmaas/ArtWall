@@ -36,13 +36,22 @@ function findRange(
   return null;
 }
 
+/** Whether a work can hang in several sections of this wall. The sections can be other
+ * than was asked for, such as the folders of a saved search. */
+export function hangsInSeveral({
+  sections,
+  group,
+}: Pick<HungWall, "sections" | "group">): boolean {
+  return repeatsWorks(sections?.group ?? group);
+}
+
 /** The section around a position, where a work can hang in several. */
 export function repeatingRangeAt(
-  { sections, group }: Pick<HungWall, "sections" | "group">,
+  wall: Pick<HungWall, "sections" | "group">,
   position: number | null,
 ): SectionRange | null {
-  return position !== null && repeatsWorks(group)
-    ? findRange(sections, ({ end }) => position < end)
+  return position !== null && hangsInSeveral(wall)
+    ? findRange(wall.sections, ({ end }) => position < end)
     : null;
 }
 

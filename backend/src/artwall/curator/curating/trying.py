@@ -24,7 +24,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
-from artwall.catalog.active_filters import ActiveFilters
+from artwall.catalog.active_filters import NO_FILTERS
 from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
@@ -64,8 +64,8 @@ FOLDER = "curator_trials"
 
 def _chosen(catalog: Catalog, works: int, seed: int) -> list[ArtworkRecord]:
     """Choose varied works of art at random, each with a few more by its artist,
-    so that both kinds of task have works to do."""
-    art = catalog.snapshot_page(10_000_000, 0, ActiveFilters(kinds=("art",))).records
+    so that both kinds of task have works to do. They are as the Curator knows them."""
+    art = catalog.curators_art.page(10_000_000, 0, NO_FILTERS).records
     by_artist: dict[str, list[ArtworkRecord]] = {}
     for record in art:
         by_artist.setdefault(name_key(record.artist or ""), []).append(record)
@@ -78,8 +78,7 @@ def _chosen(catalog: Catalog, works: int, seed: int) -> list[ArtworkRecord]:
         for one in [record, *family]:
             if len(chosen) < works:
                 chosen.setdefault(one.id, one)
-    found = (catalog.find(artwork_id) for artwork_id in chosen)
-    return [record for record in found if record is not None]
+    return list(chosen.values())
 
 
 def _small_picture(library: Library, record: ArtworkRecord) -> bytes | None:
@@ -114,13 +113,15 @@ def _result(outcome: TaskOutcome, curation: Curation | None) -> str:
 
 async def _tried(
     curator: Curator,
-    record: ArtworkRecord,
+    known: ArtworkRecord,
     curation: Curation | None,
     outcome: TaskOutcome,
     seconds: float,
 ) -> Tried:
     """What came of one work, which the catalog does not keep."""
     library = curator.library
+    # The report is for the user, who can see all of it.
+    record = await run_in_threadpool(library.catalog.find, known.id) or known
     saved = curation if outcome.result == "Done" else None
     return Tried(
         before=record,

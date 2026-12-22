@@ -11,11 +11,11 @@ from dataclasses import dataclass
 from artwall.artworks.search_text import PERIODS, UNKNOWN_ARTIST, name_key
 from artwall.catalog.active_filters import filter_condition, saved_filters
 from artwall.catalog.codec import string_list
+from artwall.catalog.files.folders import count_folders
 from artwall.catalog.lists.entries import entry_names
 from artwall.catalog.name_options import NameOption, count_curation, style_options
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
-from artwall.catalog.sections import FolderSection
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.core.text import tidy_name
@@ -95,15 +95,9 @@ class _StoredOptions:
 class FilterOptionsReader:
     """Read filter options, deriving what a snapshot determines only once."""
 
-    def __init__(
-        self,
-        saved_searches: SavedSearchStore,
-        sections: SnapshotCache[list[FolderSection]],
-    ) -> None:
+    def __init__(self, saved_searches: SavedSearchStore) -> None:
         self._saved_searches = saved_searches
-        self._stored = SnapshotCache(
-            lambda connection: _stored_options(connection, sections.read(connection))
-        )
+        self._stored = SnapshotCache(_stored_options)
         # What each predicate finds in the snapshot. Asking again takes a pass over
         # the catalog, and saved searches change between snapshots.
         self._found: SnapshotCache[dict[str, OptionSummary]] = SnapshotCache(
@@ -174,19 +168,6 @@ def _favorites(connection: sqlite3.Connection) -> OptionSummary:
     return _with_cover(connection, MatchSummary(count, first_order))
 
 
-def _folder_options(sections: list[FolderSection]) -> list[FolderOption]:
-    """Return every folder that holds artwork, directly or in a descendant.
-
-    Sections are in wall order, so a folder comes before those inside it.
-    """
-    counts: Counter[str] = Counter()
-    for section in sections:
-        names = section["folder"].split("/") if section["folder"] else []
-        for depth in range(len(names)):
-            counts["/".join(names[: depth + 1])] += section["count"]
-    return [FolderOption(folder, count) for folder, count in counts.items()]
-
-
 class _NameTally:
     """Count names that only differ in letter case and spaces as one."""
 
@@ -208,9 +189,7 @@ class _NameTally:
         ]
 
 
-def _stored_options(
-    connection: sqlite3.Connection, sections: list[FolderSection]
-) -> _StoredOptions:
+def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
     """Count what is stored with the artworks, mostly in a single pass over them."""
     artists = _NameTally()
     tags = _NameTally()
@@ -232,7 +211,7 @@ def _stored_options(
     tag_options = tags.options()
     collections = _sidecar_collections(connection, set_counts, set_starts)
     return _StoredOptions(
-        folders=_folder_options(sections),
+        folders=[FolderOption(*one) for one in count_folders(connection)],
         collections=collections,
         artists=artists.options(),
         years=[

@@ -70,8 +70,8 @@ def test_artwork_that_stops_matching_closes_with_a_notice(
     browser: Browser, tmp_path: Path
 ) -> None:
     """A file that moves out of the folder filter is not in the results any more."""
-    for name in ("One", "Two"):
-        make_image(tmp_path / "art" / "Sea" / f"{name}.png", (len(name), 5, 5))
+    for index, name in enumerate(("One", "Two")):
+        make_image(tmp_path / "art" / "Sea" / f"{name}.png", (index, 5, 5))
     make_image(tmp_path / "art" / "Land" / "Three.png", (9, 9, 9))
     with running_server(tmp_path / "art", tmp_path / "data") as base_url:
         page = browser.new_page(base_url=base_url, viewport=DESKTOP)
@@ -129,7 +129,7 @@ def test_no_longer_a_favorite_stays_open(browser: Browser, tmp_path: Path) -> No
 def test_detail_follows_a_renamed_or_changed_file(
     browser: Browser, tmp_path: Path, change: str
 ) -> None:
-    """The same artwork stays open under its new Artwork ID, with its neighbors."""
+    """The same artwork stays open, also under a new Artwork ID, with its neighbors."""
     with numbered_wall(browser, tmp_path, 10) as page:
         artwork_link(page, "Piece 003").click()
         wait_for_detail(page, "Piece 003")
@@ -140,11 +140,12 @@ def test_detail_follows_a_renamed_or_changed_file(
         else:
             make_image(picture(tmp_path, 3), (250, 250, 250))
             expected = "4 of 10"
+            page.wait_for_url(lambda url: url != before)
 
-        page.wait_for_url(lambda url: url != before)
-        assert "/artwork/" in page.url
         wait_for_detail(page, "Piece 003")
         expect(page.locator(".detail-position")).to_have_text(expected)
+        assert "/artwork/" in page.url
+        assert (page.url == before) == (change == "rename")
         page.reload(wait_until="domcontentloaded")
         wait_for_detail(page, "Piece 003")
         page.go_back()

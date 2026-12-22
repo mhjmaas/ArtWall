@@ -13,7 +13,7 @@ from pages.wall import artwork_link, wait_for_artwork
 from support.files import make_image
 from support.numbered_walls import numbered_wall, wait_for_detail
 from support.server import running_server
-from support.waiting import next_frames, released
+from support.waiting import next_frames, released, snapshot_of, wait_until
 
 CALM: dict[str, Any] = {
     "reduced_motion": "reduce",
@@ -131,18 +131,23 @@ def test_neither_keys_nor_swipes_leave_the_form(
 def test_typed_text_survives_changes_to_the_file(
     browser: Browser, tmp_path: Path, change: str
 ) -> None:
-    """The form goes along with the new Artwork ID, and saves to it."""
+    """The form goes along with a new Artwork ID, and saves to it. A renamed file
+    keeps the one that it has."""
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         open_piece(page, 3)
         before = page.url
         open_form(page, "Add details")
         text(page, "Title").fill("Typed")
         box(page, "Artist").focus()
+        snapshot = snapshot_of(page)
         if change == "rename":
             picture(tmp_path, 3).rename(tmp_path / "art" / "Other.png")
         else:
             make_image(picture(tmp_path, 3), (250, 250, 250))
-        page.wait_for_url(lambda url: url != before)
+            page.wait_for_url(lambda url: url != before)
+        wait_until(page, lambda: snapshot_of(page) > snapshot, "the scan")
+        next_frames(page)
+        assert (page.url == before) == (change == "rename")
         expect(text(page, "Title")).to_have_value("Typed")
         expect(box(page, "Artist")).to_be_focused()
         button(page, "Save details").click()

@@ -60,7 +60,7 @@ async def run_task(
     *,
     on_step: OnStep | None = None,
     on_doing: OnDoing | None = None,
-    seen: dict[str, str] | None = None,
+    seen: dict[str, tuple[str, ...]] | None = None,
 ) -> TaskOutcome:
     """Run a task in a fresh conversation, and return what came of it.
 

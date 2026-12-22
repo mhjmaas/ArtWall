@@ -60,6 +60,15 @@ export interface Candidate {
   why: string;
 }
 
+/** One of the identical files of an artwork. */
+export interface Place {
+  relative_path: string;
+  folder: string;
+  filename: string;
+  /** It was there before, and is kept for when it returns. */
+  missing: boolean;
+}
+
 /** A single artwork, as returned by the detail, edit, and favorite endpoints. */
 export interface CompleteArtwork extends Artwork {
   description: string | null;
@@ -75,6 +84,8 @@ export interface CompleteArtwork extends Artwork {
   /** What the Curator's latest task on it did, in plain words. */
   curator_steps: string[];
   curator_candidates: Candidate[];
+  /** Where its files are, in the order of the wall, and then the missing ones. */
+  places: Place[];
 }
 
 /** New values. Those that are left out stay, and null clears one. */
@@ -127,6 +138,16 @@ function isCandidate(value: unknown): value is Candidate {
   );
 }
 
+function isPlace(value: unknown): value is Place {
+  return (
+    isRecord(value) &&
+    typeof value.relative_path === "string" &&
+    typeof value.folder === "string" &&
+    typeof value.filename === "string" &&
+    typeof value.missing === "boolean"
+  );
+}
+
 function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (
     isRecord(value) &&
@@ -135,6 +156,8 @@ function isCompleteArtwork(value: unknown): value is CompleteArtwork {
     isStringArray(value.curator_steps) &&
     Array.isArray(value.curator_candidates) &&
     value.curator_candidates.every(isCandidate) &&
+    Array.isArray(value.places) &&
+    value.places.every(isPlace) &&
     isNullableString(value.description) &&
     isNullableString(value.style) &&
     isKind(value.kind) &&

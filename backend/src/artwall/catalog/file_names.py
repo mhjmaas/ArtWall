@@ -6,15 +6,23 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
+from itertools import groupby
+from operator import itemgetter
 from pathlib import Path, PurePosixPath
 
 from artwall.art_root.file_names import (
     are_a_habit,
     read_file_name,
+    read_file_names,
     with_named_details,
 )
-from artwall.artworks.record import ArtworkRecord, path_in_id
-from artwall.catalog.codec import ARTWORK_TABLES, detail_from_row, update_row
+from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.codec import (
+    ARTWORK_TABLES,
+    ArtworkTable,
+    detail_from_row,
+    update_row,
+)
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
@@ -26,9 +34,9 @@ class FileNames:
 
     read: bool
     pictures: int
-    # Those named with an artist and a title.
+    # Those with a file that is named with an artist and a title.
     named: int
-    # The first of them on the wall.
+    # The first of those files on the wall.
     example: str | None
 
 
@@ -43,17 +51,17 @@ class NamesToRead:
         self, connection: sqlite3.Connection, records: Sequence[ArtworkRecord]
     ) -> None:
         self._connection = connection
+        # The paths of each artwork, in the order of the wall as the records are.
+        self._paths: dict[str, list[str]] = {}
+        for record in records:
+            self._paths.setdefault(record.id, []).append(record.relative_path)
         decided = _is_reading(connection)
         self._decides = decided is None and len(records) > 0
-        self.reading = (
-            are_a_habit(record.relative_path for record in records)
-            if decided is None
-            else decided
-        )
+        self.reading = are_a_habit(self._paths.values()) if decided is None else decided
 
     def fill_in(self, new: ArtworkRecord) -> ArtworkRecord:
-        """Return a new artwork with what its file name tells."""
-        return with_named_details(new) if self.reading else new
+        """Return a new artwork with what the names of its files tell."""
+        return with_named_details(new, self._paths[new.id]) if self.reading else new
 
     def follow_scan(self) -> None:
         """Keep what this scan decided. When names are read from now on, that goes
@@ -79,27 +87,34 @@ def _set_reading(connection: sqlite3.Connection, reading: bool) -> None:
 def _start_reading(connection: sqlite3.Connection) -> None:
     """Read file names from now on, and fill in what the artwork that is there lacks."""
     _set_reading(connection, True)
-    works = [
-        (table, artwork_id)
-        for table in ARTWORK_TABLES
-        for artwork_id, path in connection.execute(
-            f"SELECT id, relative_path FROM {table}"
-        )
-        if read_file_name(path) is not None
+    for table in ARTWORK_TABLES:
+        # Of a work that is there, a copy that is missing tells nothing.
+        for artwork_id, paths in _paths_of_works(connection, table):
+            if read_file_names(paths) is None:
+                continue
+            row = connection.execute(
+                f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
+            ).fetchone()
+            record = detail_from_row(row)
+            filled_in = with_named_details(record, paths)
+            if filled_in != record:
+                update_row(connection, filled_in, table)
+
+
+def _paths_of_works(
+    connection: sqlite3.Connection, table: ArtworkTable
+) -> list[tuple[str, list[str]]]:
+    """Return each work with the paths of its files, in the order of the wall."""
+    files = connection.execute(
+        "SELECT file.artwork_id, file.relative_path FROM artwork_files AS file"
+        f" JOIN {table} ON {table}.id = file.artwork_id WHERE file.missing = ?"
+        " ORDER BY file.artwork_id, file.file_order, file.relative_path",
+        (table == "missing_artworks",),
+    )
+    return [
+        (artwork_id, [path for _, path in those])
+        for artwork_id, those in groupby(files.fetchall(), key=itemgetter(0))
     ]
-    for table, artwork_id in works:
-        row = connection.execute(
-            f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
-        ).fetchone()
-        record = detail_from_row(row)
-        former_ids = connection.execute(
-            "SELECT former_id FROM former_ids WHERE artwork_id = ?", (artwork_id,)
-        )
-        filled_in = with_named_details(
-            record, [path_in_id(former_id) for (former_id,) in former_ids]
-        )
-        if filled_in != record:
-            update_row(connection, filled_in, table)
 
 
 class FileNameStore:
@@ -137,13 +152,18 @@ class FileNameStore:
 
 
 def _summary(connection: sqlite3.Connection) -> FileNames:
-    rows = connection.execute(
-        "SELECT relative_path FROM artworks ORDER BY catalog_order"
-    ).fetchall()
-    named = [path for (path,) in rows if read_file_name(path) is not None]
+    pictures = connection.execute("SELECT count(*) FROM artworks").fetchone()[0]
+    named: dict[str, str] = {}
+    for artwork_id, path in connection.execute(
+        "SELECT artwork_id, relative_path FROM artwork_files WHERE missing = 0"
+        " ORDER BY file_order"
+    ):
+        if artwork_id not in named and read_file_name(path) is not None:
+            named[artwork_id] = path
+    example = next(iter(named.values()), None)
     return FileNames(
         read=bool(_is_reading(connection)),
-        pictures=len(rows),
+        pictures=pictures,
         named=len(named),
-        example=PurePosixPath(named[0]).name if named else None,
+        example=None if example is None else PurePosixPath(example).name,
     )

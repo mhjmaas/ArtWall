@@ -1,12 +1,16 @@
-"""Queries for the artworks of an Active result set."""
+"""Queries for the artworks of an Active result set, and for all about some."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from artwall.artworks.record import ArtworkRecord, without_path
+from artwall.catalog.codec import detail_from_row
 from artwall.catalog.conditions import Condition
+from artwall.catalog.files.table import read_places
 
 
 @dataclass(frozen=True)
@@ -87,3 +91,40 @@ def select_position(
         (order, *matching.values),
     ).fetchone()
     return position if last_order == order else None
+
+
+def find_row(connection: sqlite3.Connection, artwork_id: str) -> sqlite3.Row | None:
+    """Find an artwork by its Artwork ID, or by one that it had before."""
+    now = without_path(artwork_id)
+    # An ID with a path can also be that of a copy that changed since.
+    row: sqlite3.Row | None = connection.execute(
+        """
+        SELECT * FROM artworks WHERE id = coalesce(
+            (SELECT artwork_id FROM former_ids WHERE former_id = ?),
+            (SELECT artwork_id FROM former_ids WHERE former_id = ?),
+            ?
+        )
+        """,
+        (artwork_id, now, now),
+    ).fetchone()
+    return row
+
+
+def read_artworks(
+    connection: sqlite3.Connection, artwork_ids: Sequence[str]
+) -> list[ArtworkRecord]:
+    """Return artworks with everything that is stored about them, and their places,
+    without those that are gone."""
+    places = read_places(connection, artwork_ids)
+    rows = {
+        row["id"]: row
+        for row in connection.execute(
+            "SELECT * FROM artworks WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(list(places)),),
+        )
+    }
+    return [
+        replace(detail_from_row(rows[one]), places=places[one])
+        for one in artwork_ids
+        if one in rows
+    ]

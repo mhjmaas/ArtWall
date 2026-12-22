@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from pathlib import PurePosixPath
 from typing import Any
 from urllib.parse import urlencode
 
@@ -16,12 +15,7 @@ from artwall.core.addresses import to_address
 
 def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
     """Serialize a catalog record for the wall, without what only its own page tells."""
-    artwork = record.as_dict()
-    path = PurePosixPath(record.relative_path)
-    artwork["filename"] = path.name
-    artwork["folder"] = (
-        "" if path.parent == PurePosixPath(".") else path.parent.as_posix()
-    )
+    artwork = {**record.as_dict(), **_place_payload(record.relative_path)}
     artwork["thumbnail_url"] = _thumbnail_url(record.id)
     artwork["original_url"] = "/api/art/original?" + urlencode(
         {"id": to_address(record.id)}
@@ -29,10 +23,19 @@ def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
     return artwork
 
 
+def _place_payload(relative_path: str) -> dict[str, str]:
+    folder, _, filename = relative_path.rpartition("/")
+    return {"relative_path": relative_path, "folder": folder, "filename": filename}
+
+
 def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
     """Serialize everything that is stored about one artwork."""
     return {
         **public_artwork(record),
+        "places": [
+            {**_place_payload(place.relative_path), "missing": place.missing}
+            for place in record.places
+        ],
         "description": record.description,
         "style": record.style,
         "kind": record.kind,

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Collection, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -165,7 +165,7 @@ def still_waiting(
 
 
 def current_id(connection: sqlite3.Connection, artwork_id: str) -> str:
-    """Return the Artwork ID that a work has now, after a scan renamed or moved it."""
+    """Return the Artwork ID that a work has now, after its file changed."""
     row = connection.execute(
         "SELECT artwork_id FROM former_ids WHERE former_id = ?", (artwork_id,)
     ).fetchone()
@@ -223,32 +223,36 @@ def leave_queue(connection: sqlite3.Connection, artwork_id: str) -> None:
     )
 
 
+def copy_entries(
+    connection: sqlite3.Connection, copied: Iterable[tuple[str, str]]
+) -> None:
+    """Let the artworks that copies became wait like the ones that they were copies
+    of, each after that one."""
+    connection.executemany(
+        "INSERT OR REPLACE INTO curator_queue (artwork_id, place, added, choices,"
+        " earlier) SELECT ?, place, added, choices, earlier FROM curator_queue"
+        " WHERE artwork_id = ?",
+        [(new, old) for old, new in copied],
+    )
+
+
 def follow_scan(
     connection: sqlite3.Connection,
     new_ids: Sequence[str],
-    previous_ids: Sequence[str | None],
+    goes_on: Mapping[str, str],
     returned: Collection[str],
 ) -> None:
-    """Follow a published scan: renamed and moved works keep their place, and once
-    the first run has started, new art joins the queue, and so does art that was
-    missing and is not curated. Then tidy it up."""
+    """Follow a published scan: works that changed keep their place, and once the
+    first run has started, new art joins the queue, and so does art that was missing
+    and is not curated. Then tidy it up."""
     connection.executemany(
         "UPDATE curator_queue SET artwork_id = ? WHERE artwork_id = ?",
-        [
-            (new_id, previous_id)
-            for new_id, previous_id in zip(new_ids, previous_ids, strict=True)
-            if previous_id is not None and previous_id != new_id
-        ],
+        [(new_id, previous_id) for previous_id, new_id in goes_on.items()],
     )
     started = connection.execute("SELECT started FROM curator_run").fetchone()[0]
     if started:
-        new = [
-            new_id
-            for new_id, previous_id in zip(new_ids, previous_ids, strict=True)
-            if previous_id is None
-            or (previous_id in returned and _is_not_curated(connection, new_id))
-        ]
-        add(connection, new, "rest", None)
+        back = [one for one in returned if _is_not_curated(connection, one)]
+        add(connection, [*new_ids, *back], "rest", None)
     tidy(connection)
 
 

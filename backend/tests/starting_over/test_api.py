@@ -13,7 +13,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
-from artwall.artworks.record import path_in_id
 from artwall.catalog.emptying import COPY_NAME
 from artwall.core.config import Settings
 from artwall.core.settings_file import SettingsFile
@@ -121,11 +120,12 @@ def test_anything_that_a_user_did_since_makes_a_new_copy(
 ) -> None:
     change_everything(client)
     start_over(client)
-    work = client.get("/api/art").json()["items"][0]["id"]
+    first = client.get("/api/art").json()["items"][0]
+    work = first["id"]
     if change in ("favorite", "missing"):
         client.put(f"/api/art/{work}/favorite", json={"favorite": True})
         if change == "missing":
-            (art_root / path_in_id(work)).unlink()
+            (art_root / first["relative_path"]).unlink()
             assert rescan(client)["total"] == 2
     elif change == "mark":
         mark_folders(client, {"Albums": "art"})

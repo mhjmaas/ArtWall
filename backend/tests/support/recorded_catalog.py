@@ -22,6 +22,10 @@ ART = STRUCTURES / "art"
 SEA, TREES, SKY = "Holland/Sea.png", "Holland/Trees.png", "Sky.png"
 # A copy of the sky that went missing as a Favorite, from structure 11 on.
 GONE = "Lent out/Sky.png"
+# A Favorite without any file left, from structure 12 on. Before that, every copy was
+# an artwork of its own, so the sky above was one.
+LENT_OUT = "Lent out/Moon.png"
+MOON = STRUCTURES / "Moon.png"
 
 
 def recorded() -> list[int]:
@@ -68,6 +72,7 @@ def _record(folder: Path) -> None:
     shutil.copytree(ART, art)
     (art / GONE).parent.mkdir()
     shutil.copy(art / SKY, art / GONE)
+    shutil.copy(MOON, art / LENT_OUT)
     app = create_app(Settings(art_root=art, data_dir=data_dir))
     with TestClient(app) as client:
         wait_for_initial_scan(client)
@@ -82,10 +87,11 @@ def _record(folder: Path) -> None:
         save(client, details, SEA)
         works = client.get("/api/art").json()["items"]
         for one in works:
-            if one["relative_path"] in (SKY, GONE):
+            if one["relative_path"] in (SKY, LENT_OUT):
                 address = f"/api/art/{one['id']}/favorite"
                 client.put(address, json={"favorite": True}).raise_for_status()
         (art / GONE).unlink()
+        (art / LENT_OUT).unlink()
         client.post("/api/rescan").raise_for_status()
         add(client, "tags", "Clouds")
         change(client, "tags", name="Clouds", description="Any sky with clouds")

@@ -255,11 +255,11 @@ def test_torn_answers_are_asked_for_again(
                 route.continue_()
                 return
             old = {"key": "Old", "name": "Old", "count": 3}
-            payload = {"snapshot": 0, "sections": [old]}
+            payload = {"snapshot": 0, "group": "folder", "sections": [old]}
             route.fulfill(json=payload)
 
         page.route("**/api/art/sections?*", outdated_once)
         page.goto("/", wait_until="domcontentloaded")
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
         assert answers == 2
         assert [words[0] for words in heading_words(page)] == ["Albums", "Nested"]

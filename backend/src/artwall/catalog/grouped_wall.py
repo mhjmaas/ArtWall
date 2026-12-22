@@ -13,7 +13,13 @@ from artwall.catalog.active_filters import (
     ActiveFilters,
 )
 from artwall.catalog.conditions import Condition
-from artwall.catalog.grouping import Grouping, group_works, matching_orders
+from artwall.catalog.files.chosen import chosen_folders, folders_of_search
+from artwall.catalog.grouping import (
+    Grouping,
+    Groups,
+    group_works,
+    matching_orders,
+)
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.sections import WallSection
 from artwall.catalog.snapshot import snapshot_version
@@ -25,6 +31,8 @@ _KEPT_WALLS = 8
 class GroupedWall:
     """What hangs where: the catalog order of the work in every place."""
 
+    # What the sections are, which can be the folders of the saved search that is open.
+    grouping: Grouping
     sections: list[WallSection]
     orders: array[int]
     works: int
@@ -64,13 +72,21 @@ class GroupedWalls:
     ) -> GroupedWall | None:
         """Return the wall of the snapshot that the connection is reading, or None
         when it hangs in catalog order."""
-        if grouping == "folder" and not any(filters.folders):
+        if grouping == "collection" and folders_of_search(
+            connection, filters, self._saved_searches
+        ):
+            grouping = "folder"
+        folders = chosen_folders(connection, filters, self._saved_searches)
+        if grouping == "folder" and not folders:
             return None
         key = self._key(connection, filters, grouping)
         with self._lock:
             wall = self._walls.get(key)
             if wall is None:
-                wall = _hang(connection, filters, grouping, self._saved_searches)
+                groups = group_works(
+                    connection, filters, grouping, folders, self._saved_searches
+                )
+                wall = _hang(grouping, groups)
                 self._walls[key] = wall
             self._walls.move_to_end(key)
             while len(self._walls) > _KEPT_WALLS:
@@ -94,14 +110,9 @@ class GroupedWalls:
         return version, grouping, repr(filters), favorites, searches
 
 
-def _hang(
-    connection: sqlite3.Connection,
-    filters: ActiveFilters,
-    grouping: Grouping,
-    saved_searches: SavedSearchStore,
-) -> GroupedWall:
-    groups = group_works(connection, filters, grouping, saved_searches)
+def _hang(grouping: Grouping, groups: Groups) -> GroupedWall:
     return GroupedWall(
+        grouping=grouping,
         sections=[
             WallSection(key, group.name, len(group.orders))
             for key, group in groups.items()

@@ -6,7 +6,7 @@ from dataclasses import replace
 
 import pytest
 
-from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.record import ArtworkRecord, Place
 from artwall.curator.curating.titles import has_same_title
 
 RECORD = ArtworkRecord(
@@ -26,7 +26,10 @@ RECORD = ArtworkRecord(
 
 
 def same(own: str, title: str, artist: str, *others: str) -> bool:
-    record = replace(RECORD, relative_path=f"Art/{own}.jpg", title=own)
+    path = f"Art/{own}.jpg"
+    record = replace(
+        RECORD, relative_path=path, title=own, places=(Place(path, 1, 0, mark="art"),)
+    )
     return has_same_title(record, [title, *others], artist)
 
 
@@ -78,3 +81,17 @@ def test_another_title(own: str, title: str, artist: str) -> None:
 def test_a_title_in_another_language_counts() -> None:
     assert same("Die Welle Hagemeister", "The Wave", "Karl Hagemeister", "Die Welle")
     assert not same("Winter Landscape", "The Flood", "Alfred Sisley", "Landschaft")
+
+
+def test_the_name_of_any_copy_counts() -> None:
+    record = replace(
+        RECORD,
+        relative_path="A/IMG_1.jpg",
+        title="Mine",
+        places=(
+            Place("A/IMG_1.jpg", 1, 0, mark="art"),
+            Place("B/Snow at Louveciennes.jpg", 1, 0, mark="art"),
+        ),
+    )
+
+    assert has_same_title(record, ["Snow at Louveciennes"], "Alfred Sisley")

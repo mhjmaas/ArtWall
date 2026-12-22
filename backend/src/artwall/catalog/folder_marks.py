@@ -3,21 +3,24 @@
 from __future__ import annotations
 
 import sqlite3
-from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections import Counter, defaultdict
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import lru_cache
+from itertools import groupby
+from operator import itemgetter
 from typing import cast, get_args
 
 from artwall.artworks.record import ArtworkKind
-from artwall.catalog.order import folder_key
-from artwall.catalog.snapshot import Move, Moves
+from artwall.artworks.wall_order import folder_key
+from artwall.catalog.conditions import file_is_inside
+from artwall.catalog.files.folders import parent_of, with_folders_around
+from artwall.catalog.files.moves import Move, strongest
+from artwall.catalog.matcher import Matches
 
 # The art root is other until it is marked.
 UNMARKED_ROOT: ArtworkKind = "other"
 
-# The folder of an artwork, as "a/b/" or "" for the art root: what is left after
-# taking every character but a slash off the end of its path.
-FOLDER_OF_PATH = "rtrim(relative_path, replace(relative_path, '/', ''))"
 # Whether a user chose the artwork's kind, which then wins over its folder.
 OWN_KIND = "json_extract(origins, '$.fields.kind') IS NOT NULL"
 
@@ -27,10 +30,13 @@ class Folder:
     """A folder with artwork in it or below it, and what it holds."""
 
     path: str
-    # Its pictures and those in its subfolders.
+    # The artworks with a file in it or in its subfolders.
     count: int
     # Of those, the ones with a kind of their own.
     own: int
+    # And the ones that have another kind than the folder gives them, because they are
+    # also in another folder.
+    by_other_folder: int
     mark: ArtworkKind | None
     # Its mark, or else the one around it.
     kind: ArtworkKind
@@ -44,16 +50,11 @@ class FolderKinds:
     summary: Mapping[ArtworkKind, int] = field(default_factory=dict)
 
 
-def parent_of(folder: str) -> str:
-    """Return the folder around one, which is "" for the art root's own folders."""
-    return folder.rpartition("/")[0]
-
-
-def kind_of(folder: str, marks: Mapping[str, ArtworkKind]) -> ArtworkKind:
+def mark_of(folder: str, marks: Mapping[str, ArtworkKind]) -> ArtworkKind | None:
     """Return the mark of a folder, or else that of the nearest one around it."""
     while folder not in marks:
         if not folder:
-            return UNMARKED_ROOT
+            return None
         folder = parent_of(folder)
     return marks[folder]
 
@@ -66,29 +67,45 @@ def read_marks(connection: sqlite3.Connection) -> dict[str, ArtworkKind]:
 
 def folder_kinds(connection: sqlite3.Connection) -> FolderKinds:
     """Return every folder with what it holds, and the artworks by kind."""
-    rows = connection.execute(
-        f"SELECT {FOLDER_OF_PATH}, {OWN_KIND}, kind, count(*) FROM artworks"
-        " GROUP BY 1, 2, 3"
-    ).fetchall()
     marks = read_marks(connection)
     counts: Counter[str] = Counter()
     owns: Counter[str] = Counter()
+    by_others: Counter[str] = Counter()
     summary: Counter[ArtworkKind] = Counter()
-    for folder_path, own, kind, count in rows:
-        folder = folder_path.removesuffix("/")
-        summary[kind] += count
-        for around in _with_folders_around(folder):
-            counts[around] += count
-            if own:
-                owns[around] += count
+    rows = connection.execute(
+        f"SELECT artwork_id, artwork_files.relative_path, missing, mark, {OWN_KIND},"
+        " kind, folder_kind FROM artwork_files JOIN artworks ON id = artwork_id"
+        " ORDER BY artwork_id"
+    )
+    for _, files in groupby(rows, key=itemgetter(0)):
+        places = []
+        for _, path, missing, mark, own, kind, folder_kind in files:
+            places.append((with_folders_around(parent_of(path)), missing, mark))
+        summary[kind] += 1
+        around = {
+            folder
+            for folders, missing, _ in places
+            if not missing
+            for folder in folders
+        }
+        counts.update(around)
+        if own:
+            owns.update(around)
+        elif len(places) > 1:
+            by_others.update(
+                folder
+                for folder in around
+                if _kind_inside(folder, places) != folder_kind
+            )
     return FolderKinds(
         folders=[
             Folder(
                 path=path,
                 count=counts[path],
                 own=owns[path],
+                by_other_folder=by_others[path],
                 mark=marks.get(path),
-                kind=kind_of(path, marks),
+                kind=mark_of(path, marks) or UNMARKED_ROOT,
             )
             for path in sorted(counts, key=folder_key)
         ],
@@ -96,12 +113,14 @@ def folder_kinds(connection: sqlite3.Connection) -> FolderKinds:
     )
 
 
-def _with_folders_around(folder: str) -> list[str]:
-    folders = [folder]
-    while folder:
-        folder = parent_of(folder)
-        folders.append(folder)
-    return folders
+def _kind_inside(
+    folder: str, places: Iterable[tuple[tuple[str, ...], bool, ArtworkKind | None]]
+) -> ArtworkKind:
+    """Return the kind that an artwork would have by its files in one folder alone."""
+    return (
+        strongest(mark for folders, _, mark in places if folder in folders)
+        or UNMARKED_ROOT
+    )
 
 
 def set_mark(
@@ -118,29 +137,41 @@ def set_mark(
 
 
 def has_folder(connection: sqlite3.Connection, folder: str) -> bool:
-    """Tell whether artwork is in a folder or below it."""
+    """Tell whether a file is in a folder or below it."""
     if not folder:
         return True
-    prefix = f"{folder}/"
+    inside = file_is_inside([folder])
     row = connection.execute(
-        "SELECT 1 FROM artworks WHERE substr(relative_path, 1, ?) = ? LIMIT 1",
-        (len(prefix), prefix),
+        f"SELECT 1 FROM artwork_files WHERE {inside.sql} LIMIT 1", inside.values
     ).fetchone()
     return row is not None
 
 
 def apply_folder_marks(connection: sqlite3.Connection) -> None:
-    """Give every artwork the kind of its folder, unless it has one of its own."""
+    """Give every file the mark of its folder, and every artwork the strongest mark of
+    its files, unless it has a kind of its own.
+
+    Files that are missing count too, so that a picture does not become art because a
+    drive is not connected."""
     marks = read_marks(connection)
-    kinds: dict[str, ArtworkKind] = {}
-    changes = []
-    rows = connection.execute(
-        f"SELECT rowid, {FOLDER_OF_PATH}, folder_kind, kind, {OWN_KIND} FROM artworks"
+    mark_in = lru_cache(maxsize=None)(lambda folder: mark_of(folder, marks))
+    changed_files = []
+    marks_of: defaultdict[str, set[ArtworkKind | None]] = defaultdict(set)
+    for rowid, artwork_id, path, old in connection.execute(
+        "SELECT rowid, artwork_id, relative_path, mark FROM artwork_files"
+    ):
+        mark = mark_in(parent_of(path))
+        marks_of[artwork_id].add(mark)
+        if mark != old:
+            changed_files.append((mark, rowid))
+    connection.executemany(
+        "UPDATE artwork_files SET mark = ? WHERE rowid = ?", changed_files
     )
-    for rowid, folder, folder_kind, kind, own in rows:
-        if folder not in kinds:
-            kinds[folder] = kind_of(folder.removesuffix("/"), marks)
-        new_folder_kind = kinds[folder]
+    changes = []
+    for rowid, artwork_id, folder_kind, kind, own in connection.execute(
+        f"SELECT rowid, id, folder_kind, kind, {OWN_KIND} FROM artworks"
+    ):
+        new_folder_kind = strongest(marks_of[artwork_id]) or UNMARKED_ROOT
         new_kind = kind if own else new_folder_kind
         if (folder_kind, kind) != (new_folder_kind, new_kind):
             changes.append((new_folder_kind, new_kind, rowid))
@@ -149,17 +180,18 @@ def apply_folder_marks(connection: sqlite3.Connection) -> None:
     )
 
 
-def follow_moved_folders(connection: sqlite3.Connection, moves: Moves) -> None:
-    """Move the marks of a folder that is gone to where its works are now.
+def follow_moved_folders(connection: sqlite3.Connection, matches: Matches) -> None:
+    """Move the marks of a folder that is gone to where its files are now.
 
     That is a folder that was renamed or moved, when the scan found all of its
-    works again in one other folder. Not the art root, which stays other until a
+    files again in one other folder. Not the art root, which stays other until a
     user marks it. The marks of the folders inside it go along,
     but a mark that the other folder has already stays. Without such a folder, the
-    marks wait for it to return, and they also stay while works of it are missing.
+    marks wait for it to return, and they also stay while files of it are missing.
 
     Works that were missing tell where their folder is now too. But one that turns up
     among other pictures, while the rest is still missing, says nothing about those.
+    Nor does a new copy of a work that is there, of which another copy is missing.
     """
     marks = read_marks(connection)
     gone = sorted(
@@ -168,17 +200,18 @@ def follow_moved_folders(connection: sqlite3.Connection, moves: Moves) -> None:
     )
     if not gone:
         return
-    missing_from = _folders_with_missing_works(connection)
+    missing_from = _folders_with_missing_files(connection)
+    returned = [move for found in matches.returned_elsewhere.values() for move in found]
     held_art = {
         around
-        for folder in moves.folders_before
-        for around in _with_folders_around(folder)
+        for folder in matches.folders_before
+        for around in with_folders_around(folder)
     }
     for folder in gone:
         waits = folder in missing_from
-        target = _moved_to(folder, [*moves.moved, *moves.returned])
+        target = _moved_to(folder, [*matches.moved, *returned])
         if waits and target in held_art:
-            target = _moved_to(folder, moves.moved)
+            target = _moved_to(folder, matches.moved)
         if folder not in marks or target is None:
             continue
         for inner in [m for m in marks if m == folder or m.startswith(f"{folder}/")]:
@@ -191,13 +224,13 @@ def follow_moved_folders(connection: sqlite3.Connection, moves: Moves) -> None:
                 set_mark(connection, moved, kind)
 
 
-def _folders_with_missing_works(connection: sqlite3.Connection) -> set[str]:
-    """Return the folders that works are missing from, with those around them."""
-    rows = connection.execute(f"SELECT DISTINCT {FOLDER_OF_PATH} FROM missing_artworks")
+def _folders_with_missing_files(connection: sqlite3.Connection) -> set[str]:
+    """Return the folders that files are missing from, with those around them."""
+    paths = connection.execute(
+        "SELECT relative_path FROM artwork_files WHERE missing = 1"
+    )
     return {
-        around
-        for (folder,) in rows
-        for around in _with_folders_around(folder.removesuffix("/"))
+        around for (path,) in paths for around in with_folders_around(parent_of(path))
     }
 
 

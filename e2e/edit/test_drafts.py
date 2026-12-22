@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -20,8 +21,9 @@ from pages.edit_form import (
 )
 from pages.home_assistant import expect_heading, inside, opened_panel
 from pages.wall import artwork_link
+from support.files import make_image
 from support.numbered_walls import numbered_wall, wait_for_detail
-from support.waiting import next_frames, wait_until
+from support.waiting import next_frames
 
 
 def offer(page: Page) -> Locator:
@@ -120,42 +122,105 @@ def test_edits_belong_to_their_own_artwork(browser: Browser, tmp_path: Path) -> 
         expect(offer(page)).to_have_count(0)
 
 
+def reopen(page: Page, title: str) -> None:
+    """Open an artwork from a wall that loads anew."""
+    page.once("dialog", lambda dialog: dialog.accept())
+    page.goto("/", wait_until="domcontentloaded")
+    artwork_link(page, title).click()
+    wait_for_detail(page, title)
+
+
 def test_edits_follow_a_file_that_was_renamed(browser: Browser, tmp_path: Path) -> None:
-    with numbered_wall(browser, tmp_path, 3, reduced_motion="reduce") as page:
-        [picture] = (tmp_path / "art").glob("**/Piece_000.png")
-        # A copy is another artwork, whose form has nothing to offer.
-        copy = picture.with_name("Copy.png")
-        copy.write_bytes(picture.read_bytes())
-        artwork_link(page, "Copy").wait_for()
-        artwork_link(page, "Piece 000").click()
-        wait_for_detail(page, "Piece 000")
+    with opened_piece(browser, tmp_path) as page:
         open_form(page, "Add details")
         text(page, "Year").fill("1901")
         expect(count(page)).to_contain_text("1")
+        [picture] = (tmp_path / "art").glob("**/Piece_000.png")
         picture.rename(picture.with_name("Renamed.png"))
+        page.request.post("/api/rescan")
 
-        def files() -> list[str]:
-            works = page.request.get("/api/art").json()["items"]
-            return [work["filename"] for work in works]
+        # It keeps the title that it had.
+        reopen(page, "Piece 000")
+        button(page, "Add details").click()
+        button(page, "Go on").click()
+        expect(text(page, "Year")).to_have_value("1901")
 
-        wait_until(page, lambda: "Renamed.png" in files(), "the renamed file")
-        page.once("dialog", lambda dialog: dialog.accept())
-        page.goto("/", wait_until="domcontentloaded")
-        artwork_link(page, "Copy").click()
-        wait_for_detail(page, "Copy")
+
+def test_edits_follow_a_changed_file_but_not_a_changed_copy(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The copy that changed is an artwork of its own, at the place that the edited
+    one had."""
+    with numbered_wall(browser, tmp_path, 3, reduced_motion="reduce") as page:
+        [picture] = (tmp_path / "art").glob("**/Piece_000.png")
+        kept = picture.with_name("Z.png")
+        shutil.copy(picture, kept)
+        page.request.post("/api/rescan")
+        reopen(page, "Piece 000")
+        open_form(page, "Add details")
+        text(page, "Year").fill("1901")
+        expect(count(page)).to_contain_text("1")
+        make_image(picture, (250, 10, 10))
+        page.request.post("/api/rescan")
+        changed, *_, original = page.request.get("/api/art").json()["items"]
+        assert (changed["filename"], original["filename"]) == (picture.name, kept.name)
+        page.request.patch(f"/api/art/{changed['id']}", data={"title": "Changed"})
+
+        reopen(page, "Changed")
         with page.expect_response("**/api/art/position?*"):
             open_form(page, "Add details")
         next_frames(page)
         expect(offer(page)).to_have_count(0)
         button(page, "Cancel").click()
-        page.get_by_role("link", name="Back to wall").click()
 
-        # It keeps the title that it had.
-        artwork_link(page, "Piece 000").click()
-        wait_for_detail(page, "Piece 000")
+        make_image(kept, (10, 250, 10))
+        page.request.post("/api/rescan")
+        reopen(page, "Piece 000")
         button(page, "Add details").click()
         button(page, "Go on").click()
         expect(text(page, "Year")).to_have_value("1901")
+
+
+def test_edits_from_before_the_update_are_offered(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """They were kept for an Artwork ID with a path, and each copy had its own."""
+    with opened_piece(browser, tmp_path) as page:
+        open_form(page, "Add details")
+        text(page, "Year").fill("1901")
+        expect(count(page)).to_contain_text("1")
+        page.evaluate(
+            """(id) => {
+                const kept = localStorage.getItem(`artwall-draft:${id}`);
+                localStorage.removeItem(`artwall-draft:${id}`);
+                const older = kept.replaceAll('1901', '1902');
+                for (const [path, draft, savedAt] of [
+                    ['Before/Piece.png', older, 1], ['Copies/Piece.png', kept, 2],
+                ]) {
+                    const { paths, ...rest } = JSON.parse(draft);
+                    const stored = { ...rest, path, savedAt };
+                    const key = `artwall-draft:${id}:${path}`;
+                    localStorage.setItem(key, JSON.stringify(stored));
+                }
+            }""",
+            stored(page)["id"],
+        )
+        reopen(page, "Piece 001")
+        open_form(page, "Add details")
+        expect(offer(page)).to_have_count(0)
+
+        reopen(page, "Piece 000")
+        button(page, "Add details").click()
+        button(page, "Go on").click()
+        expect(text(page, "Year")).to_have_value("1901")
+        button(page, "Save details").click()
+        expect(page.get_by_text("Details saved.")).to_be_visible()
+        # Those of the other copy were not lost.
+        go_away(page)
+        button(page, "Add details").click()
+        expect(offer(page)).to_be_visible()
+        button(page, "Go on").click()
+        expect(text(page, "Year")).to_have_value("1902")
 
 
 def test_what_changed_elsewhere_is_shown_and_never_lost_unseen(

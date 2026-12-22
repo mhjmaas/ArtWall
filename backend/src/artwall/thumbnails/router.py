@@ -10,7 +10,11 @@ from fastapi.responses import FileResponse, Response
 
 from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
-from artwall.thumbnails.store import ArtworkSourceNotFoundError, ThumbnailStore
+from artwall.thumbnails.store import (
+    READING_ERRORS,
+    ArtworkSourceNotFoundError,
+    ThumbnailStore,
+)
 
 
 def create_thumbnail_router(catalog: Catalog, thumbnails: ThumbnailStore) -> APIRouter:
@@ -28,7 +32,7 @@ def create_thumbnail_router(catalog: Catalog, thumbnails: ThumbnailStore) -> API
             raise HTTPException(
                 status_code=404, detail="Thumbnail source not found"
             ) from error
-        except (OSError, EOFError, ValueError, SyntaxError) as error:
+        except READING_ERRORS as error:
             raise HTTPException(
                 status_code=422, detail="Thumbnail could not be generated"
             ) from error

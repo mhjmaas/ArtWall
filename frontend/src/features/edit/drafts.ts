@@ -21,7 +21,8 @@ const MOST = 50;
 export interface StoredDraft extends FormValues {
   /** Where the browser keeps it. */
   key: string;
-  path: string;
+  /** Where the files of the artwork were. */
+  paths: string[];
   savedAt: number;
   /** What the user started from, to tell what they changed. */
   before: Draft;
@@ -38,23 +39,29 @@ export interface ResumedDraft extends FormValues {
 }
 
 const storedDrafts = () => draftKeys().flatMap((key) => readDraft(key) ?? []);
+const latestFirst = (drafts: StoredDraft[]) =>
+  drafts.sort((left, right) => right.savedAt - left.savedAt);
 
-/** Find the draft of an artwork, also when its file was changed meanwhile. */
+/** Find the draft of an artwork. An older Artwall had one for each copy, with the
+ * path in the Artwork ID, and those come after its own, the latest first. */
 export function findDraft(artwork: CompleteArtwork): StoredDraft | null {
   const key = KEY_START + artwork.id;
-  const isOf = (draft: StoredDraft) =>
-    draft.key === key || draft.path === artwork.relative_path;
-  return storedDrafts().find(isOf) ?? null;
+  const drafts = latestFirst(storedDrafts());
+  return (
+    drafts.find((draft) => draft.key === key) ??
+    drafts.find((draft) => draft.key.startsWith(`${key}:`)) ??
+    null
+  );
 }
 
-/** Find the draft of an artwork whose file was moved or renamed. A copy has the same
- * picture, so the server tells which artwork the draft was of. */
-export async function findMovedDraft(
+/** Find the draft of an artwork whose file was changed meanwhile. Another artwork can
+ * have its place now, so the server tells which one the draft was of. */
+export async function findFormerDraft(
   artwork: CompleteArtwork,
 ): Promise<StoredDraft | null> {
-  const samePicture = `${KEY_START}sha256:${artwork.sha256}:`;
-  for (const draft of storedDrafts()) {
-    if (draft.key.startsWith(samePicture)) {
+  const paths = artwork.places.map(({ relative_path: path }) => path);
+  for (const draft of latestFirst(storedDrafts())) {
+    if (draft.paths.some((path) => paths.includes(path))) {
       try {
         const formerId = draft.key.slice(KEY_START.length);
         const now = await requestValidated(
@@ -79,22 +86,18 @@ export function keepDraft(
   { draft, fills }: FormValues,
 ): void {
   const stored = {
-    path: original.relative_path,
+    paths: original.places.map(({ relative_path: path }) => path),
     savedAt: Date.now(),
     before,
     draft,
     fills: { fields: fills.fields, tags: [...fills.tags] },
   };
-  forgetDraft(original);
   try {
     window.localStorage.setItem(
       KEY_START + original.id,
       JSON.stringify(stored),
     );
-    storedDrafts()
-      .sort((left, right) => right.savedAt - left.savedAt)
-      .slice(MOST)
-      .forEach(dropDraft);
+    latestFirst(storedDrafts()).slice(MOST).forEach(dropDraft);
   } catch {
     // Storage is blocked or full. Leaving still asks where the browser lets it.
   }
@@ -104,15 +107,11 @@ export function dropDraft({ key }: StoredDraft): void {
   window.localStorage.removeItem(key);
 }
 
-/** Remove the draft of an artwork, by its ID or by its file. */
-export function forgetDraft(artwork: CompleteArtwork): void {
-  for (
-    let draft = findDraft(artwork);
-    draft !== null;
-    draft = findDraft(artwork)
-  ) {
-    dropDraft(draft);
-  }
+/** Remove the draft that was kept of the open form. */
+export function forgetDraft({ id }: CompleteArtwork): void {
+  storedDrafts()
+    .filter(({ key }) => key === KEY_START + id)
+    .forEach(dropDraft);
 }
 
 /**
@@ -189,17 +188,21 @@ function readDraft(key: string): StoredDraft | null {
     const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? "");
     if (
       !isRecord(stored) ||
-      typeof stored.path !== "string" ||
       typeof stored.savedAt !== "number" ||
       !isDraft(stored.before) ||
       !isDraft(stored.draft)
     ) {
       return null;
     }
-    const { path, savedAt, before, draft } = stored;
+    const { savedAt, before, draft } = stored;
+    // An older Artwall kept the one path that the artwork had.
+    const { paths = [stored.path] } = stored;
+    if (!isStringArray(paths)) {
+      return null;
+    }
     return {
       key,
-      path,
+      paths,
       savedAt,
       before,
       draft,

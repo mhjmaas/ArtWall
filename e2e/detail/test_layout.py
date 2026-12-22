@@ -170,8 +170,9 @@ def test_neighbors_hang_at_both_edges_on_wide_screens(
 ) -> None:
     """They are framed thumbnails as high as the artwork, partly in view."""
     (tmp_path / "art").mkdir()
-    for name, size in (("A", (160, 90)), ("B", (160, 90)), ("C", (90, 160))):
-        Image.new("RGB", size, (90, 40, 20)).save(tmp_path / "art" / f"{name}.png")
+    sizes = {"A": (160, 90), "B": (160, 90), "C": (90, 160)}
+    for shade, (name, size) in enumerate(sizes.items()):
+        Image.new("RGB", size, (90, 40, shade)).save(tmp_path / "art" / f"{name}.png")
     with opened_artwork(
         browser,
         tmp_path / "art",

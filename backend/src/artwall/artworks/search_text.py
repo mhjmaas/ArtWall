@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unicodedata
+from collections.abc import Iterable
 from functools import lru_cache
 from typing import TypedDict
 
@@ -78,14 +79,23 @@ class SearchColumns(TypedDict):
     style_key: str
 
 
+def _search_lines(lines: Iterable[str]) -> str:
+    return "\n".join(" ".join(searchable(line).split()) for line in lines)
+
+
+def search_paths(relative_paths: Iterable[str]) -> str:
+    """Return the names and folders of all files of an artwork, to search in."""
+    return _search_lines(relative_paths)
+
+
 def search_columns(record: ArtworkRecord) -> SearchColumns:
     """Derive the columns that every write of an artwork's metadata has to include."""
     # One line each. The title is the first, so that it can be searched by itself.
-    lines = (record.title, record.artist or "", record.relative_path)
+    lines = (record.title, record.artist or "")
     return SearchColumns(
         artist_key=name_key(record.artist or UNKNOWN_ARTIST),
         period=period_of(record.year),
         tag_keys="".join(dict.fromkeys(map(tag_entry, record.tags))),
-        search_text="\n".join(" ".join(searchable(line).split()) for line in lines),
+        search_text=_search_lines(lines),
         style_key=name_key(record.style or NO_STYLE),
     )

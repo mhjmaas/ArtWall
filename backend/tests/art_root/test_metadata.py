@@ -74,7 +74,8 @@ def test_iptc_precedes_exif_and_sidecar_precedes_iptc(
     source = art_root / "Albums" / "Embedded.tiff"
     _write_embedded_metadata(source)
     sidecar_source = art_root / "Albums" / "Sidecar.tiff"
-    sidecar_source.write_bytes(source.read_bytes())
+    # Another file, because identical ones are one artwork.
+    sidecar_source.write_bytes(source.read_bytes() + b"\0")
     sidecar_source.with_suffix(".json").write_text(
         '{"title": "Sidecar title", "artist": "Sidecar artist", "year": 2024}',
         encoding="utf-8",
@@ -206,7 +207,8 @@ def test_exif_keywords_are_inherited_and_nonempty_sidecar_tags_replace_them(
         exif[40094] = "one;two".encode("utf-16-le")
         image.save(inherited, exif=exif)
     curated = art_root / "Albums" / "Curated.tiff"
-    curated.write_bytes(inherited.read_bytes())
+    # Another file, because identical ones are one artwork.
+    curated.write_bytes(inherited.read_bytes() + b"\0")
     inherited.with_suffix(".json").write_text('{"tags": []}', encoding="utf-8")
     curated.with_suffix(".json").write_text('{"tags": ["curated"]}', encoding="utf-8")
 

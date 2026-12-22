@@ -18,7 +18,7 @@ from pages.send_panel import (
 )
 from support.addresses import plain
 from support.fake_frame import FakeFrame
-from support.numbered_walls import numbered_wall, wait_for_detail
+from support.numbered_walls import numbered_wall, piece_id, wait_for_detail
 from support.waiting import released
 
 FRAME = ".detail-picture .picture-opening"
@@ -186,7 +186,7 @@ def test_keys_stay_with_the_panel_while_it_is_open(
         page.keyboard.press("ArrowRight")
         expect(swatch(page, "Warm")).to_be_checked()
         expect(page.get_by_role("group", name="Color")).to_contain_text("Warm")
-        assert "Piece_000" in plain(page.url)
+        assert piece_id(tmp_path, 0) in plain(page.url)
 
         page.keyboard.press("Escape")
         wait_for_detail(page, "Piece 000")

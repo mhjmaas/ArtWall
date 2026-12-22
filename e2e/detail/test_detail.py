@@ -114,7 +114,7 @@ def test_collection_opens_the_wall_filtered_to_it_alone(
         page.goto("/", wait_until="domcontentloaded")
         # A saved search with the same name is another collection.
         page.request.post(
-            "/api/saved-searches", data={"name": "Art: Best", "query": "copy"}
+            "/api/saved-searches", data={"name": "Art: Best", "query": "dawn"}
         )
         search = page.get_by_role("searchbox", name="Search artwork")
         search.fill("sunset")

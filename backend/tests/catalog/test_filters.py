@@ -34,7 +34,7 @@ def test_folder_filters_compose_without_duplicate_artworks(
 ) -> None:
     """Descendants, ORed folders, and text constraints compose without duplicates."""
     all_paths = [
-        "Albums/Copy.jpg",
+        "Albums/Dawn.jpg",
         "Albums/Sunset_One.jpg",
         "Albums/Nested/Blue-Ray.png",
     ]
@@ -67,7 +67,7 @@ def test_folder_filters_compose_without_duplicate_artworks(
 def test_empty_folder_values_are_ignored(client: TestClient) -> None:
     """Empty folder entries neither select the root nor override valid values."""
     all_paths = [
-        "Albums/Copy.jpg",
+        "Albums/Dawn.jpg",
         "Albums/Sunset_One.jpg",
         "Albums/Nested/Blue-Ray.png",
     ]

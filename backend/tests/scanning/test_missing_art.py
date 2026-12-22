@@ -8,10 +8,11 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from support.client import ClientFactory, rescan
+from support.copies import missing
 from support.edit_requests import BLUE_RAY, SUNSET, detail, save
 from support.files import describe_sunset, file_snapshot, make_image
 
-COPY = "Albums/Copy.jpg"
+DAWN = "Albums/Dawn.jpg"
 DETAILS: dict[str, Any] = {
     "title": "Mine",
     "artist": "Jan Étienne",
@@ -30,12 +31,6 @@ def favorite(client: TestClient, relative_path: str) -> dict[str, Any]:
     response = client.put(f"/api/art/{artwork_id}/favorite", json={"favorite": True})
     assert response.status_code == 200, response.text
     return detail(client, relative_path)
-
-
-def missing(client: TestClient) -> int:
-    """Return how many works are missing, as open pages hear it."""
-    count: int = client.get("/api/scan/status").json()["missing"]
-    return count
 
 
 def paths(client: TestClient, **filters: object) -> list[str]:
@@ -62,9 +57,9 @@ def test_a_missing_folder_returns_with_everything(
         assert [one["title"] for one in rescan(client)["items"]] == ["Stays"]
         make_image(art_root / "Another.png", (8, 8, 8))
         rescan(client)
-        assert missing(client) == 3
+        assert missing(client) == (3, 0)
     with client_factory() as client:
-        assert missing(client) == 3
+        assert missing(client) == (3, 0)
         assert client.get(f"/api/art/{sunset['id']}").status_code == 404
         away.rename(art_root / "Albums")
         describe_sunset(art_root, title="Read again", tags=["Sea"])
@@ -72,7 +67,7 @@ def test_a_missing_folder_returns_with_everything(
         rescan(client)
 
         assert detail(client) == sunset
-        assert missing(client) == 0
+        assert missing(client) == (0, 0)
         assert paths(client, favorite=True) == [SUNSET]
     after = file_snapshot(art_root)
     changed = {name for name in before if before[name] != after.get(name)}
@@ -120,7 +115,7 @@ def test_a_file_that_was_renamed_while_it_was_missing_is_known_by_its_content(
     assert found["favorite"] is True
     for name in ("title", "artist", "year", "tags", "collections", "origins"):
         assert found[name] == blue[name]
-    assert missing(client) == 0
+    assert missing(client) == (0, 0)
 
 
 def test_other_art_at_the_same_path_gets_nothing(
@@ -138,103 +133,18 @@ def test_other_art_at_the_same_path_gets_nothing(
     other = detail(client, BLUE_RAY)
     assert (other["title"], other["favorite"]) == ("Blue Ray", False)
     save(client, {"title": "The other one"}, BLUE_RAY)
-    assert missing(client) == 1
+    assert missing(client) == (1, 0)
 
     away.replace(art_root / BLUE_RAY)
     rescan(client)
 
     assert detail(client, BLUE_RAY) == blue
-    assert missing(client) == 1
+    assert missing(client) == (1, 0)
     make_image(art_root / BLUE_RAY, (200, 1, 1))
     # A change of a file that is there keeps its details, unless what it holds now
     # went missing from there.
     rescan(client)
     assert detail(client, BLUE_RAY)["title"] == "The other one"
-
-
-def test_one_of_two_copies_returns_to_its_own_details(
-    client: TestClient, art_root: Path
-) -> None:
-    copy = favorite(client, COPY)
-    away = art_root.with_name("away.jpg")
-    (art_root / COPY).rename(away)
-    rescan(client)
-    assert detail(client, SUNSET)["favorite"] is False
-    away.rename(art_root / "Elsewhere.jpg")
-
-    rescan(client)
-
-    assert detail(client, "Elsewhere.jpg")["favorite"] is True
-    assert detail(client, SUNSET)["favorite"] is False
-    assert client.get("/api/art/position", params={"id": copy["id"]}).json()["id"]
-    assert missing(client) == 0
-
-
-def test_a_copy_that_moves_to_the_path_of_a_missing_one_keeps_its_own_details(
-    client: TestClient, art_root: Path
-) -> None:
-    """It is there, so it goes before the one that is missing, which can still return
-    to the place that the copy left."""
-    favorite(client, COPY)
-    save(client, {"title": "The missing one"}, SUNSET)
-    (art_root / SUNSET).unlink()
-    rescan(client)
-    (art_root / COPY).rename(art_root / SUNSET)
-
-    rescan(client)
-
-    assert detail(client, SUNSET)["favorite"] is True
-    assert missing(client) == 1
-    (art_root / SUNSET).rename(art_root / COPY)
-    rescan(client)
-    (art_root / COPY).rename(art_root / SUNSET)
-    rescan(client)
-    assert detail(client, SUNSET)["favorite"] is True
-    (art_root / COPY).write_bytes((art_root / SUNSET).read_bytes())
-    rescan(client)
-    assert detail(client, COPY)["title"] == "The missing one"
-    assert missing(client) == 0
-
-
-def test_a_copy_returns_to_its_path_as_the_other_one_moves(
-    client: TestClient, art_root: Path
-) -> None:
-    favorite(client, COPY)
-    away = art_root.with_name("away.jpg")
-    (art_root / SUNSET).rename(away)
-    rescan(client)
-    (art_root / COPY).rename(art_root / "Moved.jpg")
-    away.rename(art_root / SUNSET)
-
-    rescan(client)
-
-    assert detail(client, "Moved.jpg")["favorite"] is True
-    assert detail(client, SUNSET)["favorite"] is False
-    assert missing(client) == 0
-
-
-def test_two_missing_copies_only_return_to_their_own_paths(
-    client: TestClient, art_root: Path
-) -> None:
-    """Which of them a copy elsewhere is, nobody can tell."""
-    copy = favorite(client, COPY)
-    away = art_root.with_name("away")
-    away.mkdir()
-    for path in (COPY, SUNSET):
-        (art_root / path).rename(away / Path(path).name)
-    rescan(client)
-    (art_root / "Elsewhere.jpg").write_bytes((away / "Copy.jpg").read_bytes())
-    rescan(client)
-    assert detail(client, "Elsewhere.jpg")["favorite"] is False
-    assert missing(client) == 2
-
-    for path in (COPY, SUNSET):
-        (away / Path(path).name).rename(art_root / path)
-    rescan(client)
-
-    assert detail(client, COPY) == copy
-    assert detail(client, SUNSET)["favorite"] is False
-    assert missing(client) == 0
 
 
 def test_an_edit_of_a_work_that_just_went_missing_is_refused(
@@ -270,8 +180,8 @@ def test_an_art_root_that_goes_after_some_of_its_art_loses_nothing(
         if makes_empty:
             art_root.mkdir()
         assert client.post("/api/rescan").status_code == 400
-        assert missing(client) == 1
-        assert sorted(paths(client)) == [COPY, SUNSET]
+        assert missing(client) == (1, 0)
+        assert sorted(paths(client)) == [DAWN, SUNSET]
 
     art_root.rmdir()
     away.rename(art_root)
@@ -279,4 +189,4 @@ def test_an_art_root_that_goes_after_some_of_its_art_loses_nothing(
     rescan(client)
 
     assert (detail(client, BLUE_RAY), detail(client, SUNSET)) == (blue, sunset)
-    assert missing(client) == 0
+    assert missing(client) == (0, 0)

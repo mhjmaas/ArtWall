@@ -72,7 +72,7 @@ def test_rescan_removes_only_thumbnails_without_artwork(
     items = {item["title"]: item for item in client.get("/api/art").json()["items"]}
     for item in items.values():
         assert client.get(item["thumbnail_url"]).status_code == 200
-    shared = entry_for(settings, items["Copy"])
+    shared = entry_for(settings, items["Dawn"])
     other = entry_for(settings, items["Blue Ray"])
     assert shared is not None and other is not None
 
@@ -82,7 +82,7 @@ def test_rescan_removes_only_thumbnails_without_artwork(
     wait_until(lambda: len(cache_files(settings)) == 2)
     assert shared.exists()
 
-    (art_root / items["Copy"]["relative_path"]).unlink()
+    (art_root / items["Dawn"]["relative_path"]).unlink()
     client.post("/api/rescan")
     wait_until(lambda: cache_files(settings) == [other])
 

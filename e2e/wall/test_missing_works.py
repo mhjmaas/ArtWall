@@ -31,7 +31,7 @@ def wall_that_misses_two(
         page = browser.new_page(base_url=base_url, viewport=screen)
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)
-        for name in ("Copy.jpg", "Sunset_One.jpg"):
+        for name in ("Dawn.jpg", "Sunset_One.jpg"):
             (art_root / "Albums" / name).rename(tmp_path / name)
         wait_for_titles(page, ["Blue Ray"])
         yield page
@@ -91,7 +91,7 @@ def test_more_that_went_missing_since_the_question_are_not_removed(
     with wall_that_misses_two(browser, art_root, tmp_path) as page:
         panel = open_menu(page)
         question = ask_to_remove(page)
-        (tmp_path / "Copy.jpg").rename(art_root / "Albums" / "Copy.jpg")
+        (tmp_path / "Dawn.jpg").rename(art_root / "Albums" / "Dawn.jpg")
         expect(panel).to_contain_text("1 work is missing.")
         expect(question).to_contain_text("Remove 2 missing works for good?")
 

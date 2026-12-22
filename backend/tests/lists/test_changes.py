@@ -23,7 +23,7 @@ from support.list_requests import (
 )
 
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
-COPY = "Albums/Copy.jpg"
+DAWN = "Albums/Dawn.jpg"
 
 
 def total(client: TestClient, **filters: str) -> int:
@@ -35,7 +35,7 @@ def test_renaming_changes_every_artwork_and_saved_search(client: TestClient) -> 
     """What the entry says, its switch, and the origins of the names stay."""
     save(client, {"tags": ["evening", "oil"], "style": "Realism"})
     save(client, {"tags": ["Evening"], "collections": ["Quiet"]}, BLUE_RAY)
-    save(client, {"tags": []}, COPY)
+    save(client, {"tags": []}, DAWN)
     change(client, "tags", name="evening", curator_may_use=False)
     search(client, "Dusk", tags=["EVENING", "oil"], collections=["sidecar:Quiet"])
 

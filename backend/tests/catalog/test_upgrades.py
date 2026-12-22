@@ -22,6 +22,7 @@ from artwall.catalog.upgrades import (
 )
 from artwall.core.config import Settings
 from support.client import rescan
+from support.copies import missing
 from support.edit_requests import USER, detail
 from support.file_name_requests import file_names
 from support.files import file_snapshot
@@ -31,6 +32,8 @@ from support.queue_requests import queue_status
 from support.recorded_catalog import (
     ART,
     GONE,
+    LENT_OUT,
+    MOON,
     SEA,
     SKY,
     TREES,
@@ -105,11 +108,15 @@ def test_every_released_catalog_keeps_what_a_user_did(
         expect_everything(client)
         # Before that structure, there was nothing to switch on.
         assert file_names(client)["read"] == (structure >= 10)
-        lent_out = recorded_settings.art_root / GONE
-        lent_out.parent.mkdir()
-        shutil.copy(recorded_settings.art_root / SKY, lent_out)
+        assert missing(client) == (int(structure >= 12), int(structure >= 11))
+        art_root = recorded_settings.art_root
+        (art_root / GONE).parent.mkdir()
+        shutil.copy(art_root / SKY, art_root / GONE)
+        shutil.copy(MOON, art_root / LENT_OUT)
         rescan(client)
-        assert detail(client, GONE)["favorite"] == (structure >= 11)
+        assert missing(client) == (0, 0)
+        assert detail(client, SKY)["favorite"] is True
+        assert detail(client, LENT_OUT)["favorite"] == (structure >= 12)
     assert structure_of(data_dir / "catalog.sqlite3") == STRUCTURE_VERSION
     assert (data_dir / COPY_NAME).exists() == (structure < STRUCTURE_VERSION)
     schema.initialize_database(data_dir, data_dir / "new.sqlite3")

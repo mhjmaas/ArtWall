@@ -7,7 +7,7 @@ import type { FilterDrawerControls } from "@/features/filters/hooks/useFilterDra
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
 import WallMap from "@/features/wall/components/WallMap";
-import { repeatsWorks } from "@/lib/wallGroups";
+import { hangsInSeveral } from "@/lib/wallPlaces";
 import {
   activeFilterCount,
   worksLabel,
@@ -117,7 +117,7 @@ export default function WallLedge({
             <WallMap
               hang={scroll.hang}
               position={scroll.position}
-              bySection={repeatsWorks(state.group)}
+              bySection={hangsInSeveral(state)}
               onJump={scroll.jumpTo}
             />
           )}

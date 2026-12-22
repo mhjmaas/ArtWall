@@ -12,7 +12,7 @@ The direct port that a user can switch on is another port, so the rule for the f
 
 ## How addresses carry an Artwork ID
 
-Home Assistant decodes the path of an address twice, so a file name with `#`, `?`, or `%20` arrives as something else. It also refuses addresses that look like an attack, and `Concatenation (1962).jpg` does. So an address carries an ID, or the name of a saved search, as `~` with its UTF-8 bytes in base64url (`core/addresses.py` and `lib/navigation/addressText.ts`). The Artwork ID itself stays as ADR-0001 has it, and a plain one in an address still works.
+Home Assistant decodes the path of an address twice, so a name with `#`, `?`, or `%20` arrives as something else. It also refuses addresses that look like an attack, and `Concatenation (1962)` does. Names of saved searches can be like that, and so can Artwork IDs from before ticket #69, which have a path. So an address carries an ID, or the name of a saved search, as `~` with its UTF-8 bytes in base64url (`core/addresses.py` and `lib/navigation/addressText.ts`). The Artwork ID itself is as ADR-0001 has it, and a plain one in an address works too, as does an older one with its path.
 
 The query of a request, with what a user searches for and filters on, travels packed in the same way as `?packed=~…`, but only behind Home Assistant. `requestAddress` packs it and `shell/gateway.py` unpacks it.
 
@@ -26,4 +26,4 @@ Leaving through the sidebar removes the frame without a question. So unsaved edi
 
 - Two images, one from Home Assistant's base image: twice the work for each release, and that base is Alpine, where `watchdog` has to be built.
 - Relative addresses in the frontend, without a prefix from the server: they break on `/artwork/…`, which is one level deeper than the wall.
-- Only the content hash in an address: copies of a file share it.
+- Only the Artwork ID as it is, because a hash needs no encoding: older links have a path, and saved searches a name.

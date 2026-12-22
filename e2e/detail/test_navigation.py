@@ -12,7 +12,7 @@ from pages.detail import opened_artwork
 from pages.wall import artwork_link, wait_for_titles
 from support.addresses import plain
 from support.files import make_image
-from support.numbered_walls import numbered_wall, wait_for_detail
+from support.numbered_walls import numbered_wall, piece_id, wait_for_detail
 from support.waiting import wait_until
 
 DESKTOP = {"width": 1440, "height": 900}
@@ -117,7 +117,7 @@ def test_next_artwork_shows_before_anything_else_arrives(
             names = "performance.getEntriesByType('resource').map(({name}) => name)"
             return plain(" ".join(page.evaluate(names)))
 
-        around = ["Piece_000", "Piece_001", "Piece_002"]
+        around = [piece_id(tmp_path, number) for number in range(3)]
         wait_until(page, lambda: all(name in loaded() for name in around), "pictures")
         page.route("**/api/**", lambda route: None)
         move_button(page, "Next").click()

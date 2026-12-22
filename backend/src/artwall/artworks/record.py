@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from artwall.artworks.origins import Origins
+from artwall.artworks.origins import OriginField, Origins
 
 # Both in the order that the filter drawer lists them.
 ArtworkKind = Literal["art", "ai-image", "other"]
@@ -36,11 +37,24 @@ class Candidate:
 
 
 @dataclass(frozen=True)
+class Place:
+    """A file with the picture of an artwork, or where one is missing from."""
+
+    relative_path: str
+    file_size: int
+    modified_at: float
+    missing: bool = False
+    # What its folder is marked as, or the nearest one around it that has a mark.
+    mark: ArtworkKind | None = None
+
+
+@dataclass(frozen=True)
 class ArtworkRecord:
     """Cataloged artwork; collections are sidecar names, not folder membership.
 
-    The wall loads records without the fields that follow Favorite, so there they
-    have their defaults.
+    Identical files are one artwork. Its path, size, and time are those of the file
+    in the place where it hangs. The wall loads records without the fields that follow
+    Favorite, so there they have their defaults.
     """
 
     id: str
@@ -73,6 +87,13 @@ class ArtworkRecord:
     # What a user took off, so that nothing but a user adds it again.
     removed_tags: tuple[str, ...] = ()
     removed_collections: tuple[str, ...] = ()
+    # The title is only the name of a file, for want of a better one.
+    title_from_name: bool = False
+    # The files whose names told the title, the artist, or the year, wherever they are
+    # now. It says nothing about a field with an origin.
+    names_read: Mapping[OriginField, str] = field(default_factory=dict)
+    # All its files, in the order of the wall, with the missing ones last.
+    places: tuple[Place, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         """Return the JSON-serializable fields that the wall and detail share."""
@@ -95,11 +116,13 @@ class ArtworkRecord:
         }
 
 
-def make_artwork_id(sha256: str, relative_path: str) -> str:
-    """Build an ID without losing either content identity or catalog location."""
-    return f"sha256:{sha256}:{relative_path}"
+def make_artwork_id(sha256: str) -> str:
+    """Build the ID of an artwork from the hash of its content, wherever its files
+    are."""
+    return f"sha256:{sha256}"
 
 
-def path_in_id(artwork_id: str) -> str:
-    """Return the path of the file that an Artwork ID was made for."""
-    return artwork_id.split(":", 2)[2]
+def without_path(artwork_id: str) -> str:
+    """Return an Artwork ID as it is now. Older ones had the path of a file after the
+    hash."""
+    return ":".join(artwork_id.split(":", 2)[:2])

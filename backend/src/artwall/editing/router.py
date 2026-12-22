@@ -136,7 +136,8 @@ def create_edit_router(
     def save_details(
         artwork_id: Addressed, payload: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """Save the given details, also by an Artwork ID from before a rename."""
+        """Save the given details, also by an Artwork ID from before its
+        file changed."""
         stored = catalog.find(artwork_id)
         record = stored and catalog.save_edit(
             stored.id, _validated(catalog, recent, stored, payload)

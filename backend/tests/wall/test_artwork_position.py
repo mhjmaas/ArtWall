@@ -83,20 +83,15 @@ def test_position_needs_an_id_and_valid_filters(client: TestClient) -> None:
     assert refused.status_code == 422
 
 
-@pytest.mark.parametrize("change", ["rename", "edit"])
 def test_position_finds_an_artwork_by_its_previous_id(
-    client: TestClient, art_root: Path, change: str
+    client: TestClient, art_root: Path
 ) -> None:
-    """An artwork whose file was renamed or changed is still the same one."""
+    """An artwork whose file was changed is still the same one."""
     first = client.get("/api/art").json()
     old = first["items"][1]
     assert old["relative_path"] == "Albums/Sunset_One.jpg"
     source = art_root / "Albums" / "Sunset_One.jpg"
-    if change == "rename":
-        # Its copy stays, and is another artwork.
-        source.rename(source.with_name("Zebra.jpg"))
-    else:
-        make_image(source, (9, 9, 9))
+    make_image(source, (9, 9, 9))
     current = rescan(client)["items"][1]
 
     place = client.get("/api/art/position", params={"id": old["id"]}).json()
@@ -115,15 +110,14 @@ def test_position_finds_an_artwork_by_its_previous_id(
 def test_position_tells_gone_from_not_matching(
     client: TestClient, art_root: Path
 ) -> None:
-    """A deleted artwork has no ID any more, even when a copy of it remains."""
-    copy = client.get("/api/art").json()["items"][0]
-    assert copy["relative_path"] == "Albums/Copy.jpg"
+    dawn = client.get("/api/art").json()["items"][0]
+    assert dawn["relative_path"] == "Albums/Dawn.jpg"
     outside = client.get(
-        "/api/art/position", params={"id": copy["id"], "q": "sunset"}
+        "/api/art/position", params={"id": dawn["id"], "q": "sunset"}
     ).json()
-    assert (outside["id"], outside["position"]) == (copy["id"], None)
+    assert (outside["id"], outside["position"]) == (dawn["id"], None)
 
-    (art_root / "Albums" / "Copy.jpg").unlink()
+    (art_root / "Albums" / "Dawn.jpg").unlink()
     rescan(client)
-    gone = client.get("/api/art/position", params={"id": copy["id"]}).json()
+    gone = client.get("/api/art/position", params={"id": dawn["id"]}).json()
     assert (gone["id"], gone["position"]) == (None, None)

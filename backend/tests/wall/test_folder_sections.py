@@ -33,6 +33,7 @@ def test_sections_list_folders_that_directly_hold_artwork(
 
     assert payload == {
         "snapshot": page["snapshot"],
+        "group": "folder",
         "sections": [
             {"key": "", "name": "", "count": 1},
             {"key": "Albums", "name": "Albums", "count": 2},

@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from contextlib import closing
 from pathlib import Path
 
+from artwall.catalog.files.upgrade import combine_copies
 from artwall.core.database import save_copy
 from artwall.core.exceptions import StartError
 
@@ -75,7 +76,11 @@ def _add_missing_artworks(connection: sqlite3.Connection) -> None:
     )
 
 
-STEPS: Mapping[int, Step] = {9: _add_file_names, 10: _add_missing_artworks}
+STEPS: Mapping[int, Step] = {
+    9: _add_file_names,
+    10: _add_missing_artworks,
+    11: combine_copies,
+}
 """The step away from each structure since the oldest."""
 
 COPY_NAME = "catalog-before-upgrade.sqlite3"

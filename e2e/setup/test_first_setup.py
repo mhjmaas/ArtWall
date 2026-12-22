@@ -126,6 +126,7 @@ FIRST_SCAN = {
     "committed_at": None,
     "count": 0,
     "missing": 0,
+    "missing_copies": 0,
     "snapshot": None,
     "scanned": 31402,
     "watch_error": None,

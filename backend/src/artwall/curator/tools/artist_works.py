@@ -13,7 +13,7 @@ from pydantic_ai import RunContext
 from artwall.artworks.record import ArtworkRecord
 from artwall.curator.exceptions import WIKIART_LAST, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.art import UNREADABLE, Page, place_of
+from artwall.curator.tools.art import UNREADABLE, Page
 from artwall.curator.tools.compared import (
     Like,
     how_close,
@@ -21,6 +21,7 @@ from artwall.curator.tools.compared import (
     remember_same,
     users_work,
 )
+from artwall.curator.tools.places import file_names_of
 from artwall.curator.tools.sources import result_for_model, switched_on, waiting
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Compared, compare
@@ -186,8 +187,8 @@ async def _closest(
             told_at = time.monotonic()
             workbench.doing(f"Comparing your picture with works by {artist}", done, of)
 
-    file_name = place_of(record)["file"].rpartition(".")[0]
-    works = likely_first(works, (record.title, file_name), artist, record.year)
+    titles = (record.title, *file_names_of(record))
+    works = likely_first(works, titles, artist, record.year)
     seconds = min(COMPARE_SECONDS, workbench.seconds_left() - SECONDS_TO_DECIDE)
     try:
         compared = await compare(

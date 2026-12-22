@@ -3,7 +3,7 @@ import type { CompleteArtwork } from "@/lib/completeArtwork";
 import {
   dropDraft,
   findDraft,
-  findMovedDraft,
+  findFormerDraft,
   forgetDraft,
   keepDraft,
   resumeDraft,
@@ -92,10 +92,10 @@ export function useDraft(
         offer(stored);
         return;
       }
-      void findMovedDraft(artwork).then((moved) => {
+      void findFormerDraft(artwork).then((former) => {
         // Unless the user went on without it.
-        if (moved && lookupRef.current === lookup && !mineRef.current) {
-          offer(moved);
+        if (former && lookupRef.current === lookup && !mineRef.current) {
+          offer(former);
         }
       });
     },

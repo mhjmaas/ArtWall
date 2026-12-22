@@ -142,9 +142,7 @@ def test_catalog_publication_is_atomic_during_concurrent_reads(
             records = [
                 replace(
                     base_record,
-                    id=make_artwork_id(
-                        f"{index:064x}", f"New/Piece_{index:04d}.png"
-                    ),
+                    id=make_artwork_id(f"{index:064x}"),
                     sha256=f"{index:064x}",
                     relative_path=f"New/Piece_{index:04d}.png",
                     title=f"Piece {index}",
@@ -226,9 +224,7 @@ def test_art_page_reads_one_catalog_snapshot(tmp_path: Path) -> None:
         new_records = [
             replace(
                 base_record,
-                id=make_artwork_id(
-                    f"{index + 1:064x}", f"New/New_{index}.png"
-                ),
+                id=make_artwork_id(f"{index + 1:064x}"),
                 sha256=f"{index + 1:064x}",
                 relative_path=f"New/New_{index}.png",
                 title=f"New {index}",

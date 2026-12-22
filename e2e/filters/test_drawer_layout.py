@@ -19,7 +19,7 @@ from pages.filter_drawer import (
 from pages.wall import wait_for_artwork, wait_for_titles
 from pages.wall_steps import ROWS, scroll_to
 from support.addresses import plain
-from support.files import put_in
+from support.files import artwork_id_of, put_in
 from support.folder_walls import DESKTOP, PHONE, TABLET, fill_folders
 from support.waiting import next_frames, wait_until
 
@@ -150,6 +150,7 @@ def test_covers_load_when_they_show_and_after_the_wall(
     fill_folders(tmp_path / "art", {"A": 30, "B": 130})
     for number in range(130):
         put_in(tmp_path / "art" / "B" / f"B {number:03d}.png", f"Theme {number}")
+    themed = [artwork_id_of(one) for one in (tmp_path / "art" / "B").glob("*.png")]
     with open_library(browser, tmp_path, {}) as page:
         # The artwork chosen ahead of time may be one of the covers.
         page.route("**/api/art/random?*", lambda route: route.abort())
@@ -164,7 +165,11 @@ def test_covers_load_when_they_show_and_after_the_wall(
         page.route("**/api/art/thumbnail*", held.append)
 
         def covers_held() -> list[Route]:
-            return [route for route in held if ":B/" in plain(route.request.url)]
+            return [
+                route
+                for route in held
+                if any(one in plain(route.request.url) for one in themed)
+            ]
 
         open_filters(page)
         wait_until(page, lambda: len(covers_held()) >= 2, "covers on their way")

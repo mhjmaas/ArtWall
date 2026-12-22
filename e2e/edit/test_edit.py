@@ -48,7 +48,7 @@ def described(art_root: Path) -> Path:
         "tags": ["oil, on canvas", "Seascape"],
         "collections": ["Museum: 1888"],
     }
-    (albums / "Copy.json").write_text(json.dumps(other), encoding="utf-8")
+    (albums / "Dawn.json").write_text(json.dumps(other), encoding="utf-8")
     return art_root
 
 

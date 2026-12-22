@@ -60,13 +60,13 @@ def test_image_modification_and_deletion_automatically_refresh_catalog(
     )
     assert modified["total"] == 3
 
-    (art_root / "Albums" / "Copy.jpg").unlink()
+    (art_root / "Albums" / "Dawn.jpg").unlink()
     deleted = wait_for_art(
         client,
         lambda payload: (
             payload["total"] == 2
             and all(
-                item["relative_path"] != "Albums/Copy.jpg" for item in payload["items"]
+                item["relative_path"] != "Albums/Dawn.jpg" for item in payload["items"]
             )
         ),
     )

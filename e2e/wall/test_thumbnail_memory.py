@@ -31,7 +31,7 @@ ALL_ON_SCREEN_LOADED = f"""() => {{
 
 
 def content_hash(artwork_id: str) -> str:
-    """Return the part of an Artwork ID that duplicates share."""
+    """Return the hash in an Artwork ID."""
     return artwork_id.split(":")[1]
 
 

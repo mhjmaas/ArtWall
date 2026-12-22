@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from array import array
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import lru_cache
 from itertools import chain
 from typing import Literal
@@ -17,6 +17,7 @@ from artwall.artworks.search_text import (
     name_key,
     searchable,
 )
+from artwall.artworks.wall_order import folder_key, natural_key
 from artwall.catalog.active_filters import (
     ActiveFilters,
     filter_condition,
@@ -25,7 +26,7 @@ from artwall.catalog.active_filters import (
 from artwall.catalog.codec import string_list
 from artwall.catalog.collection_filters import parse_collection_filters
 from artwall.catalog.conditions import Condition, all_of
-from artwall.catalog.order import folder_key, natural_key
+from artwall.catalog.files.chosen import first_places
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.core.text import tidy_name
 
@@ -65,15 +66,27 @@ def group_works(
     connection: sqlite3.Connection,
     filters: ActiveFilters,
     grouping: Grouping,
+    folders: Sequence[str],
     saved_searches: SavedSearchStore,
 ) -> Groups:
-    """Put every match in its groups, by their keys and in the order of the wall."""
+    """Put every match in its groups, by their keys and in the order of the wall.
+
+    With folders to hang in, that is the order of the first place inside them."""
     matching = filter_condition(connection, filters, saved_searches)
-    if grouping == "collection":
-        return _by_collection(connection, matching, filters, saved_searches)
+    places = first_places(connection, folders) if folders else {}
     if grouping == "folder":
-        return _by_picked_folder(connection, matching, filters)
-    return _by_details(connection, matching, filters, grouping)
+        orders = set(matching_orders(connection, matching))
+        inside = {order: path for order, path in places.items() if order in orders}
+        return _by_picked_folder(inside, folders)
+    if grouping == "collection":
+        groups = _by_collection(connection, matching, filters, saved_searches)
+    else:
+        groups = _by_details(connection, matching, filters, grouping)
+    if places:
+        rank = {order: place for place, order in enumerate(places)}
+        for group in groups.values():
+            group.orders = array("i", sorted(group.orders, key=rank.__getitem__))
+    return groups
 
 
 def matching_orders(connection: sqlite3.Connection, matching: Condition) -> list[int]:
@@ -218,16 +231,14 @@ def _group_of(name: str, orders: list[int]) -> Group:
     return group
 
 
-def _by_picked_folder(
-    connection: sqlite3.Connection, matching: Condition, filters: ActiveFilters
-) -> Groups:
+def _by_picked_folder(places: Mapping[int, str], folders: Iterable[str]) -> Groups:
     """Group by the picked folders. One inside another keeps its own works."""
-    folders = {folder for folder in filters.folders if folder}
-    deepest = sorted(folders, key=len, reverse=True)
-
-    def folder_of(path: str | None) -> _Names:
-        inside = (one for one in deepest if (path or "").startswith(f"{one}/"))
-        return tuple((folder, folder) for folder in [next(inside)])
-
-    groups = _gather(connection, matching, "relative_path", folder_of)
-    return {folder: groups[folder] for folder in sorted(groups, key=folder_key)}
+    deepest = sorted(set(folders), key=len, reverse=True)
+    orders: defaultdict[str, list[int]] = defaultdict(list)
+    for order, path in places.items():
+        inside = next(one for one in deepest if path.startswith(f"{one}/"))
+        orders[inside].append(order)
+    return {
+        folder: _group_of(folder, orders[folder])
+        for folder in sorted(orders, key=folder_key)
+    }

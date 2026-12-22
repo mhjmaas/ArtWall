@@ -22,7 +22,7 @@ from artwall.app import create_app
 from artwall.core.config import Settings
 
 SUNSET = "Albums/Sunset_One.jpg"
-COPY = "Albums/Copy.jpg"
+DAWN = "Albums/Dawn.jpg"
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
 
 
@@ -117,7 +117,7 @@ def test_catalog_stays_writable_while_a_scan_reads_sidecars(
 ) -> None:
     """A slow art root does not lock out favorites during a scan."""
     with client_factory() as client:
-        copy_id = _detail(client, COPY)["id"]
+        dawn_id = _detail(client, DAWN)["id"]
     make_image(art_root / "Albums" / "Slow.jpg", (5, 6, 7))
     slow_sidecar = art_root / "Albums" / "Slow.json"
     os.mkfifo(slow_sidecar)
@@ -126,12 +126,12 @@ def test_catalog_stays_writable_while_a_scan_reads_sidecars(
         # Opening the pipe for writing waits until the scan is reading it.
         with slow_sidecar.open("w", encoding="utf-8") as sidecar:
             response = client.put(
-                f"/api/art/{copy_id}/favorite", json={"favorite": True}
+                f"/api/art/{dawn_id}/favorite", json={"favorite": True}
             )
             sidecar.write('{"description": "Slow"}')
         wait_for_scan_status(client, lambda status: status["status"] == "completed")
         assert response.status_code == 200
-        assert _detail(client, COPY)["favorite"] is True
+        assert _detail(client, DAWN)["favorite"] is True
         assert _detail(client, "Albums/Slow.jpg")["description"] == "Slow"
 
 

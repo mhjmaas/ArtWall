@@ -242,20 +242,20 @@ def test_history_restores_the_filters_of_each_artwork(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     """Back to an artwork brings back the result set it was opened from."""
-    (art_root / "Albums" / "Copy.json").write_text(
+    (art_root / "Albums" / "Dawn.json").write_text(
         '{"collections": ["Seas"]}', encoding="utf-8"
     )
     with running_server(art_root, tmp_path / "data") as base_url:
         page = browser.new_page(base_url=base_url, viewport=DESKTOP)
         page.goto("/", wait_until="domcontentloaded")
-        artwork_link(page, "Copy").click()
+        artwork_link(page, "Dawn").click()
         page.get_by_role("button", name="Seas").click()
-        wait_for_titles(page, ["Copy"])
+        wait_for_titles(page, ["Dawn"])
         page.go_back()
-        wait_for_detail(page, "Copy")
+        wait_for_detail(page, "Dawn")
         expect(page.locator(".detail-position")).to_have_text("1 of 3")
         page.go_back()
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
         page.go_forward()
         page.go_forward()
-        wait_for_titles(page, ["Copy"])
+        wait_for_titles(page, ["Dawn"])

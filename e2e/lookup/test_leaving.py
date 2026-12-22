@@ -19,6 +19,7 @@ from pages.lookup_panel import (
 from pages.wall import artwork_link
 from support.addresses import plain
 from support.fake_source import BEDROOM, Museum
+from support.files import artwork_id_of, make_image
 from support.folder_walls import PHONE, TABLET
 
 ADD = {"edit": "Add details"}
@@ -170,7 +171,7 @@ def test_lookup_is_a_step_of_its_own_on_small_screens(
         assert len(searches(museum)) == 1
 
 
-def test_renamed_artwork_stays_in_its_form_behind_the_sources(
+def test_changed_artwork_stays_in_its_form_behind_the_sources(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
     """Its new Artwork ID is in the address once the form is back."""
@@ -181,17 +182,20 @@ def test_renamed_artwork_stays_in_its_form_behind_the_sources(
         expect(sources_heading(page)).to_be_visible()
         picture = art_root / "Albums" / "Sunset_One.jpg"
         before = page.request.get("/api/scan/status").json()["snapshot"]
-        picture.rename(picture.with_name("Dawn.jpg"))
+        make_image(picture, (10, 200, 10))
+        now = artwork_id_of(picture)
         page.wait_for_function(
             """async (before) => (await (await fetch("/api/scan/status")).json())
                 .snapshot > before""",
             arg=before,
         )
-        page.wait_for_function("JSON.stringify(history.state).includes('Dawn')")
+        page.wait_for_function(
+            "(now) => JSON.stringify(history.state).includes(now)", arg=now
+        )
         assert page.url.endswith("/sources")
         page.get_by_role("link", name="Back to editing").click()
         expect(text(page, "Title")).to_have_value("Typed")
-        assert plain(page.url).endswith("Dawn.jpg")
+        assert plain(page.url).endswith(now)
         button(page, "Save details").click()
         expect(page.get_by_text("Details saved.")).to_be_visible()
 

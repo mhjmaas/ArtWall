@@ -4,14 +4,12 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from typing import NamedTuple
 
-from artwall.artworks.record import ArtworkRecord, path_in_id
-from artwall.catalog.codec import row_from_record
-from artwall.catalog.missing import count_missing
-from artwall.catalog.order import assign_catalog_order
+from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.codec import ARTWORK_TABLES, detail_from_row, row_from_record
+from artwall.catalog.missing import Missing, count_missing
 
 
 @dataclass(frozen=True)
@@ -20,8 +18,7 @@ class CatalogCommit:
 
     committed_at: float
     count: int
-    # The works that were in the catalog and whose files are gone now.
-    missing: int
+    missing: Missing
     # Goes up with every edit since then, too.
     snapshot: int
 
@@ -38,14 +35,14 @@ class NoArtFoundError(RuntimeError):
 def merge_record(
     record: ArtworkRecord,
     previous: ArtworkRecord | None,
-    follow_lists: Callable[[ArtworkRecord], ArtworkRecord],
+    complete: Callable[[ArtworkRecord], ArtworkRecord],
 ) -> ArtworkRecord:
     """Keep everything that is stored about an artwork but the facts about its file.
 
-    A new one gets the names of the lists, as a user changed them.
+    A new one is completed, such as with the names of the lists as a user changed them.
     """
     if previous is None:
-        return follow_lists(record)
+        return complete(record)
     return replace(
         previous,
         id=record.id,
@@ -60,11 +57,25 @@ def merge_record(
     )
 
 
+def load_details(
+    connection: sqlite3.Connection, artwork_id: str | None
+) -> ArtworkRecord | None:
+    """Return what is stored about an artwork, also about one that is missing."""
+    for table in ARTWORK_TABLES if artwork_id is not None else ():
+        row = connection.execute(
+            f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
+        ).fetchone()
+        if row is not None:
+            return detail_from_row(row)
+    return None
+
+
 def _stage_record(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
     values = {
         **row_from_record(record),
-        # Worked out for all artworks together, once they are in the catalog.
+        # Worked out for all artworks together, once their files are in the catalog.
         "catalog_order": 0,
+        "search_paths": "",
     }
     connection.execute(
         f"INSERT INTO temp.staged_artworks ({', '.join(values)})"
@@ -75,69 +86,26 @@ def _stage_record(connection: sqlite3.Connection, record: ArtworkRecord) -> None
 
 def stage_records(
     connection: sqlite3.Connection,
-    records: Sequence[ArtworkRecord],
-    previous_ids: Sequence[str | None],
-    load_record: Callable[[str], ArtworkRecord | None],
-    follow_lists: Callable[[ArtworkRecord], ArtworkRecord],
+    records: Iterable[ArtworkRecord],
+    load_previous: Callable[[str], ArtworkRecord | None],
+    complete: Callable[[ArtworkRecord], ArtworkRecord],
 ) -> None:
-    """Stage merged records while previous catalog rows remain readable."""
+    """Stage one merged record of each artwork while previous catalog rows remain
+    readable. A new one is completed first."""
     connection.execute("DROP TABLE IF EXISTS temp.staged_artworks")
     connection.execute(
         "CREATE TEMP TABLE staged_artworks AS SELECT * FROM artworks WHERE 0"
     )
-    for record, previous_id in zip(records, previous_ids, strict=True):
-        previous = load_record(previous_id) if previous_id is not None else None
-        _stage_record(connection, merge_record(record, previous, follow_lists))
-
-
-class Move(NamedTuple):
-    """The path that an artwork had, and the one that it has now."""
-
-    old: str
-    new: str
-
-
-@dataclass(frozen=True)
-class Moves:
-    """The artworks that a scan found at another path."""
-
-    moved: list[Move]
-    # Those that were missing, from where they were missing.
-    returned: list[Move]
-    # The folders that directly held the artworks that were not missing.
-    folders_before: set[str]
-
-
-def find_moves(
-    records: Sequence[ArtworkRecord],
-    previous_ids: Sequence[str | None],
-    returned: Collection[str],
-) -> Moves:
-    """Compare the paths of a scan with those that its artworks had."""
-    moves = Moves([], [], set())
-    for record, previous_id in zip(records, previous_ids, strict=True):
-        if previous_id is None:
-            continue
-        move = Move(path_in_id(previous_id), record.relative_path)
-        was_missing = previous_id in returned
-        if not was_missing:
-            moves.folders_before.add(move.old.rpartition("/")[0])
-        if move.old != move.new:
-            (moves.returned if was_missing else moves.moved).append(move)
-    return moves
+    for record in records:
+        previous = load_previous(record.id)
+        _stage_record(connection, merge_record(record, previous, complete))
 
 
 def remember_former_ids(
-    connection: sqlite3.Connection,
-    records: Sequence[ArtworkRecord],
-    previous_ids: Sequence[str | None],
+    connection: sqlite3.Connection, goes_on: Mapping[str, str]
 ) -> None:
     """Keep every former Artwork ID of the published artworks findable."""
-    changes = [
-        (record.id, previous_id)
-        for record, previous_id in zip(records, previous_ids, strict=True)
-        if previous_id is not None and previous_id != record.id
-    ]
+    changes = [(new, old) for old, new in goes_on.items()]
     connection.executemany(
         "UPDATE former_ids SET artwork_id = ? WHERE artwork_id = ?", changes
     )
@@ -167,6 +135,12 @@ def advance_snapshot(connection: sqlite3.Connection) -> None:
     connection.execute(f"PRAGMA user_version = {snapshot_version(connection) + 1}")
 
 
+def committed_at(connection: sqlite3.Connection) -> float | None:
+    """Return when the latest scan was published, or None before the first one."""
+    row = connection.execute("SELECT committed_at FROM catalog_commit").fetchone()
+    return None if row is None else float(row[0])
+
+
 def last_commit(connection: sqlite3.Connection) -> CatalogCommit | None:
     """Return the latest commit, or None before the first one."""
     row = connection.execute(
@@ -178,11 +152,14 @@ def last_commit(connection: sqlite3.Connection) -> CatalogCommit | None:
 
 
 def publish_staged_records(connection: sqlite3.Connection) -> None:
-    """Replace the live catalog from the staged snapshot in one transaction."""
+    """Replace the live artworks with the staged ones."""
     connection.execute("DELETE FROM artworks")
     connection.execute("INSERT INTO artworks SELECT * FROM temp.staged_artworks")
-    assign_catalog_order(connection)
     connection.execute("DROP TABLE temp.staged_artworks")
+
+
+def note_commit(connection: sqlite3.Connection) -> None:
+    """Keep when this scan was published, and with how many artworks."""
     connection.execute("DELETE FROM catalog_commit")
     connection.execute(
         "INSERT INTO catalog_commit SELECT ?, COUNT(*) FROM artworks", (time.time(),)

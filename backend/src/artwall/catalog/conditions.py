@@ -40,8 +40,10 @@ def is_one_of(column: str, values: Sequence[str]) -> Condition:
 
 
 def has_words(terms: Iterable[str]) -> Condition:
-    """Match artworks with every search term in the title, artist, or path."""
-    return all_of([Condition("instr(search_text, ?) > 0", (term,)) for term in terms])
+    """Match artworks with every search term in the title, the artist, or the path of
+    one of their files."""
+    sql = "(instr(search_text, ?) > 0 OR instr(search_paths, ?) > 0)"
+    return all_of([Condition(sql, (term, term)) for term in terms])
 
 
 def has_title_words(terms: Iterable[str]) -> Condition:
@@ -56,15 +58,23 @@ def has_tag(entries: Iterable[str]) -> Condition:
 
 
 def is_inside(folders: Iterable[str]) -> Condition:
-    """Match artworks in one of the folders, or in a descendant."""
-    return any_of(
-        [
-            Condition(
-                "substr(relative_path, 1, ?) = ?", (len(folder) + 1, f"{folder}/")
-            )
-            for folder in folders
-        ]
+    """Match artworks with a file in one of the folders, or in a descendant."""
+    inside = file_is_inside(folders)
+    return Condition(
+        f"id IN (SELECT artwork_id FROM artwork_files WHERE {inside.sql})",
+        inside.values,
     )
+
+
+def file_is_inside(folders: Iterable[str]) -> Condition:
+    """Match the files that are in one of the folders, or in a descendant."""
+    # In every alternative, so that SQLite uses the index for each. "0" comes right
+    # after "/".
+    sql = (
+        "(artwork_files.missing = 0 AND artwork_files.relative_path > ?"
+        " AND artwork_files.relative_path < ?)"
+    )
+    return any_of([Condition(sql, (f"{one}/", f"{one}0")) for one in folders])
 
 
 def is_in_collection(names: Sequence[str]) -> Condition:

@@ -12,6 +12,8 @@ export interface Folder {
   count: number;
   /** Of those, the ones that a user gave a kind of their own. */
   own: number;
+  /** And the ones that are of another kind because they are also in another folder. */
+  by_other_folder: number;
   /** Null: it follows the folder around it. */
   mark: Kind | null;
   /** Its mark, or else the one around it. */
@@ -34,6 +36,7 @@ function isFolder(value: unknown): value is Folder {
     typeof value.path === "string" &&
     isCount(value.count) &&
     isCount(value.own) &&
+    isCount(value.by_other_folder) &&
     (value.mark === null || isKind(value.mark)) &&
     isKind(value.kind)
   );

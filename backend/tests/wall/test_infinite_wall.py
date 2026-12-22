@@ -13,14 +13,16 @@ def test_active_results_use_natural_case_insensitive_order(
     client: TestClient, art_root: Path
 ) -> None:
     """Numeric runs count as numbers, and a folder's artworks precede subfolders."""
-    for relative_path in (
-        "Natural/Folder10/Ten.png",
-        "Natural/Folder2/Two.png",
-        "Natural/Piece_10.png",
-        "Natural/Piece_2.png",
-        "Natural/piece_1.png",
+    for index, relative_path in enumerate(
+        (
+            "Natural/Folder10/Ten.png",
+            "Natural/Folder2/Two.png",
+            "Natural/Piece_10.png",
+            "Natural/Piece_2.png",
+            "Natural/piece_1.png",
+        )
     ):
-        make_image(art_root / relative_path, (20, 40, 60))
+        make_image(art_root / relative_path, (index, 40, 60))
     assert client.post("/api/rescan").status_code == 200
 
     response = client.get("/api/art", params={"folder": "Natural", "limit": 100})
@@ -75,22 +77,20 @@ def test_batch_position_must_be_valid(client: TestClient) -> None:
         assert client.get("/api/art", params=params).status_code == 422
 
 
-def test_natural_order_ties_use_artwork_id(
+def test_natural_order_ties_use_the_exact_name(
     client: TestClient, art_root: Path
 ) -> None:
-    """Naturally equivalent paths are ordered by their public Artwork IDs."""
     make_image(art_root / "Tie" / "Piece_2.png", (10, 20, 30))
-    make_image(art_root / "Tie" / "Piece_02.png", (10, 20, 30))
+    make_image(art_root / "Tie" / "Piece_02.png", (30, 20, 10))
     assert client.post("/api/rescan").status_code == 200
 
     response = client.get("/api/art", params={"folder": "Tie"})
 
     items = response.json()["items"]
-    assert {item["relative_path"] for item in items} == {
-        "Tie/Piece_2.png",
+    assert [item["relative_path"] for item in items] == [
         "Tie/Piece_02.png",
-    }
-    assert [item["id"] for item in items] == sorted(item["id"] for item in items)
+        "Tie/Piece_2.png",
+    ]
 
 
 def test_continuing_survives_rescan_before_anchor(

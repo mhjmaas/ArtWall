@@ -1,0 +1,96 @@
+"""Publishing a scan: every step from its files to the new catalog snapshot."""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Sequence
+
+from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.wall_order import wall_key
+from artwall.catalog.file_names import NamesToRead
+from artwall.catalog.files.table import StoredFile, store_files
+from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
+from artwall.catalog.lists.changes import following_lists
+from artwall.catalog.lists.entries import add_names_of_artworks
+from artwall.catalog.lists.suggestions import copy_suggestions, follow_new_ids
+from artwall.catalog.matcher import Matches, match_files
+from artwall.catalog.missing import follow_missing, forget_places_left
+from artwall.catalog.order import hang_in_order
+from artwall.catalog.queue.entries import copy_entries, follow_scan
+from artwall.catalog.snapshot import (
+    NoArtFoundError,
+    load_details,
+    note_commit,
+    publish_staged_records,
+    remember_former_ids,
+    stage_records,
+)
+
+
+def publish_scan(
+    connection: sqlite3.Connection, scanned: Sequence[ArtworkRecord]
+) -> None:
+    """Make the files of a scan the catalog, in the caller's transaction.
+
+    Raises NoArtFoundError for no files at all when there was art."""
+    if not scanned and connection.execute("SELECT 1 FROM artworks").fetchone():
+        raise NoArtFoundError
+    records = sorted(scanned, key=lambda record: wall_key(record.relative_path))
+    matches = match_files(connection, records)
+    names = NamesToRead(connection, records)
+    follow_lists = following_lists(connection)
+
+    def load_previous(artwork_id: str) -> ArtworkRecord | None:
+        stored = load_details(connection, matches.previous(artwork_id))
+        return stored and matches.follow_names(stored)
+
+    # Identical files are one artwork, with what the first of them tells.
+    first: dict[str, ArtworkRecord] = {}
+    for record in records:
+        first.setdefault(record.id, record)
+    stage_records(
+        connection,
+        first.values(),
+        load_previous,
+        lambda new: follow_lists(names.fill_in(new)),
+    )
+    follow_missing(connection, matches)
+    publish_staged_records(connection)
+    store_files(connection, [*_present(records), *matches.missing])
+    hang_in_order(connection)
+    note_commit(connection)
+    names.follow_scan()
+    follow_moved_folders(connection, matches)
+    apply_folder_marks(connection)
+    forget_places_left(connection, matches.returned_elsewhere)
+    add_names_of_artworks(connection)
+    _follow_ids(connection, first, matches)
+
+
+def _present(records: Sequence[ArtworkRecord]) -> list[StoredFile]:
+    return [
+        StoredFile(
+            artwork_id=record.id,
+            relative_path=record.relative_path,
+            sha256=record.sha256,
+            file_size=record.file_size,
+            modified_at=record.modified_at,
+            missing=False,
+            mark=None,
+        )
+        for record in records
+    ]
+
+
+def _follow_ids(
+    connection: sqlite3.Connection,
+    first: dict[str, ArtworkRecord],
+    matches: Matches,
+) -> None:
+    """Let the queue, the suggestions, and links follow the artworks that changed."""
+    copy_entries(connection, matches.copied)
+    copy_suggestions(connection, matches.copied)
+    new = [one for one in first if matches.previous(one) is None]
+    follow_scan(connection, new, matches.goes_on, matches.returned)
+    remember_former_ids(connection, matches.goes_on)
+    follow_new_ids(connection)

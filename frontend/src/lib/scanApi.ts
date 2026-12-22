@@ -7,6 +7,14 @@ import {
   requestValidated,
 } from "./api";
 
+/** What was in the art root before, and is kept for when it returns. */
+export interface Missing {
+  /** Works without any file left. */
+  works: number;
+  /** Files that are gone of works that have another identical one. */
+  copies: number;
+}
+
 /** What a finished scan published. */
 export interface RescanResult {
   count: number;
@@ -22,8 +30,9 @@ export interface ScanStatus {
   /** When a scan last published a snapshot, and the number of artworks in it. */
   committed_at: number | null;
   count: number;
-  /** The works whose files are gone, which are kept for when they return. */
+  /** How many works and how many copies are missing. */
   missing: number;
+  missing_copies: number;
   /** The catalog snapshot, which saved edits change too. Null before the first. */
   snapshot: number | null;
   /** How many artworks the running scan has read. */
@@ -48,6 +57,7 @@ function isScanStatus(value: unknown): value is ScanStatus {
     isNullableNumber(value.committed_at) &&
     isFiniteNumber(value.count) &&
     isFiniteNumber(value.missing) &&
+    isFiniteNumber(value.missing_copies) &&
     isNullableNumber(value.snapshot) &&
     isFiniteNumber(value.scanned) &&
     isNullableString(value.watch_error) &&
@@ -68,10 +78,12 @@ export function requestRescan(): Promise<RescanResult> {
   return requestValidated("/api/rescan", { method: "POST" }, isRescanResult);
 }
 
-/** Forget the missing works for good. Fails when another number of them is missing
- * than the user was told. */
-export async function removeMissingWorks(told: number): Promise<void> {
-  await requestResponse(`/api/scan/missing?count=${told}`, { method: "DELETE" });
+/** Forget the missing works and the missing copies for good. Removes nothing and
+ * fails when either number is not what the user was told. */
+export async function removeMissing({ works, copies }: Missing): Promise<void> {
+  await requestResponse(`/api/scan/missing?works=${works}&copies=${copies}`, {
+    method: "DELETE",
+  });
 }
 
 export function parseScanStatus(value: unknown): ScanStatus {

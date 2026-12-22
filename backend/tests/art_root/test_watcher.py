@@ -37,7 +37,7 @@ def wait_for_paths(client: TestClient, paths: set[str]) -> None:
 
 
 ALBUMS = {
-    "Albums/Copy.jpg",
+    "Albums/Dawn.jpg",
     "Albums/Sunset_One.jpg",
     "Albums/Nested/Blue-Ray.png",
 }
@@ -62,7 +62,7 @@ def test_what_is_not_art_leads_to_no_scan(client: TestClient, art_root: Path) ->
     (metadata / "Artwork.json").write_text("{}", encoding="utf-8")
     make_image(art_root / "thumbnails" / "new.jpg", (1, 2, 3))
     make_image(art_root / ".hidden" / "new.jpg", (1, 2, 3))
-    (art_root / "Albums" / "Link.jpg").symlink_to(art_root / "Albums" / "Copy.jpg")
+    (art_root / "Albums" / "Link.jpg").symlink_to(art_root / "Albums" / "Dawn.jpg")
     time.sleep(SETTLED)
     shutil.rmtree(metadata)
 

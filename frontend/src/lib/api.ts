@@ -1,5 +1,6 @@
 import { requestAddress } from "./navigation/prefix";
 import { inPlainWords, isTold } from "./told";
+import { isGroup, type Grouping } from "./wallGroups";
 
 export interface Artwork {
   id: string;
@@ -49,6 +50,9 @@ export interface SectionSummary {
 /** Every section of a catalog snapshot, in the order of the wall. */
 export interface SectionList {
   snapshot: number;
+  /** What the sections are. A saved search with folders, opened as the only
+   * collection, has those folders. */
+  group: Grouping;
   sections: SectionSummary[];
 }
 
@@ -152,6 +156,7 @@ function isSectionList(value: unknown): value is SectionList {
   return (
     isRecord(value) &&
     isFiniteNumber(value.snapshot) &&
+    isGroup(value.group) &&
     Array.isArray(value.sections) &&
     value.sections.every(isSectionSummary)
   );

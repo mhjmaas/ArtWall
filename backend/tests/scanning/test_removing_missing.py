@@ -12,7 +12,7 @@ from httpx import Response
 
 from artwall.art_root.scanner import scan_art_root
 from artwall.catalog.edit import ArtworkEdit
-from artwall.catalog.missing import OtherWorksMissingError
+from artwall.catalog.missing import Missing, OtherWorksMissingError
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
 from artwall.scanning.lifecycle import ScanManager
@@ -26,9 +26,10 @@ def status(client: TestClient) -> dict[str, Any]:
     return found
 
 
-def remove_missing(client: TestClient, count: int) -> Response:
+def remove_missing(client: TestClient, works: int, copies: int = 0) -> Response:
     """Remove them, after a warning that told this many."""
-    return client.delete("/api/scan/missing", params={"count": count})
+    told = {"works": works, "copies": copies}
+    return client.delete("/api/scan/missing", params=told)
 
 
 def test_a_removed_work_returns_as_a_new_one(
@@ -74,9 +75,9 @@ def test_more_or_fewer_works_than_the_user_was_told_stay(
     assert status(client)["missing"] == 2
 
 
-def test_the_number_that_the_user_was_told_is_needed(client: TestClient) -> None:
-    assert client.delete("/api/scan/missing").status_code == 422
-    assert remove_missing(client, 0).status_code == 422
+def test_both_numbers_that_the_user_was_told_are_needed(client: TestClient) -> None:
+    for told in ({}, {"works": 1}, {"copies": 1}, {"works": -1, "copies": 1}):
+        assert client.delete("/api/scan/missing", params=told).status_code == 422
 
 
 def test_a_scan_under_way_starts_again_when_missing_works_are_removed(
@@ -111,8 +112,8 @@ def test_a_scan_under_way_starts_again_when_missing_works_are_removed(
         manager.start()
         assert started.wait(1)
         with pytest.raises(OtherWorksMissingError):
-            manager.remove_missing(2)
-        manager.remove_missing(1)
+            manager.remove_missing(Missing(2, 0))
+        manager.remove_missing(Missing(1, 0))
         execution = manager.request_execution("manual")
         release.set()
         assert manager.wait_for_execution(execution, 5)["status"] == "completed"

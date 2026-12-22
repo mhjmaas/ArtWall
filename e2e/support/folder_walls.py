@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import zlib
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -37,10 +38,13 @@ HEADING_PROBLEMS = """() => {
 
 def fill_folders(art_root: Path, folders: dict[str, int]) -> None:
     """Make folders of artworks that all differ, named after their folder."""
-    for number, (folder, count) in enumerate(folders.items()):
+    for folder, count in folders.items():
+        # Also different from those of folders that come later.
+        shade = zlib.crc32(folder.encode())
         for index in range(count):
             name = f"{folder.rpartition('/')[2]} {index:03d}.png"
-            make_image(art_root / folder / name, (index, number, 70))
+            color = (index, shade % 256, shade // 256 % 256)
+            make_image(art_root / folder / name, color)
 
 
 @contextmanager

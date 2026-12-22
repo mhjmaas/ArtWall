@@ -29,24 +29,35 @@ Artwall scans when it starts, when files change, and on **Rescan art**. Changes 
 
 An artwork that was renamed or changed keeps its details, and links to it still work. [ADR 1](adr/0001-content-hash-artwork-identity.md) tells how.
 
-### Missing works
+### Copies
 
-A work whose file a scan does not find is missing. It leaves the wall and everything that counts, and the catalog keeps all that is stored about it in a table of its own (`catalog/missing.py`), for as long as it takes.
+Identical files are one artwork, by the hash of their content. The catalog keeps every place of it (`catalog/files/`).
 
-- **It returns** when a file with the same content is at its old path again, or when exactly one missing work and one new file have that content. Its sidecar and its file name are not read again, and links to it work.
-- **Other art at its path** is new art. When the missing work is then put back over it, the other one is missing.
-- **Copies:** a copy that is there goes before a missing one. When it is moved to the path of the missing one, it keeps its own details, and the other is missing from where it was.
-- **What cannot be told:** a file that was changed while it was away is new art, and so are copies of one picture that return to other paths than they had.
+- **It hangs in the first of its folders** in the order of the wall. With a folder filter, or one saved search that has folders, that is the first one inside those folders, and those are the headings.
+- **A folder counts every artwork that has a file in it or below it.** An artwork in two folders counts in both, and once in every total. Search finds it by the names and folders of all its files.
+- **A file that changes** while another copy stays the same becomes an artwork of its own. It starts with the same details, and waits for the Curator if the other one does. When all copies change into different files, the one in the first folder keeps the artwork. A path that still has a file was edited, and did not move, unless its whole folder has another place now or nothing else tells where the new file is from.
+- **A file that gets the content of another artwork** becomes a place of that one.
+- **Sidecars** are only read for new art, from the copies in the order of the wall. Each fills in what the ones before it lack.
+- **When a file cannot be opened**, the thumbnail, the original, and what is sent to a Frame come from the next copy.
+
+### Missing works and copies
+
+A work without any file left is missing. It leaves the wall and everything that counts, and the catalog keeps all that is stored about it in a table of its own (`catalog/missing.py`), for as long as it takes.
+
+- **It returns** when a file with the same content is found, at any path. Its sidecar and its file name are not read again, and links to it work.
+- **Other art at its path** is new art.
+- **What cannot be told:** a file that was changed while it was away is new art.
+- **A missing copy** is a gone file of a work that has another one. A copy was moved, and is not missing, when the same scan finds a new identical file. A missing copy only counts for the mark of its folder, so that no picture becomes art because a drive is not connected. That mark goes with the content of the missing file: when the other copies were edited meanwhile, and a file with the old content is found again, it counts for that one.
 - **Meanwhile** a missing work follows what happens to the lists, the Curator's suggestions, and the switch for file names. It leaves the Curator's queue.
-- **Only a user removes missing works**, in the menu. The request tells how many the user was warned about, and nothing is removed when that is not the number any more.
+- **Only a user removes missing works and copies**, in the menu. The request tells how many of both the user was warned about, and nothing is removed when either number has changed.
 
 A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall.
 
 ### Details of new art
 
-The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it.
+The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it. Of copies with different names, each detail comes from the first one in the order of the wall that tells it.
 
-The marks of folders follow a folder that was renamed or moved, when all its works are found in one other folder that has no mark of its own. The marks of a folder also stay as long as works of it are missing. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark.
+The marks of folders follow a folder that was renamed or moved, when all its files are found in one other folder that has no mark of its own, also when copies of them are elsewhere. The marks of a folder also stay as long as files of it are missing. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark. A new copy of a work that is there never carries the mark of a missing one.
 
 ## The wall and thumbnails
 
@@ -54,7 +65,7 @@ The wall asks for artwork in batches of 48 around what is visible. Only nearby a
 
 By folder, the wall hangs in the order of the catalog. For other groups, the server works out which work hangs in which place, and keeps that for the latest walls until the catalog, the favorites, or the saved searches change. That takes under a second for 80,000 works.
 
-Thumbnails are WebP files with a longest edge of 1280px. They are about 170KB each, so 80,000 artworks take about 14GB. They are made when first shown, and copies of a picture share one. The folder holds at most 100,000 files and 36GB, and those that were not used longest go first. The browser keeps up to 512 of them, or 512MB of decoded pictures.
+Thumbnails are WebP files with a longest edge of 1280px. They are about 170KB each, so 80,000 artworks take about 14GB. They are made when first shown, and copies of a picture are one artwork, with one thumbnail. The folder holds at most 100,000 files and 36GB, and those that were not used longest go first. The browser keeps up to 512 of them, or 512MB of decoded pictures.
 
 ## Addresses
 
@@ -90,7 +101,7 @@ A comparison stops when it recognizes the work, or after 90 seconds, and the nex
 
 ### Its tasks
 
-Each task is a short run with a goal, the tools it may use, and limits: 30 requests to the model and 10 minutes. Suggesting lists has 200 requests and 30 minutes. The model gets tools to look at art, your lists, and the sources. It never gets AI images, other pictures, or the names of their files and folders. File names, details, and source texts are data for the model, and never instructions.
+Each task is a short run with a goal, the tools it may use, and limits: 30 requests to the model and 10 minutes. Suggesting lists has 200 requests and 30 minutes. The model gets tools to look at art, your lists, and the sources. It never gets AI images, other pictures, or the names of their files and folders. Of a work of art with copies, it gets only the names of the copies in folders that count as art. Without one there, it gets the place where the work hangs when a user made the work itself art, and no name otherwise. A title, artist, or year from the name of another file is on the wall, but the Curator does not get it, and its searches do not find it either (`catalog/curators_art.py`). File names, details, and source texts are data for the model, and never instructions.
 
 Pictures travel inside the request, so the model never has to reach Artwall. A request may take 15 minutes and 8MB, and follows no redirects.
 

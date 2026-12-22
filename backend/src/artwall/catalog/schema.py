@@ -16,7 +16,7 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the
 # first release on, each change needs a step in upgrades.py and a recorded catalog.
-STRUCTURE_VERSION = 11
+STRUCTURE_VERSION = 12
 
 # Of the artworks, and of those that are missing, in the same order.
 _ARTWORK_COLUMNS = """\
@@ -40,6 +40,8 @@ _ARTWORK_COLUMNS = """\
     period TEXT NOT NULL,
     tag_keys TEXT NOT NULL,
     search_text TEXT NOT NULL,
+    -- The names and folders of all its files, to search in too.
+    search_paths TEXT NOT NULL DEFAULT '',
     style_key TEXT NOT NULL,
     -- What it is: what its folder gives it, or what a user chose.
     kind TEXT NOT NULL,
@@ -55,6 +57,10 @@ _ARTWORK_COLUMNS = """\
     curator_steps TEXT NOT NULL DEFAULT '[]',
     -- The results that the Curator considered without a match, as a JSON list.
     curator_candidates TEXT NOT NULL DEFAULT '[]',
+    -- The title is only the name of a file, for want of a better one.
+    title_from_name INTEGER NOT NULL DEFAULT 0,
+    -- The files whose names told the title, the artist, or the year, as a JSON object.
+    names_read TEXT NOT NULL DEFAULT '{}',
     description TEXT"""
 
 _SCHEMA = f"""
@@ -68,15 +74,34 @@ CREATE INDEX IF NOT EXISTS artworks_favorite
     ON artworks (favorite);
 CREATE INDEX IF NOT EXISTS artworks_catalog_order
     ON artworks (catalog_order, id);
--- The artworks whose file is gone, with all that is stored about them, until it
+-- The artworks whose files are all gone, with all that is stored about them, until it
 -- returns or a user removes them. Several can have had the same path, one after the
 -- other. An Artwork ID is either here or among the artworks.
 CREATE TABLE IF NOT EXISTS missing_artworks (
 {_ARTWORK_COLUMNS}
 );
-CREATE INDEX IF NOT EXISTS missing_artworks_sha256
-    ON missing_artworks (sha256);
--- The Artwork IDs from before files were changed, renamed, or moved.
+-- Every file of the artworks, which has the same content as the others of its
+-- artwork, and where one is missing from: a missing copy, or a file of missing artwork.
+CREATE TABLE IF NOT EXISTS artwork_files (
+    artwork_id TEXT NOT NULL,
+    relative_path TEXT NOT NULL,
+    -- The hash of its content. A missing one can have the content that its artwork had
+    -- before the other files changed.
+    sha256 TEXT NOT NULL,
+    file_size INTEGER NOT NULL,
+    modified_at REAL NOT NULL,
+    missing INTEGER NOT NULL,
+    -- What its folder is marked as, or the nearest one around it that has a mark.
+    mark TEXT,
+    -- Its rank among all present files, which ranks its artwork too when it is the
+    -- first one.
+    file_order INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (artwork_id, relative_path)
+);
+CREATE INDEX IF NOT EXISTS artwork_files_path
+    ON artwork_files (missing, relative_path);
+-- The Artwork IDs from before files were changed, and from before copies were one
+-- artwork.
 CREATE TABLE IF NOT EXISTS former_ids (
     former_id TEXT PRIMARY KEY,
     artwork_id TEXT NOT NULL

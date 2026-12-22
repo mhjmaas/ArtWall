@@ -11,8 +11,13 @@ from playwright.sync_api import Browser, Frame, Page, Route
 
 from pages.wall import wait_for_artwork
 from support.addresses import plain
-from support.files import make_image
+from support.files import artwork_id_of, make_image
 from support.server import running_server
+
+
+def piece_id(tmp_path: Path, number: int) -> str:
+    """Return the Artwork ID of a numbered artwork."""
+    return artwork_id_of(tmp_path / "art" / f"Piece_{number:03d}.png")
 
 
 @contextmanager
@@ -61,6 +66,7 @@ def fake_catalog(page: Page, sections: list[tuple[str, int]]) -> None:
 
     payload = {
         "snapshot": 1,
+        "group": "folder",
         "sections": [
             {"key": folder, "name": folder, "count": count}
             for folder, count in sections

@@ -106,7 +106,7 @@ export default function ArtworkWall({
   onRescan,
   onReload,
 }: ArtworkWallProps) {
-  const { total, works, group, sections: loadedSections } = state;
+  const { total, works, sections: loadedSections } = state;
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
   const queue = useQueue();
@@ -133,11 +133,12 @@ export default function ArtworkWall({
   const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
   // Memoized, because hanging thousands of sections again takes a while.
   const sections = useMemo((): WallSection[] => {
-    if (!fontsReady || total === 0) {
+    if (!fontsReady || total === 0 || !loadedSections) {
       return [];
     }
-    return wallSections(loadedSections?.sections ?? [], { filters, group });
-  }, [fontsReady, filters, group, total, loadedSections]);
+    const { sections: hung, group: hungBy } = loadedSections;
+    return wallSections(hung, { filters, group: hungBy });
+  }, [fontsReady, filters, total, loadedSections]);
   const scroll = useWallScroll(
     sections,
     chosenRows,

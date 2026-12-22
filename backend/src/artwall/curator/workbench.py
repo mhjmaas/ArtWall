@@ -84,7 +84,7 @@ class Workbench:
     # The references of the results that this task found.
     references: set[str] = field(default_factory=set)
     # The works of art that the task has seen, by ID, with their folders.
-    seen: dict[str, str] = field(default_factory=dict)
+    seen: dict[str, tuple[str, ...]] = field(default_factory=dict)
     # Whether pictures go to the model.
     sees_pictures: bool = False
     # The pictures that tools gave for the model, by the ID of the work of art or

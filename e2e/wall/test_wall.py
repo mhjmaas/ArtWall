@@ -21,7 +21,7 @@ def test_browser_scan_to_wall_and_read_only(
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
 
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
         assert page.locator("#wall [data-picture]").count() == 3
         assert not any(
             "secret.png" in text for text in page.locator("body").all_text_contents()
@@ -36,7 +36,7 @@ def test_browser_scan_to_wall_and_read_only(
         page.wait_for_function(
             "() => document.querySelector('#scan-status')?.textContent.includes('Scan complete')"
         )
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
         assert file_snapshot(art_root) == before
 
 

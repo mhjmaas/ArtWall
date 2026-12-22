@@ -98,7 +98,7 @@ export default function CatalogStatus({ state, onRescan }: CatalogStatusProps) {
         Rescan art
       </button>
       <MissingWorks
-        count={state.missing}
+        missing={state.missing}
         disconnected={state.disconnected}
         onGone={focusRescan}
       />

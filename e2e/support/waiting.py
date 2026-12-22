@@ -59,3 +59,9 @@ def wait_until(page: Page, done: Callable[[], bool], what: str) -> None:
         if time.monotonic() > deadline:
             raise AssertionError(f"Expected {what}")
         page.wait_for_timeout(20)
+
+
+def snapshot_of(page: Page) -> int:
+    """Return the number of the catalog snapshot that the server has now."""
+    snapshot: int = page.request.get("/api/scan/status").json()["snapshot"]
+    return snapshot

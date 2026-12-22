@@ -226,7 +226,7 @@ def propose_lists_tool(
         """Propose the complete lists of styles, tags, and collections, which
         replace the user's lists once they confirm them. It is refused until you
         have looked into folders that together hold most of the art."""
-        folders = await run_in_threadpool(ctx.deps.library.catalog.art_folders)
+        folders = await run_in_threadpool(ctx.deps.library.catalog.curators_art.folders)
         coverage = coverage_of(folders, ctx.deps.seen)
         if not coverage.most:
             raise RefusedError(NOT_ACCEPTED, _not_yet(coverage))

@@ -58,7 +58,7 @@ def test_browser_scan_progress_keeps_loaded_wall_available(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
         page.route("**/api/rescan", hold_rescan)
 
         try:
@@ -67,7 +67,7 @@ def test_browser_scan_progress_keeps_loaded_wall_available(
             page.wait_for_function(
                 "() => document.querySelector('#scan-status')?.textContent.includes('Scanning')"
             )
-            wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+            wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
             assert page.locator(".wall-notice").inner_text() == "Scanning art root…"
             assert page.locator("#wall").get_attribute("aria-busy") == "true"
         finally:
@@ -77,7 +77,7 @@ def test_browser_scan_progress_keeps_loaded_wall_available(
         page.wait_for_function(
             "() => document.querySelector('#scan-status')?.textContent.includes('Scan complete')"
         )
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
 
 
 def test_browser_failed_rescan_keeps_last_good_wall_and_retries(
@@ -89,19 +89,19 @@ def test_browser_failed_rescan_keeps_last_good_wall_and_retries(
     ) as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
 
         missing_root = art_root.with_name("missing-art")
         art_root.rename(missing_root)
         page.wait_for_function(
             "() => document.querySelector('#scan-status')?.textContent === 'Scan failed'"
         )
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
         retry = page.get_by_role("alert").get_by_role("button", name="Rescan art")
         assert retry.is_visible()
 
         missing_root.rename(art_root)
         make_image(art_root / "Recovered.png", (40, 50, 60))
         retry.click()
-        wait_for_titles(page, ["Recovered", "Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Recovered", "Dawn", "Sunset One", "Blue Ray"])
         page.get_by_role("alert").wait_for(state="detached")

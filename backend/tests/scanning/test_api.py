@@ -28,7 +28,7 @@ def test_scan_catalogs_supported_artwork_without_modifying_originals(
     payload = client.get("/api/art").json()
     assert payload["total"] == 3
     assert {item["relative_path"] for item in payload["items"]} == {
-        "Albums/Copy.jpg",
+        "Albums/Dawn.jpg",
         "Albums/Sunset_One.jpg",
         "Albums/Nested/Blue-Ray.png",
     }
@@ -37,21 +37,9 @@ def test_scan_catalogs_supported_artwork_without_modifying_originals(
         original = art_root / item["relative_path"]
         digest = hashlib.sha256(original.read_bytes()).hexdigest()
         assert item["sha256"] == digest
-        assert digest in item["id"]
-        assert item["relative_path"] in item["id"]
+        assert item["id"] == f"sha256:{digest}"
         assert item["thumbnail_url"].startswith("/api/art/thumbnail?")
         assert item["original_url"].startswith("/api/art/original?")
-
-    copy = next(
-        item for item in payload["items"] if item["relative_path"] == "Albums/Copy.jpg"
-    )
-    sunset = next(
-        item
-        for item in payload["items"]
-        if item["relative_path"] == "Albums/Sunset_One.jpg"
-    )
-    assert copy["sha256"] == sunset["sha256"]
-    assert copy["id"] != sunset["id"]
 
     assert file_snapshot(art_root) == before
     assert (art_root / "thumbnails" / "cached.jpg").stat().st_mtime_ns == before[

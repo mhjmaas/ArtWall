@@ -16,9 +16,10 @@ from artwall.artworks.search_text import SearchColumns, search_columns
 # at once goes for both, so that a missing one has followed when it returns.
 ArtworkTable = Literal["artworks", "missing_artworks"]
 ARTWORK_TABLES: tuple[ArtworkTable, ...] = get_args(ArtworkTable)
-# Every column of an artwork but its place in the catalog order.
+# Every column of an artwork but those that follow its files: its place in the catalog
+# order, and their paths to search in.
 ARTWORK_COLUMNS = (
-    *(field.name for field in fields(ArtworkRecord)),
+    *(field.name for field in fields(ArtworkRecord) if field.name != "places"),
     *SearchColumns.__annotations__,
 )
 
@@ -74,9 +75,9 @@ def _decode_candidates(value: str) -> tuple[Candidate, ...]:
 
 
 def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
-    """Return every column of an artwork but its place in the catalog order."""
+    """Return every column of an artwork but those that follow its files."""
     return {
-        **vars(record),
+        **{name: value for name, value in vars(record).items() if name != "places"},
         "tags": json.dumps(record.tags),
         "collections": json.dumps(record.collections),
         "removed_tags": json.dumps(record.removed_tags),
@@ -86,6 +87,7 @@ def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
             [asdict(one) for one in record.curator_candidates]
         ),
         "origins": _encode_origins(record.origins),
+        "names_read": json.dumps(dict(record.names_read)),
         **search_columns(record),
     }
 
@@ -112,7 +114,7 @@ def record_from_row(row: sqlite3.Row) -> ArtworkRecord:
 
 
 def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
-    """Build a complete artwork record."""
+    """Build an artwork record with everything but its places."""
     return replace(
         record_from_row(row),
         description=row["description"],
@@ -126,6 +128,8 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
         origins=_decode_origins(row["origins"]),
         removed_tags=string_list(row["removed_tags"]),
         removed_collections=string_list(row["removed_collections"]),
+        title_from_name=bool(row["title_from_name"]),
+        names_read=json.loads(row["names_read"]),
     )
 
 

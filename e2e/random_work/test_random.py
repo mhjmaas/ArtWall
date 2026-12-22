@@ -14,7 +14,7 @@ from pages.wall_menu import menu, open_menu
 from pages.wall_steps import CALM, SCROLL_LEFT, scroll_to
 from support.addresses import plain
 from support.folder_walls import DESKTOP, PHONE, TABLET
-from support.numbered_walls import numbered_wall, wait_for_detail
+from support.numbered_walls import numbered_wall, piece_id, wait_for_detail
 from support.waiting import handled, next_frames, released, wait_until
 
 RANDOM = "**/api/art/random?*"
@@ -167,11 +167,10 @@ def test_random_shows_before_anything_else_arrives(
         choose(page, 125)
         # Away from the first page, so that no answer to it is taken for the next's.
         page.goto("about:blank")
-        # By its whole name, because the hash of another artwork can contain 125.
         with page.expect_response(
             lambda response: (
                 "/api/art/thumbnail" in response.url
-                and "Piece_125" in plain(response.url)
+                and piece_id(tmp_path, 125) in plain(response.url)
             )
         ) as thumbnail:
             page.goto("/")

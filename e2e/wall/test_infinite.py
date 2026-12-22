@@ -141,7 +141,7 @@ def test_failed_first_load_can_be_retried(
         page.get_by_role("heading", name="The wall could not be loaded").wait_for()
         page.unroute("**/api/art?*")
         page.get_by_role("button", name="Try again").click()
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
 
 
 def test_rescan_keeps_the_place_on_the_wall(browser: Browser, tmp_path: Path) -> None:

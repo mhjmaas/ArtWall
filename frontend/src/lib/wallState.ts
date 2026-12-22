@@ -5,7 +5,7 @@ import type {
 } from "./api";
 import type { Kind } from "./completeArtwork";
 import type { CurationStatus } from "./curation";
-import type { ScanStatus } from "./scanApi";
+import type { Missing, ScanStatus } from "./scanApi";
 import type { Grouping } from "./wallGroups";
 
 export interface FilterState {
@@ -37,8 +37,7 @@ export interface ScanState {
   scanError: string | null;
   /** The last scan that published a snapshot, with its time in milliseconds. */
   lastScan: { count: number; at: number } | null;
-  /** How many works were in the art root before, and are kept for when they return. */
-  missing: number;
+  missing: Missing;
   /**
    * Why the catalog may have missed something, if it may: it is behind on changes
    * in the art root, or nobody watches for them.
@@ -122,7 +121,7 @@ export const initialWallState: WallState = {
   loadError: null,
   scanError: null,
   lastScan: null,
-  missing: 0,
+  missing: { works: 0, copies: 0 },
   staleness: null,
   disconnected: false,
   anchorMoves: 0,
@@ -179,9 +178,14 @@ function countLabel(count: number): string {
   return `${count.toLocaleString("en")} ${count === 1 ? "artwork" : "artworks"}`;
 }
 
+/** A count with what is counted, in the singular for one. */
+export function counted(count: number, one: string, many: string): string {
+  return `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
+}
+
 /** A count in the few words that fit on the wall. */
 export function worksLabel(count: number): string {
-  return `${count.toLocaleString("en")} ${count === 1 ? "work" : "works"}`;
+  return counted(count, "work", "works");
 }
 
 export function sameCollection(

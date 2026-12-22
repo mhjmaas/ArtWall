@@ -22,7 +22,8 @@ from artwall.catalog.lists.entries import ListEntry
 from artwall.curator.curating.titles import NOT_ACCEPTED, check_title
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.art import ArtworkId, art_of
+from artwall.curator.tools.art import ArtworkId
+from artwall.curator.tools.places import named
 from artwall.curator.tools.sources import (
     Reference,
     result_for_model,
@@ -272,7 +273,7 @@ def save_details_tool(
         """Save what you found for a work of art of this task. Say "the same work"
         only with the reference of the result that is the same work, or "no clear
         match"."""
-        record = await run_in_threadpool(art_of, ctx.deps.library.catalog, id)
+        record = await run_in_threadpool(ctx.deps.library.catalog.curators_art.find, id)
         if record is None or id not in artwork_ids:
             raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
         ctx.deps.doing("Saving the details")
@@ -331,7 +332,7 @@ def save_details_tool(
         )
         return Answer(
             {"saved": "Kept. The details are saved once you are done.", **late},
-            (f"Saved the details of “{record.title}”",),
+            (f"Saved the details of {named(record)}",),
         )
 
     return save_details

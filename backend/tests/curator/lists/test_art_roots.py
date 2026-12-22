@@ -30,7 +30,7 @@ class TestOneFolder:
     def art_root(self, tmp_path: Path) -> Path:
         root = tmp_path / "art"
         for number in range(30):
-            make_image(root / "Harbours" / f"Harbour {number}.jpg", (20, 40, number))
+            make_image(root / "Harbours" / f"Harbour {number}.png", (20, 40, number))
         return root
 
     def test_one_work_of_one_folder_is_most_of_the_art(
@@ -81,7 +81,7 @@ class TestHundredsOfFolders:
     def art_root(self, tmp_path: Path) -> Path:
         root = tmp_path / "art"
         for number, folder in enumerate(FOLDERS):
-            make_image(root / folder / "print.jpg", (number % 255, 90, 160))
+            make_image(root / folder / "print.png", (number % 250, 90, number // 250))
         return root
 
     def test_it_looks_into_a_few_works_of_more_than_half_of_the_folders(
@@ -112,7 +112,7 @@ class TestLittleToGoOn:
     def art_root(self, tmp_path: Path) -> Path:
         root = tmp_path / "art"
         for number in range(12):
-            make_image(root / "Scans" / f"IMG_{number:04}.jpg", (number, 90, 160))
+            make_image(root / "Scans" / f"IMG_{number:04}.png", (number, 90, 160))
         return root
 
     def test_it_relies_on_the_starter_lists(

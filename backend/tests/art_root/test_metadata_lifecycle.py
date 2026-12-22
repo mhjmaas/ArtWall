@@ -148,10 +148,9 @@ def test_sidecar_added_after_discovery_is_not_read_on_rescan(
     assert "Ignoring sidecar" not in caplog.text
 
 
-def test_rename_preserves_metadata_with_a_new_public_artwork_id(
+def test_rename_preserves_metadata_and_the_artwork_id(
     client: TestClient, art_root: Path
 ) -> None:
-    """Metadata follows a rename even though the public ID is path-dependent."""
     source = art_root / "Albums" / "Move.jpg"
     make_image(source, (10, 20, 30))
     source.with_suffix(".json").write_text(
@@ -168,20 +167,19 @@ def test_rename_preserves_metadata_with_a_new_public_artwork_id(
     moved_item = _artwork(second, "Albums/Renamed.jpg")
 
     assert moved_item["sha256"] == first_item["sha256"]
-    assert moved_item["id"] != first_item["id"]
+    assert moved_item["id"] == first_item["id"]
     assert moved_item["title"] == "Curated title"
     assert moved_item["artist"] == "Curated artist"
     assert moved_item["year"] == 2024
     assert moved_item["tags"] == ["curated"]
     assert moved_item["collections"] == ["Favorites"]
-    assert client.get(f"/api/art/{first_item['id']}").status_code == 404
     assert client.get(f"/api/art/{moved_item['id']}").status_code == 200
 
 
-def test_duplicate_rename_preserves_the_matched_artworks_metadata(
+def test_a_renamed_copy_changes_nothing_about_the_artwork(
     client: TestClient, art_root: Path
 ) -> None:
-    """A duplicate rename keeps distinct IDs and the correct stored metadata."""
+    """Not even where it hangs, because that is in the first of its places."""
     first_source = art_root / "Albums" / "DuplicateA.jpg"
     second_source = art_root / "Albums" / "DuplicateB.jpg"
     make_image(first_source, (10, 20, 30))
@@ -194,19 +192,11 @@ def test_duplicate_rename_preserves_the_matched_artworks_metadata(
     )
     first = rescan(client)
     first_a = _artwork(first, "Albums/DuplicateA.jpg")
-    first_b = _artwork(first, "Albums/DuplicateB.jpg")
-    assert first_a["sha256"] == first_b["sha256"]
+    assert first_a["title"] == "A title"
 
-    moved = art_root / "Albums" / "DuplicateC.jpg"
-    second_source.rename(moved)
-    second = rescan(client)
-    second_a = _artwork(second, "Albums/DuplicateA.jpg")
-    second_c = _artwork(second, "Albums/DuplicateC.jpg")
+    second_source.rename(art_root / "Albums" / "DuplicateC.jpg")
 
-    assert second_a["title"] == "A title"
-    assert second_c["title"] == "B title"
-    assert second_a["id"] != second_c["id"]
-    assert second_c["id"] != first_b["id"]
+    assert rescan(client)["items"] == first["items"]
 
 
 def test_automatic_rescan_preserves_metadata_after_sidecar_and_bytes_change(

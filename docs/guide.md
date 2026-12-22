@@ -20,11 +20,13 @@ The wall scrolls sideways, folder by folder. The map below it shows every folder
 
 **Group the wall by** in the menu hangs it by style, artist, year, tag, or collection instead, and each device remembers its choice. A work with several tags or collections hangs in each of them. Works without one hang at the end, such as under "No style yet". Your favorites and saved searches are collections here too. When you pick filters, those make the groups: five artists are five groups. With several kinds of filter on, the kind with the most picks does.
 
+The same picture in several folders is one work. It hangs in the first of those folders, and has one set of details, one favorite, and one turn with the Curator. When you filter by a folder, it hangs there. **File details** on its label list every place of its file. When you change one of the copies, that becomes a work of its own with the same details.
+
 New, changed, and deleted pictures show up by themselves. For art on a network share that takes about five minutes. **Rescan art** in the menu reads every picture again, which also finds damaged files and changes that left no trace in the file's date. Over a network that can take a while.
 
 A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected.
 
-When only some of your art disappears, such as a folder that you moved away, it leaves the wall and the menu says how many works are missing. Artwall keeps what it knows about them, and they get it all back when they return, also under another name. **Remove for good** in the menu makes Artwall forget them, for everybody who uses it. That cannot be undone, so it asks first.
+When only some of your art disappears, such as a folder that you moved away, it leaves the wall and the menu says how many works are missing. Artwall keeps what it knows about them, and they get it all back when they return, also under another name. A work that is also in another folder stays on the wall, and the menu tells how many such copies are missing. **Remove for good** in the menu makes Artwall forget the missing works and copies, for everybody who uses it. That cannot be undone, so it asks first.
 
 A link to the wall or to an artwork holds the search and filters, so whoever opens it sees the same works, grouped as on their own device.
 
@@ -49,6 +51,8 @@ Two people can edit the same artwork at once. Only the fields that you changed a
 Under **Folders** in Artwall setup, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it.
 
 The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form.
+
+A work in several folders is an AI image when one of them is marked so, and otherwise Other when one of them is. It is Art only when no marked folder says something else. That stays so while one of those folders is missing, such as on a drive that is not connected. The list tells how many works of a folder have another kind because of another folder, beside those that you set yourself.
 
 ## Reading file names
 

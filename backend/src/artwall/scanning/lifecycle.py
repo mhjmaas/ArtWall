@@ -13,6 +13,7 @@ from typing import Any
 from artwall.art_root.known_files import KnownFiles, files_differ
 from artwall.art_root.watcher import ArtRootWatcher
 from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.missing import Missing
 from artwall.catalog.snapshot import CatalogCommit
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
@@ -141,15 +142,15 @@ class ScanManager:
                 self._send_locked()
         self.request_execution("start-over")
 
-    def remove_missing(self, count: int) -> None:
-        """Forget the missing works for good. Raises OtherWorksMissingError unless
-        there are this many.
+    def remove_missing(self, told: Missing) -> None:
+        """Forget the missing works and copies for good. Raises OtherWorksMissingError
+        unless there are as many as told.
 
         A scan that goes on may have found one of them again, and then did not read
         its sidecar, so it starts again.
         """
         with self._publishing:
-            self.catalog.remove_missing(count)
+            self.catalog.remove_missing(told)
             self._times_emptied += 1
 
     def wait_for_execution(

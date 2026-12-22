@@ -4,7 +4,6 @@ picture, nor the name of its file or folder."""
 from __future__ import annotations
 
 from collections.abc import Iterable
-from pathlib import PurePosixPath
 from typing import Annotated
 
 from fastapi.concurrency import run_in_threadpool
@@ -13,11 +12,11 @@ from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord, CurationStatus
 from artwall.catalog.active_filters import ActiveFilters
-from artwall.catalog.store import Catalog
 from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
-from artwall.curator.workbench import Workbench
+from artwall.curator.tools.places import art_folders_of, named, places_of
+from artwall.curator.workbench import Library, Workbench
 from artwall.wall.pages import origins_payload
 
 PAGE_SIZE = 20
@@ -31,17 +30,10 @@ Names = Annotated[list[Words], Field(max_length=20)]
 ArtworkId = Annotated[str, Field(max_length=2_000)]
 
 
-def place_of(record: ArtworkRecord) -> dict[str, str]:
-    """Return the file name and the folder of an artwork, "" for the art root."""
-    path = PurePosixPath(record.relative_path)
-    folder = path.parent.as_posix()
-    return {"file": path.name, "folder": "" if folder == "." else folder}
-
-
 def _saw(ctx: RunContext[Workbench], records: Iterable[ArtworkRecord]) -> None:
     """Keep that the task has seen these works, for a task that has to see most."""
     for record in records:
-        ctx.deps.seen[record.id] = place_of(record)["folder"]
+        ctx.deps.seen[record.id] = art_folders_of(record)
 
 
 def _works(count: int) -> str:
@@ -56,9 +48,9 @@ async def look_through_art_folders(
     ctx: RunContext[Workbench], page: Page = 1
 ) -> Answer:
     """Return the folders that hold art, with their number of works, 200 to a
-    page."""
+    page. A work can be in several folders."""
     ctx.deps.doing("Looking through the art folders")
-    folders = await run_in_threadpool(ctx.deps.library.catalog.art_folders)
+    folders = await run_in_threadpool(ctx.deps.library.catalog.curators_art.folders)
     start = (page - 1) * FOLDER_PAGE_SIZE
     value = {
         "folders": [
@@ -99,10 +91,9 @@ async def find_art(
         tags=tags or (),
         collections=collections or (),
         statuses=statuses or (),
-        kinds=("art",),
     )
     found = await run_in_threadpool(
-        ctx.deps.library.catalog.snapshot_page,
+        ctx.deps.library.catalog.curators_art.page,
         PAGE_SIZE,
         (page - 1) * PAGE_SIZE,
         filters,
@@ -112,10 +103,10 @@ async def find_art(
         "works": [
             {
                 "id": record.id,
-                "title": record.title,
+                "title": record.title or None,
                 "artist": record.artist,
                 "year": record.year,
-                **place_of(record),
+                **places_of(record),
             }
             for record in found.records
         ],
@@ -127,28 +118,31 @@ async def find_art(
     return Answer(value, (step,))
 
 
-def art_of(catalog: Catalog, artwork_id: str) -> ArtworkRecord | None:
-    """Return an artwork, unless it is no art."""
-    record = catalog.find(artwork_id)
-    return record if record is not None and record.kind == "art" else None
-
-
-async def _art(
-    ctx: RunContext[Workbench], artwork_id: str, doing: str
-) -> ArtworkRecord:
-    record = await run_in_threadpool(art_of, ctx.deps.library.catalog, artwork_id)
+async def _art(ctx: RunContext[Workbench], artwork_id: str) -> ArtworkRecord:
+    record = await run_in_threadpool(
+        ctx.deps.library.catalog.curators_art.find, artwork_id
+    )
     if record is None:
         raise RefusedError(NOT_THERE, NO_ART)
     return record
+
+
+def _thumbnail(library: Library, artwork_id: str) -> bytes:
+    """Return the picture of a work, which can be in a file that the Curator may not
+    know."""
+    stored = library.catalog.find(artwork_id)
+    if stored is None:
+        raise FileNotFoundError(artwork_id)
+    return library.thumbnails.get(stored)
 
 
 async def picture_of(
     ctx: RunContext[Workbench], artwork_id: str, doing: str
 ) -> tuple[ArtworkRecord, bytes]:
     """Return a work of art with its picture, or refuse."""
-    record = await _art(ctx, artwork_id, doing)
+    record = await _art(ctx, artwork_id)
     try:
-        picture = await run_in_threadpool(ctx.deps.library.thumbnails.get, record)
+        picture = await run_in_threadpool(_thumbnail, ctx.deps.library, record.id)
     except UNREADABLE_ERRORS as error:
         raise ToolProblemError(doing, UNREADABLE) from error
     return record, picture
@@ -158,12 +152,12 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Return everything stored about a work of art: its details, where each came
     from, what the user removed, its status, the Curator's notes, and its file."""
     ctx.deps.doing("Reading the file name and details")
-    record = await _art(ctx, id, "read an artwork")
+    record = await _art(ctx, id)
     _saw(ctx, [record])
     value = {
         "id": record.id,
-        **place_of(record),
-        "title": record.title,
+        **places_of(record),
+        "title": record.title or None,
         "artist": record.artist,
         "year": record.year,
         "style": record.style,
@@ -176,7 +170,7 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
         "status": record.curation_status,
         "notes": record.curators_notes,
     }
-    return Answer(value, (f"Read the details of “{record.title}”",))
+    return Answer(value, (f"Read the details of {named(record)}",))
 
 
 async def look_at_picture(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
@@ -190,7 +184,7 @@ async def look_at_picture(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
         raise ToolProblemError("look at a picture", UNREADABLE) from error
     ctx.deps.showing[record.id] = picture
     return Answer(
-        {"picture": place_of(record)["file"]},
-        (f"Looked at the picture of “{record.title}”",),
+        {"picture": places_of(record).get("file", record.id)},
+        (f"Looked at the picture of {named(record)}",),
         picture,
     )

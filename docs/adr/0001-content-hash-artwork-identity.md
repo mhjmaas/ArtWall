@@ -1,8 +1,20 @@
 # Content-hash artwork identity
 
-> **Status:** Partially superseded by specification #16 and clarified by ticket #34. Which scans hash every file is decided again under "Reusing stored hashes" below; the hash-plus-normalized-path Artwork ID decision remains in force, with IDs changing when either component changes.
+> **Status:** Accepted. Ticket #69 took the path out of the Artwork ID, so that identical files are one artwork. Until then, the ID was the hash with the path, and every file was an artwork of its own.
 
-Artwork IDs combine the current full-file SHA-256 hash with the normalized relative path. This keeps duplicate files as separate catalog entries, but content changes and renames or moves produce a new Artwork ID. Metadata matching uses previous catalog records independently of public ID stability, so curated metadata can survive those ID changes. The original proposal to hash only new or changed files on later scans was superseded by specification #16, which had every rescan hash every cataloged file, and is restored in part below.
+An Artwork ID is the full-file SHA-256 hash: `sha256:<hash>`. Many people sort the same art more than once, by artist, by century, and by movement, and each copy then hung on the wall, was counted, and was curated by itself. Now identical files are one artwork that has several places. Moving, renaming, copying, or removing a file changes the places and not the ID.
+
+An ID with a path, `sha256:<hash>:<path>`, is from before. Leaving out the path gives the present one, so old links work. A file that changed gives its artwork a new ID, and `former_ids` keeps the old one.
+
+## Places
+
+`artwork_files` has a row for every file, also for those that are missing. `artworks` has one row for each hash, with the path of the place where it hangs.
+
+- **It hangs in the first of its present folders in the order of the wall**, whatever happened before. That needs no history, so a drive that returns restores the wall by itself. With a folder filter, it is the first place inside those folders.
+- **Folders with different marks:** AI images wins over Other, and both win over Art. A missing copy keeps counting for its mark, because a picture must not become art, and go to a model, when a drive is not connected.
+- **A copy whose content changes** becomes an artwork of its own that starts with the same details. When all copies change into different files, the one in the first folder keeps the artwork.
+- **A gone copy was moved** when the same scan finds a new identical file. Otherwise it stays missing. Copies that are really gone are paired first, because a path that still has a file was more likely edited.
+- **A missing copy belongs to the artwork with its content.** While all other copies have other content, it goes with the artwork that they became, and goes back once there is a file with its content again. So its mark keeps counting for the picture that it is about.
 
 ## Reusing stored hashes
 
@@ -20,11 +32,12 @@ Network shares report no changes that other computers make, so a periodic check 
 Ticket #61 has the catalog keep an artwork whose file is gone, until the file returns or a user removes it.
 
 - **It is in a table of its own**, `missing_artworks`, with the columns of `artworks`. A mark on the artworks themselves would need a condition in every query of the wall, the filters, the options, the Curator, and the thumbnails, and one that is forgotten shows art that is not there.
-- **It only returns for the same content**, unlike an artwork that is there, which keeps its details when its file changes. Other artwork may have taken the path meanwhile. The same content at the same path is the same Artwork ID, so it returns first, also over other artwork that is at that path now: that one is missing then. Otherwise one new file and one missing artwork with that content belong together, unless an artwork that is there has just moved with it. That one also goes before a missing copy at the path that it moved to.
-- **An Artwork ID is either there or missing**, never both. When an artwork moves to the path of a missing copy of it, their IDs would be the same, so the missing one takes the path that was left.
+- **It only returns for the same content**, at any path, unlike an artwork that is there, which keeps its details when its only file changes.
+- **An Artwork ID is either there or missing**, never both. An artwork with one file left is there, and its gone files are missing copies, which only `artwork_files` tells.
 - **A scan that finds no art at all still fails**, as before. Otherwise a drive that is not connected would leave an empty wall.
 
 ## Considered options
 
-- Path-only IDs: simpler, but lost identity on renames.
-- Hash-only IDs: deduplicated identical files, but collapsed distinct catalog entries.
+- Path-only IDs: simpler, but they lose the identity on renames.
+- The hash with the path: every copy has details of its own, but nobody asked for that. It hung, counted, and curated the same picture more than once.
+- Hiding copies on the wall only: the Curator, the counts, and the details would still differ for each file.

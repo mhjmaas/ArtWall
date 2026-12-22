@@ -4,6 +4,7 @@ it."""
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from artwall.artworks.search_text import name_key
@@ -87,6 +88,19 @@ def _give(
             if found is not None:
                 record = with_suggested(detail_from_row(found), list_name, name)
                 update_row(connection, record, table)
+
+
+def copy_suggestions(
+    connection: sqlite3.Connection, copied: Iterable[tuple[str, str]]
+) -> None:
+    """Suggest the same for the artworks that copies became, each after the one that
+    it was a copy of."""
+    connection.executemany(
+        "INSERT OR IGNORE INTO list_suggestion_works (list_name, name_key, artwork_id)"
+        " SELECT list_name, name_key, ? FROM list_suggestion_works"
+        " WHERE artwork_id = ?",
+        [(new, old) for old, new in copied],
+    )
 
 
 def follow_new_ids(connection: sqlite3.Connection) -> None:

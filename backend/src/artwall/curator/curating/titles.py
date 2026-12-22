@@ -15,7 +15,7 @@ from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
 from artwall.curator.exceptions import RefusedError
-from artwall.curator.tools.art import place_of
+from artwall.curator.tools.places import file_names_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -78,10 +78,9 @@ def has_same_title(
     words do not count, and a number has to be in both, as in Composition 8.
     """
     artists = _words(record.artist or "") | _words(artist or "")
-    file_name = place_of(record)["file"].rpartition(".")[0]
     return any(
         _is_same(own, title, artists)
-        for own in (record.title, file_name)
+        for own in (record.title, *file_names_of(record))
         for title in titles
     )
 
@@ -124,7 +123,8 @@ def _only_adds(
 ) -> bool:
     """Tell whether a title of a result has all that the file's says, and more."""
     artists = _words(record.artist or "") | _words(artist or "")
-    ours, numbers = _words(record.title) - artists, _numbers(record.title)
+    own = record.title
+    ours, numbers = _words(own) - artists, _numbers(own)
     return bool(ours) and any(
         numbers <= _numbers(title) and all(_has(_words(title), word) for word in ours)
         for title in titles
@@ -135,7 +135,7 @@ def _is_by(record: ArtworkRecord, artist: str | None) -> bool:
     """Tell whether the user's work names the artist of a result: the last name, or
     two of the names, because a first name is shared by many."""
     names = _in_order(artist or "")
-    ours = _words(f"{record.artist or ''} {place_of(record)['file']}")
+    ours = _words(" ".join([record.artist or "", *file_names_of(record)]))
     shared = [name for name in names if _has(ours, name)]
     return bool(shared) and (names[-1] in shared or len(set(shared)) >= 2)
 
@@ -171,7 +171,7 @@ def check_title(
         told.append(COMPARED)
     else:
         raise RefusedError(NOT_ACCEPTED, why + CANNOT_LOOK)
-    if replaces and record.origins.fields.get("title", FILE) == FILE:
+    if replaces and record.title and record.origins.fields.get("title", FILE) == FILE:
         told.insert(
             0,
             f"The file calls it “{record.title}”, and its full title is"

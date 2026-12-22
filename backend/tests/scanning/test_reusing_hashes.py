@@ -16,9 +16,11 @@ from artwall.app import create_app
 from artwall.art_root import scanner
 from artwall.core.config import Settings
 from support.client import wait_for_art, wait_for_initial_scan
+from support.copies import copy_to
+from support.edit_requests import SUNSET
 from support.files import make_image
 
-ALBUMS = ["Blue-Ray.png", "Copy.jpg", "Sunset_One.jpg"]
+ALBUMS = ["Blue-Ray.png", "Dawn.jpg", "Sunset_One.jpg"]
 
 
 def make_old(folder: Path) -> None:
@@ -87,19 +89,40 @@ def test_automatic_scans_read_only_new_files(
         assert [item for item in after if item["relative_path"] != "New.png"] == before
 
 
+def test_every_copy_is_known_by_itself(
+    settings: Settings, art_root: Path, read: list[str]
+) -> None:
+    """A scan reads a copy that is new or changed, and none of the others."""
+    copy_to(art_root, SUNSET, "Zoo/Evening.jpg", "Zoo/Sea.jpg")
+    make_old(art_root)
+    with TestClient(create_app(settings)) as client:
+        wait_for_initial_scan(client)
+    assert sorted(read) == sorted([*ALBUMS, "Evening.jpg", "Sea.jpg"])
+    read.clear()
+
+    changed = art_root / "Zoo" / "Sea.jpg"
+    change_unseen(changed)
+    os.utime(changed)
+    copy_to(art_root, SUNSET, "Zoo/Another.jpg")
+    with TestClient(create_app(settings)) as client:
+        wait_for_initial_scan(client)
+        assert sorted(read) == ["Another.jpg", "Sea.jpg"]
+        assert client.get("/api/art").json()["total"] == 4
+
+
 @pytest.mark.usefixtures("old_art")
 def test_file_with_another_time_is_read(
     settings: Settings, art_root: Path, read: list[str]
 ) -> None:
     """A changed file is found at startup, and only that one is read."""
-    changed = art_root / "Albums" / "Copy.jpg"
+    changed = art_root / "Albums" / "Dawn.jpg"
     change_unseen(changed)
     os.utime(changed)
     with TestClient(create_app(settings)) as client:
-        before = hash_of(client, "Copy.jpg")
+        before = hash_of(client, "Dawn.jpg")
         wait_for_initial_scan(client)
-        assert read == ["Copy.jpg"]
-        assert hash_of(client, "Copy.jpg") != before
+        assert read == ["Dawn.jpg"]
+        assert hash_of(client, "Dawn.jpg") != before
 
 
 def test_files_changed_shortly_before_a_scan_are_read_again(
@@ -108,13 +131,13 @@ def test_files_changed_shortly_before_a_scan_are_read_again(
     """They may have changed once more within the same step of their time."""
     with TestClient(create_app(settings)) as client:
         wait_for_initial_scan(client)
-    change_unseen(art_root / "Albums" / "Copy.jpg")
+    change_unseen(art_root / "Albums" / "Dawn.jpg")
     read.clear()
     with TestClient(create_app(settings)) as client:
-        before = hash_of(client, "Copy.jpg")
+        before = hash_of(client, "Dawn.jpg")
         wait_for_initial_scan(client)
         assert sorted(read) == ALBUMS
-        assert hash_of(client, "Copy.jpg") != before
+        assert hash_of(client, "Dawn.jpg") != before
 
 
 @pytest.mark.usefixtures("old_art")
@@ -122,14 +145,14 @@ def test_rescan_art_reads_everything(
     settings: Settings, art_root: Path, read: list[str]
 ) -> None:
     """What automatic scans cannot see is found when the user asks."""
-    change_unseen(art_root / "Albums" / "Copy.jpg")
+    change_unseen(art_root / "Albums" / "Dawn.jpg")
     with TestClient(create_app(settings)) as client:
         wait_for_initial_scan(client)
-        before = hash_of(client, "Copy.jpg")
+        before = hash_of(client, "Dawn.jpg")
         read.clear()
         assert client.post("/api/rescan").status_code == 200
         assert sorted(read) == ALBUMS
-        assert hash_of(client, "Copy.jpg") != before
+        assert hash_of(client, "Dawn.jpg") != before
 
 
 @pytest.mark.usefixtures("old_art")
@@ -139,10 +162,10 @@ def test_reported_file_is_read_though_it_looks_the_same(
     """The watcher saw it being written to."""
     with TestClient(create_app(settings)) as client:
         wait_for_initial_scan(client)
-        before = hash_of(client, "Copy.jpg")
-        change_unseen(art_root / "Albums" / "Copy.jpg")
+        before = hash_of(client, "Dawn.jpg")
+        change_unseen(art_root / "Albums" / "Dawn.jpg")
         deadline = time.monotonic() + 5
-        while hash_of(client, "Copy.jpg") == before:
+        while hash_of(client, "Dawn.jpg") == before:
             assert time.monotonic() < deadline, "The change was not cataloged"
             time.sleep(0.05)
 

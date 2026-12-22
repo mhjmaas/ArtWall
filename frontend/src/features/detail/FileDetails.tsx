@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import type { Artwork } from "@/lib/api";
 import { displayedSize } from "@/lib/artworkShape";
+import type { CompleteArtwork, Place } from "@/lib/completeArtwork";
 
 function dimensionsLabel(artwork: Artwork): string {
   const size = displayedSize(artwork);
@@ -37,15 +38,41 @@ function formatModifiedAt(timestamp: number): string {
   });
 }
 
+/** Every place where the same file is, also where one is missing. */
+function PlaceList({ places }: { places: Place[] }) {
+  return (
+    <ul className="m-0 grid list-none gap-1.5 p-0">
+      {places.map(({ relative_path: path, missing }) => (
+        <li key={path}>
+          {path}
+          {missing && " (missing)"}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** The facts about an artwork's file, as opposed to the art. */
-export default function FileDetails({ artwork }: { artwork: Artwork }) {
+export default function FileDetails({
+  artwork,
+}: {
+  artwork: Artwork | CompleteArtwork;
+}) {
   const listRef = useRef<HTMLDListElement>(null);
   // They open at the label's foot, which is often the end of what is in view.
   useEffect(() => listRef.current?.scrollIntoView({ block: "nearest" }), []);
 
-  const rows = [
-    ["File", artwork.filename],
-    ["Folder", artwork.folder || "Art root"],
+  // The places of copies are not on the wall, and arrive a little later.
+  const places = "places" in artwork ? artwork.places : [];
+  const where: [string, ReactNode][] =
+    places.length > 1
+      ? [["Places", <PlaceList key="places" places={places} />]]
+      : [
+          ["File", artwork.filename],
+          ["Folder", artwork.folder || "Art root"],
+        ];
+  const rows: [string, ReactNode][] = [
+    ...where,
     ["Dimensions", dimensionsLabel(artwork)],
     [
       "Format",

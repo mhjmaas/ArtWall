@@ -4,18 +4,20 @@ import hashlib
 import logging
 import os
 import unicodedata
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import NamedTuple
+from typing import NamedTuple, TypeVar
 
 from artwall.art_root.file_names import (
     SUPPORTED_EXTENSIONS,
-    read_file_name,
+    read_file_names,
     title_fallback,
 )
 from artwall.art_root.metadata import read_image_metadata, read_sidecar_metadata
+from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
+from artwall.artworks.wall_order import wall_key
 
 logger = logging.getLogger(__name__)
 
@@ -119,7 +121,7 @@ def _read_record(
     sha256 = file_sha256(path)
     metadata = read_image_metadata(path)
     return ArtworkRecord(
-        id=make_artwork_id(sha256, relative_path),
+        id=make_artwork_id(sha256),
         sha256=sha256,
         relative_path=relative_path,
         title=metadata.title or title_fallback(relative_path),
@@ -137,25 +139,49 @@ def _read_record(
     )
 
 
-def _import_sidecar(record: ArtworkRecord, path: Path) -> ArtworkRecord:
-    sidecar = read_sidecar_metadata(path.with_suffix(".json"))
+T = TypeVar("T")
+
+
+def _first(values: Iterable[T | None]) -> T | None:
+    return next((value for value in values if value is not None), None)
+
+
+def _described(
+    copies: Sequence[ArtworkRecord], root: Path, reads_names: bool
+) -> ArtworkRecord:
+    """Return new artwork with what its files tell, which are in the order of the wall.
+
+    The first sidecar that has a detail wins, then the picture. The year in a file name
+    goes before the date in the picture, which is often when it was scanned or edited.
+    That is done here, because the catalog can no longer tell that date from the year
+    in a sidecar.
+    """
+    record = copies[0]
+    paths = [copy.relative_path for copy in copies]
+    sidecars = [
+        read_sidecar_metadata(_source_path(root, path).with_suffix(".json"))
+        for path in paths
+    ]
+    named = read_file_names(paths) if reads_names else None
+    title = _first(sidecar.title for sidecar in sidecars) or record.title
+    year = _first(sidecar.year for sidecar in sidecars)
+    names_read: dict[OriginField, str] = {}
+    title_path = next((path for path in paths if title_fallback(path) == title), None)
+    if title_path is not None:
+        names_read["title"] = title_path
+    if year is None and named is not None and named.year is not None:
+        year, names_read["year"] = named.year, named.read_from["year"]
     return replace(
         record,
-        title=sidecar.title if sidecar.title is not None else record.title,
-        artist=sidecar.artist if sidecar.artist is not None else record.artist,
-        year=sidecar.year if sidecar.year is not None else record.year,
-        tags=sidecar.tags or record.tags,
-        collections=sidecar.collections,
-        description=sidecar.description,
+        title=title,
+        title_from_name=title_path is not None,
+        names_read=names_read,
+        artist=_first((*(sidecar.artist for sidecar in sidecars), record.artist)),
+        year=record.year if year is None else year,
+        tags=_first(sidecar.tags or None for sidecar in sidecars) or record.tags,
+        collections=_first(sidecar.collections or None for sidecar in sidecars) or (),
+        description=_first(sidecar.description for sidecar in sidecars),
     )
-
-
-def _with_named_year(record: ArtworkRecord) -> ArtworkRecord:
-    """Prefer the year in the file name to the date in the picture, which is often
-    when it was scanned or edited. Done here, because the catalog can no longer tell
-    that date from the year in a sidecar."""
-    named = read_file_name(record.relative_path)
-    return replace(record, year=named.year) if named and named.year else record
 
 
 def scan_art_root(
@@ -167,13 +193,15 @@ def scan_art_root(
 ) -> list[ArtworkRecord]:
     """Hash images and import sidecars only for newly discovered artwork.
 
-    The match callback returns the cataloged Artwork ID of each record, or None for
-    new artwork. Without it, everything is new. Records of artwork that is already
-    cataloged hold fresh file metadata; the catalog restores their stored metadata
-    when it publishes the snapshot. The progress callback gets the number of artworks
-    read so far. The reuse callback returns the cataloged record of a file that need
-    not be read, or None to read it. Without it, every file is read. The reads_names
-    callback tells whether details are read from the names of these files.
+    It returns a record for every file, in the order of the wall. Those of identical
+    files have the same Artwork ID and details. The match callback returns the ID of
+    the cataloged artwork that each record goes on with, or None for new artwork.
+    Without it, everything is new. Records of artwork that is already cataloged hold
+    fresh file metadata; the catalog restores their stored metadata when it publishes
+    the snapshot. The progress callback gets the number of files read so far. The reuse
+    callback returns the cataloged record of a file that need not be read, or None to
+    read it. Without it, every file is read. The reads_names callback tells whether
+    details are read from the names of these files.
     """
     root = art_root.resolve()
     if not root.exists():
@@ -191,18 +219,25 @@ def scan_art_root(
         records.append(_read_record(path, normalized_relative_path(path, root), reuse))
         on_progress(len(records))
 
-    records.sort(
-        key=lambda record: (
-            record.relative_path.casefold(),
-            record.relative_path,
-            record.id,
-        )
-    )
+    records.sort(key=lambda record: wall_key(record.relative_path))
     previous_ids = match(records) if match is not None else [None] * len(records)
-    dated = _with_named_year if reads_names(records) else lambda record: record
+    names_too = reads_names(records)
+    new: dict[str, list[ArtworkRecord]] = {}
+    for record, previous_id in zip(records, previous_ids, strict=True):
+        if previous_id is None:
+            new.setdefault(record.id, []).append(record)
+    described = {
+        artwork_id: _described(copies, root, names_too)
+        for artwork_id, copies in new.items()
+    }
     return [
-        _import_sidecar(dated(record), _source_path(root, record.relative_path))
-        if previous_id is None
+        replace(
+            described[record.id],
+            relative_path=record.relative_path,
+            file_size=record.file_size,
+            modified_at=record.modified_at,
+        )
+        if record.id in described
         else record
-        for record, previous_id in zip(records, previous_ids, strict=True)
+        for record in records
     ]

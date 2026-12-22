@@ -22,7 +22,7 @@ from artwall.curator.workbench import Doing, OnDoing, OnStep, Step
 def record(relative_path: str) -> ArtworkRecord:
     sha256 = relative_path.encode().hex().ljust(64, "0")[:64]
     return ArtworkRecord(
-        id=make_artwork_id(sha256, relative_path),
+        id=make_artwork_id(sha256),
         sha256=sha256,
         relative_path=relative_path,
         title=relative_path.rpartition("/")[2].removesuffix(".png"),

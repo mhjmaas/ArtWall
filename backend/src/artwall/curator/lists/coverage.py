@@ -35,13 +35,13 @@ class Coverage:
 
 
 def coverage_of(
-    art_folders: Sequence[FolderSection], seen: Mapping[str, str]
+    art_folders: Sequence[FolderSection], seen: Mapping[str, Sequence[str]]
 ) -> Coverage:
     """Return how much of the art the folders of the works that were seen hold.
 
-    Seen is the folder of every work that was seen, by its ID.
+    Seen has the folders of every work that was seen, by its ID.
     """
-    folders = set(seen.values())
+    folders = {folder for those in seen.values() for folder in those}
     total = sum(folder["count"] for folder in art_folders)
     looked = [folder for folder in art_folders if folder["folder"] in folders]
     unseen = sorted(

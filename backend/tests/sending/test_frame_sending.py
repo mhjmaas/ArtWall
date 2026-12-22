@@ -121,17 +121,14 @@ def test_the_same_work_with_the_same_mat_is_not_sent_again(
     client: TestClient, living_room: FakeFrame
 ) -> None:
     frame_id = connect(client, living_room)
-    # The first two are copies of one file, which are the same picture on the TV.
-    first, copy, second = (one["id"] for one in works(client))
+    first, second, _ = (one["id"] for one in works(client))
     send(client, frame_id, first, "shadowbox_polar")
     send(client, frame_id, second, "shadowbox_polar")
 
     assert send(client, frame_id, first, "shadowbox_polar").status_code == 200
     assert living_room.current == living_room.uploads[0].content_id
     assert len(living_room.uploads) == 2
-    send(client, frame_id, copy, "shadowbox_polar")
-    assert len(living_room.uploads) == 2
-    assert frame_of(client, frame_id)["shows"]["id"] == copy
+    assert frame_of(client, frame_id)["shows"]["id"] == first
 
     send(client, frame_id, first, "shadowbox_black")
     assert len(living_room.uploads) == 3

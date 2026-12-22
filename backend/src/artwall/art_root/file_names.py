@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
@@ -30,11 +30,13 @@ _ONE_IN = 10
 
 @dataclass(frozen=True)
 class NamedWork:
-    """What a file name of the form "Artist - Title (Year)" tells."""
+    """What file names of the form "Artist - Title (Year)" tell of an artwork."""
 
     artist: str
     title: str
     year: int | None
+    # The file whose name tells each of these.
+    read_from: Mapping[OriginField, str]
 
 
 def title_fallback(relative_path: str) -> str:
@@ -53,38 +55,62 @@ def read_file_name(relative_path: str) -> NamedWork | None:
         title, year = dated[1], int(dated[2])
     if not title or not _is_a_name(artist):
         return None
-    return NamedWork(_first_name_first(artist), title, year)
+    told: list[OriginField] = ["title", "artist"]
+    if year is not None:
+        told.append("year")
+    return NamedWork(
+        _first_name_first(artist), title, year, dict.fromkeys(told, relative_path)
+    )
 
 
-def are_a_habit(relative_paths: Iterable[str]) -> bool:
-    """Tell whether so many files are named like this that it is on purpose."""
-    named = [read_file_name(path) is not None for path in relative_paths]
+def read_file_names(relative_paths: Iterable[str]) -> NamedWork | None:
+    """Return what the names of identical files tell, each detail from the first name
+    that has it, or None when all of them have another form."""
+    names = [
+        named for path in relative_paths if (named := read_file_name(path)) is not None
+    ]
+    if not names:
+        return None
+    dated = next((named for named in names if named.year is not None), names[0])
+    return replace(
+        names[0], year=dated.year, read_from={**dated.read_from, **names[0].read_from}
+    )
+
+
+def are_a_habit(works: Iterable[Iterable[str]]) -> bool:
+    """Tell whether so many works have a file that is named like this that it is on
+    purpose, by the paths of the files of each."""
+    named = [read_file_names(paths) is not None for paths in works]
     return sum(named) >= _MANY and sum(named) * _ONE_IN >= len(named)
 
 
 def with_named_details(
-    record: ArtworkRecord, earlier_paths: Iterable[str] = ()
+    record: ArtworkRecord, relative_paths: Iterable[str]
 ) -> ArtworkRecord:
-    """Return an artwork with what its file name tells, where it lacks that.
+    """Return an artwork with what the names of its files tell, where it lacks that.
 
     A field with an origin was filled in or cleared by somebody, so it stays. A title
-    that is only the name of the file is none, also when that is a name that the file
-    had earlier."""
-    named = read_file_name(record.relative_path)
+    that is only the name of a file is none."""
+    named = read_file_names(relative_paths)
     if named is None:
         return record
     lacking: dict[OriginField, bool] = {
-        "title": record.title
-        in map(title_fallback, (record.relative_path, *earlier_paths)),
+        "title": record.title_from_name,
         "artist": record.artist is None,
         "year": record.year is None,
     }
+    found = {
+        field: getattr(named, field)
+        for field, lacks in lacking.items()
+        if lacks and field not in record.origins.fields
+    }
     return replace(
         record,
-        **{
-            field: getattr(named, field)
-            for field, lacks in lacking.items()
-            if lacks and field not in record.origins.fields
+        **found,
+        title_from_name=record.title_from_name and "title" not in found,
+        names_read={
+            **record.names_read,
+            **{field: named.read_from[field] for field in found if found[field]},
         },
     )
 

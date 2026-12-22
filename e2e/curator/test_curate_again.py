@@ -33,7 +33,7 @@ def wall_ready(
         nested = {"folder": "Albums/Nested", "kind": "other"}
         assert page.request.put("/api/folders/mark", data=nested).ok
         assert page.request.post("/api/curator/queue/pause").ok
-        check(page, "Copy")
+        check(page, "Dawn")
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)
         yield page

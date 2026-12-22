@@ -20,6 +20,8 @@ from artwall.art_root.watcher import ImageChangeHandler
 from artwall.core.config import Settings
 from artwall.scanning.listing_check import ListingCheck
 from support.client import wait_for_art, wait_for_initial_scan, wait_for_scan_status
+from support.copies import copy_to
+from support.edit_requests import SUNSET
 from support.files import make_image
 
 
@@ -55,10 +57,23 @@ def test_changes_without_events_reach_the_wall(
     wait_for_art(share, lambda page: page["total"] == 3)
 
 
+def test_every_copy_is_compared(share: TestClient, art_root: Path) -> None:
+    """Also those in folders where their artwork does not hang."""
+    copy_to(art_root, SUNSET, "Zoo/Evening.jpg", "Zoo/Sea.jpg")
+    wait_for_art(share, lambda page: page["snapshot"] > 1)
+    assert share.get("/api/art", params={"folder": "Zoo"}).json()["total"] == 1
+
+    make_image(art_root / "Zoo" / "Sea.jpg", (200, 20, 30))
+    wait_for_art(share, lambda page: page["total"] == 4)
+
+    (art_root / "Zoo" / "Evening.jpg").unlink()
+    wait_for_scan_status(share, lambda status: status["missing_copies"] == 1)
+
+
 def test_unchanged_files_ask_for_no_scan(share: TestClient, art_root: Path) -> None:
     """Checks go on without a scan, also when only a sidecar changes."""
     before = share.get("/api/scan/status").json()
-    (art_root / "Albums" / "Copy.json").write_text("{}", encoding="utf-8")
+    (art_root / "Albums" / "Dawn.json").write_text("{}", encoding="utf-8")
     time.sleep(1)  # Shows that nothing happens during several checks.
     assert share.get("/api/scan/status").json() == before
 

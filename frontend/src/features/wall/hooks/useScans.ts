@@ -44,7 +44,7 @@ export function useScans(
 
     const follow = (event: MessageEvent<string>) => {
       const status = parseScanStatus(JSON.parse(event.data));
-      const { committed_at: committedAt, count, missing, snapshot } = status;
+      const { committed_at: committedAt, count, snapshot } = status;
       update({
         scanning: status.status === "queued" || status.status === "scanning",
         scanned: status.scanned,
@@ -53,7 +53,7 @@ export function useScans(
         staleness: stalenessOf(status),
         lastScan:
           committedAt === null ? null : { count, at: committedAt * 1000 },
-        missing,
+        missing: { works: status.missing, copies: status.missing_copies },
       });
       // Whatever came after it, such as a failed scan while this device slept.
       if (snapshot !== null) {

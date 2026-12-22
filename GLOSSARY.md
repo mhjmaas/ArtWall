@@ -5,8 +5,8 @@ Local-first personal artwork gallery context and vocabulary.
 ## Language
 
 **Artwork ID**:
-A full-file SHA-256 hash paired with the normalized relative path, keeping duplicate files distinct. The ID is regenerated from the current file identity, so content changes and renames or moves produce a new ID; catalog matching preserves metadata independently of ID changes.
-_Avoid_: filename, path only
+What tells an artwork apart: the SHA-256 hash of its whole file. Identical files share it, and moving or renaming a file does not change it. An artwork whose file changes gets a new one, and its earlier IDs keep leading to it, as do IDs from when they had a path too.
+_Avoid_: filename, path
 
 **Catalog freshness**:
 The age of the last scan that was committed to the catalog, rather than a guarantee that current artwork files are reflected.
@@ -17,11 +17,19 @@ A catalog that may have missed changes to artwork, because the last scan failed,
 _Avoid_: outdated index, dirty
 
 **Artwork**:
-An image file in the art root, represented by a catalog entry. Artwall never changes, moves, or deletes it.
-_Avoid_: asset, media item
+A picture in the art root, with one entry in the catalog. Identical files are one artwork, whatever they are called and wherever they are. Artwall never changes, moves, or deletes a file.
+_Avoid_: asset, media item, duplicate
+
+**Place**:
+A file of an artwork, by its folder and name. An artwork hangs in the first of its places in the order of the wall, or with a folder filter in the first one inside those folders. The file details list them under "Places" when there are several. The interface calls a file a copy where it is about the files that a work has besides another one.
+_Avoid_: location, instance
+
+**Missing copy**:
+A place whose file is gone while the artwork has another one. It counts for nothing but the mark of its folder, until it returns or a user removes it for good.
+_Avoid_: deleted copy, broken link
 
 **Missing work**:
-An artwork whose file is gone, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when the same content returns to its path, or anywhere else when it is clear which work it is. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once.
+An artwork without any file left, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when a file with the same content returns, anywhere. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once and together with the missing copies.
 _Avoid_: deleted, orphaned, absent, archived
 
 **Active result set**:
@@ -37,7 +45,7 @@ A continuously loaded browsing surface for an active result set, rather than a f
 _Avoid_: infinite feed
 
 **Section**:
-A stretch of the wall with a heading at its start: a folder that directly holds artwork, or a style, artist, year, tag, or collection, by the Grouping. The art root's own artwork has no heading, unless a search or filters give it one. Works without a style, artist, year, tag, or collection are the last section. The interface says "group".
+A stretch of the wall with a heading at its start: a folder in which artwork hangs, or a style, artist, year, tag, or collection, by the Grouping. With a folder filter, or one saved search that has folders, it is one of those folders. The art root's own artwork has no heading, unless a search or filters give it one. Works without a style, artist, year, tag, or collection are the last section. The interface says "group".
 _Avoid_: room
 
 **Grouping**:
@@ -89,7 +97,7 @@ The styles, tags, and collections that a user sorts their art into, each entry w
 _Avoid_: vocabulary, taxonomy, categories
 
 **Kind**:
-What a picture is: Art, AI image, or Other. It is what the mark of its folder says, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Only art is ever sent to a model.
+What a picture is: Art, AI image, or Other. It is what the marks of its folders say, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Of different marks, AI images wins over Other, and both win over Art. Only art is ever sent to a model.
 _Avoid_: type, category
 
 **Named work**:
@@ -101,7 +109,7 @@ Filling in the artist, title, and year of named works from their file names. The
 _Avoid_: scraping, parsing
 
 **Folder mark**:
-What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A mark goes along when its folder is renamed or moved, and waits while the folder, or any work of it, is missing.
+What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A folder that neither has nor follows a mark does not count for a work that is also in a marked one. A mark goes along when its folder is renamed or moved, and waits while the folder, or any file of it, is missing.
 _Avoid_: folder type, label, tag
 
 **Artwall setup**:

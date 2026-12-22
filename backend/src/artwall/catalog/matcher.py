@@ -1,116 +1,248 @@
-"""SQLite-backed matching without loading the previous catalog into memory.
+"""What a scan makes of the artworks and files that the catalog knows.
 
-A scanned file is matched with an artwork of the catalog, or with one that is missing
-and returns. Missing artwork only returns for the same content, because other artwork
-may have taken its path.
+Identical files are one artwork, whose ID is the hash of their content. So a scan only
+has to look further for content that is new: a file that changed goes on with the
+details of the artwork that it was a file of.
 """
 
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from itertools import chain
 
-from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.codec import ArtworkTable, detail_from_row
+from artwall.artworks.record import ArtworkRecord, make_artwork_id
+from artwall.catalog.codec import ArtworkTable
+from artwall.catalog.files.folders import parent_of
+from artwall.catalog.files.moves import Move, find_moves, pair_files
+from artwall.catalog.files.table import StoredFile, read_files
 
 
-class CatalogMatcher:
-    """Match scanned records to catalog IDs using indexed SQLite lookups."""
+@dataclass(frozen=True)
+class Matches:
+    """What a scan found of the catalog, before it is published."""
 
-    def __init__(self, connection: sqlite3.Connection) -> None:
-        self.connection = connection
-        self._matched_ids: set[str] = set()
-        # Of the matched ones, those that were missing.
-        self.returned: set[str] = set()
-        # Missing ones whose path an equal artwork moved to, by the ID that it left.
-        self.displaced: dict[str, str] = {}
+    # The artworks whose stored details each artwork of the scan has, by Artwork ID:
+    # its own, or those of the one that its file was before it changed.
+    details_of: Mapping[str, str]
+    # The artworks that go on with other content, by the ID that they had.
+    goes_on: Mapping[str, str]
+    # Those that were missing and are there again.
+    returned: frozenset[str]
+    # Those without any file from now on.
+    lost: frozenset[str]
+    # The files that are missing after the scan, with the ID that their artwork has.
+    missing: list[StoredFile]
+    # The files that are at another path now.
+    moved: list[Move]
+    # Where artworks that were missing returned to, by Artwork ID, from the paths that
+    # they are missing from.
+    returned_elsewhere: Mapping[str, list[Move]]
+    # Where files are now that were in art folders, by the paths that they had.
+    art_moved: Mapping[str, str]
+    # The folders that directly held the files that are not missing.
+    folders_before: set[str]
 
-    def plan(self, scanned_records: Sequence[ArtworkRecord]) -> list[str | None]:
-        """Return previous artwork IDs aligned with scanned records."""
-        self._matched_ids = set()
-        self.returned = set()
-        self.displaced = {}
-        self.connection.execute("DROP TABLE IF EXISTS temp.matched_artwork_ids")
-        self.connection.execute(
-            "CREATE TEMP TABLE matched_artwork_ids (id TEXT PRIMARY KEY)"
+    def previous(self, artwork_id: str) -> str | None:
+        """Return the artwork that has the details, or None for a new one."""
+        return self.details_of.get(artwork_id)
+
+    def follow_names(self, record: ArtworkRecord) -> ArtworkRecord:
+        """Let what an artwork keeps of the names that told its details follow the
+        files, but not from outside the art folders into one: that name stays one that
+        the Curator may not know."""
+        names = {
+            field: self.art_moved.get(path, path)
+            for field, path in record.names_read.items()
+        }
+        return replace(record, names_read=names)
+
+    @property
+    def copied(self) -> list[tuple[str, str]]:
+        """The artworks that a changed copy became, each after the one that it was a
+        copy of."""
+        return [
+            (old, new)
+            for new, old in self.details_of.items()
+            if new != old and self.goes_on.get(old) != new
+        ]
+
+
+class _Scan:
+    """The files of a scan, in the order of the wall."""
+
+    def __init__(self, scanned: Iterable[ArtworkRecord]) -> None:
+        # The artwork at each path, and the paths of each artwork.
+        self.at: dict[str, str] = {}
+        self.paths: dict[str, list[str]] = {}
+        for record in scanned:
+            self.at[record.relative_path] = record.id
+            self.paths.setdefault(record.id, []).append(record.relative_path)
+
+    def is_there(self, file: StoredFile) -> bool:
+        """Tell whether a file still has the content of its artwork."""
+        return self.at.get(file.relative_path) == file.artwork_id
+
+    def new_paths(self, files: Iterable[StoredFile]) -> dict[str, list[str]]:
+        """Return where new files are of the artworks that miss any of these files."""
+        known: defaultdict[str, set[str]] = defaultdict(set)
+        incomplete: set[str] = set()
+        for file in files:
+            known[file.artwork_id].add(file.relative_path)
+            if file.missing or not self.is_there(file):
+                incomplete.add(file.artwork_id)
+        return {
+            one: [path for path in self.paths[one] if path not in known[one]]
+            for one in incomplete & self.paths.keys()
+        }
+
+
+def match_files(
+    connection: sqlite3.Connection, scanned: Sequence[ArtworkRecord]
+) -> Matches:
+    """Compare the files of a scan, in the order of the wall, with those of the
+    catalog."""
+    scan = _Scan(scanned)
+    present = _ids(connection, "artworks")
+    were_missing = _ids(connection, "missing_artworks")
+    files = read_files(connection)
+    gone: defaultdict[str, list[StoredFile]] = defaultdict(list)
+    for file in files:
+        if not file.missing and not scan.is_there(file):
+            gone[file.artwork_id].append(file)
+    new_paths = scan.new_paths(files)
+    stay = [file for file in files if not file.missing and scan.is_there(file)]
+    moves = find_moves(gone, new_paths, stay=stay, taken=scan.at.keys())
+
+    # The files that have new content now, and the artwork that each was a file of.
+    changed: dict[str, str] = {}
+    known = present | were_missing
+    for artwork_id, those in gone.items():
+        moved = {move.old for move in moves.get(artwork_id, ())}
+        for file in those:
+            now = scan.at.get(file.relative_path)
+            if now not in known and now is not None and file.relative_path not in moved:
+                changed[file.relative_path] = artwork_id
+    details_of = _details_of(scan, known, changed, files)
+    goes_on = _goes_on(scan, changed, details_of)
+    missing = _still_missing(scan, files, goes_on, moves)
+    returned_elsewhere = _elsewhere(missing, new_paths, were_missing)
+    in_art = {file.relative_path for file in files if file.mark == "art"}
+    lost = present - scan.paths.keys() - goes_on.keys()
+    return Matches(
+        details_of=details_of,
+        goes_on=goes_on,
+        returned=frozenset(were_missing & scan.paths.keys()),
+        lost=frozenset(lost),
+        missing=missing,
+        moved=[move for found in moves.values() for move in found],
+        returned_elsewhere=returned_elsewhere,
+        art_moved={
+            move.old: move.new
+            for move in chain(*moves.values(), *returned_elsewhere.values())
+            if move.old in in_art
+        },
+        folders_before=_folders_that_stay(files, missing),
+    )
+
+
+def _ids(connection: sqlite3.Connection, table: ArtworkTable) -> set[str]:
+    return {one for (one,) in connection.execute(f"SELECT id FROM {table}")}
+
+
+def _details_of(
+    scan: _Scan, known: set[str], changed: Mapping[str, str], files: list[StoredFile]
+) -> dict[str, str]:
+    """Return the artwork that has the details of each artwork of the scan."""
+    # An artwork that changed while a copy was missing goes on with other content than
+    # that copy, which starts with the same details when it returns.
+    earlier = {
+        make_artwork_id(file.sha256): file.artwork_id for file in files if file.missing
+    }
+    details_of = {}
+    for artwork_id, paths in scan.paths.items():
+        if artwork_id in known:
+            details_of[artwork_id] = artwork_id
+            continue
+        # The first of its files that changed into it.
+        old = next((changed[path] for path in paths if path in changed), None)
+        old = old or earlier.get(artwork_id)
+        if old is not None:
+            details_of[artwork_id] = old
+    return details_of
+
+
+def _goes_on(
+    scan: _Scan, changed: Mapping[str, str], details_of: Mapping[str, str]
+) -> dict[str, str]:
+    """Return the artworks of which every file changed, with the one that each goes on
+    as: that of its first file."""
+    goes_on: dict[str, str] = {}
+    for path, new in scan.at.items() if changed else ():
+        old = changed.get(path)
+        if old and old not in scan.paths and details_of[new] == old:
+            goes_on.setdefault(old, new)
+    return goes_on
+
+
+def _still_missing(
+    scan: _Scan,
+    files: list[StoredFile],
+    goes_on: Mapping[str, str],
+    moves: Mapping[str, list[Move]],
+) -> list[StoredFile]:
+    """Return the files that are missing from now on, those of lost artworks too."""
+    moved = {(one, move.old) for one, found in moves.items() for move in found}
+    missing = []
+    for file in files:
+        path = file.relative_path
+        now = scan.at.get(path)
+        there = file.artwork_id in scan.paths
+        content = make_artwork_id(file.sha256)
+        # A missing copy is one of the artwork with its content. While there is none,
+        # because all other copies changed, it goes with the one that they became.
+        artwork_id = (
+            content
+            if file.missing and content in scan.paths
+            else goes_on.get(file.artwork_id, file.artwork_id)
         )
-        matches: list[str | None] = [None] * len(scanned_records)
-        # Files that are what is missing from their path.
-        back: set[int] = set()
+        if now == artwork_id:
+            continue
+        if file.missing:
+            # Or it returned as an artwork of its own.
+            is_missing = now != content
+        elif there or file.artwork_id in goes_on:
+            # Or the file is there with other content.
+            is_missing = now is None and (file.artwork_id, path) not in moved
+        else:
+            is_missing = True
+        if is_missing:
+            missing.append(file._replace(artwork_id=artwork_id, missing=True))
+    return missing
 
-        for index, record in enumerate(scanned_records):
-            row = self.connection.execute(
-                "SELECT id FROM artworks WHERE relative_path = ?",
-                (record.relative_path,),
-            ).fetchone()
-            if (row is None or row["id"] != record.id) and self._is_missing(record.id):
-                # What was there meanwhile was other artwork, and not this one with a
-                # change.
-                back.add(index)
-            elif row is not None and row["id"] not in self._matched_ids:
-                previous_id = row["id"]
-                matches[index] = previous_id
-                self._mark_matched(previous_id)
 
-        scanned_by_hash: dict[str, list[int]] = {}
-        for index, record in enumerate(scanned_records):
-            if matches[index] is None:
-                scanned_by_hash.setdefault(record.sha256, []).append(index)
+def _elsewhere(
+    missing: Iterable[StoredFile],
+    new_paths: Mapping[str, list[str]],
+    were_missing: Collection[str],
+) -> dict[str, list[Move]]:
+    """Pair the files that artworks which returned still miss with their new files."""
+    missing_of: defaultdict[str, list[StoredFile]] = defaultdict(list)
+    for file in missing:
+        if file.artwork_id in were_missing and new_paths.get(file.artwork_id):
+            missing_of[file.artwork_id].append(file)
+    return {one: pair_files(those, new_paths[one]) for one, those in missing_of.items()}
 
-        for sha256, scanned_group in scanned_by_hash.items():
-            left = self._unmatched("artworks", sha256)
-            if len(scanned_group) > 1 or len(left) != 1:
-                for index in back.intersection(scanned_group):
-                    matches[index] = scanned_records[index].id
-                    self._mark_matched(scanned_records[index].id, returned=True)
-                scanned_group = [one for one in scanned_group if matches[one] is None]
-            if len(scanned_group) != 1:
-                continue
-            [index] = scanned_group
-            # Only without one that just left its path does a missing one return.
-            candidates = left or self._unmatched("missing_artworks", sha256)
-            if len(candidates) == 1:
-                matches[index] = candidates[0]
-                self._mark_matched(candidates[0], returned=not left)
-                if index in back:
-                    self.displaced[scanned_records[index].id] = candidates[0]
 
-        return matches
-
-    def _is_missing(self, artwork_id: str) -> bool:
-        row = self.connection.execute(
-            "SELECT 1 FROM missing_artworks WHERE id = ?", (artwork_id,)
-        ).fetchone()
-        return row is not None
-
-    def _unmatched(self, table: ArtworkTable, sha256: str) -> list[str]:
-        """Return the unmatched artworks with some content, or two of them."""
-        rows = self.connection.execute(
-            f"""
-            SELECT id FROM {table}
-            WHERE sha256 = ?
-              AND id NOT IN (SELECT id FROM temp.matched_artwork_ids)
-            LIMIT 2
-            """,
-            (sha256,),
-        )
-        return [row["id"] for row in rows]
-
-    def get(self, artwork_id: str) -> ArtworkRecord | None:
-        """Load one previous record for metadata merging."""
-        table: ArtworkTable = (
-            "missing_artworks" if artwork_id in self.returned else "artworks"
-        )
-        row = self.connection.execute(
-            f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
-        ).fetchone()
-        return detail_from_row(row) if row is not None else None
-
-    def _mark_matched(self, artwork_id: str, *, returned: bool = False) -> None:
-        self._matched_ids.add(artwork_id)
-        if returned:
-            self.returned.add(artwork_id)
-        self.connection.execute(
-            "INSERT INTO temp.matched_artwork_ids (id) VALUES (?)",
-            (artwork_id,),
-        )
+def _folders_that_stay(
+    files: Iterable[StoredFile], missing: Iterable[StoredFile]
+) -> set[str]:
+    """Return the folders that directly held a file that is not missing now."""
+    gone = {file.relative_path for file in missing}
+    return {
+        parent_of(file.relative_path)
+        for file in files
+        if not file.missing and file.relative_path not in gone
+    }

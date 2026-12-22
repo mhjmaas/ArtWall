@@ -53,7 +53,7 @@ def test_browser_filters_replace_loaded_wall_and_reset_paging(
         wait_for_titles(page, ["Blue Ray"])
         folder(page, "Albums").focus()
         page.keyboard.press("Space")
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
 
         folder(page, "Albums").uncheck()
         expect(show(page)).to_have_text("Show 53 works")
@@ -87,23 +87,23 @@ def test_browser_filter_reuses_loaded_preview_for_same_artwork(
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
 
-        copy_card = artwork_link(page, "Copy")
+        dawn_card = artwork_link(page, "Dawn")
         page.wait_for_function(
             """() => {
                 const card = [...document.querySelectorAll('[data-artwork-id]')]
-                    .find((element) => element.ariaLabel.startsWith('Copy'));
+                    .find((element) => element.ariaLabel.startsWith('Dawn'));
                 return card?.querySelector('[data-picture]')?.dataset.picture === 'loaded';
             }"""
         )
-        artwork_id = copy_card.get_attribute("data-artwork-id")
+        artwork_id = dawn_card.get_attribute("data-artwork-id")
         assert artwork_id is not None
 
         delay_thumbnails = True
         try:
-            page.get_by_role("searchbox", name="Search artwork").fill("copy")
-            wait_for_titles(page, ["Copy"])
+            page.get_by_role("searchbox", name="Search artwork").fill("dawn")
+            wait_for_titles(page, ["Dawn"])
 
-            filtered_card = artwork_link(page, "Copy")
+            filtered_card = artwork_link(page, "Dawn")
             assert filtered_card.get_attribute("data-artwork-id") == artwork_id
             assert filtered_card.locator("[data-picture='loaded']").count() == 1
             assert filtered_card.locator("img").evaluate(
@@ -122,7 +122,7 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
     held: list[Route] = []
 
     def hold_art(route: Route) -> None:
-        if hold_search and "q=copy" in route.request.url:
+        if hold_search and "q=dawn" in route.request.url:
             held.append(route)
         else:
             route.continue_()
@@ -174,8 +174,8 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
         )
 
         hold_search = True
-        page.get_by_role("searchbox", name="Search artwork").fill("copy")
-        wait_until(page, lambda: bool(held), "the search for copy")
+        page.get_by_role("searchbox", name="Search artwork").fill("dawn")
+        wait_until(page, lambda: bool(held), "the search for dawn")
         # While the answer is on its way, the wall has nothing to show.
         page.wait_for_function(
             "() => window.__filterTransitions.some((item) => item.visibleCards === 0)"
@@ -187,7 +187,7 @@ def test_browser_filter_loading_keeps_chrome_while_wall_resets(
             """() => {
                 const cards = document.querySelectorAll('[data-artwork-id]');
                 return cards.length === 1 &&
-                    cards[0].ariaLabel.startsWith('Copy');
+                    cards[0].ariaLabel.startsWith('Dawn');
             }"""
         )
         transitions = page.evaluate(
@@ -215,9 +215,9 @@ def test_browser_automatic_image_addition_updates_wall(
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_artwork(page)
-        wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
 
         make_image(art_root / "Albums" / "Automatic.png", (10, 120, 220))
 
-        wait_for_titles(page, ["Automatic", "Copy", "Sunset One", "Blue Ray"])
+        wait_for_titles(page, ["Automatic", "Dawn", "Sunset One", "Blue Ray"])
         assert "Scan complete" in (page.locator("#scan-status").text_content() or "")

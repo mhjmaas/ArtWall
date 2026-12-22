@@ -13,9 +13,18 @@ from fastapi.testclient import TestClient
 from artwall.core.config import Settings
 from artwall.curator.curating.trying import WAYS, main, try_curating
 from artwall.curator.store import ModelStore
-from support.curating import LA_ROCHELLE_PICTURE, details, matching_each
+from support.client import rescan
+from support.copies import copy_to
+from support.curating import (
+    LA_ROCHELLE_PICTURE,
+    choosing_each,
+    details,
+    matching_each,
+)
 from support.curator_runs import artwork_id, seeing
 from support.fake_source import Museum
+from support.file_name_requests import switch
+from support.files import make_image
 from support.lookup_requests import picture
 from support.scripted_model import Script
 
@@ -57,6 +66,28 @@ def test_the_curator_curates_works_into_a_report_and_changes_nothing(
     assert "Right" in page and "Wrong" in page
     assert "<script>" in page and "src=" not in page.replace('src="data:', "")
     assert SNEAKY_FILE.removesuffix(".jpg") in page
+
+
+def test_works_are_not_taken_together_by_an_artist_that_the_curator_may_not_know(
+    client: TestClient, scripts: list[Script], art_root: Path
+) -> None:
+    """The name of that artist is only in files outside the art folders."""
+    for number in range(2):
+        hidden = f"Downloads/Anna Secret - Beach {number}.png"
+        make_image(art_root / hidden, (240, 100 * number, 10))
+        copy_to(art_root, hidden, f"Seascapes/{number}.png")
+    rescan(client)
+    switch(client, True)
+    given = [choosing_each() for _ in range(5)]
+    scripts.extend(given)
+
+    way = WAYS["artist+step-by-step"]
+    asyncio.run(try_curating(client.app.state.curator, works=5, ways=[way]))  # type: ignore[attr-defined]
+
+    assert scripts == []
+    assert not any(
+        "works of art with the IDs" in str(one.first_request()) for one in given
+    )
 
 
 def test_the_command_needs_a_connected_model(

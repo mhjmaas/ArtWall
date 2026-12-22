@@ -13,7 +13,7 @@ from artwall.catalog.snapshot import advance_snapshot
 from support.edit_requests import SUNSET, detail
 
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
-COPY = "Albums/Copy.jpg"
+DAWN = "Albums/Dawn.jpg"
 
 
 def found(client: TestClient, **params: object) -> set[str]:
@@ -58,8 +58,8 @@ def test_a_style_filter_ignores_letter_case_and_spaces(client: TestClient) -> No
     store(client, BLUE_RAY, {"style": " impressionism  "})
 
     assert found(client, style="IMPRESSIONISM") == {SUNSET, BLUE_RAY}
-    assert found(client, style="No style yet") == {COPY}
-    assert found(client, style=["Cubism", "No style yet"]) == {COPY}
+    assert found(client, style="No style yet") == {DAWN}
+    assert found(client, style=["Cubism", "No style yet"]) == {DAWN}
     assert found(client, style="Cubism") == set()
 
 
@@ -70,7 +70,7 @@ def test_styles_are_listed_only_with_works(client: TestClient) -> None:
     assert options(client)["styles"] == [{"name": "No style yet", "count": 3}]
 
     store(client, SUNSET, {"style": "Impressionism"})
-    store(client, COPY, {"style": "impressionism "})
+    store(client, DAWN, {"style": "impressionism "})
     store(client, BLUE_RAY, {"style": "Tonalism"})
 
     assert options(client)["styles"] == [
@@ -88,16 +88,16 @@ def test_kinds_and_statuses_are_alternatives_that_narrow_each_other(
     """A kind comes from the folder's mark; a status from the Curator or a user."""
     mark = {"folder": "Albums/Nested", "kind": "art"}
     assert client.put("/api/folders/mark", json=mark).status_code == 200
-    store(client, COPY, {"kind": "ai-image"})
+    store(client, DAWN, {"kind": "ai-image"})
     set_status(client, BLUE_RAY, "unable-to-match")
 
     assert found(client, kind="art") == {BLUE_RAY}
     assert found(client, kind=["art", "other"]) == {BLUE_RAY, SUNSET}
     assert found(client, status="not-curated") == {SUNSET}
-    assert found(client, status="checked-by-you") == {COPY}
+    assert found(client, status="checked-by-you") == {DAWN}
     assert found(client, status=["unable-to-match", "checked-by-you"]) == {
         BLUE_RAY,
-        COPY,
+        DAWN,
     }
     assert found(client, kind="art", status="not-curated") == set()
     assert found(client, kind="art", status="unable-to-match") == {BLUE_RAY}
@@ -126,7 +126,7 @@ def test_every_kind_and_status_is_an_option_in_order(client: TestClient) -> None
         ("not-curated", 3),
     ]
 
-    store(client, COPY, {"kind": "art"})
+    store(client, DAWN, {"kind": "art"})
     set_status(client, BLUE_RAY, "waiting")
 
     assert counts("kinds") == [("art", 1), ("ai-image", 0), ("other", 2)]
@@ -142,15 +142,15 @@ def test_every_kind_and_status_is_an_option_in_order(client: TestClient) -> None
 def test_a_style_narrows_the_other_filters_everywhere(client: TestClient) -> None:
     """Impressionism with the tag "landscape" is only what has both."""
     store(client, SUNSET, {"style": "Impressionism", "tags": ("landscape",)})
-    store(client, COPY, {"style": "Impressionism"})
+    store(client, DAWN, {"style": "Impressionism"})
     store(client, BLUE_RAY, {"tags": ("Landscape",)})
     both = {"style": "Impressionism", "tag": "landscape"}
 
     assert found(client, **both) == {SUNSET}
-    assert found(client, **both, q="copy") == set()
+    assert found(client, **both, q="dawn") == set()
     chosen = client.get("/api/art/random", params=both).json()
     assert (chosen["artwork"]["relative_path"], chosen["position"]) == (SUNSET, 0)
-    for path, position in ((SUNSET, 0), (COPY, None)):
+    for path, position in ((SUNSET, 0), (DAWN, None)):
         place = client.get(
             "/api/art/position", params={**both, "id": detail(client, path)["id"]}
         ).json()
@@ -159,7 +159,7 @@ def test_a_style_narrows_the_other_filters_everywhere(client: TestClient) -> Non
 
 def test_saved_searches_hold_styles_kinds_and_statuses(client: TestClient) -> None:
     store(client, SUNSET, {"style": "Impressionism", "kind": "art"})
-    store(client, COPY, {"style": "Impressionism"})
+    store(client, DAWN, {"style": "Impressionism"})
     predicate = {
         "name": "Impressionist art",
         "query": "",

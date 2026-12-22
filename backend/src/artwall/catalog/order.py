@@ -1,53 +1,45 @@
-"""Persistent ordering for the artwork catalog, folder by folder."""
+"""Hanging every artwork in the first of its present folders, in the order of the
+wall."""
 
 from __future__ import annotations
 
-import re
 import sqlite3
-import unicodedata
-from functools import lru_cache
 
-_NUMBER_TOKEN = re.compile(r"(\d+)")
-
-_NaturalKey = tuple[tuple[int, int | str], ...]
+from artwall.artworks.search_text import search_paths
+from artwall.artworks.wall_order import wall_key
 
 
-def natural_key(name: str) -> _NaturalKey:
-    """Return a case-insensitive key with numeric runs compared numerically."""
-    folded = unicodedata.normalize("NFC", name).casefold()
-    key: list[tuple[int, int | str]] = []
-    for token in _NUMBER_TOKEN.split(folded):
-        if not token:
-            continue
-        if token.isdecimal():
-            key.append((1, int(token)))
-        else:
-            key.append((0, token))
-    return tuple(key)
-
-
-# Artworks share few folders, so this saves most of the work of a sort.
-@lru_cache(maxsize=10_000)
-def folder_key(folder: str) -> tuple[tuple[_NaturalKey, ...], str]:
-    """Order folders as the wall does, by the natural order of each name."""
-    # The exact name keeps folders apart whose names are naturally equal.
-    return tuple(natural_key(name) for name in folder.split("/")), folder
-
-
-def _catalog_key(path: str, artwork_id: str) -> tuple[object, ...]:
-    """Order a folder's own artworks together, before those in its subfolders."""
-    folder, _, filename = path.rpartition("/")
-    return *folder_key(folder), natural_key(filename), artwork_id
-
-
-def assign_catalog_order(connection: sqlite3.Connection) -> None:
-    """Assign stable ranks by folder, natural filename, and then Artwork ID."""
-    rows = connection.execute("SELECT id, relative_path FROM artworks").fetchall()
-    ordered = sorted(
-        rows,
-        key=lambda row: _catalog_key(row[1], row[0]),
+def hang_in_order(connection: sqlite3.Connection) -> None:
+    """Rank the present files by folder and natural file name, and give every artwork
+    the path, the rank, and the facts of its first one, with all its paths to search."""
+    files = sorted(
+        connection.execute(
+            "SELECT rowid, artwork_id, relative_path, file_size, modified_at"
+            " FROM artwork_files WHERE missing = 0"
+        ).fetchall(),
+        key=lambda file: wall_key(file["relative_path"]),
     )
     connection.executemany(
-        "UPDATE artworks SET catalog_order = ? WHERE id = ?",
-        [(rank, row[0]) for rank, row in enumerate(ordered)],
+        "UPDATE artwork_files SET file_order = ? WHERE rowid = ?",
+        [(rank, file["rowid"]) for rank, file in enumerate(files)],
+    )
+    first: dict[str, tuple[int, sqlite3.Row]] = {}
+    paths: dict[str, list[str]] = {}
+    for rank, file in enumerate(files):
+        first.setdefault(file["artwork_id"], (rank, file))
+        paths.setdefault(file["artwork_id"], []).append(file["relative_path"])
+    connection.executemany(
+        "UPDATE artworks SET catalog_order = ?, relative_path = ?, file_size = ?,"
+        " modified_at = ?, search_paths = ? WHERE id = ?",
+        [
+            (
+                rank,
+                file["relative_path"],
+                file["file_size"],
+                file["modified_at"],
+                search_paths(paths[artwork_id]),
+                artwork_id,
+            )
+            for artwork_id, (rank, file) in first.items()
+        ],
     )

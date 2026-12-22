@@ -37,9 +37,7 @@ def art_root(tmp_path: Path) -> Path:
     root = tmp_path / "art"
     make_image(root / "Albums" / "Sunset_One.jpg", (190, 80, 45))
     make_image(root / "Albums" / "Nested" / "Blue-Ray.png", (35, 80, 160))
-    (root / "Albums" / "Copy.jpg").write_bytes(
-        (root / "Albums" / "Sunset_One.jpg").read_bytes()
-    )
+    make_image(root / "Albums" / "Dawn.jpg", (205, 120, 90))
 
     make_image(root / ".hidden.jpg", (1, 1, 1))
     make_image(root / ".private" / "secret.png", (2, 2, 2))

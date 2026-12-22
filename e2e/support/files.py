@@ -16,6 +16,11 @@ def make_image(path: Path, color: tuple[int, int, int]) -> None:
     Image.new("RGB", (32, 24), color).save(path)
 
 
+def artwork_id_of(picture: Path) -> str:
+    """Return the Artwork ID that a file gives its artwork."""
+    return f"sha256:{hashlib.sha256(picture.read_bytes()).hexdigest()}"
+
+
 def hang_pictures(art_root: Path, count: int) -> None:
     """Add pictures that all differ to the Many folder."""
     for index in range(count):

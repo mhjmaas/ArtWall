@@ -16,29 +16,11 @@ from PIL import Image
 
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
-from artwall.curator.task import PLAIN, Task, ToolName, Ways
+from artwall.curator.task import PLAIN, Task, Ways
 from support.client import rescan
 from support.files import hang_pictures, make_image
-from support.scripted_model import Script, Turn
-
-
-def answers(
-    curator: Curator,
-    *turns: Turn,
-    ways: Ways = PLAIN,
-    tools: tuple[ToolName, ...] = (),
-) -> list[Any]:
-    """Run a task with the tools that the turns call, and return their answers."""
-    script = Script(turns=list(turns))
-    called = [name for turn in turns if not isinstance(turn, str) for name, _ in turn]
-    task = Task(
-        name="Reading",
-        goal="Read what there is.",
-        request="Go ahead.",
-        tools=tools or tuple(dict.fromkeys(called)),  # type: ignore[arg-type]
-    )
-    asyncio.run(run_task(task, script.model(), ways, curator.library))
-    return script.answers
+from support.scripted_model import Script
+from support.tool_answers import answers
 
 
 def test_the_art_folders_are_those_with_art_and_their_number_of_works(

@@ -133,9 +133,11 @@ def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_five(
 
 def library(root: Path) -> Path:
     """An art root with 14 works in three folders, most of them in one."""
-    for folder, count in {"Rooms": 10, "Gardens": 2, "Harbours": 2}.items():
+    folders = {"Rooms": 10, "Gardens": 2, "Harbours": 2}
+    for shade, (folder, count) in enumerate(folders.items()):
         for number in range(count):
-            make_image(root / folder / f"{folder} {number}.jpg", (number * 20, 90, 9))
+            color = (number * 20, 90, shade * 60)
+            make_image(root / folder / f"{folder} {number}.jpg", color)
     return root
 
 

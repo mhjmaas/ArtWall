@@ -54,7 +54,7 @@ class ListProposing:
         self._feed = StatusFeed()
         self._running: asyncio.Task[None] | None = None
         self._art: list[FolderSection] = []
-        self._seen: dict[str, str] = {}
+        self._seen: dict[str, tuple[str, ...]] = {}
         self._steps: deque[Step] = deque(maxlen=STEPS_SHOWN)
         self._ended: dict[str, str] | None = None
 
@@ -110,7 +110,7 @@ class ListProposing:
         accepted = Accepted()
         try:
             self._art = await run_in_threadpool(
-                self._curator.library.catalog.art_folders
+                self._curator.library.catalog.curators_art.folders
             )
             outcome = await self._curator.run(
                 proposing_task(accepted, self.limits),

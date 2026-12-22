@@ -52,7 +52,7 @@ interface ArtworkDetailProps {
   onEdited: (artwork: CompleteArtwork) => void;
   /** The Curator curates it now, so that it stays open as after an edit. */
   onCurating: () => void;
-  /** Its file was renamed or changed, which gave it another Artwork ID. */
+  /** Its file was changed, which gave it another Artwork ID. */
   onFollow: (artworkId: string) => void;
   onMove: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
