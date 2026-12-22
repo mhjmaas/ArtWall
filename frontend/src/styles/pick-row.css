@@ -1,0 +1,43 @@
+/* A row with a check box, of components/PickRow.tsx. */
+
+@layer components {
+  /* A choice as wide as what it is in, with a line between the choices. */
+  .pick-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-height: 44px;
+    padding-block: 6px;
+    border-top: 1px solid
+      color-mix(in srgb, var(--surface-ink) 18%, transparent);
+    font-size: 1.0625rem;
+    cursor: pointer;
+  }
+
+  /* Over the whole row, so that all of it is the target. */
+  .pick-row input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  .pick-row .check-box {
+    margin-top: 0;
+  }
+
+  .pick-row small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.875rem;
+  }
+
+  .pick-row:has(:focus-visible) {
+    outline: 3px solid var(--surface-ink);
+    outline-offset: 2px;
+  }
+}

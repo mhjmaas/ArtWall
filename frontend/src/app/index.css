@@ -3,6 +3,7 @@
 @import "../styles/tokens.css";
 @import "../styles/surfaces.css";
 @import "../styles/controls.css";
+@import "../styles/pick-row.css";
 @import "../styles/connection-box.css";
 @import "../styles/framed-picture.css";
 @import "../styles/frame-screen.css";

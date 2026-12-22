@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import PickRow from "@/components/PickRow";
 import { reasonOf } from "@/lib/api";
 import type { FilterState } from "@/lib/wallState";
 import {
@@ -45,50 +46,6 @@ function whatHappens(curated: number, again: boolean, parts: Part[]): string {
   return again
     ? `The Curator will look at ${worksOfArt(curated)} again. It replaces what came from your files, your sources, or itself, but only with something better.`
     : `The Curator will fill in what is missing in ${worksOfArt(curated)}.`;
-}
-
-function CheckMark() {
-  return (
-    <svg
-      viewBox="0 0 12 12"
-      className="size-3"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      aria-hidden="true"
-    >
-      <path d="M1.5 6.5l3 3 6-7" />
-    </svg>
-  );
-}
-
-function PickRow({
-  name,
-  detail,
-  checked,
-  onChange,
-}: {
-  name: string;
-  detail?: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <label className="pick-row">
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-      <span className="check-box" aria-hidden="true">
-        {checked && <CheckMark />}
-      </span>
-      <span>
-        {name}
-        {detail && <small>{detail}</small>}
-      </span>
-    </label>
-  );
 }
 
 interface CurateAgainPanelProps {
