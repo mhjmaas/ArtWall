@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { statusName } from "@/lib/curation";
 import { withPrefix } from "@/lib/navigation/prefix";
 import { curatedRows } from "./origins";
 
@@ -22,10 +23,14 @@ function summary(works: CompleteArtwork[]): string {
 }
 
 /** What it says of a work besides what changed, by its status. */
-const STATUS_WORDS: Partial<Record<CompleteArtwork["curation_status"], string>> = {
-  "not-curated": "Not curated",
-  "unable-to-match": "Unable to match",
-};
+function statusWords(work: CompleteArtwork): string | null {
+  if (work.match_not_confirmed) {
+    return statusName("match-not-confirmed");
+  }
+  return ["not-curated", "unable-to-match"].includes(work.curation_status)
+    ? statusName(work.curation_status)
+    : null;
+}
 
 /** The works that the Curator tried first, once it is done with them: each picture,
  * what changed and where it came from, and its notes. */
@@ -53,10 +58,8 @@ export default function TriedWorks({
             <div>
               <b>{work.title}</b>
               {work.artist && <span>{work.artist}</span>}
-              {STATUS_WORDS[work.curation_status] && (
-                <span className="tried-status">
-                  {STATUS_WORDS[work.curation_status]}
-                </span>
+              {statusWords(work) && (
+                <span className="tried-status">{statusWords(work)}</span>
               )}
               {curatedRows(work).map(({ who, what }) => (
                 <span key={`${who} ${what}`}>

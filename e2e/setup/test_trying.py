@@ -10,7 +10,7 @@ import pytest
 from PIL import Image
 from playwright.sync_api import Browser, Page, Route, expect
 
-from pages.curator_notes import MATCH
+from pages.curator_notes import MATCH, UNCONFIRMED, WITHOUT_A_PICTURE
 from pages.curator_queue import now, picture_in_frame, progress, showing_steps
 from pages.first_setup import (
     first_visit_with_a_model,
@@ -247,3 +247,21 @@ def test_when_the_model_stops_answering_it_says_so_and_goes_on(
 
         expect(heading(page)).to_have_text("How did it do?")
         expect(tried(page)).to_have_count(5)
+
+
+def test_a_tried_work_tells_that_no_picture_confirmed_its_match(
+    browser: Browser, tmp_path: Path, museum: Museum
+) -> None:
+    make_image(tmp_path / "art" / "Rooms" / "Sunset One.jpg", (190, 80, 45))
+    with first_visit_with_a_model(
+        browser, tmp_path / "art", tmp_path / "data", museum, PHONE
+    ) as (page, fake):
+        museum.answers["/search"] = {"data": [WITHOUT_A_PICTURE]}
+        fake.script = UNCONFIRMED
+        ready_to_try(page, fake)
+        page.get_by_role("button", name="Try 1 work first").click()
+
+        expect(heading(page)).to_have_text("How did it do?")
+        expect(
+            tried(page).get_by_text("Match not confirmed", exact=True)
+        ).to_be_visible()

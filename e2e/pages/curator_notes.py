@@ -53,6 +53,18 @@ MATCH = [
         description_from=FOUND.format(0),
     ),
 ]
+# The museum has it under the title of the file, and without a picture.
+WITHOUT_A_PICTURE = {**BEDROOM, "title": "Sunset One", "image_id": None}
+UNCONFIRMED = [
+    SEARCH,
+    saving(
+        verdict="the same work",
+        result=FOUND.format(0),
+        notes="The museum lists this work.",
+        style="Post-Impressionism",
+        tags=["evening"],
+    ),
+]
 NO_MATCH = [
     SEARCH,
     saving(
@@ -77,10 +89,12 @@ def curator_at_work(
     screen: dict[str, int] = DESKTOP,
     address: str = "/",
     title: str = "Sunset One",
+    has: list[dict[str, Any]] | None = None,
 ) -> Iterator[tuple[Page, FakeModel]]:
     """Open an artwork of a fresh server whose Albums hold art, whose Curator has a
-    model that follows the script, and whose only source is the museum."""
-    museum.answers["/search"] = {"data": [BEDROOM, BLUE_ROOM]}
+    model that follows the script, and whose only source is the museum, which has two
+    rooms unless it is given something else."""
+    museum.answers["/search"] = {"data": has or [BEDROOM, BLUE_ROOM]}
     museum.answers[PICTURE_PATH] = picture()
     with (
         open_model(script=script) as fake,

@@ -80,6 +80,8 @@ export interface CompleteArtwork extends Artwork {
   removed_tags: string[];
   removed_collections: string[];
   curation_status: CurationStatus;
+  /** Its details come from a match that no picture confirmed. */
+  match_not_confirmed: boolean;
   curators_notes: string | null;
   /** What the Curator's latest task on it did, in plain words. */
   curator_steps: string[];
@@ -152,6 +154,7 @@ function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (
     isRecord(value) &&
     isStatus(value.curation_status) &&
+    typeof value.match_not_confirmed === "boolean" &&
     isNullableString(value.curators_notes) &&
     isStringArray(value.curator_steps) &&
     Array.isArray(value.curator_candidates) &&

@@ -6,21 +6,26 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import Browser, expect
 
 from pages.curator_notes import (
     MATCH,
     NO_MATCH,
+    UNCONFIRMED,
+    WITHOUT_A_PICTURE,
     curate_again,
     curator_at_work,
     open_notes,
     status,
 )
 from pages.detail import label_of, position_of
+from pages.filter_drawer import open_filters, open_tab, show
 from pages.lookup_panel import fill_box, result, result_rows
 from pages.lookup_panel import status as lookup_status
+from pages.wall import wait_for_artwork, wait_for_titles
 from support.fake_source import Museum
-from support.folder_walls import PHONE
+from support.folder_walls import DESKTOP, PHONE
 
 
 def test_curate_again_finds_the_same_work_and_tells_where_its_details_came_from(
@@ -162,3 +167,52 @@ def test_on_a_phone_the_notes_and_the_lookup_fit(
         opened.get_by_role("button", name="Look it up yourself").click()
 
         expect(result(page, "The Blue Room")).to_be_visible()
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_a_match_without_a_picture_is_marked_and_found_until_the_user_checked_it(
+    browser: Browser,
+    art_root: Path,
+    tmp_path: Path,
+    museum: Museum,
+    screen: dict[str, int],
+) -> None:
+    with curator_at_work(
+        browser,
+        art_root,
+        tmp_path / "data",
+        museum,
+        UNCONFIRMED,
+        screen=screen,
+        has=[WITHOUT_A_PICTURE],
+    ) as (page, _):
+        mark = label_of(page).get_by_text("Match not confirmed", exact=True)
+        opened = open_notes(page)
+        expect(mark).to_be_hidden()
+        curate_again(page)
+
+        expect(status(page)).to_have_text("Curated")
+        expect(mark).to_be_visible()
+        expect(opened).to_contain_text(
+            "The museum lists this work. Match not confirmed: Museum gave no picture"
+            " to compare."
+        )
+        assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
+        work = page.url
+
+        page.goto("/")
+        wait_for_artwork(page)
+        open_filters(page)
+        open_tab(page, "Kind and status")
+        page.get_by_role("checkbox", name="Match not confirmed").check()
+        expect(show(page)).to_have_text("Show 1 work")
+        page.wait_for_url("**status=match-not-confirmed*")
+        page.reload()
+        wait_for_titles(page, ["Sunset One"])
+
+        artwork = work.partition("/artwork/")[2]
+        changed = page.request.patch(f"/api/art/{artwork}", data={"year": 1890})
+        assert changed.ok, changed.text()
+        page.goto(work)
+        expect(status(page)).to_have_text("Checked by you")
+        expect(mark).to_be_hidden()

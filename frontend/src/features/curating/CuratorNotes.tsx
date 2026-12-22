@@ -163,7 +163,7 @@ export default function CuratorNotes(props: CuratorNotesProps) {
       <div className="mt-3 flex items-center justify-between gap-4 border-t border-label-line">
         <button
           type="button"
-          className="flex h-11.5 cursor-pointer items-center gap-2.5 pb-px font-semibold text-(--surface-soft) hover:text-(--surface-ink)"
+          className="flex h-11.5 shrink-0 cursor-pointer items-center gap-2.5 pb-px font-semibold text-(--surface-soft) hover:text-(--surface-ink)"
           aria-expanded={open}
           aria-controls={notesId}
           onClick={() => setOpen(!open)}
@@ -180,11 +180,18 @@ export default function CuratorNotes(props: CuratorNotesProps) {
             <path d="M2 5l6 6 6-6" />
           </svg>
         </button>
-        <span
-          className={`curation-status ${status === "unable-to-match" ? "curation-status-unmatched" : ""}`}
-        >
-          {statusName(status)}
-        </span>
+        <div className="py-1.5 text-right leading-[1.3]">
+          <span
+            className={`curation-status ${status === "unable-to-match" ? "curation-status-unmatched" : ""}`}
+          >
+            {statusName(status)}
+          </span>
+          {artwork.match_not_confirmed && (
+            <span className="match-not-confirmed">
+              {statusName("match-not-confirmed")}
+            </span>
+          )}
+        </div>
       </div>
       {open && <NotesBody {...props} id={notesId} artwork={artwork} />}
     </>
