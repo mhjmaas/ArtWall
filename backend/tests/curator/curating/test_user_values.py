@@ -2,14 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any
-from urllib.parse import quote
-
 from fastapi.testclient import TestClient
 
+from artwall.catalog.choices import chosen
 from support.curating import (
     curated,
     details,
+    edit,
     ended,
     running,
     saving,
@@ -19,11 +18,6 @@ from support.curating import (
 from support.scripted_model import Script
 
 USER = {"type": "user"}
-
-
-def edit(client: TestClient, artwork: str, changes: dict[str, Any]) -> None:
-    response = client.patch(f"/api/art/{quote(artwork, safe='')}", json=changes)
-    assert response.status_code == 200, response.text
 
 
 def matching(signac: str) -> Script:
@@ -53,6 +47,66 @@ def test_what_a_user_filled_in_or_cleared_stays(
     assert work["origins"]["title"] == USER
     assert work["origins"]["year"] == USER
     assert work["curation_status"] == "curated"
+
+
+def test_the_curator_hears_which_fields_stay_and_can_correct_its_notes(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    edit(client, signac, {"title": "Harbour", "artist": "P. Signac", "style": "Cubism"})
+    match = {"verdict": "the same work", "result": 0, "style": "Neo-Impressionism"}
+    script = Script(
+        [
+            searching("Signac La Rochelle"),
+            saving(signac, **match, notes="Corrected the title and the artist."),
+            saving(signac, **match, notes="Found the year."),
+        ]
+    )
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert script.answers[1] == {
+        "saved": "Kept. The details are saved once you are done.",
+        "stays": (
+            "The title, artist, and style of this work stay as they are, so yours are"
+            " not saved. If your notes say that they changed, save the details again"
+            " with everything else the same, and notes that do not."
+        ),
+    }
+    work = details(client, signac)
+    assert (work["title"], work["artist"], work["style"], work["year"]) == (
+        "Harbour",
+        "P. Signac",
+        "Cubism",
+        1912,
+    )
+    assert work["curators_notes"] == "Found the year."
+
+
+def test_the_curator_hears_what_is_not_missing_when_it_only_fills_in_the_rest(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    script = matching(signac)
+    scripts.append(script)
+
+    curated(client, signac, chosen(["details"], again=False))
+
+    assert script.answers[1]["stays"].startswith("The title of this work stays as it")
+    work = details(client, signac)
+    assert (work["title"], work["artist"]) == ("Paul Signac La Rochelle", "Paul Signac")
+
+
+def test_the_curator_hears_of_nothing_that_stays_when_all_is_saved(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    script = matching(signac)
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert script.answers[1] == {
+        "saved": "Kept. The details are saved once you are done."
+    }
 
 
 def test_what_a_user_fills_in_while_the_curator_is_busy_stays(

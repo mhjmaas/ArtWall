@@ -14,6 +14,17 @@ from artwall.curator.curating.tool import Saved, save_details_tool
 from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
 
+# Artwall keeps these whatever the Curator saves, so its notes must not tell otherwise.
+NAMES_STAY = (
+    " You can add tags and collections, but never take off those from the file or the"
+    " user, so do not write that you did."
+)
+DESCRIPTION_STAYS = (
+    " A description from the file or the user always stays, as the origins of the work"
+    " tell, and so does one that the user cleared. When only what is missing is filled"
+    " in, any description stays. Such a work needs no description: do not look for"
+    " another, and save the details without one."
+)
 GOAL = (
     "Fill in the details of works of art in the user's collection, with facts from"
     " the user's metadata sources. Read each work: its file name and folder often"
@@ -42,6 +53,8 @@ GOAL = (
     " clear match”, with the closest among the results you considered."
     " Then save the details of each work with save_details, and write short notes"
     " for the user in plain words: what you found, and why."
+    + DESCRIPTION_STAYS
+    + NAMES_STAY
 )
 # With WikiArt switched on.
 WIKIART_GOAL = (
@@ -78,6 +91,7 @@ LISTS_GOAL = (
     " title, artist, year, and description stay as they are. Then save what you"
     " chose for each work with save_details, with the verdict “no clear match”, and"
     " write short notes for the user in plain words: what you chose, and why."
+    + NAMES_STAY
 )
 PART_WORDS: dict[Part, str] = {
     "details": "details from the sources (title, artist, year, and description)",

@@ -45,3 +45,26 @@ def test_its_goal_and_request_say_what_to_look_at_and_how(
     asked = str(details_missing.first_request())
     assert "Look only at its details from the sources" in asked
     assert "Only fill in what is missing" in asked
+
+
+def test_its_goal_says_what_stays(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    everything, lists_only = Script([saving(signac)]), Script([saving(signac)])
+    scripts.extend([everything, lists_only])
+
+    curated(client, signac)
+    curated(client, signac, chosen(["style", "tags"], again=True))
+
+    names_stay = (
+        "You can add tags and collections, but never take off those from the file or"
+        " the user"
+    )
+    description_stays = "A description from the file or the user always stays"
+    goal = everything.instructions[0] or ""
+    assert description_stays in goal
+    assert "do not look for another" in goal
+    assert names_stay in goal
+    goal = lists_only.instructions[0] or ""
+    assert names_stay in goal
+    assert description_stays not in goal

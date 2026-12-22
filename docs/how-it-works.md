@@ -111,9 +111,10 @@ Artwall checks what the model wants to save, whatever the model says:
 
 - A match is a result that a source returned in that task. The title, artist, year, and link come from that result, and not from the model's text.
 - A match with another title than the file's is only saved after the Curator has looked at both pictures. When it cannot see pictures, the artist has to be the same, and Artwall's own comparison has to recognize the work by its details.
-- A description is rewritten from the match, Wikipedia, or WikiArt, in at most 500 characters. One from the file or the user is never rewritten.
+- A description is rewritten from the match, Wikipedia, or WikiArt, in at most 500 characters. One from the file or the user is never rewritten, and when only missing details are filled in, neither is any other description that the work has. The Curator is told so before it starts, and when it saves one anyway, it has to save again without it, with other notes.
 - A style, tag, or collection is one that it may use. It can suggest new ones, which wait until a user adds them.
-- What a user filled in, cleared, or removed never changes.
+- Tags and collections from the file or the user are never taken off.
+- What a user filled in, cleared, or removed never changes. When the title, artist, year, or style that the Curator saves is left out, it hears which, so that it can correct its notes.
 - When a task fails or reaches a limit, nothing is saved.
 
 ### Its queue

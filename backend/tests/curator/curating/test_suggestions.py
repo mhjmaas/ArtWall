@@ -6,7 +6,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from support.curating import curated, details, saving
+from support.curating import curated, details, edit, saving
 from support.curator_runs import artwork_id
 from support.list_requests import names
 from support.scripted_model import Script
@@ -76,6 +76,18 @@ def test_adding_a_suggestion_gives_it_to_those_works(
     assert work["tags"] == ["Dots"]
     assert details(client, welle)["style"] == "Impressionism"
     assert details(client, welle)["tags"] == ["Dots"]
+
+
+def test_a_style_that_the_user_cleared_stays_empty_when_a_suggestion_is_added(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    (signac,) = suggesting(client, scripts, "Paul Signac - La Rochelle.jpg")
+    edit(client, signac, {"style": "Impressionism"})
+    edit(client, signac, {"style": None})
+
+    client.post("/api/lists/suggestions/styles", json={"name": "Pointillism"})
+
+    assert details(client, signac)["style"] is None
 
 
 def test_a_dismissed_suggestion_is_not_made_again(

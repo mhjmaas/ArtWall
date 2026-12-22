@@ -13,13 +13,14 @@ from support.curating import (
     BARE_LA_ROCHELLE,
     curated,
     details,
+    edit,
     found,
     looking_at,
     saving,
     searching,
 )
 from support.fake_source import Museum
-from support.fake_wikiart import WikiArt, painting
+from support.fake_wikiart import DETAILS, WikiArt, painting
 from support.scripted_model import Calls, Script, Turn
 
 REWRITTEN = "The old harbour of La Rochelle. Signac painted it in dots of colour."
@@ -207,3 +208,44 @@ def test_the_goal_tells_of_it_only_when_it_is_used(
     for script in (off, lists):
         assert "WikiArt" not in str(script.instructions[0])
         assert "read_wikiart" not in script.offered[0]
+
+
+@pytest.mark.parametrize(
+    ("changes", "to_use"),
+    [
+        ({}, " To use its style or description, save the details again."),
+        ({"description": "Mine."}, " To use its style, save the details again."),
+        ({"description": "Mine.", "style": "Cubism"}, ""),
+    ],
+)
+def test_a_source_that_tells_more_later_is_no_reason_to_save_what_stays(
+    client: TestClient,
+    scripts: list[Script],
+    signac: str,
+    museum: Museum,
+    wikiart: WikiArt,
+    changes: dict[str, str],
+    to_use: str,
+) -> None:
+    museum.answers["/search"] = {"data": []}
+    if changes:
+        edit(client, signac, changes)
+    save = saving(signac, verdict="the same work", result=0)
+
+    def save_once_it_answers(script: Script) -> Calls:
+        wikiart.broken.clear()
+        assert callable(save)
+        return save(script)
+
+    # Without the details of the work, the search finds only what it is.
+    wikiart.paintings = [in_wikiart(styles=["Pointillism"])]
+    wikiart.broken.add(DETAILS)
+    search = [("search_wikiart", {"words": "La Rochelle"})]
+    script = Script([searching("Signac"), search, save_once_it_answers])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    saved = script.answers[2]
+    assert saved["result"]["description"] == TOLD
+    assert saved["more"] == "The source tells more about this result now." + to_use

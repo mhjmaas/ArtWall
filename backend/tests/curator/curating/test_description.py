@@ -5,22 +5,26 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote
 
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.catalog.choices import chosen
 from support.curating import (
     BARE_LA_ROCHELLE,
     LA_ROCHELLE,
     MUSEUM_LINK,
     curated,
     details,
+    edit,
+    ended,
     saving,
     searching,
+    start,
 )
 from support.curator_runs import artwork_id
 from support.fake_source import Museum
+from support.frame_requests import wait_until
 from support.scripted_model import Script
 
 REWRITTEN = (
@@ -39,10 +43,12 @@ def art_root(art_root: Path) -> Path:
     return art_root
 
 
-def describing(artwork: str, **details: Any) -> Script:
+def describing(
+    artwork: str, *, words: str = "Signac La Rochelle", **details: Any
+) -> Script:
     return Script(
         [
-            searching("Signac La Rochelle"),
+            searching(words),
             saving(
                 artwork,
                 verdict="the same work",
@@ -122,22 +128,115 @@ def test_without_a_description_from_a_source_there_is_none(
     assert details(client, signac)["description"] is None
 
 
+FROM_THE_FILE = (
+    "The description of this work is from its file, which is never rewritten."
+)
+FROM_THE_USER = "The user wrote or cleared the description of this work, so it stays."
+NOT_MISSING = "This work has a description, and you only fill in what is missing."
+SAVE_WITHOUT = (
+    " Save the details again without a description, with notes that do not mention one."
+)
+
+
+def describing_and_saving_again(artwork: str, words: str) -> Script:
+    """A model that saves a description with its notes, and then the same match
+    without one."""
+    script = describing(
+        artwork, words=words, description=REWRITTEN, notes="Rewrote it."
+    )
+    script.turns.append(
+        saving(artwork, verdict="the same work", result=0, notes="Found the year.")
+    )
+    return script
+
+
 def test_a_description_from_the_file_or_the_user_is_never_rewritten(
-    client: TestClient, scripts: list[Script], signac: str
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
 ) -> None:
     welle = artwork_id(client, "Die Welle.jpg")
-    client.patch(f"/api/art/{quote(signac, safe='')}", json={"description": "Mine."})
-    scripts.extend(
-        [
-            describing(welle, description=REWRITTEN),
-            describing(signac, description=REWRITTEN),
-        ]
-    )
+    edit(client, signac, {"description": "Mine."})
+    from_file = describing_and_saving_again(welle, "Die Welle")
+    from_user = describing_and_saving_again(signac, "La Rochelle")
+    scripts.extend([from_user, from_file])
+
+    curated(client, signac)
+    museum.answers["/search"] = {"data": [{**LA_ROCHELLE, "title": "Die Welle"}]}
+    curated(client, welle)
+
+    for script, why in ((from_file, FROM_THE_FILE), (from_user, FROM_THE_USER)):
+        assert script.answers[1] == {"problem": why + SAVE_WITHOUT}
+    kept = {welle: "A wave, as the file tells it.", signac: "Mine."}
+    for artwork, description in kept.items():
+        work = details(client, artwork)
+        assert work["description"] == description
+        assert work["curators_notes"] == "Found the year."
+        assert (work["year"], work["curation_status"]) == (1912, "curated")
+
+
+def test_a_description_that_the_user_cleared_stays_empty(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    welle = artwork_id(client, "Die Welle.jpg")
+    edit(client, welle, {"description": None})
+    script = describing(welle, description=REWRITTEN)
+    scripts.append(script)
 
     curated(client, welle)
+
+    assert script.answers[1] == {"problem": FROM_THE_USER + SAVE_WITHOUT}
+    assert details(client, welle)["description"] is None
+
+
+def test_a_description_of_the_curator_stays_when_only_what_is_missing_is_filled_in(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    other = "Boats lie in the harbour. The sky is light."
+    refused = describing(signac, description=other)
+    scripts.extend(
+        [
+            describing(signac, description=REWRITTEN),
+            refused,
+            describing(signac, description=other),
+        ]
+    )
     curated(client, signac)
 
-    assert details(client, welle)["description"] == "A wave, as the file tells it."
+    curated(client, signac, chosen(["details"], again=False))
+
+    assert refused.answers[1] == {"problem": NOT_MISSING + SAVE_WITHOUT}
+    assert details(client, signac)["description"] == REWRITTEN
+
+    curated(client, signac)
+
+    assert details(client, signac)["description"] == other
+
+
+def test_a_missing_description_is_filled_in_when_only_what_is_missing_is(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    scripts.append(describing(signac, description=REWRITTEN))
+
+    curated(client, signac, chosen(["details"], again=False))
+
+    assert details(client, signac)["description"] == REWRITTEN
+
+
+def test_a_description_that_the_user_writes_while_the_curator_is_busy_stays(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    # The Curator saved its own already, and the task is not done yet.
+    script = describing(signac, description=REWRITTEN)
+    script.turns.append([("read_artwork", {"id": signac})])
+    script.hold_before = 3
+    scripts.append(script)
+    start(client, signac)
+    wait_until(lambda: len(script.requests) == 3, "the Curator saved its details")
+
+    edit(client, signac, {"description": "Mine."})
+    script.gate.set()
+    ended(client, signac)
+
+    assert "saved" in script.answers[1]
     assert details(client, signac)["description"] == "Mine."
 
 

@@ -17,8 +17,20 @@ from artwall.artworks.record import Candidate
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.choices import EVERYTHING, Choices
-from artwall.catalog.curation import CURATOR, Curation, Suggested, Value
+from artwall.catalog.curation import (
+    CURATOR,
+    Curated,
+    Curation,
+    Suggested,
+    Value,
+    why_it_stays,
+)
 from artwall.catalog.lists.entries import ListEntry
+from artwall.curator.curating.staying import (
+    refuse_when_it_stays,
+    those_that_stay,
+    told_more,
+)
 from artwall.curator.curating.titles import NOT_ACCEPTED, check_title
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.answers import Answer
@@ -38,10 +50,6 @@ NOT_IN_TASK = "You can only save the details of the works of art of this task."
 NOT_FOUND = (
     "There is no result with this reference in this task. A match must be a result"
     " that a source returned in this task."
-)
-SAVE_AGAIN = (
-    "The source tells more about this result now. To use its style or description,"
-    " save the details again."
 )
 Notes = Annotated[
     str,
@@ -274,10 +282,16 @@ def save_details_tool(
         only with the reference of the result that is the same work, or "no clear
         match"."""
         record = await run_in_threadpool(ctx.deps.library.catalog.curators_art.find, id)
-        if record is None or id not in artwork_ids:
+        # What the user has decides what stays, also what the Curator may not know.
+        stored = await run_in_threadpool(ctx.deps.library.catalog.find, id)
+        if record is None or stored is None or id not in artwork_ids:
             raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
         ctx.deps.doing("Saving the details")
-        fields = {}
+        status: Curated = "curated" if verdict == "the same work" else "unable-to-match"
+        if description:
+            # Before anything else, because looking further would be for nothing.
+            refuse_when_it_stays(stored, choices, status)
+        fields: dict[OriginField, tuple[Value, Origin]] = {}
         match = None
         other_title = ""
         late: dict[str, object] = {}
@@ -291,14 +305,14 @@ def save_details_tool(
                 ctx.deps,
                 record,
                 before,
-                replaces="details" in choices.again or not record.title,
+                replaces=why_it_stays(stored, "title", choices, status) is None,
             )
             found = await with_details(ctx, before)
             if found.result != before.result:
                 # The model chose it without having seen these.
                 late = {
                     "result": result_for_model(match_reference, found.result),
-                    "more": SAVE_AGAIN,
+                    "more": told_more(stored, choices, status),
                 }
             fields = _matched(found)
             match = _candidate(found, "")
@@ -317,7 +331,7 @@ def save_details_tool(
             raise RefusedError(NOT_ACCEPTED, "Write notes for the user.")
         # By the ID of the task, which a scan may have renamed meanwhile.
         saved[id] = Curation(
-            status="curated" if verdict == "the same work" else "unable-to-match",
+            status=status,
             notes=shortened(f"{other_title} {_plain(notes)}".strip(), MAX_NOTES),
             fields=fields,
             tags=dict.fromkeys(chosen_tags, CURATOR),
@@ -331,7 +345,11 @@ def save_details_tool(
             ),
         )
         return Answer(
-            {"saved": "Kept. The details are saved once you are done.", **late},
+            {
+                "saved": "Kept. The details are saved once you are done.",
+                **those_that_stay(stored, fields, choices, status),
+                **late,
+            },
             (f"Saved the details of {named(record)}",),
         )
 

@@ -162,6 +162,12 @@ def details(client: TestClient, artwork: str) -> dict[str, Any]:
     return found
 
 
+def edit(client: TestClient, artwork: str, changes: dict[str, Any]) -> None:
+    """Save what a user changed about a work."""
+    response = client.patch(f"/api/art/{quote(artwork, safe='')}", json=changes)
+    assert response.status_code == 200, response.text
+
+
 def matching_each(words: str) -> Script:
     """A model that searches once, and finds the first result the same work as each
     work of its task, after looking at the pictures. So it has to see pictures, and
