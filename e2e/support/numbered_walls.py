@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
-from playwright.sync_api import Browser, Page, Route
+from playwright.sync_api import Browser, Frame, Page, Route
 
 from pages.wall import wait_for_artwork
 from support.addresses import plain
@@ -36,7 +36,7 @@ def wait_for_detail(page: Page, title: str) -> None:
     page.get_by_role("heading", level=1, name=title, exact=True).wait_for()
 
 
-def wait_for_zoom(page: Page) -> None:
+def wait_for_zoom(page: Page | Frame) -> None:
     """Wait until a zoom between the wall and an artwork is over. Until then the
     browser shows pictures of the pages, which nothing can be clicked on."""
     page.wait_for_function("document.documentElement.dataset.zoom === undefined")

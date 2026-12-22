@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from playwright.sync_api import Browser, Route, expect
 
@@ -55,6 +56,32 @@ def test_the_curator_starts_shows_what_it_does_and_pauses(
 
         wait_for_artwork(page)
         expect(page).to_have_url(f"{page.url.split('?')[0]}?status=curated")
+
+
+def test_a_work_that_is_done_opens_in_the_page_itself(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    with curator_ready(
+        browser, art_root, tmp_path / "data", museum, held=False
+    ) as (page, _):
+        start_run(page)
+        # The wall had a search that the work does not match.
+        page.goto("/curator?q=nothing", wait_until="domcontentloaded")
+        expect(progress(page)).to_contain_text("3 of 3 works")
+        page.evaluate("window.samePage = true")
+        just_done = progress(page).get_by_role("list", name="Just done")
+
+        just_done.get_by_role("link").first.click()
+        back = page.get_by_role("link", name="Back to wall")
+        expect(back).to_be_visible()
+        page.go_back(wait_until="commit")
+        expect(progress(page)).to_contain_text("3 of 3 works")
+
+        just_done.get_by_role("link").first.click()
+        back.click()
+        expect(page.locator("#wall [data-artwork-id]")).to_have_count(3)
+        assert urlsplit(page.url)[2:4] == ("/", "")
+        assert page.evaluate("window.samePage")
 
 
 def test_the_wall_shows_the_progress_on_the_ledge_and_in_the_menu(

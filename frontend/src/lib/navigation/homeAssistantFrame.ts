@@ -13,6 +13,9 @@ import { PREFIX, withoutPrefix, withPrefix } from "./prefix";
 /** Null outside Home Assistant, also when only the frame itself is opened. */
 const house = PREFIX !== "" && window.parent !== window ? window.parent : null;
 
+/** Whether Artwall runs in its frame in Home Assistant. */
+export const inHomeAssistant = house !== null;
+
 /** An answer takes milliseconds; an old Home Assistant that never gives one should
  * not keep the page empty. */
 const ANSWER_MS = 1500;

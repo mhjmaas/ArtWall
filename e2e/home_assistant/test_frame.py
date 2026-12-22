@@ -15,6 +15,7 @@ from pages.home_assistant import expect_heading, expect_titles, inside, opened_p
 from pages.wall import artwork_link
 from support.folder_walls import DESKTOP, PHONE, fill_folders
 from support.home_assistant import PANEL
+from support.numbered_walls import wait_for_zoom
 
 
 @pytest.fixture
@@ -127,3 +128,45 @@ def test_every_page_fits_beside_the_sidebar(
         assert inside(page).evaluate(fits)
         open_first(page, "Trees 000")
         assert inside(page).evaluate(fits)
+
+
+# Notes each zoom, also those of pages that are loaded later.
+COUNT_ZOOMS = """
+    const zoom = document.startViewTransition.bind(document);
+    window.zooms = 0;
+    document.startViewTransition = (...options) => {
+        window.zooms += 1;
+        return zoom(...options);
+    };
+"""
+APPLE = """
+    Object.defineProperty(Navigator.prototype, "vendor", {
+        get: () => "Apple Computer, Inc.",
+    });
+"""
+
+
+@pytest.mark.parametrize(("vendor", "zooms"), [(APPLE, 0), ("", 1)])
+def test_only_safari_goes_to_a_wall_it_did_not_show_before_without_a_zoom(
+    browser: Browser, art: Path, tmp_path: Path, vendor: str, zooms: int
+) -> None:
+    """In a frame, Safari would not paint the wall after that zoom."""
+    with opened_panel(browser, art, tmp_path / "data") as (page, _):
+        open_first(page, "Trees 000")
+        page.wait_for_url("**/artwork/*")
+        page.emulate_media(reduced_motion="no-preference")
+        page.add_init_script(vendor + COUNT_ZOOMS)
+        page.reload(wait_until="domcontentloaded")
+        expect_heading(page, "Trees 000")
+
+        inside(page).get_by_role("link", name="Back to wall").click()
+        expect_titles(page, 5)
+        assert inside(page).evaluate("window.zooms") == zooms
+
+        # From here on the wall was shown, and every browser zooms.
+        artwork_link(inside(page), "Trees 000").click()
+        expect_heading(page, "Trees 000")
+        wait_for_zoom(inside(page))
+        inside(page).get_by_role("link", name="Back to wall").click()
+        expect_titles(page, 5)
+        assert inside(page).evaluate("window.zooms") == zooms + 2

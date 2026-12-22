@@ -33,7 +33,7 @@ import { useFormEntry } from "./useFormEntry";
 import { useWallData } from "@/features/wall/hooks/useWallData";
 import { useWallEntry } from "./useWallEntry";
 import { useWallReturn } from "./useWallReturn";
-import { positionOf, type FilterState } from "@/lib/wallState";
+import { initialFilters, positionOf, type FilterState } from "@/lib/wallState";
 
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
@@ -255,6 +255,18 @@ export function useNavigation() {
     setView({ ...WALL, curator: true });
   };
 
+  /** Open a work that the Curator finished, one entry after its page. */
+  const openDetailFromCurator = (artworkId: string) => {
+    pushEntry({ openedFromWall: false }, detailPath(artworkId, initialFilters));
+    setClosedNote(null);
+    // It may not match the filters that the wall had.
+    wall.returnTo(
+      initialFilters,
+      centered(artworkId, positionOf(state.batches, artworkId)),
+    );
+    setView({ ...WALL, detail: { artworkId, error: null } });
+  };
+
   /** Open Artwall setup at one of its parts, in the place of the Curator's page. */
   const openSetupFromCurator = (panel: string) => {
     replaceEntry(
@@ -430,6 +442,7 @@ export function useNavigation() {
     openSetup,
     openSourcesFromSetup,
     openCurator,
+    openDetailFromCurator,
     openSetupFromCurator,
     openSetupFromArtwork,
     openFirstSetup,

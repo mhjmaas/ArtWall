@@ -1,5 +1,6 @@
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { zoomIn, zoomOut } from "@/features/detail/detailZoom";
+import { inHomeAssistant } from "@/lib/navigation/homeAssistantFrame";
 import type { View } from "@/lib/navigation/navigationView";
 import { currentLocation, wallPath, type AppLocation } from "@/lib/navigation/routing";
 import { positionOf, type FilterState, type WallState } from "@/lib/wallState";
@@ -9,6 +10,9 @@ const ON_THE_WALL: Pick<AppLocation, "detail" | "sources" | "setup"> = {
   sources: false,
   setup: false,
 };
+
+// Every browser on an iPhone or iPad has Safari's engine too, and this vendor.
+const isSafari = navigator.vendor.startsWith("Apple");
 
 /**
  * Zoom in from the wall to an artwork, and out again to the wall. After going on
@@ -23,6 +27,25 @@ export function useWallReturn(
   const revealRef = useRef<number | null>(null);
   // Opening waits a frame for the zoom, and a second press would open it twice.
   const openingRef = useRef(false);
+  const wallSeenRef = useRef(false);
+  const { detail, sources, setup, curator, firstSetup } = view;
+  const onWall = !detail && !sources && !setup && !curator && !firstSetup;
+  const wallShows = onWall && batches.size > 0;
+  useEffect(() => {
+    if (wallShows) {
+      wallSeenRef.current = true;
+    }
+  }, [wallShows]);
+
+  /** In a frame, Safari leaves the page empty until it is resized after a zoom out
+   * to a wall that it did not show before. The wall then comes at once. */
+  const leave = (artworkId: string, change: () => void) => {
+    if (inHomeAssistant && isSafari && !wallSeenRef.current) {
+      change();
+    } else {
+      zoomOut(artworkId, change);
+    }
+  };
 
   /** The artwork whose page closes for the wall at this address, if one does. */
   const leftFor = ({
@@ -63,7 +86,7 @@ export function useWallReturn(
     }
     // A swipe back has its own motion in some browsers, which already shows it.
     if (left && !event.hasUAVisualTransition) {
-      zoomOut(left, follow);
+      leave(left, follow);
     } else {
       follow();
     }
@@ -74,7 +97,7 @@ export function useWallReturn(
     const left = leftFor(ON_THE_WALL);
     if (left) {
       reveal(left, filters);
-      zoomOut(left, change);
+      leave(left, change);
     } else {
       change();
     }

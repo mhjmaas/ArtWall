@@ -8,11 +8,16 @@ import {
 } from "./queueApi";
 import { count, heading, headingText, wikiArtWait } from "./queueWords";
 
+interface QueueLink {
+  href: string;
+  onOpen: () => void;
+}
+
 export interface QueueLinks {
   /** The wall with the works of a status. */
-  status: (status: CurationStatus) => { href: string; onOpen: () => void };
+  status: (status: CurationStatus) => QueueLink;
   /** The page of a work. */
-  work: (id: string) => string;
+  work: (id: string) => QueueLink;
 }
 
 function about(work: FinishedWork): string {
@@ -76,17 +81,20 @@ export default function QueueProgress({
             Just done
           </h2>
           <ul className="queue-done" aria-labelledby="just-done">
-            {status.finished.map((work) => (
-              <li key={work.id}>
-                <a href={links.work(work.id)}>
-                  <img src={thumbnailOf(work.id)} alt="" />
-                  <span>
-                    <b>{work.title}</b>
-                    <span>{about(work)}</span>
-                  </span>
-                </a>
-              </li>
-            ))}
+            {status.finished.map((work) => {
+              const link = links.work(work.id);
+              return (
+                <li key={work.id}>
+                  <a href={link.href} onClick={followInPage(link.onOpen)}>
+                    <img src={thumbnailOf(work.id)} alt="" />
+                    <span>
+                      <b>{work.title}</b>
+                      <span>{about(work)}</span>
+                    </span>
+                  </a>
+                </li>
+              );
+            })}
           </ul>
         </>
       )}

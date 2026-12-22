@@ -138,7 +138,10 @@ export default function App() {
               onOpen: () => navigation.openWall(only),
             };
           },
-          work: (id) => detailPath(id, initialFilters),
+          work: (id) => ({
+            href: detailPath(id, initialFilters),
+            onOpen: () => navigation.openDetailFromCurator(id),
+          }),
         }}
       />
     );
