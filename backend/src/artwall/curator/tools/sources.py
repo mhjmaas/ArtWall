@@ -35,7 +35,8 @@ from artwall.curator.tools.searching import (
     switched_on,
     waiting,
 )
-from artwall.curator.tools.title_search import with_title_search, words_key
+from artwall.curator.tools.title_alone import words_key
+from artwall.curator.tools.title_search import with_title_search
 from artwall.curator.workbench import Workbench
 from artwall.lookup.client import SourceError
 from artwall.lookup.pace import Priority

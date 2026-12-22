@@ -19,9 +19,9 @@ from artwall.curator.curating.matching.confirmed import (
     has_seen_both,
     is_recognized,
 )
-from artwall.curator.curating.matching.words import has_word, share_most, words_of
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.places import file_names_of
+from artwall.curator.words import GENERAL_WORDS, has_word, share_most, words_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
@@ -44,13 +44,6 @@ CANNOT_LOOK = (
 MAX_TITLE_IN_NOTES = 80
 COMPARED = (
     "Artwall’s comparison of the pictures confirmed it; the Curator did not see them."
-)
-# Words that say what kind of work it is, so that many works have them.
-_GENERAL_WORDS = frozenset(
-    "composition head landscape life nature portrait scene self still study view"
-    " bildnis kopf landschaft selbstbildnis selbstportrat stillleben studie"
-    " autoportrait etude morte paysage tete vue"
-    " landschap portret stilleven zelfportret".split()
 )
 # What says that it is another work than the one that is called the same.
 _OTHER_VERSIONS = frozenset(
@@ -104,7 +97,7 @@ def _is_same(own: str, title: str, artists: set[str]) -> bool:
     if share_most(ours, theirs):
         return True
     shared = sum(has_word(ours, word) for word in theirs)
-    return shared == len(theirs) and len(theirs - _GENERAL_WORDS) >= 2
+    return shared == len(theirs) and len(theirs - GENERAL_WORDS) >= 2
 
 
 def _numbers(text: str) -> set[int]:

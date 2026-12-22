@@ -17,6 +17,13 @@ _SMALL_WORDS = frozenset(
     " al alla con da dal del della di e el gli i il las lo los nel nella per un una y"
     " untitled painting".split()
 )
+# Words that say what kind of work it is, so that many works have them.
+GENERAL_WORDS = frozenset(
+    "composition head landscape life nature portrait scene self still study view"
+    " bildnis kopf landschaft selbstbildnis selbstportrat stillleben studie"
+    " autoportrait etude morte paysage tete vue"
+    " landschap portret stilleven zelfportret".split()
+)
 _ALIKE = 0.85
 """How alike two spellings of a word are, as difflib counts it."""
 _LONG_WORD = 5

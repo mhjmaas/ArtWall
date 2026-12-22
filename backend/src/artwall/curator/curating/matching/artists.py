@@ -11,13 +11,13 @@ from difflib import SequenceMatcher
 
 from artwall.art_root.file_names import NamedWork, read_file_name
 from artwall.artworks.record import ArtworkRecord
-from artwall.curator.curating.matching.words import (
+from artwall.curator.tools.places import file_names_of
+from artwall.curator.words import (
     has_word,
     in_order,
     share_most,
     words_of,
 )
-from artwall.curator.tools.places import file_names_of
 from artwall.lookup.search import SourceResult
 
 # The words of a name that says that nobody knows it.
