@@ -94,3 +94,31 @@ def test_without_a_match_the_details_stay_and_the_candidates_are_kept(
     ]
     assert work["curator_candidates"][0]["artist"] == "Paul Signac"
     assert work["curator_candidates"][0]["year"] == 1912
+
+
+def test_a_match_without_its_result_is_refused_and_the_earlier_save_stays(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    """A model that saves again, for the tags say, can forget to repeat the result."""
+    script = Script(
+        [
+            searching("Signac La Rochelle"),
+            saving(signac, verdict="the same work", result=0),
+            saving(signac, verdict="the same work", tags=["boats"]),
+        ]
+    )
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert script.answers[2]["problem"] == (
+        "Give the reference of the result that is the same work as result. Without one,"
+        " say “no clear match”."
+    )
+    work = details(client, signac)
+    assert (work["title"], work["artist"], work["year"]) == (
+        "La Rochelle",
+        "Paul Signac",
+        1912,
+    )
+    assert work["tags"] == ["harbour"]

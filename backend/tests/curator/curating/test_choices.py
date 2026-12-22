@@ -23,7 +23,6 @@ def test_without_the_details_it_gets_no_tool_to_search_the_sources(
     curated(client, signac, chosen(["collections"], again=False))
 
     assert not SOURCE_TOOLS & set(script.offered[0])
-    assert "read_lists" in script.offered[0]
     assert details(client, signac)["collections"] == ["Harbours and boats"]
 
 
@@ -56,15 +55,12 @@ def test_its_goal_says_what_stays(
     curated(client, signac)
     curated(client, signac, chosen(["style", "tags"], again=True))
 
-    names_stay = (
-        "You can add tags and collections, but never take off those from the file or"
-        " the user"
-    )
+    names_stay = "You can add {}, but never take off those from the file or the user"
     description_stays = "A description from the file or the user always stays"
     goal = everything.instructions[0] or ""
     assert description_stays in goal
     assert "do not look for another" in goal
-    assert names_stay in goal
+    assert names_stay.format("tags and collections") in goal
     goal = lists_only.instructions[0] or ""
-    assert names_stay in goal
+    assert names_stay.format("tags") in goal
     assert description_stays not in goal

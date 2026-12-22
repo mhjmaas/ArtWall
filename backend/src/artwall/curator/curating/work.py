@@ -61,10 +61,12 @@ async def curate_work(
     try:
         wikiart = await run_in_threadpool(curator.library.wikiart_per_hour)
         wikipedia = await run_in_threadpool(curator.library.uses_wikipedia)
+        lists = await run_in_threadpool(curator.library.catalog.lists.lists)
         task = curating_task(
             artwork_ids,
             saved,
             work.choices,
+            lists=lists,
             wikiart=wikiart is not None,
             wikipedia=wikipedia,
         )

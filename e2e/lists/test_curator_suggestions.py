@@ -23,7 +23,8 @@ from support.folder_walls import PHONE
 SUGGESTING = [
     SEARCH,
     saving(
-        notes="No result is clearly yours. Its dots fit none of your styles.",
+        notes="No result is clearly yours.",
+        why_no_style="Its dots fit none of your styles.",
         suggestions=[
             {
                 "list": "style",

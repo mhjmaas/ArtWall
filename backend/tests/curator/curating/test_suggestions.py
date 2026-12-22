@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 
 from support.curating import curated, details, edit, saving
 from support.curator_runs import artwork_id
-from support.list_requests import names
+from support.list_requests import change, names
 from support.scripted_model import Script
 
 POINTILLISM = {
@@ -33,6 +33,9 @@ def suggesting(client: TestClient, scripts: list[Script], *files: str) -> list[s
             [
                 saving(
                     work,
+                    style=None,
+                    why_no_style="Its dots are none of these.",
+                    tags=None,
                     suggestions=[
                         POINTILLISM,
                         {"list": "tag", "name": "Dots", "what_belongs_here": "Dots."},
@@ -118,4 +121,23 @@ def test_an_entry_that_the_lists_have_is_chosen_and_not_suggested(
 
     assert script.answers[0]["problem"] == (
         "Your styles have “Neo-Impressionism” already. Choose it instead."
+    )
+
+
+def test_an_entry_that_is_switched_off_is_not_to_be_chosen_nor_suggested(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    """The task does not tell the Curator of it."""
+    change(client, "styles", name="Neo-Impressionism", curator_may_use=False)
+    suggesting_it = saving(
+        signac, suggestions=[{**POINTILLISM, "name": "Neo-Impressionism"}]
+    )
+    script = Script([suggesting_it])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert script.answers[0]["problem"] == (
+        "Your styles have “Neo-Impressionism” already. You may not use it, so leave it"
+        " out."
     )

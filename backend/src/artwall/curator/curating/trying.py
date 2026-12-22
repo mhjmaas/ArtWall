@@ -144,10 +144,15 @@ async def _try_way(
         saved: Saved = {}
         wikiart = await run_in_threadpool(curator.library.wikiart_per_hour)
         wikipedia = await run_in_threadpool(curator.library.uses_wikipedia)
+        lists = await run_in_threadpool(curator.library.catalog.lists.lists)
         started = time.monotonic()
         outcome = await curator.run(
             curating_task(
-                group, saved, wikiart=wikiart is not None, wikipedia=wikipedia
+                group,
+                saved,
+                lists=lists,
+                wikiart=wikiart is not None,
+                wikipedia=wikipedia,
             ),
             ways=Ways(code=way.at_once, pictures=pictures),
             keep_steps=False,

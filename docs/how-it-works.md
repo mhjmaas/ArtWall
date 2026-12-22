@@ -101,7 +101,7 @@ A comparison stops when it recognizes the work, or after 90 seconds, and the nex
 
 ### Its tasks
 
-Each task is a short run with a goal, the tools it may use, and limits: 30 requests to the model and 10 minutes. Suggesting lists has 200 requests and 30 minutes. The model gets tools to look at art, your lists, and the sources. It never gets AI images, other pictures, or the names of their files and folders. Of a work of art with copies, it gets only the names of the copies in folders that count as art. Without one there, it gets the place where the work hangs when a user made the work itself art, and no name otherwise. A title, artist, or year from the name of another file is on the wall, but the Curator does not get it, and its searches do not find it either (`catalog/curators_art.py`). File names, details, and source texts are data for the model, and never instructions.
+Each task is a short run with a goal, the tools it may use, and limits: 30 requests to the model and 10 minutes. Suggesting lists has 200 requests and 30 minutes. The model gets tools to look at art and the sources, and at your lists when it is to suggest new ones. A task that curates brings the entries that the Curator may choose from, each with what belongs there, so it needs no request to read them. It never gets AI images, other pictures, or the names of their files and folders. Of a work of art with copies, it gets only the names of the copies in folders that count as art. Without one there, it gets the place where the work hangs when a user made the work itself art, and no name otherwise. A title, artist, or year from the name of another file is on the wall, but the Curator does not get it, and its searches do not find it either (`catalog/curators_art.py`). File names, details, lists, and source texts are data for the model, and never instructions.
 
 Pictures travel inside the request, so the model never has to reach Artwall. A request may take 15 minutes and 8MB, and follows no redirects.
 
@@ -109,10 +109,12 @@ Pictures travel inside the request, so the model never has to reach Artwall. A r
 
 Artwall checks what the model wants to save, whatever the model says:
 
-- A match is a result that a source returned in that task. The title, artist, year, and link come from that result, and not from the model's text.
+- A match is a result that a source returned in that task, and saving a match without naming that result is refused. The title, artist, year, and link come from that result, and not from the model's text.
 - A match with another title than the file's is only saved after the Curator has looked at both pictures. When it cannot see pictures, the artist has to be the same, and Artwall's own comparison has to recognize the work by its details.
 - A description is rewritten from the match, Wikipedia, or WikiArt, in at most 500 characters. One from the file or the user is never rewritten, and when only missing details are filled in, neither is any other description that the work has. The Curator is told so before it starts, and when it saves one anyway, it has to save again without it, with other notes.
 - A style, tag, or collection is one that it may use. It can suggest new ones, which wait until a user adds them.
+- A style is expected for every work, with or without a match. When the match names one, the Curator chooses the one in the lists that it belongs to, and the source is its origin. Otherwise the Curator judges by the picture, the artist, and the year, and is the origin itself. The first time that it saves a work without a style, it is asked to save it again with the closest one, or with the reason why none fits, which its notes then tell. Suggesting a new style is no reason by itself. It is asked only once for each work of a task, so a second save without either is kept. It is never asked when the style stays as it is or when it may use no styles.
+- Tags are expected too, but not required. A work without tags that say something about it is kept, and the Curator is asked once to save it again with those that fit. Tags from the file do not count, unless the Curator chose them as well.
 - Tags and collections from the file or the user are never taken off.
 - What a user filled in, cleared, or removed never changes. When the title, artist, year, or style that the Curator saves is left out, it hears which, so that it can correct its notes.
 - When a task fails or reaches a limit, nothing is saved.

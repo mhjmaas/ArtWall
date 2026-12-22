@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from typing import Annotated, Literal
 
 from fastapi.concurrency import run_in_threadpool
@@ -25,15 +26,17 @@ from artwall.curator.curating.choosing import (
     Name,
     Names,
     SuggestionInput,
+    style_origin,
     suggested,
     usable,
 )
+from artwall.curator.curating.missing import Asked, missing_after
 from artwall.curator.curating.staying import (
     refuse_when_it_stays,
     those_that_stay,
     told_more,
 )
-from artwall.curator.curating.texts import MAX_NOTES, Notes, plain
+from artwall.curator.curating.texts import Notes, Reason, plain, whole_notes
 from artwall.curator.curating.titles import NOT_ACCEPTED, check_title
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.answers import Answer
@@ -45,10 +48,13 @@ from artwall.curator.tools.sources import (
     with_details,
 )
 from artwall.curator.workbench import Workbench
-from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
 
 NOT_IN_TASK = "You can only save the details of the works of art of this task."
+NO_RESULT = (
+    "Give the reference of the result that is the same work as result. Without one, say"
+    " “no clear match”."
+)
 NOT_FOUND = (
     "There is no result with this reference in this task. A match must be a result"
     " that a source returned in this task."
@@ -126,10 +132,6 @@ COMPARE_FIRST = (
     " the same work."
 )
 NOT_THE_MATCH = "Rewrite a description only from the result that is the same work."
-STYLE_NOT_NAMED = (
-    "A style comes from a source only when the result that is the same work names"
-    " one. Otherwise choose it yourself, without style_from."
-)
 
 
 def _described(
@@ -164,22 +166,12 @@ def _described(
     return text, Origin("curator", found.source.name, found.result.link)
 
 
-def _style_origin(
-    ctx: RunContext[Workbench], style_from: str | None, match: str | None
-) -> Origin:
-    """Return the origin of a style: the match that names one, or the Curator."""
-    if not style_from:
-        return CURATOR
-    if style_from != match or not _found(ctx, style_from).result.style:
-        raise RefusedError(NOT_ACCEPTED, STYLE_NOT_NAMED)
-    return _found(ctx, style_from).origin
-
-
 def save_details_tool(
     artwork_ids: tuple[str, ...], saved: Saved, choices: Choices = EVERYTHING
 ) -> Callable[..., Awaitable[Answer]]:
     """Return the tool for the works of a task, which looks at what the user chose.
     It keeps what it accepts in saved, by Artwork ID, until the task is done."""
+    asked = Asked()
 
     async def save_details(
         ctx: RunContext[Workbench],
@@ -193,6 +185,7 @@ def save_details_tool(
         description_from: Reference | None = None,
         style: Name | None = None,
         style_from: Reference | None = None,
+        why_no_style: Reason | None = None,
         tags: Names | None = None,
         collections: Names | None = None,
         suggestions: Annotated[list[SuggestionInput], Field(max_length=5)]
@@ -206,16 +199,29 @@ def save_details_tool(
         stored = await run_in_threadpool(ctx.deps.library.catalog.find, id)
         if record is None or stored is None or id not in artwork_ids:
             raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
+        if stored.kind != "art":  # A user changed that since the line above.
+            raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
         ctx.deps.doing("Saving the details")
         status: Curated = "curated" if verdict == "the same work" else "unable-to-match"
         if description:
             # Before anything else, because looking further would be for nothing.
             refuse_when_it_stays(stored, choices, status)
+        if verdict == "the same work" and not result:
+            raise RefusedError(NOT_ACCEPTED, NO_RESULT)
+        match_reference = result if verdict == "the same work" else None
+        # Before the source is asked for its details, which it tells only once.
+        lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
+        if style:
+            [style] = usable(lists, "style", [style])
+        chosen_tags = usable(lists, "tag", tags or [])
+        chosen_collections = usable(lists, "collection", collections or [])
+        new_entries = suggested(lists, suggestions or [])
+        if not plain(notes):
+            raise RefusedError(NOT_ACCEPTED, "Write notes for the user.")
         fields: dict[OriginField, tuple[Value, Origin]] = {}
-        match = None
+        found = None
         other_title = ""
         late: dict[str, object] = {}
-        match_reference = result if verdict == "the same work" else None
         if match_reference in ctx.deps.articles:
             # What it read is about the match, whose source has the facts.
             match_reference = ctx.deps.articles[match_reference]
@@ -235,39 +241,46 @@ def save_details_tool(
                     "more": told_more(stored, choices, status),
                 }
             fields = _matched(found)
-            match = _candidate(found, "")
         if description:
             fields["description"] = _described(
                 ctx, record.id, description, description_from, match_reference
             )
-        lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
         if style:
-            [style] = usable(lists, "style", [style])
-            origin = _style_origin(ctx, style_from, match_reference)
+            origin = style_origin(style, style_from, match_reference, found)
             fields["style"] = (style, origin)
-        chosen_tags = usable(lists, "tag", tags or [])
-        chosen_collections = usable(lists, "collection", collections or [])
-        if not plain(notes):
-            raise RefusedError(NOT_ACCEPTED, "Write notes for the user.")
-        # By the ID of the task, which a scan may have renamed meanwhile.
-        saved[id] = Curation(
+        curation = Curation(
             status=status,
-            notes=shortened(f"{other_title} {plain(notes)}".strip(), MAX_NOTES),
+            notes=plain(notes),
             fields=fields,
             tags=dict.fromkeys(chosen_tags, CURATOR),
             collections=dict.fromkeys(chosen_collections, CURATOR),
-            suggestions=suggested(lists, suggestions or []),
-            match=match,
+            suggestions=new_entries,
+            match=_candidate(found, "") if found else None,
             candidates=()
             if verdict == "the same work"
             else tuple(
                 _candidate(_found(ctx, one.result), one.why) for one in considered or []
             ),
         )
+        switched_off = await run_in_threadpool(
+            ctx.deps.library.catalog.lists.switched_off
+        )
+        missing = missing_after(stored, curation, choices, lists, switched_off)
+        why = plain(why_no_style or "") if missing.style else ""
+        ask = {} if why else asked.ask_for_style(id, missing, lists)
+        if ask:
+            # With what the source told only now, which it will not tell again.
+            return Answer(
+                {**ask, **late}, (NOT_ACCEPTED,), failed=frozenset({NOT_ACCEPTED})
+            )
+        finished = whole_notes(other_title, curation.notes, why)
+        # By the ID of the task, which a scan may have renamed meanwhile.
+        saved[id] = replace(curation, notes=finished)
         return Answer(
             {
                 "saved": "Kept. The details are saved once you are done.",
                 **those_that_stay(stored, fields, choices, status),
+                **asked.ask_for_tags(id, missing),
                 **late,
             },
             (f"Saved the details of {named(record)}",),

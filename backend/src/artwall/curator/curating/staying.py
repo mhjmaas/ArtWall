@@ -75,4 +75,7 @@ def told_more(record: ArtworkRecord, choices: Choices, status: Curated) -> str:
     ]
     if not usable:
         return told
-    return f"{told} To use its {' or '.join(usable)}, save the details again."
+    return (
+        f"{told} To use its {' or '.join(usable)}, save the details again with"
+        " everything else the same."
+    )

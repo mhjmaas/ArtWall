@@ -15,7 +15,7 @@ from support.by_artist import (
     looking,
     saving_listed,
 )
-from support.curating import curated, details, saving, searching, start
+from support.curating import CHOSEN, curated, details, saving, searching, start
 from support.curator_runs import artwork_id
 from support.fake_source import Museum
 from support.fake_wikiart import BY_ARTIST, WikiArt, painting
@@ -137,7 +137,7 @@ def test_every_page_of_a_long_list_can_still_be_saved_from(
     def first_of_all(script: Script) -> list[tuple[str, dict[str, object]]]:
         reference = script.answers[0]["works"][0]["reference"]
         why = {"result": reference, "why": "Another place"}
-        given = {"id": winter, "verdict": "no clear match", "notes": "None."}
+        given = {"id": winter, "verdict": "no clear match", "notes": "None.", **CHOSEN}
         return [("save_details", {**given, "considered": [why]})]
 
     pages: Turn = [

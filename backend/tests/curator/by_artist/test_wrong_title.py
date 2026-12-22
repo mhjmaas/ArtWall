@@ -151,7 +151,8 @@ def test_pictures_that_never_reached_the_model_are_no_look(
     )
     save = (
         f"await save_details(id='{winter}', verdict='the same work',"
-        " result=reference, notes='The same.')"
+        " result=reference, notes='The same.',"
+        " style='Impressionism')"
     )
     script = Script([f"{program}raise ValueError('oops')", save, save])
     scripts.append(script)
@@ -176,7 +177,8 @@ def test_a_program_can_look_and_a_next_one_save(
     )
     save = (
         f"await save_details(id='{winter}', verdict='the same work',"
-        " result=reference, notes='The same.')"
+        " result=reference, notes='The same.',"
+        " style='Impressionism')"
     )
     scripts.append(Script([look, save]))
 

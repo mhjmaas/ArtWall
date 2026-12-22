@@ -18,6 +18,7 @@ from artwall.catalog.lists.entries import (
     describe_entry,
     find_entry,
     read_entries,
+    switched_off,
 )
 from artwall.catalog.lists.proposal import (
     ChosenLists,
@@ -86,6 +87,11 @@ class ListStore:
         """Return every list with how many artworks and saved searches use each."""
         with self._connect() as connection:
             return self._read(connection)
+
+    def switched_off(self) -> dict[ListName, set[str]]:
+        """Return the keys of the names that the Curator may not use, by list."""
+        with self._connect() as connection:
+            return switched_off(connection)
 
     def spelling(self, list_name: ListName, name: str) -> str | None:
         """Return a name as the list spells it, or None if it is not there."""

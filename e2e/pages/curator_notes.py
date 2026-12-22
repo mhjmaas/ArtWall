@@ -62,6 +62,7 @@ NO_MATCH = [
         ],
         notes="The file name only says Sunset One. No result is clearly yours.",
         tags=["evening"],
+        why_no_style="The picture is one plain colour.",
     ),
 ]
 

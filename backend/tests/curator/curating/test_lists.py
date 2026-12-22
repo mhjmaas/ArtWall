@@ -96,8 +96,9 @@ def test_only_entries_that_the_curator_may_use_are_accepted(
     refused = [answer["problem"] for answer in script.answers[:2]]
     assert refused == [
         (
-            "“Pointillism” is not in your styles that you may use. Choose another,"
-            " or none, and suggest a new one."
+            "“Pointillism” is not in your styles that you may use. Choose the"
+            " closest one that is, or say in why_no_style why none fits. You can suggest"
+            " a new one as well."
         ),
         (
             "“boats” is not in your tags that you may use. Choose others, or"
@@ -105,7 +106,7 @@ def test_only_entries_that_the_curator_may_use_are_accepted(
         ),
     ]
     work = details(client, signac)
-    assert work["style"] is None
+    assert work["style"] == "Impressionism"
     assert work["tags"] == ["harbour"]
 
 
@@ -137,3 +138,32 @@ def test_a_style_comes_from_a_source_only_when_the_match_names_one(
         )
     ] * 2
     assert details(client, signac)["style"] is None
+
+
+def test_a_style_that_the_match_names_has_the_source_as_its_origin(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    """Also when the Curator does not say where it is from."""
+    add(client, "styles", "Pointillism")
+    match = saving(signac, verdict="the same work", result=0, style="pointillism")
+    scripts.append(Script([searching("Signac La Rochelle"), match]))
+
+    curated(client, signac)
+
+    work = details(client, signac)
+    assert work["style"] == "Pointillism"
+    assert work["origins"]["style"]["name"] == "Museum 1"
+
+
+def test_all_names_that_a_list_lacks_are_told_at_once(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    script = Script([saving(signac, tags=["Dots", "harbour", "small  boats", "Quay"])])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert script.answers[0]["problem"] == (
+        "“Dots”, “small boats”, and “Quay” are not in your tags that you may use."
+        " Choose others, or suggest a new one."
+    )

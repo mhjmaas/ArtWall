@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import chosen
@@ -20,11 +22,11 @@ from support.scripted_model import Script
 USER = {"type": "user"}
 
 
-def matching(signac: str) -> Script:
+def matching(signac: str, **chosen_too: Any) -> Script:
     return Script(
         [
             searching("Signac La Rochelle"),
-            saving(signac, verdict="the same work", result=0),
+            saving(signac, verdict="the same work", result=0, **chosen_too),
         ]
     )
 
@@ -86,7 +88,7 @@ def test_the_curator_hears_which_fields_stay_and_can_correct_its_notes(
 def test_the_curator_hears_what_is_not_missing_when_it_only_fills_in_the_rest(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = matching(signac)
+    script = matching(signac, style=None, tags=None)
     scripts.append(script)
 
     curated(client, signac, chosen(["details"], again=False))

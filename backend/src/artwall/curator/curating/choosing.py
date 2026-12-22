@@ -1,5 +1,5 @@
-"""What the Curator chooses from the user's lists: checking the names that it chose or
-suggests."""
+"""What the Curator chooses from the user's lists: the entries that a task brings, and
+checking the names that it chose or suggests."""
 
 from __future__ import annotations
 
@@ -7,21 +7,34 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
+from artwall.artworks.origins import Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.curation import Suggested
-from artwall.catalog.lists.entries import ListEntry
-from artwall.curator.curating.texts import plain
+from artwall.catalog.choices import Choices, Part
+from artwall.catalog.curation import CURATOR, Suggested
+from artwall.catalog.lists.store import Lists
+from artwall.curator.curating.texts import listed, plain
 from artwall.curator.curating.titles import NOT_ACCEPTED
 from artwall.curator.exceptions import RefusedError
+from artwall.lookup.recent_results import FoundResult
 
 Name = Annotated[str, Field(max_length=100)]
 Names = Annotated[list[Name], Field(max_length=20)]
+# The parts of a work that are chosen from a list, in the order of the lists.
+LIST_OF: dict[Part, ListName] = {
+    "style": "style",
+    "tags": "tag",
+    "collections": "collection",
+}
 _PLURALS: dict[ListName, str] = {
     "style": "styles",
     "tag": "tags",
     "collection": "collections",
 }
+STYLE_NOT_NAMED = (
+    "A style comes from a source only when the result that is the same work names"
+    " one. Otherwise choose it yourself, without style_from."
+)
 
 
 class SuggestionInput(BaseModel):
@@ -36,48 +49,82 @@ class SuggestionInput(BaseModel):
     ]
 
 
-def suggested(
-    lists: dict[ListName, list[ListEntry]], suggestions: list[SuggestionInput]
-) -> tuple[Suggested, ...]:
-    """Return new entries for the lists, or refuse one that they have."""
-    chosen = []
-    for one in suggestions:
-        name = plain(one.name)
-        listed = {name_key(entry.name): entry.name for entry in lists[one.list]}
-        if name_key(name) in listed:
-            raise RefusedError(
-                NOT_ACCEPTED,
-                f"Your {_PLURALS[one.list]} have “{listed[name_key(name)]}”"
-                " already. Choose it instead.",
-            )
-        if name:
-            chosen.append(Suggested(one.list, name, plain(one.what_belongs_here)))
-    return tuple(chosen)
+def to_choose_from(lists: Lists, choices: Choices) -> dict[str, list[dict[str, str]]]:
+    """Return the entries that the Curator may use, of the lists that the user asked
+    it to choose from, as a task brings them."""
+    return {
+        _PLURALS[list_name]: [
+            {"name": entry.name, "what_belongs_here": entry.description}
+            for entry in lists[list_name]
+            if entry.curator_may_use
+        ]
+        for part, list_name in LIST_OF.items()
+        if part in choices.parts
+    }
 
 
-def usable(
-    lists: dict[ListName, list[ListEntry]], list_name: ListName, names: list[str]
-) -> tuple[str, ...]:
-    """Return names as the user's list spells them, or refuse one that the
-    Curator may not use."""
-    allowed = {
+def may_use(lists: Lists, list_name: ListName) -> dict[str, str]:
+    """Return the names that the Curator may use, by their keys."""
+    return {
         name_key(entry.name): entry.name
         for entry in lists[list_name]
         if entry.curator_may_use
     }
-    spelled = []
-    for name in names:
-        listed = allowed.get(name_key(name))
-        if listed is None:
-            choose = (
-                "Choose another, or none, and suggest a new one."
-                if list_name == "style"
-                else "Choose others, or suggest a new one."
+
+
+def usable(lists: Lists, list_name: ListName, names: list[str]) -> tuple[str, ...]:
+    """Return names as the user's list spells them, or refuse those that the
+    Curator may not use, all at once."""
+    allowed = may_use(lists, list_name)
+    unknown = [f"“{plain(name)}”" for name in names if name_key(name) not in allowed]
+    if unknown:
+        choose = (
+            "Choose the closest one that is, or say in why_no_style why none fits. You"
+            " can suggest a new one as well."
+            if list_name == "style"
+            else "Choose others, or suggest a new one."
+        )
+        raise RefusedError(
+            NOT_ACCEPTED,
+            f"{listed(unknown)} {'is' if len(unknown) == 1 else 'are'} not in your"
+            f" {_PLURALS[list_name]} that you may use. {choose}",
+        )
+    return tuple(dict.fromkeys(allowed[name_key(name)] for name in names))
+
+
+def suggested(
+    lists: Lists, suggestions: list[SuggestionInput]
+) -> tuple[Suggested, ...]:
+    """Return new entries for the lists, or refuse one that they have."""
+    new = []
+    for one in suggestions:
+        name = plain(one.name)
+        entries = {name_key(entry.name): entry for entry in lists[one.list]}
+        entry = entries.get(name_key(name))
+        if entry is not None:
+            # The task does not tell of the entries that are switched off.
+            what_to_do = (
+                "Choose it instead."
+                if entry.curator_may_use
+                else "You may not use it, so leave it out."
             )
             raise RefusedError(
                 NOT_ACCEPTED,
-                f"“{' '.join(name.split())}” is not in your {_PLURALS[list_name]}"
-                f" that you may use. {choose}",
+                f"Your {_PLURALS[one.list]} have “{entry.name}” already. {what_to_do}",
             )
-        spelled.append(listed)
-    return tuple(dict.fromkeys(spelled))
+        if name:
+            new.append(Suggested(one.list, name, plain(one.what_belongs_here)))
+    return tuple(new)
+
+
+def style_origin(
+    style: str, style_from: str | None, reference: str | None, match: FoundResult | None
+) -> Origin:
+    """Return the origin of a style: the match, given with its reference, when it
+    names the style or one that the Curator mapped to it, or else the Curator."""
+    named = match.result.style if match else None
+    if style_from and (style_from != reference or not named):
+        raise RefusedError(NOT_ACCEPTED, STYLE_NOT_NAMED)
+    if match and named and (style_from or name_key(named) == name_key(style)):
+        return match.origin
+    return CURATOR

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from support.curating import CHOSEN
 from support.fake_wikidata import Wikidata, item_id, name, text_value, time_value, work
 from support.paintings import as_file, brushwork
 from support.scripted_model import Calls, Script, Turn
@@ -71,6 +72,7 @@ def saving_listed(artwork: str, number: int = 0, **details: Any) -> Turn:
                     "verdict": "the same work",
                     "result": listed(script, number),
                     "notes": "The pictures are the same.",
+                    **CHOSEN,
                     **details,
                 },
             )

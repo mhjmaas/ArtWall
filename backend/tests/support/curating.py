@@ -41,6 +41,9 @@ ENTRANCE = {
 # One with the same title, of which the museum tells less.
 BARE_LA_ROCHELLE = {**ENTRANCE, "title": "La Rochelle", "style_title": None}
 LA_ROCHELLE_PICTURE = "/pictures/1/rochelle.jpg"
+# What a model chooses from the lists for every work, as its goal asks, so that a test
+# that is about something else gets no questions about it. None leaves one out.
+CHOSEN: dict[str, Any] = {"style": "Impressionism", "tags": ["harbour"]}
 MUSEUM_LINK = "https://museum.example/works/{}"
 
 
@@ -75,7 +78,8 @@ def looking_at(artwork: str, number: int = 0) -> Turn:
 
 
 def saving(artwork: str, **details: Any) -> Turn:
-    """A turn that saves details. A result given by its number among those that
+    """A turn that saves details, with what is chosen from the lists for every work
+    unless the test gives something else. A result given by its number among those that
     were found is told by its reference, as the model has it."""
     by_number = ("result", "description_from", "style_from")
 
@@ -98,6 +102,7 @@ def saving(artwork: str, **details: Any) -> Turn:
                     "id": artwork,
                     "verdict": "no clear match",
                     "notes": "Nothing clear.",
+                    **CHOSEN,
                     **given,
                 },
             )
@@ -191,6 +196,7 @@ def matching_each(words: str) -> Script:
                     "verdict": "the same work",
                     "result": found(script),
                     "notes": "The file name gives the title.",
+                    **CHOSEN,
                 },
             )
             for artwork in works(script)
@@ -212,6 +218,7 @@ def choosing_each(**chosen: Any) -> Script:
                     "id": artwork,
                     "verdict": "no clear match",
                     "notes": "Chosen from the lists.",
+                    **CHOSEN,
                     **chosen,
                 },
             )
