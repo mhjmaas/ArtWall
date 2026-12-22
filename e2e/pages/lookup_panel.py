@@ -32,7 +32,11 @@ def use_sources(
             assert page.request.delete(f"/api/sources/{source['id']}").ok
     for name, path in paths.items():
         settings = settings_with_pictures(
-            museum, name=name, search_address=f"{museum.base}{path}?q={{query}}"
+            museum,
+            name=name,
+            search_address=f"{museum.base}{path}?q={{query}}",
+            # So many that no test waits for them.
+            per_minute=6_000,
         )
         assert page.request.post("/api/sources", data=settings).ok
 

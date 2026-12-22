@@ -11,6 +11,7 @@ from support.curating import CHOSEN, curated, details, saving
 from support.fake_source import NOTHING, Answer, InTurns, Museum
 from support.fake_wikiart import SEARCH, WikiArt
 from support.fake_wikidata import Wikidata
+from support.giving_up import refused_for_the_picture
 from support.lookup_requests import add_museum
 from support.scripted_model import Calls, Script
 from support.wikiart_requests import give_keys
@@ -33,7 +34,8 @@ def test_a_search_that_failed_is_tried_again_and_reaches_the_curator(
     assert curated(client, winter)["result"] == "curated"
 
     assert "problem" in script.answers[0]["sources"][0]
-    assert "saved" in script.answers[1]
+    # The museum has the work, so the save is refused.
+    assert refused_for_the_picture(script.answers[1])
     told = told_again(script)
     assert "did not answer before" in told["why"]
     [found] = told["found"]
@@ -116,7 +118,8 @@ def test_a_request_that_the_curator_repeated_itself_is_done(
 def test_what_it_saved_stays_when_it_stops_after_hearing_more(
     client: TestClient, scripts: list[Script], winter: str, museum_only: Museum
 ) -> None:
-    museum_only.answers["/search"] = InTurns([DOWN, Answer({"data": [SNOW]})])
+    other = {**SNOW, "image_id": "none"}
+    museum_only.answers["/search"] = InTurns([DOWN, Answer({"data": [other]})])
     script = Script([searching_like(winter), saving(winter)])
     scripts.append(script)
 
@@ -154,6 +157,8 @@ def test_once_the_work_is_recognized_the_rest_is_not_asked(
             searching_like(winter, "Winter Landscape"),
             searching_like(winter, "Sisley snow"),
             saving(winter),
+            looking_at_it(winter),
+            saving_it(winter),
         ]
     )
     scripts.append(script)
@@ -161,7 +166,7 @@ def test_once_the_work_is_recognized_the_rest_is_not_asked(
     curated(client, winter)
 
     assert museum_only.paths.count("/search") == 3
-    assert details(client, winter)["curators_notes"] == "Nothing clear."
+    assert details(client, winter)["title"] == RIGHT_TITLE
 
 
 def test_a_work_waits_when_wikiarts_hour_ends_while_asking_again(

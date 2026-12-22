@@ -33,6 +33,12 @@ def has_word(words: set[str], word: str) -> bool:
     return bool(get_close_matches(word, long, 1, _ALIKE))
 
 
+def share_most(ours: set[str], theirs: set[str]) -> bool:
+    """Tell whether two titles share more than half of the words of the longer one."""
+    shared = sum(has_word(ours, word) for word in theirs)
+    return 2 * shared > max(len(ours), len(theirs))
+
+
 def words_of(text: str) -> set[str]:
     """Return the words of a text that say something, without accents."""
     return set(in_order(text))

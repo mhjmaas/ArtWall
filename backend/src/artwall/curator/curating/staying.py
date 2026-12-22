@@ -10,8 +10,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Curated, WhyItStays, why_it_stays
 from artwall.curator.curating.texts import listed
-from artwall.curator.curating.titles import NOT_ACCEPTED
-from artwall.curator.exceptions import RefusedError
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 
 WHY_THE_DESCRIPTION_STAYS: dict[WhyItStays, str] = {
     "not-looked-at": "You were not asked to look at the description of this work.",

@@ -11,8 +11,13 @@ from pydantic_ai import RunContext
 from artwall.artworks.search_text import searchable
 from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
+from artwall.curator.tools.references import (
+    UNKNOWN_REFERENCE,
+    Reference,
+    reference_in,
+    result_of,
+)
 from artwall.curator.tools.searching import result_for_model, switched_on
-from artwall.curator.tools.sources import UNKNOWN_REFERENCE, Reference
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.client import SourceError
@@ -52,9 +57,9 @@ async def read_wikiart(ctx: RunContext[Workbench], reference: Reference) -> Answ
     if wikiart is None:
         raise ToolProblemError(READING, SWITCHED_OFF)
     # An article that was read stands for its result.
+    reference = reference_in(workbench, reference)
     reference = workbench.articles.get(reference, reference)
-    known = reference in workbench.references
-    match = workbench.library.recent.get(reference) if known else None
+    match = result_of(workbench, reference)
     if match is None:
         raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
     if match.source.id == WIKIART_ID:

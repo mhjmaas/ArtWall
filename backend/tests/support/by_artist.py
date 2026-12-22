@@ -88,7 +88,9 @@ def looking_at_new(artwork: str, *, save: bool = False) -> Turn:
     search for the title found, or saves that one as the same work."""
 
     def calls(script: Script) -> Calls:
-        [found] = [one["title_search"] for one in script.answers if "sources" in one]
+        [found] = [
+            one["title_search"] for one in script.answers if "title_search" in one
+        ]
         reference = found["sources"][0]["results"][0]["reference"]
         if save:
             given = {"id": artwork, "verdict": "the same work", "result": reference}

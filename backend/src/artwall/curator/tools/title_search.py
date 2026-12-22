@@ -30,6 +30,7 @@ from artwall.curator.tools.searching import (
 from artwall.curator.unanswered import Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import shortened
+from artwall.lookup.source import Source
 
 MAX_WORDS = 200
 SECONDS_FOR_ONE = 30.0
@@ -38,7 +39,7 @@ ask for an hour, and the model has to hear what it searched for itself."""
 SECONDS_FOR_ALL = 90.0
 """How long the sources may take together, however many are on."""
 WHY = (
-    "No result of your search has same_picture, so Artwall also searched for the title"
+    "No result so far has same_picture, so Artwall also searched for the title"
     " of the user's work {how}. Here are only results that you did not get before, at"
     f" most {MOST_NEW} of each source."
 )
@@ -68,6 +69,15 @@ class TitleAlone:
     """Whether it surely lacks the artist's name. Artwall does not guess which words
     are a name when nothing tells the artist."""
 
+    @property
+    def why(self) -> str:
+        """What the model hears of the search."""
+        return WHY.format(how=WITHOUT_ARTIST if self.has_no_artist else UNKNOWN_ARTIST)
+
+    def asked_of(self, source: Source) -> Request:
+        """Return the search for it in a source."""
+        return Request(source.id, "search", self.words, by_title=True)
+
 
 async def with_title_search(
     workbench: Workbench, found: SearchAnswer, searched: list[Asked], users: Users
@@ -76,26 +86,44 @@ async def with_title_search(
     answered, when the work was not recognized yet and its title was not searched
     before. One that did not answer for now is asked for it later."""
     record = users[0]
-    if passed_by(workbench, record) or record.id in workbench.searched_titles:
-        return found
-    title = title_alone(record)
+    title = title_to_search(workbench, record)
     if title is None:
         return found
-    searched_for = record.id, words_key(title.words)
-    if searched_for in workbench.compared_words:
-        return found
-    if workbench.seconds_left() < SECONDS_TO_DECIDE:
-        return found
-    # Before waiting for the sources, because a model can search twice in one turn.
-    workbench.searched_titles.add(record.id)
-    workbench.compared_words.add(searched_for)
     for one in searched:
         if one.error is not None and one.error.temporary:
-            request = Request(one.source.id, "search", title.words, by_title=True)
-            workbench.unanswered.add(one.source, request, record.id)
+            workbench.unanswered.add(one.source, title.asked_of(one.source), record.id)
     answering = [one.source for one in searched if one.error is None]
+    asked = await search_title(workbench, answering, title, users)
     if not answering:
         return found
+    by_title = answer_of(workbench, only_new(workbench, asked), title.words)
+    return _together(
+        found, by_title, title, recognized=any(one.recognized for one in asked)
+    )
+
+
+def title_to_search(workbench: Workbench, record: ArtworkRecord) -> TitleAlone | None:
+    """Return the title that Artwall still has to search for a work, or None: when the
+    work was recognized, when its title was searched, or compared with what a search for
+    the same words found, when it has none, or when the model needs the time."""
+    if passed_by(workbench, record) or record.id in workbench.searched_titles:
+        return None
+    if workbench.seconds_left() < SECONDS_TO_DECIDE:
+        return None
+    title = title_alone(record)
+    if title is None or (record.id, words_key(title.words)) in workbench.compared_words:
+        return None
+    return title
+
+
+async def search_title(
+    workbench: Workbench, sources: list[Source], title: TitleAlone, users: Users
+) -> list[Asked]:
+    """Search the title of a work in these sources, which happens once in a task, with
+    a limited time for each."""
+    # Before waiting for the sources, because a model can search twice in one turn.
+    workbench.searched_titles.add(users[0].id)
+    workbench.compared_words.add((users[0].id, words_key(title.words)))
     ends_at = time.monotonic() + SECONDS_FOR_ALL
 
     def seconds() -> float:
@@ -105,12 +133,8 @@ async def with_title_search(
             workbench.seconds_left() - SECONDS_TO_DECIDE,
         )
 
-    asked = await ask_each(
-        workbench, answering, title.words, users, seconds, by_title=True
-    )
-    by_title = answer_of(workbench, only_new(workbench, asked), title.words)
-    return _together(
-        found, by_title, title, recognized=any(one.recognized for one in asked)
+    return await ask_each(
+        workbench, sources, title.words, users, seconds, by_title=True
     )
 
 
@@ -180,8 +204,7 @@ def _together(
 ) -> SearchAnswer:
     """Return both answers as one. Without room for both, that is the one with the
     recognized work, or else what the model searched for itself."""
-    why = WHY.format(how=WITHOUT_ARTIST if title.has_no_artist else UNKNOWN_ARTIST)
-    more = {"title_search": {"words": title.words, "why": why, **by_title.value}}
+    more = {"title_search": {"words": title.words, "why": title.why, **by_title.value}}
     value = {**found.value, **more}
     if len(json.dumps(value)) > MAX_ANSWER_CHARACTERS - ROOM_FOR_THE_REST:
         value = {"sources": [], "left_out": NO_ROOM, **more}

@@ -1,0 +1,84 @@
+"""Telling whether the pictures confirm that a result is the user's work."""
+
+from __future__ import annotations
+
+from artwall.artworks.record import ArtworkRecord
+from artwall.curator.curating.artists import names_another_artist
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.workbench import Workbench
+from artwall.lookup.recent_results import FoundResult
+
+LOOK_FIRST = (
+    " Look at both pictures first, with look_at_picture and look_at_found_picture, and"
+    " save only then."
+)
+OTHER_ARTIST = (
+    "This result is by another artist than the file's. That can be the engraver or"
+    " another name of the artist, but also somebody who made a copy or a work with the"
+    " same title, and only the pictures tell."
+)
+NOT_RECOGNIZED = (
+    " You do not see pictures, and Artwall did not recognize the user's work in this"
+    " one. If it was not compared yet, search for it again with the ID of the work as"
+    " like. With same_picture it is accepted. Otherwise say “no clear match”, with this"
+    " result among those you considered."
+)
+NO_PICTURE = (
+    " It has no picture to compare. Unless another result is the same work, say “no"
+    " clear match”, with this one among those you considered."
+)
+
+
+def is_confirmed(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
+    """Tell whether a match was confirmed: Artwall recognized the work in the picture of
+    the result, or the Curator looked at both pictures."""
+    return is_recognized(workbench, artwork_id, found) or has_seen_both(
+        workbench, artwork_id, found
+    )
+
+
+def is_recognized(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
+    """Tell whether Artwall recognized the work in the picture of a result, whoever that
+    is by: a copy can be so close that it is recognized too."""
+    return (artwork_id, found.result.picture) in workbench.recognized
+
+
+def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResult]:
+    """Return the results in whose pictures Artwall recognized a work, in the order in
+    which they were found, each once although a task can find it more often."""
+    found = [
+        one
+        for one in map(workbench.library.recent.get, workbench.references)
+        if one is not None
+        # An article about a result has the picture of that result.
+        and one.reference not in workbench.articles
+        and is_recognized(workbench, artwork_id, one)
+    ]
+    found.sort(key=lambda one: (one.found_at, one.result.title or "", one.reference))
+    once: dict[tuple[str, str | None, str | None], FoundResult] = {}
+    for one in found:
+        once.setdefault((one.source.id, one.result.link, one.result.picture), one)
+    return list(once.values())
+
+
+def has_seen_both(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
+    """Tell whether the model has seen the user's picture and that of a result."""
+    return {artwork_id, found.reference} <= workbench.looked_at
+
+
+def check_artist(
+    workbench: Workbench, record: ArtworkRecord, found: FoundResult
+) -> None:
+    """Refuse a match by another artist than the user's work that no picture
+    confirmed."""
+    if not names_another_artist(record, found.result):
+        return
+    if is_confirmed(workbench, record.id, found):
+        return
+    if found.result.picture is None:
+        what_to_do = NO_PICTURE
+    elif workbench.sees_pictures:
+        what_to_do = LOOK_FIRST
+    else:
+        what_to_do = NOT_RECOGNIZED
+    raise RefusedError(NOT_ACCEPTED, OTHER_ARTIST + what_to_do)

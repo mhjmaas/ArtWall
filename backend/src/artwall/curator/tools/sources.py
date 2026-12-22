@@ -21,6 +21,11 @@ from artwall.curator.exceptions import (
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import Like, users_work
 from artwall.curator.tools.pictures import small_copy
+from artwall.curator.tools.references import (
+    UNKNOWN_REFERENCE,
+    Reference,
+    result_of,
+)
 from artwall.curator.tools.searching import (
     SEARCHING_WIKIART,
     answer_of,
@@ -39,8 +44,6 @@ from artwall.lookup.spent import SourceSpentError
 from artwall.lookup.wikiart.details import completed
 
 Words = Annotated[str, Field(min_length=1, max_length=200)]
-Reference = Annotated[str, Field(max_length=100)]
-UNKNOWN_REFERENCE = "There is no found result with this reference."
 OTHERS_FIRST = "Search the other sources first, with search_sources."
 ASK_WIKIART = (
     "Not searched. Only when none of these results is the same work, search it with"
@@ -137,7 +140,7 @@ async def look_at_found_picture(
 ) -> Answer:
     """Look at a small copy of the picture of a result that you found."""
     library = ctx.deps.library
-    found = library.recent.get(reference) if reference in ctx.deps.references else None
+    found = result_of(ctx.deps, reference)
     doing = "look at a found picture"
     if found is None:
         raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
@@ -155,7 +158,7 @@ async def look_at_found_picture(
         picture = await run_in_threadpool(small_copy, small)
     except (SourceError, UnusablePictureError) as error:
         raise ToolProblemError(doing, str(error)) from error
-    ctx.deps.showing[reference] = picture
+    ctx.deps.showing[found.reference] = picture
     return Answer(
         {"picture": title, "source": source},
         (f"Looked at the picture of “{title or 'a result'}” from {source}",),

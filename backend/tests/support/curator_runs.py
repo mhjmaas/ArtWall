@@ -71,13 +71,14 @@ def mark_folders(client: TestClient, marks: dict[str, str] = MARKS) -> None:
 
 
 def only_sources(client: TestClient, *museums: Museum) -> list[str]:
-    """Switch the starting sources off, and add the museums."""
+    """Switch the starting sources off, and add the museums. They allow so many requests
+    that no test waits for them."""
     for source in client.get("/api/sources").json()["sources"]:
         switched = client.put(
             f"/api/sources/{source['id']}/enabled", json={"enabled": False}
         )
         assert switched.status_code == 200, switched.text
     return [
-        add_museum(client, museum, name=f"Museum {number}")
+        add_museum(client, museum, name=f"Museum {number}", per_minute=6_000)
         for number, museum in enumerate(museums, start=1)
     ]

@@ -15,10 +15,14 @@ from artwall.curator.exceptions import (
 )
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import Like, users_work
-from artwall.curator.tools.searching import result_for_model, searched, switched_on
-from artwall.curator.tools.sources import (
+from artwall.curator.tools.references import (
     UNKNOWN_REFERENCE,
     Reference,
+    reference_in,
+    result_of,
+)
+from artwall.curator.tools.searching import result_for_model, searched, switched_on
+from artwall.curator.tools.sources import (
     Words,
     with_details,
 )
@@ -57,9 +61,9 @@ async def read_wikipedia(ctx: RunContext[Workbench], reference: Reference) -> An
     if wikipedia is None:
         raise ToolProblemError(READING, SWITCHED_OFF)
     # An article that was read already stands for its result.
+    reference = reference_in(workbench, reference)
     reference = workbench.articles.get(reference, reference)
-    known = reference in workbench.references
-    before = workbench.library.recent.get(reference) if known else None
+    before = result_of(workbench, reference)
     if before is None:
         raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
     # A result of WikiArt has the link to its page only with its details.

@@ -16,7 +16,7 @@ from artwall.lookup import client as source_client
 from artwall.lookup.wikiart.sessions import Sessions
 from support.asking_again import DOWN, STILL_SILENT, then
 from support.by_artist import listing, searching_like
-from support.curating import curated, details, saving
+from support.curating import curated, details, edit, saving
 from support.curator_runs import artwork_id
 from support.fake_source import Answer, Museum
 from support.fake_wikiart import LOGIN, WikiArt
@@ -173,6 +173,8 @@ def test_the_sentence_is_for_the_works_that_the_source_was_asked_about(
     """A task can hold a few works by one artist, which the trial tries out."""
     museum_only.answers["/search"] = DOWN
     other = artwork_id(client, "Plain.jpg")
+    # Otherwise Artwall asks the museum for its title.
+    edit(client, other, {"title": "Untitled"})
     curator = client.app.state.curator  # type: ignore[attr-defined]
     lists = curator.library.catalog.lists.lists()
 

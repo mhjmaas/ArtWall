@@ -25,6 +25,15 @@ def hang(wikidata: Wikidata, number: int, title: str, picture: int) -> None:
     wikidata.pictures[file] = as_file(brushwork(picture).resize((250, 188)))
 
 
+def searches(wikidata: Wikidata) -> list[str]:
+    """Return the words of the searches, without the kinds of art."""
+    return [
+        one["query"]["srsearch"][0].partition(" haswbstatement")[0]
+        for one in wikidata.requests
+        if "srsearch" in one["query"]
+    ]
+
+
 def answers_to(
     client: TestClient, scripts: list[Script], artwork: str, *words: str
 ) -> list[dict[str, Any]]:

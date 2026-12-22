@@ -7,6 +7,7 @@ from collections import Counter
 from fastapi.testclient import TestClient
 
 from support.curating import choosing_each, details
+from support.curator_runs import only_sources
 from support.queue_requests import queue_status, queue_until
 from support.scripted_model import Script
 
@@ -14,6 +15,7 @@ from support.scripted_model import Script
 def test_it_curates_twelve_works_from_different_folders_and_then_waits(
     client: TestClient, scripts: list[Script]
 ) -> None:
+    only_sources(client)
     scripts.extend(choosing_each() for _ in range(12))
 
     response = client.post("/api/first-setup/try")

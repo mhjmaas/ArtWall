@@ -53,4 +53,6 @@ def test_the_curator_searches_it_and_lists_its_works_by_artist(
     assert [("q" in one, "artists" in one) for one in asked] == [
         (True, False),
         (False, True),
+        # The title of the work, before it is given up.
+        (True, False),
     ]

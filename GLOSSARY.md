@@ -169,7 +169,7 @@ The Curator's short explanation of what it found and why, in plain text.
 _Avoid_: comments, log
 
 **Match**:
-A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say.
+A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say. A result under another artist's name than the file's needs one of the two as well: the Curator has looked at both pictures, or Artwall recognized the work.
 _Avoid_: hit, identification
 
 **Print**:

@@ -178,6 +178,17 @@ def test_the_name_of_a_folder_is_only_a_hint_about_the_style(
     )
 
 
+def test_the_goal_says_that_files_are_often_crops_and_that_pictures_confirm_a_match(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    goal = asked(client, scripts, signac).instructions[0] or ""
+
+    assert "The user's files are often crops of the whole work" in goal
+    assert "another format or missing edges do not make it another work" in goal
+    assert "prefer one with a picture that confirms the match over one without" in goal
+    assert "A result under another artist's name" in goal
+
+
 def switch_off(client: TestClient, list_name: str) -> None:
     """Let only the user use the entries of a list."""
     for entry in lists(client)[list_name]:

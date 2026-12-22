@@ -10,8 +10,7 @@ from pydantic_ai import RunContext
 from artwall.artworks.origins import Origin
 from artwall.curator.curating.results import found_in_task
 from artwall.curator.curating.texts import plain
-from artwall.curator.curating.titles import NOT_ACCEPTED
-from artwall.curator.exceptions import RefusedError
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.workbench import Workbench
 
 MAX_DESCRIPTION = 500

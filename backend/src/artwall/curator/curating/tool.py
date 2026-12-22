@@ -11,13 +11,12 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import Field
 from pydantic_ai import RunContext
 
-from artwall.artworks.origins import Origin, OriginField
+from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.curation import (
     CURATOR,
     Curated,
     Curation,
-    Value,
 )
 from artwall.curator.curating.choosing import (
     Name,
@@ -30,25 +29,33 @@ from artwall.curator.curating.choosing import (
 from artwall.curator.curating.description import described
 from artwall.curator.curating.match import match_of
 from artwall.curator.curating.missing import Asked, missing_after
+from artwall.curator.curating.overruled import overruled
 from artwall.curator.curating.results import (
     Considered,
     candidate,
-    facts_of,
     found_in_task,
 )
 from artwall.curator.curating.staying import (
     refuse_when_it_stays,
     those_that_stay,
 )
-from artwall.curator.curating.texts import Notes, Reason, plain, whole_notes
-from artwall.curator.curating.titles import NOT_ACCEPTED
-from artwall.curator.exceptions import RefusedError
-from artwall.curator.tools.answers import Answer
+from artwall.curator.curating.texts import (
+    Added,
+    Notes,
+    WhyNoStyle,
+    WhyNotTheSame,
+    plain,
+    whole_notes,
+)
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.tools.answers import Answer, problem
 from artwall.curator.tools.art import ArtworkId
-from artwall.curator.tools.asking_again import AskedAgain, ask_again
+from artwall.curator.tools.asking_again import can_decide
+from artwall.curator.tools.last_look import LastLook, look_once_more
 from artwall.curator.tools.places import named
-from artwall.curator.tools.sources import Reference
+from artwall.curator.tools.references import Reference, reference_in
 from artwall.curator.workbench import Workbench
+from artwall.lookup.recent_results import FoundResult
 
 NOT_IN_TASK = "You can only save the details of the works of art of this task."
 NO_RESULT = (
@@ -58,6 +65,34 @@ NO_RESULT = (
 Verdict = Literal["the same work", "no clear match"]
 Saved = dict[str, Curation]
 MAX_CONSIDERED = 10
+
+
+async def _work_to_save(
+    ctx: RunContext[Workbench], artwork_id: str, artwork_ids: tuple[str, ...]
+) -> tuple[ArtworkRecord, ArtworkRecord]:
+    """Return a work of the task as the Curator may know it, and as it is stored, or
+    refuse it."""
+    catalog = ctx.deps.library.catalog
+    record = await run_in_threadpool(catalog.curators_art.find, artwork_id)
+    # What the user has decides what stays, also what the Curator may not know.
+    stored = await run_in_threadpool(catalog.find, artwork_id)
+    if record is None or stored is None or artwork_id not in artwork_ids:
+        raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
+    if stored.kind != "art":  # A user changed that since the lines above.
+        raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
+    return record, stored
+
+
+async def _last_look(
+    ctx: RunContext[Workbench], record: ArtworkRecord, *, gives_up: bool
+) -> tuple[LastLook, list[FoundResult]]:
+    """Look once more before a work is given up, in one round, so that all that there is
+    to ask takes few requests. Return what came of it, and the results that Artwall
+    recognized although the Curator found no match."""
+    if not gives_up:
+        return LastLook(), []
+    look = await look_once_more(ctx, record)
+    return look, overruled(ctx.deps, record)
 
 
 def save_details_tool(
@@ -79,22 +114,17 @@ def save_details_tool(
         description_from: Reference | None = None,
         style: Name | None = None,
         style_from: Reference | None = None,
-        why_no_style: Reason | None = None,
+        why_no_style: WhyNoStyle | None = None,
         tags: Names | None = None,
         collections: Names | None = None,
         suggestions: Annotated[list[SuggestionInput], Field(max_length=5)]
         | None = None,
+        why_not_the_same: WhyNotTheSame | None = None,
     ) -> Answer:
         """Save what you found for a work of art of this task. Say "the same work"
         only with the reference of the result that is the same work, or "no clear
         match"."""
-        record = await run_in_threadpool(ctx.deps.library.catalog.curators_art.find, id)
-        # What the user has decides what stays, also what the Curator may not know.
-        stored = await run_in_threadpool(ctx.deps.library.catalog.find, id)
-        if record is None or stored is None or id not in artwork_ids:
-            raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
-        if stored.kind != "art":  # A user changed that since the line above.
-            raise RefusedError(NOT_ACCEPTED, NOT_IN_TASK)
+        record, stored = await _work_to_save(ctx, id, artwork_ids)
         ctx.deps.doing("Saving the details")
         status: Curated = "curated" if verdict == "the same work" else "unable-to-match"
         if description:
@@ -102,6 +132,10 @@ def save_details_tool(
             refuse_when_it_stays(stored, choices, status)
         if verdict == "the same work" and not result:
             raise RefusedError(NOT_ACCEPTED, NO_RESULT)
+        result, description_from, style_from = (
+            one and reference_in(ctx.deps, one)
+            for one in (result, description_from, style_from)
+        )
         match_reference = result if verdict == "the same work" else None
         # Before the source is asked for its details, which it tells only once.
         lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
@@ -112,7 +146,6 @@ def save_details_tool(
         new_entries = suggested(lists, suggestions or [])
         if not plain(notes):
             raise RefusedError(NOT_ACCEPTED, "Write notes for the user.")
-        fields: dict[OriginField, tuple[Value, Origin]] = {}
         if match_reference in ctx.deps.articles:
             # What it read is about the match, whose source has the facts.
             match_reference = ctx.deps.articles[match_reference]
@@ -123,15 +156,22 @@ def save_details_tool(
         )
         found = match.found if match else None
         late = match.late if match else {}
-        if found is not None:
-            fields = facts_of(found)
-        if description:
-            fields["description"] = described(
-                ctx, record.id, description, description_from, match_reference
+        fields = {**match.fields} if match else {}
+        try:
+            if description:
+                fields["description"] = described(
+                    ctx, record.id, description, description_from, match_reference
+                )
+            if style:
+                origin = style_origin(style, style_from, match_reference, found)
+                fields["style"] = (style, origin)
+        except RefusedError as refused:
+            # With what the source told only now, which it will not tell again.
+            return Answer(
+                {**problem(str(refused)), **late},
+                (refused.step,),
+                failed=frozenset({refused.step}),
             )
-        if style:
-            origin = style_origin(style, style_from, match_reference, found)
-            fields["style"] = (style, origin)
         curation = Curation(
             status=status,
             notes=plain(notes),
@@ -152,18 +192,31 @@ def save_details_tool(
         )
         missing = missing_after(stored, curation, choices, lists, switched_off)
         why = plain(why_no_style or "") if missing.style else ""
-        ask = {} if why else asked.ask_for_style(id, missing, lists)
+        gives_up = status == "unable-to-match" and "details" in choices.parts
+        look, recognized = await _last_look(ctx, record, gives_up=gives_up)
+        # Near its end a task keeps what it gets, because it could end with nothing.
+        ask = can_decide(ctx) and asked.ask_before_saving(
+            id,
+            replace(missing, style=missing.style and not why),
+            lists,
+            recognized,
+            sees_pictures=ctx.deps.sees_pictures,
+        )
         if ask:
-            # With what the source told only now, which it will not tell again.
+            # With what the sources told only now, which they will not tell again.
             return Answer(
-                {**ask, **late}, (NOT_ACCEPTED,), failed=frozenset({NOT_ACCEPTED})
+                {**ask, **late, **look.told(kept=False)},
+                (*look.steps, NOT_ACCEPTED),
+                failed=frozenset({*look.failed, NOT_ACCEPTED}),
             )
-        # Once nothing else is wrong with it, so that what this finds is told once.
-        given_up = status == "unable-to-match"
-        again = await ask_again(ctx, record.id) if given_up else AskedAgain()
-        silent = ctx.deps.unanswered.silent(record.id) if given_up else []
+        added = Added(
+            recognized_in=recognized[0].source.name if recognized else "",
+            why_not_the_same=plain(why_not_the_same or ""),
+            silent=ctx.deps.unanswered.silent(record.id) if gives_up else (),
+            why_no_style=why,
+        )
         finished = whole_notes(
-            match.other_title if match else "", curation.notes, why, silent
+            match.other_title if match else "", curation.notes, added
         )
         # By the ID of the task, which a scan may have renamed meanwhile.
         saved[id] = replace(curation, notes=finished)
@@ -173,10 +226,10 @@ def save_details_tool(
                 **those_that_stay(stored, fields, choices, status),
                 **asked.ask_for_tags(id, missing),
                 **late,
-                **again.told,
+                **look.told(kept=True),
             },
-            (*again.steps, f"Saved the details of {named(record)}"),
-            failed=frozenset(again.failed),
+            (*look.steps, f"Saved the details of {named(record)}"),
+            failed=frozenset(look.failed),
         )
 
     return save_details

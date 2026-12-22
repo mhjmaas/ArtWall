@@ -15,17 +15,8 @@ from support.fake_wikidata import Wikidata
 from support.lookup_requests import add_museum
 from support.paintings import as_file, brushwork
 from support.scripted_model import Script, Turn
-from support.title_search import answers_to, hang
+from support.title_search import answers_to, hang, searches
 from support.wikiart_requests import give_keys
-
-
-def searches(wikidata: Wikidata) -> list[str]:
-    """Return the words of the searches, without the kinds of art."""
-    return [
-        one["query"]["srsearch"][0].partition(" haswbstatement")[0]
-        for one in wikidata.requests
-        if "srsearch" in one["query"]
-    ]
 
 
 def test_a_work_under_another_name_is_found_by_its_title_alone(

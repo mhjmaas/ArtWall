@@ -12,17 +12,18 @@ from collections.abc import Sequence
 
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
-from artwall.curator.curating.words import has_word, in_order, words_of
-from artwall.curator.exceptions import RefusedError
+from artwall.curator.curating.artists import is_by, told_artist
+from artwall.curator.curating.confirmed import (
+    LOOK_FIRST,
+    has_seen_both,
+    is_recognized,
+)
+from artwall.curator.curating.words import has_word, share_most, words_of
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.places import file_names_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
-NOT_ACCEPTED = "The details did not pass Artwall’s check, so the Curator corrects them"
-LOOK_FIRST = (
-    " Look at both pictures first, with look_at_picture and look_at_found_picture, and"
-    " save only then."
-)
 OTHER_TITLE = (
     "This result has another title than the file, which can be wrong, so only the"
     " pictures tell whether it is the same work."
@@ -58,11 +59,15 @@ def has_same_title(
     Titles are the same when they share more than half of the words of the longer one,
     or when the file has every word of a title that says more than the kind of work,
     because files often have more words than the title. The artist's name and small
-    words do not count, and a number has to be in both, as in Composition 8.
+    words do not count, and a number has to be in both, as in Composition 8. An artist
+    that was only read from the name of the file can be a part of the title.
     """
-    artists = words_of(record.artist or "") | words_of(artist or "")
+    names = [words_of(record.artist or "") | words_of(artist or "")]
+    if told_artist(record) is None:
+        names.append(words_of(artist or ""))
     return any(
         _is_same(own, title, artists)
+        for artists in names
         for own in (record.title, *file_names_of(record))
         for title in titles
     )
@@ -72,9 +77,9 @@ def _is_same(own: str, title: str, artists: set[str]) -> bool:
     if _numbers(title) - _numbers(own):
         return False
     ours, theirs = words_of(own) - artists, words_of(title) - artists
-    shared = sum(has_word(ours, word) for word in theirs)
-    if 2 * shared > max(len(ours), len(theirs)):
+    if share_most(ours, theirs):
         return True
+    shared = sum(has_word(ours, word) for word in theirs)
     return shared == len(theirs) and len(theirs - _GENERAL_WORDS) >= 2
 
 
@@ -97,24 +102,6 @@ def _only_adds(
     )
 
 
-def _is_by(record: ArtworkRecord, artist: str | None) -> bool:
-    """Tell whether the user's work names the artist of a result: the last name, or
-    two of the names, because a first name is shared by many."""
-    names = in_order(artist or "")
-    ours = words_of(" ".join([record.artist or "", *file_names_of(record)]))
-    shared = [name for name in names if has_word(ours, name)]
-    return bool(shared) and (names[-1] in shared or len(set(shared)) >= 2)
-
-
-def _is_recognized(
-    workbench: Workbench, record: ArtworkRecord, found: FoundResult
-) -> bool:
-    """Tell whether Artwall recognized the work in the picture of a result by the same
-    artist."""
-    compared = (record.id, found.result.picture or "") in workbench.recognized
-    return compared and _is_by(record, found.result.artist)
-
-
 def check_title(
     workbench: Workbench, record: ArtworkRecord, found: FoundResult, *, replaces: bool
 ) -> str:
@@ -131,9 +118,9 @@ def check_title(
     why = LONGER_TITLE if longer else OTHER_TITLE
     told = []
     if workbench.sees_pictures:
-        if not {record.id, found.reference} <= workbench.looked_at:
+        if not has_seen_both(workbench, record.id, found):
             raise RefusedError(NOT_ACCEPTED, why + LOOK_FIRST)
-    elif _is_recognized(workbench, record, found):
+    elif is_recognized(workbench, record.id, found) and is_by(record, result.artist):
         told.append(COMPARED)
     else:
         raise RefusedError(NOT_ACCEPTED, why + CANNOT_LOOK)

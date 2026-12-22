@@ -1,11 +1,14 @@
-"""Asking the Curator for a style and tags when a work would end up without them.
+"""Asking the Curator again before a work is saved: for a style and tags when it would
+end up without them, and about a picture that Artwall recognized.
 
 What a work ends up with is what saving would make of it, by the rules of the catalog.
-Each is asked for once per work of a task, so that a task always comes to its end.
+Each is asked for once per work of a task, and all that is known at once, so that a task
+always comes to its end.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 from artwall.artworks.origins import FILE
@@ -15,12 +18,20 @@ from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Curation, SwitchedOff, apply_curation, why_it_stays
 from artwall.catalog.lists.store import Lists
 from artwall.curator.curating.choosing import may_use
+from artwall.curator.curating.overruled import about_overruled
+from artwall.lookup.recent_results import FoundResult
 
 NO_STYLE = (
     "This work would have no style. Save the details again with everything else the"
-    " same, and with the closest style in the lists as style. A new style that you"
-    " suggest only waits for the user, so choose the closest one as well. Only when"
-    " not even that one fits, say why in why_no_style."
+    " same, and with the closest style in the lists as style."
+)
+NO_STYLE_EITHER = (
+    " The work would also have no style. Give the closest style in the lists as style"
+    " when you save again."
+)
+HOW_TO_CHOOSE = (
+    " A new style that you suggest only waits for the user, so choose the closest one as"
+    " well. Only when not even that one fits, say why in why_no_style."
 )
 TAGS_AS_WELL = " Choose the tags that fit as well."
 NO_TAGS = (
@@ -67,23 +78,37 @@ def missing_after(
 
 @dataclass
 class Asked:
-    """The works of a task that the Curator was asked to give a style or tags."""
+    """The works of a task about which the Curator was asked something, by what."""
 
     style: set[str] = field(default_factory=set)
     tags: set[str] = field(default_factory=set)
+    overruled: set[str] = field(default_factory=set)
 
-    def ask_for_style(
-        self, artwork_id: str, missing: Missing, lists: Lists
-    ) -> dict[str, str]:
-        """Return what to ask before a work is saved without a style, and note that
-        it was asked. Nothing when the work has one, when it was asked before, or when
-        there are no styles to choose from."""
-        if not missing.style or artwork_id in self.style:
+    def ask_before_saving(
+        self,
+        artwork_id: str,
+        missing: Missing,
+        lists: Lists,
+        overruled: Sequence[FoundResult],
+        *,
+        sees_pictures: bool,
+    ) -> dict[str, object]:
+        """Return what to ask before a work is saved, and note that it was asked: about
+        the results in which Artwall recognized it, although the Curator found no match,
+        and for a style. Nothing when none of that is new, or when there are no styles
+        to choose from."""
+        told: dict[str, object] = {}
+        problem = ""
+        if overruled and artwork_id not in self.overruled:
+            self.overruled.add(artwork_id)
+            told = about_overruled(overruled, sees_pictures=sees_pictures)
+            problem = str(told["problem"])
+        if missing.style and artwork_id not in self.style and may_use(lists, "style"):
+            self.style.add(artwork_id)
+            problem += (NO_STYLE_EITHER if problem else NO_STYLE) + HOW_TO_CHOOSE
+        if not problem:
             return {}
-        if not may_use(lists, "style"):
-            return {}
-        self.style.add(artwork_id)
-        return {"problem": NO_STYLE + (TAGS_AS_WELL if missing.tags else "")}
+        return {**told, "problem": problem + (TAGS_AS_WELL if missing.tags else "")}
 
     def ask_for_tags(self, artwork_id: str, missing: Missing) -> dict[str, str]:
         """Return what to ask about a work that was saved without tags, and note that

@@ -10,6 +10,7 @@ from artwall.curator.tools import artist_works
 from support.by_artist import (
     ARTIST,
     RIGHT_TITLE,
+    SEARCHED_TITLE,
     give_sisleys,
     listing,
     looking,
@@ -66,7 +67,9 @@ def test_a_source_that_cannot_list_and_an_unknown_artist_are_told(
         {"source": "My museum", "problem": "It cannot list works by artist."},
     ]
     assert script.answers[0]["works"] == []
-    assert museum.requests == []
+    # Only for the title of the work, before it is given up.
+    asked = [one["query"]["q"] for one in museum.requests if one["path"] == "/search"]
+    assert asked == [[SEARCHED_TITLE]]
 
 
 def test_works_without_a_picture_are_counted(

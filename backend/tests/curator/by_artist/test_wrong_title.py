@@ -26,6 +26,7 @@ from support.by_artist import (
 )
 from support.curating import curated, details, saving, searching
 from support.fake_wikidata import Wikidata, item_id, name, work
+from support.giving_up import without_pictures
 from support.scripted_model import Calls, Script
 
 LOOK_FIRST = "Look at both pictures first"
@@ -200,15 +201,6 @@ def test_looking_at_another_result_does_not_count(
     assert LOOK_FIRST in script.answers[-1]["problem"]
 
 
-def without_pictures(model: ModelStore) -> None:
-    """Switch "Show it the pictures" off."""
-    model.change(
-        lambda one: replace(
-            one, connection=replace(one.connection, show_pictures=False)
-        )
-    )
-
-
 def test_a_model_that_sees_no_pictures_can_save_a_recognized_one(
     client: TestClient, scripts: list[Script], winter: str, model: ModelStore
 ) -> None:
@@ -265,6 +257,8 @@ def test_a_model_that_sees_no_pictures_leaves_it_unmatched_with_the_closest(
             listing(like=winter),
             # The second is by the artist too, but it is not the same picture.
             saving_listed(winter, 1),
+            # The first time it is told that Artwall recognized the first.
+            considering,
             considering,
         ]
     )

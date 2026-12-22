@@ -110,6 +110,20 @@ def test_a_match_is_described_from_wikiart(
     assert wikiart.asked == ["login", "PaintingSearch", "Painting"]
 
 
+def test_it_reads_about_a_result_whose_reference_has_text_around_it(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    def reading_about(script: Script) -> Calls:
+        reference = f"{found(script)} — La Rochelle (1921)"
+        return [("read_wikiart", {"reference": reference})]
+
+    scripts.append(Script([searching("Signac"), reading_about, describing(signac)]))
+
+    curated(client, signac)
+
+    assert details(client, signac)["description"] == REWRITTEN
+
+
 @pytest.mark.parametrize(
     "paintings",
     [
@@ -292,6 +306,34 @@ def test_a_style_that_a_source_tells_only_while_saving_comes_with_the_refusal(
     assert work["origins"]["style"]["name"] == "WikiArt"
     # Saving again asks for nothing: once while it was broken, and once for saving.
     assert wikiart.asked.count("Painting") == 2
+
+
+def test_what_a_source_tells_only_while_saving_comes_with_a_refused_description(
+    client: TestClient,
+    scripts: list[Script],
+    signac: str,
+    museum: Museum,
+    wikiart: WikiArt,
+) -> None:
+    museum.answers["/search"] = {"data": []}
+    wikiart.broken.add(DETAILS)
+    short = {"description": "A harbour.", "description_from": 0}
+
+    def save_once_it_answers(script: Script) -> Calls:
+        wikiart.broken.clear()
+        save = saving(signac, verdict="the same work", result=0, **short)
+        assert callable(save)
+        return save(script)
+
+    search = [("search_wikiart", {"words": "La Rochelle"})]
+    script = Script([searching("Signac"), search, save_once_it_answers])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    refused = script.answers[2]
+    assert refused["problem"].startswith("Write two to four sentences")
+    assert refused["result"]["description"] == TOLD
 
 
 @pytest.mark.parametrize(

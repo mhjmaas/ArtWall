@@ -77,6 +77,23 @@ def test_a_match_is_described_from_its_article(
     assert "Read about “La Rochelle” in Wikipedia" in work["curator_steps"]
 
 
+def test_it_reads_about_a_result_whose_reference_has_text_around_it(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    def reading_about(script: Script) -> Calls:
+        reference = f"{found(script)} — La Rochelle (1912)"
+        return [("read_wikipedia", {"reference": reference})]
+
+    script = Script(
+        [searching("Signac La Rochelle"), reading_about, from_article(signac)]
+    )
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert details(client, signac)["description"] == REWRITTEN
+
+
 def test_the_article_as_the_match_stands_for_its_result(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:

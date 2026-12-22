@@ -12,9 +12,8 @@ from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import Candidate
 from artwall.catalog.curation import Value
 from artwall.curator.curating.texts import plain
-from artwall.curator.curating.titles import NOT_ACCEPTED
-from artwall.curator.exceptions import RefusedError
-from artwall.curator.tools.sources import Reference
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.tools.references import Reference, result_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -39,11 +38,7 @@ class Considered(BaseModel):
 
 def found_in_task(ctx: RunContext[Workbench], reference: str | None) -> FoundResult:
     """Return a result that this task found, or refuse."""
-    found = (
-        ctx.deps.library.recent.get(reference)
-        if reference in ctx.deps.references
-        else None
-    )
+    found = result_of(ctx.deps, reference) if reference else None
     if found is None:
         raise RefusedError(NOT_ACCEPTED, NOT_FOUND)
     return found
