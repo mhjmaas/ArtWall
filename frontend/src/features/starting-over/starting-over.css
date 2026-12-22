@@ -6,7 +6,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 18px 30px;
-    margin-block: 18px 20px;
+    margin-block: 14px 20px;
   }
 
   .start-over h3 {

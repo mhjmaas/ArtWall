@@ -28,7 +28,17 @@ def test_setup_opens_from_the_menu_with_the_folders(
         expect(navigation.get_by_role("button", name="Folders")).to_have_attribute(
             "aria-current", "page"
         )
-        expect(navigation.get_by_role("link", name="Metadata sources")).to_be_visible()
+        expect(navigation.get_by_role("listitem").locator("b")).to_have_text(
+            [
+                "Folders",
+                "Styles, tags and collections",
+                "Metadata sources",
+                "Your Frames",
+                "Curator’s model",
+                "Curator’s log",
+                "Start over",
+            ]
+        )
         root = folder_row(page, f"All of {art_root}")
         expect(root).to_contain_text("3")
         expect(folder_row(page, "Albums")).to_contain_text("3")

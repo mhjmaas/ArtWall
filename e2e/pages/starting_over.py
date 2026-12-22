@@ -15,6 +15,15 @@ def open_start_over(page: Page) -> None:
     page.get_by_role("heading", name="What goes").wait_for()
 
 
+def listed(page: Page, heading: str) -> Locator:
+    """Return the list under "What goes" or "What stays"."""
+    return (
+        page.locator("section")
+        .filter(has=page.get_by_role("heading", name=heading, level=3, exact=True))
+        .last.get_by_role("list")
+    )
+
+
 def ask_to_start_over(page: Page | Frame) -> Locator:
     """Press the button of the panel, and return the question that it asks."""
     page.get_by_role("region", name="Start over").get_by_role(
