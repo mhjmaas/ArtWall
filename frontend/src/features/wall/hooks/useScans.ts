@@ -20,6 +20,7 @@ export function useScans(
   stateRef: RefObject<WallState>,
   update: (change: Partial<WallState>) => void,
   reload: () => Promise<void>,
+  followSnapshot: (snapshot: number) => Promise<void>,
 ): () => Promise<void> {
   const shownRef = useRef<number | null>(null);
 
@@ -30,11 +31,11 @@ export function useScans(
         shownRef.current = snapshot;
         // A saved edit has shown its own already.
         if (snapshot !== stateRef.current.snapshot) {
-          await reload();
+          await followSnapshot(snapshot);
         }
       }
     },
-    [stateRef, reload],
+    [stateRef, followSnapshot],
   );
 
   useEffect(() => {

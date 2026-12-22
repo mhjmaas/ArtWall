@@ -61,14 +61,20 @@ interface LoadedWall {
 
 /**
  * Request several batches, and the folder sections when the wall needs other ones
- * than those known. Null means that a scan published a snapshot in between.
+ * than those known. Null means that a scan published a snapshot in between. To make
+ * that less likely, the sections can be requested together with the batches.
  */
 export async function requestWall(
   filters: FilterState,
   numbers: number[],
   known: FolderSections | null,
   signal: AbortSignal,
+  together: boolean,
 ): Promise<LoadedWall | null> {
+  const early =
+    together && !isFiltered(filters) ? requestFolderSections({ signal }) : null;
+  // When a batch fails first, nobody waits for these any more.
+  early?.catch(() => undefined);
   const pages = await Promise.all(
     numbers.map((batch) =>
       requestArtworkPage(batchUrl(filters, batch), { signal }),
@@ -77,7 +83,7 @@ export async function requestWall(
   const [first] = pages;
   let folderSections = known;
   if (!isFiltered(filters) && known?.snapshot !== first.snapshot) {
-    folderSections = await requestFolderSections({ signal });
+    folderSections = await (early ?? requestFolderSections({ signal }));
     if (folderSections.snapshot !== first.snapshot) {
       return null;
     }

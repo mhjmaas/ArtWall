@@ -58,46 +58,56 @@ export function useWallData(
   const shownRef = useRef<PositionRange>(rangeAround(anchorRef.current));
   const requestsRef = useRef(new AbortController());
   const pendingRef = useRef(new Set<number>());
+  // A snapshot that was published while the wall was loading.
+  const publishedRef = useRef<number | null>(null);
 
   const update = useCallback((change: Partial<WallState>) => {
     stateRef.current = { ...stateRef.current, ...change };
     setState(stateRef.current);
   }, []);
 
-  /** Replace everything loaded, including the part of the wall being shown. */
-  const reload = useCallback(async () => {
+  /**
+   * Replace everything loaded, including the part of the wall being shown. A load
+   * that a snapshot came in between of starts again with how far the anchor turned
+   * out to have moved. It then asks for everything at once, so that however slow the
+   * connection is, the answers are from the same moment.
+   */
+  const load = useCallback(async (expected: number | null) => {
     requestsRef.current.abort();
     const requests = new AbortController();
     requestsRef.current = requests;
     pendingRef.current.clear();
     update({ loading: true });
     const current = filtersRef.current;
+    // The anchor may be somewhere that was not shown yet.
+    const numbersAt = (distance: number) => {
+      const ranges = [shownRef.current, rangeAround(anchorRef.current)];
+      const around = ranges.flatMap(({ start, end }) =>
+        batchesIn({ start: start + distance, end: end + distance }),
+      );
+      return [...new Set([0, ...around])];
+    };
+    const requestAt = (distance: number) =>
+      requestWall(
+        current,
+        numbersAt(distance),
+        stateRef.current.folderSections,
+        requests.signal,
+        expected !== null,
+      );
     try {
-      const shift = await requestAnchorShift(
+      const shifting = requestAnchorShift(
         stateRef.current.batches,
         anchorRef.current,
         current,
         requests.signal,
       );
-      const shifted = ({ start, end }: PositionRange) =>
-        batchesIn({
-          start: start + shift.distance,
-          end: end + shift.distance,
-        });
-      // The anchor may be somewhere that was not shown yet.
-      const numbers = [
-        ...new Set([
-          0,
-          ...shifted(shownRef.current),
-          ...shifted(rangeAround(anchorRef.current)),
-        ]),
-      ];
-      const loaded = await requestWall(
-        current,
-        numbers,
-        stateRef.current.folderSections,
-        requests.signal,
-      );
+      const [shift, loaded] =
+        expected === null
+          ? await shifting.then(
+              async (found) => [found, await requestAt(found.distance)] as const,
+            )
+          : await Promise.all([shifting, requestAt(expected)]);
       if (requests.signal.aborted) {
         return;
       }
@@ -109,12 +119,13 @@ export function useWallData(
         followAnchor(anchor, stateRef.current.batches, loaded.batches, shift);
       if (
         !loaded ||
+        (expected !== null && expected !== shift.distance) ||
         (place && place.snapshot !== loaded.first.snapshot) ||
         (anchor && !followed)
       ) {
         // A scan published or the user moved on in between, so what was loaded
         // does not fit together.
-        void reload();
+        void load(shift.distance);
         return;
       }
       const { first, batches, folderSections } = loaded;
@@ -136,6 +147,12 @@ export function useWallData(
       } else {
         update(change);
       }
+      const published = publishedRef.current;
+      publishedRef.current = null;
+      if (published !== null && published !== first.snapshot) {
+        void load(null);
+        return;
+      }
       fillRef.current();
     } catch (error: unknown) {
       if (!requests.signal.aborted) {
@@ -149,6 +166,20 @@ export function useWallData(
       }
     }
   }, [anchorRef, update]);
+  const reload = useCallback(() => load(null), [load]);
+
+  /** Load a newly published snapshot. A load that is under way finishes first:
+   * while the Curator works, there may be a next snapshot before it ever does. */
+  const followSnapshot = useCallback(
+    async (snapshot: number) => {
+      if (stateRef.current.loading) {
+        publishedRef.current = snapshot;
+      } else {
+        await reload();
+      }
+    },
+    [reload],
+  );
 
   const loadBatch = async (batch: number) => {
     const { signal } = requestsRef.current;
@@ -262,7 +293,7 @@ export function useWallData(
     void reload();
   };
 
-  const rescan = useScans(stateRef, update, reload);
+  const rescan = useScans(stateRef, update, reload, followSnapshot);
 
   return {
     state,
