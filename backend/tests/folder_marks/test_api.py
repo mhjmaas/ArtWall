@@ -249,7 +249,7 @@ def test_a_mark_that_the_other_folder_has_stays(
     rescan(client)
 
     assert _kinds(_folders(client))["Prints"] == ("art", "art")
-    assert _kind_of(client, "Prints/Blue-Ray.png") == "art"
+    assert _kind_of(client, "Prints/Etching.png") == "art"
 
 
 def test_a_folder_whose_works_went_to_several_folders_is_missing(

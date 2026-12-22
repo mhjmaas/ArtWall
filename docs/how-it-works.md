@@ -47,7 +47,7 @@ A work without any file left is missing. It leaves the wall and everything that 
 - **It returns** when a file with the same content is found, at any path. Its sidecar and its file name are not read again, and links to it work.
 - **Other art at its path** is new art.
 - **What cannot be told:** a file that was changed while it was away is new art.
-- **A missing copy** is a gone file of a work that has another one. A copy was moved, and is not missing, when the same scan finds a new identical file. A missing copy only counts for the mark of its folder, so that no picture becomes art because a drive is not connected. That mark goes with the content of the missing file: when the other copies were edited meanwhile, and a file with the old content is found again, it counts for that one.
+- **A missing copy** is a gone file of a work that has another one. A copy was moved, and is not missing, when the same scan finds a new identical file. But when its old folder is marked AI images or Other, and that wins over the mark of the new one, the old place stays as a missing copy. A missing copy only counts for the mark of its folder, so that no picture becomes art because a drive is not connected. That mark goes with the content of the missing file: when the other copies were edited meanwhile, and a file with the old content is found again, it counts for that one.
 - **Meanwhile** a missing work follows what happens to the lists, the Curator's suggestions, and the switch for file names. It leaves the Curator's queue.
 - **Only a user removes missing works and copies**, in the menu. The request tells how many of both the user was warned about, and nothing is removed when either number has changed.
 
@@ -57,7 +57,7 @@ A scan that finds no art at all still fails, as above. Otherwise a drive that is
 
 The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it. Of copies with different names, each detail comes from the first one in the order of the wall that tells it.
 
-The marks of folders follow a folder that was renamed or moved, when all its files are found in one other folder that has no mark of its own, also when copies of them are elsewhere. The marks of a folder also stay as long as files of it are missing. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark. A new copy of a work that is there never carries the mark of a missing one.
+The marks of folders follow a folder that was renamed or moved, when all its files are found in one other folder that has no mark of its own, also when copies of them are elsewhere. The marks of a folder also stay as long as files of it are missing, or when they still count for a file that moved. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark. A new copy of a work that is there never carries the mark of a missing one.
 
 ## The wall and thumbnails
 

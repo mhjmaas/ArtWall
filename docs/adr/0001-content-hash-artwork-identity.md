@@ -14,6 +14,7 @@ An ID with a path, `sha256:<hash>:<path>`, is from before. Leaving out the path 
 - **Folders with different marks:** AI images wins over Other, and both win over Art. A missing copy keeps counting for its mark, because a picture must not become art, and go to a model, when a drive is not connected.
 - **A copy whose content changes** becomes an artwork of its own that starts with the same details. When all copies change into different files, the one in the first folder keeps the artwork.
 - **A gone copy was moved** when the same scan finds a new identical file. Otherwise it stays missing. Copies that are really gone are paired first, because a path that still has a file was more likely edited.
+- **A move does not make a picture art.** When the old folder is marked AI images or Other, and that wins over the mark of the new one, the old place stays as a missing copy, so an AI image that turns up in an art folder is still an AI image. A scan cannot tell a move from a drive that was disconnected while a copy was added elsewhere, and a picture that was sent to a model cannot be taken back. So somebody who moves a picture on purpose has to choose its kind or remove the missing copy.
 - **A missing copy belongs to the artwork with its content.** While all other copies have other content, it goes with the artwork that they became, and goes back once there is a file with its content again. So its mark keeps counting for the picture that it is about.
 
 ## Reusing stored hashes

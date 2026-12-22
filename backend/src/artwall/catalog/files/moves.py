@@ -32,9 +32,11 @@ class Move(NamedTuple):
     new: str
 
 
-def says_more(mark: ArtworkKind | None, other: ArtworkKind | None) -> bool:
-    """Tell whether a mark wins over another one."""
-    return _STRENGTH[mark] > _STRENGTH[other]
+def still_counts(old: ArtworkKind | None, new: ArtworkKind | None) -> bool:
+    """Tell whether the mark of the place that a file left keeps counting beside that
+    of its new place: AI images or Other, when that wins. What was art is what its new
+    folder says."""
+    return old != "art" and _STRENGTH[old] > _STRENGTH[new]
 
 
 def strongest(marks: Iterable[ArtworkKind | None]) -> ArtworkKind | None:

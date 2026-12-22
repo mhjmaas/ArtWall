@@ -97,7 +97,7 @@ The styles, tags, and collections that a user sorts their art into, each entry w
 _Avoid_: vocabulary, taxonomy, categories
 
 **Kind**:
-What a picture is: Art, AI image, or Other. It is what the marks of its folders say, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Of different marks, AI images wins over Other, and both win over Art. Only art is ever sent to a model.
+What a picture is: Art, AI image, or Other. It is what the marks of its folders say, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Of different marks, AI images wins over Other, and both win over Art. A picture that moves out of an AI images or Other folder does not become Art by that. Only art is ever sent to a model.
 _Avoid_: type, category
 
 **Named work**:

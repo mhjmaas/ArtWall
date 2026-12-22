@@ -35,8 +35,8 @@ class Matches:
     lost: frozenset[str]
     # The files that are missing after the scan, with the ID that their artwork has.
     missing: list[StoredFile]
-    # The files that are at another path now.
-    moved: list[Move]
+    # The files that are at another path now, as they were, with that path.
+    moved_files: list[tuple[StoredFile, str]]
     # Where artworks that were missing returned to, by Artwork ID, from the paths that
     # they are missing from.
     returned_elsewhere: Mapping[str, list[Move]]
@@ -58,6 +58,11 @@ class Matches:
             for field, path in record.names_read.items()
         }
         return replace(record, names_read=names)
+
+    @property
+    def moved(self) -> list[Move]:
+        """The paths of the files that are at another path now."""
+        return [Move(file.relative_path, new) for file, new in self.moved_files]
 
     @property
     def copied(self) -> list[tuple[str, str]]:
@@ -137,7 +142,11 @@ def match_files(
         returned=frozenset(were_missing & scan.paths.keys()),
         lost=frozenset(lost),
         missing=missing,
-        moved=[move for found in moves.values() for move in found],
+        moved_files=[
+            (file, new)
+            for artwork_id, found in moves.items()
+            for file, new in _files_of(found, gone[artwork_id])
+        ],
         returned_elsewhere=returned_elsewhere,
         art_moved={
             move.old: move.new
@@ -146,6 +155,13 @@ def match_files(
         },
         folders_before=_folders_that_stay(files, missing),
     )
+
+
+def _files_of(
+    moves: Iterable[Move], files: Iterable[StoredFile]
+) -> list[tuple[StoredFile, str]]:
+    by_path = {file.relative_path: file for file in files}
+    return [(by_path[move.old], move.new) for move in moves]
 
 
 def _ids(connection: sqlite3.Connection, table: ArtworkTable) -> set[str]:

@@ -37,6 +37,11 @@ def read_files(connection: sqlite3.Connection) -> list[StoredFile]:
 def store_files(connection: sqlite3.Connection, files: Iterable[StoredFile]) -> None:
     """Replace all files. They get their marks and their order after that."""
     connection.execute("DELETE FROM artwork_files")
+    add_files(connection, files)
+
+
+def add_files(connection: sqlite3.Connection, files: Iterable[StoredFile]) -> None:
+    """Add files that the table does not have."""
     connection.executemany(
         f"INSERT INTO artwork_files ({', '.join(StoredFile._fields)})"
         f" VALUES ({', '.join('?' * len(StoredFile._fields))})",

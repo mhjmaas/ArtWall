@@ -48,7 +48,7 @@ Two people can edit the same artwork at once. Only the fields that you changed a
 
 ## Marking what your folders hold
 
-Under **Folders** in Artwall setup, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it.
+Under **Folders** in Artwall setup, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it. A picture that you move from an AI images or Other folder to an Art folder keeps its old kind, and the menu counts its old place as a missing copy. To make it art, choose its kind while you edit it.
 
 The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form.
 

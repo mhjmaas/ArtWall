@@ -15,7 +15,8 @@ from artwall.artworks.record import ArtworkKind
 from artwall.artworks.wall_order import folder_key
 from artwall.catalog.conditions import file_is_inside
 from artwall.catalog.files.folders import parent_of, with_folders_around
-from artwall.catalog.files.moves import Move, strongest
+from artwall.catalog.files.moves import Move, still_counts, strongest
+from artwall.catalog.files.table import StoredFile, add_files
 from artwall.catalog.matcher import Matches
 
 # The art root is other until it is marked.
@@ -187,7 +188,8 @@ def follow_moved_folders(connection: sqlite3.Connection, matches: Matches) -> No
     files again in one other folder. Not the art root, which stays other until a
     user marks it. The marks of the folders inside it go along,
     but a mark that the other folder has already stays. Without such a folder, the
-    marks wait for it to return, and they also stay while files of it are missing.
+    marks wait for it to return, and they also stay while files of it are missing, or
+    when they still count for a file that moved to another folder.
 
     Works that were missing tell where their folder is now too. But one that turns up
     among other pictures, while the rest is still missing, says nothing about those.
@@ -207,6 +209,7 @@ def follow_moved_folders(connection: sqlite3.Connection, matches: Matches) -> No
         for folder in matches.folders_before
         for around in with_folders_around(folder)
     }
+    left: list[str] = []
     for folder in gone:
         waits = folder in missing_from
         target = _moved_to(folder, [*matches.moved, *returned])
@@ -217,11 +220,51 @@ def follow_moved_folders(connection: sqlite3.Connection, matches: Matches) -> No
         for inner in [m for m in marks if m == folder or m.startswith(f"{folder}/")]:
             kind = marks.pop(inner)
             if not waits:
-                set_mark(connection, inner, None)
+                left.append(inner)
             moved = f"{target}{inner.removeprefix(folder)}"
             if moved not in marks:
                 marks[moved] = kind
                 set_mark(connection, moved, kind)
+
+    kept = {
+        around
+        for file in _files_whose_mark_counts(matches, marks)
+        for around in with_folders_around(parent_of(file.relative_path))
+    }
+    # A mark counts for the files in the folders inside it too.
+    for folder in left:
+        if folder not in kept:
+            set_mark(connection, folder, None)
+
+
+def keep_places_that_count(
+    connection: sqlite3.Connection, matches: Matches
+) -> None:
+    """Keep the place that a file moved from as a missing one, when its mark still
+    counts.
+
+    A scan cannot tell a file that a user moved from one on a drive that was
+    disconnected while a copy was added elsewhere. So an AI image does not become art
+    by it, until the user chooses its kind or removes the missing copy.
+    """
+    add_files(
+        connection,
+        [
+            file._replace(missing=True)
+            for file in _files_whose_mark_counts(matches, read_marks(connection))
+        ],
+    )
+
+
+def _files_whose_mark_counts(
+    matches: Matches, marks: Mapping[str, ArtworkKind]
+) -> list[StoredFile]:
+    """Return the files that moved, but for which the mark of the old place counts."""
+    return [
+        file
+        for file, new in matches.moved_files
+        if still_counts(file.mark, mark_of(parent_of(new), marks))
+    ]
 
 
 def _folders_with_missing_files(connection: sqlite3.Connection) -> set[str]:

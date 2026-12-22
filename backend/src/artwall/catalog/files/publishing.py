@@ -9,7 +9,11 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.file_names import NamesToRead
 from artwall.catalog.files.table import StoredFile, store_files
-from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
+from artwall.catalog.folder_marks import (
+    apply_folder_marks,
+    follow_moved_folders,
+    keep_places_that_count,
+)
 from artwall.catalog.lists.changes import following_lists
 from artwall.catalog.lists.entries import add_names_of_artworks
 from artwall.catalog.lists.suggestions import copy_suggestions, follow_new_ids
@@ -61,8 +65,9 @@ def publish_scan(
     note_commit(connection)
     names.follow_scan()
     follow_moved_folders(connection, matches)
-    apply_folder_marks(connection)
+    keep_places_that_count(connection, matches)
     forget_places_left(connection, matches.returned_elsewhere)
+    apply_folder_marks(connection)
     add_names_of_artworks(connection)
     _follow_ids(connection, first, matches)
 

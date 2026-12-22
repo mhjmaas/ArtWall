@@ -12,8 +12,10 @@ from collections.abc import Mapping
 from typing import NamedTuple
 
 from artwall.catalog.codec import ARTWORK_COLUMNS
-from artwall.catalog.files.moves import Move, says_more
+from artwall.catalog.files.folders import parent_of
+from artwall.catalog.files.moves import Move, still_counts
 from artwall.catalog.files.table import read_places
+from artwall.catalog.folder_marks import mark_of, read_marks
 from artwall.catalog.matcher import Matches
 
 _COLUMNS = ", ".join(ARTWORK_COLUMNS)
@@ -91,18 +93,22 @@ def forget_places_left(
 ) -> None:
     """Forget where works were missing from that returned to another place.
 
-    But not a place whose mark says more than that of the new one, which can be another
-    copy: an AI image must not become art while the drive that it is on is away.
+    But not a place whose mark still counts, because the new one can be another copy:
+    an AI image must not become art while the drive that it is on is away.
+
+    It runs once the marks followed their folders, and before the works get their kinds.
     """
-    for artwork_id, moves in returned.items():
-        [places] = read_places(connection, [artwork_id]).values()
-        marks = {place.relative_path: place.mark for place in places}
+    marks = read_marks(connection)
+    for artwork_id, places in read_places(connection, returned.keys()).items():
+        old_marks = {place.relative_path: place.mark for place in places}
         connection.executemany(
             "DELETE FROM artwork_files WHERE artwork_id = ? AND relative_path = ?",
             [
                 (artwork_id, move.old)
-                for move in moves
-                if not says_more(marks[move.old], marks[move.new])
+                for move in returned[artwork_id]
+                if not still_counts(
+                    old_marks[move.old], mark_of(parent_of(move.new), marks)
+                )
             ],
         )
 
