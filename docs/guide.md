@@ -16,11 +16,13 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 
 The wall scrolls sideways, folder by folder. The map below it shows every folder by its size, and takes you anywhere. The two buttons beside it step closer or back. **Random work** opens any artwork that matches your search and filters.
 
+**Group the wall by** in the menu hangs it by style, artist, year, tag, or collection instead, and each device remembers its choice. A work with several tags or collections hangs in each of them. Works without one hang at the end, such as under "No style yet". Your favorites and saved searches are collections here too. When you pick filters, those make the groups: five artists are five groups. With several kinds of filter on, the kind with the most picks does.
+
 New, changed, and deleted pictures show up by themselves. For art on a network share that takes about five minutes. **Rescan art** in the menu reads every picture again, which also finds damaged files and changes that left no trace in the file's date. Over a network that can take a while.
 
 A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps what it has, because most likely a drive is not connected.
 
-A link to the wall or to an artwork holds the search and filters, so whoever opens it sees the same.
+A link to the wall or to an artwork holds the search and filters, so whoever opens it sees the same works, grouped as on their own device.
 
 ## Searching and filtering
 

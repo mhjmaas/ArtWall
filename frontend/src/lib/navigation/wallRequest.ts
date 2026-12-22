@@ -1,16 +1,21 @@
 import {
   requestArtworkPage,
-  requestFolderSections,
+  requestSections,
   type Artwork,
   type ArtworkPage,
-  type FolderSections,
 } from "@/lib/api";
 import { toAddress } from "./addressText";
 import { filterParameters } from "./filterParameters";
 import type { WallAnchor } from "./wallAnchor";
-import { BATCH_SIZE, isFiltered, type FilterState } from "@/lib/wallState";
+import { repeatsWorks } from "@/lib/wallGroups";
+import type { HungWork } from "@/lib/wallPlaces";
+import {
+  BATCH_SIZE,
+  type LoadedSections,
+  type WallQuery,
+} from "@/lib/wallState";
 
-/** Positions in the Active result set, up to but not including the end. */
+/** Positions on the wall, up to but not including the end. */
 export interface PositionRange {
   start: number;
   end: number;
@@ -33,18 +38,24 @@ export function batchesIn({ start, end }: PositionRange): number[] {
   return Array.from({ length: count }, (_, index) => first + index);
 }
 
+function queryParameters({ filters, group }: WallQuery): URLSearchParams {
+  const parameters = filterParameters(filters);
+  parameters.set("group", group);
+  return parameters;
+}
+
 /**
  * The URL of one batch. It continues after the artwork before it when that one is
- * known, and otherwise starts at the batch's position in the Active result set.
+ * known and hangs only once, and otherwise starts at the batch's position.
  */
 export function batchUrl(
-  filters: FilterState,
+  query: WallQuery,
   batch: number,
   previousId?: string,
 ): string {
-  const parameters = filterParameters(filters);
+  const parameters = queryParameters(query);
   parameters.set("limit", String(BATCH_SIZE));
-  if (previousId) {
+  if (previousId && !repeatsWorks(query.group)) {
     parameters.set("after", toAddress(previousId));
   } else if (batch > 0) {
     parameters.set("offset", String(batch * BATCH_SIZE));
@@ -56,62 +67,79 @@ export function batchUrl(
 interface LoadedWall {
   first: ArtworkPage;
   batches: Map<number, Artwork[]>;
-  folderSections: FolderSections | null;
+  sections: LoadedSections;
 }
 
 /**
- * Request several batches, and the folder sections when the wall needs other ones
- * than those known. Null means that a scan published a snapshot in between. To make
- * that less likely, the sections can be requested together with the batches.
+ * Favorites and saved searches change without a new snapshot, so sections that
+ * follow them are only known for the moment.
+ */
+function followsSnapshot({ filters, group }: WallQuery): boolean {
+  return (
+    group !== "collection" &&
+    !filters.favoritesOnly &&
+    filters.selectedCollections.length === 0
+  );
+}
+
+/**
+ * Request several batches, and the sections when the wall needs other ones than
+ * those known. Null means that the catalog changed in between. To make that less
+ * likely, the sections can be requested together with the batches.
  */
 export async function requestWall(
-  filters: FilterState,
+  query: WallQuery,
   numbers: number[],
-  known: FolderSections | null,
+  known: LoadedSections | null,
   signal: AbortSignal,
   together: boolean,
 ): Promise<LoadedWall | null> {
-  const early =
-    together && !isFiltered(filters) ? requestFolderSections({ signal }) : null;
+  const url = `/api/art/sections?${queryParameters(query).toString()}`;
+  const early = together ? requestSections(url, { signal }) : null;
   // When a batch fails first, nobody waits for these any more.
   early?.catch(() => undefined);
   const pages = await Promise.all(
     numbers.map((batch) =>
-      requestArtworkPage(batchUrl(filters, batch), { signal }),
+      requestArtworkPage(batchUrl(query, batch), { signal }),
     ),
   );
   const [first] = pages;
-  let folderSections = known;
-  if (!isFiltered(filters) && known?.snapshot !== first.snapshot) {
-    folderSections = await (early ?? requestFolderSections({ signal }));
-    if (folderSections.snapshot !== first.snapshot) {
-      return null;
-    }
-  }
-  return pages.every(({ snapshot }) => snapshot === first.snapshot)
+  const sections =
+    known?.url === url &&
+    known.snapshot === first.snapshot &&
+    followsSnapshot(query)
+      ? known
+      : { ...(await (early ?? requestSections(url, { signal }))), url };
+  const places = sections.sections.reduce((sum, { count }) => sum + count, 0);
+  return sections.snapshot === first.snapshot &&
+    places === first.total &&
+    pages.every(({ snapshot }) => snapshot === first.snapshot)
     ? {
         first,
         batches: new Map(
           numbers.map((batch, index) => [batch, pages[index].items]),
         ),
-        folderSections,
+        sections,
       }
     : null;
 }
 
-/** The URL that finds an artwork's position in the Active result set. */
-export function positionUrl(filters: FilterState, artworkId: string): string {
-  const parameters = filterParameters(filters);
+/** The URL that finds an artwork's position on the wall. */
+export function positionUrl(
+  query: WallQuery,
+  { artworkId, section }: HungWork,
+): string {
+  const parameters = queryParameters(query);
   parameters.set("id", toAddress(artworkId));
+  if (section?.group === query.group) {
+    parameters.set("section", section.key);
+  }
   return `/api/art/position?${parameters.toString()}`;
 }
 
 /** The URL that chooses a random artwork, leaving one out when there are others. */
-export function randomUrl(
-  filters: FilterState,
-  leftOut: string | null,
-): string {
-  const parameters = filterParameters(filters);
+export function randomUrl(query: WallQuery, leftOut: string | null): string {
+  const parameters = queryParameters(query);
   if (leftOut) {
     parameters.set("leave_out", toAddress(leftOut));
   }

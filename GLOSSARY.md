@@ -33,8 +33,12 @@ A continuously loaded browsing surface for an active result set, rather than a f
 _Avoid_: infinite feed
 
 **Section**:
-A stretch of the wall with a heading at its start. Without a search or filters, each folder that directly holds artwork is one; the art root's own artwork has no heading. Otherwise the Active result set is a single section.
-_Avoid_: room, group
+A stretch of the wall with a heading at its start: a folder that directly holds artwork, or a style, artist, year, tag, or collection, by the Grouping. The art root's own artwork has no heading, unless a search or filters give it one. Works without a style, artist, year, tag, or collection are the last section. The interface says "group".
+_Avoid_: room
+
+**Grouping**:
+What the sections of the wall are. The kind of filter with the most picks decides, and otherwise what the user chose under "Group the wall by", which is Folder at first and remembered on the device. Favorites and saved searches count as collections. By tag or collection, a work hangs in every section that it belongs to, so the wall has more places than works.
+_Avoid_: sorting, view
 
 **Wall map**:
 The strip on the ledge that shows every section by its size and the position on the wall, and moves the wall there.

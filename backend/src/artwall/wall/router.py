@@ -12,6 +12,7 @@ from pydantic import BaseModel
 
 from artwall.catalog.active_filters import ActiveFilters
 from artwall.catalog.collection_filters import InvalidCollectionFilter
+from artwall.catalog.grouping import Grouping
 from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
 from artwall.wall.dependencies import active_filters
@@ -51,6 +52,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         offset: int | None = Query(None, ge=0),
         after: Addressed | None = None,
         filters: ActiveFilters = Depends(active_filters),
+        group: Grouping = "folder",
     ) -> dict[str, Any]:
         if offset is not None and after is not None:
             raise HTTPException(
@@ -58,7 +60,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
                 detail="Offset and after are mutually exclusive",
             )
         try:
-            page = catalog.snapshot_page(limit, offset, filters, after)
+            page = catalog.snapshot_page(limit, offset, filters, after, group)
         except ValueError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
         return page_payload(page)
@@ -73,10 +75,12 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
     def artwork_position(
         id: Annotated[Addressed, Query(min_length=1)],
         filters: ActiveFilters = Depends(active_filters),
+        group: Grouping = "folder",
+        section: str | None = None,
     ) -> dict[str, Any]:
-        """Find an artwork in the Active result set; null when it is not in it."""
+        """Find where an artwork hangs on the wall; null when it does not match."""
         try:
-            return asdict(catalog.place_of(id, filters))
+            return asdict(catalog.place_of(id, filters, group, section))
         except InvalidCollectionFilter as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
 
@@ -84,18 +88,26 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
     def random_artwork(
         leave_out: Addressed | None = None,
         filters: ActiveFilters = Depends(active_filters),
+        group: Grouping = "folder",
     ) -> dict[str, Any] | None:
         """Choose any artwork of the Active result set; null when it is empty."""
         try:
-            return random_payload(catalog.choose_random(filters, leave_out))
+            return random_payload(catalog.choose_random(filters, leave_out, group))
         except InvalidCollectionFilter as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
 
     @router.get("/api/art/sections")
-    def artwork_sections() -> JSONResponse:
-        """List the folders that directly hold artwork, in wall order."""
+    def artwork_sections(
+        filters: ActiveFilters = Depends(active_filters),
+        group: Grouping = "folder",
+    ) -> JSONResponse:
+        """List the sections of the wall in their order."""
+        try:
+            sections = catalog.sections(filters, group)
+        except InvalidCollectionFilter as error:
+            raise HTTPException(status_code=422, detail=str(error)) from error
         # Skips FastAPI's encoder, which is slow for thousands of sections.
-        return JSONResponse(asdict(catalog.sections()))
+        return JSONResponse(asdict(sections))
 
     @router.get("/api/art/{artwork_id:path}")
     def artwork_detail(artwork_id: Addressed) -> dict[str, Any]:

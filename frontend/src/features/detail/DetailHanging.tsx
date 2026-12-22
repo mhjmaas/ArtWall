@@ -82,6 +82,7 @@ export default function DetailHanging({
       <Neighbor
         side="previous"
         artwork={neighbors.previous}
+        repeated={neighbors.previous?.id === artwork.id}
         filters={filters}
         onMove={onMove}
       />
@@ -98,6 +99,10 @@ export default function DetailHanging({
       <Neighbor
         side="next"
         artwork={neighbors.next}
+        repeated={
+          neighbors.next?.id === artwork.id ||
+          neighbors.next?.id === neighbors.previous?.id
+        }
         filters={filters}
         onMove={onMove}
       />

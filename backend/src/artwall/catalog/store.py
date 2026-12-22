@@ -20,6 +20,8 @@ from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
 from artwall.catalog.edit import spelled_as_listed as spelled
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
+from artwall.catalog.grouped_wall import GroupedWalls
+from artwall.catalog.grouping import REPEATING, Grouping
 from artwall.catalog.lists.changes import following_lists
 from artwall.catalog.lists.entries import add_names_from_files, switched_off
 from artwall.catalog.lists.store import ListStore
@@ -29,6 +31,7 @@ from artwall.catalog.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.queries import (
     select_orders,
     select_page,
+    select_places,
     select_position,
     summarize_matches,
 )
@@ -42,8 +45,10 @@ from artwall.catalog.queue.store import CuratorQueueStore
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.sections import (
+    EVERY_WORK,
     FolderSection,
-    FolderSections,
+    WallSection,
+    WallSections,
     art_folders,
     folder_sections,
 )
@@ -64,10 +69,12 @@ from artwall.core.database import connect_database
 
 @dataclass(frozen=True)
 class CatalogPage:
-    """One bounded page of the Active result set, and the size of the whole set."""
+    """One bounded page of the wall, and the size of the whole wall."""
 
     records: list[ArtworkRecord]
+    # How many places the wall has. A work can hang in several.
     total: int
+    works: int
     snapshot: int
 
 
@@ -81,12 +88,14 @@ class RandomChoice:
 
 @dataclass(frozen=True)
 class ArtworkPlace:
-    """Where an artwork is in the Active result set of a catalog snapshot."""
+    """Where an artwork hangs on the wall of a catalog snapshot."""
 
     # Its present Artwork ID, or None when it is gone.
     id: str | None
-    # None when it does not match.
+    # None when it does not match, or is not in the section asked for.
     position: int | None
+    # It is somewhere on the wall, also when not in the section asked for.
+    matches: bool
     snapshot: int
 
 
@@ -101,6 +110,7 @@ class Catalog:
         self.lists = ListStore(data_dir, self.saved_searches)
         self.queue = CuratorQueueStore(data_dir, self.saved_searches)
         self._sections = SnapshotCache(folder_sections)
+        self._grouped = GroupedWalls(self.saved_searches)
         self._filter_options = FilterOptionsReader(self.saved_searches, self._sections)
 
     def connect(self) -> AbstractContextManager[sqlite3.Connection]:
@@ -181,8 +191,11 @@ class Catalog:
         offset: int | None,
         filters: ActiveFilters = NO_FILTERS,
         after: str | None = None,
+        grouping: Grouping = "folder",
     ) -> CatalogPage:
         """Return a page that starts at an offset, or after a given Artwork ID."""
+        if after is not None and grouping in REPEATING:
+            raise ValueError("A work can hang in several places here, so use an offset")
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
@@ -193,13 +206,27 @@ class Catalog:
                     raise ValueError(
                         "The artwork to continue after is not in the catalog"
                     )
-            matching = filter_condition(connection, filters, self.saved_searches)
-            total = summarize_matches(connection, matching).count
-            rows = select_page(connection, matching, limit, offset or 0, after_order)
             snapshot = snapshot_version(connection)
+            wall = self._grouped.read(connection, filters, grouping)
+            if wall is None:
+                matching = filter_condition(connection, filters, self.saved_searches)
+                total = works = summarize_matches(connection, matching).count
+                rows = select_page(
+                    connection, matching, limit, offset or 0, after_order
+                )
+            else:
+                start = offset or 0
+                if after_order is not None:
+                    place = wall.place_of(after_order)
+                    if place is None:
+                        raise ValueError("The artwork to continue after does not match")
+                    start = place + 1
+                total, works = len(wall.orders), wall.works
+                rows = select_places(connection, wall.orders[start : start + limit])
         return CatalogPage(
             records=[record_from_row(row) for row in rows],
             total=total,
+            works=works,
             snapshot=snapshot,
         )
 
@@ -210,14 +237,29 @@ class Catalog:
             connection.execute("BEGIN")
             return self._filter_options.read(connection)
 
-    def sections(self) -> FolderSections:
-        """Return the folder sections of the current catalog snapshot."""
+    def sections(
+        self, filters: ActiveFilters = NO_FILTERS, grouping: Grouping = "folder"
+    ) -> WallSections:
+        """Return the sections of the wall in the current catalog snapshot."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
-            return FolderSections(
-                snapshot=snapshot_version(connection),
-                sections=self._sections.read(connection),
+            snapshot = snapshot_version(connection)
+            wall = self._grouped.read(connection, filters, grouping)
+            if wall is not None:
+                return WallSections(snapshot, wall.sections)
+            matching = filter_condition(connection, filters, self.saved_searches)
+            folders = (
+                self._sections.read(connection)
+                if matching == EVERY_WORK
+                else folder_sections(connection, matching)
+            )
+            return WallSections(
+                snapshot,
+                [
+                    WallSection(one["folder"], one["folder"], one["count"])
+                    for one in folders
+                ],
             )
 
     def art_folders(self) -> list[FolderSection]:
@@ -226,21 +268,39 @@ class Catalog:
         with self.connect() as connection:
             return art_folders(connection)
 
-    def place_of(self, artwork_id: str, filters: ActiveFilters) -> ArtworkPlace:
-        """Find an artwork in the Active result set, also by a former ID."""
+    def place_of(
+        self,
+        artwork_id: str,
+        filters: ActiveFilters,
+        grouping: Grouping = "folder",
+        section: str | None = None,
+    ) -> ArtworkPlace:
+        """Find an artwork on the wall, also by a former ID. It is the place in the
+        given section, or else the first one."""
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
-            matching = filter_condition(connection, filters, self.saved_searches)
             row = self._find(connection, artwork_id)
             snapshot = snapshot_version(connection)
+            # Also for an artwork that is gone, so that wrong filters are refused.
+            matching = filter_condition(connection, filters, self.saved_searches)
             if row is None:
-                return ArtworkPlace(None, None, snapshot)
-            position = select_position(connection, matching, row["catalog_order"])
-            return ArtworkPlace(row["id"], position, snapshot)
+                return ArtworkPlace(None, None, False, snapshot)
+            order = row["catalog_order"]
+            wall = self._grouped.read(connection, filters, grouping)
+            if wall is None:
+                place = first = select_position(connection, matching, order)
+                if section not in (None, row["relative_path"].rpartition("/")[0]):
+                    place = None
+            else:
+                place, first = wall.place_of(order, section), wall.place_of(order)
+            return ArtworkPlace(row["id"], place, first is not None, snapshot)
 
     def choose_random(
-        self, filters: ActiveFilters, left_out: str | None = None
+        self,
+        filters: ActiveFilters,
+        left_out: str | None = None,
+        grouping: Grouping = "folder",
     ) -> RandomChoice | None:
         """Choose any match with the same chance, or None when nothing matches.
 
@@ -262,7 +322,9 @@ class Catalog:
             row = connection.execute(
                 "SELECT * FROM artworks WHERE catalog_order = ?", (orders[position],)
             ).fetchone()
-        return RandomChoice(record_from_row(row), position)
+            wall = self._grouped.read(connection, filters, grouping)
+            place = None if wall is None else wall.place_of(orders[position])
+        return RandomChoice(record_from_row(row), position if place is None else place)
 
     @staticmethod
     def _find(connection: sqlite3.Connection, artwork_id: str) -> sqlite3.Row | None:

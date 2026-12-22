@@ -6,6 +6,7 @@ import {
   isMoveHeld,
   pushEntry,
   replaceAddress,
+  replaceArtwork,
   replaceEntry,
   savedPair,
   savedSetupPanel,
@@ -15,25 +16,32 @@ import {
 import {
   anchorFor,
   centered,
+  openedArtwork,
   WALL,
   type View,
 } from "@/lib/navigation/navigationView";
 import {
   currentLocation,
-  curatorPath,
-  firstSetupPath,
   type AppLocation,
   detailPath,
   setupPath,
-  sourcesPath,
   wallPath,
 } from "@/lib/navigation/routing";
+import { pageOpeners } from "./pageOpeners";
 import { useDetailCheck } from "./useDetailCheck";
 import { useFormEntry } from "./useFormEntry";
+import { useChosenGroup } from "@/features/wall/hooks/useChosenGroup";
 import { useWallData } from "@/features/wall/hooks/useWallData";
 import { useWallEntry } from "./useWallEntry";
 import { useWallReturn } from "./useWallReturn";
-import { initialFilters, positionOf, type FilterState } from "@/lib/wallState";
+import { groupOfFilters } from "@/lib/filterGrouping";
+import type { Grouping, SectionId } from "@/lib/wallGroups";
+import { positionOf, sectionAt } from "@/lib/wallPlaces";
+import {
+  initialFilters,
+  initialWallState,
+  type FilterState,
+} from "@/lib/wallState";
 
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
@@ -51,17 +59,18 @@ export function useNavigation() {
     setup || (sources && setupBehindSources());
   const [view, setView] = useState<View>({
     ...WALL,
-    detail: startLocation.detail,
+    detail: openedArtwork(startLocation),
     sources: startLocation.sources,
     setup: setupShown(startLocation),
     curator: startLocation.curator,
     firstSetup: startLocation.firstSetup,
     finding: savedPair().sheetOver !== undefined,
   });
-  const [startAnchor] = useState(() => anchorFor(startLocation, new Map()));
+  const [startAnchor] = useState(() => anchorFor(startLocation, initialWallState));
   // On a detail page its artwork is the anchor, so loading follows that.
   const anchorRef = useRef(startAnchor);
-  const wall = useWallData(startLocation.filters, anchorRef);
+  const [chosenGroup, storeGroup] = useChosenGroup();
+  const wall = useWallData(startLocation.filters, chosenGroup, anchorRef);
   const { filters, state } = wall;
   // Why the detail page closed by itself.
   const [closedNote, setClosedNote] = useState<string | null>(null);
@@ -73,7 +82,7 @@ export function useNavigation() {
   const formEntry = useFormEntry(filters);
   // What to do once Back has closed the filters.
   const afterSheetRef = useRef<(() => void) | undefined>(undefined);
-  const wallReturn = useWallReturn(view, filters, state.batches);
+  const wallReturn = useWallReturn(view, filters, state);
 
   const followHistory = () => {
     wallEntry.cancel();
@@ -116,7 +125,7 @@ export function useNavigation() {
       after?.();
       return;
     }
-    wall.returnTo(location.filters, anchorFor(location, state.batches));
+    wall.returnTo(location.filters, anchorFor(location, state));
     const staysOpen =
       view.finding &&
       before.sheetOver === undefined &&
@@ -127,7 +136,7 @@ export function useNavigation() {
       !firstSetup;
     setView({
       ...WALL,
-      detail,
+      detail: openedArtwork(location),
       sources,
       setup: setupShown(location),
       curator,
@@ -156,6 +165,13 @@ export function useNavigation() {
 
   const changeFilters = (next: FilterState) => {
     wall.restart(next, null);
+    wallEntry.saveSoon();
+  };
+
+  /** Group the wall by something else, from its start. */
+  const chooseGroup = (group: Grouping) => {
+    storeGroup(group);
+    wall.regroup(group);
     wallEntry.saveSoon();
   };
 
@@ -194,14 +210,19 @@ export function useNavigation() {
     artworkId: string,
     moved: boolean,
     chosen: RandomChoice | null,
+    section: SectionId | undefined,
     editing = false,
   ) => {
     setClosedNote(null);
-    const position = positionOf(state.batches, artworkId, chosen?.position);
-    anchorRef.current = centered(artworkId, position);
+    const position = positionOf(
+      state,
+      { artworkId, section },
+      chosen?.position,
+    );
+    anchorRef.current = centered(artworkId, position, section);
     setView({
       ...WALL,
-      detail: { artworkId, error: null },
+      detail: { artworkId, error: null, section },
       moved,
       chosen,
       editing,
@@ -214,17 +235,26 @@ export function useNavigation() {
     }
   };
 
-  const openFromWall = (artworkId: string, chosen: RandomChoice | null) => {
+  const openFromWall = (
+    artworkId: string,
+    position: number | null,
+    chosen: RandomChoice | null,
+  ) => {
+    const section = sectionAt(state, position);
     // Now, as a key may still move the wall while the zoom starts.
     saveWall();
-    wallReturn.open(artworkId, () => {
+    wallReturn.open(artworkId, position, () => {
       pairRef.current = {};
-      pushEntry({ openedFromWall: true }, detailPath(artworkId, filters));
-      showDetail(artworkId, false, chosen);
+      pushEntry(
+        { openedFromWall: true, section },
+        detailPath(artworkId, filters),
+      );
+      showDetail(artworkId, false, chosen, section);
     });
   };
-  const openDetail = (artworkId: string, chosen: RandomChoice | null = null) =>
-    closeFilters(() => openFromWall(artworkId, chosen));
+  /** Open an artwork, at its place on the wall if it was opened there. */
+  const openDetail = (artworkId: string, position: number | null = null) =>
+    closeFilters(() => openFromWall(artworkId, position, null));
 
   /** Open a page of its own, one entry after the wall. */
   const openPage = (path: string, page: Partial<View>) =>
@@ -235,25 +265,7 @@ export function useNavigation() {
       setClosedNote(null);
       setView({ ...WALL, ...page });
     });
-  const openSources = () => openPage(sourcesPath(filters), { sources: true });
-  const openSetup = () => openPage(setupPath(filters), { setup: true });
-  const openCurator = () =>
-    openPage(curatorPath(filters), { curator: true });
-
-  const openFirstSetup = () =>
-    openPage(firstSetupPath(filters), { firstSetup: true });
-
-  /** Open the first-time setup in the place of the wall, as on a first visit. */
-  const startFirstSetup = () => {
-    replaceEntry({ openedFromWall: false }, firstSetupPath(filters));
-    setView({ ...WALL, firstSetup: true });
-  };
-
-  /** Open the Curator's page in the place of the first-time setup. */
-  const openCuratorFromFirstSetup = () => {
-    replaceEntry({ openedFromWall: wasOpenedFromWall() }, curatorPath(filters));
-    setView({ ...WALL, curator: true });
-  };
+  const pages = pageOpeners({ view, filters, openPage, setView });
 
   /** Open a work that the Curator finished, one entry after its page. */
   const openDetailFromCurator = (artworkId: string) => {
@@ -262,36 +274,9 @@ export function useNavigation() {
     // It may not match the filters that the wall had.
     wall.returnTo(
       initialFilters,
-      centered(artworkId, positionOf(state.batches, artworkId)),
+      centered(artworkId, positionOf(state, { artworkId })),
     );
     setView({ ...WALL, detail: { artworkId, error: null } });
-  };
-
-  /** Open Artwall setup at one of its parts, in the place of the Curator's page. */
-  const openSetupFromCurator = (panel: string) => {
-    replaceEntry(
-      { openedFromWall: wasOpenedFromWall(), setupPanel: panel },
-      setupPath(filters),
-    );
-    setView({ ...WALL, setup: true });
-  };
-
-  /** Open a part of Artwall setup over the artwork, which waits as it is. */
-  const openSetupFromArtwork = (panel: string) => {
-    const artworkId = view.detail?.artworkId;
-    if (artworkId) {
-      pushEntry(
-        { openedFromArtwork: artworkId, setupPanel: panel },
-        setupPath(filters),
-      );
-      setView({ ...view, setup: true });
-    }
-  };
-
-  /** Open the metadata sources over Artwall setup, one entry after it. */
-  const openSourcesFromSetup = () => {
-    pushEntry({ openedFromSetup: true }, sourcesPath(filters));
-    setView({ ...WALL, setup: true, sources: true });
   };
 
   /** Open the metadata sources over the form, which stays as it is. */
@@ -301,8 +286,9 @@ export function useNavigation() {
   };
 
   /** Go on to another artwork in place of the current one. */
-  const moveTo = (
+  const goOnTo = (
     artworkId: string,
+    section: SectionId | undefined,
     chosen: RandomChoice | null = null,
     editing = false,
   ) => {
@@ -317,17 +303,21 @@ export function useNavigation() {
         setupPath(filters),
       );
     } else {
-      replaceAddress(detailPath(artworkId, filters));
+      replaceArtwork(detailPath(artworkId, filters), section);
     }
-    showDetail(artworkId, true, chosen, editing);
+    showDetail(artworkId, true, chosen, section, editing);
   };
+
+  /** Go on to the artwork at another place on the wall. */
+  const moveTo = (artworkId: string, position: number) =>
+    goOnTo(artworkId, sectionAt(state, position));
 
   /** Stay with an artwork that has another Artwork ID now. */
   const follow = (artworkId: string) => {
     if (editedRef.current === view.detail?.artworkId) {
       editedRef.current = artworkId;
     }
-    moveTo(artworkId, null, view.editing);
+    goOnTo(artworkId, view.detail?.section, null, view.editing);
   };
 
   /** Keep the artwork open whatever becomes of it, as while it is edited: the
@@ -355,8 +345,12 @@ export function useNavigation() {
       // It was asked for before that, and would take the form away.
       return;
     }
-    const open = view.detail ? moveTo : openDetail;
-    open(choice.artwork.id, choice);
+    const { artwork, position } = choice;
+    if (view.detail) {
+      goOnTo(artwork.id, sectionAt(state, position), choice);
+    } else {
+      closeFilters(() => openFromWall(artwork.id, position, choice));
+    }
   };
 
   /** Leave a page for the one it was opened from, or else for the wall. */
@@ -380,7 +374,12 @@ export function useNavigation() {
     const loaded = state.batches.size > 0 && !state.loading;
     const outside =
       !artworkId ||
-      (loaded && positionOf(state.batches, artworkId, expected) === null);
+      (loaded &&
+        positionOf(
+          state,
+          { artworkId, section: view.detail?.section },
+          expected,
+        ) === null);
     const leave = () => {
       pushEntry({ anchor: anchorRef.current }, wallPath(filters));
       setView(WALL);
@@ -419,6 +418,7 @@ export function useNavigation() {
   };
 
   return {
+    ...pages,
     wall,
     view,
     anchorRef,
@@ -427,6 +427,11 @@ export function useNavigation() {
     forgetClosedNote: useCallback(() => setClosedNote(null), []),
     saveWallSoon: wallEntry.saveSoon,
     changeFilters,
+    grouping: {
+      chosen: chosenGroup,
+      byFilters: groupOfFilters(filters) !== null,
+      choose: chooseGroup,
+    },
     openFilters,
     closeFilters,
     openDetail,
@@ -437,17 +442,8 @@ export function useNavigation() {
     keepOpen,
     missing,
     closePage,
-    openSources,
     openSourcesFromForm,
-    openSetup,
-    openSourcesFromSetup,
-    openCurator,
     openDetailFromCurator,
-    openSetupFromCurator,
-    openSetupFromArtwork,
-    openFirstSetup,
-    startFirstSetup,
-    openCuratorFromFirstSetup,
     openWall,
   };
 }

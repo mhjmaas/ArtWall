@@ -26,8 +26,11 @@ def test_headings_and_saved_searches_know_every_kind(
     hang_works(tmp_path / "art")
     address = "/?tag=Sea&artist=Claude Monet&artist=Paul Signac&year=1890s&year=1880s"
     with open_library(browser, tmp_path, {}, path=address) as page:
-        by = "by Claude Monet or Paul Signac, from the 1880s or the 1890s"
-        assert heading_words(page) == [["Sea", by, "2 works"]]
+        others = "tagged Sea, from the 1880s or the 1890s"
+        assert heading_words(page) == [
+            ["Claude Monet", others, "1 work"],
+            ["Paul Signac", others, "1 work"],
+        ]
         open_filters(page)
         page.get_by_role("button", name="Save as collection").click()
         page.get_by_label("Collection name").fill("Coast")
@@ -47,9 +50,8 @@ def test_headings_and_saved_searches_know_every_kind(
             ],
             "folder=Monet and others&artist=Artist unknown&artist=Piet Mondrian"
             "&year=Year unknown&tag=monochrome": [
-                "Monet and others",
-                "tagged monochrome, by an unknown artist or Piet Mondrian,"
-                " from an unknown year",
+                "Piet Mondrian",
+                "in Monet and others, tagged monochrome, from an unknown year",
                 "1 work",
             ],
         }.items():

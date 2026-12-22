@@ -34,10 +34,10 @@ def test_sections_list_folders_that_directly_hold_artwork(
     assert payload == {
         "snapshot": page["snapshot"],
         "sections": [
-            {"folder": "", "count": 1},
-            {"folder": "Albums", "count": 2},
-            {"folder": "Albums/Nested", "count": 1},
-            {"folder": "Style/Cubism", "count": 2},
+            {"key": "", "name": "", "count": 1},
+            {"key": "Albums", "name": "Albums", "count": 2},
+            {"key": "Albums/Nested", "name": "Albums/Nested", "count": 1},
+            {"key": "Style/Cubism", "name": "Style/Cubism", "count": 2},
         ],
     }
 
@@ -64,13 +64,13 @@ def test_each_folder_is_one_stretch_of_the_wall(
 
     hung = client.get("/api/art", params={"limit": 100}).json()["items"]
     expected = [
-        section["folder"]
+        section["name"]
         for section in sections_of(client)["sections"]
         for _ in range(section["count"])
     ]
 
     assert [artwork["folder"] for artwork in hung] == expected
-    folders = [section["folder"] for section in sections_of(client)["sections"]]
+    folders = [section["name"] for section in sections_of(client)["sections"]]
     assert len(set(folders)) == len(folders)
     assert folders.index("Set/M") == folders.index("Set") + 1
     assert folders.index("Set 10") > folders.index("Set 2")
@@ -85,7 +85,8 @@ def test_sections_follow_each_catalog_snapshot(
     assert rescan(client)["snapshot"] != before["snapshot"]
 
     after = sections_of(client)
-    assert after["sections"] == [*before["sections"], {"folder": "New", "count": 1}]
+    new = {"key": "New", "name": "New", "count": 1}
+    assert after["sections"] == [*before["sections"], new]
     for params in ({"offset": 3}, {"q": "sea"}, {"favorite": "true"}):
         page = client.get("/api/art", params=params).json()
         assert page["snapshot"] == after["snapshot"]

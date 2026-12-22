@@ -3,7 +3,8 @@ import { zoomIn, zoomOut } from "@/features/detail/detailZoom";
 import { inHomeAssistant } from "@/lib/navigation/homeAssistantFrame";
 import type { View } from "@/lib/navigation/navigationView";
 import { currentLocation, wallPath, type AppLocation } from "@/lib/navigation/routing";
-import { positionOf, type FilterState, type WallState } from "@/lib/wallState";
+import { positionOf, type HungWall } from "@/lib/wallPlaces";
+import type { FilterState } from "@/lib/wallState";
 
 const ON_THE_WALL: Pick<AppLocation, "detail" | "sources" | "setup"> = {
   detail: null,
@@ -21,7 +22,7 @@ const isSafari = navigator.vendor.startsWith("Apple");
 export function useWallReturn(
   view: View,
   filters: FilterState,
-  batches: WallState["batches"],
+  wall: HungWall,
 ) {
   // The artwork to bring onto the screen when the wall comes back, if it is not.
   const revealRef = useRef<number | null>(null);
@@ -30,12 +31,16 @@ export function useWallReturn(
   const wallSeenRef = useRef(false);
   const { detail, sources, setup, curator, firstSetup } = view;
   const onWall = !detail && !sources && !setup && !curator && !firstSetup;
-  const wallShows = onWall && batches.size > 0;
+  const wallShows = onWall && wall.batches.size > 0;
   useEffect(() => {
     if (wallShows) {
       wallSeenRef.current = true;
     }
   }, [wallShows]);
+
+  /** Where the open artwork hangs, in the section that it was opened in. */
+  const placeOf = (artworkId: string) =>
+    positionOf(wall, { artworkId, section: detail?.section });
 
   /** In a frame, Safari leaves the page empty until it is resized after a zoom out
    * to a wall that it did not show before. The wall then comes at once. */
@@ -43,7 +48,7 @@ export function useWallReturn(
     if (inHomeAssistant && isSafari && !wallSeenRef.current) {
       change();
     } else {
-      zoomOut(artworkId, change);
+      zoomOut(artworkId, placeOf(artworkId), change);
     }
   };
 
@@ -61,17 +66,21 @@ export function useWallReturn(
   const reveal = (artworkId: string, wallFilters: FilterState) => {
     revealRef.current =
       view.moved && wallPath(wallFilters) === wallPath(filters)
-        ? positionOf(batches, artworkId)
+        ? placeOf(artworkId)
         : null;
   };
 
   /** Open an artwork from the wall, once. */
-  const open = (artworkId: string, change: () => void) => {
+  const open = (
+    artworkId: string,
+    position: number | null,
+    change: () => void,
+  ) => {
     if (openingRef.current) {
       return;
     }
     openingRef.current = true;
-    zoomIn(artworkId, () => {
+    zoomIn(artworkId, position, () => {
       openingRef.current = false;
       change();
     });

@@ -35,11 +35,13 @@ The marks of folders follow a folder that was renamed or moved, when all its wor
 
 The wall asks for artwork in batches of 48 around what is visible. Only nearby artwork is in the page, and four thumbnails load at a time.
 
+By folder, the wall hangs in the order of the catalog. For other groups, the server works out which work hangs in which place, and keeps that for the latest walls until the catalog, the favorites, or the saved searches change. That takes under a second for 80,000 works.
+
 Thumbnails are WebP files with a longest edge of 1280px. They are about 170KB each, so 80,000 artworks take about 14GB. They are made when first shown, and copies of a picture share one. The folder holds at most 100,000 files and 36GB, and those that were not used longest go first. The browser keeps up to 512 of them, or 512MB of decoded pictures.
 
 ## Addresses
 
-`/` is the wall and `/artwork/<id>` is one artwork. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses.
+`/` is the wall and `/artwork/<id>` is one artwork. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
 
 Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place. [ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
 

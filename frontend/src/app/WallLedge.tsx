@@ -7,6 +7,7 @@ import type { FilterDrawerControls } from "@/features/filters/hooks/useFilterDra
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
 import WallMap from "@/features/wall/components/WallMap";
+import { repeatsWorks } from "@/lib/wallGroups";
 import {
   activeFilterCount,
   worksLabel,
@@ -58,9 +59,9 @@ export default function WallLedge({
   }
 
   // While new results load, the number before them is closer than none.
-  const matchesRef = useRef(state.total);
+  const matchesRef = useRef(state.works);
   if (!state.loading) {
-    matchesRef.current = state.total;
+    matchesRef.current = state.works;
   }
   const matches = worksLabel(matchesRef.current);
 
@@ -116,6 +117,7 @@ export default function WallLedge({
             <WallMap
               hang={scroll.hang}
               position={scroll.position}
+              bySection={repeatsWorks(state.group)}
               onJump={scroll.jumpTo}
             />
           )}

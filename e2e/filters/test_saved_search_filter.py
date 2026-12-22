@@ -58,7 +58,8 @@ def test_browser_saved_searches_compose_and_follow_catalog_changes(
         collection(page, "Favorites", saved=True).check()
         wait_for_titles(page, ["Sunset One"])
         collection(page, "Favorites").check()
-        wait_for_titles(page, ["Sunset One", "Blue Ray"])
+        # One is the saved search, and the other has the same name in the files.
+        wait_for_titles(page, ["Sunset One", "Sunset One", "Blue Ray"])
 
         collection(page, "Favorites").uncheck()
         collection(page, "Favorites", saved=True).uncheck()

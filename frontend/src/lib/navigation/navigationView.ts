@@ -1,14 +1,20 @@
 /** What the page shows, and the part of the wall that belongs to it. */
 
 import type { RandomChoice } from "@/lib/api";
-import { savedAnchor } from "./historyEntry";
+import { savedAnchor, savedSection } from "./historyEntry";
+import type { SectionId } from "@/lib/wallGroups";
 import type { AppLocation, DetailLocation } from "./routing";
 import type { ArtworkAnchor } from "./wallAnchor";
-import { positionOf, type WallState } from "@/lib/wallState";
+import { positionOf, type HungWall } from "@/lib/wallPlaces";
+
+/** An open artwork, with the section it was opened in where it can hang in several. */
+export interface OpenArtwork extends DetailLocation {
+  section?: SectionId;
+}
 
 export interface View {
   /** Null when no artwork is open. */
-  detail: DetailLocation | null;
+  detail: OpenArtwork | null;
   /** The metadata sources are open, over the form when that is open too. */
   sources: boolean;
   /** Artwall setup is open, over the artwork when that is open too, and behind the
@@ -44,20 +50,38 @@ export const WALL: View = {
 export function centered(
   artworkId: string,
   position: number | null,
+  section?: SectionId,
 ): ArtworkAnchor {
-  return { artworkId, position: position ?? 0, fraction: 0.5, keptAt: 0.5 };
+  return {
+    artworkId,
+    section,
+    position: position ?? 0,
+    fraction: 0.5,
+    keptAt: 0.5,
+  };
 }
 
 /** The part of the wall that belongs to an address. */
 export function anchorFor(
   { detail }: AppLocation,
-  batches: WallState["batches"],
+  wall: HungWall,
 ): ArtworkAnchor | null {
   if (!detail) {
     return savedAnchor();
   }
   const { artworkId } = detail;
-  return artworkId === null
-    ? null
-    : centered(artworkId, positionOf(batches, artworkId));
+  if (artworkId === null) {
+    return null;
+  }
+  const section = savedSection();
+  return centered(
+    artworkId,
+    positionOf(wall, { artworkId, section }),
+    section,
+  );
+}
+
+/** The artwork that the browser's address and history entry ask for. */
+export function openedArtwork({ detail }: AppLocation): OpenArtwork | null {
+  return detail && { ...detail, section: savedSection() };
 }

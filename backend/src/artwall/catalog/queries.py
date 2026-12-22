@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from artwall.catalog.conditions import Condition
@@ -48,6 +49,19 @@ def select_page(
         """,
         (after, *matching.values, limit, offset),
     ).fetchall()
+
+
+def select_places(
+    connection: sqlite3.Connection, orders: Sequence[int]
+) -> list[sqlite3.Row]:
+    """Select the artworks at these places of the catalog order, which may repeat."""
+    rows = connection.execute(
+        f"SELECT * FROM artworks WHERE catalog_order IN"
+        f" ({', '.join('?' * len(orders))})",
+        tuple(orders),
+    )
+    found = {row["catalog_order"]: row for row in rows}
+    return [found[order] for order in orders]
 
 
 def select_orders(connection: sqlite3.Connection, matching: Condition) -> list[int]:

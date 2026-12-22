@@ -24,6 +24,8 @@ interface FilterDrawerProps {
   /** The drawer is as narrow as a phone. */
   narrow: boolean;
   onFiltersChange: (filters: FilterState) => void;
+  /** A search was saved or deleted. */
+  onSavedSearchesChange: () => void;
   onViewChange: (change: Partial<DrawerView>) => void;
   /** The words found an option, which is on now, and they are gone. */
   onWordsUsed: () => void;
@@ -45,6 +47,7 @@ export default function FilterDrawer({
   sheet,
   narrow,
   onFiltersChange,
+  onSavedSearchesChange,
   onViewChange,
   onWordsUsed,
   onOpenDetail,
@@ -122,7 +125,10 @@ export default function FilterDrawer({
             title={title}
             filters={filters}
             onFiltersChange={onFiltersChange}
-            onSavedSearchesChange={reload}
+            onSavedSearchesChange={() => {
+              reload();
+              onSavedSearchesChange();
+            }}
             onCurate={narrow ? undefined : onCurate}
           >
             {current?.sortable && (

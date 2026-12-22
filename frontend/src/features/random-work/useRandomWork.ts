@@ -16,6 +16,7 @@ export interface RandomWork {
 
 interface RandomWorkOptions {
   filters: FilterState;
+  /** With what the wall is grouped by, which tells the place of the artwork. */
   state: WallState;
   view: View;
   onOpen: (choice: RandomChoice) => void;
@@ -39,7 +40,10 @@ export function useRandomWork({
   // The artwork that was open last is not chosen again right after it.
   const leftOutRef = useRef<string | null>(null);
   leftOutRef.current = detail?.artworkId ?? leftOutRef.current;
-  const url = randomUrl(filters, leftOutRef.current);
+  const url = randomUrl(
+    { filters, group: state.group },
+    leftOutRef.current,
+  );
   const place = `${detail ? "detail" : "wall"} ${url}`;
   const version = `${snapshot} ${total} ${place}`;
 

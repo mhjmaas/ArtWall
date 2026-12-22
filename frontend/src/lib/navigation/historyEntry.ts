@@ -1,4 +1,5 @@
 import { isRecord } from "@/lib/api";
+import { isGroup, type SectionId } from "@/lib/wallGroups";
 import { tellAddress } from "./homeAssistantFrame";
 import type { ArtworkAnchor } from "./wallAnchor";
 
@@ -15,7 +16,7 @@ export interface SheetPair {
 export type HistoryEntry =
   | ({ anchor: ArtworkAnchor | null } & SheetPair)
   /** A page of its own; for Artwall setup, the part that it opened at. */
-  | { openedFromWall: boolean; setupPanel?: string }
+  | { openedFromWall: boolean; setupPanel?: string; section?: SectionId }
   /** Artwall setup, over the artwork that it was opened from. */
   | { openedFromArtwork: string; setupPanel: string }
   /** The metadata sources, over the form with the details of this artwork. */
@@ -28,13 +29,26 @@ function currentEntry(): Record<string, unknown> {
   return isRecord(entry) ? entry : {};
 }
 
+function readSection(value: unknown): SectionId | undefined {
+  return isRecord(value) &&
+    isGroup(value.group) &&
+    typeof value.key === "string"
+    ? { group: value.group, key: value.key }
+    : undefined;
+}
+
+/** The section of the wall that the current entry's artwork was opened in. */
+export function savedSection(): SectionId | undefined {
+  return readSection(currentEntry().section);
+}
+
 /** Read the anchor kept with the current history entry. */
 export function savedAnchor(): ArtworkAnchor | null {
   const { anchor } = currentEntry();
   if (!isRecord(anchor)) {
     return null;
   }
-  const { artworkId, position, fraction, keptAt } = anchor;
+  const { artworkId, section, position, fraction, keptAt } = anchor;
   if (
     typeof position !== "number" ||
     typeof fraction !== "number" ||
@@ -44,6 +58,7 @@ export function savedAnchor(): ArtworkAnchor | null {
   }
   return {
     artworkId: typeof artworkId === "string" ? artworkId : undefined,
+    section: readSection(section),
     position,
     fraction,
     keptAt,
@@ -105,6 +120,15 @@ export function replaceEntry(entry: HistoryEntry, path: string): void {
 /** Give the current entry another address, and leave the rest of it as it is. */
 export function replaceAddress(path: string): void {
   window.history.replaceState(window.history.state, "", path);
+  tellAddress();
+}
+
+/** Give the current entry the address of another artwork, with its section. */
+export function replaceArtwork(
+  path: string,
+  section: SectionId | undefined,
+): void {
+  window.history.replaceState({ ...currentEntry(), section }, "", path);
   tellAddress();
 }
 

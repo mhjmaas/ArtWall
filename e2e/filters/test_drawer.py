@@ -239,6 +239,6 @@ def test_failed_options_can_be_loaded_again(browser: Browser, tmp_path: Path) ->
         page.get_by_role("button", name="Try again").click()
         page.get_by_role("tab", name="Folders").wait_for()
         expect(page.get_by_role("alert")).to_have_count(0)
-        assert heading_words(page) == [["“B 0”", "1 work"]]
+        assert heading_words(page) == [["B", "matching “B 0”", "1 work"]]
         artwork_link(page, "B 000").click()
         page.get_by_role("heading", level=1, name="B 000").wait_for()

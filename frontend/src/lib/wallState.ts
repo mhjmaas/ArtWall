@@ -1,11 +1,12 @@
 import type {
   Artwork,
   CollectionOption,
-  FolderSections,
+  SectionList,
 } from "./api";
 import type { Kind } from "./completeArtwork";
 import type { CurationStatus } from "./curation";
 import type { ScanStatus } from "./scanApi";
+import type { Grouping } from "./wallGroups";
 
 export interface FilterState {
   query: string;
@@ -45,6 +46,17 @@ export interface ScanState {
   disconnected: boolean;
 }
 
+/** What hangs on the wall, and how: the filters, and what makes the sections. */
+export interface WallQuery {
+  filters: FilterState;
+  group: Grouping;
+}
+
+/** The sections of the wall, with the address that they were asked at. */
+export interface LoadedSections extends SectionList {
+  url: string;
+}
+
 /** What became of an anchored artwork in a catalog snapshot. */
 export interface AnchorCheck {
   /** The Artwork ID that it was anchored by. */
@@ -58,13 +70,16 @@ export interface AnchorCheck {
 }
 
 export interface WallState extends ScanState {
-  /** Loaded artworks, by their batch's place in the Active result set. */
+  /** Loaded artworks, by their batch's place on the wall. */
   batches: ReadonlyMap<number, Artwork[]>;
+  /** How many places the wall has. A work can hang in several. */
   total: number;
+  /** How many works match. */
+  works: number;
+  group: Grouping;
   /** The catalog snapshot that the loaded artworks are from. */
   snapshot: number | null;
-  /** With a search or filters on, these may be from an older snapshot. */
-  folderSections: FolderSections | null;
+  sections: LoadedSections | null;
   /** The size of the whole catalog, once known. */
   catalogTotal: number | null;
   loading: boolean;
@@ -92,8 +107,10 @@ export const initialFilters: FilterState = {
 export const initialWallState: WallState = {
   batches: new Map(),
   total: 0,
+  works: 0,
+  group: "folder",
   snapshot: null,
-  folderSections: null,
+  sections: null,
   catalogTotal: null,
   loading: true,
   rescanning: false,
@@ -109,7 +126,7 @@ export const initialWallState: WallState = {
   anchorCheck: null,
 };
 
-/** Return the loaded artwork at a position in the Active result set. */
+/** Return the loaded artwork at a position on the wall. */
 export function artworkAt(
   batches: WallState["batches"],
   position: number,
@@ -117,27 +134,6 @@ export function artworkAt(
   return batches
     .get(Math.floor(position / BATCH_SIZE))
     ?.at(position % BATCH_SIZE);
-}
-
-/**
- * Find the position of a loaded artwork, or null when it is not loaded. Where it is
- * expected to be counts until that part of the wall has loaded.
- */
-export function positionOf(
-  batches: WallState["batches"],
-  artworkId: string,
-  expected?: number,
-): number | null {
-  for (const [batch, items] of batches) {
-    const index = items.findIndex((item) => item.id === artworkId);
-    if (index >= 0) {
-      return batch * BATCH_SIZE + index;
-    }
-  }
-  return expected === undefined ||
-    batches.has(Math.floor(expected / BATCH_SIZE))
-    ? null
-    : expected;
 }
 
 /** Put a changed artwork in the place of the one with its ID. */
@@ -183,31 +179,6 @@ function countLabel(count: number): string {
 /** A count in the few words that fit on the wall. */
 export function worksLabel(count: number): string {
   return `${count.toLocaleString("en")} ${count === 1 ? "work" : "works"}`;
-}
-
-/** Where an artwork is among the others, as in "12 of 745". */
-export function positionLabel(position: number, total: number): string {
-  return `${(position + 1).toLocaleString("en")} of ${total.toLocaleString("en")}`;
-}
-
-/**
- * Where an open artwork is among the others, also when its saved details took it
- * out of them at a gap, or null when it was never among them.
- */
-export function placeLabel(
-  position: number | null,
-  gap: number | null,
-  total: number,
-): string | null {
-  if (position !== null) {
-    return positionLabel(position, total);
-  }
-  if (gap === null) {
-    return null;
-  }
-  return total > 0
-    ? `No longer among ${worksLabel(total)}`
-    : "No other works are left";
 }
 
 export function sameCollection(

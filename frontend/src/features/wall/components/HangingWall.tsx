@@ -25,7 +25,7 @@ interface HangingWallProps {
   hang: Hang;
   scroll: WallScroll;
   frames: Frame[];
-  onOpenDetail: (artworkId: string) => void;
+  onOpenDetail: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
 }
 
@@ -155,7 +155,8 @@ export default function HangingWall({
   const handlersRef = useRef({ onOpenDetail, showLabel });
   handlersRef.current = { onOpenDetail, showLabel };
   const open = useCallback(
-    (artworkId: string) => handlersRef.current.onOpenDetail(artworkId),
+    (artworkId: string, position: number) =>
+      handlersRef.current.onOpenDetail(artworkId, position),
     [],
   );
   const point = useCallback(

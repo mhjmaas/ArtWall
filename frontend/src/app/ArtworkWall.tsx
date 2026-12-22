@@ -4,6 +4,9 @@ import FilterDrawer from "@/features/filters/components/FilterDrawer";
 import type { WallAnchor } from "@/lib/navigation/wallAnchor";
 import type { Rows } from "@/lib/hangGroups";
 import HangingWall from "@/features/wall/components/HangingWall";
+import GroupChoice, {
+  type GroupingChoice,
+} from "@/features/wall/components/GroupChoice";
 import LightsChoice from "@/features/wall/components/LightsChoice";
 import { RandomMenuSection, RandomNotice } from "@/features/random-work/RandomWork";
 import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
@@ -28,11 +31,7 @@ import WallLedge from "./WallLedge";
 import OnFrameLink from "@/features/wall/components/OnFrameLink";
 import WallMenu from "@/features/wall/components/WallMenu";
 import { EmptyWallMessage, PassingNotice, WallNotice } from "@/components/WallMessage";
-import {
-  filteredSection,
-  wallSections,
-  type WallSection,
-} from "@/lib/wallSections";
+import { wallSections, type WallSection } from "@/lib/wallSections";
 import {
   initialFilters,
   isFiltered,
@@ -50,6 +49,7 @@ interface ArtworkWallProps {
   chosenRows: Rows | null;
   onRowsChange: (rows: Rows) => void;
   lights: Lights;
+  grouping: GroupingChoice;
   random: RandomWork;
   frames: Frames;
   anchorRef: RefObject<WallAnchor | null>;
@@ -63,7 +63,7 @@ interface ArtworkWallProps {
   finding: boolean;
   onOpenFilters: (covering: boolean) => void;
   onCloseFilters: () => void;
-  onOpenDetail: (artworkId: string) => void;
+  onOpenDetail: (artworkId: string, position?: number) => void;
   /** Whether the panel is open that asks what the Curator is to curate again. */
   curatingAgain: boolean;
   onCuratingAgainChange: (open: boolean) => void;
@@ -73,6 +73,7 @@ interface ArtworkWallProps {
   setupLinks: SetupLink[];
   onShow: (start: number, end: number) => void;
   onFiltersChange: (filters: FilterState) => void;
+  onSavedSearchesChange: () => void;
   onRescan: () => void;
   onReload: () => void;
 }
@@ -83,6 +84,7 @@ export default function ArtworkWall({
   chosenRows,
   onRowsChange,
   lights,
+  grouping,
   random,
   frames,
   anchorRef,
@@ -100,10 +102,11 @@ export default function ArtworkWall({
   setupLinks,
   onShow,
   onFiltersChange,
+  onSavedSearchesChange,
   onRescan,
   onReload,
 }: ArtworkWallProps) {
-  const { total, folderSections } = state;
+  const { total, works, group, sections: loadedSections } = state;
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
   const queue = useQueue();
@@ -133,10 +136,8 @@ export default function ArtworkWall({
     if (!fontsReady || total === 0) {
       return [];
     }
-    return isFiltered(filters)
-      ? [filteredSection(filters, total)]
-      : wallSections(folderSections?.sections ?? []);
-  }, [fontsReady, filters, total, folderSections]);
+    return wallSections(loadedSections?.sections ?? [], { filters, group });
+  }, [fontsReady, filters, group, total, loadedSections]);
   const scroll = useWallScroll(
     sections,
     chosenRows,
@@ -189,6 +190,7 @@ export default function ArtworkWall({
               }
             >
               {!scroll.rows && <RandomMenuSection random={random} />}
+              <GroupChoice grouping={grouping} />
               <CatalogStatus state={state} onRescan={onRescan} />
               <CuratorMenuSection
                 link={curatorLink}
@@ -196,7 +198,7 @@ export default function ArtworkWall({
                 queue={queue.status}
                 curateAgain={{
                   label: filtered
-                    ? `Curate these ${worksLabel(total)}`
+                    ? `Curate these ${worksLabel(works)}`
                     : "Curate everything again",
                   onOpen: () => setCuratingAgain(true),
                 }}
@@ -242,6 +244,7 @@ export default function ArtworkWall({
             narrow={drawer.narrow}
             snapshot={state.snapshot}
             onFiltersChange={onFiltersChange}
+            onSavedSearchesChange={onSavedSearchesChange}
             onViewChange={drawer.changeView}
             onWordsUsed={drawer.focusStart}
             onOpenDetail={onOpenDetail}

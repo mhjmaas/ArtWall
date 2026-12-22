@@ -97,7 +97,9 @@ def test_address_carries_the_search_and_every_filter(
         shared = browser.new_page(viewport=DESKTOP)
         shared.goto(page.url)
         wait_for_detail(shared, "Blue+sea, 50%")
-        expect(shared.locator(".detail-position")).to_have_text("2 of 2")
+        expect(shared.locator(".detail-position")).to_have_text(
+            "Sea: calm & wide, 2 of 2"
+        )
         shared.get_by_role("link", name="Previous: Blue hill").wait_for()
         shared.get_by_role("link", name="Back to wall").click()
         wait_for_titles(shared, titles)

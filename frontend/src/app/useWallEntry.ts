@@ -2,6 +2,7 @@ import { useRef, type RefObject } from "react";
 import { replaceEntry, savedPair } from "@/lib/navigation/historyEntry";
 import { wallPath } from "@/lib/navigation/routing";
 import type { ArtworkAnchor } from "@/lib/navigation/wallAnchor";
+import { sectionAt } from "@/lib/wallPlaces";
 import { artworkAt, type FilterState, type WallState } from "@/lib/wallState";
 
 // Browsers limit how often a page may write its address, so typing and scrolling
@@ -11,7 +12,7 @@ const SAVE_DELAY_MS = 200;
 /** Keep the filters and the anchor of the wall in its entry in the browser's history. */
 export function useWallEntry(
   anchorRef: RefObject<ArtworkAnchor | null>,
-  { batches }: WallState,
+  state: WallState,
   filters: FilterState,
 ) {
   const timerRef = useRef<number | undefined>(undefined);
@@ -22,10 +23,14 @@ export function useWallEntry(
   const save = () => {
     cancel();
     const anchor = anchorRef.current;
-    const held = anchor && artworkAt(batches, anchor.position);
+    const held = anchor && artworkAt(state.batches, anchor.position);
     replaceEntry(
       {
-        anchor: anchor && { ...anchor, artworkId: held?.id ?? anchor.artworkId },
+        anchor: anchor && {
+          ...anchor,
+          artworkId: held?.id ?? anchor.artworkId,
+          section: sectionAt(state, anchor.position) ?? anchor.section,
+        },
         ...pairRef.current,
       },
       wallPath(filters),

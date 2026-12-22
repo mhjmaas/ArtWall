@@ -90,6 +90,7 @@ def page_payload(page: CatalogPage) -> dict[str, Any]:
     return {
         "items": [public_artwork(record) for record in page.records],
         "total": page.total,
+        "works": page.works,
         "snapshot": page.snapshot,
     }
 

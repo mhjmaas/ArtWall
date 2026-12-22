@@ -7,7 +7,7 @@ import {
 import type { Hang } from "@/features/wall/lib/hang";
 import type { WallPosition } from "@/features/wall/lib/wallPosition";
 import type { WallSection } from "@/lib/wallSections";
-import { positionLabel } from "@/lib/wallState";
+import { positionLabel } from "@/lib/wallPlaces";
 
 // A run of folders too small to see is drawn as segments of about this share.
 const MIN_SHARE = 1 / 80;
@@ -67,11 +67,18 @@ const MapSegments = memo(function MapSegments({
 interface WallMapProps {
   hang: Hang;
   position: WallPosition;
+  /** Count within each section, because works hang in several. */
+  bySection: boolean;
   onJump: (position: number) => void;
 }
 
 /** A strip of the whole wall, which shows and changes where the screen is. */
-export default function WallMap({ hang, position, onJump }: WallMapProps) {
+export default function WallMap({
+  hang,
+  position,
+  bySection,
+  onJump,
+}: WallMapProps) {
   const { sections, count } = hang;
   // A new hang may be shorter than the one before it.
   const current = Math.min(
@@ -80,11 +87,14 @@ export default function WallMap({ hang, position, onJump }: WallMapProps) {
   );
   const section = hang.sectionOf(current);
   const { name, count: sectionCount } = sections[section];
+  const sectionStart = hang.sectionStart(section);
   const here: Segment = {
-    start: hang.sectionStart(section) / count,
+    start: sectionStart / count,
     size: sectionCount / count,
   };
-  const label = positionLabel(current, count);
+  const label = bySection
+    ? positionLabel(current - sectionStart, sectionCount)
+    : positionLabel(current, count);
 
   const jumpByPage = (event: KeyboardEvent) => {
     const step = { PageDown: 1, PageUp: -1 }[event.key];
@@ -98,9 +108,8 @@ export default function WallMap({ hang, position, onJump }: WallMapProps) {
       onJump(Math.min(count - 1, Math.max(0, target)));
       return;
     }
-    const start = hang.sectionStart(section);
-    if (step < 0 && current > start) {
-      onJump(start);
+    if (step < 0 && current > sectionStart) {
+      onJump(sectionStart);
     } else if (sections[section + step]) {
       onJump(hang.sectionStart(section + step));
     }

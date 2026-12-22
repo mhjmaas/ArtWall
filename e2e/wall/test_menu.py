@@ -74,6 +74,8 @@ def test_menu_works_with_the_keyboard(
         menu_button(page).focus()
         page.keyboard.press("Enter")
         page.keyboard.press("Tab")
+        expect(menu(page).get_by_role("radio", name="Folder")).to_be_focused()
+        page.keyboard.press("Tab")
         rescan = menu(page).get_by_role("button", name="Rescan art")
         expect(rescan).to_be_focused()
         page.keyboard.press("Enter")

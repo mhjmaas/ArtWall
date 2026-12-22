@@ -12,7 +12,7 @@ _NUMBER_TOKEN = re.compile(r"(\d+)")
 _NaturalKey = tuple[tuple[int, int | str], ...]
 
 
-def _natural_key(name: str) -> _NaturalKey:
+def natural_key(name: str) -> _NaturalKey:
     """Return a case-insensitive key with numeric runs compared numerically."""
     folded = unicodedata.normalize("NFC", name).casefold()
     key: list[tuple[int, int | str]] = []
@@ -31,13 +31,13 @@ def _natural_key(name: str) -> _NaturalKey:
 def folder_key(folder: str) -> tuple[tuple[_NaturalKey, ...], str]:
     """Order folders as the wall does, by the natural order of each name."""
     # The exact name keeps folders apart whose names are naturally equal.
-    return tuple(_natural_key(name) for name in folder.split("/")), folder
+    return tuple(natural_key(name) for name in folder.split("/")), folder
 
 
 def _catalog_key(path: str, artwork_id: str) -> tuple[object, ...]:
     """Order a folder's own artworks together, before those in its subfolders."""
     folder, _, filename = path.rpartition("/")
-    return *folder_key(folder), _natural_key(filename), artwork_id
+    return *folder_key(folder), natural_key(filename), artwork_id
 
 
 def assign_catalog_order(connection: sqlite3.Connection) -> None:

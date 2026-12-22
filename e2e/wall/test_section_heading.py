@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -91,35 +92,32 @@ def test_names_of_any_length_stay_clear_of_the_artwork(
 @pytest.mark.parametrize(
     ("query", "words"),
     [
-        ("q=nouveau", ["“nouveau”", "9 works"]),
+        ("q=nouveau", ["Art Nouveau", "By Style, matching “nouveau”", "9 works"]),
         ("folder=By Style/Etching", ["Etching", "By Style", "2 works"]),
-        (
-            "folder=By Style/Etching&folder=By Style/Art Nouveau",
-            ["Etching or Art Nouveau", "By Style", "11 works"],
-        ),
+        ("folder=By Style", ["By Style", "11 works"]),
         (
             "collection=sidecar:Seascapes&folder=By Style/Etching",
             ["Seascapes", "in By Style / Etching", "1 work"],
         ),
         (
             "folder=A&folder=B&folder=C&folder=D&folder=Top 10&q=1",
-            ["A, B or 3 others", "matching “1”", "11 works"],
+            ["Top 10", "matching “1”", "11 works"],
         ),
         (
             "collection=sidecar:Seascapes&favorite=true&q=etching",
             ["Seascapes", "favorites only, matching “etching”", "1 work"],
         ),
         (
-            "folder=Monet/Sketches&folder=Renoir/Sketches",
-            ["Sketches", "Monet / Sketches or Renoir / Sketches", "2 works"],
+            "artist=Artist unknown&folder=Monet/Sketches",
+            ["Sketches", "Monet, by an unknown artist", "1 work"],
         ),
         ("favorite=true&q=etching", ["Favorites", "matching “etching”", "1 work"]),
     ],
 )
-def test_one_heading_describes_the_filters(
+def test_a_heading_describes_the_filters(
     browser: Browser, tmp_path: Path, query: str, words: list[str]
 ) -> None:
-    """A filtered wall has one heading, with words that follow from the filters."""
+    """It names the group, and the other filters follow under it."""
     folders = {
         "By Style/Etching": 2,
         "By Style/Art Nouveau": 9,
@@ -138,7 +136,7 @@ def test_one_heading_describes_the_filters(
         page.goto(f"/?{query}")
         wait_for_artwork(page)
         assert heading_words(page) == [words]
-        [[title, *_, count]] = heading_words(page)
+        count = words[-1].split()[0]
         expect(slider(page)).to_have_attribute(
-            "aria-valuetext", f"1 of {count.split()[0]}, {title}"
+            "aria-valuetext", re.compile(f"^1 of {count}, (.+ / )?{words[0]}$")
         )

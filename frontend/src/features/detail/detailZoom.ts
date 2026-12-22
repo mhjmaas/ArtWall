@@ -19,13 +19,21 @@ export function isZooming(): boolean {
 }
 
 /** Zoom in from an artwork on the wall to its detail page. */
-export function zoomIn(artworkId: string, open: () => void): void {
-  zoom("in", artworkId, open);
+export function zoomIn(
+  artworkId: string,
+  place: number | null,
+  open: () => void,
+): void {
+  zoom("in", artworkId, place, open);
 }
 
 /** Zoom out from an artwork's detail page to its place on the wall. */
-export function zoomOut(artworkId: string, close: () => void): void {
-  zoom("out", artworkId, close);
+export function zoomOut(
+  artworkId: string,
+  place: number | null,
+  close: () => void,
+): void {
+  zoom("out", artworkId, place, close);
 }
 
 /**
@@ -34,7 +42,12 @@ export function zoomOut(artworkId: string, close: () => void): void {
  * wall moves with it as if a camera came closer: the artworks around it go off
  * at the sides, and come back from there when the camera moves away.
  */
-function zoom(direction: Direction, artworkId: string, change: () => void) {
+function zoom(
+  direction: Direction,
+  artworkId: string,
+  place: number | null,
+  change: () => void,
+) {
   const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (still || typeof document.startViewTransition !== "function") {
     change();
@@ -48,7 +61,7 @@ function zoom(direction: Direction, artworkId: string, change: () => void) {
   let detailPlace: DOMRect | null = null;
   let camera: Animation | null = null;
   const findWallFrame = (): boolean => {
-    onWall = nameWallFrame(artworkId);
+    onWall = nameWallFrame(artworkId, place);
     wallPlace = onWall?.getBoundingClientRect() ?? null;
     return onWall !== null;
   };
@@ -92,16 +105,26 @@ function zoom(direction: Direction, artworkId: string, change: () => void) {
   transition.finished.then(end, end);
 }
 
-/** Name the artwork's frame on the wall, while it is on the screen. */
-function nameWallFrame(artworkId: string): HTMLElement | null {
-  const frame = document
-    .querySelector(`#wall [data-artwork-id="${CSS.escape(artworkId)}"]`)
-    ?.querySelector<HTMLElement>(".framed-picture");
+/**
+ * Name the artwork's frame on the wall, while it is on the screen. Of several, it is
+ * the one at the artwork's own place.
+ */
+function nameWallFrame(
+  artworkId: string,
+  place: number | null,
+): HTMLElement | null {
+  const links = document.querySelectorAll<HTMLElement>(
+    `#wall [data-artwork-id="${CSS.escape(artworkId)}"]`,
+  );
+  const onScreen = [...links].flatMap((link) => {
+    const frame = link.querySelector<HTMLElement>(".framed-picture");
+    const box = frame?.getBoundingClientRect();
+    return frame && box && box.right > 0 && box.left < window.innerWidth
+      ? [{ frame, own: link.dataset.place === String(place) }]
+      : [];
+  });
+  const frame = (onScreen.find(({ own }) => own) ?? onScreen.at(0))?.frame;
   if (!frame) {
-    return null;
-  }
-  const { left, right } = frame.getBoundingClientRect();
-  if (right <= 0 || left >= window.innerWidth) {
     return null;
   }
   frame.style.viewTransitionName = ARTWORK_NAME;

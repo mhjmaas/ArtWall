@@ -10,7 +10,9 @@ import type { Artwork, RandomChoice } from "@/lib/api";
 import type { Side } from "./DetailNavigation";
 import { slideTo } from "./detailSlide";
 import { usePageKeys } from "@/lib/keyboard";
-import { artworkAt, positionOf, type WallState } from "@/lib/wallState";
+import type { SectionId } from "@/lib/wallGroups";
+import { positionOf } from "@/lib/wallPlaces";
+import { artworkAt, type WallState } from "@/lib/wallState";
 
 interface Place {
   artworkId: string;
@@ -19,6 +21,8 @@ interface Place {
 
 interface DetailMovesOptions {
   artworkId: string;
+  /** The section it was opened in, where it can hang in several. */
+  section: SectionId | undefined;
   /** The artwork came after another one, and not from the wall or an address. */
   moved: boolean;
   /** What is known about it when it was chosen at random. */
@@ -30,16 +34,17 @@ interface DetailMovesOptions {
   editing: boolean;
   /** Takes the focus when what had it is gone. */
   mainRef: RefObject<HTMLElement | null>;
-  onMove: (artworkId: string) => void;
+  onMove: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
 }
 
 /** Find the artworks around this one, and go on to them. */
 export function useDetailMoves({
   artworkId,
+  section,
   moved,
   chosen,
-  state: { batches, total },
+  state: { batches, sections, group, total },
   sending,
   editing,
   mainRef,
@@ -48,8 +53,13 @@ export function useDetailMoves({
 }: DetailMovesOptions) {
   // Null while the result set loads, and for an artwork outside of it.
   const position = useMemo(
-    () => positionOf(batches, artworkId, chosen?.position),
-    [batches, artworkId, chosen],
+    () =>
+      positionOf(
+        { batches, sections, group },
+        { artworkId, section },
+        chosen?.position,
+      ),
+    [batches, sections, group, artworkId, section, chosen],
   );
   // Where it was last, for when saved details take it out of the result set. The
   // works around it go on from there: the next one has taken its place.
@@ -117,7 +127,7 @@ export function useDetailMoves({
         if (headingRef.current === heading) {
           headingRef.current = null;
         }
-        onMove(neighbor.id);
+        onMove(neighbor.id, place);
       });
     } else if (place !== null && place >= 0 && place < total) {
       // Go on once it has loaded, and ask again in case it failed to.

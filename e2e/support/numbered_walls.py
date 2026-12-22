@@ -56,11 +56,15 @@ def fake_catalog(page: Page, sections: list[tuple[str, int]]) -> None:
             {**template, "id": str(index), "title": f"Work {index}"}
             for index in range(start, min(total, start + 48))
         ]
-        route.fulfill(json={"items": items, "total": total, "snapshot": 1})
+        page_of_wall = {"items": items, "total": total, "works": total, "snapshot": 1}
+        route.fulfill(json=page_of_wall)
 
     payload = {
         "snapshot": 1,
-        "sections": [{"folder": folder, "count": count} for folder, count in sections],
+        "sections": [
+            {"key": folder, "name": folder, "count": count}
+            for folder, count in sections
+        ],
     }
     page.route("**/api/art?*", batch)
-    page.route("**/api/art/sections", lambda route: route.fulfill(json=payload))
+    page.route("**/api/art/sections?*", lambda route: route.fulfill(json=payload))

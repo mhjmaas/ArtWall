@@ -1,6 +1,6 @@
 /** The stretches of wall, and the words painted at the start of each. */
 
-import type { CollectionOption, FolderSection } from "./api";
+import type { CollectionOption, SectionSummary } from "./api";
 import type { Kind } from "./completeArtwork";
 import {
   kindName,
@@ -9,11 +9,13 @@ import {
   statusName,
   type CurationStatus,
 } from "./curation";
+import type { Grouping } from "./wallGroups";
 import {
   UNKNOWN_ARTIST,
   UNKNOWN_YEAR,
   worksLabel,
   type FilterState,
+  type WallQuery,
 } from "./wallState";
 
 export interface WallHeading {
@@ -63,7 +65,7 @@ function eitherOf(all: string[], most = MAX_NAMES): string {
 
 function collectionWords(collections: CollectionOption[]): FilterWords {
   const names = eitherOf(collections.map(({ name }) => name));
-  return { title: names, phrase: names };
+  return { title: names, phrase: `in ${names}` };
 }
 
 function folderWords(folders: string[]): FilterWords {
@@ -134,13 +136,8 @@ function yearWords(years: string[]): FilterWords {
   };
 }
 
-/**
- * Describe the search and the filters. The first kind that is on gives the title
- * and the others follow under it. A new kind of filter needs one entry here.
- */
-function describeFilters(
-  filters: FilterState,
-): Pick<WallHeading, "title" | "detail"> {
+/** Describe the search and the filters, except those that make the groups. */
+function filterWords(filters: FilterState, group: Grouping | null): FilterWords[] {
   const {
     selectedCollections,
     selectedFolders,
@@ -158,66 +155,78 @@ function describeFilters(
   if (selectedStatuses.length > 0) {
     words.push(statusWords(selectedStatuses));
   }
-  if (selectedCollections.length > 0) {
+  if (selectedCollections.length > 0 && group !== "collection") {
     words.push(collectionWords(selectedCollections));
   }
-  if (selectedStyles.length > 0) {
+  if (selectedStyles.length > 0 && group !== "style") {
     words.push(styleWords(selectedStyles));
   }
-  if (selectedFolders.length > 0) {
+  if (selectedFolders.length > 0 && group !== "folder") {
     words.push(folderWords(selectedFolders));
   }
-  if (selectedTags.length > 0) {
+  if (selectedTags.length > 0 && group !== "tag") {
     words.push(tagWords(selectedTags));
   }
   if (selectedKinds.length > 0) {
     words.push(kindWords(selectedKinds));
   }
-  if (selectedArtists.length > 0) {
+  if (selectedArtists.length > 0 && group !== "artist") {
     words.push(artistWords(selectedArtists));
   }
-  if (selectedYears.length > 0) {
+  if (selectedYears.length > 0 && group !== "year") {
     words.push(yearWords(selectedYears));
   }
-  if (favoritesOnly) {
+  // By themselves, they are the group.
+  const areGroup = group === "collection" && selectedCollections.length === 0;
+  if (favoritesOnly && !areGroup) {
     words.push({ title: "Favorites", phrase: "favorites only" });
   }
   if (query) {
     words.push({ title: `“${query}”`, phrase: `matching “${query}”` });
   }
-  const [first, ...others] = words;
-  return {
-    title: first?.title ?? "",
-    detail: [first?.detail, ...others.map(({ phrase }) => phrase)]
-      .filter(Boolean)
-      .join(", "),
-  };
+  return words;
 }
 
-/** Everything that matches the filters, as one stretch of wall. */
-export function filteredSection(
-  filters: FilterState,
-  count: number,
-): WallSection {
-  const { title, detail } = describeFilters(filters);
-  return {
-    count,
-    name: title,
-    heading: { title, detail, note: worksLabel(count) },
-  };
+/** Give the art root's own artwork, which no folder names, the words of the filters.
+ * The first kind that is on gives the title and the others follow under it. */
+function rootHeading(filters: FilterState): Omit<WallHeading, "note"> | null {
+  const [first, ...others] = filterWords(filters, null);
+  return first
+    ? {
+        title: first.title,
+        detail: [first.detail, ...others.map(({ phrase }) => phrase)]
+          .filter(Boolean)
+          .join(", "),
+      }
+    : null;
 }
 
-/** One stretch of wall for each folder. */
-export function wallSections(sections: FolderSection[]): WallSection[] {
-  return sections.map(({ folder, count }) => ({
-    count,
-    name: folder ? pathLabel(folder) : "Art root",
-    heading: folder
-      ? {
-          title: folderName(folder),
-          detail: pathLabel(parentOf(folder)),
-          note: worksLabel(count),
-        }
-      : null,
-  }));
+/** Everything that hangs, one stretch of wall after another. */
+export function wallSections(
+  sections: SectionSummary[],
+  { filters, group }: WallQuery,
+): WallSection[] {
+  const others = filterWords(filters, group).map(({ phrase }) => phrase);
+  const inFolders = group === "folder";
+  const atRoot = inFolders ? rootHeading(filters) : null;
+  return sections.map(({ name, count }) => {
+    const note = worksLabel(count);
+    if (inFolders && !name) {
+      return {
+        count,
+        name: atRoot?.title ?? "Art root",
+        heading: atRoot && { ...atRoot, note },
+      };
+    }
+    const parents = inFolders ? pathLabel(parentOf(name)) : "";
+    return {
+      count,
+      name: inFolders ? pathLabel(name) : name,
+      heading: {
+        title: inFolders ? folderName(name) : name,
+        detail: [parents, ...others].filter(Boolean).join(", "),
+        note,
+      },
+    };
+  });
 }

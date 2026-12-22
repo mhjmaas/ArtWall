@@ -14,6 +14,16 @@ def artwork_link(page: Page, title: str) -> Locator:
     )
 
 
+def artwork_at(page: Page, place: int) -> Locator:
+    """Find what hangs at a place on the wall, counted from 0."""
+    return page.locator(f'#wall [data-place="{place}"]')
+
+
+def first_heading(page: Page) -> Locator:
+    """Return the name of the first section near the screen."""
+    return page.locator("#wall").get_by_role("heading", level=2).first
+
+
 def wait_for_artwork(page: Page) -> None:
     """Wait until artwork hangs on the wall."""
     page.wait_for_selector("#wall [data-artwork-id]")

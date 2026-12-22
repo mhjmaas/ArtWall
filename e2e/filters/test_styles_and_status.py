@@ -171,7 +171,11 @@ def test_every_kind_and_status_is_there_to_choose(
         page.reload()
         wait_for_titles(page, ["Étretat", "Harbor", "Saint Simon", "Monkshood"])
         assert heading_words(page) == [
-            ["Checked by you or Not curated", "only art", "4 works"]
+            [
+                "Monet and others",
+                "checked by you or not curated, only art",
+                "4 works",
+            ]
         ]
         if screen != PHONE:
             remove = page.get_by_role("button", name="Remove filter Art")

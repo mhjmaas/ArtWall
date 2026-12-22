@@ -97,6 +97,26 @@
     outline-offset: 3px;
   }
 
+  /* More choices than fit side by side: three in a row. */
+  .segments-in-rows {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .segments-in-rows label:nth-child(3n + 1) {
+    border-inline-start: 0;
+  }
+
+  .segments-in-rows label:nth-child(n + 4) {
+    /* As high as the first row under its line. */
+    height: 45.5px;
+    border-block-start: 1.5px solid var(--surface-ink);
+  }
+
+  .menu-section .menu-remark {
+    margin: 8px 0 0;
+  }
+
   /* Over the whole segment, so that all of it is the target. */
   .segments input {
     position: absolute;
@@ -137,8 +157,9 @@
   @media (width >= 50rem) and (height < 30rem) {
     .wall-menu {
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 14px 20px;
+      gap: 8px 20px;
       width: 800px;
+      padding-block: 12px;
     }
   }
 

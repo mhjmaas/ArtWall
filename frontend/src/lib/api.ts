@@ -31,29 +31,35 @@ export interface CollectionOption {
 
 export interface ArtworkPage {
   items: Artwork[];
+  /** How many places the wall has. A work can hang in several. */
   total: number;
+  works: number;
   /** A number that changes whenever a scan publishes a catalog snapshot. */
   snapshot: number;
 }
 
-/** A folder that directly holds artwork. The art root's own is an empty name. */
-export interface FolderSection {
-  folder: string;
+/** A section as the server tells it. A folder's name is its path, and that of the
+ * art root is empty. */
+export interface SectionSummary {
+  key: string;
+  name: string;
   count: number;
 }
 
-/** Every folder section of a catalog snapshot, in the order of the wall. */
-export interface FolderSections {
+/** Every section of a catalog snapshot, in the order of the wall. */
+export interface SectionList {
   snapshot: number;
-  sections: FolderSection[];
+  sections: SectionSummary[];
 }
 
-/** Where an artwork is in the Active result set of a catalog snapshot. */
+/** Where an artwork hangs on the wall of a catalog snapshot. */
 export interface ArtworkPlace {
   /** Its present Artwork ID, which a changed file does not keep. Null: it is gone. */
   id: string | null;
-  /** Null when it does not match. */
+  /** Null when it does not match, or does not hang in the section asked for. */
   position: number | null;
+  /** It is somewhere on the wall, also when not in that section. */
+  matches: boolean;
   snapshot: number;
 }
 
@@ -127,25 +133,27 @@ function isArtworkPage(value: unknown): value is ArtworkPage {
   return (
     value.items.every((item: unknown) => isArtwork(item)) &&
     isFiniteNumber(value.total) &&
+    isFiniteNumber(value.works) &&
     isFiniteNumber(value.snapshot)
   );
 }
 
-function isFolderSection(value: unknown): value is FolderSection {
+function isSectionSummary(value: unknown): value is SectionSummary {
   return (
     isRecord(value) &&
-    typeof value.folder === "string" &&
+    typeof value.key === "string" &&
+    typeof value.name === "string" &&
     isFiniteNumber(value.count) &&
     value.count > 0
   );
 }
 
-function isFolderSections(value: unknown): value is FolderSections {
+function isSectionList(value: unknown): value is SectionList {
   return (
     isRecord(value) &&
     isFiniteNumber(value.snapshot) &&
     Array.isArray(value.sections) &&
-    value.sections.every(isFolderSection)
+    value.sections.every(isSectionSummary)
   );
 }
 
@@ -154,6 +162,7 @@ function isArtworkPlace(value: unknown): value is ArtworkPlace {
     isRecord(value) &&
     isNullableString(value.id) &&
     isNullableNumber(value.position) &&
+    typeof value.matches === "boolean" &&
     isFiniteNumber(value.snapshot)
   );
 }
@@ -249,10 +258,11 @@ export function requestArtworkPage(
   return requestValidated(url, options, isArtworkPage);
 }
 
-export function requestFolderSections(
+export function requestSections(
+  url: string,
   options?: RequestInit,
-): Promise<FolderSections> {
-  return requestValidated("/api/art/sections", options, isFolderSections);
+): Promise<SectionList> {
+  return requestValidated(url, options, isSectionList);
 }
 
 export function requestArtworkPlace(

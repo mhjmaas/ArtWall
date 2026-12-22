@@ -23,7 +23,7 @@ interface HungArtworkProps extends Place {
   filters: FilterState;
   /** The Frames that show it, by name. Null when none does. */
   onFrame: string | null;
-  onOpen: (artworkId: string) => void;
+  onOpen: (artworkId: string, position: number) => void;
   /** Pointing at the artwork, or reaching it with the keyboard. */
   onPoint: (position: number, link: HTMLElement) => void;
   onLeave: () => void;
@@ -58,6 +58,7 @@ export default memo(function HungArtwork({
           ...(onFrame ? [`on ${onFrame}`] : []),
         ].join(", "),
         "data-artwork-id": artwork.id,
+        "data-place": position,
       }
     : {
         role: "link",
@@ -76,7 +77,7 @@ export default memo(function HungArtwork({
       onClick={(event) => {
         if (artwork && isPlainLeftClick(event)) {
           event.preventDefault();
-          onOpen(artwork.id);
+          onOpen(artwork.id, position);
         }
       }}
       onPointerEnter={(event: PointerEvent<HTMLAnchorElement>) => {

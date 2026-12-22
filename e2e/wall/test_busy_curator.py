@@ -12,7 +12,7 @@ from urllib.request import Request, urlopen
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from pages.wall import artwork_link
+from pages.wall import artwork_link, first_heading
 from support.numbered_walls import numbered_wall, wait_for_detail
 
 # A load takes three answers after each other, so one of them always comes after the
@@ -81,3 +81,18 @@ def test_the_wall_loads_between_snapshots_that_come_fast(
         last = page.request.get(f"/api/art/{changed['id']}").json()["title"]
         if start == "artwork":
             expect(artwork_link(page, last)).to_be_visible()
+
+
+def test_a_grouped_wall_loads_between_them_too(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The server works its groups out again for every snapshot."""
+    with numbered_wall(browser, tmp_path, 200) as page:
+        changed = page.request.get("/api/art?offset=150&limit=1").json()["items"][0]
+        base_url = page.url.rstrip("/")
+        page.evaluate("localStorage.setItem('artwall-group', 'artist')")
+        slow_down(page)
+        with publishing(f"{base_url}/api/art/{changed['id']}"):
+            page.goto("/", wait_until="domcontentloaded")
+            expect(artwork_link(page, "Piece 000")).to_be_visible()
+            expect(first_heading(page)).to_have_text("Artist unknown")

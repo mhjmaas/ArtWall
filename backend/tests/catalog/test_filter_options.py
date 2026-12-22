@@ -152,7 +152,12 @@ def test_saved_searches_count_what_they_find_now(
 
 def test_batches_leave_the_filter_options_out(client: TestClient) -> None:
     """The options describe the whole catalog and are only loaded when needed."""
-    assert set(client.get("/api/art").json()) == {"items", "total", "snapshot"}
+    assert set(client.get("/api/art").json()) == {
+        "items",
+        "total",
+        "works",
+        "snapshot",
+    }
 
 
 def test_an_empty_catalog_has_no_options(

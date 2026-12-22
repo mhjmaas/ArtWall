@@ -60,12 +60,20 @@ export function DetailNavigation({
 interface NeighborProps {
   side: Side;
   artwork: Artwork | undefined;
+  /** The same artwork hangs here twice, and only one of them can slide. */
+  repeated: boolean;
   filters: FilterState;
   onMove: (side: Side) => void;
 }
 
 /** The artwork that hangs beside this one, partly in view on wide screens. */
-export function Neighbor({ side, artwork, filters, onMove }: NeighborProps) {
+export function Neighbor({
+  side,
+  artwork,
+  repeated,
+  filters,
+  onMove,
+}: NeighborProps) {
   if (!artwork) {
     return null;
   }
@@ -73,7 +81,10 @@ export function Neighbor({ side, artwork, filters, onMove }: NeighborProps) {
     <a
       href={detailPath(artwork.id, filters)}
       className={`detail-neighbor detail-neighbor-${side}`}
-      style={{ ...pictureRatio(artwork), ...slideName(artwork) }}
+      style={{
+        ...pictureRatio(artwork),
+        ...(repeated ? { viewTransitionName: "none" } : slideName(artwork)),
+      }}
       aria-label={`${SIDES[side].name}: ${artwork.title}`}
       draggable={false}
       onClick={(event) => {

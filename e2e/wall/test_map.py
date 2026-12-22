@@ -254,10 +254,11 @@ def test_torn_answers_are_asked_for_again(
             if answers > 1:
                 route.continue_()
                 return
-            payload = {"snapshot": 0, "sections": [{"folder": "Old", "count": 3}]}
+            old = {"key": "Old", "name": "Old", "count": 3}
+            payload = {"snapshot": 0, "sections": [old]}
             route.fulfill(json=payload)
 
-        page.route("**/api/art/sections", outdated_once)
+        page.route("**/api/art/sections?*", outdated_once)
         page.goto("/", wait_until="domcontentloaded")
         wait_for_titles(page, ["Copy", "Sunset One", "Blue Ray"])
         assert answers == 2

@@ -1,10 +1,16 @@
-import { requestArtworkPlace, type Artwork, type ArtworkPlace } from "@/lib/api";
+import { requestArtworkPlace, type ArtworkPlace } from "@/lib/api";
 import { positionUrl } from "./wallRequest";
+import type { SectionId } from "@/lib/wallGroups";
+import {
+  positionOf,
+  sectionAt,
+  type HungWork,
+  type HungWall,
+} from "@/lib/wallPlaces";
 import {
   artworkAt,
-  positionOf,
   type AnchorCheck,
-  type FilterState,
+  type WallQuery,
   type WallState,
 } from "@/lib/wallState";
 
@@ -20,49 +26,66 @@ export interface WallAnchor {
   keptAt: number | null;
 }
 
-/** A place in the Active result set that stays with its artwork. */
+/** A place on the wall that stays with its artwork. */
 export interface ArtworkAnchor extends WallAnchor {
   /** Missing after a scroll; the artwork is then the one at the position. */
   artworkId?: string;
+  /** Where the artwork can hang in several sections. */
+  section?: SectionId;
 }
 
 /** Where the anchored artwork is now. */
 export interface AnchorShift {
-  artworkId: string | undefined;
+  work: HungWork | undefined;
   /** Null when no artwork was asked for. */
   place: ArtworkPlace | null;
   distance: number;
 }
 
-type Batches = WallState["batches"];
-
-function anchoredId(
-  batches: Batches,
+function anchoredWork(
+  wall: HungWall,
   anchor: ArtworkAnchor | null,
-): string | undefined {
-  return anchor
-    ? (anchor.artworkId ?? artworkAt(batches, anchor.position)?.id)
-    : undefined;
+): HungWork | undefined {
+  if (!anchor) {
+    return undefined;
+  }
+  if (anchor.artworkId) {
+    return { artworkId: anchor.artworkId, section: anchor.section };
+  }
+  const artwork = artworkAt(wall.batches, anchor.position);
+  return (
+    artwork && {
+      artworkId: artwork.id,
+      section: sectionAt(wall, anchor.position),
+    }
+  );
+}
+
+function isSameWork(one: HungWork | undefined, other: HungWork | undefined) {
+  return (
+    one?.artworkId === other?.artworkId &&
+    one?.section?.key === other?.section?.key
+  );
 }
 
 /** Ask how far the anchored artwork is from where it was. */
 export async function requestAnchorShift(
-  batches: Batches,
+  wall: HungWall,
   anchor: ArtworkAnchor | null,
-  filters: FilterState,
+  query: WallQuery,
   signal: AbortSignal,
 ): Promise<AnchorShift> {
-  const artworkId = anchoredId(batches, anchor);
-  if (!anchor || !artworkId) {
-    return { artworkId, place: null, distance: 0 };
+  const work = anchoredWork(wall, anchor);
+  if (!anchor || !work) {
+    return { work, place: null, distance: 0 };
   }
-  const place = await requestArtworkPlace(positionUrl(filters, artworkId), {
+  const place = await requestArtworkPlace(positionUrl(query, work), {
     signal,
   });
   const { position } = place;
   // Where a missing artwork was, the ones after it have moved up.
   return {
-    artworkId,
+    work,
     place,
     distance: position === null ? 0 : position - anchor.position,
   };
@@ -74,15 +97,17 @@ export async function requestAnchorShift(
  */
 export function followAnchor(
   anchor: ArtworkAnchor,
-  before: Batches,
-  after: ReadonlyMap<number, Artwork[]>,
+  before: HungWall,
+  after: HungWall,
   shift: AnchorShift,
 ): ArtworkAnchor | null {
-  const artworkId = anchoredId(before, anchor);
-  const asked = artworkId === shift.artworkId;
-  const currentId = asked ? shift.place?.id : artworkId;
-  const found = currentId ? positionOf(after, currentId) : null;
-  if (artworkId !== undefined && !asked && found === null) {
+  const work = anchoredWork(before, anchor);
+  const asked = isSameWork(work, shift.work);
+  const currentId = asked ? shift.place?.id : work?.artworkId;
+  const found = currentId
+    ? positionOf(after, { artworkId: currentId, section: work?.section })
+    : null;
+  if (work !== undefined && !asked && found === null) {
     return null;
   }
   return {
@@ -95,15 +120,18 @@ export function followAnchor(
 
 /** Compare the asked artwork with what was loaded before. */
 export function checkAnchor(
-  { batches, snapshot }: Pick<WallState, "batches" | "snapshot">,
-  { artworkId, place }: AnchorShift,
+  wall: HungWall & Pick<WallState, "snapshot">,
+  { work, place }: AnchorShift,
 ): AnchorCheck | null {
-  return artworkId && place
+  return work && place
     ? {
-        artworkId,
+        artworkId: work.artworkId,
         currentId: place.id,
-        left: place.position === null && positionOf(batches, artworkId) !== null,
-        newSnapshot: snapshot !== null && snapshot !== place.snapshot,
+        // One that only left its section still hangs elsewhere.
+        left:
+          !place.matches &&
+          positionOf(wall, { artworkId: work.artworkId }) !== null,
+        newSnapshot: wall.snapshot !== null && wall.snapshot !== place.snapshot,
       }
     : null;
 }

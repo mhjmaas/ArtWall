@@ -29,10 +29,14 @@ import { useSwipe } from "@/features/detail/useSwipe";
 import { ErrorNotice, WallWords } from "@/components/WallMessage";
 import CuratorNotes from "@/features/curating/CuratorNotes";
 import { useCurating } from "@/features/curating/useCurating";
-import { placeLabel, type FilterState, type WallState } from "@/lib/wallState";
+import type { SectionId } from "@/lib/wallGroups";
+import { placeLabel } from "@/lib/wallPlaces";
+import type { FilterState, WallState } from "@/lib/wallState";
 
 interface ArtworkDetailProps {
   artworkId: string;
+  /** The section it was opened in, where it can hang in several. */
+  section: SectionId | undefined;
   /** The artwork came after another one, and not from the wall or an address. */
   moved: boolean;
   /** What is known about it when it was chosen at random. */
@@ -50,7 +54,7 @@ interface ArtworkDetailProps {
   onCurating: () => void;
   /** Its file was renamed or changed, which gave it another Artwork ID. */
   onFollow: (artworkId: string) => void;
-  onMove: (artworkId: string) => void;
+  onMove: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
   onReload: () => void;
   onClose: () => void;
@@ -69,6 +73,7 @@ interface ArtworkDetailProps {
 /** One artwork on the wall, between the ones before and after it. */
 export default function ArtworkDetail({
   artworkId,
+  section,
   moved,
   chosen,
   random,
@@ -97,6 +102,7 @@ export default function ArtworkDetail({
   const { position, gap, hungBeside, neighbors, isFirst, isLast, move, swipe } =
     useDetailMoves({
       artworkId,
+      section,
       moved,
       chosen,
       state,
@@ -208,7 +214,7 @@ export default function ArtworkDetail({
     );
   }
 
-  const positionText = placeLabel(position, gap, state.total);
+  const positionText = placeLabel(state, position, gap, section);
   const announcement = [
     shown.title,
     shown.artist ?? "artist unknown",

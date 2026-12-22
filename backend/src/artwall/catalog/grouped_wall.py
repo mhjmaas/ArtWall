@@ -1,0 +1,111 @@
+"""The wall in groups other than the folders, where a work can hang in several."""
+
+from __future__ import annotations
+
+import sqlite3
+import threading
+from array import array
+from collections import OrderedDict
+from dataclasses import dataclass
+from itertools import accumulate, chain
+
+from artwall.catalog.active_filters import (
+    ActiveFilters,
+)
+from artwall.catalog.conditions import Condition
+from artwall.catalog.grouping import Grouping, group_works, matching_orders
+from artwall.catalog.saved_searches import SavedSearchStore
+from artwall.catalog.sections import WallSection
+from artwall.catalog.snapshot import snapshot_version
+
+_KEPT_WALLS = 8
+
+
+@dataclass(frozen=True)
+class GroupedWall:
+    """What hangs where: the catalog order of the work in every place."""
+
+    sections: list[WallSection]
+    orders: array[int]
+    works: int
+
+    def place_of(self, order: int, section: str | None = None) -> int | None:
+        """Return where a work hangs, first or in this section. None when it hangs
+        nowhere, or not in that section any more."""
+        if section is None:
+            return self._find(order, 0, len(self.orders))
+        starts = accumulate((one.count for one in self.sections), initial=0)
+        for one, start in zip(self.sections, starts, strict=False):
+            if one.key == section:
+                return self._find(order, start, start + one.count)
+        return None
+
+    def _find(self, order: int, start: int, end: int) -> int | None:
+        try:
+            return self.orders.index(order, start, end)
+        except ValueError:
+            return None
+
+
+class GroupedWalls:
+    """Work out grouped walls, and keep the latest for the batches that follow."""
+
+    def __init__(self, saved_searches: SavedSearchStore) -> None:
+        self._saved_searches = saved_searches
+        self._walls: OrderedDict[tuple[object, ...], GroupedWall] = OrderedDict()
+        # Who asks for a wall that is being worked out waits for it.
+        self._lock = threading.Lock()
+
+    def read(
+        self,
+        connection: sqlite3.Connection,
+        filters: ActiveFilters,
+        grouping: Grouping,
+    ) -> GroupedWall | None:
+        """Return the wall of the snapshot that the connection is reading, or None
+        when it hangs in catalog order."""
+        if grouping == "folder" and not any(filters.folders):
+            return None
+        key = self._key(connection, filters, grouping)
+        with self._lock:
+            wall = self._walls.get(key)
+            if wall is None:
+                wall = _hang(connection, filters, grouping, self._saved_searches)
+                self._walls[key] = wall
+            self._walls.move_to_end(key)
+            while len(self._walls) > _KEPT_WALLS:
+                self._walls.popitem(last=False)
+            return wall
+
+    def _key(
+        self,
+        connection: sqlite3.Connection,
+        filters: ActiveFilters,
+        grouping: Grouping,
+    ) -> tuple[object, ...]:
+        """Tell walls apart, also by what changes without a new snapshot."""
+        favorites: tuple[int, ...] = ()
+        if grouping == "collection" or filters.favorite is not None:
+            favorites = tuple(matching_orders(connection, Condition("favorite = 1")))
+        searches = ""
+        if grouping == "collection" or filters.collections:
+            searches = repr(self._saved_searches.list_from(connection))
+        version = snapshot_version(connection)
+        return version, grouping, repr(filters), favorites, searches
+
+
+def _hang(
+    connection: sqlite3.Connection,
+    filters: ActiveFilters,
+    grouping: Grouping,
+    saved_searches: SavedSearchStore,
+) -> GroupedWall:
+    groups = group_works(connection, filters, grouping, saved_searches)
+    return GroupedWall(
+        sections=[
+            WallSection(key, group.name, len(group.orders))
+            for key, group in groups.items()
+        ],
+        orders=array("i", chain.from_iterable(one.orders for one in groups.values())),
+        works=len(set(chain.from_iterable(one.orders for one in groups.values()))),
+    )

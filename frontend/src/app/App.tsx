@@ -155,6 +155,7 @@ export default function App() {
         chosenRows={chosenRows}
         onRowsChange={chooseRows}
         lights={lights}
+        grouping={navigation.grouping}
         random={random}
         frames={frames}
         anchorRef={navigation.anchorRef}
@@ -197,6 +198,7 @@ export default function App() {
         ]}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}
+        onSavedSearchesChange={wall.savedSearchesChanged}
         onRescan={() => void wall.rescan()}
         onReload={() => void wall.reload()}
       />
@@ -224,6 +226,7 @@ export default function App() {
     <>
       <ArtworkDetail
         artworkId={detail.artworkId}
+        section={detail.section}
         moved={moved}
         chosen={chosen}
         random={random}

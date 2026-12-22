@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from playwright.sync_api import Browser
+from playwright.sync_api import Browser, expect
 
-from pages.filter_drawer import collection, folder, open_filters
+from pages.filter_drawer import collection, folder, open_filters, show
 from pages.wall import wait_for_artwork, wait_for_titles
 from support.files import make_image
 from support.server import running_server
@@ -39,11 +39,13 @@ def test_browser_sidecar_collections_compose_with_other_filter_groups(
         wait_for_titles(page, ["Sunset One", "Blue Ray"])
 
         collection(page, "Landscape").check()
-        wait_for_titles(page, ["Sunset One", "Blue Ray"])
+        # A work in both hangs in both.
+        wait_for_titles(page, ["Sunset One", "Blue Ray", "Sunset One"])
+        expect(show(page)).to_have_text("Show 2 works")
 
         search = page.get_by_role("searchbox", name="Search artwork")
         search.fill("sunset")
-        wait_for_titles(page, ["Sunset One"])
+        wait_for_titles(page, ["Sunset One", "Sunset One"])
 
         search.fill("")
         folder(page, "Albums/Nested").check()

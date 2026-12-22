@@ -11,6 +11,8 @@ import {
   requestArtworkPage,
   type Artwork,
 } from "@/lib/api";
+import { groupOfFilters } from "@/lib/filterGrouping";
+import type { Grouping } from "@/lib/wallGroups";
 import { filterSearch } from "@/lib/navigation/filterParameters";
 import { createJumpPace } from "@/features/wall/lib/jumpPace";
 import { useScans } from "./useScans";
@@ -35,6 +37,8 @@ import {
   isFiltered,
   withArtwork,
   type FilterState,
+  type LoadedSections,
+  type WallQuery,
   type WallState,
 } from "@/lib/wallState";
 
@@ -44,13 +48,21 @@ const MAX_BATCH_REQUESTS = 2;
 
 /**
  * Load the Active result set around the part of the wall being shown. New artwork
- * can shift every position, so the anchor then follows its artwork.
+ * can shift every position, so the anchor then follows its artwork. The filters
+ * decide what the sections are, and what the user chose does where they do not.
  */
 export function useWallData(
   startFilters: FilterState,
+  startGroup: Grouping,
   anchorRef: RefObject<ArtworkAnchor | null>,
 ) {
-  const [state, setState] = useState<WallState>(initialWallState);
+  const chosenGroupRef = useRef(startGroup);
+  const groupFor = (next: FilterState) =>
+    groupOfFilters(next) ?? chosenGroupRef.current;
+  const [state, setState] = useState<WallState>(() => ({
+    ...initialWallState,
+    group: groupFor(startFilters),
+  }));
   const [filters, setFilters] = useState<FilterState>(startFilters);
   // Requests finish between renders, so they work with the latest values.
   const stateRef = useRef(state);
@@ -58,6 +70,8 @@ export function useWallData(
   const shownRef = useRef<PositionRange>(rangeAround(anchorRef.current));
   const requestsRef = useRef(new AbortController());
   const pendingRef = useRef(new Set<number>());
+  // Kept for when the wall is the same again.
+  const knownSectionsRef = useRef<LoadedSections | null>(null);
   // A snapshot that was published while the wall was loading.
   const publishedRef = useRef<number | null>(null);
 
@@ -78,7 +92,10 @@ export function useWallData(
     requestsRef.current = requests;
     pendingRef.current.clear();
     update({ loading: true });
-    const current = filtersRef.current;
+    const current: WallQuery = {
+      filters: filtersRef.current,
+      group: stateRef.current.group,
+    };
     // The anchor may be somewhere that was not shown yet.
     const numbersAt = (distance: number) => {
       const ranges = [shownRef.current, rangeAround(anchorRef.current)];
@@ -91,13 +108,13 @@ export function useWallData(
       requestWall(
         current,
         numbersAt(distance),
-        stateRef.current.folderSections,
+        knownSectionsRef.current,
         requests.signal,
         expected !== null,
       );
     try {
       const shifting = requestAnchorShift(
-        stateRef.current.batches,
+        stateRef.current,
         anchorRef.current,
         current,
         requests.signal,
@@ -116,7 +133,12 @@ export function useWallData(
       const followed =
         loaded &&
         anchor &&
-        followAnchor(anchor, stateRef.current.batches, loaded.batches, shift);
+        followAnchor(
+          anchor,
+          stateRef.current,
+          { ...loaded, group: current.group },
+          shift,
+        );
       if (
         !loaded ||
         (expected !== null && expected !== shift.distance) ||
@@ -128,18 +150,20 @@ export function useWallData(
         void load(shift.distance);
         return;
       }
-      const { first, batches, folderSections } = loaded;
+      const { first, batches, sections } = loaded;
       const { catalogTotal, anchorMoves } = stateRef.current;
       const change: Partial<WallState> = {
         batches,
         total: first.total,
+        works: first.works,
         snapshot: first.snapshot,
-        folderSections,
-        catalogTotal: isFiltered(current) ? catalogTotal : first.total,
+        sections,
+        catalogTotal: isFiltered(current.filters) ? catalogTotal : first.works,
         loading: false,
         loadError: null,
         anchorCheck: checkAnchor(stateRef.current, shift),
       };
+      knownSectionsRef.current = sections;
       anchorRef.current = followed;
       if (followed?.position !== anchor?.position) {
         // At once, so that no scroll comes between the anchor and its new wall.
@@ -187,7 +211,11 @@ export function useWallData(
     pendingRef.current.add(batch);
     try {
       const page = await requestArtworkPage(
-        batchUrl(filtersRef.current, batch, previous?.id),
+        batchUrl(
+          { filters: filtersRef.current, group: stateRef.current.group },
+          batch,
+          previous?.id,
+        ),
         { signal },
       );
       if (signal.aborted) {
@@ -258,7 +286,14 @@ export function useWallData(
     setFilters(next);
     anchorRef.current = anchor;
     shownRef.current = rangeAround(anchor);
-    update({ batches: new Map(), total: 0, loadError: null });
+    update({
+      batches: new Map(),
+      total: 0,
+      works: 0,
+      group: groupFor(next),
+      sections: null,
+      loadError: null,
+    });
     void reload();
   };
 
@@ -268,7 +303,11 @@ export function useWallData(
     const inPlace =
       !anchor?.artworkId ||
       artworkAt(batches, anchor.position)?.id === anchor.artworkId;
-    if (!inPlace || filterSearch(next) !== filterSearch(filtersRef.current)) {
+    if (
+      !inPlace ||
+      filterSearch(next) !== filterSearch(filtersRef.current) ||
+      groupFor(next) !== stateRef.current.group
+    ) {
       restart(next, anchor);
       return;
     }
@@ -280,9 +319,26 @@ export function useWallData(
     }
   };
 
+  /** Group the wall by something else, unless the filters make the groups. */
+  const regroup = (group: Grouping) => {
+    chosenGroupRef.current = group;
+    if (groupFor(filtersRef.current) !== stateRef.current.group) {
+      restart(filtersRef.current, null);
+    }
+  };
+
   const favoriteChanged = (updated: Artwork) => {
     update({ batches: withArtwork(stateRef.current.batches, updated) });
-    if (stateRef.current.loading || filtersRef.current.favoritesOnly) {
+    const { loading, group } = stateRef.current;
+    // The Favorites are a collection too.
+    if (loading || group === "collection" || filtersRef.current.favoritesOnly) {
+      void reload();
+    }
+  };
+
+  /** Saved searches are collections, and change without a new snapshot. */
+  const savedSearchesChanged = () => {
+    if (stateRef.current.group === "collection") {
       void reload();
     }
   };
@@ -301,8 +357,10 @@ export function useWallData(
     reload,
     showPositions,
     restart,
+    regroup,
     returnTo,
     favoriteChanged,
+    savedSearchesChanged,
     artworkEdited,
     rescan,
   };
