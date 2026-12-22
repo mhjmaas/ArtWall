@@ -1,7 +1,7 @@
 """Where the sources are kept: a file of their own in the data directory.
 
-They are settings, so they outlive a catalog that is started over. And only a file of
-its own can be closed to other users of the computer, for the API keys in it.
+They are settings, so they outlive a catalog that is started over, unless the user has
+the settings removed too. And only a file of its own can be closed to other users of the computer, for the API keys in it.
 """
 
 from __future__ import annotations
@@ -144,6 +144,11 @@ class SourceStore:
             if source.built_in:
                 raise BuiltInSourceError(source.name)
             self._write(tuple(one for one in self.list() if one.id != source_id))
+
+    def remove_all(self) -> None:
+        """Go back to the first sources, without any keys."""
+        with self._lock:
+            self.file.remove()
 
     def _write(self, sources: tuple[Source, ...]) -> None:
         """Store every source. Raises DuplicateSourceNameError."""

@@ -21,6 +21,7 @@ import FirstSetupScreen from "./FirstSetupScreen";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import SourcesPage from "@/features/lookup/SourcesPage";
+import { forgetEveryDraft } from "@/features/edit/drafts";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
 import { useFrames } from "@/hooks/useFrames";
@@ -102,6 +103,10 @@ export default function App() {
       }
       sourcesHref={sourcesPath(filters)}
       onOpenSources={navigation.openSourcesFromSetup}
+      onStartedOver={() => {
+        forgetEveryDraft();
+        navigation.loadAnew();
+      }}
       onClose={navigation.closePage}
     />
   );

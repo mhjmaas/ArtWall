@@ -169,6 +169,11 @@ function mergedNames(
   return added.reduce((names, name) => withName(names, name, []), kept);
 }
 
+/** Forget the unsaved edits of every artwork in this browser. */
+export function forgetEveryDraft(): void {
+  draftKeys().forEach((key) => window.localStorage.removeItem(key));
+}
+
 function draftKeys(): string[] {
   try {
     return Object.keys(window.localStorage).filter((key) =>

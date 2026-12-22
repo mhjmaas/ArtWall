@@ -73,6 +73,8 @@ type = "layers"
 layers = [
   "artwall.app",
   "artwall.startup",
+  # Above everything that it makes as new.
+  "artwall.starting_over",
   # Above the Curator, because the setup lets it try a few works.
   "artwall.first_setup",
   # Above editing and lookup, because the Curator is to look details up and save

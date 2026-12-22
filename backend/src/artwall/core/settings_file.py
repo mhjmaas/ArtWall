@@ -1,7 +1,8 @@
 """A file with settings in the data directory, and what an update does with it.
 
-Settings outlive a catalog that is started over, and only a file of its own can be
-closed to other users of the computer, for the keys in it.
+Settings outlive a catalog that is started over, unless a user has them removed
+too. And only a file of its own can be closed to other users of the computer, for the
+keys in it.
 
 Every file has a structure number, which goes up when a change would lose or misread
 what an older file holds. The first structure is the settings and nothing else, and

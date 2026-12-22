@@ -417,6 +417,14 @@ export function useNavigation() {
     setView(WALL);
   };
 
+  /** Load the page anew at the wall, without anything that it has now. */
+  const loadAnew = () => {
+    wallEntry.cancel();
+    // Not with an address to go to: Home Assistant would open the setup again there.
+    replaceEntry({ anchor: null }, wallPath(initialFilters));
+    window.location.reload();
+  };
+
   return {
     ...pages,
     wall,
@@ -445,5 +453,6 @@ export function useNavigation() {
     openSourcesFromForm,
     openDetailFromCurator,
     openWall,
+    loadAnew,
   };
 }

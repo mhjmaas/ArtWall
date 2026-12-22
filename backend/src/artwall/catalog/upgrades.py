@@ -5,12 +5,12 @@
 
 from __future__ import annotations
 
-import os
 import sqlite3
 from collections.abc import Callable, Mapping
 from contextlib import closing
 from pathlib import Path
 
+from artwall.core.database import save_copy
 from artwall.core.exceptions import StartError
 
 Step = Callable[[sqlite3.Connection], None]
@@ -64,7 +64,7 @@ def upgrade_catalog(data_dir: Path, db_path: Path, structure: int) -> None:
     copy = data_dir / COPY_NAME
     with closing(sqlite3.connect(db_path, timeout=30, isolation_level=None)) as opened:
         try:
-            _save_copy(opened, copy)
+            save_copy(opened, copy)
         except (OSError, sqlite3.Error) as error:
             raise CatalogUpgradeError(
                 "This version of Artwall has to upgrade the catalog, and could not"
@@ -100,15 +100,3 @@ def _no_commit(action: int, *_: str | None) -> int:
 def _structure_of(connection: sqlite3.Connection) -> int:
     structure: int = connection.execute("PRAGMA application_id").fetchone()[0]
     return structure
-
-
-def _save_copy(connection: sqlite3.Connection, copy: Path) -> None:
-    """Replace the copy of an earlier upgrade, once the new one is complete."""
-    new = copy.with_suffix(".new")
-    new.unlink(missing_ok=True)
-    try:
-        with closing(sqlite3.connect(new)) as target:
-            connection.backup(target)
-        os.replace(new, copy)
-    finally:
-        new.unlink(missing_ok=True)

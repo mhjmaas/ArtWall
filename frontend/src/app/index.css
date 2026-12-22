@@ -39,6 +39,7 @@
 @import "../features/curator/steps.css";
 @import "../features/curator/trying.css";
 @import "../features/curator/curate-again.css";
+@import "../features/starting-over/starting-over.css";
 
 @layer base {
   body {

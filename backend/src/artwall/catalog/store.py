@@ -18,6 +18,7 @@ from artwall.catalog.codec import detail_from_row, record_from_row, update_row
 from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
 from artwall.catalog.edit import spelled_as_listed as spelled
+from artwall.catalog.emptying import empty_database
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
 from artwall.catalog.grouped_wall import GroupedWalls
@@ -120,6 +121,10 @@ class Catalog:
     def initialize(self) -> None:
         """Create the catalog when it is missing, or refuse one of another version."""
         initialize_database(self.data_dir, self.db_path)
+
+    def start_over(self) -> None:
+        """Empty the catalog, and keep a copy. Raises CatalogNotEmptiedError."""
+        empty_database(self.data_dir, self.db_path)
 
     def match(self, records: Sequence[ArtworkRecord]) -> list[str | None]:
         """Return the cataloged Artwork ID of each scanned record, or None if new."""

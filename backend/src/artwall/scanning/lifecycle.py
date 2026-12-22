@@ -50,6 +50,10 @@ class ScanManager:
         )
         self._on_published = on_published
         self._condition = threading.Condition()
+        # Held while a scan publishes and while the catalog is emptied, so that a scan
+        # that began before never publishes after. Taken before the condition.
+        self._publishing = threading.Lock()
+        self._times_emptied = 0
         self._feed = StatusFeed()
         self._sent: dict[str, Any] | None = None
         self._pending: ScanExecution | None = None
@@ -121,6 +125,19 @@ class ScanManager:
                 self._condition.notify_all()
             execution.thorough = execution.thorough or trigger == "manual"
             return execution
+
+    def start_over(self, empty: Callable[[], None]) -> None:
+        """Have the catalog emptied, and scan the art into it as if for the first time.
+
+        A scan that goes on took details from the old catalog, so it starts again.
+        """
+        with self._publishing:
+            empty()
+            self._times_emptied += 1
+            with self._condition:
+                self._commit = None
+                self._send_locked()
+        self.request_execution("start-over")
 
     def wait_for_execution(
         self, execution: ScanExecution, timeout: float | None = None
@@ -263,12 +280,13 @@ class ScanManager:
             self._take_changes()
             execution.status = "scanning"
             execution.scanned = 0
+            times_emptied = self._times_emptied
             self._send_locked()
         self._watch()
         try:
             records = self.scanner()
         except Exception:  # Art that changed under the scan may be the only reason.
-            if self._changed:
+            if self._changed or self._times_emptied != times_emptied:
                 return self._put_off(execution)
             raise
         with self._condition:
@@ -279,15 +297,18 @@ class ScanManager:
             lambda: KnownFiles.of_records(records), changed, self._art_root
         ):
             return self._put_off(execution)
-        self.catalog.replace_all(records)
-        self._reader.forget_reported()
-        self._on_published()
-        commit = self.catalog.last_commit()
-        with self._condition:
-            if execution.thorough and self._reader.reused and not self._stop:
-                self._keep_newer(commit)
+        with self._publishing:
+            if self._times_emptied != times_emptied:
                 return self._put_off(execution)
-            self._finish(execution, None)
+            self.catalog.replace_all(records)
+            self._reader.forget_reported()
+            self._on_published()
+            commit = self.catalog.last_commit()
+            with self._condition:
+                if execution.thorough and self._reader.reused and not self._stop:
+                    self._keep_newer(commit)
+                    return self._put_off(execution)
+                self._finish(execution, None)
         return True
 
     def _put_off(self, execution: ScanExecution) -> bool:

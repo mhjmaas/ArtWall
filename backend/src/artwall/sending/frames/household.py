@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ from typing import Any
 from artwall.artworks.record import ArtworkRecord
 from artwall.sending.frames.connecting import Connecting
 from artwall.sending.frames.contacts import Contacts, FrameTimes
+from artwall.sending.frames.exceptions import FrameNotFoundError, UnreadableFramesError
 from artwall.sending.frames.knowledge import Knowledge
 from artwall.sending.frames.problems import not_deleted, while_sending
 from artwall.sending.frames.records import StoredFrame
@@ -103,6 +105,18 @@ class Household:
             self.store.change(lambda stored: stored.without(frame_id))
         self._contacts.forget(frame_id)
         self._knowledge.forget(frame_id)
+
+    async def forget_all(self) -> None:
+        """Forget every Frame. The works that were sent stay on the TVs."""
+        await self.connecting.close()
+        try:
+            frames = self.store.get().frames
+        except UnreadableFramesError:
+            frames = ()
+        for frame in frames:
+            with suppress(FrameNotFoundError):  # Someone else removed it meanwhile.
+                await self.remove(frame.id, with_works=False)
+        self.store.remove()
 
     def public(self) -> dict[str, Any]:
         """Return what the interface shows, without tokens and without asking a TV."""

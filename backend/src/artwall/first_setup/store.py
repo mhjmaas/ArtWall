@@ -1,6 +1,6 @@
 """Where the first-time setup is kept: a file of its own in the data directory.
 
-It is a setting, so it outlives a catalog that is started over.
+It starts from its first step again with a catalog that is started over.
 """
 
 from __future__ import annotations
@@ -58,6 +58,11 @@ class SetupStore:
     def finish(self) -> SetupProgress:
         """Keep that the setup is finished, so that it is not offered again."""
         return self._change(lambda progress: replace(progress, finished=True))
+
+    def forget(self) -> None:
+        """Be as before the setup was ever opened."""
+        with self._lock:
+            self.file.remove()
 
     def _change(
         self, change: Callable[[SetupProgress], SetupProgress]

@@ -11,7 +11,8 @@ import asyncio
 import logging
 import time
 from collections import deque
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
@@ -75,20 +76,26 @@ class CuratorQueue:
         self._at_once = at_once
         self._on_changed = on_changed
         self._wikiart_per_hour = wikiart_per_hour
-        self._wikiart_wait = WikiArtWait(now)
-        self._model_wait = ModelWait(retry_seconds)
+        self._now = now
+        self._retry_seconds = retry_seconds
         self._publishing = LimitedRate(self._publish, follow_seconds)
         self._feed = StatusFeed()
-        self._works = Works()
         self._works_feed = StatusFeed()
-        self._busy: dict[str, Busy] = {}
-        self._finished: deque[dict[str, Any]] = deque(maxlen=FINISHED_SHOWN)
-        self._pace = Pace()
+        self._begin_as_new()
         self._progress = QueueProgress(started=False, paused=False)
         self._has_model = False
         self._wanted = asyncio.Event()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._tasks: set[asyncio.Task[None]] = set()
+
+    def _begin_as_new(self) -> None:
+        """Know nothing of any work, as when Artwall starts."""
+        self._wikiart_wait = WikiArtWait(self._now)
+        self._model_wait = ModelWait(self._retry_seconds)
+        self._works = Works()
+        self._busy: dict[str, Busy] = {}
+        self._finished: deque[dict[str, Any]] = deque(maxlen=FINISHED_SHOWN)
+        self._pace = Pace()
 
     async def start(self) -> None:
         """Go on with the queue as it was stored. Nothing is busy after a restart."""
@@ -206,14 +213,29 @@ class CuratorQueue:
         """Follow how it does with each work, until the callback is called."""
         return self._works_feed.subscribe(self.works())
 
+    @asynccontextmanager
+    async def at_rest(self) -> AsyncIterator[None]:
+        """Curate nothing while the catalog is emptied, and then go on with what waits
+        in it. What was busy is not saved, and waits again if it is still there."""
+        await self._stop()
+        try:
+            yield
+        finally:
+            self._begin_as_new()
+            await self.start()
+            await self._refreshed()
+
     async def close(self) -> None:
         """Stop curating as Artwall stops. Busy works wait again at the next start."""
+        await self._stop()
+        self._feed.send(None)
+        self._works_feed.send(None)
+
+    async def _stop(self) -> None:
         for task in tuple(self._tasks):
             task.cancel()
         await asyncio.gather(*self._tasks, return_exceptions=True)
         await self._publishing.flush()
-        self._feed.send(None)
-        self._works_feed.send(None)
 
     async def _need_model(self) -> None:
         if not await run_in_threadpool(self._connected):

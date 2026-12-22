@@ -1,0 +1,123 @@
+"""Browser coverage for starting over in Artwall setup."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import pytest
+from playwright.sync_api import Browser, Page, expect
+
+from artwall.lookup.contact import ContactStore
+from pages.first_setup import heading, step_count
+from pages.home_assistant import expect_heading, inside, opened_panel
+from pages.setup import holds, mark, opened_setup
+from pages.starting_over import SETTINGS_TOO, ask_to_start_over, open_start_over
+from support.folder_walls import PHONE, TABLET
+
+FIRST_STEP = "Which folders hold art?"
+
+
+def expect_first_setup(page: Page) -> None:
+    """Wait until the first-time setup shows its first step, with the scanned art."""
+    expect(heading(page)).to_have_text(FIRST_STEP)
+    expect(step_count(page)).to_have_text("Step 1 of 6")
+    expect(holds(page, "Albums")).to_be_visible()
+
+
+def test_it_asks_first_and_then_opens_the_first_time_setup(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "data"
+    with opened_setup(browser, art_root, data_dir) as page:
+        ContactStore(data_dir).set("me@example.org")
+        with page.expect_response("**/api/folders/mark"):
+            mark(page, "Albums", "Art")
+        page.evaluate("localStorage.setItem('artwall-draft:old', '{}')")
+        open_start_over(page)
+
+        question = ask_to_start_over(page)
+        expect(question).to_contain_text("Start over with an empty catalog?")
+        expect(question).to_contain_text("Your settings and keys stay.")
+        expect(question.get_by_role("button", name="Keep everything")).to_be_focused()
+        page.keyboard.press("Escape")
+        expect(question).to_be_hidden()
+        expect(page).to_have_url(re.compile("/setup$"))
+
+        ask_to_start_over(page).get_by_role("button", name="Start over").click()
+
+        expect_first_setup(page)
+        art = holds(page, "Albums").get_by_role("button").filter(has_text="Art")
+        expect(art.first).to_have_attribute("aria-pressed", "false")
+        assert ContactStore(data_dir).get() == "me@example.org"
+        # Unsaved edits of the old catalog are not offered in the new one.
+        assert page.evaluate("localStorage.getItem('artwall-draft:old')") is None
+
+
+def test_the_settings_and_keys_go_when_the_user_checks_that(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "data"
+    with opened_setup(browser, art_root, data_dir) as page:
+        ContactStore(data_dir).set("me@example.org")
+        open_start_over(page)
+        choice = page.get_by_role("checkbox", name=SETTINGS_TOO)
+        expect(choice).not_to_be_checked()
+        choice.check()
+
+        question = ask_to_start_over(page)
+        expect(question).to_contain_text("Remove the catalog, settings and keys?")
+        question.get_by_role("button", name="Start over").click()
+
+        expect_first_setup(page)
+        assert ContactStore(data_dir).get() is None
+
+
+def test_when_it_fails_it_says_why_and_can_be_tried_again(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with opened_setup(browser, art_root, tmp_path / "data") as page:
+        open_start_over(page)
+        page.route(
+            "**/api/start-over",
+            lambda route: route.fulfill(
+                status=500, json={"detail": "Nothing was changed."}
+            ),
+        )
+        ask_to_start_over(page).get_by_role("button", name="Start over").click()
+        expect(page.get_by_role("alert")).to_have_text("Nothing was changed.")
+
+        page.unroute("**/api/start-over")
+        ask_to_start_over(page).get_by_role("button", name="Start over").click()
+
+        expect_first_setup(page)
+
+
+def test_in_home_assistant_it_opens_the_first_time_setup_too(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """And not Artwall setup again, which is the address that Home Assistant had."""
+    with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
+        frame = inside(page)
+        frame.get_by_role("button", name="Wall settings").click()
+        frame.get_by_role("link", name="Artwall setup").click()
+        page.wait_for_url("**/setup")
+        frame.get_by_role("button", name="Start over").click()
+
+        ask_to_start_over(frame).get_by_role("button", name="Start over").click()
+
+        expect_heading(page, FIRST_STEP)
+        page.wait_for_url("**/first-setup")
+
+
+@pytest.mark.parametrize("screen", [PHONE, TABLET], ids=["phone", "tablet"])
+def test_on_phones_and_tablets_it_fits(
+    browser: Browser, art_root: Path, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    with opened_setup(browser, art_root, tmp_path / "data", screen) as page:
+        open_start_over(page)
+
+        width = page.evaluate("document.documentElement.scrollWidth")
+
+        assert width <= screen["width"]
+        expect(ask_to_start_over(page)).to_be_in_viewport(ratio=1)

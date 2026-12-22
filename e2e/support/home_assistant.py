@@ -158,6 +158,8 @@ class _Gateway:
                 for name, value in answer.headers.items()
                 if name.lower() not in _KEPT_FROM_ANSWER
             }
+            if answer.status in (204, 304):  # Both send an empty answer whole.
+                return web.Response(status=answer.status, headers=kept)
             passed = web.StreamResponse(status=answer.status, headers=kept)
             passed.content_type = answer.content_type
             # A page that is left closes its connections, also halfway.

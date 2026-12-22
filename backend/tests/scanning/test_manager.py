@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from dataclasses import replace
 from pathlib import Path
 
 from artwall.art_root.scanner import scan_art_root
@@ -69,6 +70,46 @@ def test_mid_scan_change_retries_same_execution(tmp_path: Path) -> None:
         assert payload["status"] == "completed"
         assert calls >= 2
         assert manager.catalog.snapshot_page(10, 0).total == 2
+    finally:
+        release.set()
+        manager.close()
+
+
+def test_a_scan_under_way_starts_again_when_the_catalog_is_emptied(
+    tmp_path: Path,
+) -> None:
+    """What it took from the old catalog never gets into the new one."""
+    root = tmp_path / "art"
+    make_image(root / "Original.png", (10, 20, 30))
+    settings = Settings(art_root=root, data_dir=tmp_path / "data")
+    catalog = Catalog(settings.data_dir)
+    catalog.replace_all([replace(one, title="Old") for one in scan_art_root(root)])
+    started = threading.Event()
+    release = threading.Event()
+    calls = 0
+
+    def scanner():
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            stored = [replace(one, title="Old") for one in scan_art_root(root)]
+            started.set()
+            assert release.wait(2)
+            return stored
+        return scan_art_root(root)
+
+    manager = ScanManager(settings, catalog, scanner=scanner)
+    try:
+        manager.start()
+        assert started.wait(1)
+        manager.start_over(catalog.start_over)
+        assert manager.status()["committed_at"] is None
+        execution = manager.request_execution("manual")
+        release.set()
+        assert manager.wait_for_execution(execution, 5)["status"] == "completed"
+        assert calls == 2
+        (record,) = catalog.snapshot_page(10, 0).records
+        assert record.title == "Original"
     finally:
         release.set()
         manager.close()

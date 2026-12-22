@@ -93,12 +93,16 @@ What a user said a folder holds: Art, AI images, or Other. A folder without one 
 _Avoid_: folder type, label, tag
 
 **Artwall setup**:
-The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Frames, the Curator's model, the lists, and the Curator's log.
+The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Frames, the Curator's model, the lists, the Curator's log, and starting over.
 _Avoid_: settings, preferences, onboarding
 
 **First-time setup**:
 The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
 _Avoid_: onboarding, wizard
+
+**Starting over**:
+Emptying the catalog on a user's request, so that Artwall scans the art and opens the first-time setup as if it had just been installed. The settings and keys go too only when the user chooses that. The art and its thumbnails stay, and so does one copy of the old catalog.
+_Avoid_: reset, wipe, factory reset
 
 **Curation status**:
 How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them.

@@ -43,6 +43,7 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | --- | --- |
 | `app.py` | `create_app`, which puts the packages together and includes their routers |
 | `startup.py` | What happens to the data of an older Artwall before anything uses it |
+| `starting_over/` | Emptying the catalog on a user's request, with or without the settings and keys, while Artwall goes on |
 | `first_setup/` | The first-time setup: whether it is finished, the step it is at, and letting the Curator try a few works first |
 | `curator/` | The Curator's model: its settings, the one place that builds what talks to it, and testing it; the engine that runs the Curator's tasks with their tools and limits, and the Curator's log; in `curator/lists/` its suggestion of the lists, with its tool and how it runs in the background; in `curator/curating/` curating artwork, with its tool that saves details, curating one work, and trying it out on many works with a report; in `curator/queue/` the queue as it runs, how far it is, and its routes |
 | `editing/` | Saving what a user changed about an artwork |
@@ -72,6 +73,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/lists/` | The styles, tags, and collections in Artwall setup: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
 | `features/curating/` | The Curator's notes on an artwork's label, having the Curator curate it again, and the works it tried first |
 | `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
+| `features/starting-over/` | Starting over in Artwall setup: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, keeping the address in Home Assistant, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |

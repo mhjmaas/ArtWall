@@ -10,6 +10,10 @@ An Artwork ID, or the name of a saved search, a style, a tag, or a collection, c
 - `GET /api/scan/status` reports queued, scanning, completed, and failed scan states, including the latest commit timestamp and trigger. The timestamp is kept in the catalog, so it outlives restarts and failed scans. `stale` tells that the catalog may have missed changes, and `watch_error` why the art root cannot be watched. The timestamp and `count` are those of the last commit while a scan runs, and `scanned` is how many artworks it has read. `snapshot` is the number of the catalog snapshot, which saved edits change too.
 - `GET /api/scan/events` streams those status and commit events over SSE for the wall, with heartbeat and reconnect support.
 
+## Starting over
+
+- `POST /api/start-over` accepts `{"settings_too": false}`, which has to be told. It empties the catalog and starts the first-time setup and a scan, without waiting for the scan. With `true`, the Curator's model, the sources, the contact address, and the Frames go too, with their keys. It first saves the catalog as `catalog-before-start-over.sqlite3` in the data folder, in place of an earlier copy, unless nobody did anything since the last time. Without that copy it returns status 500, and nothing has changed.
+
 ## Finding artwork
 
 - `GET /api/art?limit=48` returns the first batch with its `items`, the `total` of places on the wall, the number of `works` that match, and the `snapshot` number that changes with every published scan and every saved edit. The order is deterministic: folder by folder, a folder's own artworks before its subfolders, each by natural filename. Pass `after=<artwork_id>` with the last Artwork ID of a batch for the next one, or `offset=<position>` to start anywhere.

@@ -128,6 +128,12 @@ that includes the media folder, together with the small copies in `.artwall-data
 can make it large. Art on a network share or a disk of its own is in neither, so back
 it up yourself.
 
+## Start over
+
+**Start over** in Artwall setup empties the catalog, and also your settings and keys if you
+choose that. You do not have to install the app again. Make a backup first if you may want
+to go back, because you cannot reach the copy that Artwall keeps from Home Assistant.
+
 ## Updates
 
 An update keeps your catalog and settings. When the catalog has to change for a new

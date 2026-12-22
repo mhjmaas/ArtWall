@@ -1,7 +1,7 @@
 """Where the Frames are kept: a file of its own in the data directory.
 
 They are settings, so they outlive a catalog that is started over, and so does the
-record of what Artwall sent. And only a file of its own can be closed to other users of
+record of what Artwall sent, unless the user has the settings removed too. And only a file of its own can be closed to other users of
 the computer, for the tokens in it.
 """
 
@@ -52,6 +52,12 @@ class FrameStore:
         return self.change(lambda all_: all_.with_change(frame_id, change)).get(
             frame_id
         )
+
+    def remove(self) -> None:
+        """Forget every Frame, with the tokens, also when they cannot be read."""
+        with self._lock:
+            self.file.remove()
+            self._known = StoredFrames()
 
     def _read(self) -> StoredFrames:
         try:

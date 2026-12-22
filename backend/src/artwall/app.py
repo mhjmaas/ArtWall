@@ -50,6 +50,8 @@ from artwall.sending.router import create_sending_router
 from artwall.shell.gateway import OnlyThroughGateway
 from artwall.shell.page import STATIC_DIR
 from artwall.shell.router import create_shell_router
+from artwall.starting_over.router import create_starting_over_router
+from artwall.starting_over.starting_over import StartingOver
 from artwall.startup import prepare_data
 from artwall.thumbnails.router import create_thumbnail_router
 from artwall.thumbnails.store import ThumbnailStore
@@ -190,10 +192,29 @@ def create_app(
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
-    app.include_router(create_first_setup_router(SetupStore(settings.data_dir), queue))
+    setup = SetupStore(settings.data_dir)
+    app.include_router(create_first_setup_router(setup, queue))
     app.include_router(create_frame_router(household))
     app.include_router(
         create_sending_router(catalog, MockSender(), household.sending.to)
+    )
+    app.include_router(
+        create_starting_over_router(
+            StartingOver(
+                catalog,
+                scan_manager,
+                queue,
+                proposing,
+                curator_log,
+                setup,
+                household,
+                (
+                    model_store.remove,
+                    sources.remove_all,
+                    partial(courtesy.contact.set, None),
+                ),
+            )
+        )
     )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
     app.include_router(create_shell_router())

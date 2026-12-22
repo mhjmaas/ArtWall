@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 from artwall.catalog.lists.entries import add_starter_entries
@@ -171,6 +172,17 @@ CREATE TABLE IF NOT EXISTS saved_searches (
 """
 
 
+def create_tables(connection: sqlite3.Connection, first: str = "") -> None:
+    """Create the tables with the starter lists, after other SQL when that is given.
+
+    All of it is one transaction, which the caller commits."""
+    connection.executescript(
+        f"BEGIN IMMEDIATE; {first} {_SCHEMA}"
+        f" PRAGMA application_id = {STRUCTURE_VERSION};"
+    )
+    add_starter_entries(connection)
+
+
 def initialize_database(data_dir: Path, db_path: Path) -> None:
     """Create the tables of a new catalog, or upgrade the one that exists.
 
@@ -181,12 +193,7 @@ def initialize_database(data_dir: Path, db_path: Path) -> None:
         # The application ID holds it, because the snapshot number has user_version.
         structure = connection.execute("PRAGMA application_id").fetchone()[0]
         if not exists:
-            connection.executescript(
-                f"BEGIN IMMEDIATE; {_SCHEMA}"
-                f" PRAGMA application_id = {STRUCTURE_VERSION};"
-            )
-            # In the same transaction, which the connection commits.
-            add_starter_entries(connection)
+            create_tables(connection)
             return
     if structure > STRUCTURE_VERSION:
         raise refuse_newer(data_dir)

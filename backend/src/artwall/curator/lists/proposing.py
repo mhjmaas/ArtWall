@@ -82,8 +82,7 @@ class ListProposing:
             raise NoModelError
         if self._running is not None:
             raise AlreadyProposingError
-        self._art, self._seen, self._ended = [], {}, None
-        self._steps.clear()
+        self._clear()
         self._running = asyncio.create_task(self._propose())
         self._send()
         return self.status()
@@ -96,6 +95,16 @@ class ListProposing:
             with suppress(asyncio.CancelledError):
                 await running
         return self.status()
+
+    async def forget(self) -> None:
+        """Stop proposing, and forget how the last proposal ended."""
+        await self.stop()
+        self._clear()
+        self._send()
+
+    def _clear(self) -> None:
+        self._art, self._seen, self._ended = [], {}, None
+        self._steps.clear()
 
     async def _propose(self) -> None:
         accepted = Accepted()

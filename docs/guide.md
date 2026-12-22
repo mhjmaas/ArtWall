@@ -10,6 +10,7 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 - [Sources for details](#sources-for-details)
 - [The Curator](#the-curator)
 - [Sending to a Frame](#sending-to-a-frame)
+- [Starting over](#starting-over)
 - [Running in Docker](#running-in-docker)
 
 ## The wall
@@ -91,6 +92,14 @@ Artwall works with Samsung The Frame TVs from 2020 or later, on the same network
 With several Frames, the one with the star is where sending goes. Use the arrow beside the send button to choose another.
 
 Artwall keeps the latest 20 works that it sent on each TV, or as many as you choose. It only ever deletes pictures that it sent itself, and never a favorite or what is on the screen.
+
+## Starting over
+
+**Start over** in Artwall setup empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, lists, saved searches, and everything the Curator found go. Artwall then looks through your art again and opens the first-time setup.
+
+Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
+
+Artwall keeps one copy of the old catalog in its data folder, as `catalog-before-start-over.sqlite3`. To go back to it, stop Artwall and give that file the name `catalog.sqlite3`, in place of the new one. The next time that you start over replaces the copy, unless nobody did anything since. There is no copy of the settings and keys.
 
 ## Running in Docker
 

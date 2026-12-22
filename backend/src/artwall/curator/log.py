@@ -65,6 +65,12 @@ class CuratorLog:
             elif self._folder.exists():
                 shutil.rmtree(self._folder)
 
+    def clear(self) -> None:
+        """Remove what it kept, and stay on or off."""
+        with self._lock:
+            for task in self._files():
+                task.unlink(missing_ok=True)
+
     def keep(self, task: LoggedTask) -> None:
         """Keep the record of a task, and remove the oldest past the latest 50.
 

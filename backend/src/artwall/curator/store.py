@@ -1,7 +1,7 @@
 """Where the Curator's model is kept: a file of its own in the data directory.
 
-It is a setting, so it outlives a catalog that is started over. And only a file of
-its own can be closed to other users of the computer, for the API key in it.
+It is a setting, so it outlives a catalog that is started over, unless the user has
+the settings removed too. And only a file of its own can be closed to other users of the computer, for the API key in it.
 """
 
 from __future__ import annotations
