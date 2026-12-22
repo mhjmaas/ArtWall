@@ -26,11 +26,20 @@ It runs in your own home, in Home Assistant or in Docker, and needs no account.
 
 You need Home Assistant OS or Supervised.
 
-1. Go to **Settings > Apps > App store**, open the menu at the top right, choose **Repositories**, and add `https://github.com/mhjmaas/ArtWall`.
-2. Install **Artwall**, and choose your art folder on its **Configuration** tab, such as `/media/art`.
-3. Start it, and open **Artwall** in the sidebar.
+1. Go to **Settings > Apps > Install app**, open the menu at the top right, choose **Repositories**, and add `https://github.com/mhjmaas/ArtWall`.
+2. Install **Artwall**.
+3. Bring your art to Home Assistant, in the way that suits you:
 
-Everybody in the household can use it, behind Home Assistant's own login. [The app's documentation](home_assistant/DOCS.md) tells how to use art from a NAS or another computer.
+   | Your art | What to do | Space it takes in Home Assistant |
+   | --- | --- | --- |
+   | Up to a few hundred works | [Copy it into the media folder](home_assistant/DOCS.md#copy-your-art-into-the-media-folder). This is the easiest | All of it, and your backups grow too |
+   | A large collection, or one on a computer or NAS | [Share its folder](home_assistant/DOCS.md#share-a-folder-of-a-computer-or-nas). That computer has to stay on | Almost none |
+   | On a USB or internal disk of the machine that runs Home Assistant | [Add the disk](home_assistant/DOCS.md#add-a-disk) | Almost none |
+
+4. Fill in where it is as **Art folder** on Artwall's **Configuration** tab, such as `/media/art`.
+5. Start it, and open **Artwall** in the sidebar.
+
+Everybody in the household can use it, behind Home Assistant's own login.
 
 ### Docker
 
