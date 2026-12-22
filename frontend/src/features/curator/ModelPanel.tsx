@@ -1,31 +1,12 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import EditField from "@/components/EditField";
-import { AT_ONCE, type CuratorModel, type ModelSettings } from "./api";
+import { AT_ONCE, type CuratorModel } from "./api";
 import ModelConnection from "./ModelConnection";
-import {
-  listsNone,
-  misses,
-  whyNoTest,
-  type ModelLink,
-} from "./modelLink";
+import { misses, whyNoTest } from "./modelLink";
 import ModelPicker from "./ModelPicker";
 import ModelTestResult from "./ModelTestResult";
 import type { CuratorModelState } from "./useCuratorModel";
-
-type TextField = "address" | "model" | "key";
-
-interface Draft {
-  address: string;
-  model: string;
-  /** A new key, which is not shown again once it is stored. */
-  key: string;
-}
-
-const draftOf = (model: CuratorModel): Draft => ({
-  address: model.address,
-  model: model.model,
-  key: "",
-});
+import { useModelDraft, type TextField } from "./useModelDraft";
 
 /** The settings of the Curator's model, saved as they are made, and its test. */
 export default function ModelPanel({ state }: { state: CuratorModelState }) {
@@ -51,46 +32,19 @@ function ModelForm({
   model: CuratorModel;
 }) {
   const { problems, save } = state;
-  const [draft, setDraft] = useState<Draft>(() => draftOf(model));
-  // What the stored address has says nothing about another one that is typed.
-  const changing =
-    draft.address.trim() !== model.address || draft.key.trim() !== "";
-  const link: ModelLink = changing ? { state: "none" } : state.link;
-  const typing = listsNone(link);
+  const { draft, link, typing, typed, change, leave, choose } = useModelDraft(
+    state,
+    model,
+  );
   const linkId = useId();
   const picturesTextId = useId();
   const atOnceTextId = useId();
 
-  /** What is typed, to save when a field is left. */
-  const typed = (): Partial<ModelSettings> => ({
-    address: draft.address,
-    ...(typing ? { model: draft.model } : {}),
-    ...(draft.key.trim() ? { key: draft.key } : {}),
-  });
   /** What the last test found wrong with a setting. */
   const foundWrong = (name: TextField) =>
     model.test?.problem === name ? model.test.lines[0]?.note : undefined;
   // The words under the fields tell what is wrong with this one.
   const wrong = link.state === "trouble" ? link.problem.part : null;
-
-  /** Save what was typed in a field, once it is left. */
-  const leave = (name: TextField) => {
-    const changed =
-      name === "key" ? draft.key.trim() !== "" : draft[name].trim() !== model[name];
-    // Also when it is as stored again, which settles what was wrong with it.
-    if (changed || Object.keys(problems).length > 0) {
-      const sent = typed();
-      void save(sent).then((saved) => {
-        // Once it is stored, a key is not shown again. It may have waited for
-        // the address to be right.
-        if (saved && sent.key) {
-          setDraft((latest) =>
-            latest.key === sent.key ? { ...latest, key: "" } : latest,
-          );
-        }
-      });
-    }
-  };
 
   const field = (
     name: TextField,
@@ -116,9 +70,7 @@ function ModelForm({
           enterKeyHint="done"
           placeholder={placeholder}
           value={draft[name]}
-          onChange={(event) =>
-            setDraft((latest) => ({ ...latest, [name]: event.target.value }))
-          }
+          onChange={(event) => change(name, event.target.value)}
           onBlur={() => leave(name)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.nativeEvent.isComposing) {
@@ -178,10 +130,7 @@ function ModelForm({
               control={control}
               link={link}
               value={model.model}
-              onChoose={(name) => {
-                setDraft((latest) => ({ ...latest, model: name }));
-                void save({ model: name });
-              }}
+              onChoose={choose}
             />
           )}
         </EditField>
