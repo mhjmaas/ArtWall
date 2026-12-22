@@ -3,12 +3,13 @@ notes. The rule itself is that of saving, in the catalog."""
 
 from __future__ import annotations
 
-from collections.abc import Collection, Sequence
+from collections.abc import Collection
 
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Curated, WhyItStays, why_it_stays
+from artwall.curator.curating.texts import listed
 from artwall.curator.curating.titles import NOT_ACCEPTED
 from artwall.curator.exceptions import RefusedError
 
@@ -55,7 +56,7 @@ def those_that_stay(
     one = len(staying) == 1
     return {
         "stays": (
-            f"The {_listed(staying)} of this work {'stays' if one else 'stay'} as"
+            f"The {listed(staying)} of this work {'stays' if one else 'stay'} as"
             f" {'it is' if one else 'they are'}, so yours"
             f" {'is' if one else 'are'} not saved. If your notes say that"
             f" {'it' if one else 'they'} changed, save the details again with"
@@ -75,10 +76,3 @@ def told_more(record: ArtworkRecord, choices: Choices, status: Curated) -> str:
     if not usable:
         return told
     return f"{told} To use its {' or '.join(usable)}, save the details again."
-
-
-def _listed(names: Sequence[str]) -> str:
-    """Return names as a sentence lists them."""
-    if len(names) < 3:
-        return " and ".join(names)
-    return f"{', '.join(names[:-1])}, and {names[-1]}"
