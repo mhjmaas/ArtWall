@@ -414,7 +414,26 @@ def test_long_notes_still_fit_with_what_the_file_calls_it(
     curated(client, winter)
 
     kept = details(client, winter)["curators_notes"]
-    assert kept.startswith("The file calls it")
+    told = f"The file calls it “{details_before(WRONG_TITLE)}”, but the picture is"
+    assert kept.startswith(f"{told} “{RIGHT_TITLE}”. word word")
+    assert kept.endswith("word…")
+    assert len(kept) <= 600
+
+
+def test_a_very_long_title_leaves_room_for_the_notes(
+    client: TestClient, scripts: list[Script], winter: str, wikidata: Wikidata
+) -> None:
+    long = "Snow on the Road to Louveciennes " * 20
+    wikidata.items[f"Q{9_000 + RIGHT}"]["labels"]["en"]["value"] = long
+    save = saving_listed(winter, notes="The pictures are the same. " * 30)
+    scripts.append(Script([listing(like=winter), looking(winter), save]))
+
+    curated(client, winter)
+
+    kept = details(client, winter)["curators_notes"]
+    assert "but the picture is “Snow on the Road" in kept
+    assert "…”. The pictures are the same." in kept
+    assert kept.endswith("The pictures are the same.")
     assert len(kept) <= 600
 
 

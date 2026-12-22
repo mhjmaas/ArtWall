@@ -3,15 +3,13 @@ that it considered."""
 
 from __future__ import annotations
 
-from typing import Annotated
-
-from pydantic import BaseModel, Field
+from pydantic import BaseModel
 from pydantic_ai import RunContext
 
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import Candidate
 from artwall.catalog.curation import Value
-from artwall.curator.curating.texts import plain
+from artwall.curator.curating.texts import MAX_REASON, WhyAnother, fitted, plain
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.references import Reference, result_of
 from artwall.curator.workbench import Workbench
@@ -27,13 +25,7 @@ class Considered(BaseModel):
     """A result that the Curator considered, and why it is not the same work."""
 
     result: Reference
-    why: Annotated[
-        str,
-        Field(
-            max_length=200,
-            description="In a few plain words, such as “Same place, other boats”.",
-        ),
-    ]
+    why: WhyAnother
 
 
 def found_in_task(ctx: RunContext[Workbench], reference: str | None) -> FoundResult:
@@ -73,6 +65,6 @@ def candidate(found: FoundResult, why: str) -> Candidate:
         tags=result.tags,
         picture=result.picture,
         link=result.link,
-        why=plain(why),
+        why=fitted(plain(why), MAX_REASON),
         details_id=result.details_id,
     )

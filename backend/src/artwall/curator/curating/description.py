@@ -4,7 +4,9 @@ to."""
 from __future__ import annotations
 
 import re
+from typing import Annotated
 
+from pydantic import Field
 from pydantic_ai import RunContext
 
 from artwall.artworks.origins import Origin
@@ -17,6 +19,10 @@ MAX_DESCRIPTION = 500
 SENTENCES = range(2, 5)
 _SENTENCE_END = re.compile(r"[.!?]+[”’\"')]*(?=\s|$)")
 SHORT = "Write two to four sentences, at most 500 characters."
+# Without a limit for Pydantic, which would use up the tries of the tool for it.
+Description = Annotated[
+    str, Field(description="Two to four sentences, at most 500 characters.")
+]
 COMPARE_FIRST = (
     "This work of WikiArt can be another one. Look at both pictures first, with"
     " look_at_picture and look_at_found_picture, and use its description only when it is"
@@ -53,5 +59,15 @@ def described(
     text = plain(description)
     sentences = len(_SENTENCE_END.findall(text))
     if sentences not in SENTENCES or len(text) > MAX_DESCRIPTION:
-        raise RefusedError(NOT_ACCEPTED, SHORT)
+        raise RefusedError(NOT_ACCEPTED, f"{_wrong(len(text), sentences)} {SHORT}")
     return text, Origin("curator", found.source.name, found.result.link)
+
+
+def _wrong(characters: int, sentences: int) -> str:
+    """Tell what is wrong with a description: its length, its sentences, or both."""
+    wrong = []
+    if characters > MAX_DESCRIPTION:
+        wrong.append(f"{characters:,} characters")
+    if sentences not in SENTENCES:
+        wrong.append(f"{sentences} sentence{'' if sentences == 1 else 's'}")
+    return f"It has {' and '.join(wrong)}."

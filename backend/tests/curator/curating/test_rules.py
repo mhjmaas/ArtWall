@@ -105,12 +105,11 @@ def test_save_details_only_saves_the_works_of_its_task(
     assert details(client, ai_image)["curation_status"] == "not-curated"
 
 
-def test_notes_are_plain_text_with_a_maximum_length(
+def test_notes_are_plain_text_and_never_empty(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     script = Script(
         [
-            saving(signac, notes="Too long. " * 70),
             saving(signac, notes=" \u0007 "),
             saving(signac, notes="  <b>Found</b>\n\tnothing\u0007  clear. "),
         ]
@@ -119,7 +118,6 @@ def test_notes_are_plain_text_with_a_maximum_length(
 
     curated(client, signac)
 
-    assert script.retries
     assert script.answers[0]["problem"] == "Write notes for the user."
     assert details(client, signac)["curators_notes"] == "<b>Found</b> nothing clear."
 

@@ -118,7 +118,7 @@ def test_the_sentence_is_never_cut_off(
 
     notes = details(client, winter)["curators_notes"]
     assert len(notes) <= 600
-    assert notes.endswith(f"… {STILL_SILENT} No style: {reason}")
+    assert notes.endswith(f" it. {STILL_SILENT} No style: {reason}")
 
 
 @pytest.mark.parametrize("ends", ["SECONDS_TO_DECIDE", "REQUESTS_TO_DECIDE"])

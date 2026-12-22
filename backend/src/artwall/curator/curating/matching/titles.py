@@ -23,6 +23,7 @@ from artwall.curator.curating.matching.words import has_word, share_most, words_
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.places import file_names_of
 from artwall.curator.workbench import Workbench
+from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
 
 OTHER_TITLE = (
@@ -40,6 +41,7 @@ CANNOT_LOOK = (
     " is accepted. Otherwise say “no clear match”, with this result among those you"
     " considered."
 )
+MAX_TITLE_IN_NOTES = 80
 COMPARED = (
     "Artwall’s comparison of the pictures confirmed it; the Curator did not see them."
 )
@@ -147,12 +149,15 @@ def check_title(
     else:
         raise RefusedError(NOT_ACCEPTED, why + CANNOT_LOOK)
     if replaces and record.title and record.origins.fields.get("title", FILE) == FILE:
+        # So that there is room for the notes themselves.
+        own, other = (
+            shortened(title, MAX_TITLE_IN_NOTES)
+            for title in (record.title, result.title)
+        )
         told.insert(
             0,
-            f"The file calls it “{record.title}”, and its full title is"
-            f" “{result.title}”."
+            f"The file calls it “{own}”, and its full title is “{other}”."
             if longer
-            else f"The file calls it “{record.title}”, but the picture is"
-            f" “{result.title}”.",
+            else f"The file calls it “{own}”, but the picture is “{other}”.",
         )
     return " ".join(told)

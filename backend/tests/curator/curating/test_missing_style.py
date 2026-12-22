@@ -121,7 +121,7 @@ def test_the_reason_stays_in_notes_that_are_too_long(
 
     notes = details(client, signac)["curators_notes"]
     assert len(notes) <= 600
-    assert notes.endswith(f"… No style: {reason}")
+    assert notes.endswith(f" it. No style: {reason}")
 
 
 def test_a_refused_save_keeps_the_one_before_it(

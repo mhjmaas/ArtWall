@@ -332,7 +332,9 @@ def test_what_a_source_tells_only_while_saving_comes_with_a_refused_description(
     curated(client, signac)
 
     refused = script.answers[2]
-    assert refused["problem"].startswith("Write two to four sentences")
+    assert refused["problem"].startswith(
+        "It has 1 sentence. Write two to four sentences"
+    )
     assert refused["result"]["description"] == TOLD
 
 

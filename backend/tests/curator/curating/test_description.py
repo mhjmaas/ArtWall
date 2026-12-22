@@ -79,9 +79,12 @@ def test_a_description_is_rewritten_from_the_sources_and_names_both(
 @pytest.mark.parametrize(
     ("description", "problem"),
     [
-        ("A harbour at La Rochelle.", SHORT),
-        ("One. Two. Three. Four. Five.", SHORT),
-        ("A harbour. " + "Boats lie at the quay " * 30 + ".", SHORT),
+        ("A harbour at La Rochelle.", f"It has 1 sentence. {SHORT}"),
+        ("One. Two. Three. Four. Five.", f"It has 5 sentences. {SHORT}"),
+        (
+            "A harbour. " + "Boats lie at the quay " * 30 + ".",
+            f"It has 672 characters. {SHORT}",
+        ),
     ],
 )
 def test_a_description_has_two_to_four_sentences(

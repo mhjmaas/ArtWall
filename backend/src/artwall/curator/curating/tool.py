@@ -26,7 +26,7 @@ from artwall.curator.curating.choosing import (
     suggested,
     usable,
 )
-from artwall.curator.curating.description import described
+from artwall.curator.curating.description import Description, described
 from artwall.curator.curating.matching.match import match_of
 from artwall.curator.curating.matching.overruled import overruled
 from artwall.curator.curating.matching.results import (
@@ -45,6 +45,7 @@ from artwall.curator.curating.texts import (
     WhyNoStyle,
     WhyNotTheSame,
     plain,
+    refuse_when_endless,
     whole_notes,
 )
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
@@ -110,7 +111,7 @@ def save_details_tool(
         result: Reference | None = None,
         considered: Annotated[list[Considered], Field(max_length=MAX_CONSIDERED)]
         | None = None,
-        description: Annotated[str, Field(max_length=2_000)] | None = None,
+        description: Description | None = None,
         description_from: Reference | None = None,
         style: Name | None = None,
         style_from: Reference | None = None,
@@ -126,6 +127,9 @@ def save_details_tool(
         match"."""
         record, stored = await _work_to_save(ctx, id, artwork_ids)
         ctx.deps.doing("Saving the details")
+        whys = [one.why for one in considered or []]
+        belongs = [one.what_belongs_here for one in suggestions or []]
+        refuse_when_endless([notes, why_no_style, why_not_the_same, *whys, *belongs])
         status: Curated = "curated" if verdict == "the same work" else "unable-to-match"
         if description:
             # Before anything else, because looking further would be for nothing.

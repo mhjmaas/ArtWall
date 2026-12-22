@@ -13,11 +13,20 @@ from artwall.artworks.starter_lists import ListName
 from artwall.catalog.choices import Choices, Part
 from artwall.catalog.curation import CURATOR, Suggested
 from artwall.catalog.lists.store import Lists
-from artwall.curator.curating.texts import listed, plain
+from artwall.curator.curating.texts import (
+    MAX_BELONGS,
+    WhatBelongs,
+    fitted,
+    listed,
+    plain,
+)
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
 
-Name = Annotated[str, Field(max_length=100)]
+MAX_NAME = 100
+# Told, and checked by hand: Pydantic would use up the tries of the tool for it.
+Name = Annotated[str, Field(json_schema_extra={"maxLength": MAX_NAME})]
 Names = Annotated[list[Name], Field(max_length=20)]
 # The parts of a work that are chosen from a list, in the order of the lists.
 LIST_OF: dict[Part, ListName] = {
@@ -30,6 +39,10 @@ _PLURALS: dict[ListName, str] = {
     "tag": "tags",
     "collection": "collections",
 }
+LONG_NAME = (
+    f"A name for the lists has at most {MAX_NAME} characters. Suggest a short one, or"
+    " leave it out."
+)
 STYLE_NOT_NAMED = (
     "A style comes from a source only when the result that is the same work names"
     " one. Otherwise choose it yourself, without style_from."
@@ -42,10 +55,7 @@ class SuggestionInput(BaseModel):
 
     list: ListName
     name: Name
-    what_belongs_here: Annotated[
-        str,
-        Field(max_length=300, description="One sentence, as you would say it."),
-    ]
+    what_belongs_here: WhatBelongs
 
 
 def without_empty_lists(lists: Lists, choices: Choices) -> Choices:
@@ -86,7 +96,11 @@ def usable(lists: Lists, list_name: ListName, names: list[str]) -> tuple[str, ..
     """Return names as the user's list spells them, or refuse those that the
     Curator may not use, all at once."""
     allowed = may_use(lists, list_name)
-    unknown = [f"“{plain(name)}”" for name in names if name_key(name) not in allowed]
+    unknown = [
+        f"“{shortened(plain(name), MAX_NAME)}”"
+        for name in names
+        if name_key(name) not in allowed
+    ]
     if unknown:
         choose = (
             "Choose the closest one that is, or say in why_no_style why none fits. You"
@@ -109,6 +123,9 @@ def suggested(
     new = []
     for one in suggestions:
         name = plain(one.name)
+        if len(name) > MAX_NAME:
+            # A part of a name is another name.
+            raise RefusedError(NOT_ACCEPTED, LONG_NAME)
         entries = {name_key(entry.name): entry for entry in lists[one.list]}
         entry = entries.get(name_key(name))
         if entry is not None:
@@ -123,7 +140,8 @@ def suggested(
                 f"Your {_PLURALS[one.list]} have “{entry.name}” already. {what_to_do}",
             )
         if name:
-            new.append(Suggested(one.list, name, plain(one.what_belongs_here)))
+            belongs = fitted(plain(one.what_belongs_here), MAX_BELONGS)
+            new.append(Suggested(one.list, name, belongs))
     return tuple(new)
 
 

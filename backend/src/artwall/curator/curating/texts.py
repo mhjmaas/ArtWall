@@ -3,23 +3,41 @@ names."""
 
 from __future__ import annotations
 
+import re
 import unicodedata
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import Field, JsonValue
 
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.lookup.found_text import shortened
 
 MAX_NOTES = 600
+MAX_ACCEPTED = 10_000
+"""How long a text may be to be shortened at all. That is many times what any of them
+holds, so a longer one comes from a model that repeats itself, and its start may tell
+nothing."""
+TOO_LONG = (
+    f"One of your texts is much too long. Each has at most {MAX_ACCEPTED:,} characters."
+    " Say it briefly, and save the details again."
+)
+
+
+def _about(characters: int) -> dict[str, JsonValue]:
+    """Tell the model how long a text may be, which Artwall shortens when it is longer.
+    A limit that Pydantic checks would refuse it, and use up the tries of the tool."""
+    return {"maxLength": characters}
+
+
 # Of the sources that the notes name, so that there is room for the rest.
 MOST_SOURCES = 3
 MAX_SOURCE_NAME = 40
 Notes = Annotated[
     str,
     Field(
-        max_length=MAX_NOTES,
+        json_schema_extra=_about(MAX_NOTES),
         description="For the user, in plain words: what you found, and why. Leave out"
         " which sources did not answer, because Artwall adds that itself.",
     ),
@@ -30,7 +48,7 @@ MAX_EACH_REASON = 100
 WhyNoStyle = Annotated[
     str,
     Field(
-        max_length=MAX_REASON,
+        json_schema_extra=_about(MAX_REASON),
         description="Only when not even the closest style in the lists fits: why, in"
         " a few plain words. Artwall adds it to your notes.",
     ),
@@ -38,12 +56,51 @@ WhyNoStyle = Annotated[
 WhyNotTheSame = Annotated[
     str,
     Field(
-        max_length=MAX_REASON,
+        json_schema_extra=_about(MAX_REASON),
         description="Only when Artwall recognized the work in a result, and you looked"
         " again and are sure that it is another work: why, in a few plain words, such"
         " as “The boats are on the other side”. Artwall adds it to your notes.",
     ),
 ]
+
+
+WhyAnother = Annotated[
+    str,
+    Field(
+        json_schema_extra=_about(MAX_REASON),
+        description="In a few plain words, such as “Same place, other boats”.",
+    ),
+]
+MAX_BELONGS = 300
+WhatBelongs = Annotated[
+    str,
+    Field(
+        json_schema_extra=_about(MAX_BELONGS),
+        description="One sentence, as you would say it.",
+    ),
+]
+# Where a sentence ends: not after an initial or before a small letter or a number, as
+# in "J. M. W. Turner" and "c. 1885".
+_SENTENCE_ENDS = re.compile(
+    r"(?<!\b\w)[.!?…]+[”’\"')]*(?=\s+[^\s\d])(?!\s+[a-zß-öø-ÿ])"
+)
+
+
+def refuse_when_endless(texts: Iterable[str | None]) -> None:
+    """Refuse texts that are too long to be shortened."""
+    if any(text and len(text) > MAX_ACCEPTED for text in texts):
+        raise RefusedError(NOT_ACCEPTED, TOO_LONG)
+
+
+def fitted(text: str, limit: int) -> str:
+    """Return what fits of a text: whole sentences when there is one, and otherwise
+    whole words."""
+    if len(text) <= limit:
+        return text
+    ends = [one.end() for one in _SENTENCE_ENDS.finditer(text) if one.end() <= limit]
+    if ends:
+        return text[: ends[-1]]
+    return shortened(text, limit) if limit > 1 else ""
 
 
 def plain(text: str) -> str:
@@ -73,20 +130,22 @@ class Added:
         most = MAX_EACH_REASON if both else MAX_REASON
         told = []
         if self.recognized_in:
-            why = shortened(self.why_not_the_same, most)
+            why = fitted(self.why_not_the_same, most)
             told.append(_recognized(self.recognized_in, why))
         if self.silent:
             told.append(_did_not_answer(self.silent))
         if self.why_no_style:
-            told.append(f"No style: {shortened(self.why_no_style, most)}")
+            told.append(f"No style: {fitted(self.why_no_style, most)}")
         return told
 
 
 def whole_notes(other_title: str, notes: str, added: Added) -> str:
     """Return the notes with what Artwall says about another title before them, and
-    what it adds after them."""
-    last = "".join(f" {sentence}" for sentence in added.sentences())
-    return shortened(f"{other_title} {notes}".strip(), MAX_NOTES - len(last)) + last
+    what it adds after them. Only the notes themselves are shortened."""
+    around = [other_title, *added.sentences()]
+    room = MAX_NOTES - sum(len(text) + 1 for text in around if text)
+    texts = [other_title, fitted(notes, room), *added.sentences()]
+    return " ".join(text for text in texts if text)
 
 
 def _recognized(source: str, why: str) -> str:
