@@ -1,6 +1,7 @@
 import CuratorSteps, { doingNow } from "./CuratorSteps";
 import { thumbnailOf, type QueueStatus } from "./queueApi";
 import { lookingAt } from "./queueWords";
+import WorkPicture from "./WorkPicture";
 
 /**
  * The works that the Curator looks at now: the first with its picture and steps,
@@ -19,9 +20,7 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
       className={`queue-now ${others.length ? "queue-now-many" : ""}`}
       aria-label="What the Curator looks at"
     >
-      <div className="queue-picture max-sm:hidden">
-        <img src={thumbnailOf(shown.id)} alt={shown.title} />
-      </div>
+      <WorkPicture work={shown} className="max-sm:hidden" />
       <article
         className={`label-card queue-label ${first ? "queue-steps-label" : ""}`}
       >

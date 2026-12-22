@@ -10,6 +10,7 @@ import {
   type QueueStatus,
 } from "./queueApi";
 import { heading, headingText, lookingAt, timeLeft } from "./queueWords";
+import WorkPicture from "./WorkPicture";
 
 interface TryingWorksProps {
   /** The works that the Curator tries, in their order. */
@@ -73,9 +74,7 @@ function Now({
       className={`label-card trying-now ${stopped ? "" : "trying-now-steady"}`}
       aria-label="What the Curator looks at"
     >
-      <div className="queue-picture">
-        <img src={thumbnailOf(work.id)} alt={work.title} />
-      </div>
+      <WorkPicture work={work} />
       <div className="trying-now-words">
         <p className="queue-soft queue-head trying-head">
           <span>{busy ? lookingAt(busy) : stopped ? "Stopped at" : "Next"}</span>

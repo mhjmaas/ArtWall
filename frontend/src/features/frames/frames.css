@@ -138,10 +138,13 @@
     color: #fff;
   }
 
+  /* As high as the small Frames beside it: its line and padding are their edge. */
   .frame-add {
+    box-sizing: content-box;
     display: grid;
     place-items: center;
     aspect-ratio: 16 / 9;
+    padding: 2.5px;
     margin-bottom: 12px;
     border: 1.5px solid var(--surface-ink);
   }

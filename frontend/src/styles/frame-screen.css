@@ -2,8 +2,10 @@
    the artwork that is on it. */
 
 @layer components {
+  /* The screen inside the edge is 16:9, so that a work of that shape fills it. */
   .frame-screen {
     position: relative;
+    box-sizing: content-box;
     display: block;
     aspect-ratio: 16 / 9;
     padding: var(--frame-edge, 6px);

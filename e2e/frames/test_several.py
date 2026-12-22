@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from playwright.sync_api import Browser, expect
 
 from pages.frames import (
@@ -16,6 +17,7 @@ from pages.frames import (
     frames_on,
     name_field,
     open_frames,
+    screen_ratio,
     send_through_api,
     tile,
     wall_with_frames,
@@ -35,6 +37,8 @@ def test_adding_another_frame_keeps_the_favorite(
         expect(tile(page, "Living Room").get_by_role("img")).to_have_accessible_name(
             "Shows Beach"
         )
+        shape = screen_ratio(tile(page, "Living Room"))
+        assert shape == pytest.approx(16 / 9, abs=0.02)
         button(page, "Add a Frame").click()
         expect(tile(page, "New Frame")).to_contain_text("Not connected yet")
         button(page, "Do not add it").click()

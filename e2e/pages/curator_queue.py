@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import Browser, Locator, Page, Route
+from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from pages.curator_model import connect_seeing
 from pages.curator_notes import MATCH
@@ -75,6 +75,26 @@ def progress(page: Page) -> Locator:
 def now(page: Page) -> Locator:
     """Return the part that shows what the Curator looks at now."""
     return page.get_by_role("region", name="What the Curator looks at")
+
+
+def picture_in_frame(page: Page) -> dict[str, float]:
+    """Return the size of the picture of the work that it is at, once it is there,
+    and how much wider and higher its frame is."""
+    picture = now(page).locator(".queue-frame img")
+    expect(picture).to_have_js_property("complete", True)
+    size: dict[str, float] = picture.evaluate(
+        """(image) => {
+            const picture = image.getBoundingClientRect();
+            const frame = image.parentElement.getBoundingClientRect();
+            return {
+                width: picture.width,
+                height: picture.height,
+                aside: frame.width - picture.width,
+                above: frame.height - picture.height,
+            };
+        }"""
+    )
+    return size
 
 
 def showing_steps(

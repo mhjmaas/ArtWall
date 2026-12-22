@@ -3,13 +3,15 @@ setup, which is where most users meet it."""
 
 from __future__ import annotations
 
+from io import BytesIO
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from PIL import Image
+from playwright.sync_api import Browser, Page, Route, expect
 
 from pages.curator_notes import MATCH
-from pages.curator_queue import now, progress, showing_steps
+from pages.curator_queue import now, picture_in_frame, progress, showing_steps
 from pages.first_setup import (
     first_visit_with_a_model,
     heading,
@@ -161,6 +163,41 @@ def test_the_page_stays_still_as_steps_come_and_older_ones_leave_at_the_top(
         assert room["y"] >= title["y"] + title["height"]
         assert first["y"] + first["height"] < room["y"]
         assert counted["y"] + counted["height"] <= room["y"] + room["height"]
+
+
+def serve_thumbnails(page: Page, picture: bytes) -> None:
+    """Have the page get this picture as every thumbnail, from its next visit on."""
+
+    def answer(route: Route) -> None:
+        route.fulfill(body=picture, content_type="image/png")
+
+    page.unroute("**/api/art/thumbnail?*")
+    page.route("**/api/art/thumbnail?*", answer)
+
+
+@pytest.mark.parametrize("address", ["/first-setup", "/curator"])
+def test_the_frame_has_the_shape_of_the_picture(
+    browser: Browser, tmp_path: Path, museum: Museum, address: str
+) -> None:
+    art_root = library(tmp_path / "art", 5)
+    with first_visit_with_a_model(browser, art_root, tmp_path / "data", museum) as (
+        page,
+        fake,
+    ):
+        trying(page, fake, 5)
+        expect(now(page)).to_contain_text("Searched Museum")
+        for width, height in ((1280, 720), (1000, 800), (800, 1200)):
+            picture = BytesIO()
+            Image.new("RGB", (width, height), (90, 60, 30)).save(picture, "PNG")
+            serve_thumbnails(page, picture.getvalue())
+            page.goto(address, wait_until="domcontentloaded")
+
+            shown = picture_in_frame(page)
+
+            ratio = shown["width"] / shown["height"]
+            assert ratio == pytest.approx(width / height, abs=0.02)
+            assert shown["aside"] == pytest.approx(shown["above"], abs=0.1)
+            assert shown["height"] <= 360
 
 
 @pytest.mark.parametrize("address", ["/first-setup", "/curator"])

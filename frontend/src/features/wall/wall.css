@@ -125,17 +125,13 @@
 
   /* The media query at the end brings it in, with the map. */
   .on-frame-link {
-    display: none;
-    flex: none;
-    width: 76px;
-    margin-inline: 8px;
-  }
-
-  .on-frame-link .frame-screen {
     --frame-edge: 3px;
 
-    height: 44px;
-    aspect-ratio: auto;
+    display: none;
+    flex: none;
+    /* As wide as makes the small Frame 44px high. */
+    width: calc((44px - 2 * var(--frame-edge)) * 16 / 9 + 2 * var(--frame-edge));
+    margin-inline: 8px;
   }
 
   .on-frame-link .frame-dot {

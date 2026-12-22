@@ -106,6 +106,17 @@ def tile(page: Page, name: str) -> Locator:
     return tiles.filter(has_text=name)
 
 
+def screen_ratio(place: Locator) -> float:
+    """Return the shape of the screen of the small Frame in this place."""
+    ratio: float = place.locator(".frame-screen-glass").evaluate(
+        """(glass) => {
+            const { width, height } = glass.getBoundingClientRect();
+            return width / height;
+        }"""
+    )
+    return ratio
+
+
 def open_frames(page: Page) -> None:
     """Open the Frames in Artwall setup."""
     page.goto("/setup", wait_until="domcontentloaded")

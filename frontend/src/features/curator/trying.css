@@ -19,9 +19,12 @@
     padding: 18px;
   }
 
+  /* Square, so that a portrait gets as much room as a landscape. */
   .trying-now .queue-picture {
+    --frame-width: 4px;
+
     width: 100%;
-    padding: 4px;
+    aspect-ratio: 1;
   }
 
   /* One height while the Curator works, so that nothing below it moves. The steps
@@ -163,9 +166,10 @@
     }
 
     .trying-now .queue-picture {
+      --frame-width: 6px;
+
       grid-row: 1 / -1;
       align-self: center;
-      padding: 6px;
     }
 
     .trying-now-steps {
