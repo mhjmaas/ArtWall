@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.curator.curating.artists import names_another_artist
+from artwall.curator.curating.matching.artists import names_another_artist
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult

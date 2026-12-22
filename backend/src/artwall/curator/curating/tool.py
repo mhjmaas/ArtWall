@@ -27,14 +27,14 @@ from artwall.curator.curating.choosing import (
     usable,
 )
 from artwall.curator.curating.description import described
-from artwall.curator.curating.match import match_of
-from artwall.curator.curating.missing import Asked, missing_after
-from artwall.curator.curating.overruled import overruled
-from artwall.curator.curating.results import (
+from artwall.curator.curating.matching.match import match_of
+from artwall.curator.curating.matching.overruled import overruled
+from artwall.curator.curating.matching.results import (
     Considered,
     candidate,
     found_in_task,
 )
+from artwall.curator.curating.questions import Questions, missing_after
 from artwall.curator.curating.staying import (
     refuse_when_it_stays,
     those_that_stay,
@@ -100,7 +100,7 @@ def save_details_tool(
 ) -> Callable[..., Awaitable[Answer]]:
     """Return the tool for the works of a task, which looks at what the user chose.
     It keeps what it accepts in saved, by Artwork ID, until the task is done."""
-    asked = Asked()
+    questions = Questions()
 
     async def save_details(
         ctx: RunContext[Workbench],
@@ -195,7 +195,7 @@ def save_details_tool(
         gives_up = status == "unable-to-match" and "details" in choices.parts
         look, recognized = await _last_look(ctx, record, gives_up=gives_up)
         # Near its end a task keeps what it gets, because it could end with nothing.
-        ask = can_decide(ctx) and asked.ask_before_saving(
+        ask = can_decide(ctx) and questions.ask_before_saving(
             id,
             replace(missing, style=missing.style and not why),
             lists,
@@ -224,7 +224,7 @@ def save_details_tool(
             {
                 "saved": "Kept. The details are saved once you are done.",
                 **those_that_stay(stored, fields, choices, status),
-                **asked.ask_for_tags(id, missing),
+                **questions.ask_for_tags(id, missing),
                 **late,
                 **look.told(kept=True),
             },

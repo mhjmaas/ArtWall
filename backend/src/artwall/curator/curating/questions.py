@@ -18,7 +18,7 @@ from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Curation, SwitchedOff, apply_curation, why_it_stays
 from artwall.catalog.lists.store import Lists
 from artwall.curator.curating.choosing import may_use
-from artwall.curator.curating.overruled import about_overruled
+from artwall.curator.curating.matching.overruled import about_overruled
 from artwall.lookup.recent_results import FoundResult
 
 NO_STYLE = (
@@ -77,8 +77,8 @@ def missing_after(
 
 
 @dataclass
-class Asked:
-    """The works of a task about which the Curator was asked something, by what."""
+class Questions:
+    """What the Curator was asked, by the works of a task that it was about."""
 
     style: set[str] = field(default_factory=set)
     tags: set[str] = field(default_factory=set)

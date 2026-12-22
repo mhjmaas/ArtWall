@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from artwall.artworks.record import ArtworkRecord, Place
-from artwall.curator.curating.titles import has_same_title
+from artwall.curator.curating.matching.titles import has_same_title
 
 RECORD = ArtworkRecord(
     id="work",

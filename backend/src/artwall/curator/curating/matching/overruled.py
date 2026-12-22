@@ -10,8 +10,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.curator.curating.artists import is_by
-from artwall.curator.curating.confirmed import recognized_results
+from artwall.curator.curating.matching.artists import is_by
+from artwall.curator.curating.matching.confirmed import recognized_results
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 

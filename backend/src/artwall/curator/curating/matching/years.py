@@ -7,9 +7,9 @@ recognized as well, and has a year of its own.
 
 from __future__ import annotations
 
-from artwall.curator.curating.artists import same_artist
-from artwall.curator.curating.confirmed import recognized_results
-from artwall.curator.curating.titles import same_title
+from artwall.curator.curating.matching.artists import same_artist
+from artwall.curator.curating.matching.confirmed import recognized_results
+from artwall.curator.curating.matching.titles import same_title
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 

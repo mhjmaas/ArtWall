@@ -10,11 +10,11 @@ from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Value, why_it_stays
-from artwall.curator.curating.confirmed import check_artist
-from artwall.curator.curating.results import facts_of, found_in_task
+from artwall.curator.curating.matching.confirmed import check_artist
+from artwall.curator.curating.matching.results import facts_of, found_in_task
+from artwall.curator.curating.matching.titles import check_title
+from artwall.curator.curating.matching.years import YEAR_FROM, year_from_another
 from artwall.curator.curating.staying import told_more
-from artwall.curator.curating.titles import check_title
-from artwall.curator.curating.years import YEAR_FROM, year_from_another
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.sources import with_details, with_more_details
 from artwall.curator.workbench import Workbench
