@@ -14,7 +14,9 @@ SISLEY = "Q175130"
 RIGHT = 7
 """The number of the work that the file holds."""
 RIGHT_TITLE = f"Snow {RIGHT}"
-WRONG_TITLE = "Alfred Sisley - Winter Landscape"
+SEARCHED_TITLE = "Winter Landscape"
+"""The title in the name of the file, without the artist."""
+WRONG_TITLE = f"{ARTIST} - {SEARCHED_TITLE}"
 
 
 def give_sisleys(wikidata: Wikidata, count: int = 20) -> None:
@@ -79,3 +81,27 @@ def saving_listed(artwork: str, number: int = 0, **details: Any) -> Turn:
         ]
 
     return calls
+
+
+def looking_at_new(artwork: str, *, save: bool = False) -> Turn:
+    """A turn that looks at the user's picture and that of the first result that the
+    search for the title found, or saves that one as the same work."""
+
+    def calls(script: Script) -> Calls:
+        [found] = [one["title_search"] for one in script.answers if "sources" in one]
+        reference = found["sources"][0]["results"][0]["reference"]
+        if save:
+            given = {"id": artwork, "verdict": "the same work", "result": reference}
+            return [("save_details", {**given, "notes": "The same.", **CHOSEN})]
+        return [
+            ("look_at_picture", {"id": artwork}),
+            ("look_at_found_picture", {"reference": reference}),
+        ]
+
+    return calls
+
+
+def searching_like(artwork: str, words: str = SEARCHED_TITLE) -> Turn:
+    """A turn that searches for a work, to compare pictures with. Without other words
+    it is the title of its file, so that Artwall does not search for that as well."""
+    return [("search_sources", {"words": words, "like": artwork})]

@@ -23,10 +23,13 @@ from artwall.curator.tools.compared import Like, users_work
 from artwall.curator.tools.pictures import small_copy
 from artwall.curator.tools.searching import (
     SEARCHING_WIKIART,
+    answer_of,
+    ask_each,
     searched,
     switched_on,
     waiting,
 )
+from artwall.curator.tools.title_search import with_title_search, words_key
 from artwall.curator.workbench import Workbench
 from artwall.lookup.client import SourceError
 from artwall.lookup.pace import Priority
@@ -59,13 +62,20 @@ async def search_sources(
     Each result has a reference, by which you can look at its picture. With like,
     Artwall compares their pictures with that of the user's work: one with
     same_picture shows the same work. Any other can be another work, however close it
-    is.
+    is. When none has it, Artwall also searches for the title of that work, once and
+    without the artist if it knows them, and tells what is new as title_search.
     """
     users = await users_work(ctx, like)
     in_use = await switched_on(ctx.deps)
     if in_use.none:
         raise ToolProblemError("search the sources", "No source is switched on.")
-    found = await searched(ctx.deps, in_use.first, words, users)
+    if users is not None:
+        ctx.deps.compared_words.add((users[0].id, words_key(words)))
+    asked = await ask_each(ctx.deps, in_use.first, words, users)
+    found = answer_of(ctx.deps, asked, words)
+    if users is not None:
+        answered = [one.source for one in asked if not one.problem]
+        found = await with_title_search(ctx.deps, found, answered, users)
     # Not before they answered, because a model may search WikiArt in the same turn.
     ctx.deps.searched_others = True
     later: dict[str, object] = {}

@@ -37,6 +37,15 @@ class Answer:
     stream: Callable[[Callable[[bytes], object]], None] | None = None
 
 
+NOTHING: dict[str, Any] = {"data": []}
+"""The body of an answer to a search that found nothing."""
+
+
+def busy_for(seconds: int) -> Answer:
+    """Return the answer of a museum that wants Artwall to wait."""
+    return Answer({}, 429, {"Retry-After": str(seconds)})
+
+
 @dataclass
 class InTurns:
     """Answers one after the other, and then the last one again."""

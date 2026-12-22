@@ -100,6 +100,10 @@ class Workbench:
     to_compare: set[str] = field(default_factory=set)
     # The sources other than WikiArt and Wikipedia were searched, or there are none.
     searched_others: bool = False
+    # What they were searched for to compare with a work, by its ID, with the words as
+    # title_search.words_key has them, and the works whose title Artwall searched itself.
+    compared_words: set[tuple[str, str]] = field(default_factory=set)
+    searched_titles: set[str] = field(default_factory=set)
     # WikiArt was searched as well.
     searched_wikiart: bool = False
     # The artists, by key, whose works those sources were asked for.

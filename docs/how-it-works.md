@@ -86,7 +86,9 @@ Only the server contacts sources, with the search words and what the settings sa
 
 ### Comparing pictures
 
-Artwall compares the pictures of what a search finds with yours. When no search finds a clear match and the artist is known, the Curator goes through the works that the sources have of that artist: at most 2,000 of each source, or 100 of The Met. Those whose title or year is most like that of your file come first.
+Artwall compares the pictures of what a search finds with yours. When the Curator searches and no picture is recognized, Artwall also searches for the title from your file without the artist's name, because a source can have the work under its engraver, its publisher, or another spelling. When nothing tells who the artist is, it cannot know which words are a name: it searches the title as it is, and the Curator hears that a name can still be in it. It does so once for each work in a task, not in WikiArt or Wikipedia, and not when the work was compared with a search for those words already or when the title is only a number or the name that a camera gives. A source gets 30 seconds for it, and all of them together 90. The Curator gets only the results that are new, at most the three closest of each source, or just the work itself when it is recognized.
+
+When no search finds a clear match and the artist is known, the Curator goes through the works that the sources have of that artist: at most 2,000 of each source, or 100 of The Met. Those whose title or year is most like that of your file come first.
 
 Pictures are compared in two ways, on the server:
 

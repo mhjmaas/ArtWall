@@ -14,6 +14,7 @@ from artwall.curator.exceptions import WIKIART_LAST, RefusedError, ToolProblemEr
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import UNREADABLE, Page
 from artwall.curator.tools.compared import (
+    SECONDS_TO_DECIDE,
     Like,
     how_close,
     passed_by,
@@ -36,8 +37,6 @@ PAGE_SIZE = 50
 CLOSEST = 10
 COMPARE_SECONDS = 90.0
 """How long one call compares pictures. A task has several times as much."""
-SECONDS_TO_DECIDE = 150.0
-"""What a comparison leaves of the task, to look at the closest and to save."""
 Artist = Annotated[
     str, Field(min_length=1, max_length=200, description="The artist’s full name.")
 ]

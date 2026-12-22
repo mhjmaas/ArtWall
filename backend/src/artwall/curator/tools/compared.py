@@ -21,6 +21,8 @@ from artwall.lookup.source import Source
 DOING = "compare pictures"
 SEARCH_SECONDS = 20.0
 """How long the pictures of what one source found are compared, at most."""
+SECONDS_TO_DECIDE = 150.0
+"""What is left of the task for the model, to look at the closest and to save."""
 Like = Annotated[
     ArtworkId | None,
     Field(description="The ID of a work of art of the user, to compare pictures with."),
