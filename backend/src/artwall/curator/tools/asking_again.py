@@ -131,11 +131,19 @@ async def ask_again(
             unanswered.remove(request)
             continue
         seconds = _seconds_for_one(ctx, len(requests) - number)
+        if request.without_ending and seconds <= 0:
+            # The source answered the rest, and this was only one more try.
+            unanswered.remove(request)
+            continue
         if not unanswered.start_asking_again(request) or seconds <= 0:
+            continue
+        if request.without_ending and source.name in asked.still_silent:
             continue
         answer, recognized = await _ask_one(ctx, source, request, users, seconds)
         asked.steps += answer.steps
         asked.failed |= answer.failed
+        if request.without_ending and not recognized:
+            continue  # The model hears nothing of it, but the notes name the source.
         if answer.value:
             with_new.add(source.name)
             asked.found.append(answer.value)
@@ -223,7 +231,9 @@ async def _search_again(
         by_title=request.by_title,
     )
     new = without_known(workbench, results)
-    if request.by_title or not _has_room(new):
+    if request.without_ending and not any(one.recognized for one in results):
+        new = [one.only([]) for one in results]
+    elif request.by_title or not _has_room(new):
         # A source without anything new is left out there, but keeps its step.
         new = only_new(workbench, results) or new
     answer = answer_of(workbench, new, words)

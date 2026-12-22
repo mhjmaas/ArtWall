@@ -144,15 +144,23 @@ async def ask_each(
     seconds: Callable[[], float] | None = None,
     *,
     by_title: bool = False,
+    without_ending: bool = False,
 ) -> list[Asked]:
     """Search the sources one after the other, and compare what they find with the
     user's work, if given. One that fails tells why, except that an hour that is spent
     ends the search. With seconds, which is asked before each source, that one has to
-    answer within those. By title is for a search that Artwall adds itself."""
+    answer within those. By title is for a search that Artwall adds itself, also without
+    the ending of the title."""
     asked = []
     artwork_id = users[0].id if users else None
     for source in sources:
-        request = Request(source.id, "search", words, by_title=by_title)
+        request = Request(
+            source.id,
+            "search",
+            words,
+            by_title=by_title,
+            without_ending=without_ending,
+        )
         most = seconds() if seconds else None
         if most is not None and most <= 0:
             workbench.unanswered.add(source, request, artwork_id)

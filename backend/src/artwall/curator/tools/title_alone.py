@@ -12,6 +12,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
 from artwall.curator.tools.searching import MOST_NEW
 from artwall.curator.unanswered import Request
+from artwall.curator.words import GENERAL_WORDS, words_of
 from artwall.lookup.found_text import shortened
 from artwall.lookup.source import Source
 
@@ -28,11 +29,20 @@ UNKNOWN_ARTIST = (
     "by itself. It does not know the artist, so the title can still have a name in it."
     " When it does, search again without that name"
 )
+WITHOUT_ENDING = (
+    "without its ending, which finds works that a source has under a shorter title"
+)
 # What cameras, phones, and programs call a picture, and what says that it has no title.
 _NO_TITLE = frozenset(
     "copy dsc dscf dscn dcim download foto image img mvimg photo picture pxl sam scan"
     " screenshot unnamed untitled whatsapp".split()
 )
+
+
+# A hyphen only between spaces, because words have hyphens of their own.
+_ENDINGS = re.compile(r"\s+from\s|\s*[(\[]|,\s|\s-\s|[–—]", re.IGNORECASE)
+# What stands before the number of a work, and tells as little as that.
+_COUNTING = frozenset("no nr number opus plate".split())
 
 
 @dataclass(frozen=True)
@@ -43,15 +53,25 @@ class TitleAlone:
     has_no_artist: bool
     """Whether it surely lacks the artist's name. Artwall does not guess which words
     are a name when nothing tells the artist."""
+    without_ending: bool = False
+    """Whether the ending was left out."""
 
     @property
     def why(self) -> str:
         """What the model hears of the search."""
+        if self.without_ending:
+            return WHY.format(how=WITHOUT_ENDING)
         return WHY.format(how=WITHOUT_ARTIST if self.has_no_artist else UNKNOWN_ARTIST)
 
     def asked_of(self, source: Source) -> Request:
         """Return the search for it in a source."""
-        return Request(source.id, "search", self.words, by_title=True)
+        return Request(
+            source.id,
+            "search",
+            self.words,
+            by_title=True,
+            without_ending=self.without_ending,
+        )
 
 
 def words_key(words: str) -> str:
@@ -74,6 +94,18 @@ def title_alone(record: ArtworkRecord) -> TitleAlone | None:
         if _tells_something(alone):
             words = shortened(alone, MAX_WORDS).removesuffix("…")
             return TitleAlone(words, bool(record.artist) or named is not None)
+    return None
+
+
+def without_ending(title: str) -> str | None:
+    """Return a title without what a source may not have: "from" with what follows, a
+    part in brackets, or what follows a comma or a dash. As much is left out as can be.
+    None when it has no ending, or when what is left tells too little."""
+    for ending in _ENDINGS.finditer(title):
+        shorter = title[: ending.start()].strip(" -–—,:;|")
+        says = words_of(shorter) - GENERAL_WORDS - _COUNTING
+        if _tells_something(" ".join(says)):
+            return shorter
     return None
 
 

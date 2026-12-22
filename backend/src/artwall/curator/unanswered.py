@@ -27,6 +27,9 @@ class Request:
     """The words, or the name of the artist."""
     by_title: bool = False
     """Whether Artwall searched for the title of a work itself."""
+    without_ending: bool = False
+    """Whether that was the title without its ending, which the model hears of only when
+    the work is recognized."""
 
     @property
     def key(self) -> tuple[str, str, str]:
