@@ -18,7 +18,6 @@ from artwall.catalog.curation import (
     Curated,
     Curation,
     Value,
-    why_it_stays,
 )
 from artwall.curator.curating.choosing import (
     Name,
@@ -29,6 +28,7 @@ from artwall.curator.curating.choosing import (
     usable,
 )
 from artwall.curator.curating.description import described
+from artwall.curator.curating.match import match_of
 from artwall.curator.curating.missing import Asked, missing_after
 from artwall.curator.curating.results import (
     Considered,
@@ -39,17 +39,15 @@ from artwall.curator.curating.results import (
 from artwall.curator.curating.staying import (
     refuse_when_it_stays,
     those_that_stay,
-    told_more,
 )
 from artwall.curator.curating.texts import Notes, Reason, plain, whole_notes
-from artwall.curator.curating.titles import NOT_ACCEPTED, check_title
+from artwall.curator.curating.titles import NOT_ACCEPTED
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import ArtworkId
 from artwall.curator.tools.asking_again import AskedAgain, ask_again
 from artwall.curator.tools.places import named
-from artwall.curator.tools.searching import result_for_model
-from artwall.curator.tools.sources import Reference, with_details
+from artwall.curator.tools.sources import Reference
 from artwall.curator.workbench import Workbench
 
 NOT_IN_TASK = "You can only save the details of the works of art of this task."
@@ -115,27 +113,17 @@ def save_details_tool(
         if not plain(notes):
             raise RefusedError(NOT_ACCEPTED, "Write notes for the user.")
         fields: dict[OriginField, tuple[Value, Origin]] = {}
-        found = None
-        other_title = ""
-        late: dict[str, object] = {}
         if match_reference in ctx.deps.articles:
             # What it read is about the match, whose source has the facts.
             match_reference = ctx.deps.articles[match_reference]
-        if match_reference is not None:
-            before = found_in_task(ctx, match_reference)
-            other_title = check_title(
-                ctx.deps,
-                record,
-                before,
-                replaces=why_it_stays(stored, "title", choices, status) is None,
-            )
-            found = await with_details(ctx, before)
-            if found.result != before.result:
-                # The model chose it without having seen these.
-                late = {
-                    "result": result_for_model(match_reference, found.result),
-                    "more": told_more(stored, choices, status),
-                }
+        match = (
+            await match_of(ctx, record, stored, match_reference, choices)
+            if match_reference is not None
+            else None
+        )
+        found = match.found if match else None
+        late = match.late if match else {}
+        if found is not None:
             fields = facts_of(found)
         if description:
             fields["description"] = described(
@@ -174,7 +162,9 @@ def save_details_tool(
         given_up = status == "unable-to-match"
         again = await ask_again(ctx, record.id) if given_up else AskedAgain()
         silent = ctx.deps.unanswered.silent(record.id) if given_up else []
-        finished = whole_notes(other_title, curation.notes, why, silent)
+        finished = whole_notes(
+            match.other_title if match else "", curation.notes, why, silent
+        )
         # By the ID of the task, which a scan may have renamed meanwhile.
         saved[id] = replace(curation, notes=finished)
         return Answer(
