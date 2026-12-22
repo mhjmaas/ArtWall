@@ -143,12 +143,12 @@ def test_when_the_task_reaches_a_limit_nothing_changes(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     reading = [("read_artwork", {"id": signac})]
-    scripts.append(Script([saving(signac, notes="Saved early."), *[reading] * 40]))
+    scripts.append(Script([saving(signac, notes="Saved early."), *[reading] * 50]))
 
     ended = curated(client, signac)
 
     assert ended["message"] == (
-        "Stopped after 30 requests to the model. Nothing about this work changed."
+        "Stopped after 40 requests to the model. Nothing about this work changed."
     )
     unchanged(client, signac)
 

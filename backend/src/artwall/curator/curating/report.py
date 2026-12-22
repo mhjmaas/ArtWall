@@ -37,7 +37,7 @@ class Tried:
     # As it would be; None when nothing would change.
     after: ArtworkRecord | None
     curation: Curation | None
-    # In plain words, such as "Curated" or "Stopped after 30 requests to the model".
+    # In plain words, such as "Curated" or "Stopped after 40 requests to the model".
     result: str
     steps: tuple[str, ...]
     seconds: float

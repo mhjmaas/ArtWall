@@ -86,8 +86,8 @@ def test_a_task_stops_at_its_number_of_model_requests(curator: Curator) -> None:
     assert outcome.result == "Stopped after 3 requests to the model"
 
 
-def test_a_task_starts_with_30_requests_and_10_minutes() -> None:
-    assert TaskLimits() == TaskLimits(requests=30, seconds=600)
+def test_a_task_has_40_requests_and_10_minutes() -> None:
+    assert TaskLimits() == TaskLimits(requests=40, seconds=600)
 
 
 def test_a_task_stops_at_its_time_limit(curator: Curator) -> None:

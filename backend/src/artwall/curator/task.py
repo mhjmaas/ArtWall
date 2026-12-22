@@ -67,7 +67,7 @@ PLAIN = Ways(code=False, pictures=False)
 class TaskLimits:
     """How far a task may go before it stops. #57's test decides the final values."""
 
-    requests: int = 30
+    requests: int = 40
     seconds: float = 600
 
 

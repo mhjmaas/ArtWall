@@ -12,7 +12,11 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.catalog.choices import EVERYTHING, PARTS, Choices, Part
 from artwall.catalog.lists.store import Lists
-from artwall.curator.curating.choosing import LIST_OF, to_choose_from
+from artwall.curator.curating.choosing import (
+    LIST_OF,
+    to_choose_from,
+    without_empty_lists,
+)
 from artwall.curator.curating.texts import listed
 from artwall.curator.curating.tool import Saved, save_details_tool
 from artwall.curator.task import Task, TaskLimits, ToolName
@@ -90,6 +94,16 @@ LISTS_GOAL = (
     " save_details, with the verdict “no clear match”, and write short notes for the"
     " user in plain words: what you chose, and why."
 )
+# When the lists have nothing that it may choose for what the user asked.
+NOTHING_GOAL = (
+    "The user asked for the {parts} of works of art in their collection, but their"
+    " lists have no entries for them that you may use, so there is nothing to choose."
+    " Read each work: its file name, folder, and details. Look at its picture when you"
+    " can. Do not look the works up. Suggest a new one for the lists when it would suit"
+    " a work. Then save each work with save_details, with the verdict “no clear match”,"
+    " and write short notes for the user in plain words: that there was nothing to"
+    " choose from, and what you suggest."
+)
 # With the details, it chooses from the lists as well.
 CHOOSING_GOAL = (
     " Before you save, also choose the {parts} of each work from the user's lists, also"
@@ -104,7 +118,8 @@ FROM_THE_LISTS = (
 )
 STYLE_GOAL = (
     " Give each work the one style that suits it best, judged by the picture, the"
-    " artist, and the year. The closest style in the lists is better than none, and"
+    " artist, and the year. The name of a folder is a hint about the style, and never a"
+    " reason for it. The closest style in the lists is better than none, and"
     " suggesting a new one does not take its place. Only when not even the closest one"
     " fits, leave it out and say why in why_no_style. A style that the user filled in"
     " or cleared stays, so leave it out then too."
@@ -200,10 +215,10 @@ def _asked(choices: Choices) -> str:
         how = "Choose them all again, but keep a value when nothing better is found."
     else:
         how = (
-            f"Choose its {' and '.join(again)} all again; for the rest, only fill in"
+            f"Choose the {' and '.join(again)} all again; for the rest, only fill in"
             " what is missing."
         )
-    return f"Look only at its {named}. {how}"
+    return f"Look only at the {named} of the work. {how}"
 
 
 # The tools of every task that curates, and those that look the details up.
@@ -237,18 +252,23 @@ def curating_task(
 ) -> Task:
     """Return the task for one work of art, or a few by the same artist, that looks
     at what the user chose, in WikiArt and Wikipedia too when they are on. It brings
-    the entries of the lists to choose from, which the model needs no tool for. Its tool
-    keeps what it accepts in saved, until the task is done."""
+    the entries of the lists to choose from, which the model needs no tool for, and asks
+    for nothing from a list without any. Its tool keeps what it accepts in saved, until
+    the task is done."""
     many = len(artwork_ids) > 1
     ids = ", ".join(f"“{artwork_id}”" for artwork_id in artwork_ids)
-    request = (
+    curate = (
         f"Curate the works of art with the IDs {ids}, by the same artist."
         if many
         else f"Curate the work of art with the ID {ids}."
     )
-    details = "details" in choices.parts
-    chosen = [part for part in LIST_OF if part in choices.parts]
-    goal = GOAL if details else LISTS_GOAL.format(parts=listed(chosen))
+    asked = without_empty_lists(lists, choices)
+    details = "details" in asked.parts
+    chosen = [part for part in LIST_OF if part in asked.parts]
+    # Without any part, it tells for which ones there is nothing to choose.
+    parts = chosen or [part for part in LIST_OF if part in choices.parts]
+    lists_goal = LISTS_GOAL if chosen else NOTHING_GOAL
+    goal = GOAL if details else lists_goal.format(parts=listed(parts))
     own: tuple[ToolName, ...] = ()
     if details and wikiart:
         goal += WIKIART_GOAL
@@ -258,15 +278,20 @@ def curating_task(
         own += WIKIPEDIA_TOOLS
     if details and wikiart:
         goal += WIKIART_DESCRIPTION_GOAL
-    if choices != EVERYTHING:
-        request += f" {_asked(choices)}"
+    goal += _choosing(asked)
+    request = []
+    if choices != EVERYTHING and asked.parts:
+        request.append(_asked(asked))
     if chosen:
-        entries = json.dumps(to_choose_from(lists, choices), ensure_ascii=False)
-        request += f"\n\n{THE_LISTS}\n{entries}"
+        entries = json.dumps(to_choose_from(lists, asked), ensure_ascii=False)
+        request.append(f"{THE_LISTS}\n{entries}")
+    # What differs for each work comes last, because a model server can keep the start
+    # of a request, and use it again for the next work.
+    request.append(curate)
     return Task(
         name="Curating",
-        goal=goal + _choosing(choices),
-        request=request,
+        goal=goal,
+        request="\n\n".join(request),
         tools=TOOLS + (SOURCE_TOOLS if details else ()) + own,
         extra=(Tool(reported(save_details_tool(artwork_ids, saved, choices))),),
         limits=limits,

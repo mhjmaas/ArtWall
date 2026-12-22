@@ -39,16 +39,17 @@ def test_its_goal_and_request_say_what_to_look_at_and_how(
     assert "Search the sources" not in goal
     assert "Do not look the works up" in goal
     asked = str(lists_only.first_request())
-    assert "Look only at its style and tags." in asked
+    assert "Look only at the style and tags of the work." in asked
     assert "Choose them all again" in asked
     asked = str(details_missing.first_request())
-    assert "Look only at its details from the sources" in asked
+    assert "Look only at the details from the sources" in asked
     assert "Only fill in what is missing" in asked
 
 
 def test_its_goal_says_what_stays(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
+    add(client, "collections", "Harbours and boats")
     everything, lists_only = Script([saving(signac)]), Script([saving(signac)])
     scripts.extend([everything, lists_only])
 

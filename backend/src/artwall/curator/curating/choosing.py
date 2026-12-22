@@ -49,6 +49,17 @@ class SuggestionInput(BaseModel):
     ]
 
 
+def without_empty_lists(lists: Lists, choices: Choices) -> Choices:
+    """Return the choices without the parts that are chosen from a list in which the
+    Curator may use nothing."""
+    parts = frozenset(
+        part
+        for part in choices.parts
+        if part not in LIST_OF or may_use(lists, LIST_OF[part])
+    )
+    return Choices(parts, choices.again & parts)
+
+
 def to_choose_from(lists: Lists, choices: Choices) -> dict[str, list[dict[str, str]]]:
     """Return the entries that the Curator may use, of the lists that the user asked
     it to choose from, as a task brings them."""
