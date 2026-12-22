@@ -76,10 +76,20 @@ def _add_missing_artworks(connection: sqlite3.Connection) -> None:
     )
 
 
+def _add_match_not_confirmed(connection: sqlite3.Connection) -> None:
+    """Nobody knows how the matches from before were found, so none gets the mark."""
+    for table in ("artworks", "missing_artworks"):
+        connection.execute(
+            f"ALTER TABLE {table}"
+            " ADD COLUMN match_not_confirmed INTEGER NOT NULL DEFAULT 0"
+        )
+
+
 STEPS: Mapping[int, Step] = {
     9: _add_file_names,
     10: _add_missing_artworks,
     11: combine_copies,
+    12: _add_match_not_confirmed,
 }
 """The step away from each structure since the oldest."""
 

@@ -8,7 +8,7 @@ import {
   type CollectionOption,
 } from "./api";
 import { isKind, type Kind } from "./completeArtwork";
-import { isStatus, type CurationStatus } from "./curation";
+import { isStatusFilter, type StatusFilter } from "./curation";
 
 /** The thumbnail that stands for an option. */
 export interface Cover {
@@ -54,7 +54,7 @@ export interface FilterOptions {
   collection_choices: string[];
   /** Every one of them in order, also without works. */
   kinds: ValueChoice<Kind>[];
-  statuses: ValueChoice<CurationStatus>[];
+  statuses: ValueChoice<StatusFilter>[];
 }
 
 /** One of a fixed set of values, such as a kind. */
@@ -133,7 +133,7 @@ function isFilterOptions(value: unknown): value is FilterOptions {
     isStringArray(value.tag_choices) &&
     isStringArray(value.collection_choices) &&
     isValueChoices(value.kinds, isKind) &&
-    isValueChoices(value.statuses, isStatus)
+    isValueChoices(value.statuses, isStatusFilter)
   );
 }
 

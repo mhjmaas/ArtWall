@@ -82,7 +82,7 @@ def test_the_curator_hears_which_fields_stay_and_can_correct_its_notes(
         "Cubism",
         1912,
     )
-    assert work["curators_notes"] == "Found the year."
+    assert work["curators_notes"].startswith("Found the year.")
 
 
 def test_the_curator_hears_what_is_not_missing_when_it_only_fills_in_the_rest(

@@ -7,8 +7,9 @@ import sqlite3
 from dataclasses import dataclass
 from typing import get_args
 
-from artwall.artworks.record import ArtworkKind, CurationStatus
+from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import NO_STYLE, name_key
+from artwall.catalog.conditions import has_status
 
 
 @dataclass(frozen=True)
@@ -21,7 +22,8 @@ class NameOption:
 
 @dataclass(frozen=True)
 class CurationCounts:
-    """Every kind and status in order, also without works, and the unstyled ones."""
+    """Every kind and every filter for the status in order, also without works, and the
+    unstyled ones."""
 
     kinds: list[NameOption]
     statuses: list[NameOption]
@@ -30,15 +32,17 @@ class CurationCounts:
 
 def count_curation(connection: sqlite3.Connection) -> CurationCounts:
     """Count the artworks of every kind and status, and those without a style."""
-    kinds, statuses = get_args(ArtworkKind), get_args(CurationStatus)
+    kinds, statuses = get_args(ArtworkKind), get_args(StatusFilter)
+    of_statuses = [has_status([status]) for status in statuses]
     # One pass, without the sorting that grouping by them would take.
     sums = [
         *("SUM(kind = ?)" for _ in kinds),
-        *("SUM(curation_status = ?)" for _ in statuses),
+        *(f"SUM({one.sql})" for one in of_statuses),
         "SUM(style IS NULL)",
     ]
     row = connection.execute(
-        f"SELECT {', '.join(sums)} FROM artworks", (*kinds, *statuses)
+        f"SELECT {', '.join(sums)} FROM artworks",
+        (*kinds, *(value for one in of_statuses for value in one.values)),
     ).fetchone()
     # Without artworks, every sum is NULL.
     counts = [count or 0 for count in row]

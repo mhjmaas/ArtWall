@@ -1,4 +1,5 @@
-"""A picture that Artwall recognized while the Curator says "no clear match".
+"""A picture that Artwall recognized while the Curator says "no clear match", or saves
+another result that no picture confirmed.
 
 The files of users are often crops for a wide screen, and a model takes another format or
 a missing edge for another work. A picture by another artist can be a copy, so only one by
@@ -30,6 +31,12 @@ ONLY_WHEN = (
     " Only when you are sure that it is another work, say “no clear match” again, and"
     " say why in why_not_the_same."
 )
+BETTER_MATCH = (
+    "Artwall recognized the user's work in the picture of result {reference} from"
+    " {source}, by the same artist, while no picture confirms the result that you gave."
+    " Save the details with {reference} as result. Only when you are sure that it is"
+    " another work, save the same details again."
+)
 
 
 def overruled(workbench: Workbench, record: ArtworkRecord) -> list[FoundResult]:
@@ -43,13 +50,16 @@ def overruled(workbench: Workbench, record: ArtworkRecord) -> list[FoundResult]:
 
 
 def about_overruled(
-    found: Sequence[FoundResult], *, sees_pictures: bool
+    found: Sequence[FoundResult], *, gives_up: bool, sees_pictures: bool
 ) -> dict[str, object]:
-    """Return what to tell the model about these results before it gives the work up."""
+    """Return what to tell the model about these results before it gives the work up, or
+    saves a match that is not confirmed."""
     first = found[0]
-    named = RECOGNIZED.format(reference=first.reference, source=first.source.name)
+    problem = BETTER_MATCH
+    if gives_up:
+        problem = RECOGNIZED + (LOOK_AGAIN if sees_pictures else SAVE_IT) + ONLY_WHEN
     return {
-        "problem": named + (LOOK_AGAIN if sees_pictures else SAVE_IT) + ONLY_WHEN,
+        "problem": problem.format(reference=first.reference, source=first.source.name),
         "recognized": [
             {
                 "reference": one.reference,

@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
+from artwall.artworks.record import StatusFilter
+
 
 @dataclass(frozen=True)
 class Condition:
@@ -37,6 +39,16 @@ def any_of(conditions: Sequence[Condition]) -> Condition:
 def is_one_of(column: str, values: Sequence[str]) -> Condition:
     """Match a column of the catalog with one of the values."""
     return Condition(f"{column} IN ({_places(values)})", tuple(values))
+
+
+def has_status(statuses: Sequence[StatusFilter]) -> Condition:
+    """Match artworks with one of the curation statuses, or whose match is not confirmed
+    when that is among them."""
+    stored = [status for status in statuses if status != "match-not-confirmed"]
+    alternatives = [is_one_of("curation_status", stored)] if stored else []
+    if len(stored) < len(statuses):
+        alternatives.append(Condition("match_not_confirmed = 1"))
+    return any_of(alternatives)
 
 
 def has_words(terms: Iterable[str]) -> Condition:

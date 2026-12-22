@@ -1,6 +1,6 @@
 import type { CollectionOption } from "@/lib/api";
 import { isKind } from "@/lib/completeArtwork";
-import { isStatus } from "@/lib/curation";
+import { isStatusFilter } from "@/lib/curation";
 import { nameKey } from "@/lib/searchText";
 import type { FilterState } from "@/lib/wallState";
 
@@ -59,7 +59,7 @@ export function filtersFromParameters(
     selectedTags: distinctNames(parameters, "tag"),
     selectedStyles: distinctNames(parameters, "style"),
     selectedKinds: distinctValues(parameters, "kind").filter(isKind),
-    selectedStatuses: distinctValues(parameters, "status").filter(isStatus),
+    selectedStatuses: distinctValues(parameters, "status").filter(isStatusFilter),
   };
 }
 

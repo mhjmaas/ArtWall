@@ -125,7 +125,7 @@ Emptying the catalog on a user's request, so that Artwall scans the art and open
 _Avoid_: reset, wipe, factory reset
 
 **Curation status**:
-How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them.
+How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status.
 _Avoid_: state, progress
 
 **Origin**:
@@ -171,6 +171,10 @@ _Avoid_: comments, log
 **Match**:
 A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without a match, the work is "Unable to match", and the results that the Curator considered are kept with it. When the match names no year, that can come from another result in which Artwall recognized the work, by the same artist and with the same title. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say. A result under another artist's name than the file's needs one of the two as well: the Curator has looked at both pictures, or Artwall recognized the work.
 _Avoid_: hit, identification
+
+**Match not confirmed**:
+The mark of a work whose details come from a match that no picture confirmed: Artwall did not recognize the work in the picture of the result, and the Curator did not look at both pictures, often because the source gave none. The work is curated, or waits to be curated again, and its details are saved as for any match. The mark goes away when the user checks the work, or when a later run confirms the match. A work without the mark can have been curated before Artwall kept it.
+_Avoid_: uncertain, unverified, doubtful
 
 **Print**:
 A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself, because works that are only alike can be as close.

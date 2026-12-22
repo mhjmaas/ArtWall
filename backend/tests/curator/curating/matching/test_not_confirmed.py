@@ -1,0 +1,245 @@
+"""A match that no picture confirmed: it is kept with its details, and the work and its
+notes say so, whatever the model wrote."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from artwall.catalog.choices import Choices
+from artwall.curator.store import ModelStore
+from support.curating import (
+    LA_ROCHELLE,
+    LA_ROCHELLE_PICTURE,
+    curated,
+    details,
+    edit,
+    found,
+    looking_at,
+    saving,
+    searching,
+)
+from support.curator_runs import seeing
+from support.fake_source import Answer, Museum
+from support.paintings import as_file, brushwork
+from support.scripted_model import Calls, Script, Turn
+
+SEARCH = searching("La Rochelle")
+NO_PICTURE = "Match not confirmed: Museum 1 gave no picture to compare."
+NOT_COMPARED = (
+    "Match not confirmed: Artwall did not recognize your work in the picture from"
+    " Museum 1, and the Curator did not look at both pictures."
+)
+STILL = "The match from before stays, and is still not confirmed."
+WITHOUT_PICTURE = {**LA_ROCHELLE, "id": 3, "image_id": None}
+
+
+@pytest.fixture
+def art_root(art_root: Path) -> Path:
+    """The art root, with a picture that can be recognized."""
+    path = art_root / "By Artist" / "Signac" / "Paul Signac - La Rochelle.jpg"
+    brushwork(1).save(path)
+    return art_root
+
+
+@pytest.fixture(autouse=True)
+def picture(museum: Museum) -> None:
+    """The museum has the picture of the user's work."""
+    museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(1)))
+
+
+def comparing(artwork: str) -> Turn:
+    """A turn that searches, and has Artwall compare the pictures."""
+    return [("search_sources", {"words": "La Rochelle", "like": artwork})]
+
+
+def matching(artwork: str, number: int = 0, **more: Any) -> Turn:
+    return saving(
+        artwork, verdict="the same work", result=number, notes="Found it.", **more
+    )
+
+
+def run(client: TestClient, scripts: list[Script], work: str, *turns: Turn) -> Script:
+    script = Script(list(turns))
+    scripts.append(script)
+    curated(client, work)
+    return script
+
+
+def test_a_match_without_a_picture_is_kept_and_marked(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    museum.answers["/search"] = {"data": [WITHOUT_PICTURE]}
+
+    run(client, scripts, signac, SEARCH, matching(signac))
+
+    work = details(client, signac)
+    assert (work["title"], work["artist"], work["year"]) == (
+        "La Rochelle",
+        "Paul Signac",
+        1912,
+    )
+    assert work["curation_status"] == "curated"
+    assert work["match_not_confirmed"] is True
+    assert work["curators_notes"] == f"Found it. {NO_PICTURE}"
+
+
+def test_a_match_whose_picture_nobody_compared_says_that_instead(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    run(client, scripts, signac, SEARCH, matching(signac))
+
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is True
+    assert work["curators_notes"] == f"Found it. {NOT_COMPARED}"
+
+
+def test_a_match_that_artwall_recognized_is_confirmed(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    run(client, scripts, signac, comparing(signac), matching(signac))
+
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is False
+    assert work["curators_notes"] == "Found it."
+
+
+@pytest.mark.parametrize("saved", [0, 2], ids=["the same result", "found again"])
+def test_a_match_whose_pictures_the_curator_looked_at_is_confirmed(
+    client: TestClient, scripts: list[Script], signac: str, saved: int
+) -> None:
+    """Another search gives the same result another reference."""
+    seeing(ModelStore(client.app.state.settings.data_dir))  # type: ignore[attr-defined]
+
+    turns = [SEARCH, SEARCH, looking_at(signac), matching(signac, saved)]
+    run(client, scripts, signac, *turns)
+
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is False
+    assert work["curators_notes"] == "Found it."
+
+
+def test_that_a_match_is_not_confirmed_is_never_cut_off(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    long = {"notes": "The museum lists it. " * 40}
+    reason = {"style": None, "why_no_style": "None of them fits at all. " * 10}
+
+    save = saving(signac, verdict="the same work", result=0, **long, **reason)
+    run(client, scripts, signac, SEARCH, save)
+
+    notes = details(client, signac)["curators_notes"]
+    assert len(notes) <= 600
+    assert notes.startswith("The museum lists it. ")
+    assert f"{NOT_COMPARED} No style: None" in notes
+
+
+def test_a_later_run_confirms_the_match(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    run(client, scripts, signac, SEARCH, matching(signac))
+
+    run(client, scripts, signac, comparing(signac), matching(signac))
+
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is False
+    assert work["curators_notes"] == "Found it."
+
+
+@pytest.mark.parametrize("parts", [["details"], ["style", "tags"]])
+def test_a_later_run_that_keeps_the_match_says_that_it_is_still_not_confirmed(
+    client: TestClient,
+    scripts: list[Script],
+    signac: str,
+    museum: Museum,
+    parts: list[Any],
+) -> None:
+    # So that Artwall recognizes nothing before the Curator gives the work up.
+    museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(2)))
+    run(client, scripts, signac, SEARCH, matching(signac))
+    scripts.append(Script([saving(signac, notes="Nothing new.")]))
+
+    curated(client, signac, Choices(frozenset(parts), frozenset(parts)))
+
+    work = details(client, signac)
+    assert (work["title"], work["match_not_confirmed"]) == ("La Rochelle", True)
+    assert work["curators_notes"] == f"Nothing new. {STILL}"
+
+
+def test_it_is_asked_once_to_save_the_result_that_artwall_recognized(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    museum.answers["/search"] = {"data": [WITHOUT_PICTURE, LA_ROCHELLE]}
+    bare = _by_picture(signac, has_picture=False)
+
+    script = run(client, scripts, signac, comparing(signac), bare, bare)
+
+    asked, kept = script.answers[1:]
+    recognized = found(script, _place(script, has_picture=True))
+    assert "Artwall recognized the user's work" in asked["problem"]
+    assert recognized in asked["problem"]
+    assert [one["reference"] for one in asked["recognized"]] == [recognized]
+    assert "saved" in kept
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is True
+    assert work["curators_notes"] == f"Found it. {NO_PICTURE}"
+
+
+def test_saving_the_recognized_result_after_that_confirms_the_match(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    museum.answers["/search"] = {"data": [WITHOUT_PICTURE, LA_ROCHELLE]}
+
+    run(
+        client,
+        scripts,
+        signac,
+        comparing(signac),
+        _by_picture(signac, has_picture=False),
+        _by_picture(signac, has_picture=True),
+    )
+
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is False
+    assert work["origins"]["title"]["link"] == "https://museum.example/works/1"
+
+
+def test_a_recognized_picture_by_another_artist_is_no_reason_to_ask(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    """It can be a copy."""
+    copy = {**LA_ROCHELLE, "artist_title": "Robert Havell"}
+    museum.answers["/search"] = {"data": [WITHOUT_PICTURE, copy]}
+    edit(client, signac, {"title": "La Rochelle", "artist": "Paul Signac"})
+
+    bare = _by_picture(signac, has_picture=False)
+    script = run(client, scripts, signac, comparing(signac), bare)
+
+    assert "saved" in script.answers[1]
+
+
+def _place(script: Script, *, has_picture: bool) -> int:
+    """Return the number of the result with or without a picture, because the closest
+    comes first."""
+    results = script.answers[0]["sources"][0]["results"]
+    [number] = [
+        index
+        for index, one in enumerate(results)
+        if bool(one.get("same_picture")) is has_picture
+    ]
+    return number
+
+
+def _by_picture(artwork: str, *, has_picture: bool) -> Turn:
+    """A turn that saves the result with the picture that Artwall recognized, or the
+    one without a picture."""
+
+    def calls(script: Script) -> Calls:
+        turn = matching(artwork, _place(script, has_picture=has_picture))
+        assert callable(turn)
+        return turn(script)
+
+    return calls

@@ -168,7 +168,7 @@ def test_an_empty_catalog_has_no_options(
     assert options["folders"] == options["collections"] == options["styles"] == []
     assert len(options["style_choices"]) > 20
     assert [kind["count"] for kind in options["kinds"]] == [0, 0, 0]
-    assert [status["count"] for status in options["statuses"]] == [0] * 5
+    assert [status["count"] for status in options["statuses"]] == [0] * 6
 
 
 def test_a_scan_succeeds_when_its_options_cannot_be_prepared(

@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict, TypeVar, get_args
 
-from artwall.artworks.record import ArtworkKind, CurationStatus
+from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.catalog.schema import initialize_database
 from artwall.core.database import connect_database
 
@@ -25,7 +25,7 @@ class SavedSearch(TypedDict):
     tags: list[str]
     styles: list[str]
     kinds: list[ArtworkKind]
-    statuses: list[CurationStatus]
+    statuses: list[StatusFilter]
 
 
 class DuplicateSavedSearchError(ValueError):
@@ -71,7 +71,7 @@ def _record_from_row(row: sqlite3.Row) -> SavedSearch:
         tags=_string_list(row["tags"]),
         styles=_string_list(row["styles"]),
         kinds=_values_of(row["kinds"], get_args(ArtworkKind)),
-        statuses=_values_of(row["statuses"], get_args(CurationStatus)),
+        statuses=_values_of(row["statuses"], get_args(StatusFilter)),
     )
 
 

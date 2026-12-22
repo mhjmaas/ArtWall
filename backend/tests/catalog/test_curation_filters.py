@@ -8,6 +8,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import Origins
+from artwall.catalog.curation import Curation
 from artwall.catalog.edit import ArtworkEdit, EditedFields
 from artwall.catalog.snapshot import advance_snapshot
 from support.edit_requests import SUNSET, detail
@@ -44,6 +45,13 @@ def set_status(client: TestClient, relative_path: str, status: str) -> None:
         )
         advance_snapshot(connection)
         connection.execute("COMMIT")
+
+
+def match_without_a_picture(client: TestClient, relative_path: str) -> None:
+    """Have the Curator find a match for a work of art that no picture confirmed."""
+    found = Curation("curated", "Found it.", match_not_confirmed=True)
+    artwork_id = detail(client, relative_path)["id"]
+    client.app.state.catalog.save_curation(artwork_id, found)
 
 
 def options(client: TestClient) -> dict[str, Any]:
@@ -120,6 +128,7 @@ def test_every_kind_and_status_is_an_option_in_order(client: TestClient) -> None
     assert counts("kinds") == [("art", 0), ("ai-image", 0), ("other", 3)]
     assert counts("statuses") == [
         ("curated", 0),
+        ("match-not-confirmed", 0),
         ("unable-to-match", 0),
         ("checked-by-you", 0),
         ("waiting", 0),
@@ -132,6 +141,7 @@ def test_every_kind_and_status_is_an_option_in_order(client: TestClient) -> None
     assert counts("kinds") == [("art", 1), ("ai-image", 0), ("other", 2)]
     assert counts("statuses") == [
         ("curated", 0),
+        ("match-not-confirmed", 0),
         ("unable-to-match", 0),
         ("checked-by-you", 1),
         ("waiting", 1),
@@ -188,3 +198,34 @@ def test_saved_searches_hold_styles_kinds_and_statuses(client: TestClient) -> No
     assert client.post("/api/saved-searches", json=refused).status_code == 422
     refused = {**predicate, "name": "Other", "statuses": ["done"]}
     assert client.post("/api/saved-searches", json=refused).status_code == 422
+
+
+def test_works_whose_match_is_not_confirmed_are_found_with_every_filter(
+    client: TestClient,
+) -> None:
+    """They are curated as well, or wait, so they count for both."""
+    mark = {"folder": "Albums", "kind": "art"}
+    assert client.put("/api/folders/mark", json=mark).status_code == 200
+    set_status(client, DAWN, "curated")
+    match_without_a_picture(client, BLUE_RAY)
+    unconfirmed = "match-not-confirmed"
+
+    assert detail(client, BLUE_RAY)["match_not_confirmed"] is True
+    assert detail(client, DAWN)["match_not_confirmed"] is False
+    assert found(client, status=unconfirmed) == {BLUE_RAY}
+    assert found(client, status="curated") == {BLUE_RAY, DAWN}
+    assert found(client, status=[unconfirmed, "not-curated"]) == {BLUE_RAY, SUNSET}
+    assert found(client, status=unconfirmed, kind="other") == set()
+    counts = {one["name"]: one["count"] for one in options(client)["statuses"]}
+    assert (counts["curated"], counts[unconfirmed]) == (2, 1)
+
+    search = {"name": "To check", "statuses": [unconfirmed]}
+    assert client.post("/api/saved-searches", json=search).status_code == 201
+    [saved] = client.get("/api/saved-searches").json()["items"]
+    assert saved["statuses"] == [unconfirmed]
+    assert found(client, collection="saved-search:To check") == {BLUE_RAY}
+
+    client.app.state.catalog.queue.add([detail(client, BLUE_RAY)["id"]], "first")
+    assert found(client, status=unconfirmed) == {BLUE_RAY}
+    store(client, BLUE_RAY, {"year": 1912})
+    assert found(client, status=unconfirmed) == set()

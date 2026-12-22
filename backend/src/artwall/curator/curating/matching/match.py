@@ -10,7 +10,11 @@ from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Value, why_it_stays
-from artwall.curator.curating.matching.confirmed import check_artist
+from artwall.curator.curating.matching.confirmed import (
+    check_artist,
+    is_confirmed,
+    why_not_confirmed,
+)
 from artwall.curator.curating.matching.results import facts_of, found_in_task
 from artwall.curator.curating.matching.titles import check_title
 from artwall.curator.curating.matching.years import YEAR_FROM, year_from_another
@@ -28,6 +32,8 @@ class Match:
     found: FoundResult
     fields: dict[OriginField, tuple[Value, Origin]]
     """The title, artist, and year that it gives the work."""
+    not_confirmed: str = ""
+    """What the notes have to tell when no picture confirmed it."""
     other_title: str = ""
     """What the notes have to tell about another title than the file's."""
     late: dict[str, object] = field(default_factory=dict)
@@ -60,15 +66,18 @@ async def match_of(
             "result": result_for_model(reference, found.result),
             "more": told_more(stored, choices, "curated"),
         }
+    # The details can come with another address of the picture that was compared.
+    confirmed = any(is_confirmed(ctx.deps, record.id, one) for one in (before, found))
+    not_confirmed = "" if confirmed else why_not_confirmed(found)
     fields = facts_of(found)
     if (
         "year" in fields
         or stored.year
         or why_it_stays(stored, "year", choices, "curated") is not None
     ):
-        return Match(found, fields, other_title, late)
+        return Match(found, fields, not_confirmed, other_title, late)
     late |= await _add_year(ctx, record.id, found, fields)
-    return Match(found, fields, other_title, late)
+    return Match(found, fields, not_confirmed, other_title, late)
 
 
 async def _add_year(

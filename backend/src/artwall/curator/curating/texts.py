@@ -116,6 +116,8 @@ def plain(text: str) -> str:
 class Added:
     """What Artwall adds after the notes of the Curator, which is never cut off."""
 
+    not_confirmed: str = ""
+    """That no picture confirmed the match, and why."""
     recognized_in: str = ""
     """The source of a picture in which Artwall recognized the work, although the
     Curator found no match."""
@@ -128,7 +130,7 @@ class Added:
         """Return it as the user reads it."""
         both = self.recognized_in and self.why_not_the_same and self.why_no_style
         most = MAX_EACH_REASON if both else MAX_REASON
-        told = []
+        told = [self.not_confirmed] if self.not_confirmed else []
         if self.recognized_in:
             why = fitted(self.why_not_the_same, most)
             told.append(_recognized(self.recognized_in, why))

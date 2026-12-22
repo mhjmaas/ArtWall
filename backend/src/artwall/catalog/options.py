@@ -70,7 +70,8 @@ class FilterOptions:
     style_choices: list[str]
     tag_choices: list[str]
     collection_choices: list[str]
-    # Every kind and every curation status, also those without works.
+    # Every kind and every filter for the status, also those without works. A work whose
+    # match is not confirmed counts for its status as well.
     kinds: list[NameOption]
     statuses: list[NameOption]
 

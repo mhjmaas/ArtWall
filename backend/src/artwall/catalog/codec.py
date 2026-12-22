@@ -122,6 +122,7 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
         kind=row["kind"],
         folder_kind=row["folder_kind"],
         curation_status=row["curation_status"],
+        match_not_confirmed=bool(row["match_not_confirmed"]),
         curators_notes=row["curators_notes"],
         curator_steps=string_list(row["curator_steps"]),
         curator_candidates=_decode_candidates(row["curator_candidates"]),

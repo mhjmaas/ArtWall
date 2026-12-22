@@ -10,8 +10,8 @@ import {
 import type { Kind } from "@/lib/completeArtwork";
 import {
   KIND_CHOICES,
-  STATUSES,
-  type CurationStatus,
+  STATUS_CHOICES,
+  type StatusFilter,
 } from "@/lib/curation";
 import { inOrder, type SortOrder } from "@/lib/sortOrder";
 import type {
@@ -34,7 +34,7 @@ export interface OptionLists {
   tags: Option<string>[];
   /** All of them, whatever the words. */
   kinds: Option<Kind>[];
-  statuses: Option<CurationStatus>[];
+  statuses: Option<StatusFilter>[];
 }
 
 /** Narrow and order the options. Null until they are loaded. */
@@ -76,7 +76,7 @@ export function useOptionLists(
         ),
         statuses: valueOptions(
           "status",
-          STATUSES,
+          STATUS_CHOICES,
           ordered.statuses,
           filters.selectedStatuses,
         ),

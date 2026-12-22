@@ -91,17 +91,20 @@ class Questions:
         lists: Lists,
         overruled: Sequence[FoundResult],
         *,
+        gives_up: bool,
         sees_pictures: bool,
     ) -> dict[str, object]:
         """Return what to ask before a work is saved, and note that it was asked: about
-        the results in which Artwall recognized it, although the Curator found no match,
-        and for a style. Nothing when none of that is new, or when there are no styles
-        to choose from."""
+        the results in which Artwall recognized it, although the Curator found no match
+        or gave one that no picture confirmed, and for a style. Nothing when none of
+        that is new, or when there are no styles to choose from."""
         told: dict[str, object] = {}
         problem = ""
         if overruled and artwork_id not in self.overruled:
             self.overruled.add(artwork_id)
-            told = about_overruled(overruled, sees_pictures=sees_pictures)
+            told = about_overruled(
+                overruled, gives_up=gives_up, sees_pictures=sees_pictures
+            )
             problem = str(told["problem"])
         if missing.style and artwork_id not in self.style and may_use(lists, "style"):
             self.style.add(artwork_id)

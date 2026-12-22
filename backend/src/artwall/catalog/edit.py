@@ -127,6 +127,7 @@ def apply_edit(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
         collections=collections.names,
         removed_collections=collections.removed,
         curation_status="checked-by-you",
+        match_not_confirmed=False,
         origins=Origins(
             fields=fields,
             tags=tags.origins,

@@ -17,6 +17,7 @@ from artwall.catalog.curation import (
     CURATOR,
     Curated,
     Curation,
+    apply_curation,
 )
 from artwall.curator.curating.choosing import (
     Name,
@@ -27,7 +28,8 @@ from artwall.curator.curating.choosing import (
     usable,
 )
 from artwall.curator.curating.description import Description, described
-from artwall.curator.curating.matching.match import match_of
+from artwall.curator.curating.matching.confirmed import STILL_NOT_CONFIRMED
+from artwall.curator.curating.matching.match import Match, match_of
 from artwall.curator.curating.matching.overruled import overruled
 from artwall.curator.curating.matching.results import (
     Considered,
@@ -94,6 +96,18 @@ async def _last_look(
         return LastLook(), []
     look = await look_once_more(ctx, record)
     return look, overruled(ctx.deps, record)
+
+
+def _not_confirmed(
+    stored: ArtworkRecord, curation: Curation, choices: Choices, match: Match | None
+) -> str:
+    """Return what the notes tell when the match that the work ends up with is not
+    confirmed: this one, or the one that it had and keeps."""
+    if not apply_curation(stored, curation, choices).match_not_confirmed:
+        return ""
+    if match and match.not_confirmed and "details" in choices.parts:
+        return match.not_confirmed
+    return STILL_NOT_CONFIRMED
 
 
 def save_details_tool(
@@ -184,6 +198,7 @@ def save_details_tool(
             collections=dict.fromkeys(chosen_collections, CURATOR),
             suggestions=new_entries,
             match=candidate(found, "") if found else None,
+            match_not_confirmed=bool(match and match.not_confirmed),
             candidates=()
             if verdict == "the same work"
             else tuple(
@@ -198,12 +213,18 @@ def save_details_tool(
         why = plain(why_no_style or "") if missing.style else ""
         gives_up = status == "unable-to-match" and "details" in choices.parts
         look, recognized = await _last_look(ctx, record, gives_up=gives_up)
+        better = (
+            overruled(ctx.deps, record)
+            if curation.match_not_confirmed and "details" in choices.parts
+            else []
+        )
         # Near its end a task keeps what it gets, because it could end with nothing.
         ask = can_decide(ctx) and questions.ask_before_saving(
             id,
             replace(missing, style=missing.style and not why),
             lists,
-            recognized,
+            recognized or better,
+            gives_up=gives_up,
             sees_pictures=ctx.deps.sees_pictures,
         )
         if ask:
@@ -214,6 +235,7 @@ def save_details_tool(
                 failed=frozenset({*look.failed, NOT_ACCEPTED}),
             )
         added = Added(
+            not_confirmed=_not_confirmed(stored, curation, choices, match),
             recognized_in=recognized[0].source.name if recognized else "",
             why_not_the_same=plain(why_not_the_same or ""),
             silent=ctx.deps.unanswered.silent(record.id) if gives_up else (),

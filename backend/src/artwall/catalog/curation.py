@@ -31,6 +31,8 @@ def without_a_match(earlier: CurationStatus) -> CurationStatus:
 # The keys of the names that the Curator may not use, by list.
 SwitchedOff = Mapping[ListName, Collection[str]]
 Value = str | int
+# What a match says about a work. Sources often differ about the year.
+_FACTS: tuple[OriginField, ...] = ("title", "artist", "year")
 CURATOR = Origin("curator")
 
 
@@ -59,6 +61,8 @@ class Curation:
     fields: Mapping[OriginField, tuple[Value, Origin]] = field(default_factory=dict)
     tags: Mapping[str, Origin] = field(default_factory=dict)
     collections: Mapping[str, Origin] = field(default_factory=dict)
+    # No picture confirmed that the match is the same work.
+    match_not_confirmed: bool = False
     # The results that it considered, without a match.
     candidates: tuple[Candidate, ...] = ()
     # The result that it found the same work, which only a report shows.
@@ -165,7 +169,10 @@ def _without_the_curators(
 def _from_a_source(record: ArtworkRecord, name: OriginField) -> bool:
     """Tell whether a value came from a source, also through the Curator, which
     only a new match replaces."""
-    origin = record.origins.fields.get(name, FILE)
+    return _is_a_source(record.origins.fields.get(name, FILE))
+
+
+def _is_a_source(origin: Origin) -> bool:
     return origin.type == "source" or (origin.type == "curator" and bool(origin.name))
 
 
@@ -212,6 +219,31 @@ def _status(
     return curation.status
 
 
+def _match_not_confirmed(
+    record: ArtworkRecord,
+    curation: Curation,
+    choices: Choices,
+    saved: Mapping[OriginField, tuple[Value, Origin]],
+) -> bool:
+    """Tell whether the match that the details come from is not confirmed after a run,
+    given which new values it saves. That is an earlier match when the run found none,
+    did not look for one, or only filled in what was missing."""
+    if "details" not in choices.parts or curation.status != "curated":
+        return record.match_not_confirmed
+    kept = [
+        name for name in _FACTS if name not in saved and _from_a_source(record, name)
+    ]
+    if curation.match_not_confirmed:
+        adds = any(_is_a_source(origin) for _, origin in saved.values())
+        return adds or not kept or record.match_not_confirmed
+    # Another work can be confirmed, which tells nothing about the one that it keeps.
+    return record.match_not_confirmed and any(
+        name_key(str(getattr(record, name))) != name_key(str(curation.fields[name][0]))
+        for name in kept
+        if name != "year" and name in curation.fields
+    )
+
+
 def apply_curation(
     record: ArtworkRecord,
     curation: Curation,
@@ -239,6 +271,7 @@ def apply_curation(
     return replace(
         _with_new_values(kept, fields, tags, collections),
         curation_status=status,
+        match_not_confirmed=_match_not_confirmed(record, curation, choices, fields),
         curators_notes=curation.notes,
         # A work that keeps its match did not consider those results.
         curator_candidates=curation.candidates

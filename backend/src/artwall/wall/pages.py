@@ -41,6 +41,7 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "kind": record.kind,
         "folder_kind": record.folder_kind,
         "curation_status": record.curation_status,
+        "match_not_confirmed": record.match_not_confirmed,
         "curators_notes": record.curators_notes,
         "curator_steps": list(record.curator_steps),
         "curator_candidates": [

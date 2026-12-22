@@ -6,13 +6,14 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from artwall.artworks.record import ArtworkKind, CurationStatus
+from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key, search_terms, tag_entry
 from artwall.catalog.collection_filters import parse_collection_filters
 from artwall.catalog.conditions import (
     Condition,
     all_of,
     any_of,
+    has_status,
     has_tag,
     has_title_words,
     has_words,
@@ -35,7 +36,7 @@ class ActiveFilters:
     tags: Sequence[str] = ()
     styles: Sequence[str] = ()
     kinds: Sequence[ArtworkKind] = ()
-    statuses: Sequence[CurationStatus] = ()
+    statuses: Sequence[StatusFilter] = ()
     favorite: bool | None = None
     title: str = ""
 
@@ -95,7 +96,7 @@ def filter_condition(
     if filters.kinds:
         conditions.append(is_one_of("kind", filters.kinds))
     if filters.statuses:
-        conditions.append(is_one_of("curation_status", filters.statuses))
+        conditions.append(has_status(filters.statuses))
     if tags:
         conditions.append(has_tag(tags))
     if folders:

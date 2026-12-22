@@ -11,17 +11,24 @@ export const KIND_CHOICES: { id: Kind; name: string; phrase: string }[] = [
   { id: "other", name: "Other", phrase: "other pictures" },
 ];
 
-export const STATUSES = [
+/** What filters by status, in the order of the drawer: every status, and the mark of a
+ * match that no picture confirmed, whose works are curated or wait as well. */
+export const STATUS_CHOICES = [
   { id: "curated", name: "Curated" },
+  { id: "match-not-confirmed", name: "Match not confirmed" },
   { id: "unable-to-match", name: "Unable to match" },
   { id: "checked-by-you", name: "Checked by you" },
   { id: "waiting", name: "Waiting" },
   { id: "not-curated", name: "Not curated" },
 ] as const;
-export type CurationStatus = (typeof STATUSES)[number]["id"];
+export type StatusFilter = (typeof STATUS_CHOICES)[number]["id"];
+export type CurationStatus = Exclude<StatusFilter, "match-not-confirmed">;
+
+export const isStatusFilter = (value: unknown): value is StatusFilter =>
+  STATUS_CHOICES.some(({ id }) => id === value);
 
 export const isStatus = (value: unknown): value is CurationStatus =>
-  STATUSES.some(({ id }) => id === value);
+  isStatusFilter(value) && value !== "match-not-confirmed";
 
 export function kindName(kind: Kind): string {
   return KIND_CHOICES.find(({ id }) => id === kind)?.name ?? kind;
@@ -32,6 +39,6 @@ export function kindPhrase(kind: Kind): string {
   return KIND_CHOICES.find(({ id }) => id === kind)?.phrase ?? kind;
 }
 
-export function statusName(status: CurationStatus): string {
-  return STATUSES.find(({ id }) => id === status)?.name ?? status;
+export function statusName(status: StatusFilter): string {
+  return STATUS_CHOICES.find(({ id }) => id === status)?.name ?? status;
 }

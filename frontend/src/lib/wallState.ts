@@ -4,7 +4,7 @@ import type {
   SectionList,
 } from "./api";
 import type { Kind } from "./completeArtwork";
-import type { CurationStatus } from "./curation";
+import type { StatusFilter } from "./curation";
 import type { Missing, ScanStatus } from "./scanApi";
 import type { Grouping } from "./wallGroups";
 
@@ -18,7 +18,7 @@ export interface FilterState {
   selectedTags: string[];
   selectedStyles: string[];
   selectedKinds: Kind[];
-  selectedStatuses: CurationStatus[];
+  selectedStatuses: StatusFilter[];
   favoritesOnly: boolean;
 }
 

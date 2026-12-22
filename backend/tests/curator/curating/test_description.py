@@ -172,7 +172,7 @@ def test_a_description_from_the_file_or_the_user_is_never_rewritten(
     for artwork, description in kept.items():
         work = details(client, artwork)
         assert work["description"] == description
-        assert work["curators_notes"] == "Found the year."
+        assert work["curators_notes"].startswith("Found the year.")
         assert (work["year"], work["curation_status"]) == (1912, "curated")
 
 

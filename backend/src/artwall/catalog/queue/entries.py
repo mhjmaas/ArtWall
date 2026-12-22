@@ -268,11 +268,11 @@ def tidy(connection: sqlite3.Connection, artwork_id: str | None = None) -> None:
     """Keep only art that waits in the queue, of all works or of one.
 
     Works that are gone, no art any more, or that a user checked leave it, and a
-    work that waited and is no art any more is Not curated again.
+    work that waited and is no art any more is Not curated again, without a match.
     """
     only = "" if artwork_id is None else " AND id = :id"
     connection.execute(
-        "UPDATE artworks SET curation_status = 'not-curated'"
+        "UPDATE artworks SET curation_status = 'not-curated', match_not_confirmed = 0"
         f" WHERE curation_status = 'waiting' AND kind != 'art'{only}",
         {"id": artwork_id},
     )

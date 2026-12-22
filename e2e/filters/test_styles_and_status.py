@@ -146,11 +146,12 @@ def test_every_kind_and_status_is_there_to_choose(
         open_filters(page)
         open_tab(page, "Kind and status")
         tab = page.get_by_role("tab", name="Kind and status")
-        expect(tab).to_have_text("Kind and status8")
+        expect(tab).to_have_text("Kind and status9")
         expect(tab).to_be_in_viewport()
         assert counted_options(page, "Kind") == ["Art 4", "AI images 1", "Other 0"]
         assert counted_options(page, "Curation") == [
             "Curated 0",
+            "Match not confirmed 0",
             "Unable to match 0",
             "Checked by you 4",
             "Waiting 0",

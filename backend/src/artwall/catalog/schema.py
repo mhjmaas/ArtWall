@@ -16,7 +16,7 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the
 # first release on, each change needs a step in upgrades.py and a recorded catalog.
-STRUCTURE_VERSION = 12
+STRUCTURE_VERSION = 13
 
 # Of the artworks, and of those that are missing, in the same order.
 _ARTWORK_COLUMNS = """\
@@ -46,6 +46,8 @@ _ARTWORK_COLUMNS = """\
     -- What it is: what its folder gives it, or what a user chose.
     kind TEXT NOT NULL,
     curation_status TEXT NOT NULL,
+    -- Its details come from a match that no picture confirmed.
+    match_not_confirmed INTEGER NOT NULL DEFAULT 0,
     -- Last, because filters and the wall do not read what is below.
     style TEXT,
     folder_kind TEXT NOT NULL,

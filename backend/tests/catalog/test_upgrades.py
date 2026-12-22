@@ -109,6 +109,10 @@ def test_every_released_catalog_keeps_what_a_user_did(
         # Before that structure, there was nothing to switch on.
         assert file_names(client)["read"] == (structure >= 10)
         assert missing(client) == (int(structure >= 12), int(structure >= 11))
+        # Nobody knows how the matches from before that structure were found.
+        marked = client.get("/api/art", params={"status": "match-not-confirmed"})
+        paths = [one["relative_path"] for one in marked.json()["items"]]
+        assert paths == ([TREES] if structure >= 13 else [])
         art_root = recorded_settings.art_root
         (art_root / GONE).parent.mkdir()
         shutil.copy(art_root / SKY, art_root / GONE)

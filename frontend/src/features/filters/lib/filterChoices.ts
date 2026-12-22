@@ -2,7 +2,7 @@
 
 import type { CollectionOption } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
-import { kindName, statusName, type CurationStatus } from "@/lib/curation";
+import { kindName, statusName, type StatusFilter } from "@/lib/curation";
 import { nameKey } from "@/lib/searchText";
 import { folderName, pathLabel } from "@/lib/wallSections";
 import { sameCollection, type FilterState } from "@/lib/wallState";
@@ -56,7 +56,7 @@ export function toggleKind(filters: FilterState, kind: Kind): FilterState {
 
 export function toggleStatus(
   filters: FilterState,
-  status: CurationStatus,
+  status: StatusFilter,
 ): FilterState {
   return {
     ...filters,

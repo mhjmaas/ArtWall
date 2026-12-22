@@ -61,6 +61,7 @@ def _record(folder: Path) -> None:
     from fastapi.testclient import TestClient
 
     from artwall.app import create_app
+    from artwall.catalog.curation import Curation
     from artwall.catalog.schema import STRUCTURE_VERSION
     from artwall.core.config import Settings
     from support.client import wait_for_initial_scan
@@ -105,7 +106,13 @@ def _record(folder: Path) -> None:
         # Paused first, so that no work leaves the queue. Starting it over the API
         # needs a model.
         client.post("/api/curator/queue/pause").raise_for_status()
-        app.state.catalog.queue.start_run()
+        catalog = app.state.catalog
+        [trees] = [one["id"] for one in works if one["relative_path"] == TREES]
+        # From structure 13 on. It waits again, because the queue holds one work.
+        found = Curation("curated", "Found it.", match_not_confirmed=True)
+        catalog.save_curation(trees, found)
+        catalog.queue.start_run()
+        catalog.queue.add([trees], "first")
     with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
         lines = [
             *connection.iterdump(),

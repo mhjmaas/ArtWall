@@ -7,7 +7,7 @@ import {
   kindPhrase,
   NO_STYLE,
   statusName,
-  type CurationStatus,
+  type StatusFilter,
 } from "./curation";
 import type { Grouping } from "./wallGroups";
 import {
@@ -97,7 +97,7 @@ function kindWords(kinds: Kind[]): FilterWords {
   };
 }
 
-function statusWords(statuses: CurationStatus[]): FilterWords {
+function statusWords(statuses: StatusFilter[]): FilterWords {
   const names = statuses.map(statusName);
   return {
     title: eitherOf(names),

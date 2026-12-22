@@ -4,8 +4,10 @@ from __future__ import annotations
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.curator.curating.matching.artists import names_another_artist
+from artwall.curator.curating.texts import MAX_SOURCE_NAME
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.workbench import Workbench
+from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
 
 LOOK_FIRST = (
@@ -27,6 +29,13 @@ NO_PICTURE = (
     " It has no picture to compare. Unless another result is the same work, say “no"
     " clear match”, with this one among those you considered."
 )
+# What the notes tell the user about a match that is not confirmed.
+GAVE_NO_PICTURE = "Match not confirmed: {source} gave no picture to compare."
+NOT_COMPARED = (
+    "Match not confirmed: Artwall did not recognize your work in the picture from"
+    " {source}, and the Curator did not look at both pictures."
+)
+STILL_NOT_CONFIRMED = "The match from before stays, and is still not confirmed."
 
 
 def is_confirmed(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
@@ -62,8 +71,25 @@ def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResul
 
 
 def has_seen_both(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
-    """Tell whether the model has seen the user's picture and that of a result."""
-    return {artwork_id, found.reference} <= workbench.looked_at
+    """Tell whether the model has seen the user's picture and that of a result, also
+    when it looked at that by another reference: every search that finds a result, and
+    every article about it, gives it a new one."""
+    looked_at = workbench.looked_at
+    if artwork_id not in looked_at:
+        return False
+    if found.reference in looked_at:
+        return True
+    seen = map(workbench.library.recent.get, looked_at & workbench.references)
+    return found.result.picture is not None and any(
+        one is not None and one.result.picture == found.result.picture for one in seen
+    )
+
+
+def why_not_confirmed(found: FoundResult) -> str:
+    """Return what the notes tell about a match that is not confirmed."""
+    source = shortened(found.source.name, MAX_SOURCE_NAME)
+    why = GAVE_NO_PICTURE if found.result.picture is None else NOT_COMPARED
+    return why.format(source=source)
 
 
 def check_artist(

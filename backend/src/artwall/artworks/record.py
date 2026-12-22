@@ -13,6 +13,16 @@ ArtworkKind = Literal["art", "ai-image", "other"]
 CurationStatus = Literal[
     "curated", "unable-to-match", "checked-by-you", "waiting", "not-curated"
 ]
+# What the filter for the status can ask for: a status, or the works among the curated
+# and waiting ones whose match no picture confirmed.
+StatusFilter = Literal[
+    "curated",
+    "match-not-confirmed",
+    "unable-to-match",
+    "checked-by-you",
+    "waiting",
+    "not-curated",
+]
 
 
 @dataclass(frozen=True)
@@ -78,6 +88,9 @@ class ArtworkRecord:
     kind: ArtworkKind = "other"
     folder_kind: ArtworkKind = "other"
     curation_status: CurationStatus = "not-curated"
+    # Its details come from a match that no picture confirmed. False also says that
+    # there is no match, that the user checked it, or that nothing is known about it.
+    match_not_confirmed: bool = False
     curators_notes: str | None = None
     # What the Curator's latest task on it did, in plain words.
     curator_steps: tuple[str, ...] = ()
