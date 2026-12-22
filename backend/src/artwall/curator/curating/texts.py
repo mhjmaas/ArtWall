@@ -79,11 +79,19 @@ WhatBelongs = Annotated[
         description="One sentence, as you would say it.",
     ),
 ]
-# Where a sentence ends: not after an initial or before a small letter or a number, as
-# in "J. M. W. Turner" and "c. 1885".
+# Where a sentence can end: not after an initial or before a small letter or a number, as
+# in "J. M. W. Turner" and "c. 1885". Each run of dots is read once, because a model can
+# write thousands.
 _SENTENCE_ENDS = re.compile(
-    r"(?<!\b\w)[.!?…]+[”’\"')]*(?=\s+[^\s\d])(?!\s+[a-zß-öø-ÿ])"
+    r"(?<![.!?…])(?<!\b\w)[.!?…]++[”’\"')]*+(?=\s++[^\s\d])(?!\s++[a-zß-öø-ÿ])"
 )
+_LAST_WORD = re.compile(r"\w+\Z")
+# What ends with a dot and does not end a sentence. "No." is not here, because it can be
+# an answer, and before a number it ends none already.
+_ABBREVIATIONS = frozenset(
+    "ca cf dr etc inv jr mr mrs ms mt nr prof sr st ste vol vs".split()
+)
+_LONGEST_ABBREVIATION = 4
 
 
 def refuse_when_endless(texts: Iterable[str | None]) -> None:
@@ -93,14 +101,24 @@ def refuse_when_endless(texts: Iterable[str | None]) -> None:
 
 
 def fitted(text: str, limit: int) -> str:
-    """Return what fits of a text: whole sentences when there is one, and otherwise
-    whole words."""
+    """Return what fits of a text: whole sentences, or whole words when the sentences
+    that fit are less than half of what does."""
     if len(text) <= limit:
         return text
-    ends = [one.end() for one in _SENTENCE_ENDS.finditer(text) if one.end() <= limit]
-    if ends:
+    ends = [
+        one.end()
+        for one in _SENTENCE_ENDS.finditer(text)
+        if one.end() <= limit and not _is_abbreviated(text, one.start())
+    ]
+    if ends and 2 * ends[-1] >= limit:
         return text[: ends[-1]]
     return shortened(text, limit) if limit > 1 else ""
+
+
+def _is_abbreviated(text: str, dot: int) -> bool:
+    """Tell whether the word before a dot is an abbreviation, such as "Mrs."."""
+    word = _LAST_WORD.search(text[max(0, dot - _LONGEST_ABBREVIATION - 1) : dot])
+    return word is not None and word[0].lower() in _ABBREVIATIONS
 
 
 def plain(text: str) -> str:

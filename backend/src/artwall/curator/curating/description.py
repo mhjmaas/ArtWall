@@ -11,13 +11,14 @@ from pydantic_ai import RunContext
 
 from artwall.artworks.origins import Origin
 from artwall.curator.curating.matching.results import found_in_task
-from artwall.curator.curating.texts import plain
+from artwall.curator.curating.texts import MAX_ACCEPTED, plain
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.workbench import Workbench
 
 MAX_DESCRIPTION = 500
 SENTENCES = range(2, 5)
-_SENTENCE_END = re.compile(r"[.!?]+[”’\"')]*(?=\s|$)")
+# Each run of dots is read once, because a model can write thousands.
+_SENTENCE_END = re.compile(r"(?<![.!?])[.!?]++[”’\"')]*+(?=\s|$)")
 SHORT = "Write two to four sentences, at most 500 characters."
 # Without a limit for Pydantic, which would use up the tries of the tool for it.
 Description = Annotated[
@@ -56,6 +57,9 @@ def described(
             NOT_ACCEPTED,
             "This result has no description. Write one only from a source's.",
         )
+    if len(description) > MAX_ACCEPTED:
+        # Without counting its sentences, which tells nothing about such a text.
+        raise RefusedError(NOT_ACCEPTED, f"{_wrong(len(description))} {SHORT}")
     text = plain(description)
     sentences = len(_SENTENCE_END.findall(text))
     if sentences not in SENTENCES or len(text) > MAX_DESCRIPTION:
@@ -63,11 +67,11 @@ def described(
     return text, Origin("curator", found.source.name, found.result.link)
 
 
-def _wrong(characters: int, sentences: int) -> str:
+def _wrong(characters: int, sentences: int | None = None) -> str:
     """Tell what is wrong with a description: its length, its sentences, or both."""
     wrong = []
     if characters > MAX_DESCRIPTION:
         wrong.append(f"{characters:,} characters")
-    if sentences not in SENTENCES:
+    if sentences is not None and sentences not in SENTENCES:
         wrong.append(f"{sentences} sentence{'' if sentences == 1 else 's'}")
     return f"It has {' and '.join(wrong)}."

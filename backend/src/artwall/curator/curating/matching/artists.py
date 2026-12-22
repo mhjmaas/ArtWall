@@ -14,7 +14,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.curator.tools.places import file_names_of
 from artwall.curator.words import (
     has_word,
-    in_order,
+    names_in,
     share_most,
     words_of,
 )
@@ -43,11 +43,11 @@ def same_artist(one: str | None, other: str | None) -> bool:
     else, and so is a work of a relative. One "attributed to" the artist is not."""
     if not one or not other:
         return False
-    ours, theirs = in_order(one), in_order(other)
+    ours, theirs = names_in(one), names_in(other)
     differs = set(ours) ^ set(theirs)
     if differs & (_BY_ANOTHER | _NUMBERS) or differs >= _AGES:
         return False
-    ours, theirs = _names_in(ours), _names_in(theirs)
+    ours, theirs = _only_names(ours), _only_names(theirs)
     if not (
         has_word(set(theirs), _last_name(one)) or has_word(set(ours), _last_name(other))
     ):
@@ -114,16 +114,17 @@ def _is_nobody(artist: str | None) -> bool:
     return not artist or words_of(artist) <= _NOBODY
 
 
-def _names_in(words: list[str]) -> list[str]:
+def _only_names(words: list[str]) -> list[str]:
     return [word for word in words if word not in _NO_NAME]
 
 
 def _last_name(artist: str) -> str:
     """Return the last name, also of "Signac, Paul" and before what stands between
     parentheses."""
-    plain = re.sub(r"\(.*?\)", " ", artist).partition(",")[0]
-    names = _names_in(in_order(plain) or in_order(artist))
-    return names[-1] if names else ""
+    plain = re.sub(r"\([^()]*\)", " ", artist).partition(",")[0]
+    names = _only_names(names_in(plain) or names_in(artist))
+    # As in "Signac P.", where the initial comes last.
+    return next((name for name in reversed(names) if len(name) > 1), "")
 
 
 def _can_be_the_same(some: list[str], others: list[str]) -> bool:

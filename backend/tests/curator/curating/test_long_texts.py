@@ -3,6 +3,7 @@ they cost no extra try, and tells what is wrong with a description."""
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
 import pytest
@@ -34,13 +35,26 @@ def notes_of(client: TestClient, scripts: list[Script], work: str, **given: Any)
     [
         (SENTENCE * 40, SENTENCE, "in small dots."),
         # Only the last sentence is too long.
-        (f"{SENTENCE * 3}{WORDS}", SENTENCE, "in small dots."),
+        (f"{SENTENCE * 8}{WORDS}", SENTENCE, "in small dots."),
+        # The sentence is less than half of what fits.
+        (f"No clear match. {WORDS}", "No clear match. harbour", "harbour…"),
         (WORDS, "harbour harbour", "harbour harbour…"),
         ("x" * 900, "xxx", "x…"),
         # No dot of these ends a sentence.
         (f"By J. M. W. Turner of c. 1840 {WORDS}", "By J. M. W. Turner", "harbour…"),
+        (f"{SENTENCE * 9}By Mrs. Smith {WORDS}", SENTENCE, "in small dots."),
+        (f"{SENTENCE * 9}Near St. Ives {WORDS}", SENTENCE, "in small dots."),
     ],
-    ids=["sentences", "a long end", "words", "one word", "other dots"],
+    ids=[
+        "sentences",
+        "a long end",
+        "a short start",
+        "words",
+        "one word",
+        "other dots",
+        "Mrs.",
+        "St.",
+    ],
 )
 def test_notes_that_are_too_long_are_shortened_and_not_refused(
     client: TestClient,
@@ -175,8 +189,10 @@ def describing(artwork: str, description: str) -> Turn:
         (SENTENCE, "It has 1 sentence."),
         ("Dots. " * 6, "It has 6 sentences."),
         (SENTENCE * 100, "It has 4,299 characters and 100 sentences."),
+        # Counting its sentences took seconds, in which nothing else could be done.
+        ("." * 30_000 + "x", "It has 30,001 characters."),
     ],
-    ids=["length", "one sentence", "too many", "both"],
+    ids=["length", "one sentence", "too many", "both", "endless"],
 )
 def test_a_description_hears_what_is_wrong_with_it(
     client: TestClient,
@@ -211,3 +227,19 @@ def test_the_limits_of_a_description_are_told_before_the_first_save(
     # What it reads about the others stays the same.
     assert fields["notes"]["maxLength"] == 600
     assert "200" in str(fields["why_no_style"])
+
+
+def test_many_dots_do_not_keep_everything_waiting(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    dots = "." * 9_999 + "x"
+    given = {"notes": dots, "style": None, "why_no_style": dots, "tags": None}
+    considered = [(0, dots)] * 10
+    script = Script([SEARCH, saving(signac, **given, considered=considered)])
+    scripts.append(script)
+    started = time.monotonic()
+
+    curated(client, signac)
+
+    assert "saved" in script.answers[1]
+    assert time.monotonic() - started < 3

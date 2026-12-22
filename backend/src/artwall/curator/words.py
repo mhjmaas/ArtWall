@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import unicodedata
 from difflib import get_close_matches
 
 from artwall.artworks.search_text import searchable
@@ -24,6 +25,8 @@ GENERAL_WORDS = frozenset(
     " autoportrait etude morte paysage tete vue"
     " landschap portret stilleven zelfportret".split()
 )
+_APOSTROPHES = ("'", "’")
+_WORDS_OF_NAMES = re.compile(r"([^\W\d_]+)([.'’]?)")
 _ALIKE = 0.85
 """How alike two spellings of a word are, as difflib counts it."""
 _LONG_WORD = 5
@@ -48,10 +51,22 @@ def share_most(ours: set[str], theirs: set[str]) -> bool:
 
 def words_of(text: str) -> set[str]:
     """Return the words of a text that say something, without accents."""
-    return set(in_order(text))
-
-
-def in_order(text: str) -> list[str]:
-    """Return the same words in their order, as a name needs them."""
     words = re.findall(r"[^\W\d_]+", searchable(text))
-    return [word for word in words if word not in _SMALL_WORDS]
+    return {word for word in words if word not in _SMALL_WORDS}
+
+
+def names_in(text: str) -> list[str]:
+    """Return the words of a person's name in their order, with the initials: a capital,
+    or a letter with a dot. As words of a title those say little. The letter of "d'Arcy"
+    and the number of "Hiroshige I" are no initials."""
+    found = _WORDS_OF_NAMES.findall(unicodedata.normalize("NFC", text))
+    names = []
+    for place, (letters, mark) in enumerate(found, 1):
+        word = searchable(letters)
+        is_number = letters == "I" and not mark and 1 < place == len(found)
+        is_initial = len(letters) == 1 and (letters.isupper() or mark == ".")
+        if word not in _SMALL_WORDS or (
+            is_initial and not is_number and mark not in _APOSTROPHES
+        ):
+            names.append(word)
+    return names
