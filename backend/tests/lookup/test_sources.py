@@ -36,15 +36,16 @@ def problems(response: Any) -> dict[str, str]:
     return {one["loc"][-1]: one["msg"] for one in response.json()["detail"]}
 
 
-def test_a_new_library_starts_with_two_museums(client: TestClient) -> None:
-    """Between Wikidata and WikiArt. They need no key, and both are on."""
-    _, chicago, met, *_ = sources(client)
+def test_a_new_library_starts_with_three_museums(client: TestClient) -> None:
+    """Between Wikidata and WikiArt. They need no key, and all are on."""
+    _, chicago, met, cleveland, *_ = sources(client)
     assert chicago["name"] == "Art Institute of Chicago"
     assert chicago["fields"]["artist"] == "artist_title"
     assert met["name"] == "The Met"
     assert met["details_address"].endswith("/objects/{id}")
-    assert [one["enabled"] for one in (chicago, met)] == [True, True]
-    assert [one["has_key"] for one in (chicago, met)] == [False, False]
+    assert cleveland["name"] == "Cleveland Museum of Art"
+    museums = (chicago, met, cleveland)
+    assert all(one["enabled"] and not one["has_key"] for one in museums)
 
 
 def test_sources_can_be_added_changed_switched_and_removed(
@@ -52,7 +53,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
 ) -> None:
     """All of it outlives a restart, and removed ones do not come back."""
     with client_factory() as client:
-        wikidata, chicago, met, wikiart, wikipedia = sources(client)
+        wikidata, chicago, met, cleveland, wikiart, wikipedia = sources(client)
         added = add(client, museum.settings(name="  My   museum "))
         assert added["name"] == "My museum"
         assert added["enabled"] is True
@@ -61,6 +62,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
             "Wikidata",
             chicago["name"],
             met["name"],
+            cleveland["name"],
             "WikiArt",
             "Wikipedia",
             "My museum",
@@ -79,6 +81,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
         assert [one["name"] for one in after] == [
             "Wikidata",
             "Chicago",
+            cleveland["name"],
             "WikiArt",
             "Wikipedia",
             "My museum",

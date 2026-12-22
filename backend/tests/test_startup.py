@@ -54,6 +54,9 @@ def without_new(stored: Any, released: Any) -> Any:
             if name in released
         }
     if isinstance(released, list) and isinstance(stored, list):
+        ids = [one["id"] for one in released if isinstance(one, dict) and "id" in one]
+        if ids:
+            stored = [one for one in stored if one["id"] in ids]
         pairs = zip(stored, released, strict=True)
         return [without_new(one, other) for one, other in pairs]
     return stored
@@ -70,6 +73,8 @@ def test_an_update_keeps_all_that_a_file_holds(data_dir: Path, name: str) -> Non
     file.write(file.read())  # As any change of the settings does.
     released = json.loads((RELEASED / name).read_text(encoding="utf-8"))
     stored = json.loads((data_dir / name).read_text(encoding="utf-8"))
+    if "structure" in stored:
+        stored = stored["holds"]
     assert without_new(stored, released) == released
 
 
@@ -99,8 +104,8 @@ def test_a_failed_upgrade_of_one_leaves_all_of_them_as_they_were(
     """The version from before has to be able to start again."""
     before = {name: (data_dir / name).read_bytes() for name in STORES}
 
-    def upgrading(path: Path, form: Any) -> SettingsFile[Any]:
-        return SettingsFile(path, form, steps=[lambda holds: holds])
+    def upgrading(path: Path, form: Any, steps: Any = ()) -> SettingsFile[Any]:
+        return SettingsFile(path, form, steps=[*steps, lambda holds: holds])
 
     monkeypatch.setattr("artwall.curator.store.SettingsFile", upgrading)
     monkeypatch.setattr("artwall.lookup.store.SettingsFile", upgrading)

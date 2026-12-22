@@ -29,7 +29,7 @@ def wikidata() -> Iterator[Wikidata]:
 
 @pytest.fixture
 def museums() -> Iterator[Museums]:
-    """Run the Art Institute of Chicago and The Met on this computer."""
+    """Run the museums that Artwall starts with on this computer."""
     with open_museums() as found:
         yield found
 

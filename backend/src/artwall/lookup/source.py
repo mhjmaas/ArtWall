@@ -198,6 +198,9 @@ class WikidataSites:
     """Has {language} for the language of a Wikipedia, such as en."""
 
 
+CLEVELAND_ID = "cleveland-museum-of-art"
+"""Artwall tidies the artists of this one, which come with where and when they lived."""
+
 STARTING_SOURCES = (
     Source(
         id="art-institute-of-chicago",
@@ -235,6 +238,24 @@ STARTING_SOURCES = (
             tags="tags[].term",
             picture="primaryImageSmall",
             link="objectURL",
+        ),
+    ),
+    Source(
+        id=CLEVELAND_ID,
+        name="Cleveland Museum of Art",
+        enabled=True,
+        search_address="https://openaccess-api.clevelandart.org/api/artworks/"
+        "?q={query}&limit=10&fields=title,creators,creation_date_earliest,"
+        "description,images,url",
+        results_path="data",
+        details_address="",
+        fields=FieldMapping(
+            title="title",
+            artist="creators[].description",
+            year="creation_date_earliest",
+            description="description",
+            picture="images.web.url",
+            link="url",
         ),
     ),
 )

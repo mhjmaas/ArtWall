@@ -104,3 +104,13 @@ def test_removing_a_file_removes_the_copy_with_the_same_keys(path: Path) -> None
     file.remove()
     file.remove()
     assert list(path.parent.iterdir()) == []
+
+
+def test_the_copy_can_be_removed_alone(path: Path) -> None:
+    put(path, {"title": "Hall"})
+    file = SettingsFile(path, FORM, steps=[renamed])
+    file.read()
+    file.remove_copy()
+    file.remove_copy()
+    assert list(path.parent.iterdir()) == [path]
+    assert file.read() == Room("Hall")

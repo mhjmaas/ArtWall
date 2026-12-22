@@ -9,7 +9,7 @@ from support.lookup_requests import listed
 from support.wikiart_requests import ask_wikiart, give_keys
 
 
-def test_wikiart_is_built_in_after_the_met_and_off_until_it_has_keys(
+def test_wikiart_is_built_in_after_the_museums_and_off_until_it_has_keys(
     client: TestClient,
 ) -> None:
     sources = listed(client)
@@ -17,6 +17,7 @@ def test_wikiart_is_built_in_after_the_met_and_off_until_it_has_keys(
         "wikidata",
         "art-institute-of-chicago",
         "the-met",
+        "cleveland-museum-of-art",
         "wikiart",
         "wikipedia",
     ]

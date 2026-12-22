@@ -78,6 +78,10 @@ class SettingsFile(Generic[T]):
     def remove(self) -> None:
         """Remove the file, with the keys in it, also from before an upgrade."""
         self.path.unlink(missing_ok=True)
+        self.remove_copy()
+
+    def remove_copy(self) -> None:
+        """Remove the copy from before an upgrade, if there is one."""
         self._copy_path().unlink(missing_ok=True)
 
     def check(self) -> bool:

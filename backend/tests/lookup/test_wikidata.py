@@ -73,12 +73,12 @@ def test_wikidata_is_first_built_in_and_cannot_be_removed(
     assert wikidata["name"] == "Wikidata"
     assert wikidata["built_in"] is True
     assert wikidata["enabled"] is True
-    assert [one["built_in"] for one in others] == [False, False, True, True]
+    assert [one["id"] for one in others if one["built_in"]] == ["wikiart", "wikipedia"]
 
     response = client.delete("/api/sources/wikidata")
     assert response.status_code == 409
     assert response.json()["detail"] == "Wikidata is built in, so it stays."
-    for one in others[:2]:
+    for one in others[:3]:
         assert client.delete(f"/api/sources/{one['id']}").status_code == 204
     assert list(listed(client)) == ["wikidata", "wikiart", "wikipedia"]
 

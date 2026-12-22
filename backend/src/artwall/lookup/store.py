@@ -23,8 +23,10 @@ from artwall.lookup.source import (
     WIKIDATA_ID,
     WIKIPEDIA,
     WIKIPEDIA_ID,
+    Codes,
     Source,
 )
+from artwall.lookup.upgrades import STEPS
 
 _FORM = TypeAdapter(list[Source])
 
@@ -88,7 +90,7 @@ class SourceStore:
     """Keeps the sources in search order. Without a file, there are the first ones."""
 
     def __init__(self, data_dir: Path) -> None:
-        self.file = SettingsFile(data_dir / "sources.json", _FORM)
+        self.file = SettingsFile(data_dir / "sources.json", _FORM, STEPS)
         self._lock = threading.Lock()
 
     def list(self) -> tuple[Source, ...]:
@@ -154,4 +156,12 @@ class SourceStore:
         """Store every source. Raises DuplicateSourceNameError."""
         if len({name_key(source.name) for source in sources}) < len(sources):
             raise DuplicateSourceNameError
+        removed = _keys_of(self.list()) - _keys_of(sources)
         self.file.write(list(sources))
+        if removed:
+            # A key that the user removed must not stay in there.
+            self.file.remove_copy()
+
+
+def _keys_of(sources: tuple[Source, ...]) -> set[str | Codes]:
+    return {key for one in sources for key in (one.key, one.codes) if key}

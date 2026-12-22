@@ -1,8 +1,9 @@
 """Listing the works of an artist in the museums that Artwall starts with.
 
-Both have a search by artist at the address of their other search, so it is asked in
-place of the words. Only Artwall knows how; the settings of a source do not tell, so
-a source that the user added, or gave another address, cannot be listed from.
+All of them have a search by artist at the address of their other search, so it is
+asked in place of the words. Only Artwall knows how; the settings of a source do not
+tell, so a source that the user added, or gave another address, cannot be listed
+from.
 """
 
 from __future__ import annotations
@@ -19,10 +20,10 @@ from artwall.lookup.search import (
     read_result,
     results_with_details,
 )
-from artwall.lookup.source import STARTING_SOURCES, Source
+from artwall.lookup.source import CLEVELAND_ID, STARTING_SOURCES, Source
 
 PAGE_SIZE = 100
-"""As many as either museum gives at once."""
+"""As many as each museum gives at once."""
 MOST_DETAILED = 100
 """How many works are listed from a museum that takes a request for each."""
 
@@ -52,6 +53,13 @@ _KNOWN = {
             "offset": str((page - 1) * PAGE_SIZE),
         },
         "total",
+    ),
+    CLEVELAND_ID: _ByArtist(
+        lambda page: {
+            "artists": "{query}",
+            "skip": str((page - 1) * PAGE_SIZE),
+        },
+        "info.total",
     ),
 }
 _PATHS = {one.id: urlsplit(one.search_address).path for one in STARTING_SOURCES}

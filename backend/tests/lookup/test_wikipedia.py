@@ -95,8 +95,10 @@ def test_sources_stored_before_it_was_there_get_it(
     """After WikiArt, before those of the user, and it can be switched off."""
     client.put("/api/sources/the-met/enabled", json={"enabled": False})
     file = settings.data_dir / "sources.json"
-    stored = [one for one in json.loads(file.read_text()) if one["id"] != "wikipedia"]
-    file.write_text(json.dumps([*stored, {**stored[1], "id": "own", "name": "Own"}]))
+    stored = json.loads(file.read_text())
+    kept = [one for one in stored["holds"] if one["id"] != "wikipedia"]
+    own = {**kept[1], "id": "own", "name": "Own"}
+    file.write_text(json.dumps({**stored, "holds": [*kept, own]}))
 
     assert list(listed(client))[-3:] == ["wikiart", "wikipedia", "own"]
     assert listed(client)["wikipedia"]["enabled"] is True

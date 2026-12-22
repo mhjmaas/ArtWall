@@ -9,6 +9,7 @@ from typing import Any
 
 from artwall.artworks.search_text import name_key
 from artwall.catalog.edit import MAX_LENGTHS
+from artwall.lookup.cleveland import with_plain_artists
 from artwall.lookup.client import SourceBusyError, SourceClient, SourceError
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.found_text import (
@@ -20,7 +21,13 @@ from artwall.lookup.found_text import (
 )
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
-from artwall.lookup.source import WIKIART_ID, WIKIDATA_ID, WIKIPEDIA_ID, Source
+from artwall.lookup.source import (
+    CLEVELAND_ID,
+    WIKIART_ID,
+    WIKIDATA_ID,
+    WIKIPEDIA_ID,
+    Source,
+)
 from artwall.lookup.wikiart.client import WikiArtClient
 from artwall.lookup.wikiart.search import search_wikiart, wikiart_details
 from artwall.lookup.wikidata import search_wikidata
@@ -216,6 +223,8 @@ async def results_with_details(
 def read_result(source: Source, result: object) -> SourceResult:
     """Read a result by the mapping. What is missing or of no use stays empty."""
     fields = source.fields
+    if source.id == CLEVELAND_ID:
+        result = with_plain_artists(result)
 
     def line(mapping: str, limit: int) -> str | None:
         texts = (clean_line(text) for text in texts_for(result, mapping))

@@ -14,6 +14,8 @@ Checked in the documentation of each source on 2026-12-20:
   checked on 2026-12-21.
   https://github.com/art-institute-of-chicago/data-aggregator
 - The Met allows 80 requests a second. https://metmuseum.github.io/
+- The Cleveland Museum of Art tells no limit, but may set one, checked on 2026-12-22.
+  https://openaccess-api.clevelandart.org/
 - WikiArt allows 4 requests a second and 400 an hour with free keys, checked on
   2026-12-21. https://www.wikiart.org/en/App/GetApi
 """
@@ -25,7 +27,14 @@ from dataclasses import dataclass
 import httpx
 
 from artwall import __version__
-from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID, Limits, Server, Source
+from artwall.lookup.source import (
+    CLEVELAND_ID,
+    WIKIART_ID,
+    WIKIPEDIA_ID,
+    Limits,
+    Server,
+    Source,
+)
 
 PROJECT_PAGE = "https://github.com/mhjmaas/ArtWall"
 """The contact information when the user gave no contact address."""
@@ -79,6 +88,10 @@ _KNOWN = {
     ),
     "the-met": Etiquette(
         Limits(per_minute=4_800, at_once=1), "The Met allows 80 a second."
+    ),
+    CLEVELAND_ID: Etiquette(
+        Limits(per_minute=60, at_once=1),
+        "The Cleveland Museum of Art tells no limit, so Artwall asks carefully.",
     ),
     WIKIART_ID: Etiquette(
         Limits(per_minute=240, at_once=1, per_hour=400),

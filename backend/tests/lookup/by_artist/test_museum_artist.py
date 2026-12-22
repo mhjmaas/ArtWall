@@ -9,9 +9,20 @@ import pytest
 from artwall.lookup.by_artist.listing import can_list
 from artwall.lookup.source import WIKIART, WIKIDATA, Source
 from support.artist_requests import Ask
-from support.fake_museums import CHICAGO, CHICAGO_SEARCH, MET_WORK, THE_MET, Museums
+from support.fake_museums import (
+    CHICAGO,
+    CHICAGO_SEARCH,
+    CLEVELAND,
+    CLEVELAND_SEARCH,
+    MET_WORK,
+    THE_MET,
+    Museums,
+)
 
 SISLEY, MONET = "Alfred Sisley", "Claude Monet"
+every_museum = pytest.mark.parametrize(
+    "museum", [CHICAGO, THE_MET, CLEVELAND], ids=lambda museum: museum.id
+)
 
 
 def test_chicago_lists_every_page_of_the_artist(ask: Ask, museums: Museums) -> None:
@@ -28,6 +39,22 @@ def test_chicago_lists_every_page_of_the_artist(ask: Ask, museums: Museums) -> N
     assert "image_id" in asked[0]["query"]["fields"]
 
 
+def test_cleveland_lists_every_page_of_the_artist(ask: Ask, museums: Museums) -> None:
+    museums.works = {n: (f"Snow {n}", SISLEY) for n in range(1, 151)}
+    museums.works[500] = ("Water Lilies", MONET)
+
+    found = ask(museums.moved_here(CLEVELAND), "alfred sisley")
+
+    assert (found.total, found.complete) == (150, True)
+    assert len({one.title for one in found.results}) == 150
+    first = found.results[0]
+    assert (first.artist, first.year) == (SISLEY, 1874)
+    assert first.link == "https://clevelandart.org/art/1"
+    asked = [one["query"] for one in museums.asked_for(CLEVELAND_SEARCH)]
+    assert [one["skip"] for one in asked] == ["0", "100"]
+    assert all("q" not in one and "creators" in one["fields"] for one in asked)
+
+
 def test_the_met_lists_the_works_of_the_artist(ask: Ask, museums: Museums) -> None:
     museums.works = {n: (f"Snow {n}", SISLEY) for n in range(1, 13)}
 
@@ -37,7 +64,7 @@ def test_the_met_lists_the_works_of_the_artist(ask: Ask, museums: Museums) -> No
     assert found.results[0].title == "Snow 1"
 
 
-@pytest.mark.parametrize("museum", [CHICAGO, THE_MET], ids=["chicago", "the met"])
+@every_museum
 def test_works_by_someone_else_are_left_out(
     ask: Ask, museums: Museums, museum: Source
 ) -> None:
@@ -52,7 +79,7 @@ def test_works_by_someone_else_are_left_out(
     assert (found.total, found.complete) == (1, True)
 
 
-@pytest.mark.parametrize("museum", [CHICAGO, THE_MET], ids=["chicago", "the met"])
+@every_museum
 def test_an_unknown_artist_has_no_works(
     ask: Ask, museums: Museums, museum: Source
 ) -> None:
@@ -104,7 +131,7 @@ def test_a_list_is_used_again_after_a_restart(ask: Ask, museums: Museums) -> Non
 
 
 def test_only_sources_that_artwall_knows_can_list() -> None:
-    assert all(map(can_list, (WIKIDATA, WIKIART, CHICAGO, THE_MET)))
+    assert all(map(can_list, (WIKIDATA, WIKIART, CHICAGO, THE_MET, CLEVELAND)))
     own = replace(CHICAGO, id="another-museum")
     assert not can_list(own)
     # The user can give a source of the start another address.

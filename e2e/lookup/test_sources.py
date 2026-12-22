@@ -22,7 +22,8 @@ from support.waiting import released, wait_until
 SECRET = "s3cret-key-of-the-user"
 CHICAGO = "Art Institute of Chicago"
 WIKIDATA = "Wikidata"
-STARTING = [WIKIDATA, CHICAGO, "The Met", "WikiArt", "Wikipedia"]
+CLEVELAND = "Cleveland Museum of Art"
+STARTING = [WIKIDATA, CHICAGO, "The Met", CLEVELAND, "WikiArt", "Wikipedia"]
 
 
 @contextmanager
@@ -57,7 +58,8 @@ def heading(page: Page, name: str) -> Locator:
 
 def row(page: Page, name: str) -> Locator:
     """Return the button that opens a source."""
-    return page.locator("button.source-pick", has_text=name)
+    exactly = page.get_by_text(name, exact=True)
+    return page.locator("button.source-pick").filter(has=exactly)
 
 
 def names(page: Page) -> Locator:
@@ -152,7 +154,7 @@ def test_source_is_tried_added_changed_and_removed(
         asked.get_by_role("button", name="Remove").click()
         expect(shown).to_have_text(STARTING)
         expect(count(page)).to_have_text("Our museum removed.")
-        for name in (CHICAGO, "The Met"):
+        for name in (CHICAGO, "The Met", CLEVELAND):
             row(page, name).click()
             heading(page, name).wait_for()
             button(page, "Remove").click()

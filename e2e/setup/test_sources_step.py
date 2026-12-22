@@ -41,7 +41,8 @@ def test_adding_wikiart_with_its_keys(
             page.get_by_text("When you edit a work, Artwall can look")
         ).to_be_visible()
         expect(page.get_by_text("Curator")).to_have_count(0)
-        for name in ("Wikidata", "Art Institute of Chicago", "The Met", "Wikipedia"):
+        museums = ("Art Institute of Chicago", "The Met", "Cleveland Museum of Art")
+        for name in ("Wikidata", *museums, "Wikipedia"):
             expect(page.get_by_role("switch", name=f"Use {name}")).to_be_checked()
         expect(
             page.get_by_text("Mainly for more accurate descriptions")

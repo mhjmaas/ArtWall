@@ -53,6 +53,7 @@ Only the server contacts sources, with the search words and what the settings sa
 - **Wikipedia:** Artwall finds an article through Wikidata and never by guessing its title. It takes the first one in English, German, French, Dutch, Spanish, or Italian with at least 200 characters of prose, and reads up to 6,000. The texts have the license CC BY-SA 4.0.
 - **WikiArt:** at most three requests per search. It allows 400 requests and 10 sessions an hour, which Artwall counts, also across restarts. The Curator leaves the last 40 for lookups by hand.
 - **The Art Institute of Chicago** refuses its pictures to servers, so its results have a link instead, and cannot be compared by their pictures.
+- **The Cleveland Museum of Art** gives artists with where and when they lived, which Artwall leaves out. A work that is only "after" or "attributed to" someone says so before the name.
 - **Your own sources:** a field is a name, a path such as `tags[].term`, or a template such as `https://museum.example/{image_id}.jpg`. A search that only returns IDs needs a details address with `{id}`, which is asked for up to ten results.
 
 ### Comparing pictures
