@@ -227,9 +227,11 @@ def follow_scan(
     connection: sqlite3.Connection,
     new_ids: Sequence[str],
     previous_ids: Sequence[str | None],
+    returned: Collection[str],
 ) -> None:
     """Follow a published scan: renamed and moved works keep their place, and once
-    the first run has started, new art joins the queue. Then tidy it up."""
+    the first run has started, new art joins the queue, and so does art that was
+    missing and is not curated. Then tidy it up."""
     connection.executemany(
         "UPDATE curator_queue SET artwork_id = ? WHERE artwork_id = ?",
         [
@@ -244,9 +246,18 @@ def follow_scan(
             new_id
             for new_id, previous_id in zip(new_ids, previous_ids, strict=True)
             if previous_id is None
+            or (previous_id in returned and _is_not_curated(connection, new_id))
         ]
         add(connection, new, "rest", None)
     tidy(connection)
+
+
+def _is_not_curated(connection: sqlite3.Connection, artwork_id: str) -> bool:
+    row = connection.execute(
+        "SELECT 1 FROM artworks WHERE id = ? AND curation_status = 'not-curated'",
+        (artwork_id,),
+    ).fetchone()
+    return row is not None
 
 
 def tidy(connection: sqlite3.Connection, artwork_id: str | None = None) -> None:

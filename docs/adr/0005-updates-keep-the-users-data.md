@@ -8,6 +8,7 @@ From the first packaged release on, an update keeps what a user did: favorites, 
 
 - `STRUCTURE_VERSION` in `catalog/schema.py` goes up with every change to the tables, or to what their values mean. `OLDEST_STRUCTURE` in `catalog/upgrades.py` is that of the first release.
 - `STEPS` has one step from each structure to the next. An older catalog takes them in order, in one transaction.
+- `missing_artworks` has the columns of `artworks`, so a step that changes one changes the other too.
 - First it is copied to `DATA_DIR/catalog-before-upgrade.sqlite3`, which replaces the copy of an earlier upgrade. Without a copy there is no upgrade.
 - When a step fails, the catalog is as it was, Artwall does not start, and the log says why and where the copy is.
 - A catalog of a newer Artwall is refused and left as it is. The message says to update Artwall or to restore a copy.

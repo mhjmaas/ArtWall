@@ -15,6 +15,15 @@ Artwall also runs with its art on a network share, where hashing everything for 
 
 Network shares report no changes that other computers make, so a periodic check compares path, size, and modification time with the catalog and asks for a scan when something differs.
 
+## Missing artwork
+
+Ticket #61 has the catalog keep an artwork whose file is gone, until the file returns or a user removes it.
+
+- **It is in a table of its own**, `missing_artworks`, with the columns of `artworks`. A mark on the artworks themselves would need a condition in every query of the wall, the filters, the options, the Curator, and the thumbnails, and one that is forgotten shows art that is not there.
+- **It only returns for the same content**, unlike an artwork that is there, which keeps its details when its file changes. Other artwork may have taken the path meanwhile. The same content at the same path is the same Artwork ID, so it returns first, also over other artwork that is at that path now: that one is missing then. Otherwise one new file and one missing artwork with that content belong together, unless an artwork that is there has just moved with it. That one also goes before a missing copy at the path that it moved to.
+- **An Artwork ID is either there or missing**, never both. When an artwork moves to the path of a missing copy of it, their IDs would be the same, so the missing one takes the path that was left.
+- **A scan that finds no art at all still fails**, as before. Otherwise a drive that is not connected would leave an empty wall.
+
 ## Considered options
 
 - Path-only IDs: simpler, but lost identity on renames.

@@ -29,7 +29,10 @@ export function usePopup<Panel extends HTMLElement>() {
     }
     panelRef.current?.focus();
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
+      const { target } = event;
+      // A question that was asked from the panel closes first.
+      const inQuestion = target instanceof Element && target.closest("dialog");
+      if (event.key === "Escape" && !inQuestion) {
         // So that nothing else closes with it.
         event.preventDefault();
         event.stopPropagation();

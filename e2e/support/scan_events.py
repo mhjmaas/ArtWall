@@ -10,7 +10,7 @@ FAKE_SCAN_EVENTS = """
                 this.onopen();
                 this.onmessage({ data: JSON.stringify({
                     scan_id: 1, status: 'completed', last_trigger: 'manual',
-                    error: null, committed_at: null, count: 0, snapshot: null, scanned: 0,
+                    error: null, committed_at: null, count: 0, missing: 0, snapshot: null, scanned: 0,
                     watch_error: null, stale: false, ...status,
                 }) });
             };

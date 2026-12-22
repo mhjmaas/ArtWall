@@ -41,6 +41,7 @@ def public_status(
         "scanned": execution.scanned if execution.status == "scanning" else 0,
         "committed_at": commit.committed_at if commit else None,
         "count": commit.count if commit else 0,
+        "missing": commit.missing if commit else 0,
         "snapshot": commit.snapshot if commit else None,
         "watch_error": watch_error,
         "stale": stale,

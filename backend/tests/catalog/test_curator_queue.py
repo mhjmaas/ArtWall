@@ -231,6 +231,40 @@ def test_deleted_art_leaves_the_queue(tmp_path: Path) -> None:
     assert _paths(catalog, catalog.queue.take(5)) == ["A/2.png"]
 
 
+def test_missing_art_gets_its_earlier_status_and_waits_again_if_it_is_not_curated(
+    tmp_path: Path,
+) -> None:
+    catalog = _catalog(tmp_path, "A/1.png", "A/2.png", "A/3.png")
+    again = _id(catalog, "A/2.png")
+    catalog.save_curation(again, Curation("curated", "Found."))
+    catalog.queue.start_run()
+    catalog.queue.add([again], "first")
+    assert catalog.queue.progress().waiting == 3
+
+    catalog.replace_all([_record("A/3.png")])
+    progress = catalog.queue.progress()
+    assert (progress.waiting, progress.of, progress.more) == (1, 1, 0)
+    # The Curator may have been busy with it, and saves nothing then.
+    assert catalog.save_curation(again, Curation("unable-to-match", "Late.")) is None
+
+    catalog.replace_all([_record(f"A/{number}.png") for number in (1, 2, 3)])
+
+    assert _paths(catalog, catalog.queue.take(5)) == ["A/1.png", "A/3.png"]
+    returned = catalog.get(again)
+    assert (returned.curation_status, returned.curators_notes) == ("curated", "Found.")
+
+
+def test_missing_art_waits_for_nothing_before_the_first_run(tmp_path: Path) -> None:
+    catalog = _catalog(tmp_path, "A/1.png", "A/2.png")
+    catalog.queue.add([_id(catalog, "A/1.png")], "chosen")
+
+    catalog.replace_all([_record("A/2.png")])
+    catalog.replace_all([_record("A/1.png"), _record("A/2.png")])
+
+    assert catalog.queue.take(5) == []
+    assert catalog.get(_id(catalog, "A/1.png")).curation_status == "not-curated"
+
+
 def test_new_art_joins_the_queue_once_the_first_run_has_started(
     tmp_path: Path,
 ) -> None:

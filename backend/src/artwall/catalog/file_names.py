@@ -14,7 +14,7 @@ from artwall.art_root.file_names import (
     with_named_details,
 )
 from artwall.artworks.record import ArtworkRecord, path_in_id
-from artwall.catalog.codec import detail_from_row, update_row
+from artwall.catalog.codec import ARTWORK_TABLES, detail_from_row, update_row
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
@@ -79,12 +79,17 @@ def _set_reading(connection: sqlite3.Connection, reading: bool) -> None:
 def _start_reading(connection: sqlite3.Connection) -> None:
     """Read file names from now on, and fill in what the artwork that is there lacks."""
     _set_reading(connection, True)
-    paths = connection.execute("SELECT id, relative_path FROM artworks").fetchall()
-    for artwork_id, path in paths:
-        if read_file_name(path) is None:
-            continue
+    works = [
+        (table, artwork_id)
+        for table in ARTWORK_TABLES
+        for artwork_id, path in connection.execute(
+            f"SELECT id, relative_path FROM {table}"
+        )
+        if read_file_name(path) is not None
+    ]
+    for table, artwork_id in works:
         row = connection.execute(
-            "SELECT * FROM artworks WHERE id = ?", (artwork_id,)
+            f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
         ).fetchone()
         record = detail_from_row(row)
         former_ids = connection.execute(
@@ -94,7 +99,7 @@ def _start_reading(connection: sqlite3.Connection) -> None:
             record, [path_in_id(former_id) for (former_id,) in former_ids]
         )
         if filled_in != record:
-            update_row(connection, filled_in)
+            update_row(connection, filled_in, table)
 
 
 class FileNameStore:

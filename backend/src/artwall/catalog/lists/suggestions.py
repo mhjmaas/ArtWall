@@ -8,7 +8,7 @@ from dataclasses import dataclass
 
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.codec import detail_from_row, update_row
+from artwall.catalog.codec import ARTWORK_TABLES, detail_from_row, update_row
 from artwall.catalog.curation import Suggested, with_suggested
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry
 
@@ -80,13 +80,22 @@ def _give(
         " RETURNING artwork_id",
         (list_name, key),
     ).fetchall():
-        found = connection.execute(
-            "SELECT * FROM artworks WHERE id = ?", (row["artwork_id"],)
-        ).fetchone()
-        if found is not None:
-            update_row(
-                connection, with_suggested(detail_from_row(found), list_name, name)
-            )
+        for table in ARTWORK_TABLES:
+            found = connection.execute(
+                f"SELECT * FROM {table} WHERE id = ?", (row["artwork_id"],)
+            ).fetchone()
+            if found is not None:
+                record = with_suggested(detail_from_row(found), list_name, name)
+                update_row(connection, record, table)
+
+
+def follow_new_ids(connection: sqlite3.Connection) -> None:
+    """Keep the suggestions for works that a scan found under another Artwork ID."""
+    connection.execute(
+        "UPDATE OR REPLACE list_suggestion_works SET artwork_id = (SELECT artwork_id"
+        " FROM former_ids WHERE former_id = list_suggestion_works.artwork_id)"
+        " WHERE artwork_id IN (SELECT former_id FROM former_ids)"
+    )
 
 
 def add_suggestion(

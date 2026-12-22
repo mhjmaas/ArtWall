@@ -8,7 +8,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | --- | --- |
 | `ART_ROOT` | Your art. Artwall never changes, moves, or deletes it |
 | `ART_ROOT/.artwall-data/thumbnails` | Small copies of the pictures. Remove them whenever you like |
-| `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, and the Curator's queue |
+| `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, the Curator's queue, and what is known about missing works |
 | `DATA_DIR/sources.json` | The sources and their keys |
 | `DATA_DIR/curator_model.json` | The Curator's model, its key, and its last test |
 | `DATA_DIR/frames.json` | The Frames, their tokens, and what was sent to them |
@@ -29,9 +29,24 @@ Artwall scans when it starts, when files change, and on **Rescan art**. Changes 
 
 An artwork that was renamed or changed keeps its details, and links to it still work. [ADR 1](adr/0001-content-hash-artwork-identity.md) tells how.
 
+### Missing works
+
+A work whose file a scan does not find is missing. It leaves the wall and everything that counts, and the catalog keeps all that is stored about it in a table of its own (`catalog/missing.py`), for as long as it takes.
+
+- **It returns** when a file with the same content is at its old path again, or when exactly one missing work and one new file have that content. Its sidecar and its file name are not read again, and links to it work.
+- **Other art at its path** is new art. When the missing work is then put back over it, the other one is missing.
+- **Copies:** a copy that is there goes before a missing one. When it is moved to the path of the missing one, it keeps its own details, and the other is missing from where it was.
+- **What cannot be told:** a file that was changed while it was away is new art, and so are copies of one picture that return to other paths than they had.
+- **Meanwhile** a missing work follows what happens to the lists, the Curator's suggestions, and the switch for file names. It leaves the Curator's queue.
+- **Only a user removes missing works**, in the menu. The request tells how many the user was warned about, and nothing is removed when that is not the number any more.
+
+A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall.
+
+### Details of new art
+
 The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it.
 
-The marks of folders follow a folder that was renamed or moved, when all its works are found in one other folder that has no mark of its own.
+The marks of folders follow a folder that was renamed or moved, when all its works are found in one other folder that has no mark of its own. The marks of a folder also stay as long as works of it are missing. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark.
 
 ## The wall and thumbnails
 

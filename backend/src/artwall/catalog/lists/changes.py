@@ -12,7 +12,13 @@ from artwall.artworks.origins import NameOrigins, Origins
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key, tag_entry
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.codec import detail_from_row, row_from_record, string_list
+from artwall.catalog.codec import (
+    ARTWORK_TABLES,
+    ArtworkTable,
+    detail_from_row,
+    string_list,
+    update_row,
+)
 from artwall.catalog.lists.counts import COLLECTION_SOURCE
 from artwall.core.text import tidy_name
 
@@ -83,21 +89,21 @@ def renamed_record(
 
 
 def _rows_with(
-    connection: sqlite3.Connection, list_name: ListName, key: str
+    connection: sqlite3.Connection, table: ArtworkTable, list_name: ListName, key: str
 ) -> list[sqlite3.Row]:
-    """Return the artworks that have a name of a list."""
+    """Return the artworks of a table that have a name of a list."""
     if list_name == "style":
-        query, value = "SELECT * FROM artworks WHERE style_key = ?", key
+        query, value = f"SELECT * FROM {table} WHERE style_key = ?", key
     elif list_name == "tag":
         query, value = (
-            "SELECT * FROM artworks WHERE instr(tag_keys, ?) > 0",
+            f"SELECT * FROM {table} WHERE instr(tag_keys, ?) > 0",
             tag_entry(key),
         )
     else:
         return [
             row
             for row in connection.execute(
-                "SELECT * FROM artworks WHERE collections != '[]'"
+                f"SELECT * FROM {table} WHERE collections != '[]'"
             )
             if any(name_key(name) == key for name in string_list(row["collections"]))
         ]
@@ -107,11 +113,10 @@ def _rows_with(
 def _rename_on_artworks(
     connection: sqlite3.Connection, list_name: ListName, key: str, rename: Rename
 ) -> None:
-    for row in _rows_with(connection, list_name, key):
-        record = renamed_record(detail_from_row(row), list_name, rename)
-        values = row_from_record(record)
-        columns = ", ".join(f"{column} = :{column}" for column in values)
-        connection.execute(f"UPDATE artworks SET {columns} WHERE id = :id", values)
+    for table in ARTWORK_TABLES:
+        for row in _rows_with(connection, table, list_name, key):
+            record = renamed_record(detail_from_row(row), list_name, rename)
+            update_row(connection, record, table)
 
 
 def _rename_in_saved_searches(

@@ -5,12 +5,22 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Mapping
-from dataclasses import asdict, replace
-from typing import Any
+from dataclasses import asdict, fields, replace
+from typing import Any, Literal, get_args
 
 from artwall.artworks.origins import Origin, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate
-from artwall.artworks.search_text import search_columns
+from artwall.artworks.search_text import SearchColumns, search_columns
+
+# Those in the art root, and those whose file is gone. What a user changes on many works
+# at once goes for both, so that a missing one has followed when it returns.
+ArtworkTable = Literal["artworks", "missing_artworks"]
+ARTWORK_TABLES: tuple[ArtworkTable, ...] = get_args(ArtworkTable)
+# Every column of an artwork but its place in the catalog order.
+ARTWORK_COLUMNS = (
+    *(field.name for field in fields(ArtworkRecord)),
+    *SearchColumns.__annotations__,
+)
 
 
 def string_list(value: str) -> tuple[str, ...]:
@@ -119,8 +129,12 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
     )
 
 
-def update_row(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
+def update_row(
+    connection: sqlite3.Connection,
+    record: ArtworkRecord,
+    table: ArtworkTable = "artworks",
+) -> None:
     """Store everything about an artwork as it is now."""
     values = row_from_record(record)
     columns = ", ".join(f"{column} = :{column}" for column in values)
-    connection.execute(f"UPDATE artworks SET {columns} WHERE id = :id", values)
+    connection.execute(f"UPDATE {table} SET {columns} WHERE id = :id", values)

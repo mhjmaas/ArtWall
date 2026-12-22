@@ -168,7 +168,7 @@ def create_app(
     # The wall's routes take any path under /api/art/ for an artwork's details, so
     # the thumbnail's and the original's come first.
     app.include_router(create_thumbnail_router(catalog, thumbnails))
-    app.include_router(create_scan_router(scan_manager))
+    app.include_router(create_scan_router(scan_manager, follow_edit))
     app.include_router(create_wall_router(catalog))
     app.include_router(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)

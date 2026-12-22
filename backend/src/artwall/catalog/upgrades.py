@@ -30,7 +30,52 @@ def _add_file_names(connection: sqlite3.Connection) -> None:
     )
 
 
-STEPS: Mapping[int, Step] = {9: _add_file_names}
+def _add_missing_artworks(connection: sqlite3.Connection) -> None:
+    """Nothing is known of what went missing before."""
+    connection.execute(
+        """
+        CREATE TABLE missing_artworks (
+                id TEXT PRIMARY KEY,
+                sha256 TEXT NOT NULL,
+                relative_path TEXT NOT NULL,
+                title TEXT NOT NULL,
+                artist TEXT,
+                year INTEGER,
+                tags TEXT NOT NULL,
+                collections TEXT NOT NULL,
+                favorite INTEGER NOT NULL,
+                width INTEGER,
+                height INTEGER,
+                orientation INTEGER,
+                format TEXT,
+                file_size INTEGER NOT NULL,
+                modified_at REAL NOT NULL,
+                catalog_order INTEGER NOT NULL DEFAULT 0,
+                artist_key TEXT NOT NULL,
+                period TEXT NOT NULL,
+                tag_keys TEXT NOT NULL,
+                search_text TEXT NOT NULL,
+                style_key TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                curation_status TEXT NOT NULL,
+                style TEXT,
+                folder_kind TEXT NOT NULL,
+                removed_tags TEXT NOT NULL,
+                removed_collections TEXT NOT NULL,
+                origins TEXT NOT NULL,
+                curators_notes TEXT,
+                curator_steps TEXT NOT NULL DEFAULT '[]',
+                curator_candidates TEXT NOT NULL DEFAULT '[]',
+                description TEXT
+        )
+        """
+    )
+    connection.execute(
+        "CREATE INDEX missing_artworks_sha256 ON missing_artworks (sha256)"
+    )
+
+
+STEPS: Mapping[int, Step] = {9: _add_file_names, 10: _add_missing_artworks}
 """The step away from each structure since the oldest."""
 
 COPY_NAME = "catalog-before-upgrade.sqlite3"

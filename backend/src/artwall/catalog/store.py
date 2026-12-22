@@ -25,10 +25,11 @@ from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folder
 from artwall.catalog.grouped_wall import GroupedWalls
 from artwall.catalog.grouping import REPEATING, Grouping
 from artwall.catalog.lists.changes import following_lists
-from artwall.catalog.lists.entries import add_names_from_files, switched_off
+from artwall.catalog.lists.entries import add_names_of_artworks, switched_off
 from artwall.catalog.lists.store import ListStore
-from artwall.catalog.lists.suggestions import suggest_for_work
+from artwall.catalog.lists.suggestions import follow_new_ids, suggest_for_work
 from artwall.catalog.matcher import CatalogMatcher
+from artwall.catalog.missing import follow_missing, remove_missing
 from artwall.catalog.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.queries import (
     select_orders,
@@ -58,8 +59,8 @@ from artwall.catalog.snapshot import (
     CatalogCommit,
     NoArtFoundError,
     advance_snapshot,
+    find_moves,
     last_commit,
-    moved_paths,
     publish_staged_records,
     remember_former_ids,
     snapshot_version,
@@ -137,8 +138,9 @@ class Catalog:
     def replace_all(self, records: Sequence[ArtworkRecord]) -> None:
         """Atomically merge and replace the catalog snapshot.
 
-        No art at all more likely means that a drive is not connected than that
-        every artwork was deleted, so then the Favorites and edits stay.
+        Artwork that is not among the records is missing from then on. No art at all
+        more likely means that a drive is not connected than that every artwork was
+        deleted, so then the wall stays as it was.
         """
         self.initialize()
         with self.connect() as connection:
@@ -156,14 +158,26 @@ class Catalog:
                 matcher.get,
                 lambda new: follow_lists(names.fill_in(new)),
             )
-            moves = moved_paths(connection, records, previous_ids)
+            moves = find_moves(records, previous_ids, matcher.returned)
+            follow_missing(connection, matcher.displaced)
             publish_staged_records(connection)
             names.follow_scan()
             follow_moved_folders(connection, moves)
             apply_folder_marks(connection)
-            add_names_from_files(connection)
-            follow_scan(connection, [record.id for record in records], previous_ids)
+            add_names_of_artworks(connection)
+            new_ids = [record.id for record in records]
+            follow_scan(connection, new_ids, previous_ids, matcher.returned)
             remember_former_ids(connection, records, previous_ids)
+            follow_new_ids(connection)
+
+    def remove_missing(self, count: int) -> None:
+        """Forget all missing works for good, when there are this many. Raises
+        OtherWorksMissingError."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            remove_missing(connection, count)
+            advance_snapshot(connection)
 
     def last_commit(self) -> CatalogCommit | None:
         """Return when the latest snapshot was published, or None without one."""

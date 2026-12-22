@@ -6,6 +6,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.schema import create_tables, initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database, save_copy
@@ -20,8 +21,10 @@ SELECT EXISTS (SELECT 1 FROM saved_searches)
     OR EXISTS (SELECT 1 FROM list_proposal)
     OR EXISTS (SELECT 1 FROM list_suggestions)
     OR EXISTS (SELECT 1 FROM list_entries WHERE by_user)
+""" + "".join(
+    f"""
     OR EXISTS (
-        SELECT 1 FROM artworks
+        SELECT 1 FROM {table}
         WHERE favorite
             OR curation_status NOT IN ('not-curated', 'waiting')
             OR origins LIKE '%"user"%'
@@ -29,6 +32,8 @@ SELECT EXISTS (SELECT 1 FROM saved_searches)
             OR removed_collections != '[]'
     )
 """
+    for table in ARTWORK_TABLES
+)
 
 
 class CatalogNotEmptiedError(Exception):

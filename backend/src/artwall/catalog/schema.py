@@ -16,13 +16,13 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the
 # first release on, each change needs a step in upgrades.py and a recorded catalog.
-STRUCTURE_VERSION = 10
+STRUCTURE_VERSION = 11
 
-_SCHEMA = """
-CREATE TABLE IF NOT EXISTS artworks (
+# Of the artworks, and of those that are missing, in the same order.
+_ARTWORK_COLUMNS = """\
     id TEXT PRIMARY KEY,
     sha256 TEXT NOT NULL,
-    relative_path TEXT NOT NULL UNIQUE,
+    relative_path TEXT NOT NULL,
     title TEXT NOT NULL,
     artist TEXT,
     year INTEGER,
@@ -55,7 +55,12 @@ CREATE TABLE IF NOT EXISTS artworks (
     curator_steps TEXT NOT NULL DEFAULT '[]',
     -- The results that the Curator considered without a match, as a JSON list.
     curator_candidates TEXT NOT NULL DEFAULT '[]',
-    description TEXT
+    description TEXT"""
+
+_SCHEMA = f"""
+CREATE TABLE IF NOT EXISTS artworks (
+{_ARTWORK_COLUMNS},
+    UNIQUE (relative_path)
 );
 CREATE INDEX IF NOT EXISTS artworks_sha256
     ON artworks (sha256);
@@ -63,6 +68,14 @@ CREATE INDEX IF NOT EXISTS artworks_favorite
     ON artworks (favorite);
 CREATE INDEX IF NOT EXISTS artworks_catalog_order
     ON artworks (catalog_order, id);
+-- The artworks whose file is gone, with all that is stored about them, until it
+-- returns or a user removes them. Several can have had the same path, one after the
+-- other. An Artwork ID is either here or among the artworks.
+CREATE TABLE IF NOT EXISTS missing_artworks (
+{_ARTWORK_COLUMNS}
+);
+CREATE INDEX IF NOT EXISTS missing_artworks_sha256
+    ON missing_artworks (sha256);
 -- The Artwork IDs from before files were changed, renamed, or moved.
 CREATE TABLE IF NOT EXISTS former_ids (
     former_id TEXT PRIMARY KEY,

@@ -7,8 +7,9 @@ An Artwork ID, or the name of a saved search, a style, a tag, or a collection, c
 ## Scanning
 
 - `POST /api/rescan` reads every file and atomically replaces the catalog snapshot, and returns the status of the finished scan.
-- `GET /api/scan/status` reports queued, scanning, completed, and failed scan states, including the latest commit timestamp and trigger. The timestamp is kept in the catalog, so it outlives restarts and failed scans. `stale` tells that the catalog may have missed changes, and `watch_error` why the art root cannot be watched. The timestamp and `count` are those of the last commit while a scan runs, and `scanned` is how many artworks it has read. `snapshot` is the number of the catalog snapshot, which saved edits change too.
+- `GET /api/scan/status` reports queued, scanning, completed, and failed scan states, including the latest commit timestamp and trigger. The timestamp is kept in the catalog, so it outlives restarts and failed scans. `stale` tells that the catalog may have missed changes, and `watch_error` why the art root cannot be watched. The timestamp and `count` are those of the last commit while a scan runs, and `scanned` is how many artworks it has read. `missing` is the number of works whose files are gone and that are kept for when they return. `snapshot` is the number of the catalog snapshot, which saved edits change too.
 - `GET /api/scan/events` streams those status and commit events over SSE for the wall, with heartbeat and reconnect support.
+- `DELETE /api/scan/missing?count=214` forgets all missing works for good (status 204). `count` is how many the user was warned about. When another number is missing by now, it returns status 409 and removes nothing.
 
 ## Starting over
 

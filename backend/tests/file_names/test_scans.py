@@ -226,6 +226,7 @@ def before_names_were_read(data_dir: Path) -> None:
     """Make the catalog one of Artwall 0.2.0, which had no such choice."""
     with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
         connection.execute("DROP TABLE file_names")
+        connection.execute("DROP TABLE missing_artworks")
         connection.execute("PRAGMA application_id = 9")
         connection.commit()
 

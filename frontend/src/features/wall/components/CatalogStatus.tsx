@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import MissingWorks from "./MissingWorks";
 import { MenuSection } from "./WallMenu";
 import {
   isScanning,
@@ -60,9 +61,12 @@ interface CatalogStatusProps {
   onRescan: () => void;
 }
 
-/** The size and age of the catalog, and a way to scan the art root again. */
+/** The size and age of the catalog, a way to scan the art root again, and what is
+ * missing from it. */
 export default function CatalogStatus({ state, onRescan }: CatalogStatusProps) {
   const now = useNow();
+  const rescanRef = useRef<HTMLButtonElement>(null);
+  const focusRescan = useCallback(() => rescanRef.current?.focus(), []);
   const { lastScan } = state;
   const count = lastScan?.count ?? state.catalogTotal;
   const facts = [
@@ -81,6 +85,7 @@ export default function CatalogStatus({ state, onRescan }: CatalogStatusProps) {
       )}
       {/* Not really disabled, because that would drop the keyboard focus. */}
       <button
+        ref={rescanRef}
         type="button"
         className="button w-full"
         aria-disabled={unavailable}
@@ -92,6 +97,11 @@ export default function CatalogStatus({ state, onRescan }: CatalogStatusProps) {
       >
         Rescan art
       </button>
+      <MissingWorks
+        count={state.missing}
+        disconnected={state.disconnected}
+        onGone={focusRescan}
+      />
     </MenuSection>
   );
 }

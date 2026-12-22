@@ -20,6 +20,10 @@ _Avoid_: outdated index, dirty
 An image file in the art root, represented by a catalog entry. Artwall never changes, moves, or deletes it.
 _Avoid_: asset, media item
 
+**Missing work**:
+An artwork whose file is gone, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when the same content returns to its path, or anywhere else when it is clear which work it is. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once.
+_Avoid_: deleted, orphaned, absent, archived
+
 **Active result set**:
 The artworks matching the current text query and active filter groups, in deterministic catalog order.
 _Avoid_: current page
@@ -97,7 +101,7 @@ Filling in the artist, title, and year of named works from their file names. The
 _Avoid_: scraping, parsing
 
 **Folder mark**:
-What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A mark goes along when its folder is renamed or moved, and waits while the folder is missing.
+What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A mark goes along when its folder is renamed or moved, and waits while the folder, or any work of it, is missing.
 _Avoid_: folder type, label, tag
 
 **Artwall setup**:
@@ -137,7 +141,7 @@ One short run of the Curator with a goal, the tools it may use, and limits on it
 _Avoid_: job, agent run (in the interface)
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is gone or no art any more. A work that needs WikiArt for a match after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work that needs WikiArt for a match after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:

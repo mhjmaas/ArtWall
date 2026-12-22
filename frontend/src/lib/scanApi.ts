@@ -3,6 +3,7 @@ import {
   isNullableNumber,
   isNullableString,
   isRecord,
+  requestResponse,
   requestValidated,
 } from "./api";
 
@@ -21,6 +22,8 @@ export interface ScanStatus {
   /** When a scan last published a snapshot, and the number of artworks in it. */
   committed_at: number | null;
   count: number;
+  /** The works whose files are gone, which are kept for when they return. */
+  missing: number;
   /** The catalog snapshot, which saved edits change too. Null before the first. */
   snapshot: number | null;
   /** How many artworks the running scan has read. */
@@ -44,6 +47,7 @@ function isScanStatus(value: unknown): value is ScanStatus {
     isNullableString(value.error) &&
     isNullableNumber(value.committed_at) &&
     isFiniteNumber(value.count) &&
+    isFiniteNumber(value.missing) &&
     isNullableNumber(value.snapshot) &&
     isFiniteNumber(value.scanned) &&
     isNullableString(value.watch_error) &&
@@ -62,6 +66,12 @@ function isRescanResult(value: unknown): value is RescanResult {
 
 export function requestRescan(): Promise<RescanResult> {
   return requestValidated("/api/rescan", { method: "POST" }, isRescanResult);
+}
+
+/** Forget the missing works for good. Fails when another number of them is missing
+ * than the user was told. */
+export async function removeMissingWorks(told: number): Promise<void> {
+  await requestResponse(`/api/scan/missing?count=${told}`, { method: "DELETE" });
 }
 
 export function parseScanStatus(value: unknown): ScanStatus {

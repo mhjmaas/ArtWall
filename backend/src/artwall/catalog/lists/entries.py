@@ -80,14 +80,19 @@ def add_starter_entries(connection: sqlite3.Connection) -> int:
     )
 
 
-def add_names_from_files(connection: sqlite3.Connection) -> None:
-    """Give every tag and collection that artworks have an entry in the lists."""
+def add_names_of_artworks(connection: sqlite3.Connection) -> None:
+    """Give every tag and collection that artworks have an entry in the lists, and
+    every style: that of a work that returned may have been removed as unused."""
     for column, list_name in (("tags", "tag"), ("collections", "collection")):
         for (names,) in connection.execute(
             f"SELECT DISTINCT {column} FROM artworks WHERE {column} != '[]'"
         ).fetchall():
             for name in string_list(names):
                 add_entry(connection, list_name, name, from_files=True)
+    for (style,) in connection.execute(
+        "SELECT DISTINCT style FROM artworks WHERE style IS NOT NULL"
+    ).fetchall():
+        add_entry(connection, "style", style)
 
 
 def read_entries(

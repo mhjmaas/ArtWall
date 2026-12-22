@@ -30,6 +30,7 @@ from support.lookup_requests import NOWHERE
 from support.queue_requests import queue_status
 from support.recorded_catalog import (
     ART,
+    GONE,
     SEA,
     SKY,
     TREES,
@@ -104,6 +105,11 @@ def test_every_released_catalog_keeps_what_a_user_did(
         expect_everything(client)
         # Before that structure, there was nothing to switch on.
         assert file_names(client)["read"] == (structure >= 10)
+        lent_out = recorded_settings.art_root / GONE
+        lent_out.parent.mkdir()
+        shutil.copy(recorded_settings.art_root / SKY, lent_out)
+        rescan(client)
+        assert detail(client, GONE)["favorite"] == (structure >= 11)
     assert structure_of(data_dir / "catalog.sqlite3") == STRUCTURE_VERSION
     assert (data_dir / COPY_NAME).exists() == (structure < STRUCTURE_VERSION)
     schema.initialize_database(data_dir, data_dir / "new.sqlite3")

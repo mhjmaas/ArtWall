@@ -20,6 +20,8 @@ from pathlib import Path
 STRUCTURES = Path(__file__).parents[1] / "catalog" / "structures"
 ART = STRUCTURES / "art"
 SEA, TREES, SKY = "Holland/Sea.png", "Holland/Trees.png", "Sky.png"
+# A copy of the sky that went missing as a Favorite, from structure 11 on.
+GONE = "Lent out/Sky.png"
 
 
 def recorded() -> list[int]:
@@ -64,6 +66,8 @@ def _record(folder: Path) -> None:
     # A copy, because Artwall puts its thumbnails beside the art.
     art, data_dir = folder / "art", folder / "data"
     shutil.copytree(ART, art)
+    (art / GONE).parent.mkdir()
+    shutil.copy(art / SKY, art / GONE)
     app = create_app(Settings(art_root=art, data_dir=data_dir))
     with TestClient(app) as client:
         wait_for_initial_scan(client)
@@ -77,10 +81,12 @@ def _record(folder: Path) -> None:
         }
         save(client, details, SEA)
         works = client.get("/api/art").json()["items"]
-        [sky] = [one["id"] for one in works if one["relative_path"] == SKY]
-        client.put(
-            f"/api/art/{sky}/favorite", json={"favorite": True}
-        ).raise_for_status()
+        for one in works:
+            if one["relative_path"] in (SKY, GONE):
+                address = f"/api/art/{one['id']}/favorite"
+                client.put(address, json={"favorite": True}).raise_for_status()
+        (art / GONE).unlink()
+        client.post("/api/rescan").raise_for_status()
         add(client, "tags", "Clouds")
         change(client, "tags", name="Clouds", description="Any sky with clouds")
         add(client, "collections", "Old name")

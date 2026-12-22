@@ -10,6 +10,7 @@ from typing import cast, get_args
 
 from artwall.artworks.record import ArtworkKind
 from artwall.catalog.order import folder_key
+from artwall.catalog.snapshot import Move, Moves
 
 # The art root is other until it is marked.
 UNMARKED_ROOT: ArtworkKind = "other"
@@ -148,36 +149,59 @@ def apply_folder_marks(connection: sqlite3.Connection) -> None:
     )
 
 
-def follow_moved_folders(
-    connection: sqlite3.Connection, moves: Sequence[tuple[str, str]]
-) -> None:
+def follow_moved_folders(connection: sqlite3.Connection, moves: Moves) -> None:
     """Move the marks of a folder that is gone to where its works are now.
 
     That is a folder that was renamed or moved, when the scan found all of its
     works again in one other folder. Not the art root, which stays other until a
     user marks it. The marks of the folders inside it go along,
     but a mark that the other folder has already stays. Without such a folder, the
-    marks wait for it to return. Moves are the old and new paths of the artworks.
+    marks wait for it to return, and they also stay while works of it are missing.
+
+    Works that were missing tell where their folder is now too. But one that turns up
+    among other pictures, while the rest is still missing, says nothing about those.
     """
     marks = read_marks(connection)
     gone = sorted(
         (folder for folder in marks if not has_folder(connection, folder)),
         key=lambda folder: folder.count("/"),
     )
+    if not gone:
+        return
+    missing_from = _folders_with_missing_works(connection)
+    held_art = {
+        around
+        for folder in moves.folders_before
+        for around in _with_folders_around(folder)
+    }
     for folder in gone:
-        target = _moved_to(folder, moves)
+        waits = folder in missing_from
+        target = _moved_to(folder, [*moves.moved, *moves.returned])
+        if waits and target in held_art:
+            target = _moved_to(folder, moves.moved)
         if folder not in marks or target is None:
             continue
         for inner in [m for m in marks if m == folder or m.startswith(f"{folder}/")]:
             kind = marks.pop(inner)
-            set_mark(connection, inner, None)
+            if not waits:
+                set_mark(connection, inner, None)
             moved = f"{target}{inner.removeprefix(folder)}"
             if moved not in marks:
                 marks[moved] = kind
                 set_mark(connection, moved, kind)
 
 
-def _moved_to(folder: str, moves: Sequence[tuple[str, str]]) -> str | None:
+def _folders_with_missing_works(connection: sqlite3.Connection) -> set[str]:
+    """Return the folders that works are missing from, with those around them."""
+    rows = connection.execute(f"SELECT DISTINCT {FOLDER_OF_PATH} FROM missing_artworks")
+    return {
+        around
+        for (folder,) in rows
+        for around in _with_folders_around(folder.removesuffix("/"))
+    }
+
+
+def _moved_to(folder: str, moves: Sequence[Move]) -> str | None:
     """Return the one folder where the works of a folder went, keeping their places.
 
     None when they went to several folders, or when none of them was found again.

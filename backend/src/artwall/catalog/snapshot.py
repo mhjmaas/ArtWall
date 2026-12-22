@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 
-from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.record import ArtworkRecord, path_in_id
 from artwall.catalog.codec import row_from_record
+from artwall.catalog.missing import count_missing
 from artwall.catalog.order import assign_catalog_order
 
 
@@ -18,6 +20,8 @@ class CatalogCommit:
 
     committed_at: float
     count: int
+    # The works that were in the catalog and whose files are gone now.
+    missing: int
     # Goes up with every edit since then, too.
     snapshot: int
 
@@ -86,21 +90,40 @@ def stage_records(
         _stage_record(connection, merge_record(record, previous, follow_lists))
 
 
-def moved_paths(
-    connection: sqlite3.Connection,
+class Move(NamedTuple):
+    """The path that an artwork had, and the one that it has now."""
+
+    old: str
+    new: str
+
+
+@dataclass(frozen=True)
+class Moves:
+    """The artworks that a scan found at another path."""
+
+    moved: list[Move]
+    # Those that were missing, from where they were missing.
+    returned: list[Move]
+    # The folders that directly held the artworks that were not missing.
+    folders_before: set[str]
+
+
+def find_moves(
     records: Sequence[ArtworkRecord],
     previous_ids: Sequence[str | None],
-) -> list[tuple[str, str]]:
-    """Return the old and new path of every artwork that moved, before publishing."""
-    moves = []
+    returned: Collection[str],
+) -> Moves:
+    """Compare the paths of a scan with those that its artworks had."""
+    moves = Moves([], [], set())
     for record, previous_id in zip(records, previous_ids, strict=True):
-        if previous_id is None or previous_id == record.id:
+        if previous_id is None:
             continue
-        row = connection.execute(
-            "SELECT relative_path FROM artworks WHERE id = ?", (previous_id,)
-        ).fetchone()
-        if row["relative_path"] != record.relative_path:
-            moves.append((row["relative_path"], record.relative_path))
+        move = Move(path_in_id(previous_id), record.relative_path)
+        was_missing = previous_id in returned
+        if not was_missing:
+            moves.folders_before.add(move.old.rpartition("/")[0])
+        if move.old != move.new:
+            (moves.returned if was_missing else moves.moved).append(move)
     return moves
 
 
@@ -124,7 +147,8 @@ def remember_former_ids(
     )
     connection.execute(
         "DELETE FROM former_ids WHERE former_id IN (SELECT id FROM artworks)"
-        " OR artwork_id NOT IN (SELECT id FROM artworks)"
+        " OR (artwork_id NOT IN (SELECT id FROM artworks)"
+        " AND artwork_id NOT IN (SELECT id FROM missing_artworks))"
     )
 
 
@@ -148,7 +172,9 @@ def last_commit(connection: sqlite3.Connection) -> CatalogCommit | None:
     row = connection.execute(
         "SELECT committed_at, count FROM catalog_commit"
     ).fetchone()
-    return None if row is None else CatalogCommit(*row, snapshot_version(connection))
+    if row is None:
+        return None
+    return CatalogCommit(*row, count_missing(connection), snapshot_version(connection))
 
 
 def publish_staged_records(connection: sqlite3.Connection) -> None:

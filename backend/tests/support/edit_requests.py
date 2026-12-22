@@ -7,6 +7,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 SUNSET = "Albums/Sunset_One.jpg"
+BLUE_RAY = "Albums/Nested/Blue-Ray.png"
 USER = {"type": "user"}
 
 

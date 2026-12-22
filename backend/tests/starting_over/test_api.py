@@ -13,11 +13,17 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
+from artwall.artworks.record import path_in_id
 from artwall.catalog.emptying import COPY_NAME
 from artwall.core.config import Settings
 from artwall.core.settings_file import SettingsFile
 from artwall.curator.log import CuratorLog, LoggedTask
-from support.client import ClientFactory, wait_for_art, wait_for_initial_scan
+from support.client import (
+    ClientFactory,
+    rescan,
+    wait_for_art,
+    wait_for_initial_scan,
+)
 from support.curator_runs import mark_folders, stored
 from support.fake_frame import FakeFrame, running
 from support.files import cache_files, file_snapshot
@@ -27,11 +33,13 @@ from support.list_requests import add, lists, names
 SETTINGS_FILES = {"contact.json", "curator_model.json", "frames.json", "sources.json"}
 
 
-def start_over(client: TestClient, *, settings_too: bool = False) -> None:
+def start_over(
+    client: TestClient, *, settings_too: bool = False, total: int = 3
+) -> None:
     """Start over, and wait until the art hangs again."""
     response = client.post("/api/start-over", json={"settings_too": settings_too})
     assert response.status_code == 204, response.text
-    wait_for_art(client, lambda page: page["total"] == 3)
+    wait_for_art(client, lambda page: page["total"] == total)
 
 
 def favorites(client: TestClient) -> list[str]:
@@ -107,26 +115,30 @@ def test_starting_over_twice_keeps_the_copy_that_has_something_in_it(
     assert copied_searches(settings) == ["Mine"]
 
 
-@pytest.mark.parametrize("change", ["favorite", "mark", "list", "edit"])
+@pytest.mark.parametrize("change", ["favorite", "missing", "mark", "list", "edit"])
 def test_anything_that_a_user_did_since_makes_a_new_copy(
-    client: TestClient, settings: Settings, change: str
+    client: TestClient, settings: Settings, art_root: Path, change: str
 ) -> None:
     change_everything(client)
     start_over(client)
     work = client.get("/api/art").json()["items"][0]["id"]
-    if change == "favorite":
+    if change in ("favorite", "missing"):
         client.put(f"/api/art/{work}/favorite", json={"favorite": True})
+        if change == "missing":
+            (art_root / path_in_id(work)).unlink()
+            assert rescan(client)["total"] == 2
     elif change == "mark":
         mark_folders(client, {"Albums": "art"})
     elif change == "list":
         add(client, "tags", "Only mine")
-    else:
+    elif change == "edit":
         edited = client.patch(f"/api/art/{work}", json={"title": "Mine now"})
         assert edited.is_success, edited.text
 
-    start_over(client)
+    start_over(client, total=2 if change == "missing" else 3)
 
     assert copied_searches(settings) == []
+    assert client.get("/api/scan/status").json()["missing"] == 0
 
 
 def test_when_something_else_cannot_be_removed_it_says_so_and_can_be_tried_again(

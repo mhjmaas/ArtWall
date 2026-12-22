@@ -37,6 +37,8 @@ export interface ScanState {
   scanError: string | null;
   /** The last scan that published a snapshot, with its time in milliseconds. */
   lastScan: { count: number; at: number } | null;
+  /** How many works were in the art root before, and are kept for when they return. */
+  missing: number;
   /**
    * Why the catalog may have missed something, if it may: it is behind on changes
    * in the art root, or nobody watches for them.
@@ -120,6 +122,7 @@ export const initialWallState: WallState = {
   loadError: null,
   scanError: null,
   lastScan: null,
+  missing: 0,
   staleness: null,
   disconnected: false,
   anchorMoves: 0,

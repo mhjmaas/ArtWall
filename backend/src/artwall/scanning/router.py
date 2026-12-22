@@ -1,18 +1,24 @@
-"""HTTP routes for scans: their status, a stream of it, and scanning on request."""
+"""HTTP routes for scans: their status, a stream of it, scanning on request, and
+forgetting the works that they miss."""
 
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Callable
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
+from artwall.catalog.missing import OtherWorksMissingError
 from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.scanning.lifecycle import ScanManager
 
 
-def create_scan_router(scan_manager: ScanManager) -> APIRouter:
-    """Build the routes that tell about scans and start one."""
+def create_scan_router(
+    scan_manager: ScanManager, on_removed: Callable[[], None]
+) -> APIRouter:
+    """Build the routes that tell about scans, start one, and forget the works that
+    they miss."""
     router = APIRouter()
 
     @router.get("/api/scan/status")
@@ -38,5 +44,15 @@ def create_scan_router(scan_manager: ScanManager) -> APIRouter:
                 detail=scan_status["error"] or "Scan failed",
             )
         return scan_status
+
+    @router.delete("/api/scan/missing", status_code=204)
+    def remove_missing(count: Annotated[int, Query(ge=1)]) -> None:
+        """Forget the missing works for good, when there are as many as the user was
+        told."""
+        try:
+            scan_manager.remove_missing(count)
+        except OtherWorksMissingError as error:
+            raise HTTPException(status_code=409, detail=str(error)) from error
+        on_removed()
 
     return router

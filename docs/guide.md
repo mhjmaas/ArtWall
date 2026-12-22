@@ -22,7 +22,9 @@ The wall scrolls sideways, folder by folder. The map below it shows every folder
 
 New, changed, and deleted pictures show up by themselves. For art on a network share that takes about five minutes. **Rescan art** in the menu reads every picture again, which also finds damaged files and changes that left no trace in the file's date. Over a network that can take a while.
 
-A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps what it has, because most likely a drive is not connected.
+A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected.
+
+When only some of your art disappears, such as a folder that you moved away, it leaves the wall and the menu says how many works are missing. Artwall keeps what it knows about them, and they get it all back when they return, also under another name. **Remove for good** in the menu makes Artwall forget them, for everybody who uses it. That cannot be undone, so it asks first.
 
 A link to the wall or to an artwork holds the search and filters, so whoever opens it sees the same works, grouped as on their own device.
 
@@ -106,7 +108,7 @@ Artwall keeps the latest 20 works that it sent on each TV, or as many as you cho
 
 ## Starting over
 
-**Start over** in Artwall setup empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go. Artwall then looks through your art again and opens the first-time setup.
+**Start over** in Artwall setup empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. Artwall then looks through your art again and opens the first-time setup.
 
 Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
 

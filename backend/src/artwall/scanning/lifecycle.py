@@ -50,9 +50,11 @@ class ScanManager:
         )
         self._on_published = on_published
         self._condition = threading.Condition()
-        # Held while a scan publishes and while the catalog is emptied, so that a scan
-        # that began before never publishes after. Taken before the condition.
+        # Held while a scan publishes and while the catalog is emptied, or loses its
+        # missing works, so that a scan that began before never publishes after. Taken
+        # before the condition.
         self._publishing = threading.Lock()
+        # Goes up when either of them happens.
         self._times_emptied = 0
         self._feed = StatusFeed()
         self._sent: dict[str, Any] | None = None
@@ -138,6 +140,17 @@ class ScanManager:
                 self._commit = None
                 self._send_locked()
         self.request_execution("start-over")
+
+    def remove_missing(self, count: int) -> None:
+        """Forget the missing works for good. Raises OtherWorksMissingError unless
+        there are this many.
+
+        A scan that goes on may have found one of them again, and then did not read
+        its sidecar, so it starts again.
+        """
+        with self._publishing:
+            self.catalog.remove_missing(count)
+            self._times_emptied += 1
 
     def wait_for_execution(
         self, execution: ScanExecution, timeout: float | None = None
