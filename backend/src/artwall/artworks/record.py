@@ -98,3 +98,8 @@ class ArtworkRecord:
 def make_artwork_id(sha256: str, relative_path: str) -> str:
     """Build an ID without losing either content identity or catalog location."""
     return f"sha256:{sha256}:{relative_path}"
+
+
+def path_in_id(artwork_id: str) -> str:
+    """Return the path of the file that an Artwork ID was made for."""
+    return artwork_id.split(":", 2)[2]

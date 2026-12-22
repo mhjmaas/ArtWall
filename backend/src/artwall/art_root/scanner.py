@@ -9,14 +9,16 @@ from dataclasses import replace
 from pathlib import Path, PurePosixPath
 from typing import NamedTuple
 
+from artwall.art_root.file_names import (
+    SUPPORTED_EXTENSIONS,
+    read_file_name,
+    title_fallback,
+)
 from artwall.art_root.metadata import read_image_metadata, read_sidecar_metadata
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_EXTENSIONS = frozenset(
-    {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
-)
 THUMBNAIL_DIRECTORIES = frozenset(
     {"__thumbnails__", "thumbnail", "thumbnails", "thumbs"}
 )
@@ -41,12 +43,6 @@ def file_sha256(path: Path) -> str:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def title_fallback(relative_path: str) -> str:
-    stem = PurePosixPath(relative_path).stem
-    title = " ".join(stem.replace("_", " ").replace("-", " ").split())
-    return title or PurePosixPath(relative_path).name
 
 
 def is_skipped_directory(name: str) -> bool:
@@ -154,11 +150,20 @@ def _import_sidecar(record: ArtworkRecord, path: Path) -> ArtworkRecord:
     )
 
 
+def _with_named_year(record: ArtworkRecord) -> ArtworkRecord:
+    """Prefer the year in the file name to the date in the picture, which is often
+    when it was scanned or edited. Done here, because the catalog can no longer tell
+    that date from the year in a sidecar."""
+    named = read_file_name(record.relative_path)
+    return replace(record, year=named.year) if named and named.year else record
+
+
 def scan_art_root(
     art_root: Path,
     match: Callable[[Sequence[ArtworkRecord]], Sequence[str | None]] | None = None,
     on_progress: Callable[[int], None] = lambda scanned: None,
     reuse: Callable[[ImageFile], ArtworkRecord | None] = lambda file: None,
+    reads_names: Callable[[Sequence[ArtworkRecord]], bool] = lambda records: False,
 ) -> list[ArtworkRecord]:
     """Hash images and import sidecars only for newly discovered artwork.
 
@@ -167,7 +172,8 @@ def scan_art_root(
     cataloged hold fresh file metadata; the catalog restores their stored metadata
     when it publishes the snapshot. The progress callback gets the number of artworks
     read so far. The reuse callback returns the cataloged record of a file that need
-    not be read, or None to read it. Without it, every file is read.
+    not be read, or None to read it. Without it, every file is read. The reads_names
+    callback tells whether details are read from the names of these files.
     """
     root = art_root.resolve()
     if not root.exists():
@@ -193,8 +199,9 @@ def scan_art_root(
         )
     )
     previous_ids = match(records) if match is not None else [None] * len(records)
+    dated = _with_named_year if reads_names(records) else lambda record: record
     return [
-        _import_sidecar(record, _source_path(root, record.relative_path))
+        _import_sidecar(dated(record), _source_path(root, record.relative_path))
         if previous_id is None
         else record
         for record, previous_id in zip(records, previous_ids, strict=True)

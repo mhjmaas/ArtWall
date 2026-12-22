@@ -29,6 +29,7 @@ from artwall.curator.store import ModelStore
 from artwall.curator.trial import try_model
 from artwall.curator.workbench import Library
 from artwall.editing.router import create_edit_router
+from artwall.file_names.router import create_file_name_router
 from artwall.first_setup.router import create_first_setup_router
 from artwall.first_setup.store import SetupStore
 from artwall.folder_marks.router import create_folder_mark_router
@@ -176,6 +177,7 @@ def create_app(
     app.include_router(
         create_folder_mark_router(catalog.folder_marks, settings.art_root, follow_edit)
     )
+    app.include_router(create_file_name_router(catalog.file_names, follow_edit))
     app.include_router(create_list_router(catalog.lists, follow_edit))
     app.include_router(create_wikiart_router(sources, courtesy))
     app.include_router(create_source_router(sources, courtesy))

@@ -19,6 +19,7 @@ from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
 from artwall.catalog.edit import spelled_as_listed as spelled
 from artwall.catalog.emptying import empty_database
+from artwall.catalog.file_names import FileNameStore, NamesToRead
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks, follow_moved_folders
 from artwall.catalog.grouped_wall import GroupedWalls
@@ -108,6 +109,7 @@ class Catalog:
         self.db_path = data_dir / "catalog.sqlite3"
         self.saved_searches = SavedSearchStore(data_dir)
         self.folder_marks = FolderMarkStore(data_dir)
+        self.file_names = FileNameStore(data_dir)
         self.lists = ListStore(data_dir, self.saved_searches)
         self.queue = CuratorQueueStore(data_dir, self.saved_searches)
         self._sections = SnapshotCache(folder_sections)
@@ -145,10 +147,18 @@ class Catalog:
                 raise NoArtFoundError
             matcher = CatalogMatcher(connection)
             previous_ids = matcher.plan(records)
-            follow = following_lists(connection)
-            stage_records(connection, records, previous_ids, matcher.get, follow)
+            follow_lists = following_lists(connection)
+            names = NamesToRead(connection, records)
+            stage_records(
+                connection,
+                records,
+                previous_ids,
+                matcher.get,
+                lambda new: follow_lists(names.fill_in(new)),
+            )
             moves = moved_paths(connection, records, previous_ids)
             publish_staged_records(connection)
+            names.follow_scan()
             follow_moved_folders(connection, moves)
             apply_folder_marks(connection)
             add_names_from_files(connection)

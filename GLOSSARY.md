@@ -88,6 +88,14 @@ _Avoid_: vocabulary, taxonomy, categories
 What a picture is: Art, AI image, or Other. It is what the mark of its folder says, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Only art is ever sent to a model.
 _Avoid_: type, category
 
+**Named work**:
+An artwork whose file name tells the artist and the title, and sometimes the year: "Artist - Title (Year)".
+_Avoid_: scraped name, naming convention
+
+**Reading file names**:
+Filling in the artist, title, and year of named works from their file names. The first scan switches it on when many files are named so, and a user can switch it on and off. What was read has the file as its origin.
+_Avoid_: scraping, parsing
+
 **Folder mark**:
 What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A mark goes along when its folder is renamed or moved, and waits while the folder is missing.
 _Avoid_: folder type, label, tag

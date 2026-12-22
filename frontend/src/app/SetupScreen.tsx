@@ -1,3 +1,4 @@
+import FileNamesRow from "@/features/file-names/FileNamesRow";
 import FoldersPanel from "@/features/folders/FoldersPanel";
 import { useFolders } from "@/features/folders/useFolders";
 import CurateMore from "@/features/curator/CurateMore";
@@ -77,6 +78,7 @@ export default function SetupScreen({
             <>
               <FoldersPanel marks={folders} />
               <CurateMore marked={folders.marked} />
+              <FileNamesRow />
             </>
           ),
         },

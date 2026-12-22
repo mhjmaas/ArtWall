@@ -47,3 +47,10 @@ def put_in(picture: Path, *collections: str) -> None:
     picture.with_suffix(".json").write_text(
         json.dumps({"collections": collections}), encoding="utf-8"
     )
+
+
+def hang_paintings(art_root: Path, count: int = 20) -> None:
+    """Add pictures by one artist, named as in "Paul Klee - Garden 000 (1901).png"."""
+    for index in range(count):
+        name = f"Paul Klee - Garden {index:03} (1901).png"
+        make_image(art_root / "Paintings" / name, (index, 200, 90))

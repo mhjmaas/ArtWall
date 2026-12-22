@@ -176,6 +176,11 @@ function isRandomChoice(value: unknown): value is RandomChoice | null {
   );
 }
 
+/** A whole number that is not negative. */
+export function isCount(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
 export function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }

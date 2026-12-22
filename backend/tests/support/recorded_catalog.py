@@ -89,6 +89,7 @@ def _record(folder: Path) -> None:
         search(client, "By the sea", tags=["Boats"], folders=["Holland"])
         mark = {"folder": "Holland", "kind": "art"}
         client.put("/api/folders/mark", json=mark).raise_for_status()
+        client.put("/api/file-names", json={"read": True}).raise_for_status()
         # Paused first, so that no work leaves the queue. Starting it over the API
         # needs a model.
         client.post("/api/curator/queue/pause").raise_for_status()

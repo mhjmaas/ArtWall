@@ -41,7 +41,9 @@ export default function StartOverPanel({ onDone }: { onDone: () => void }) {
           <ul>
             <li>Everything you filled in, and your favorites</li>
             <li>Everything the Curator found, and its log</li>
-            <li>What you marked your folders as</li>
+            <li>
+              What you marked your folders as, and whether file names are read
+            </li>
             <li>Your styles, tags, collections and saved searches</li>
           </ul>
         </section>

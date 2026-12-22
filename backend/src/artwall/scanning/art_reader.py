@@ -44,7 +44,7 @@ class ArtReader:
         """Return the records of all art, reading every file if thorough."""
         self.reused = False
         if thorough:
-            return scan_art_root(self._art_root, self._catalog.match, self._on_progress)
+            return self._scan()
         stored = self._catalog.stored_records()
 
         def reuse(file: ImageFile) -> ArtworkRecord | None:
@@ -54,6 +54,15 @@ class ArtReader:
             self.reused = self.reused or record is not None
             return record
 
+        return self._scan(reuse)
+
+    def _scan(
+        self, reuse: Callable[[ImageFile], ArtworkRecord | None] = lambda file: None
+    ) -> list[ArtworkRecord]:
         return scan_art_root(
-            self._art_root, self._catalog.match, self._on_progress, reuse
+            self._art_root,
+            self._catalog.match,
+            self._on_progress,
+            reuse,
+            self._catalog.file_names.would_read,
         )

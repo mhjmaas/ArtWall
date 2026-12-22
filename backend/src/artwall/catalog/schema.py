@@ -16,7 +16,7 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the
 # first release on, each change needs a step in upgrades.py and a recorded catalog.
-STRUCTURE_VERSION = 9
+STRUCTURE_VERSION = 10
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artworks (
@@ -157,6 +157,12 @@ CREATE TABLE IF NOT EXISTS curator_run (
     paused INTEGER NOT NULL
 );
 INSERT OR IGNORE INTO curator_run (one, started, paused) VALUES (1, 0, 0);
+-- One row, once it is decided whether the artist, title, and year are read from the
+-- names of files: by the first scan that finds art, or by a user after it.
+CREATE TABLE IF NOT EXISTS file_names (
+    one INTEGER PRIMARY KEY CHECK (one = 1),
+    reading INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS saved_searches (
     name TEXT PRIMARY KEY,
     text_query TEXT NOT NULL DEFAULT '',

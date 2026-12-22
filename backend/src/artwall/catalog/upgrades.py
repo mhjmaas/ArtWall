@@ -21,7 +21,16 @@ OLDEST_STRUCTURE = 9
 """The structure of the first release. Until that release it goes up together with
 STRUCTURE_VERSION, and from then on it stays."""
 
-STEPS: Mapping[int, Step] = {}
+
+def _add_file_names(connection: sqlite3.Connection) -> None:
+    """Nothing is decided yet, so the next scan decides it."""
+    connection.execute(
+        "CREATE TABLE file_names ("
+        " one INTEGER PRIMARY KEY CHECK (one = 1), reading INTEGER NOT NULL)"
+    )
+
+
+STEPS: Mapping[int, Step] = {9: _add_file_names}
 """The step away from each structure since the oldest."""
 
 COPY_NAME = "catalog-before-upgrade.sqlite3"

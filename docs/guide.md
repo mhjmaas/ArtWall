@@ -6,6 +6,7 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 - [Searching and filtering](#searching-and-filtering)
 - [Editing an artwork](#editing-an-artwork)
 - [Marking what your folders hold](#marking-what-your-folders-hold)
+- [Reading file names](#reading-file-names)
 - [Styles, tags, and collections](#styles-tags-and-collections)
 - [Sources for details](#sources-for-details)
 - [The Curator](#the-curator)
@@ -46,6 +47,16 @@ Two people can edit the same artwork at once. Only the fields that you changed a
 Under **Folders** in Artwall setup, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it.
 
 The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form.
+
+## Reading file names
+
+Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
+
+Switch it on or off with **Read the artist, title and year from file names**, under **Folders** in Artwall setup.
+
+- **Switching it on** also fills in the art that is there already. It only fills in an empty artist or year, and only replaces a title that was the whole file name.
+- **Switching it off** keeps what was read. New art then gets its whole file name as the title.
+- **What you fill in yourself always wins**, and so do the details in a sidecar file or in the picture itself. Only a year in the file name of new art wins over the date in the picture, because that is often when it was scanned.
 
 ## Styles, tags, and collections
 
@@ -95,7 +106,7 @@ Artwall keeps the latest 20 works that it sent on each TV, or as many as you cho
 
 ## Starting over
 
-**Start over** in Artwall setup empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, lists, saved searches, and everything the Curator found go. Artwall then looks through your art again and opens the first-time setup.
+**Start over** in Artwall setup empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go. Artwall then looks through your art again and opens the first-time setup.
 
 Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
 

@@ -23,6 +23,7 @@ from artwall.catalog.upgrades import (
 from artwall.core.config import Settings
 from support.client import rescan
 from support.edit_requests import USER, detail
+from support.file_name_requests import file_names
 from support.files import file_snapshot
 from support.list_requests import entry, lists, names, saved_search
 from support.lookup_requests import NOWHERE
@@ -101,6 +102,8 @@ def test_every_released_catalog_keeps_what_a_user_did(
     put_back(structure, data_dir)
     with TestClient(create_app(recorded_settings)) as client:
         expect_everything(client)
+        # Before that structure, there was nothing to switch on.
+        assert file_names(client)["read"] == (structure >= 10)
     assert structure_of(data_dir / "catalog.sqlite3") == STRUCTURE_VERSION
     assert (data_dir / COPY_NAME).exists() == (structure < STRUCTURE_VERSION)
     schema.initialize_database(data_dir, data_dir / "new.sqlite3")

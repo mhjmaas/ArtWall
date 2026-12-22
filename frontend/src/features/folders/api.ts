@@ -1,6 +1,6 @@
 /** The folders of the art root, and what each one holds. */
 
-import { isRecord, requestValidated } from "@/lib/api";
+import { isCount, isRecord, requestValidated } from "@/lib/api";
 import { isKind, KINDS, type Kind } from "@/lib/completeArtwork";
 
 const ADDRESS = "/api/folders";
@@ -27,9 +27,6 @@ export interface Folders {
   folders: Folder[];
   summary: KindCounts;
 }
-
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 function isFolder(value: unknown): value is Folder {
   return (

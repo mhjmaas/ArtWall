@@ -2,6 +2,7 @@
  * waits for the user. */
 
 import {
+  isCount,
   isRecord,
   requestResponse,
   requestValidated,
@@ -68,9 +69,6 @@ export interface ChosenEntry {
   name: string;
   description: string;
 }
-
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 export function isProposingStatus(value: unknown): value is ProposingStatus {
   return (

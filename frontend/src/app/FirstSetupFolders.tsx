@@ -1,3 +1,4 @@
+import FileNamesRow from "@/features/file-names/FileNamesRow";
 import FoldersPanel from "@/features/folders/FoldersPanel";
 import { useFolders } from "@/features/folders/useFolders";
 import StepPanel from "@/features/first-setup/StepPanel";
@@ -11,6 +12,7 @@ export default function FirstSetupFolders() {
       hint="A folder follows the one around it until you mark it."
     >
       <FoldersPanel marks={folders} />
+      <FileNamesRow />
     </StepPanel>
   );
 }

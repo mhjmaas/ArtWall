@@ -29,6 +29,8 @@ Artwall scans when it starts, when files change, and on **Rescan art**. Changes 
 
 An artwork that was renamed or changed keeps its details, and links to it still work. [ADR 1](adr/0001-content-hash-artwork-identity.md) tells how.
 
+The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it.
+
 The marks of folders follow a folder that was renamed or moved, when all its works are found in one other folder that has no mark of its own.
 
 ## The wall and thumbnails

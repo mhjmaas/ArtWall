@@ -1,6 +1,6 @@
 /** The lists of styles, tags, and collections that a user sorts their art into. */
 
-import { isRecord, requestValidated } from "@/lib/api";
+import { isCount, isRecord, requestValidated } from "@/lib/api";
 import { toAddress } from "@/lib/navigation/addressText";
 
 const ADDRESS = "/api/lists";
@@ -33,9 +33,6 @@ export interface ListEntry {
 }
 
 export type Lists = Record<ListName, ListEntry[]>;
-
-const isCount = (value: unknown): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= 0;
 
 function isListEntry(value: unknown): value is ListEntry {
   return (
