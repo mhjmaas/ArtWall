@@ -12,10 +12,16 @@ from artwall.lookup.contact import ContactStore
 from pages.first_setup import heading, step_count
 from pages.home_assistant import expect_heading, inside, opened_panel
 from pages.setup import holds, mark, opened_setup
-from pages.starting_over import SETTINGS_TOO, ask_to_start_over, open_start_over
+from pages.starting_over import (
+    SETTINGS_TOO,
+    ask_to_start_over,
+    listed,
+    open_start_over,
+)
 from support.folder_walls import PHONE, TABLET
 
 FIRST_STEP = "Which folders hold art?"
+SETTINGS = "Your settings and keys"
 
 
 def expect_first_setup(page: Page) -> None:
@@ -63,7 +69,11 @@ def test_the_settings_and_keys_go_when_the_user_checks_that(
         open_start_over(page)
         choice = page.get_by_role("checkbox", name=SETTINGS_TOO)
         expect(choice).not_to_be_checked()
+        expect(listed(page, "What stays")).to_contain_text(SETTINGS)
+        expect(listed(page, "What goes")).not_to_contain_text(SETTINGS)
         choice.check()
+        expect(listed(page, "What goes")).to_contain_text(SETTINGS)
+        expect(listed(page, "What stays")).not_to_contain_text(SETTINGS)
 
         question = ask_to_start_over(page)
         expect(question).to_contain_text("Remove the catalog, settings and keys?")

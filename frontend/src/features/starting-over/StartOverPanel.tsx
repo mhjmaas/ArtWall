@@ -33,8 +33,21 @@ export default function StartOverPanel({ onDone }: { onDone: () => void }) {
     onDone();
   };
 
+  // Among what goes or what stays, as the user chooses.
+  const settings = (
+    <li>
+      Your settings and keys: the Curator’s model, the metadata sources, your
+      contact address and your Frames
+    </li>
+  );
   return (
     <div className="start-over">
+      <PickRow
+        name="Also remove settings and keys"
+        detail="No copy of these is kept."
+        checked={settingsToo}
+        onChange={setSettingsToo}
+      />
       <div className="start-over-columns">
         <section>
           <h3>What goes</h3>
@@ -45,6 +58,7 @@ export default function StartOverPanel({ onDone }: { onDone: () => void }) {
               What you marked your folders as, and whether file names are read
             </li>
             <li>Your styles, tags, collections and saved searches</li>
+            {settingsToo && settings}
           </ul>
         </section>
         <section>
@@ -56,15 +70,10 @@ export default function StartOverPanel({ onDone }: { onDone: () => void }) {
               One copy of the old catalog, in Artwall’s data folder, in place of
               an earlier one
             </li>
+            {!settingsToo && settings}
           </ul>
         </section>
       </div>
-      <PickRow
-        name="Also remove settings and keys"
-        detail="The Curator’s model, the metadata sources, your contact address and your Frames. No copy of these is kept."
-        checked={settingsToo}
-        onChange={setSettingsToo}
-      />
       <div className="start-over-end">
         <button
           type="button"

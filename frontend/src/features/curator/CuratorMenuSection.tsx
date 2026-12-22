@@ -40,7 +40,7 @@ export default function CuratorMenuSection({
       {model?.connected && (
         <button
           type="button"
-          className="button mt-2.5 w-full"
+          className="text-link mt-1"
           onClick={curateAgain.onOpen}
         >
           {curateAgain.label}

@@ -67,7 +67,7 @@ export default function SetupScreen({
   return (
     <SetupPage
       startId={startPanel}
-      panels={[
+      entries={[
         {
           id: "folders",
           name: "Folders",
@@ -81,6 +81,29 @@ export default function SetupScreen({
               <FileNamesRow />
             </>
           ),
+        },
+        {
+          id: "lists",
+          name: "Styles, tags and collections",
+          note: "What the Curator sorts into",
+          title: "What your art is sorted into",
+          hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
+          content: (
+            <ListsPanel
+              canAsk={model?.connected ?? false}
+              proposing={proposing}
+            />
+          ),
+        },
+        {
+          name: "Metadata sources",
+          note: sourcesInUse
+            ? sourcesInUse.length
+              ? `${sourcesInUse.length} in use`
+              : "None in use"
+            : "Where details are looked up",
+          href: sourcesHref,
+          onOpen: onOpenSources,
         },
         {
           id: FRAMES_PANEL,
@@ -106,19 +129,6 @@ export default function SetupScreen({
           content: <ModelPanel state={curatorModel} />,
         },
         {
-          id: "lists",
-          name: "Styles, tags and collections",
-          note: "What the Curator sorts into",
-          title: "What your art is sorted into",
-          hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
-          content: (
-            <ListsPanel
-              canAsk={model?.connected ?? false}
-              proposing={proposing}
-            />
-          ),
-        },
-        {
           id: "log",
           name: "Curator’s log",
           note: log ? (log.on ? "On, the last 50 tasks" : "Off") : "",
@@ -133,18 +143,6 @@ export default function SetupScreen({
           title: "Start over",
           hint: "Artwall forgets what it knows about your art, looks through it again, and opens the first-time setup.",
           content: <StartOverPanel onDone={onStartedOver} />,
-        },
-      ]}
-      links={[
-        {
-          name: "Metadata sources",
-          note: sourcesInUse
-            ? sourcesInUse.length
-              ? `${sourcesInUse.length} in use`
-              : "None in use"
-            : "Where details are looked up",
-          href: sourcesHref,
-          onOpen: onOpenSources,
         },
       ]}
       back={back}

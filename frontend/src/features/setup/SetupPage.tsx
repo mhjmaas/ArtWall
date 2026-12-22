@@ -13,12 +13,14 @@ export interface SetupPanel {
   content: ReactNode;
 }
 
+/** A page of its own that belongs with the setup. */
+type SetupLink = PageLink & { note: string };
+
 interface SetupPageProps {
-  panels: SetupPanel[];
-  /** The one that shows at the start; without it, the first one. */
+  /** What stands at the side, from top to bottom. */
+  entries: (SetupPanel | SetupLink)[];
+  /** The panel that shows at the start; without it, the first one. */
   startId?: string;
-  /** Pages of their own that belong with the setup, after the panels. */
-  links: (PageLink & { note: string })[];
   /** The way back to the page that it was opened from. */
   back: { label: string; href: string };
   onClose: () => void;
@@ -26,12 +28,12 @@ interface SetupPageProps {
 
 /** Artwall setup: its parts at the side, and the one that is open beside them. */
 export default function SetupPage({
-  panels,
+  entries,
   startId,
-  links,
   back,
   onClose,
 }: SetupPageProps) {
+  const panels = entries.filter((entry) => "content" in entry);
   const [openId, setOpenId] = useState(startId ?? panels[0]?.id);
   const panel = panels.find(({ id }) => id === openId) ?? panels[0];
   usePageKeys({ Escape: onClose });
@@ -59,31 +61,35 @@ export default function SetupPage({
         <nav className="setup-nav label-card" aria-label="Artwall setup">
           <h1>Artwall setup</h1>
           <ul>
-            {panels.map(({ id, name, note }) => (
-              <li key={id} data-open={id === panel?.id || undefined}>
-                <button
-                  type="button"
-                  className="setup-pick"
-                  aria-current={id === panel?.id ? "page" : undefined}
-                  onClick={() => setOpenId(id)}
+            {entries.map((entry) =>
+              "content" in entry ? (
+                <li
+                  key={entry.name}
+                  data-open={entry.id === panel?.id || undefined}
                 >
-                  <b>{name}</b>
-                  <span>{note}</span>
-                </button>
-              </li>
-            ))}
-            {links.map(({ name, note, href, onOpen }) => (
-              <li key={name}>
-                <a
-                  href={href}
-                  className="setup-pick"
-                  onClick={followInPage(onOpen)}
-                >
-                  <b>{name}</b>
-                  <span>{note}</span>
-                </a>
-              </li>
-            ))}
+                  <button
+                    type="button"
+                    className="setup-pick"
+                    aria-current={entry.id === panel?.id ? "page" : undefined}
+                    onClick={() => setOpenId(entry.id)}
+                  >
+                    <b>{entry.name}</b>
+                    <span>{entry.note}</span>
+                  </button>
+                </li>
+              ) : (
+                <li key={entry.name}>
+                  <a
+                    href={entry.href}
+                    className="setup-pick"
+                    onClick={followInPage(entry.onOpen)}
+                  >
+                    <b>{entry.name}</b>
+                    <span>{entry.note}</span>
+                  </a>
+                </li>
+              ),
+            )}
           </ul>
         </nav>
         {panel && (

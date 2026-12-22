@@ -38,7 +38,7 @@ LINES = [
 ]
 
 
-def test_the_model_comes_between_the_folders_and_the_lists(
+def test_connecting_a_model_shows_at_the_side_and_stays(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     """Without a model, it says so at the side. The settings are saved as made."""
@@ -46,14 +46,7 @@ def test_the_model_comes_between_the_folders_and_the_lists(
         open_model() as model,
         opened_model(browser, art_root, tmp_path / "data") as page,
     ):
-        choices = page.get_by_role("navigation", name="Artwall setup").get_by_role(
-            "listitem"
-        )
-        expect(choices.nth(0)).to_contain_text("Folders")
-        expect(choices.nth(1)).to_contain_text("Your Frames")
-        expect(choices.nth(2)).to_contain_text(PANEL)
-        expect(choices.nth(2)).to_contain_text("Not connected")
-        expect(choices.nth(3)).to_contain_text("Styles, tags and collections")
+        expect(setup_choice(page, PANEL)).to_contain_text("Not connected")
         expect(page.get_by_role("heading", name="The Curator’s model")).to_be_visible()
         expect(field(page, "Show it the pictures")).to_have_attribute(
             "aria-checked", "true"
