@@ -42,10 +42,19 @@ def matted(image: Image.Image) -> Image.Image:
         recolored,
         cut_to_16_by_9,
         lambda image: image.crop((40, 30, 440, 330)),
+        lambda image: image.crop((150, 100, 420, 252)),
         framed,
         matted,
     ],
-    ids=["resized", "recolored", "cut to 16:9", "cut all around", "framed", "matted"],
+    ids=[
+        "resized",
+        "recolored",
+        "cut to 16:9",
+        "cut all around",
+        "a small part",
+        "framed",
+        "matted",
+    ],
 )
 def test_the_same_work_is_the_closest_after_a_change(change: Change) -> None:
     sources = [print_of(as_file(landscape(number))) for number in range(40)]
@@ -71,7 +80,7 @@ def test_another_work_by_the_same_artist_is_less_close() -> None:
         for image in (landscape(1), landscape(1, (480, 360)), landscape(2))
     )
 
-    assert closeness(one, copy) == pytest.approx(1)
+    assert closeness(one, copy) == pytest.approx(1, abs=0.01)
     assert closeness(one, other) < 0.9
 
 

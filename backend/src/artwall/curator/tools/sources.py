@@ -20,6 +20,13 @@ from artwall.curator.exceptions import (
     ToolProblemError,
 )
 from artwall.curator.tools.answers import Answer
+from artwall.curator.tools.compared import (
+    Like,
+    Users,
+    compared_results,
+    how_close,
+    users_work,
+)
 from artwall.curator.tools.pictures import small_copy
 from artwall.curator.workbench import Workbench
 from artwall.lookup.client import SourceError
@@ -90,15 +97,21 @@ def result_for_model(reference: str, result: SourceResult) -> dict[str, object]:
     }
 
 
-async def search_sources(ctx: RunContext[Workbench], words: Words) -> Answer:
+async def search_sources(
+    ctx: RunContext[Workbench], words: Words, like: Like = None
+) -> Answer:
     """Search every metadata source that is switched on, in the user's order.
 
-    Each result has a reference, by which you can look at its picture.
+    Each result has a reference, by which you can look at its picture. With like,
+    Artwall compares their pictures with that of the user's work: one with
+    same_picture shows the same work. Any other can be another work, however close it
+    is.
     """
+    users = await users_work(ctx, like)
     in_use = await switched_on(ctx.deps)
     if in_use.none:
         raise ToolProblemError("search the sources", "No source is switched on.")
-    found = await searched(ctx.deps, in_use.first, words)
+    found = await searched(ctx.deps, in_use.first, words, users)
     # Not before they answered, because a model may search WikiArt in the same turn.
     ctx.deps.searched_others = True
     later: dict[str, object] = {}
@@ -114,19 +127,23 @@ async def search_sources(ctx: RunContext[Workbench], words: Words) -> Answer:
     return Answer({**found.value, **later}, steps, failed=found.failed)
 
 
-async def search_wikiart(ctx: RunContext[Workbench], words: Words) -> Answer:
+async def search_wikiart(
+    ctx: RunContext[Workbench], words: Words, like: Like = None
+) -> Answer:
     """Search WikiArt, which knows many well-known artists. Use it only when no
     result of search_sources is the same work.
 
-    Each result has a reference, by which you can look at its picture.
+    Each result has a reference, by which you can look at its picture. With like,
+    their pictures are compared, as search_sources does.
     """
+    users = await users_work(ctx, like)
     in_use = await switched_on(ctx.deps)
     if in_use.wikiart is None:
         raise ToolProblemError(SEARCHING_WIKIART, "WikiArt is switched off.")
     if in_use.first and not ctx.deps.searched_others:
         raise RefusedError(WIKIART_LAST, OTHERS_FIRST)
     try:
-        found = await searched(ctx.deps, [in_use.wikiart], words)
+        found = await searched(ctx.deps, [in_use.wikiart], words, users)
     except SourceSpentError as spent:
         raise waiting(ctx.deps, spent) from spent
     ctx.deps.searched_wikiart = True
@@ -171,10 +188,14 @@ async def switched_on(workbench: Workbench) -> SwitchedOn:
 
 
 async def searched(
-    workbench: Workbench, sources: list[Source], words: str
+    workbench: Workbench,
+    sources: list[Source],
+    words: str,
+    users: Users | None = None,
 ) -> SearchAnswer:
-    """Search the sources one after the other. One that fails tells why, except
-    that an hour that is spent ends the search."""
+    """Search the sources one after the other, and compare what they find with the
+    user's work, if given. One that fails tells why, except that an hour that is spent
+    ends the search."""
     library = workbench.library
     answers: list[dict[str, object]] = []
     steps: list[str] = []
@@ -194,13 +215,15 @@ async def searched(
             continue
         references = library.recent.remember(source, results)
         workbench.references.update(references)
-        answers.append(
-            {
-                "source": source.name,
-                "results": list(map(result_for_model, references, results)),
-            }
-        )
+        told = list(map(result_for_model, references, results))
         steps.append(f"Searched {source.name} for “{words}”")
+        if users is not None:
+            close = await compared_results(workbench, source, results, users)
+            for number, one in close.items():
+                told[number] |= how_close(one)
+            if any(one.same for one in close.values()):
+                steps.append(f"Recognized the work in a picture from {source.name}")
+        answers.append({"source": source.name, "results": told})
     return SearchAnswer({"sources": answers}, tuple(steps), failed=frozenset(failed))
 
 

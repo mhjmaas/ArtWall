@@ -22,7 +22,7 @@ from support.curator_runs import artwork_id, mark_folders, only_sources, seeing,
 from support.fake_wikiart import WikiArt
 from support.fake_wikidata import Wikidata, open_wikidata
 from support.files import make_image
-from support.paintings import landscape
+from support.paintings import brushwork
 from support.scripted_model import Script
 
 
@@ -31,7 +31,7 @@ def art_root(tmp_path: Path) -> Path:
     root = tmp_path / "art"
     folder = root / "Seascapes"
     folder.mkdir(parents=True)
-    landscape(RIGHT).save(folder / f"{WRONG_TITLE}.jpg")
+    brushwork(RIGHT).save(folder / f"{WRONG_TITLE}.jpg")
     make_image(root / "By Artist" / "Plain.jpg", (20, 40, 120))
     make_image(root / "AI images" / "Prompt - neon cat.png", (250, 0, 250))
     make_image(root / "Family photos" / "IMG_0001.jpg", (200, 180, 160))

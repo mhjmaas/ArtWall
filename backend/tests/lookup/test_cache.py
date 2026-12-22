@@ -68,6 +68,21 @@ def test_oldest_go_first_when_there_is_too_much(
     assert kept.get("3", "json") == bytes(100)
 
 
+def test_details_of_pictures_go_before_what_is_older(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """They take the most room, and only save fetching a picture again."""
+    monkeypatch.setattr(cache, "MAX_BYTES", 250)
+    kept = AnswerCache(tmp_path)
+    kept.put("a", "print", bytes(100))
+    age(tmp_path, 3)
+    kept.put("a", "details", bytes(100))
+    kept.put("b", "json", bytes(100))
+
+    assert kept.get("a", "details") is None
+    assert kept.get("a", "print") == kept.get("b", "json") == bytes(100)
+
+
 def sorted_by_age(data_dir: Path) -> list[Path]:
     """Return the kept files, the newest first."""
     paths = (data_dir / "source-answers").iterdir()

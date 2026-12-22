@@ -2,8 +2,9 @@
 question is not asked twice.
 
 They are kept by address, in files of their own in the data directory, for 30 days
-and up to 200 MB in all. The oldest go first. An address never has an API key here:
-the client puts {key} in its place.
+and up to 200 MB in all. The oldest go first, and before them the details of pictures,
+which take the most room and only save fetching a picture again. An address never has
+an API key here: the client puts {key} in its place.
 """
 
 from __future__ import annotations
@@ -17,9 +18,13 @@ from typing import Literal, get_args
 
 KEPT_SECONDS = 30 * 24 * 60 * 60
 MAX_BYTES = 200_000_000
+_CLEARED_SHARE = 0.9
+"""How much stays when there is too much, so that not every answer that is kept from
+then on has to make room."""
 
-Kind = Literal["json", "webp", "print"]
-"""An answer, a small picture, or what is needed to compare a picture."""
+Kind = Literal["json", "webp", "print", "details"]
+"""An answer, a small picture, or one of the two that are needed to compare a
+picture."""
 
 
 class AnswerCache:
@@ -88,11 +93,13 @@ class AnswerCache:
         return self._size
 
     def _clear_out(self) -> None:
-        """Remove the oldest files until the rest fit."""
-        files = sorted(self._files(), key=lambda file: file[0])
+        """Remove the oldest until the rest fit easily, those with details first."""
+        files = sorted(
+            self._files(), key=lambda file: (file[2].suffix != ".details", file[0])
+        )
         size = sum(file[1] for file in files)
         for _, file_size, path in files:
-            if size <= MAX_BYTES:
+            if size <= MAX_BYTES * _CLEARED_SHARE:
                 break
             path.unlink(missing_ok=True)
             size -= file_size

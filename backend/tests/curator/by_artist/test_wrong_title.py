@@ -90,7 +90,10 @@ def test_when_the_closest_is_another_work_it_goes_on_with_the_rest(
     assert [one["pictures"]["compared"] for one in lists] == [RIGHT + 1, 20]
     assert "next" not in lists[1]["pictures"]
     steps = "\n".join(details(client, winter)["curator_steps"])
-    assert f"Compared the picture with {RIGHT + 1} others, and found one" in steps
+    assert (
+        f"Compared the picture with {RIGHT + 1} others, and recognized the work"
+        in steps
+    )
 
 
 def test_a_match_with_another_title_needs_a_look_at_both_pictures(
@@ -204,7 +207,7 @@ def without_pictures(model: ModelStore) -> None:
     )
 
 
-def test_a_model_that_sees_no_pictures_can_save_a_very_close_one(
+def test_a_model_that_sees_no_pictures_can_save_a_recognized_one(
     client: TestClient, scripts: list[Script], winter: str, model: ModelStore
 ) -> None:
     without_pictures(model)
@@ -224,7 +227,7 @@ def test_a_model_that_sees_no_pictures_can_save_a_very_close_one(
     assert PICTURES_OFF in after["curator_steps"]
 
 
-def test_a_very_close_picture_by_another_artist_is_no_match(
+def test_the_same_picture_by_another_artist_is_no_match(
     client: TestClient,
     scripts: list[Script],
     winter: str,
@@ -238,7 +241,7 @@ def test_a_very_close_picture_by_another_artist_is_no_match(
 
     curated(client, winter)
 
-    assert script.answers[0]["works"][0]["closeness"] >= 0.95
+    assert script.answers[0]["works"][0]["same_picture"] is True
     assert "You do not see pictures" in script.answers[1]["problem"]
     assert details(client, winter)["title"] == details_before(WRONG_TITLE)
 
@@ -258,7 +261,7 @@ def test_a_model_that_sees_no_pictures_leaves_it_unmatched_with_the_closest(
     script = Script(
         [
             listing(like=winter),
-            # The second is by the artist too, but its picture is not very close.
+            # The second is by the artist too, but it is not the same picture.
             saving_listed(winter, 1),
             considering,
         ]
@@ -274,6 +277,30 @@ def test_a_model_that_sees_no_pictures_leaves_it_unmatched_with_the_closest(
     assert after["title"] == details_before(WRONG_TITLE)
     candidates = client.post("/api/lookup/considered", json={"id": winter}).json()
     assert RIGHT_TITLE in str(candidates)
+
+
+def test_a_search_can_recognize_the_work_in_what_it_finds(
+    client: TestClient, scripts: list[Script], winter: str, model: ModelStore
+) -> None:
+    """Then the artist's works need not be compared at all."""
+    without_pictures(model)
+
+    script = Script(
+        [
+            [("search_sources", {"words": RIGHT_TITLE, "like": winter})],
+            saving(winter, verdict="the same work", result=0),
+        ]
+    )
+    scripts.append(script)
+
+    assert curated(client, winter)["result"] == "curated"
+
+    [source] = script.answers[0]["sources"]
+    # Snow 17 is found as well.
+    assert ["same_picture" in one for one in source["results"]] == [True, False]
+    after = details(client, winter)
+    assert after["title"] == RIGHT_TITLE
+    assert "Recognized the work in a picture from Wikidata" in after["curator_steps"]
 
 
 def test_a_title_in_another_language_that_wikidata_knows_needs_no_look(

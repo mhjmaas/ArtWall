@@ -13,10 +13,18 @@ from pydantic_ai import RunContext
 from artwall.artworks.record import ArtworkRecord
 from artwall.curator.exceptions import WIKIART_LAST, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.art import UNREADABLE, ArtworkId, Page, picture_of
+from artwall.curator.tools.art import UNREADABLE, Page, place_of
+from artwall.curator.tools.compared import (
+    Like,
+    how_close,
+    passed_by,
+    remember_same,
+    users_work,
+)
 from artwall.curator.tools.sources import result_for_model, switched_on, waiting
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Compared, compare
+from artwall.lookup.by_artist.likely import likely_first
 from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.by_artist.listing import can_list, works_by
 from artwall.lookup.client import SourceError
@@ -35,10 +43,6 @@ SECONDS_TO_DECIDE = 150.0
 Artist = Annotated[
     str, Field(min_length=1, max_length=200, description="The artist’s full name.")
 ]
-Like = Annotated[
-    ArtworkId | None,
-    Field(description="The ID of a work of art of the user, to compare pictures with."),
-]
 CANNOT_LIST = "It cannot list works by artist."
 NOT_FOUND = "It does not know an artist with this name."
 OTHERS_FIRST = "Ask the other sources first, with list_artist_works."
@@ -50,13 +54,13 @@ GO_ON = (
     " to go on."
 )
 LOOK_NOW = (
-    "The first picture is so close that the rest was not compared. Look at it and at"
-    " the user's picture. When it is the same work, save it now. Only when it is not,"
-    " ask again with the same artist and picture to go on."
+    "The first picture shows the same work, so the rest was not compared. Look at it"
+    " and at the user's picture, and save it now. Only when you see that it is another"
+    " work after all, ask again with the same artist and picture to go on."
 )
 SAVE_NOW = (
-    "The first picture is so close that the rest was not compared. When it is by the"
-    " same artist, it is the same work, also when its title differs: save it now."
+    "The first picture shows the same work, so the rest was not compared. When it is by"
+    " the same artist, it is the same work, also when its title differs: save it now."
     " Only when the artist is another, ask again to go on."
 )
 DECIDE = (
@@ -85,8 +89,9 @@ async def list_artist_works(
     """List the works of an artist that the sources have, 50 to a page.
 
     With like, Artwall compares their pictures with that of the user's work, and
-    returns only the 10 closest, the closest first. A close picture can still be
-    another work, so look at both before you say that it is the same.
+    returns only the 10 closest, the closest first. One with same_picture shows the
+    same work. Any other can be another work, however close it is, so look at both
+    before you say that it is the same.
     """
     in_use = await switched_on(ctx.deps)
     if in_use.none:
@@ -122,7 +127,7 @@ async def _listed(
 ) -> Answer:
     # Before asking the sources, which can take long.
     ctx.deps.doing(f"Looking up the works by {artist}")
-    compared_with = None if like is None else await picture_of(ctx, like, DOING)
+    compared_with = await users_work(ctx, like, DOING)
     listed = await _works(ctx.deps, sources, artist)
     works, steps = listed.works, listed.steps
     if compared_with is None:
@@ -169,8 +174,9 @@ async def _closest(
 ) -> tuple[dict[str, object], str]:
     """Return the works whose pictures are closest, and the step that it took.
 
-    It stops at one that is very close, for the model to look at. When the model asks
-    again, it goes on past that one.
+    It starts with those whose titles are most like the user's, and stops when it
+    recognizes the work, for the model to look at. When the model asks again, it goes
+    on past that one.
     """
     told_at = 0.0
 
@@ -180,6 +186,8 @@ async def _closest(
             told_at = time.monotonic()
             workbench.doing(f"Comparing your picture with works by {artist}", done, of)
 
+    file_name = place_of(record)["file"].rpartition(".")[0]
+    works = likely_first(works, (record.title, file_name), artist, record.year)
     seconds = min(COMPARE_SECONDS, workbench.seconds_left() - SECONDS_TO_DECIDE)
     try:
         compared = await compare(
@@ -187,27 +195,22 @@ async def _closest(
             works,
             workbench.library.courtesy,
             seconds=max(0.0, seconds),
-            passed=workbench.very_close,
+            passed=passed_by(workbench, record),
             on_compared=tell,
         )
     except UnusablePictureError as error:
         raise ToolProblemError(DOING, UNREADABLE) from error
     can_go_on = workbench.seconds_left() - SECONDS_TO_DECIDE > COMPARE_SECONDS / 3
-    workbench.very_close.update(
-        works[number][1].picture or "" for number in compared.very_close
-    )
-    for close in compared.closest:
-        address = works[close.number][1].picture or ""
-        workbench.closeness[record.id, address] = close.closeness
+    remember_same(workbench, record, works, compared)
     look = LOOK_NOW if workbench.sees_pictures else SAVE_NOW
-    what_next = look if compared.very_close else GO_ON if can_go_on else DECIDE
+    what_next = look if compared.recognized else GO_ON if can_go_on else DECIDE
     closest = compared.closest[:CLOSEST]
     shown = [works[close.number] for close in closest]
     found: dict[str, object] = {
         "works": [
             {
-                "closeness": round(close.closeness, 2),
                 "source": source.name,
+                **how_close(close),
                 **result_for_model(reference, result),
             }
             for close, reference, (source, result) in zip(
@@ -284,6 +287,6 @@ def _counted(compared: Compared, what_next: str) -> dict[str, object]:
 def _number(compared: Compared) -> str:
     count = len(compared.closest)
     others = f"{count} other{'' if count == 1 else 's'}"
-    if compared.very_close:
-        return f"{others}, and found one that is very close"
+    if compared.recognized:
+        return f"{others}, and recognized the work"
     return f"{others}, with {compared.left} left" if compared.left else others

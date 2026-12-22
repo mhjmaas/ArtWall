@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from support.fake_wikidata import Wikidata, item_id, name, text_value, time_value, work
-from support.paintings import as_file, landscape
+from support.paintings import as_file, brushwork
 from support.scripted_model import Calls, Script, Turn
 
 ARTIST = "Alfred Sisley"
@@ -31,7 +31,7 @@ def give_sisleys(wikidata: Wikidata, count: int = 20) -> None:
         },
     }
     wikidata.pictures = {
-        f"Snow {number}.jpg": as_file(landscape(number).resize((250, 188)))
+        f"Snow {number}.jpg": as_file(brushwork(number).resize((250, 188)))
         for number in range(count)
     }
 

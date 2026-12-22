@@ -13,7 +13,6 @@ from artwall.catalog.choices import EVERYTHING, PARTS, Choices, Part
 from artwall.curator.curating.tool import Saved, save_details_tool
 from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
-from artwall.lookup.by_artist.likeness import VERY_CLOSE
 
 GOAL = (
     "Fill in the details of works of art in the user's collection, with facts from"
@@ -23,8 +22,10 @@ GOAL = (
     " never by itself a reason to dismiss a result: the pictures decide. A title that"
     " only says more than the file's is often the full title of the same work."
     " Look at its picture when you can. Search the sources with the words that most"
-    " likely find it, and compare"
-    " the pictures of the results with the user's picture. The year does not decide"
+    " likely find it, with the ID of the work as like, and compare"
+    " the pictures of the results with the user's picture. A result with"
+    " same_picture shows the same work, because Artwall recognized it; a closeness"
+    " alone never tells. The year does not decide"
     " a match, because files rarely have it. Say “the same work” only when a result"
     " is clearly the same work, and give its reference; otherwise say “no clear"
     " match”, with the results you considered and why none is the same. Never give"
@@ -35,11 +36,10 @@ GOAL = (
     " at the user's picture and at the closest ones before you say “the same work”."
     " As soon as you have seen that a result is clearly the same work, stop searching"
     " and comparing, and save it."
-    " When you have no tool to look at pictures, let list_artist_works compare them"
-    f" for you: a result by the same artist with a closeness of at least {VERY_CLOSE}"
-    " is the same work, also when its title differs. When none is that close and none"
-    " has the same title, say “no clear match”, with the closest among the results you"
-    " considered."
+    " When you have no tool to look at pictures, let Artwall compare them for you: a"
+    " result by the same artist with same_picture is the same work, also when its"
+    " title differs. When none has same_picture and none has the same title, say “no"
+    " clear match”, with the closest among the results you considered."
     " Then save the details of each work with save_details, and write short notes"
     " for the user in plain words: what you found, and why."
 )

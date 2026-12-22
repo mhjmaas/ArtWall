@@ -1,42 +1,40 @@
-"""Telling how alike two pictures are, to find the same work among many by one artist.
+"""Telling how close two pictures are, to find the same work among many by one artist.
 
 Each picture becomes a print: a very small gray copy without its plain border, which
-is a frame, a mat, or a wall. Two prints are compared as wholes, and with either one
-as a part that was cut out of the other. How light a picture is, and its contrast, do
-not matter.
+is a frame, a mat, or a wall. The smaller of two prints is tried everywhere on the
+other, from as large as it fits to less than half of that, so that a part that was
+cut out is found wherever it was. How light a picture is, and its contrast, do not
+matter.
 
-Tried on 240 pictures of works by Alfred Sisley from WikiArt, with 30 of them
-changed: the right work came first each time after making it smaller, compressing it,
-changing its colors, cutting it to 16:9 at the top, the middle, or between, cutting
-off up to a fifth of each side, and with a frame or a mat around it.
+This is quick, and good at telling which of many could be the same work. Works that
+are only alike can be as close, so details.py tells whether it is the same.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Iterator
-from operator import mul
 
+import cv2
+import numpy as np
+from numpy.typing import NDArray
 from PIL import Image, ImageOps
 
 from artwall.lookup.picture import opened_picture
 
 PRINT_EDGE = 64
 """The longest edge of a print. Its sizes fit in a byte each."""
-VERY_CLOSE = 0.95
-"""From here on, two pictures are most likely of the same work. Of 5,050 pairs of
-different works in a collection, the closest were 0.90 alike, while smaller and
-recolored copies were at least 0.97. Copies that were cut off are often less close."""
-_SIDE = 10
-"""Prints are compared as squares of this many points on a side."""
-_PLACES = 7
-"""How many places of a cut are tried, from one end to the other."""
+_SIZES = tuple(float(size) for size in np.geomspace(1, 0.42, 10))
+"""How large a part is tried, compared with the largest that fits."""
+_LEAST_EDGE = 10
+"""A smaller part has too few points to tell anything."""
+_LEAST_CONTRAST = 3.0
+"""How much the points of a part have to differ, of 255. One shade fits anywhere."""
 _PLAIN = 14
 """How much the gray of a border may vary, of 255."""
 _LEAST_LEFT = 0.4
 """What stays of a width or height, however plain the rest is."""
 
-Box = tuple[float, float, float, float]
+_Points = NDArray[np.uint8]
 
 
 def print_of(content: bytes) -> bytes:
@@ -50,13 +48,9 @@ def print_of(content: bytes) -> bytes:
 
 
 def closeness(one: bytes, other: bytes) -> float:
-    """Return how alike two prints are, up to 1 for the same picture."""
-    first, second = _image(one), _image(other)
-    return max(
-        _alike(_points(first), _points(second)),
-        _alike_as_part(first, second),
-        _alike_as_part(second, first),
-    )
+    """Return how close two prints are, up to 1 for the same picture."""
+    first, second = _points(one), _points(other)
+    return max(_as_part(first, second), _as_part(second, first))
 
 
 def is_print(content: bytes) -> bool:
@@ -64,8 +58,9 @@ def is_print(content: bytes) -> bool:
     return len(content) > 2 and len(content) == 2 + content[0] * content[1]
 
 
-def _image(content: bytes) -> Image.Image:
-    return Image.frombytes("L", (content[0], content[1]), content[2:])
+def _points(content: bytes) -> _Points:
+    width, height = content[0], content[1]
+    return np.frombuffer(content, np.uint8, offset=2).reshape(height, width)
 
 
 def _without_border(image: Image.Image) -> Image.Image:
@@ -95,38 +90,22 @@ def _plain_ends(image: Image.Image) -> tuple[int, int]:
     return start, end
 
 
-def _points(image: Image.Image, box: Box | None = None) -> list[float]:
-    """Return a picture, or a part of it, as points that can be compared: their
-    average is 0, and so is every point of a picture of one shade."""
-    small = image.resize((_SIDE, _SIDE), Image.Resampling.BILINEAR, box=box)
-    points = small.tobytes()
-    average = sum(points) / len(points)
-    differences = [point - average for point in points]
-    size = math.sqrt(_alike(differences, differences))
-    return [one / size for one in differences] if size else differences
-
-
-def _alike(one: list[float], other: list[float]) -> float:
-    return float(sum(map(mul, one, other)))
-
-
-def _alike_as_part(part: Image.Image, whole: Image.Image) -> float:
-    """Return how alike they are where the part fits best in the whole."""
-    points = _points(part)
-    return max(
-        _alike(points, _points(whole, box))
-        for box in _places(whole.size, part.width / part.height)
-    )
-
-
-def _places(size: tuple[int, int], shape: float) -> Iterator[Box]:
-    """Return the largest parts of a picture with a shape, its width by its height,
-    from one end to the other."""
-    width, height = size
-    part_width = min(float(width), height * shape)
-    part_height = min(float(height), width / shape)
-    across, down = width - part_width, height - part_height
-    for number in range(_PLACES):
-        left = across * number / (_PLACES - 1)
-        top = down * number / (_PLACES - 1)
-        yield (left, top, min(width, left + part_width), min(height, top + part_height))
+def _as_part(part: _Points, whole: _Points) -> float:
+    """Return how close they are where the part fits best in the whole, or 0 when it
+    fits nowhere."""
+    height, width = whole.shape
+    part_height, part_width = part.shape
+    largest = min(width / part_width, height / part_height)
+    best = 0.0
+    for size in _SIZES:
+        across = min(width, round(part_width * largest * size))
+        down = min(height, round(part_height * largest * size))
+        if min(across, down) < _LEAST_EDGE:
+            break
+        resized = cv2.resize(part, (across, down), interpolation=cv2.INTER_AREA)
+        if resized.std() < _LEAST_CONTRAST:
+            continue
+        fits = cv2.matchTemplate(whole, resized, cv2.TM_CCOEFF_NORMED)
+        # Where the whole has one shade, there is nothing to tell, and no number.
+        best = max(best, float(np.nan_to_num(fits, posinf=0.0).max()))
+    return min(best, 1.0)

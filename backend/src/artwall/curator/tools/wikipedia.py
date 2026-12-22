@@ -14,6 +14,7 @@ from artwall.curator.exceptions import (
     ToolProblemError,
 )
 from artwall.curator.tools.answers import Answer
+from artwall.curator.tools.compared import Like, users_work
 from artwall.curator.tools.sources import (
     UNKNOWN_REFERENCE,
     Reference,
@@ -109,12 +110,16 @@ async def read_wikipedia(ctx: RunContext[Workbench], reference: Reference) -> An
     )
 
 
-async def search_wikipedia(ctx: RunContext[Workbench], words: Words) -> Answer:
+async def search_wikipedia(
+    ctx: RunContext[Workbench], words: Words, like: Like = None
+) -> Answer:
     """Search Wikipedia for a work of art. Use it only as a last resort, when no
     other source has the same work.
 
-    Each result has a reference, by which you can look at its picture.
+    Each result has a reference, by which you can look at its picture. With like,
+    their pictures are compared, as search_sources does.
     """
+    users = await users_work(ctx, like)
     in_use = await switched_on(ctx.deps)
     if in_use.wikipedia is None:
         raise ToolProblemError(SEARCHING, SWITCHED_OFF)
@@ -122,4 +127,4 @@ async def search_wikipedia(ctx: RunContext[Workbench], words: Words) -> Answer:
         raise RefusedError(WIKIPEDIA_LAST, OTHERS_FIRST)
     if in_use.wikiart is not None and not ctx.deps.searched_wikiart:
         raise RefusedError(WIKIPEDIA_LAST, WIKIART_FIRST)
-    return await searched(ctx.deps, [in_use.wikipedia], words)
+    return await searched(ctx.deps, [in_use.wikipedia], words, users)

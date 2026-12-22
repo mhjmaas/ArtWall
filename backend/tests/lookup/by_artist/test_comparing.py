@@ -10,13 +10,14 @@ from typing import Any
 
 import pytest
 
+from artwall.lookup.by_artist import comparing as by_artist_comparing
 from artwall.lookup.by_artist.comparing import Compared, compare
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.search import SourceResult
 from artwall.lookup.source import STARTING_SOURCES, Limits, Source
 from support.fake_source import Answer, Museum, open_museum
 from support.lookup_requests import NO_WIKIDATA
-from support.paintings import as_file, landscape
+from support.paintings import as_file, brushwork
 
 QUICK = Limits(per_minute=600_000, at_once=4)
 MUSEUM = replace(STARTING_SOURCES[0], limits=QUICK)
@@ -30,7 +31,7 @@ def pictures() -> Iterator[Museum]:
     """A server with the pictures of 12 works."""
     with open_museum() as server:
         for number in range(12):
-            server.answers[f"/{number}.jpg"] = Answer(as_file(landscape(number)))
+            server.answers[f"/{number}.jpg"] = Answer(as_file(brushwork(number)))
         yield server
 
 
@@ -66,7 +67,7 @@ def at(server: Museum, path: str | None, source: Source = MUSEUM) -> Work:
 
 def test_the_closest_come_first(comparing: Compare, pictures: Museum) -> None:
     works = [at(pictures, f"/{number}.jpg") for number in range(12)]
-    own = as_file(landscape(7).resize((200, 150)), quality=40)
+    own = as_file(brushwork(7).resize((200, 150)), quality=40)
 
     found = comparing(own, works)
 
@@ -88,7 +89,7 @@ def test_what_could_not_be_compared_is_counted(
         at(pictures, "/gone.jpg"),
     ]
 
-    found = comparing(as_file(landscape(1)), works)
+    found = comparing(as_file(brushwork(1)), works)
 
     assert [one.number for one in found.closest] == [0]
     assert (found.without_picture, found.unusable, found.left) == (1, 2, 0)
@@ -97,16 +98,16 @@ def test_what_could_not_be_compared_is_counted(
 def test_pictures_are_asked_for_once(
     comparing: Compare, pictures: Museum, tmp_path: Path
 ) -> None:
-    """Only a small print of each is kept, not the picture."""
+    """Only what is needed to compare them is kept, not the pictures."""
     pictures.answers["/text.jpg"] = Answer(b"no picture")
     works = [at(pictures, f"/{number}.jpg") for number in range(12)]
     works.append(at(pictures, "/text.jpg"))
-    first = comparing(as_file(landscape(1)), works)
+    first = comparing(as_file(brushwork(1)), works)
 
-    assert comparing(as_file(landscape(1)), works) == first
+    assert comparing(as_file(brushwork(1)), works) == first
     assert len(pictures.requests) == 13
     kept = list(tmp_path.glob("source-answers/*"))
-    assert sum(one.stat().st_size for one in kept) < 13 * 5_000
+    assert sum(one.stat().st_size for one in kept) < 13 * 75_000
 
 
 def test_without_enough_time_the_rest_is_left_for_the_next_time(
@@ -114,7 +115,7 @@ def test_without_enough_time_the_rest_is_left_for_the_next_time(
 ) -> None:
     slow = replace(MUSEUM, limits=Limits(per_minute=2, at_once=1))
     works = [at(pictures, f"/{number}.jpg", slow) for number in range(12)]
-    own = as_file(landscape(11))
+    own = as_file(brushwork(11))
 
     first = comparing(own, works, seconds=2)  # The second would come after 30.
     assert (len(first.closest), first.left) == (1, 11)
@@ -132,7 +133,7 @@ def test_a_few_missing_pictures_do_not_keep_the_rest_from_being_compared(
     refuses all of them."""
     works = [at(pictures, f"/{number}.jpg") for number in range(12)]
     gone = [at(pictures, f"/gone/{number}.jpg") for number in range(8)]
-    own = as_file(landscape(9))
+    own = as_file(brushwork(9))
     comparing(own, [*works[:2], *gone])
 
     found = comparing(own, [*gone, *works])
@@ -148,7 +149,7 @@ def test_two_comparisons_at_once_share_what_they_fetch(
 
     async def both() -> list[Compared]:
         courtesy = Courtesy(tmp_path, NO_WIKIDATA)
-        own = as_file(landscape(1))
+        own = as_file(brushwork(1))
         return await asyncio.gather(
             *(compare(own, works, courtesy, seconds=20) for _ in range(2))
         )
@@ -168,39 +169,40 @@ def test_a_source_that_refuses_its_pictures_is_not_asked_for_all(
         pictures.answers[f"/refused/{number}.jpg"] = Answer(b"", 403)
     works = [*refused, *(at(pictures, f"/{n}.jpg", OTHER) for n in range(12))]
 
-    found = comparing(as_file(landscape(3)), works)
+    found = comparing(as_file(brushwork(3)), works)
 
     assert found.closest[0].number == 43
     assert (found.unusable, found.left) == (40, 0)
     assert len([path for path in pictures.paths if "refused" in path]) < 10
 
 
-def test_it_can_stop_at_a_picture_that_is_very_close(
+def test_it_can_stop_when_it_recognizes_the_work(
     comparing: Compare, pictures: Museum
 ) -> None:
     works = [at(pictures, f"/{number}.jpg") for number in range(12)]
-    own = as_file(landscape(4).resize((200, 150)), quality=40)
+    own = as_file(brushwork(4).resize((200, 150)), quality=40)
 
     first = comparing(own, works, passed=set())
 
-    assert (first.very_close, first.closest[0].number) == ((4,), 4)
+    assert (first.recognized, first.closest[0].number) == ((4,), 4)
+    assert [one.number for one in first.closest if one.same] == [4]
     assert (len(first.closest), first.left) == (5, 7)
     assert len(pictures.requests) == 5
 
     # It is known now, so nothing has to be fetched to find it again.
-    assert comparing(own, works, passed=set()).very_close == (4,)
+    assert comparing(own, works, passed=set()).recognized == (4,)
     assert len(pictures.requests) == 5
 
 
-def test_it_goes_on_past_a_very_close_picture_that_was_looked_at(
+def test_it_goes_on_past_a_recognized_picture_that_was_looked_at(
     comparing: Compare, pictures: Museum
 ) -> None:
     works = [at(pictures, f"/{number}.jpg") for number in range(12)]
-    own = as_file(landscape(4))
+    own = as_file(brushwork(4))
 
     done = comparing(own, works, passed={f"{pictures.base}/4.jpg"})
 
-    assert (done.very_close, len(done.closest), done.left) == ((), 12, 0)
+    assert (done.recognized, len(done.closest), done.left) == ((), 12, 0)
 
 
 def test_it_tells_how_many_pictures_it_compared(
@@ -210,6 +212,57 @@ def test_it_tells_how_many_pictures_it_compared(
     works += [at(pictures, "/gone.jpg"), at(pictures, None)]
     told: list[tuple[int, int]] = []
 
-    comparing(as_file(landscape(1)), works, on_compared=lambda *far: told.append(far))
+    comparing(as_file(brushwork(1)), works, on_compared=lambda *far: told.append(far))
 
     assert told == [(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)]
+
+
+def forget_details(data_dir: Path) -> None:
+    """Remove the kept details, as when there is no room for them."""
+    for path in data_dir.glob("source-answers/*.details"):
+        path.unlink()
+
+
+def test_details_that_were_not_kept_are_fetched_again_for_the_closest_only(
+    comparing: Compare,
+    pictures: Museum,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(by_artist_comparing, "CLOSEST_CHECKED", 3)
+    works = [at(pictures, f"/{number}.jpg") for number in range(12)]
+    own = as_file(brushwork(6).resize((200, 150)), quality=40)
+    comparing(as_file(brushwork(1)), works)
+    forget_details(tmp_path)
+
+    found = comparing(own, works)
+
+    assert (found.closest[0].number, found.closest[0].same) == (6, True)
+    assert (len(found.closest), found.left) == (12, 0)
+    assert len(pictures.requests) == 12 + 3
+
+
+def test_a_picture_that_is_gone_since_stays_as_close_as_it_was(
+    comparing: Compare, pictures: Museum, tmp_path: Path
+) -> None:
+    works = [at(pictures, f"/{number}.jpg") for number in range(3)]
+    comparing(as_file(brushwork(1)), works)
+    forget_details(tmp_path)
+    pictures.answers.clear()
+
+    found = comparing(as_file(brushwork(1)), works)
+
+    assert (found.closest[0].number, found.closest[0].same) == (1, False)
+    assert (len(found.closest), found.unusable, found.left) == (3, 0, 0)
+
+
+def test_damaged_details_are_fetched_again(
+    comparing: Compare, pictures: Museum, tmp_path: Path
+) -> None:
+    works = [at(pictures, "/1.jpg")]
+    comparing(as_file(brushwork(1)), works)
+    [kept] = tmp_path.glob("source-answers/*.details")
+    kept.write_bytes(b"damaged")
+
+    assert comparing(as_file(brushwork(1)), works).closest[0].same
+    assert len(pictures.requests) == 2

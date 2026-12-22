@@ -21,7 +21,7 @@ from support.fake_source import Museum
 from support.fake_wikiart import BY_ARTIST, WikiArt, painting
 from support.fake_wikidata import Wikidata
 from support.lookup_requests import add_museum
-from support.paintings import as_file, landscape
+from support.paintings import as_file, brushwork
 from support.queue_requests import queue_until
 from support.scripted_model import Script, Turn
 from support.wikiart_requests import give_keys
@@ -188,7 +188,7 @@ def only_in_wikiart(client: TestClient, wikiart: WikiArt, wikidata: Wikidata) ->
         painting(number, f"Snow {number}", ARTIST, 1878) for number in range(70)
     ]
     wikiart.pictures = {
-        one["id"]: as_file(landscape(number))
+        one["id"]: as_file(brushwork(number))
         for number, one in enumerate(wikiart.paintings)
     }
 

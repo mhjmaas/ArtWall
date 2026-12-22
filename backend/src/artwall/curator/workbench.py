@@ -107,12 +107,10 @@ class Workbench:
     # When WikiArt can be asked again, once this task could not ask it. The task
     # ends then, because it is to start over.
     waits_until: float | None = None
-    # The addresses of pictures so close to the user's that a comparison stopped
-    # for the model to look. It goes on past them when it is asked again.
-    very_close: set[str] = field(default_factory=set)
-    # How close Artwall found the picture of a result to that of a work, by the ID of
-    # the work and the address of the result's picture.
-    closeness: dict[tuple[str, str], float] = field(default_factory=dict)
+    # The results in whose pictures Artwall recognized a work of the user, by the ID of
+    # that work and the address of the picture. A comparison stops at one for the model
+    # to look, and goes on past it when it is asked again.
+    recognized: set[tuple[str, str]] = field(default_factory=set)
     _tools_running: int = 0
 
     def pictures_arrive(self, pictures: Collection[bytes]) -> None:

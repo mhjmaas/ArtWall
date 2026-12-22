@@ -57,9 +57,14 @@ Only the server contacts sources, with the search words and what the settings sa
 
 ### Comparing pictures
 
-When no search finds a clear match and the artist is known, the Curator goes through the works that the sources have of that artist: at most 2,000 of each source, or 100 of The Met. Artwall keeps a gray copy of at most 64px of each picture and compares those with yours. That recognizes other sizes and colors, frames, mats, and parts that were cut off.
+Artwall compares the pictures of what a search finds with yours. When no search finds a clear match and the artist is known, the Curator goes through the works that the sources have of that artist: at most 2,000 of each source, or 100 of The Met. Those whose title or year is most like that of your file come first.
 
-A comparison stops after 90 seconds, and the next one goes on from there. The lists and copies are kept for 30 days, up to 200MB in all, in `DATA_DIR/source-answers`.
+Pictures are compared in two ways, on the server:
+
+- **How close they are:** a gray copy of at most 64px of one is tried everywhere on the other, in ten sizes. This quickly tells which of many could be the same work, also with other colors, a frame, or a mat, or when parts were cut off. Works that are only alike can be as close.
+- **Whether it is the same work:** each picture has up to 500 details that are easy to find again (SIFT, with OpenCV). When at least 10 of them are in both pictures, in the same places towards each other, it is the same work. In a trial with real pictures, the same works shared 58 or more, and others at most 5, also Van Gogh's other version of the same painting. Soft pictures, such as an evening sky, have too few details, so the Curator has to look at those itself.
+
+A comparison stops when it recognizes the work, or after 90 seconds, and the next one goes on from there. The lists, copies, and details are kept for 30 days, up to 200MB in all, in `DATA_DIR/source-answers`. When there is no more room, the details go first, and the pictures of the 50 closest works are fetched again when needed.
 
 ## The Curator
 
@@ -76,7 +81,7 @@ Pictures travel inside the request, so the model never has to reach Artwall. A r
 Artwall checks what the model wants to save, whatever the model says:
 
 - A match is a result that a source returned in that task. The title, artist, year, and link come from that result, and not from the model's text.
-- A match with another title than the file's is only saved after the Curator has looked at both pictures. When it cannot see pictures, the artist has to be the same, and Artwall's own comparison has to find the pictures at least 0.95 close.
+- A match with another title than the file's is only saved after the Curator has looked at both pictures. When it cannot see pictures, the artist has to be the same, and Artwall's own comparison has to recognize the work by its details.
 - A description is rewritten from the match, Wikipedia, or WikiArt, in at most 500 characters. One from the file or the user is never rewritten.
 - A style, tag, or collection is one that it may use. It can suggest new ones, which wait until a user adds them.
 - What a user filled in, cleared, or removed never changes.

@@ -2,7 +2,7 @@
 
 A title in a file can be wrong. Then only the picture tells that a result is the same
 work, so the Curator has to have looked at it. For a model that sees no pictures,
-Artwall's own comparison has to have found them very close.
+Artwall's own comparison has to have recognized it.
 """
 
 from __future__ import annotations
@@ -17,7 +17,6 @@ from artwall.artworks.search_text import searchable
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.art import place_of
 from artwall.curator.workbench import Workbench
-from artwall.lookup.by_artist.likeness import VERY_CLOSE
 from artwall.lookup.recent_results import FoundResult
 
 NOT_ACCEPTED = "The details did not pass Artwall’s check, so the Curator corrects them"
@@ -34,11 +33,11 @@ LONGER_TITLE = (
     " the same work, or another work like it, and only the pictures tell."
 )
 CANNOT_LOOK = (
-    " You do not see pictures, and Artwall did not find this one very close to the"
-    " user's. If it was not compared yet, use list_artist_works with the artist, and"
-    " with the ID of the work as like. A result by the same artist with a closeness of"
-    f" at least {VERY_CLOSE} is accepted. Otherwise say “no clear match”, with this"
-    " result among those you considered."
+    " You do not see pictures, and Artwall did not recognize the user's work in this"
+    " one. If it was not compared yet, use list_artist_works with the artist, and"
+    " with the ID of the work as like. A result by the same artist with same_picture"
+    " is accepted. Otherwise say “no clear match”, with this result among those you"
+    " considered."
 )
 COMPARED = (
     "Artwall’s comparison of the pictures confirmed it; the Curator did not see them."
@@ -141,21 +140,21 @@ def _is_by(record: ArtworkRecord, artist: str | None) -> bool:
     return bool(shared) and (names[-1] in shared or len(set(shared)) >= 2)
 
 
-def _is_very_close(
+def _is_recognized(
     workbench: Workbench, record: ArtworkRecord, found: FoundResult
 ) -> bool:
-    """Tell whether Artwall found the pictures so close that they are most likely of
-    the same work, by the same artist."""
-    compared = workbench.closeness.get((record.id, found.result.picture or ""), 0.0)
-    return compared >= VERY_CLOSE and _is_by(record, found.result.artist)
+    """Tell whether Artwall recognized the work in the picture of a result by the same
+    artist."""
+    compared = (record.id, found.result.picture or "") in workbench.recognized
+    return compared and _is_by(record, found.result.artist)
 
 
 def check_title(
     workbench: Workbench, record: ArtworkRecord, found: FoundResult, *, replaces: bool
 ) -> str:
     """Refuse a match that has another title than the file, unless the model has seen
-    both pictures, or, when it sees none, Artwall found them very close. Return what
-    the notes have to tell about that, and nothing otherwise."""
+    both pictures, or, when it sees none, Artwall recognized the work. Return what the
+    notes have to tell about that, and nothing otherwise."""
     result = found.result
     if not result.title:
         return ""  # Then it changes no title.
@@ -168,7 +167,7 @@ def check_title(
     if workbench.sees_pictures:
         if not {record.id, found.reference} <= workbench.looked_at:
             raise RefusedError(NOT_ACCEPTED, why + LOOK_FIRST)
-    elif _is_very_close(workbench, record, found):
+    elif _is_recognized(workbench, record, found):
         told.append(COMPARED)
     else:
         raise RefusedError(NOT_ACCEPTED, why + CANNOT_LOOK)

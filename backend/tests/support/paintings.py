@@ -24,6 +24,21 @@ def landscape(number: int, size: tuple[int, int] = (480, 360)) -> Image.Image:
     return image
 
 
+def brushwork(number: int, size: tuple[int, int] = (960, 720)) -> Image.Image:
+    """Return a landscape with the strokes of a brush, which are details to recognize
+    it by."""
+    drawn = random.Random(number)
+    image = landscape(number, size)
+    draw = ImageDraw.Draw(image)
+    for _ in range(500):
+        x, y = drawn.randrange(size[0]), drawn.randrange(size[1])
+        end = (x + drawn.randrange(-40, 40), y + drawn.randrange(-25, 25))
+        shade = drawn.randrange(20, 235)
+        color = (shade, drawn.randrange(20, 235), shade // 2)
+        draw.line(((x, y), end), fill=color, width=drawn.randrange(3, 14))
+    return image
+
+
 def as_file(image: Image.Image, kind: str = "JPEG", quality: int = 85) -> bytes:
     """Return a picture as the content of a file."""
     content = BytesIO()

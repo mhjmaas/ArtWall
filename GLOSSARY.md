@@ -145,12 +145,16 @@ The Curator's short explanation of what it found and why, in plain text.
 _Avoid_: comments, log
 
 **Match**:
-A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall found the pictures at least 0.95 close, which the notes say.
+A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin. Without one, the work is "Unable to match", and the results that the Curator considered are kept with it. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say.
 _Avoid_: hit, identification
 
 **Print**:
-A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself for a model that sees pictures; for one that does not, see Match.
+A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself, because works that are only alike can be as close.
 _Avoid_: fingerprint, hash, embedding
+
+**Details of a picture**:
+Up to 500 small spots of a picture, such as the ends of strokes, by which Artwall recognizes the same work in another picture, also when a part was cut off, a frame is around it, or its colors differ. Another version of a painting does not share them. A soft picture has too few to tell. Not to be confused with the details of an artwork, such as its title and artist.
+_Avoid_: features, keypoints, descriptors
 
 **Trial of the Curator**:
 Curating many works with the connected model in each way of working, into a report page that the owner marks right or wrong, without changing the catalog.
