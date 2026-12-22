@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Page, Route, expect
 
 from pages.filter_drawer import (
     collection,
@@ -226,6 +226,26 @@ def test_favorites_stand_apart_and_narrow_the_collections(
         wait_for_titles(page, ["A 001"])
         expect(page.locator(".favorites-option .option-count")).to_have_text("2")
         assert "Sidecar" not in page.locator("body").inner_text()
+
+
+def test_a_kind_or_status_of_a_newer_artwall_is_left_out(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """A tab can still be open from before an update."""
+
+    def answer(route: Route) -> None:
+        response = route.fetch()
+        options = response.json()
+        for group in ("kinds", "statuses"):
+            options[group].insert(0, {"name": "from-later", "count": 1})
+        route.fulfill(response=response, json=options)
+
+    with open_library(browser, tmp_path, {"A": 2, "B": 1}) as page:
+        page.route("**/api/art/options", answer)
+        open_filters(page)
+        open_tab(page, "Kind and status")
+        expect(page.get_by_role("checkbox", name="Other")).to_be_visible()
+        expect(page.get_by_text("from-later")).to_have_count(0)
 
 
 def test_failed_options_can_be_loaded_again(browser: Browser, tmp_path: Path) -> None:

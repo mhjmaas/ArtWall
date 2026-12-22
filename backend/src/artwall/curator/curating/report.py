@@ -145,6 +145,8 @@ def _rows(tried: Tried) -> str:
             f'<td class="new">{_text(new)}</td></tr>'
         )
     status = _STATUSES[after.curation_status]
+    if after.match_not_confirmed:
+        status += ". Match not confirmed"
     rows.append(
         f"<tr><th>Status</th><td>{_STATUSES[tried.before.curation_status]}</td>"
         f'<td class="new">{status}</td></tr>'

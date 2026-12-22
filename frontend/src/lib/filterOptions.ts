@@ -108,16 +108,23 @@ function isNameChoices(value: unknown): value is NameChoice[] {
   return Array.isArray(value) && value.every(isNameChoice);
 }
 
-function isValueChoices<T extends string>(
-  value: unknown,
+/** The options as the server tells them, which can have kinds and statuses of a newer
+ * Artwall, because a tab stays open during an update. */
+type ToldOptions = Omit<FilterOptions, "kinds" | "statuses"> & {
+  kinds: NameChoice[];
+  statuses: NameChoice[];
+};
+
+function knownChoices<T extends string>(
+  choices: NameChoice[],
   isValue: (name: unknown) => name is T,
-): value is ValueChoice<T>[] {
-  return (
-    isNameChoices(value) && value.every(({ name }) => isValue(name))
+): ValueChoice<T>[] {
+  return choices.filter((choice): choice is ValueChoice<T> =>
+    isValue(choice.name),
   );
 }
 
-function isFilterOptions(value: unknown): value is FilterOptions {
+function isToldOptions(value: unknown): value is ToldOptions {
   return (
     isRecord(value) &&
     isOptionSummary(value.favorites) &&
@@ -132,13 +139,22 @@ function isFilterOptions(value: unknown): value is FilterOptions {
     isStringArray(value.style_choices) &&
     isStringArray(value.tag_choices) &&
     isStringArray(value.collection_choices) &&
-    isValueChoices(value.kinds, isKind) &&
-    isValueChoices(value.statuses, isStatusFilter)
+    isNameChoices(value.kinds) &&
+    isNameChoices(value.statuses)
   );
 }
 
-export function requestFilterOptions(
+export async function requestFilterOptions(
   options?: RequestInit,
 ): Promise<FilterOptions> {
-  return requestValidated("/api/art/options", options, isFilterOptions);
+  const told = await requestValidated(
+    "/api/art/options",
+    options,
+    isToldOptions,
+  );
+  return {
+    ...told,
+    kinds: knownChoices(told.kinds, isKind),
+    statuses: knownChoices(told.statuses, isStatusFilter),
+  };
 }

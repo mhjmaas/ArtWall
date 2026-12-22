@@ -166,8 +166,8 @@ def title_to_search(workbench: Workbench, record: ArtworkRecord) -> TitleAlone |
 def shorter_to_search(workbench: Workbench, record: ArtworkRecord) -> TitleAlone | None:
     """Return the title without its ending, once the search for the whole title is over
     and the work was not recognized. Whoever searches the whole title goes on with this
-    one, so another search in the same turn leaves it alone. None when it has no ending, or for the reasons for which
-    the title is not searched."""
+    one, so another search in the same turn leaves it alone. None when it has no ending,
+    or for the reasons for which the title is not searched."""
     if record.id in workbench.searched_shorter or not _can_search(workbench, record):
         return None
     title = title_alone(record)

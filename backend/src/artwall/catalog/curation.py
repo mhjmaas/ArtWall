@@ -31,8 +31,6 @@ def without_a_match(earlier: CurationStatus) -> CurationStatus:
 # The keys of the names that the Curator may not use, by list.
 SwitchedOff = Mapping[ListName, Collection[str]]
 Value = str | int
-# What a match says about a work. Sources often differ about the year.
-_FACTS: tuple[OriginField, ...] = ("title", "artist", "year")
 CURATOR = Origin("curator")
 
 
@@ -231,16 +229,21 @@ def _match_not_confirmed(
     if "details" not in choices.parts or curation.status != "curated":
         return record.match_not_confirmed
     kept = [
-        name for name in _FACTS if name not in saved and _from_a_source(record, name)
+        (name, origin)
+        for name, origin in record.origins.fields.items()
+        if name not in saved and _is_a_source(origin)
     ]
     if curation.match_not_confirmed:
         adds = any(_is_a_source(origin) for _, origin in saved.values())
         return adds or not kept or record.match_not_confirmed
-    # Another work can be confirmed, which tells nothing about the one that it keeps.
-    return record.match_not_confirmed and any(
-        name_key(str(getattr(record, name))) != name_key(str(curation.fields[name][0]))
-        for name in kept
-        if name != "year" and name in curation.fields
+    # Two works can have the same title and artist, so each detail that stays has to be
+    # from the confirmed match, or say the same as it.
+    links = {(origin.name, origin.link) for _, origin in curation.fields.values()}
+    says = {name: name_key(str(value)) for name, (value, _) in curation.fields.items()}
+    return record.match_not_confirmed and not all(
+        (origin.link and (origin.name, origin.link) in links)
+        or says.get(name) == name_key(str(getattr(record, name)))
+        for name, origin in kept
     )
 
 

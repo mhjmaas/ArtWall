@@ -28,7 +28,10 @@ from artwall.curator.curating.choosing import (
     usable,
 )
 from artwall.curator.curating.description import Description, described
-from artwall.curator.curating.matching.confirmed import STILL_NOT_CONFIRMED
+from artwall.curator.curating.matching.confirmed import (
+    OTHERS_NOT_CONFIRMED,
+    STILL_NOT_CONFIRMED,
+)
 from artwall.curator.curating.matching.match import Match, match_of
 from artwall.curator.curating.matching.overruled import overruled
 from artwall.curator.curating.matching.results import (
@@ -102,11 +105,11 @@ def _not_confirmed(
     stored: ArtworkRecord, curation: Curation, choices: Choices, match: Match | None
 ) -> str:
     """Return what the notes tell when the match that the work ends up with is not
-    confirmed: this one, or the one that it had and keeps."""
+    confirmed: this one, or one from before of which it keeps details."""
     if not apply_curation(stored, curation, choices).match_not_confirmed:
         return ""
-    if match and match.not_confirmed and "details" in choices.parts:
-        return match.not_confirmed
+    if match and "details" in choices.parts:
+        return match.not_confirmed or OTHERS_NOT_CONFIRMED
     return STILL_NOT_CONFIRMED
 
 

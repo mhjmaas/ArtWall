@@ -83,6 +83,7 @@ class Questions:
     style: set[str] = field(default_factory=set)
     tags: set[str] = field(default_factory=set)
     overruled: set[str] = field(default_factory=set)
+    better_match: set[str] = field(default_factory=set)
 
     def ask_before_saving(
         self,
@@ -100,8 +101,10 @@ class Questions:
         that is new, or when there are no styles to choose from."""
         told: dict[str, object] = {}
         problem = ""
-        if overruled and artwork_id not in self.overruled:
-            self.overruled.add(artwork_id)
+        # A model can give another result first, and then give the work up.
+        asked = self.overruled if gives_up else self.better_match
+        if overruled and artwork_id not in asked:
+            asked.add(artwork_id)
             told = about_overruled(
                 overruled, gives_up=gives_up, sees_pictures=sees_pictures
             )

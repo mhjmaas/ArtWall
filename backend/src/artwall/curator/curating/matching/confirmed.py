@@ -35,6 +35,9 @@ NOT_COMPARED = (
     "Match not confirmed: Artwall did not recognize your work in the picture from"
     " {source}, and the Curator did not look at both pictures."
 )
+OTHERS_NOT_CONFIRMED = (
+    "A picture confirmed this match, but not the details that stay from an earlier one."
+)
 STILL_NOT_CONFIRMED = "The match from before stays, and is still not confirmed."
 
 

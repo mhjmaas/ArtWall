@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from artwall.artworks.origins import Origin
+from artwall.artworks.origins import Origin, OriginField
 from artwall.catalog.choices import EVERYTHING, Choices, chosen
 from artwall.catalog.curation import Curation
 from artwall.catalog.edit import ArtworkEdit
@@ -132,7 +132,8 @@ def test_filling_in_only_what_is_missing_confirms_only_the_match_that_it_has(
 ) -> None:
     """Its title stays, so a match with another one says nothing about it."""
     catalog.save_curation(work, NOT_CONFIRMED)
-    other = {"title": (title, OTHER), "artist": ("Paul Signac", OTHER)}
+    other = {**CONFIRMED.fields, "title": (title, OTHER)}
+    other |= {"artist": ("Paul Signac", OTHER), "year": (1912, OTHER)}
 
     catalog.save_curation(work, replace(CONFIRMED, fields=other), choices=MISSING_ONLY)
 
@@ -178,3 +179,87 @@ def test_a_waiting_work_that_is_no_art_any_more_has_no_match_and_no_mark(
     assert record is not None
     assert record.curation_status == "not-curated"
     assert not record.match_not_confirmed
+
+
+OIL = Origin("source", "The Met", "https://met.example/oil")
+WATERCOLOUR = Origin("source", "Wikidata", "https://wikidata.example/watercolour")
+TITLE, ARTIST = "Light at Two Lights", "Edward Hopper"
+TOLD = "The light in Maine. Hopper painted it in oil."
+
+
+def hopper(origin: Origin, year: int | None, description: str | None) -> Curation:
+    """A match with what the source of this origin tells."""
+    fields: dict[OriginField, tuple[str | int, Origin]] = {
+        "title": (TITLE, origin),
+        "artist": (ARTIST, origin),
+    }
+    if year:
+        fields["year"] = (year, origin)
+    if description:
+        rewritten = Origin("curator", origin.name, origin.link)
+        fields["description"] = (description, rewritten)
+    return Curation("curated", "Found it.", fields=fields)
+
+
+@pytest.mark.parametrize(
+    ("oil", "confirmed", "choices", "marked"),
+    [
+        ((1929, None), (1927, None), MISSING_ONLY, True),
+        ((None, TOLD), (1927, None), MISSING_ONLY, True),
+        ((1929, None), (1929, None), MISSING_ONLY, False),
+        ((None, None), (1927, None), MISSING_ONLY, False),
+        ((1929, None), (None, None), EVERYTHING, True),
+        ((1929, TOLD), (1927, None), EVERYTHING, True),
+        ((1929, TOLD), (1927, "Watercolour on paper."), EVERYTHING, False),
+    ],
+    ids=[
+        "another year stays",
+        "a description stays",
+        "the same year",
+        "nothing else stays",
+        "a year that the match lacks stays",
+        "a description that the match lacks stays",
+        "all is replaced",
+    ],
+)
+def test_the_mark_stays_with_a_detail_that_the_confirmed_match_does_not_confirm(
+    catalog: Catalog,
+    work: str,
+    oil: tuple[int | None, str | None],
+    confirmed: tuple[int | None, str | None],
+    choices: Choices,
+    marked: bool,
+) -> None:
+    """The oil painting has the title and the artist of the user's watercolour."""
+    wrong = replace(hopper(OIL, *oil), match_not_confirmed=True)
+    catalog.save_curation(work, wrong)
+
+    catalog.save_curation(work, hopper(WATERCOLOUR, *confirmed), choices=choices)
+
+    assert is_marked(catalog, work) is marked
+
+
+def test_a_run_that_confirms_the_same_result_confirms_all_that_came_from_it(
+    catalog: Catalog, work: str
+) -> None:
+    """Also a description that it does not give again."""
+    first = replace(hopper(OIL, 1929, TOLD), match_not_confirmed=True)
+    catalog.save_curation(work, first)
+
+    catalog.save_curation(work, hopper(OIL, None, None), choices=MISSING_ONLY)
+
+    assert not is_marked(catalog, work)
+
+
+def test_what_the_user_filled_in_never_keeps_the_mark(
+    catalog: Catalog, work: str
+) -> None:
+    mine = ArtworkEdit({"title": "Mine", "year": 1900, "description": "My own."})
+    catalog.save_edit(work, mine)
+    wrong = replace(hopper(OIL, 1929, TOLD), match_not_confirmed=True)
+    catalog.save_curation(work, wrong)
+    assert is_marked(catalog, work)
+
+    catalog.save_curation(work, hopper(WATERCOLOUR, 1927, None))
+
+    assert not is_marked(catalog, work)

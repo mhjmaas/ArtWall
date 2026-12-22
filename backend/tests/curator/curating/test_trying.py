@@ -68,6 +68,20 @@ def test_the_curator_curates_works_into_a_report_and_changes_nothing(
     assert SNEAKY_FILE.removesuffix(".jpg") in page
 
 
+def test_the_report_tells_which_matches_no_picture_confirmed(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    """The Curator looks at no picture, and only one work has the title of its match."""
+    for _ in range(3):
+        search, _, save = matching_each("La Rochelle").turns
+        scripts.append(Script([search, save]))
+
+    ways = [WAYS["one+step-by-step"]]
+    report = asyncio.run(try_curating(client.app.state.curator, works=3, ways=ways))  # type: ignore[attr-defined]
+
+    assert report.read_text().count("Curated. Match not confirmed</td>") == 1
+
+
 def test_works_are_not_taken_together_by_an_artist_that_the_curator_may_not_know(
     client: TestClient, scripts: list[Script], art_root: Path
 ) -> None:

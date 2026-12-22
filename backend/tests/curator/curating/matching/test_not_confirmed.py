@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import Choices
+from artwall.catalog.choices import Choices, chosen
 from artwall.curator.store import ModelStore
 from support.curating import (
     LA_ROCHELLE,
@@ -32,6 +32,9 @@ NO_PICTURE = "Match not confirmed: Museum 1 gave no picture to compare."
 NOT_COMPARED = (
     "Match not confirmed: Artwall did not recognize your work in the picture from"
     " Museum 1, and the Curator did not look at both pictures."
+)
+OTHERS_STAY = (
+    "A picture confirmed this match, but not the details that stay from an earlier one."
 )
 STILL = "The match from before stays, and is still not confirmed."
 WITHOUT_PICTURE = {**LA_ROCHELLE, "id": 3, "image_id": None}
@@ -205,6 +208,43 @@ def test_saving_the_recognized_result_after_that_confirms_the_match(
     work = details(client, signac)
     assert work["match_not_confirmed"] is False
     assert work["origins"]["title"]["link"] == "https://museum.example/works/1"
+
+
+def test_giving_the_work_up_after_that_is_asked_about_as_well(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    """Each question once, however the model changes its mind."""
+    museum.answers["/search"] = {"data": [WITHOUT_PICTURE, LA_ROCHELLE]}
+    bare = _by_picture(signac, has_picture=False)
+    give_up = saving(signac, notes="Not sure.")
+
+    script = run(
+        client, scripts, signac, comparing(signac), bare, give_up, bare, give_up
+    )
+
+    first, second, third, fourth = script.answers[1:]
+    assert "no picture confirms the result that you gave" in first["problem"]
+    assert "so there is a match" in second["problem"]
+    assert "saved" in third
+    assert "saved" in fourth
+    assert details(client, signac)["curation_status"] == "unable-to-match"
+
+
+def test_the_notes_tell_when_details_stay_that_the_match_does_not_confirm(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    museum.answers["/search"] = {"data": [{**WITHOUT_PICTURE, "date_start": 1929}]}
+    run(client, scripts, signac, SEARCH, matching(signac))
+    museum.answers["/search"] = {"data": [LA_ROCHELLE]}
+    comparing_again: Turn = [("search_sources", {"words": "Signac", "like": signac})]
+    save = matching(signac, style=None, tags=None)
+    scripts.append(Script([comparing_again, save]))
+
+    curated(client, signac, chosen(["details"], again=False))
+
+    work = details(client, signac)
+    assert (work["year"], work["match_not_confirmed"]) == (1929, True)
+    assert work["curators_notes"] == f"Found it. {OTHERS_STAY}"
 
 
 def test_a_recognized_picture_by_another_artist_is_no_reason_to_ask(
