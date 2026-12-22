@@ -6,6 +6,7 @@ hands Artwall an address. Only the references of its own task are accepted.
 
 from __future__ import annotations
 
+import asyncio
 from typing import Annotated
 
 from fastapi.concurrency import run_in_threadpool
@@ -19,7 +20,7 @@ from artwall.curator.exceptions import (
     ToolProblemError,
 )
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.compared import Like, users_work
+from artwall.curator.tools.compared import SECONDS_TO_DECIDE, Like, users_work
 from artwall.curator.tools.pictures import small_copy
 from artwall.curator.tools.references import (
     UNKNOWN_REFERENCE,
@@ -43,6 +44,8 @@ from artwall.lookup.recent_results import FoundResult
 from artwall.lookup.spent import SourceSpentError
 from artwall.lookup.wikiart.details import completed
 
+SECONDS_FOR_MORE = 20.0
+"""How long details may take that a task can do without."""
 Words = Annotated[str, Field(min_length=1, max_length=200)]
 OTHERS_FIRST = "Search the other sources first, with search_sources."
 ASK_WIKIART = (
@@ -131,6 +134,28 @@ async def with_details(ctx: RunContext[Workbench], found: FoundResult) -> FoundR
     except SourceSpentError as spent:
         raise waiting(ctx.deps, spent) from spent
     except SourceError:
+        return found
+    return full or found
+
+
+async def with_more_details(
+    ctx: RunContext[Workbench], found: FoundResult
+) -> FoundResult:
+    """Return a result with all its details when they are quick to get, and otherwise as
+    it is. It is for details that a task can do without, so it never ends the task: not
+    when an hour is spent, and not for a slow source."""
+    library = ctx.deps.library
+    seconds = min(SECONDS_FOR_MORE, ctx.deps.seconds_left() - SECONDS_TO_DECIDE)
+    try:
+        async with asyncio.timeout(max(0.0, seconds)):
+            full = await completed(
+                found.reference,
+                library.sources,
+                library.recent,
+                library.courtesy,
+                priority=Priority.CURATOR,
+            )
+    except (SourceError, TimeoutError):  # A spent hour is a SourceError too.
         return found
     return full or found
 

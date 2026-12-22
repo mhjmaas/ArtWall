@@ -12,6 +12,7 @@ from collections.abc import Sequence
 
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.search_text import searchable
 from artwall.curator.curating.artists import is_by, told_artist
 from artwall.curator.curating.confirmed import (
     LOOK_FIRST,
@@ -49,6 +50,11 @@ _GENERAL_WORDS = frozenset(
     " autoportrait etude morte paysage tete vue"
     " landschap portret stilleven zelfportret".split()
 )
+# What says that it is another work than the one that is called the same.
+_OTHER_VERSIONS = frozenset(
+    "copy replica reproduction sketch study variant version"
+    " kopie skizze studie fassung copie esquisse etude schets".split()
+)
 
 
 def has_same_title(
@@ -71,6 +77,22 @@ def has_same_title(
         for own in (record.title, *file_names_of(record))
         for title in titles
     )
+
+
+def same_title(some: Sequence[str], others: Sequence[str], artist: str) -> bool:
+    """Tell whether two results have the same title, in some language. Neither may only
+    have more words, as a study for the work has."""
+    artists = words_of(artist)
+    return any(_says_the_same(one, other, artists) for one in some for other in others)
+
+
+def _says_the_same(one: str, other: str, artists: set[str]) -> bool:
+    if searchable(one) == searchable(other):
+        return True
+    ours, theirs = words_of(one) - artists, words_of(other) - artists
+    if _numbers(one) != _numbers(other) or (ours ^ theirs) & _OTHER_VERSIONS:
+        return False
+    return share_most(ours, theirs)
 
 
 def _is_same(own: str, title: str, artists: set[str]) -> bool:

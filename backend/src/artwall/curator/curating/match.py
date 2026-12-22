@@ -14,8 +14,9 @@ from artwall.curator.curating.confirmed import check_artist
 from artwall.curator.curating.results import facts_of, found_in_task
 from artwall.curator.curating.staying import told_more
 from artwall.curator.curating.titles import check_title
+from artwall.curator.curating.years import YEAR_FROM, year_from_another
 from artwall.curator.tools.searching import result_for_model
-from artwall.curator.tools.sources import with_details
+from artwall.curator.tools.sources import with_details, with_more_details
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -30,7 +31,8 @@ class Match:
     other_title: str = ""
     """What the notes have to tell about another title than the file's."""
     late: dict[str, object] = field(default_factory=dict)
-    """What the model has to hear, because the source told it only now."""
+    """What the model has to hear: what a source told only now, and where a year came
+    from that this result does not name."""
 
 
 async def match_of(
@@ -59,4 +61,34 @@ async def match_of(
             "more": told_more(stored, choices, "curated"),
         }
     fields = facts_of(found)
+    if (
+        "year" in fields
+        or stored.year
+        or why_it_stays(stored, "year", choices, "curated") is not None
+    ):
+        return Match(found, fields, other_title, late)
+    late |= await _add_year(ctx, record.id, found, fields)
     return Match(found, fields, other_title, late)
+
+
+async def _add_year(
+    ctx: RunContext[Workbench],
+    artwork_id: str,
+    match: FoundResult,
+    fields: dict[OriginField, tuple[Value, Origin]],
+) -> dict[str, object]:
+    """Add the year of another result that is surely the same work, if there is one.
+    Return what the model has to hear about it."""
+    before = year_from_another(ctx.deps, artwork_id, match)
+    if before is None or before.result.year is None:
+        return {}
+    # Only for the link, so the match and the year do not wait for it.
+    other = await with_more_details(ctx, before)
+    fields["year"] = (before.result.year, other.origin)
+    told: dict[str, object] = {
+        "year": YEAR_FROM.format(year=before.result.year, source=other.source.name)
+    }
+    if other.result != before.result:
+        # The source will not tell this again, when the model still chooses that one.
+        told["year_result"] = result_for_model(other.reference, other.result)
+    return told
