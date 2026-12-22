@@ -20,13 +20,14 @@ WATCH_ZOOM = """() => {
     const seen = new Set();
     window.zoomSeen = new Promise((resolve) => {
         const look = () => {
-            for (const motion of document.getAnimations()) {
+            const zooming = document.documentElement.dataset.zoom !== undefined;
+            // The slide to another artwork may still be going on before the zoom.
+            for (const motion of zooming ? document.getAnimations() : []) {
                 const part = motion.effect?.pseudoElement;
                 if (part?.startsWith('::view-transition')) {
                     seen.add(`${part} ${motion.animationName ?? 'camera'}`);
                 }
             }
-            const zooming = document.documentElement.dataset.zoom !== undefined;
             if (seen.size > 0 && !zooming) {
                 resolve([...seen]);
             } else {
