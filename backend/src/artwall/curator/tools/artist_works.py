@@ -4,7 +4,6 @@ title: listing them, and finding those whose pictures are closest to the user's.
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
 from typing import Annotated
 
 from pydantic import Field
@@ -21,16 +20,14 @@ from artwall.curator.tools.compared import (
     remember_same,
     users_work,
 )
+from artwall.curator.tools.listing import Works, works_in
 from artwall.curator.tools.places import file_names_of
-from artwall.curator.tools.sources import result_for_model, switched_on, waiting
+from artwall.curator.tools.searching import result_for_model, switched_on, waiting
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Compared, compare
 from artwall.lookup.by_artist.likely import likely_first
 from artwall.lookup.by_artist.listed import artist_key
-from artwall.lookup.by_artist.listing import can_list, works_by
-from artwall.lookup.client import SourceError
 from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.search import SourceResult
 from artwall.lookup.source import Source
 from artwall.lookup.spent import SourceSpentError
 
@@ -44,8 +41,6 @@ SECONDS_TO_DECIDE = 150.0
 Artist = Annotated[
     str, Field(min_length=1, max_length=200, description="The artist’s full name.")
 ]
-CANNOT_LIST = "It cannot list works by artist."
-NOT_FOUND = "It does not know an artist with this name."
 OTHERS_FIRST = "Ask the other sources first, with list_artist_works."
 TELL_SECONDS = 0.5
 """How often users see how many pictures it has compared, at most."""
@@ -68,20 +63,6 @@ DECIDE = (
     "This task has no time to compare the rest. Decide with those that were compared,"
     " and say in the notes how many are left."
 )
-
-Works = list[tuple[Source, SourceResult]]
-
-
-@dataclass(frozen=True)
-class _Listed:
-    """What the sources have of an artist."""
-
-    told: list[dict[str, object]]
-    """What each has, for the model."""
-    steps: list[str]
-    failed: list[str]
-    """The steps for the sources that did not answer."""
-    works: Works
 
 
 async def list_artist_works(
@@ -129,7 +110,7 @@ async def _listed(
     # Before asking the sources, which can take long.
     ctx.deps.doing(f"Looking up the works by {artist}")
     compared_with = await users_work(ctx, like, DOING)
-    listed = await _works(ctx.deps, sources, artist)
+    listed = await works_in(ctx.deps, sources, artist)
     works, steps = listed.works, listed.steps
     if compared_with is None:
         found = _on_page(ctx.deps, works, page)
@@ -221,46 +202,6 @@ async def _closest(
         "pictures": _counted(compared, what_next),
     }
     return found, f"Compared the picture with {_number(compared)}"
-
-
-async def _works(workbench: Workbench, sources: list[Source], artist: str) -> _Listed:
-    """Ask the sources one after the other. One that fails tells why, except that an
-    hour that is spent ends it."""
-    told: list[dict[str, object]] = []
-    steps: list[str] = []
-    failed: list[str] = []
-    works: Works = []
-    for source in sources:
-        if not can_list(source):
-            told.append({"source": source.name, "problem": CANNOT_LIST})
-            continue
-        try:
-            found = await works_by(source, artist, workbench.library.courtesy)
-        except SourceSpentError:
-            raise
-        except SourceError as error:
-            told.append({"source": source.name, "problem": str(error)})
-            failed.append(f"Could not list works in {source.name}: {error}")
-            steps.append(failed[-1])
-            continue
-        if not found.results and found.complete:
-            told.append({"source": source.name, "problem": NOT_FOUND})
-            steps.append(f"Found no works by {artist} in {source.name}")
-            continue
-        count = len(found.results)
-        about: dict[str, object] = {"source": source.name, "works": count}
-        if not found.complete:
-            about["not_all"] = (
-                f"It has more, of which these are {count}."
-                if found.total is None
-                else f"It has {found.total}, of which these are {count}."
-            )
-        told.append(about)
-        works += [(source, result) for result in found.results]
-        noun = "work" if count == 1 else "works"
-        steps.append(f"Looked through {count} {noun} by {artist} in {source.name}")
-    steps = steps or [f"Found no source that lists works by {artist}"]
-    return _Listed(told, steps, failed, works)
 
 
 def _remembered(workbench: Workbench, works: Works) -> list[str]:

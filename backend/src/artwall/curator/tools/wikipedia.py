@@ -15,13 +15,11 @@ from artwall.curator.exceptions import (
 )
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import Like, users_work
+from artwall.curator.tools.searching import result_for_model, searched, switched_on
 from artwall.curator.tools.sources import (
     UNKNOWN_REFERENCE,
     Reference,
     Words,
-    result_for_model,
-    searched,
-    switched_on,
     with_details,
 )
 from artwall.curator.workbench import Workbench

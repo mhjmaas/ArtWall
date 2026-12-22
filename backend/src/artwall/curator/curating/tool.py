@@ -42,11 +42,8 @@ from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import ArtworkId
 from artwall.curator.tools.places import named
-from artwall.curator.tools.sources import (
-    Reference,
-    result_for_model,
-    with_details,
-)
+from artwall.curator.tools.searching import result_for_model
+from artwall.curator.tools.sources import Reference, with_details
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 

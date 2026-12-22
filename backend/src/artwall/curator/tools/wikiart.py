@@ -11,12 +11,8 @@ from pydantic_ai import RunContext
 from artwall.artworks.search_text import searchable
 from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.sources import (
-    UNKNOWN_REFERENCE,
-    Reference,
-    result_for_model,
-    switched_on,
-)
+from artwall.curator.tools.searching import result_for_model, switched_on
+from artwall.curator.tools.sources import UNKNOWN_REFERENCE, Reference
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.client import SourceError
