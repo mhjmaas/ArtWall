@@ -9,11 +9,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from difflib import get_close_matches
 
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.search_text import searchable
+from artwall.curator.curating.words import has_word, in_order, words_of
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.places import file_names_of
 from artwall.curator.workbench import Workbench
@@ -42,17 +41,6 @@ CANNOT_LOOK = (
 COMPARED = (
     "Artwall’s comparison of the pictures confirmed it; the Curator did not see them."
 )
-# Short words that titles in the languages of most sources share by chance.
-_SMALL_WORDS = frozenset(
-    "a an and at by for from in near of on or the to with"
-    " am an auf aus bei bild das dem den der des die ein eine im in mit nach und von"
-    " vor zu zum zur"
-    " au aux avec d dans de des du en et l la le les par pres sous sur un une"
-    " aan bij de een en het in met naar op te uit van voor"
-    " al alla con da dal del della di e el gli i il las lo los nel nella per un una y"
-    " untitled painting".split()
-)
-
 # Words that say what kind of work it is, so that many works have them.
 _GENERAL_WORDS = frozenset(
     "composition head landscape life nature portrait scene self still study view"
@@ -60,11 +48,6 @@ _GENERAL_WORDS = frozenset(
     " autoportrait etude morte paysage tete vue"
     " landschap portret stilleven zelfportret".split()
 )
-_ALIKE = 0.85
-"""How alike two spellings of a word are, as difflib counts it."""
-_LONG_WORD = 5
-"""From how many letters a word can be spelled a little different. In shorter ones,
-such as VII and VIII, each letter counts."""
 
 
 def has_same_title(
@@ -77,7 +60,7 @@ def has_same_title(
     because files often have more words than the title. The artist's name and small
     words do not count, and a number has to be in both, as in Composition 8.
     """
-    artists = _words(record.artist or "") | _words(artist or "")
+    artists = words_of(record.artist or "") | words_of(artist or "")
     return any(
         _is_same(own, title, artists)
         for own in (record.title, *file_names_of(record))
@@ -88,29 +71,11 @@ def has_same_title(
 def _is_same(own: str, title: str, artists: set[str]) -> bool:
     if _numbers(title) - _numbers(own):
         return False
-    ours, theirs = _words(own) - artists, _words(title) - artists
-    shared = sum(_has(ours, word) for word in theirs)
+    ours, theirs = words_of(own) - artists, words_of(title) - artists
+    shared = sum(has_word(ours, word) for word in theirs)
     if 2 * shared > max(len(ours), len(theirs)):
         return True
     return shared == len(theirs) and len(theirs - _GENERAL_WORDS) >= 2
-
-
-def _has(words: set[str], word: str) -> bool:
-    """Tell whether a word is among others, also when it is spelled a little
-    different, as in many file names."""
-    if len(word) < _LONG_WORD:
-        return word in words
-    long = [one for one in words if len(one) >= _LONG_WORD]
-    return bool(get_close_matches(word, long, 1, _ALIKE))
-
-
-def _words(text: str) -> set[str]:
-    return set(_in_order(text))
-
-
-def _in_order(text: str) -> list[str]:
-    words = re.findall(r"[^\W\d_]+", searchable(text))
-    return [word for word in words if word not in _SMALL_WORDS]
 
 
 def _numbers(text: str) -> set[int]:
@@ -122,11 +87,12 @@ def _only_adds(
     record: ArtworkRecord, titles: Sequence[str], artist: str | None
 ) -> bool:
     """Tell whether a title of a result has all that the file's says, and more."""
-    artists = _words(record.artist or "") | _words(artist or "")
+    artists = words_of(record.artist or "") | words_of(artist or "")
     own = record.title
-    ours, numbers = _words(own) - artists, _numbers(own)
+    ours, numbers = words_of(own) - artists, _numbers(own)
     return bool(ours) and any(
-        numbers <= _numbers(title) and all(_has(_words(title), word) for word in ours)
+        numbers <= _numbers(title)
+        and all(has_word(words_of(title), word) for word in ours)
         for title in titles
     )
 
@@ -134,9 +100,9 @@ def _only_adds(
 def _is_by(record: ArtworkRecord, artist: str | None) -> bool:
     """Tell whether the user's work names the artist of a result: the last name, or
     two of the names, because a first name is shared by many."""
-    names = _in_order(artist or "")
-    ours = _words(" ".join([record.artist or "", *file_names_of(record)]))
-    shared = [name for name in names if _has(ours, name)]
+    names = in_order(artist or "")
+    ours = words_of(" ".join([record.artist or "", *file_names_of(record)]))
+    shared = [name for name in names if has_word(ours, name)]
     return bool(shared) and (names[-1] in shared or len(set(shared)) >= 2)
 
 

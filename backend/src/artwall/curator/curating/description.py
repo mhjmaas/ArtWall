@@ -1,0 +1,58 @@
+"""The description that the Curator rewrites from a source's, and what it has to keep
+to."""
+
+from __future__ import annotations
+
+import re
+
+from pydantic_ai import RunContext
+
+from artwall.artworks.origins import Origin
+from artwall.curator.curating.results import found_in_task
+from artwall.curator.curating.texts import plain
+from artwall.curator.curating.titles import NOT_ACCEPTED
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.workbench import Workbench
+
+MAX_DESCRIPTION = 500
+SENTENCES = range(2, 5)
+_SENTENCE_END = re.compile(r"[.!?]+[”’\"')]*(?=\s|$)")
+SHORT = "Write two to four sentences, at most 500 characters."
+COMPARE_FIRST = (
+    "This work of WikiArt can be another one. Look at both pictures first, with"
+    " look_at_picture and look_at_found_picture, and use its description only when it is"
+    " the same work."
+)
+NOT_THE_MATCH = "Rewrite a description only from the result that is the same work."
+
+
+def described(
+    ctx: RunContext[Workbench],
+    artwork_id: str,
+    description: str,
+    rewritten_from: str | None,
+    match: str | None,
+) -> tuple[str, Origin]:
+    """Return a description that the Curator rewrote from the match's, with an
+    origin that names both, or refuse it: another result is another work. An article
+    of Wikipedia about the match is as good, and so is what WikiArt tells about it."""
+    if not rewritten_from:
+        raise RefusedError(
+            NOT_ACCEPTED, "Say which result the description is rewritten from."
+        )
+    if ctx.deps.articles.get(rewritten_from, rewritten_from) != match:
+        raise RefusedError(NOT_ACCEPTED, NOT_THE_MATCH)
+    compared = {artwork_id, rewritten_from} <= ctx.deps.looked_at
+    if rewritten_from in ctx.deps.to_compare and not compared:
+        raise RefusedError(NOT_ACCEPTED, COMPARE_FIRST)
+    found = found_in_task(ctx, rewritten_from)
+    if not found.result.description:
+        raise RefusedError(
+            NOT_ACCEPTED,
+            "This result has no description. Write one only from a source's.",
+        )
+    text = plain(description)
+    sentences = len(_SENTENCE_END.findall(text))
+    if sentences not in SENTENCES or len(text) > MAX_DESCRIPTION:
+        raise RefusedError(NOT_ACCEPTED, SHORT)
+    return text, Origin("curator", found.source.name, found.result.link)

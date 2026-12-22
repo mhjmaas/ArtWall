@@ -1,0 +1,44 @@
+"""The words of titles and names, for telling whether two of them are the same."""
+
+from __future__ import annotations
+
+import re
+from difflib import get_close_matches
+
+from artwall.artworks.search_text import searchable
+
+# Short words that titles in the languages of most sources share by chance.
+_SMALL_WORDS = frozenset(
+    "a an and at by for from in near of on or the to with"
+    " am an auf aus bei bild das dem den der des die ein eine im in mit nach und von"
+    " vor zu zum zur"
+    " au aux avec d dans de des du en et l la le les par pres sous sur un une"
+    " aan bij de een en het in met naar op te uit van voor"
+    " al alla con da dal del della di e el gli i il las lo los nel nella per un una y"
+    " untitled painting".split()
+)
+_ALIKE = 0.85
+"""How alike two spellings of a word are, as difflib counts it."""
+_LONG_WORD = 5
+"""From how many letters a word can be spelled a little different. In shorter ones,
+such as VII and VIII, each letter counts."""
+
+
+def has_word(words: set[str], word: str) -> bool:
+    """Tell whether a word is among others, also when it is spelled a little
+    different, as in many file names."""
+    if len(word) < _LONG_WORD:
+        return word in words
+    long = [one for one in words if len(one) >= _LONG_WORD]
+    return bool(get_close_matches(word, long, 1, _ALIKE))
+
+
+def words_of(text: str) -> set[str]:
+    """Return the words of a text that say something, without accents."""
+    return set(in_order(text))
+
+
+def in_order(text: str) -> list[str]:
+    """Return the same words in their order, as a name needs them."""
+    words = re.findall(r"[^\W\d_]+", searchable(text))
+    return [word for word in words if word not in _SMALL_WORDS]

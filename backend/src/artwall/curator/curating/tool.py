@@ -3,17 +3,15 @@ rules of curating, so that no answer of the model gets around them."""
 
 from __future__ import annotations
 
-import re
 from collections.abc import Awaitable, Callable
 from dataclasses import replace
 from typing import Annotated, Literal
 
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import Field
 from pydantic_ai import RunContext
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.artworks.record import Candidate
 from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.curation import (
     CURATOR,
@@ -30,7 +28,14 @@ from artwall.curator.curating.choosing import (
     suggested,
     usable,
 )
+from artwall.curator.curating.description import described
 from artwall.curator.curating.missing import Asked, missing_after
+from artwall.curator.curating.results import (
+    Considered,
+    candidate,
+    facts_of,
+    found_in_task,
+)
 from artwall.curator.curating.staying import (
     refuse_when_it_stays,
     those_that_stay,
@@ -46,122 +51,15 @@ from artwall.curator.tools.places import named
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.sources import Reference, with_details
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
 
 NOT_IN_TASK = "You can only save the details of the works of art of this task."
 NO_RESULT = (
     "Give the reference of the result that is the same work as result. Without one, say"
     " “no clear match”."
 )
-NOT_FOUND = (
-    "There is no result with this reference in this task. A match must be a result"
-    " that a source returned in this task."
-)
 Verdict = Literal["the same work", "no clear match"]
 Saved = dict[str, Curation]
 MAX_CONSIDERED = 10
-MAX_DESCRIPTION = 500
-SENTENCES = range(2, 5)
-_SENTENCE_END = re.compile(r"[.!?]+[”’\"')]*(?=\s|$)")
-SHORT = "Write two to four sentences, at most 500 characters."
-
-
-class Considered(BaseModel):
-    """A result that the Curator considered, and why it is not the same work."""
-
-    result: Reference
-    why: Annotated[
-        str,
-        Field(
-            max_length=200,
-            description="In a few plain words, such as “Same place, other boats”.",
-        ),
-    ]
-
-
-def _found(ctx: RunContext[Workbench], reference: str | None) -> FoundResult:
-    """Return a result that this task found, or refuse."""
-    found = (
-        ctx.deps.library.recent.get(reference)
-        if reference in ctx.deps.references
-        else None
-    )
-    if found is None:
-        raise RefusedError(NOT_ACCEPTED, NOT_FOUND)
-    return found
-
-
-def _matched(found: FoundResult) -> dict[OriginField, tuple[Value, Origin]]:
-    """Return the title, artist, and year of a match, from the source."""
-    result = found.result
-    values: dict[OriginField, Value | None] = {
-        "title": result.title,
-        "artist": result.artist,
-        "year": result.year,
-    }
-    return {
-        name: (value, found.origin)
-        for name, value in values.items()
-        if value is not None
-    }
-
-
-def _candidate(found: FoundResult, why: str) -> Candidate:
-    result = found.result
-    return Candidate(
-        source_id=found.source.id,
-        source=found.source.name,
-        title=result.title,
-        artist=result.artist,
-        year=result.year,
-        style=result.style,
-        description=result.description,
-        tags=result.tags,
-        picture=result.picture,
-        link=result.link,
-        why=plain(why),
-        details_id=result.details_id,
-    )
-
-
-COMPARE_FIRST = (
-    "This work of WikiArt can be another one. Look at both pictures first, with"
-    " look_at_picture and look_at_found_picture, and use its description only when it is"
-    " the same work."
-)
-NOT_THE_MATCH = "Rewrite a description only from the result that is the same work."
-
-
-def _described(
-    ctx: RunContext[Workbench],
-    artwork_id: str,
-    description: str,
-    rewritten_from: str | None,
-    match: str | None,
-) -> tuple[str, Origin]:
-    """Return a description that the Curator rewrote from the match's, with an
-    origin that names both, or refuse it: another result is another work. An article
-    of Wikipedia about the match is as good, and so is what WikiArt tells about it."""
-    if not rewritten_from:
-        raise RefusedError(
-            NOT_ACCEPTED, "Say which result the description is rewritten from."
-        )
-    if ctx.deps.articles.get(rewritten_from, rewritten_from) != match:
-        raise RefusedError(NOT_ACCEPTED, NOT_THE_MATCH)
-    compared = {artwork_id, rewritten_from} <= ctx.deps.looked_at
-    if rewritten_from in ctx.deps.to_compare and not compared:
-        raise RefusedError(NOT_ACCEPTED, COMPARE_FIRST)
-    found = _found(ctx, rewritten_from)
-    if not found.result.description:
-        raise RefusedError(
-            NOT_ACCEPTED,
-            "This result has no description. Write one only from a source's.",
-        )
-    text = plain(description)
-    sentences = len(_SENTENCE_END.findall(text))
-    if sentences not in SENTENCES or len(text) > MAX_DESCRIPTION:
-        raise RefusedError(NOT_ACCEPTED, SHORT)
-    return text, Origin("curator", found.source.name, found.result.link)
 
 
 def save_details_tool(
@@ -224,7 +122,7 @@ def save_details_tool(
             # What it read is about the match, whose source has the facts.
             match_reference = ctx.deps.articles[match_reference]
         if match_reference is not None:
-            before = _found(ctx, match_reference)
+            before = found_in_task(ctx, match_reference)
             other_title = check_title(
                 ctx.deps,
                 record,
@@ -238,9 +136,9 @@ def save_details_tool(
                     "result": result_for_model(match_reference, found.result),
                     "more": told_more(stored, choices, status),
                 }
-            fields = _matched(found)
+            fields = facts_of(found)
         if description:
-            fields["description"] = _described(
+            fields["description"] = described(
                 ctx, record.id, description, description_from, match_reference
             )
         if style:
@@ -253,11 +151,12 @@ def save_details_tool(
             tags=dict.fromkeys(chosen_tags, CURATOR),
             collections=dict.fromkeys(chosen_collections, CURATOR),
             suggestions=new_entries,
-            match=_candidate(found, "") if found else None,
+            match=candidate(found, "") if found else None,
             candidates=()
             if verdict == "the same work"
             else tuple(
-                _candidate(_found(ctx, one.result), one.why) for one in considered or []
+                candidate(found_in_task(ctx, one.result), one.why)
+                for one in considered or []
             ),
         )
         switched_off = await run_in_threadpool(
