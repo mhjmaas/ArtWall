@@ -4,6 +4,7 @@ title: listing them, and finding those whose pictures are closest to the user's.
 from __future__ import annotations
 
 import time
+from dataclasses import dataclass
 from typing import Annotated
 
 from pydantic import Field
@@ -64,6 +65,13 @@ DECIDE = (
 )
 
 
+@dataclass(frozen=True)
+class ListAnswer(Answer):
+    """What the sources have of an artist, and which works those are."""
+
+    value: dict[str, object]
+
+
 async def list_artist_works(
     ctx: RunContext[Workbench], artist: Artist, like: Like = None, page: Page = 1
 ) -> Answer:
@@ -77,7 +85,7 @@ async def list_artist_works(
     in_use = await switched_on(ctx.deps)
     if in_use.none:
         raise ToolProblemError(DOING, "No source is switched on.")
-    answer = await _listed(ctx, in_use.first, artist, like, page)
+    answer = await listed_works(ctx, in_use.first, artist, like, page)
     # Not before they answered, because a model may ask WikiArt in the same turn.
     ctx.deps.listed_others.add(artist_key(artist))
     return answer
@@ -94,29 +102,33 @@ async def list_artist_works_in_wikiart(
     if in_use.first and artist_key(artist) not in ctx.deps.listed_others:
         raise RefusedError(WIKIART_LAST, OTHERS_FIRST)
     try:
-        return await _listed(ctx, [in_use.wikiart], artist, like, page)
+        return await listed_works(ctx, [in_use.wikiart], artist, like, page)
     except SourceSpentError as spent:
         raise waiting(ctx.deps, spent) from spent
 
 
-async def _listed(
+async def listed_works(
     ctx: RunContext[Workbench],
     sources: list[Source],
     artist: str,
     like: str | None,
-    page: int,
-) -> Answer:
+    page: int = 1,
+    seconds: float | None = None,
+) -> ListAnswer:
+    """List the works of an artist in these sources, as the tools do. With seconds, each
+    has to answer within those."""
     # Before asking the sources, which can take long.
     ctx.deps.doing(f"Looking up the works by {artist}")
     compared_with = await users_work(ctx, like, DOING)
-    listed = await works_in(ctx.deps, sources, artist)
+    artwork_id = compared_with[0].id if compared_with else None
+    listed = await works_in(ctx.deps, sources, artist, artwork_id, seconds)
     works, steps = listed.works, listed.steps
     if compared_with is None:
         found = _on_page(ctx.deps, works, page)
     else:
         found, step = await _closest(ctx.deps, works, *compared_with, artist)
         steps += [step] if works else []
-    return Answer(
+    return ListAnswer(
         {"sources": listed.told, **found},
         tuple(steps),
         failed=frozenset(listed.failed),

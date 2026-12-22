@@ -12,11 +12,15 @@ from pydantic import Field
 from artwall.lookup.found_text import shortened
 
 MAX_NOTES = 600
+# Of the sources that the notes name, so that there is room for the rest.
+MOST_SOURCES = 3
+MAX_SOURCE_NAME = 40
 Notes = Annotated[
     str,
     Field(
         max_length=MAX_NOTES,
-        description="For the user, in plain words: what you found, and why.",
+        description="For the user, in plain words: what you found, and why. Leave out"
+        " which sources did not answer, because Artwall adds that itself.",
     ),
 ]
 Reason = Annotated[
@@ -38,11 +42,27 @@ def plain(text: str) -> str:
     return " ".join(shown.split())
 
 
-def whole_notes(other_title: str, notes: str, why_no_style: str = "") -> str:
+def whole_notes(
+    other_title: str,
+    notes: str,
+    why_no_style: str = "",
+    silent: Sequence[str] = (),
+) -> str:
     """Return the notes with what Artwall adds: what it says about another title, and
-    why the work has no style, which is never cut off."""
-    last = f" No style: {why_no_style}" if why_no_style else ""
+    what is never cut off, which is which sources did not answer, and why the work has
+    no style."""
+    last = f" {_did_not_answer(silent)}" if silent else ""
+    last += f" No style: {why_no_style}" if why_no_style else ""
     return shortened(f"{other_title} {notes}".strip(), MAX_NOTES - len(last)) + last
+
+
+def _did_not_answer(sources: Sequence[str]) -> str:
+    """Tell that the work can be worth another run, briefly however many sources there
+    are and whatever they are called."""
+    names = [shortened(name, MAX_SOURCE_NAME) for name in sources[:MOST_SOURCES]]
+    if len(sources) > MOST_SOURCES:
+        names.append("others")
+    return f"{listed(names)} did not answer, so this work is worth curating again."
 
 
 def listed(names: Sequence[str]) -> str:

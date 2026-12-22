@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 
 from artwall.catalog.store import Catalog
 from artwall.curator.log import Entry
+from artwall.curator.unanswered import Unanswered
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import limits_of
 from artwall.lookup.recent_results import RecentResults
@@ -93,6 +94,8 @@ class Workbench:
     looked_at: set[str] = field(default_factory=set)
     # When the task has to be done, by the monotonic clock.
     ends_at: float = math.inf
+    # How many requests to the model it may take.
+    most_requests: float = math.inf
     # The articles of Wikipedia and the descriptions of WikiArt that it read, by their
     # references, with the reference of the result that each is about.
     articles: dict[str, str] = field(default_factory=dict)
@@ -104,6 +107,8 @@ class Workbench:
     # title_search.words_key has them, and the works whose title Artwall searched itself.
     compared_words: set[tuple[str, str]] = field(default_factory=set)
     searched_titles: set[str] = field(default_factory=set)
+    # What sources did not answer for now.
+    unanswered: Unanswered = field(default_factory=Unanswered)
     # WikiArt was searched as well.
     searched_wikiart: bool = False
     # The artists, by key, whose works those sources were asked for.

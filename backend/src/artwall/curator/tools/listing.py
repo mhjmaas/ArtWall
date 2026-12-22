@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from artwall.curator.unanswered import Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.listing import can_list, works_by
 from artwall.lookup.client import SourceError
@@ -29,9 +30,16 @@ class Listed:
     works: Works
 
 
-async def works_in(workbench: Workbench, sources: list[Source], artist: str) -> Listed:
-    """Ask the sources one after the other. One that fails tells why, except that an
-    hour that is spent ends it."""
+async def works_in(
+    workbench: Workbench,
+    sources: list[Source],
+    artist: str,
+    artwork_id: str | None = None,
+    seconds: float | None = None,
+) -> Listed:
+    """Ask the sources one after the other, for a work of the user if given. One that
+    fails tells why, except that an hour that is spent ends it. With seconds, each has
+    to answer within those."""
     told: list[dict[str, object]] = []
     steps: list[str] = []
     failed: list[str] = []
@@ -41,7 +49,13 @@ async def works_in(workbench: Workbench, sources: list[Source], artist: str) -> 
             told.append({"source": source.name, "problem": CANNOT_LIST})
             continue
         try:
-            found = await works_by(source, artist, workbench.library.courtesy)
+            found = await workbench.unanswered.answer(
+                source,
+                Request(source.id, "works", artist),
+                artwork_id,
+                works_by(source, artist, workbench.library.courtesy),
+                seconds,
+            )
         except SourceSpentError:
             raise
         except SourceError as error:

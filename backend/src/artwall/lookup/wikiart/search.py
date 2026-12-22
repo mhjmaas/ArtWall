@@ -154,6 +154,6 @@ def _is_work(answer: object) -> bool:
 
 def unexpected() -> SourceError:
     """Tell that WikiArt answered with an error, or with something else."""
-    return SourceError(
-        "address", "WikiArt did not answer as expected. Try again later."
-    )
+    message = "WikiArt did not answer as expected. Try again later."
+    # It reports faults of the moment in an answer that looks fine otherwise.
+    return SourceError("address", message, temporary=True)

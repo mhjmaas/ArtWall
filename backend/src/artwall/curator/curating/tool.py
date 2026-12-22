@@ -41,6 +41,7 @@ from artwall.curator.curating.titles import NOT_ACCEPTED, check_title
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import ArtworkId
+from artwall.curator.tools.asking_again import AskedAgain, ask_again
 from artwall.curator.tools.places import named
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.sources import Reference, with_details
@@ -270,7 +271,11 @@ def save_details_tool(
             return Answer(
                 {**ask, **late}, (NOT_ACCEPTED,), failed=frozenset({NOT_ACCEPTED})
             )
-        finished = whole_notes(other_title, curation.notes, why)
+        # Once nothing else is wrong with it, so that what this finds is told once.
+        given_up = status == "unable-to-match"
+        again = await ask_again(ctx, record.id) if given_up else AskedAgain()
+        silent = ctx.deps.unanswered.silent(record.id) if given_up else []
+        finished = whole_notes(other_title, curation.notes, why, silent)
         # By the ID of the task, which a scan may have renamed meanwhile.
         saved[id] = replace(curation, notes=finished)
         return Answer(
@@ -279,8 +284,10 @@ def save_details_tool(
                 **those_that_stay(stored, fields, choices, status),
                 **asked.ask_for_tags(id, missing),
                 **late,
+                **again.told,
             },
-            (f"Saved the details of {named(record)}",),
+            (*again.steps, f"Saved the details of {named(record)}"),
+            failed=frozenset(again.failed),
         )
 
     return save_details

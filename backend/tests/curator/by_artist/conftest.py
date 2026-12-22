@@ -19,10 +19,12 @@ from artwall.curator.store import ModelStore
 from support.by_artist import RIGHT, WRONG_TITLE, give_sisleys
 from support.client import wait_for_initial_scan
 from support.curator_runs import artwork_id, mark_folders, only_sources, seeing, stored
+from support.fake_source import Answer, Museum
 from support.fake_wikiart import WikiArt
 from support.fake_wikidata import Wikidata, open_wikidata
 from support.files import make_image
-from support.paintings import brushwork
+from support.lookup_requests import add_museum
+from support.paintings import as_file, brushwork
 from support.scripted_model import Script
 
 
@@ -91,3 +93,12 @@ def client(
 def winter(client: TestClient) -> str:
     """The ID of the work with the wrong title."""
     return artwork_id(client, f"{WRONG_TITLE}.jpg")
+
+
+@pytest.fixture
+def museum_only(client: TestClient, museum: Museum) -> Museum:
+    """The museum as the only source, which has the picture of the right work."""
+    client.put("/api/sources/wikidata/enabled", json={"enabled": False})
+    museum.answers["/pictures/right.jpg"] = Answer(as_file(brushwork(RIGHT)))
+    add_museum(client, museum, per_minute=6_000)
+    return museum

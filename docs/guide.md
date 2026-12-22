@@ -95,7 +95,7 @@ With **Show it the pictures**, small copies of your art go to that model. Withou
 The first-time setup offers to try a few works first. After that, **Start curating** goes through all your art in the background, and new art joins by itself. **Open the Curator** in the menu shows how far it is, where you can pause it.
 
 - It only saves a title, artist, and year that one of your sources gave, with a link to it.
-- Without a clear match it changes none of those, and marks the work "Unable to match". You can look at what it considered.
+- Without a clear match it changes none of those, and marks the work "Unable to match". You can look at what it considered. When a source did not answer, also not the second time, its notes name it. Then the work is worth curating again later.
 - It gives every work the style in your lists that suits it best, also without a clear match. When the source names a style, it takes the one in your lists that it belongs to. Otherwise it judges by the picture, the artist, and the year. When none fits, its notes say why.
 - It looks in the picture for the tags that fit: the subject, the place, the season or time of day, and the technique.
 - It never changes what you filled in, cleared, or removed yourself.

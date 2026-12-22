@@ -21,14 +21,15 @@ from artwall.curator.tools.answers import MAX_ANSWER_CHARACTERS
 from artwall.curator.tools.compared import SECONDS_TO_DECIDE, Users, passed_by
 from artwall.curator.tools.searching import (
     MOST_NEW,
+    Asked,
     SearchAnswer,
     answer_of,
     ask_each,
     only_new,
 )
+from artwall.curator.unanswered import Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import shortened
-from artwall.lookup.source import Source
 
 MAX_WORDS = 200
 SECONDS_FOR_ONE = 30.0
@@ -69,15 +70,16 @@ class TitleAlone:
 
 
 async def with_title_search(
-    workbench: Workbench, found: SearchAnswer, sources: list[Source], users: Users
+    workbench: Workbench, found: SearchAnswer, searched: list[Asked], users: Users
 ) -> SearchAnswer:
-    """Return what a search found, with what the title alone finds in these sources, when
-    the work was not recognized yet and its title was not searched before."""
+    """Return what a search found, with what the title alone finds in the sources that
+    answered, when the work was not recognized yet and its title was not searched
+    before. One that did not answer for now is asked for it later."""
     record = users[0]
     if passed_by(workbench, record) or record.id in workbench.searched_titles:
         return found
     title = title_alone(record)
-    if title is None or not sources:
+    if title is None:
         return found
     searched_for = record.id, words_key(title.words)
     if searched_for in workbench.compared_words:
@@ -87,6 +89,13 @@ async def with_title_search(
     # Before waiting for the sources, because a model can search twice in one turn.
     workbench.searched_titles.add(record.id)
     workbench.compared_words.add(searched_for)
+    for one in searched:
+        if one.error is not None and one.error.temporary:
+            request = Request(one.source.id, "search", title.words, by_title=True)
+            workbench.unanswered.add(one.source, request, record.id)
+    answering = [one.source for one in searched if one.error is None]
+    if not answering:
+        return found
     ends_at = time.monotonic() + SECONDS_FOR_ALL
 
     def seconds() -> float:
@@ -96,7 +105,9 @@ async def with_title_search(
             workbench.seconds_left() - SECONDS_TO_DECIDE,
         )
 
-    asked = await ask_each(workbench, sources, title.words, users, seconds)
+    asked = await ask_each(
+        workbench, answering, title.words, users, seconds, by_title=True
+    )
     by_title = answer_of(workbench, only_new(workbench, asked), title.words)
     return _together(
         found, by_title, title, recognized=any(one.recognized for one in asked)

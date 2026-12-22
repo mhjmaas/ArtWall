@@ -42,6 +42,8 @@ class Script:
     last_words: str = "Done."
     # The names of the tools in each request.
     offered: list[list[str]] = field(default_factory=list)
+    # What each of those takes, with its descriptions, by the name of the tool.
+    parameters: dict[str, dict[str, Any]] = field(default_factory=dict)
     instructions: list[str | None] = field(default_factory=list)
     # The messages of each request, as they came.
     requests: list[list[ModelMessage]] = field(default_factory=list)
@@ -62,6 +64,9 @@ class Script:
 
     def _reply(self, messages: list[ModelMessage], info: AgentInfo) -> ModelResponse:
         self.offered.append([tool.name for tool in info.function_tools])
+        self.parameters = {
+            tool.name: tool.parameters_json_schema for tool in info.function_tools
+        }
         self.instructions.append(info.instructions)
         self.requests.append(list(messages))
         turn_number = len(self.requests) - 1

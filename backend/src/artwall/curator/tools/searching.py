@@ -3,7 +3,6 @@ of a result."""
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 
@@ -12,6 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import Users, compared_results, how_close
+from artwall.curator.unanswered import Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close
 from artwall.lookup.client import SourceError
@@ -74,13 +74,18 @@ def waiting(workbench: Workbench, spent: SourceSpentError) -> ToolProblemError:
     return ToolProblemError(SEARCHING_WIKIART, WAITS)
 
 
-async def switched_on(workbench: Workbench) -> SwitchedOn:
-    """Return the sources that are on, with WikiArt and Wikipedia by themselves."""
-    sources = {
+async def enabled_sources(workbench: Workbench) -> dict[str, Source]:
+    """Return the sources that are on, by their IDs, in the user's order."""
+    return {
         source.id: source
         for source in await run_in_threadpool(workbench.library.sources.list)
         if source.enabled
     }
+
+
+async def switched_on(workbench: Workbench) -> SwitchedOn:
+    """Return the sources that are on, with WikiArt and Wikipedia by themselves."""
+    sources = await enabled_sources(workbench)
     wikiart = sources.pop(WIKIART_ID, None)
     wikipedia = sources.pop(WIKIPEDIA_ID, None)
     return SwitchedOn(list(sources.values()), wikiart, wikipedia)
@@ -94,7 +99,7 @@ class Asked:
     results: tuple[SourceResult, ...] = ()
     close: dict[int, Close] = field(default_factory=dict)
     """How close their pictures are to the user's, by their place in the results."""
-    problem: str = ""
+    error: SourceError | None = None
     """Why it could not be searched."""
 
     @property
@@ -137,38 +142,48 @@ async def ask_each(
     words: str,
     users: Users | None = None,
     seconds: Callable[[], float] | None = None,
+    *,
+    by_title: bool = False,
 ) -> list[Asked]:
     """Search the sources one after the other, and compare what they find with the
     user's work, if given. One that fails tells why, except that an hour that is spent
     ends the search. With seconds, which is asked before each source, that one has to
-    answer within those."""
+    answer within those. By title is for a search that Artwall adds itself."""
     asked = []
+    artwork_id = users[0].id if users else None
     for source in sources:
+        request = Request(source.id, "search", words, by_title=by_title)
         most = seconds() if seconds else None
         if most is not None and most <= 0:
-            no_time = f"There was no time left to ask {source.name}."
-            asked.append(Asked(source, problem=no_time))
+            workbench.unanswered.add(source, request, artwork_id)
+            asked.append(Asked(source, error=_no_time_for(source)))
             continue
         workbench.doing(f"Searching {source.name} for “{words}”")
         try:
-            async with asyncio.timeout(most):
-                results = await search(
+            results = await workbench.unanswered.answer(
+                source,
+                request,
+                artwork_id,
+                search(
                     source, words, workbench.library.courtesy, priority=Priority.CURATOR
-                )
+                ),
+                most,
+            )
         except SourceSpentError:
             raise
-        except TimeoutError:
-            too_long = f"{source.name} took too long to answer."
-            asked.append(Asked(source, problem=too_long))
-            continue
         except SourceError as error:
-            asked.append(Asked(source, problem=str(error)))
+            asked.append(Asked(source, error=error))
             continue
         close = (
             await compared_results(workbench, source, results, users) if users else {}
         )
         asked.append(Asked(source, tuple(results), close))
     return asked
+
+
+def _no_time_for(source: Source) -> SourceError:
+    message = f"There was no time left to ask {source.name}."
+    return SourceError("busy", message, temporary=True)
 
 
 def answer_of(workbench: Workbench, asked: list[Asked], words: str) -> SearchAnswer:
@@ -178,9 +193,9 @@ def answer_of(workbench: Workbench, asked: list[Asked], words: str) -> SearchAns
     failed: list[str] = []
     for one in asked:
         name = one.source.name
-        if one.problem:
-            answers.append({"source": name, "problem": one.problem})
-            failed.append(f"Could not search {name}: {one.problem}")
+        if one.error is not None:
+            answers.append({"source": name, "problem": str(one.error)})
+            failed.append(f"Could not search {name}: {one.error}")
             steps.append(failed[-1])
             continue
         references = workbench.library.recent.remember(one.source, one.results)
@@ -210,9 +225,25 @@ def only_new(workbench: Workbench, asked: list[Asked]) -> list[Asked]:
         ]
         # Those without a picture to compare come last, as the source has them.
         new.sort(key=lambda n: -one.close[n].closeness if n in one.close else 1.0)
-        if new or one.problem:
+        if new or one.error is not None:
             chosen.append(one.only(new[:MOST_NEW]))
     return chosen
+
+
+def without_known(workbench: Workbench, asked: list[Asked]) -> list[Asked]:
+    """Return what each source found, as it has it, without what the task has already.
+    A recognized work stays, because the task may not know yet that it is the same."""
+    known = _known(workbench)
+    return [
+        one.only(
+            [
+                number
+                for number, result in enumerate(one.results)
+                if number in one.same or _identity(one.source, result) not in known
+            ]
+        )
+        for one in asked
+    ]
 
 
 def _known(workbench: Workbench) -> set[tuple[object, ...]]:

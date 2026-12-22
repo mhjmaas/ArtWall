@@ -181,7 +181,9 @@ def _not_kept(_: object) -> bool:
 def unexpected(who: str = "Wikidata") -> SourceError:
     """Tell that Wikidata, or a site like it, answered with an error, or with
     something else."""
-    return SourceError("address", f"{who} did not answer as expected. Try again later.")
+    message = f"{who} did not answer as expected. Try again later."
+    # They report faults of the moment in an answer that looks fine otherwise.
+    return SourceError("address", message, temporary=True)
 
 
 def value_at(value: object, *path: str) -> object:

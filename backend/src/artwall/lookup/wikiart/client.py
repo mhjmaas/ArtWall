@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 
 from artwall.lookup.client import (
     MAX_ANSWER_BYTES,
+    TEMPORARY_STATUSES,
     SourceBusyError,
     SourceClient,
     SourceError,
@@ -107,8 +108,8 @@ class WikiArtClient(SourceClient):
                 )
             except SourceBusyError:
                 raise
-            except SourceError:
-                raise SourceError("address", UNREACHABLE) from None
+            except SourceError as error:
+                raise _not_signed_in(temporary=error.temporary) from None
         try:
             answer = json.loads(answered.body)
         except (ValueError, RecursionError):
@@ -122,7 +123,8 @@ class WikiArtClient(SourceClient):
         # WikiArt answers with error 500 to wrong keys as well as to its own faults.
         if str(told).startswith("Invalid Api/Secret"):
             raise KeysRefusedError
-        raise SourceError("address", UNREACHABLE)
+        # Another status, such as that of a firewall, is a refusal.
+        raise _not_signed_in(temporary=answered.status in TEMPORARY_STATUSES)
 
     async def _count(self, label: str) -> None:
         hours, source = self._courtesy.hours, self._source
@@ -141,3 +143,7 @@ class WikiArtClient(SourceClient):
     def _keep_out(self, session: str | None) -> None:
         codes = self._source.codes
         self._key = StoredKey(*((codes.access, codes.secret) if codes else ()), session)
+
+
+def _not_signed_in(*, temporary: bool) -> SourceError:
+    return SourceError("address", UNREACHABLE, temporary=temporary)

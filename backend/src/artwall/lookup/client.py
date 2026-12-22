@@ -35,6 +35,8 @@ MAX_ANSWER_BYTES = 3_000_000
 MAX_PICTURE_BYTES = 5_000_000
 MAX_REDIRECTS = 3
 BUSY_STATUSES = (429, 503)
+TEMPORARY_STATUSES = (408, *range(500, 600))
+"""What a source answers when the fault is its own, or when it took too long."""
 JSON_TYPE = "application/json"
 
 _log = logging.getLogger(__name__)
@@ -48,17 +50,22 @@ SourcePart = Literal["address", "key", "results", "mapping", "busy"]
 class SourceError(Exception):
     """A source could not be searched. The message is for the user."""
 
-    def __init__(self, part: SourcePart, message: str) -> None:
+    def __init__(
+        self, part: SourcePart, message: str, *, temporary: bool = False
+    ) -> None:
         super().__init__(message)
         self.part = part
         """The part of the settings that is most likely wrong."""
+        self.temporary = temporary
+        """Whether it only did not answer for now, so that asking again can help."""
 
 
 class SourceBusyError(SourceError):
     """The source asked Artwall to wait."""
 
     def __init__(self, name: str, seconds: float) -> None:
-        super().__init__("busy", f"{name} is busy. Try again in {_duration(seconds)}.")
+        message = f"{name} is busy. Try again in {_duration(seconds)}."
+        super().__init__("busy", message, temporary=True)
         self.seconds = seconds
 
 
@@ -195,7 +202,8 @@ class SourceClient:
         if status in (404, 410):
             raise _failed(label, f"{host} has nothing there.")
         if not 200 <= status < 300:
-            raise _failed(label, f"{host} answered with error {status}.")
+            reason = f"{host} answered with error {status}."
+            raise _failed(label, reason, temporary=status in TEMPORARY_STATUSES)
         return answer.body
 
     async def _answered(
@@ -233,18 +241,19 @@ class SourceClient:
     ) -> Answered:
         """Return what the address answers, or tell why there is no answer."""
 
-        def failed(reason: str) -> SourceError:
-            return _failed(label, reason)
-
         try:
             async with asyncio.timeout(REQUEST_SECONDS):
                 return await self._follow(url, media_type, max_bytes)
         except (TimeoutError, httpx.TimeoutException):
-            raise failed(f"{url.host} took too long to answer.") from None
+            reason = f"{url.host} took too long to answer."
+            raise _failed(label, reason, temporary=True) from None
         except RefusedAnswerError as error:
-            raise failed(f"{url.host} {error}") from None
-        except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
-            raise failed(f"{url.host} could not be reached.") from None
+            raise _failed(label, f"{url.host} {error}") from None
+        except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError) as error:
+            reason = f"{url.host} could not be reached."
+            # Not when its address cannot be used at all.
+            temporary = isinstance(error, httpx.HTTPError | OSError)
+            raise _failed(label, reason, temporary=temporary) from None
 
     async def _follow(
         self, url: httpx.URL, media_type: str, max_bytes: int
@@ -308,5 +317,6 @@ def _seconds_until(retry_after: str | None) -> float | None:
     return max(0.0, (when - datetime.now(UTC)).total_seconds())
 
 
-def _failed(label: str, reason: str) -> SourceError:
-    return SourceError("address", f"The {label} address did not work: {reason}")
+def _failed(label: str, reason: str, *, temporary: bool = False) -> SourceError:
+    message = f"The {label} address did not work: {reason}"
+    return SourceError("address", message, temporary=temporary)

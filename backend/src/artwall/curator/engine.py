@@ -104,6 +104,7 @@ async def run_task(
     if ways.without_pictures and PICTURE_TOOLS.intersection(task.tools):
         workbench.report(Step(ways.without_pictures))
     workbench.ends_at = time.monotonic() + task.limits.seconds
+    workbench.most_requests = task.limits.requests
     limit = asyncio.timeout(task.limits.seconds)
     try:
         async with limit:
