@@ -26,6 +26,7 @@ from artwall.curator.tools.searching import (
     waiting,
     without_known,
 )
+from artwall.curator.tools.title_search import SECONDS_FOR_ONE as SECONDS_FOR_TITLE
 from artwall.curator.unanswered import Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.source import Source
@@ -131,7 +132,7 @@ async def ask_again(
             unanswered.remove(request)
             continue
         seconds = _seconds_for_one(ctx, len(requests) - number)
-        if request.without_ending and seconds <= 0:
+        if request.without_ending and seconds < SECONDS_FOR_TITLE:
             # The source answered the rest, and this was only one more try.
             unanswered.remove(request)
             continue

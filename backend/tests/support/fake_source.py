@@ -54,11 +54,21 @@ class InTurns:
 
 
 @dataclass
+class ByWords:
+    """Answers by the words of a search, for searches at the same time."""
+
+    answers: dict[str, Answer]
+    otherwise: Answer
+
+
+@dataclass
 class Museum:
     """Answers by path, and remembers what it was asked."""
 
     base: str
-    answers: dict[str, InTurns | Answer | object] = field(default_factory=dict)
+    answers: dict[str, InTurns | ByWords | Answer | object] = field(
+        default_factory=dict
+    )
     requests: list[dict[str, Any]] = field(default_factory=list)
 
     @property
@@ -108,6 +118,9 @@ def open_museum() -> Iterator[Museum]:
             if isinstance(found, InTurns):
                 turns = found.answers
                 found = turns.pop(0) if len(turns) > 1 else turns[0]
+            if isinstance(found, ByWords):
+                [words] = parse_qs(address.query)["q"]
+                found = found.answers.get(words, found.otherwise)
             answer = found if isinstance(found, Answer) else Answer(found)
             body = (
                 answer.body

@@ -17,7 +17,7 @@ from artwall.core.config import Settings
 from artwall.curator.connection import Connection
 from artwall.curator.store import ModelStore
 from support.by_artist import RIGHT, WRONG_TITLE, give_sisleys
-from support.client import wait_for_initial_scan
+from support.client import rescan, wait_for_initial_scan
 from support.curator_runs import artwork_id, mark_folders, only_sources, seeing, stored
 from support.fake_source import Answer, Museum
 from support.fake_wikiart import WikiArt
@@ -26,6 +26,7 @@ from support.files import make_image
 from support.lookup_requests import add_museum
 from support.paintings import as_file, brushwork
 from support.scripted_model import Script
+from support.title_endings import FULL
 
 
 @pytest.fixture
@@ -102,3 +103,12 @@ def museum_only(client: TestClient, museum: Museum) -> Museum:
     museum.answers["/pictures/right.jpg"] = Answer(as_file(brushwork(RIGHT)))
     add_museum(client, museum, per_minute=6_000)
     return museum
+
+
+@pytest.fixture
+def ibis(client: TestClient, art_root: Path) -> str:
+    """The ID of a print whose file has more in its title than the sources."""
+    file = art_root / "Seascapes" / f"John James Audubon - {FULL}.jpg"
+    brushwork(RIGHT).resize((800, 600)).save(file)
+    rescan(client)
+    return artwork_id(client, file.name)

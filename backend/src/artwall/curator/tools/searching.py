@@ -11,7 +11,7 @@ from fastapi.concurrency import run_in_threadpool
 from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import Users, compared_results, how_close
-from artwall.curator.unanswered import Request
+from artwall.curator.unanswered import OutOfTimeError, Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close
 from artwall.lookup.client import SourceError
@@ -190,8 +190,7 @@ async def ask_each(
 
 
 def _no_time_for(source: Source) -> SourceError:
-    message = f"There was no time left to ask {source.name}."
-    return SourceError("busy", message, temporary=True)
+    return OutOfTimeError(f"There was no time left to ask {source.name}.")
 
 
 def answer_of(workbench: Workbench, asked: list[Asked], words: str) -> SearchAnswer:

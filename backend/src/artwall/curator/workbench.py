@@ -107,6 +107,8 @@ class Workbench:
     # title_search.words_key has them, and the works whose title Artwall searched itself.
     compared_words: set[tuple[str, str]] = field(default_factory=set)
     searched_titles: set[str] = field(default_factory=set)
+    # Those among the words for which the search is over, in the same form.
+    done_comparing: set[tuple[str, str]] = field(default_factory=set)
     # The works whose title it searched without its ending as well, and how many seconds
     # both searches took for each work.
     searched_shorter: set[str] = field(default_factory=set)

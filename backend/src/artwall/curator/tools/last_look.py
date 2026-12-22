@@ -111,8 +111,13 @@ async def _search_titles(
     look.failed |= searches.failed
     for one in searches.done:
         for source in one.silent:
+            request = one.title.asked_of(source)
+            if one.title.without_ending and source.id in one.cut_short:
+                # It answered the rest, and the whole title took the time for this.
+                workbench.unanswered.remove(request)
+                continue
             # There is no later in this task, so this was the one time.
-            workbench.unanswered.start_asking_again(one.title.asked_of(source))
+            workbench.unanswered.start_asking_again(request)
             if not one.title.without_ending:
                 again.still_silent.append(source.name)
     again.nothing_new = [

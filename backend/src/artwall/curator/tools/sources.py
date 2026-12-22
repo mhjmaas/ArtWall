@@ -81,6 +81,7 @@ async def search_sources(
     asked = await ask_each(ctx.deps, in_use.first, words, users)
     found = answer_of(ctx.deps, asked, words)
     if users is not None:
+        ctx.deps.done_comparing.add((users[0].id, words_key(words)))
         found = await with_title_search(ctx.deps, found, asked, users)
     # Not before they answered, because a model may search WikiArt in the same turn.
     ctx.deps.searched_others = True

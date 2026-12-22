@@ -29,6 +29,7 @@ from artwall.curator.tools.title_alone import (
     without_ending,
     words_key,
 )
+from artwall.curator.unanswered import OutOfTimeError
 from artwall.curator.workbench import Workbench
 from artwall.lookup.source import Source
 
@@ -48,6 +49,9 @@ class TitleSearch:
 
     title: TitleAlone
     asked: list[Asked]
+    cut_short: frozenset[str] = frozenset()
+    """The sources, by ID, that had less time than one gets, and did not answer in it. So
+    it was Artwall that had no time for them."""
 
     @property
     def recognized(self) -> bool:
@@ -120,7 +124,7 @@ async def search_titles(
             continue
         for source in later:
             workbench.unanswered.add(source, title.asked_of(source), record.id)
-        search = TitleSearch(title, await _search(workbench, sources, title, users))
+        search = await _search(workbench, sources, title, users)
         done.append(search)
         sources = [one.source for one in search.asked if one.error is None]
         if ask_later is not None:
@@ -160,13 +164,15 @@ def title_to_search(workbench: Workbench, record: ArtworkRecord) -> TitleAlone |
 
 
 def shorter_to_search(workbench: Workbench, record: ArtworkRecord) -> TitleAlone | None:
-    """Return the title without its ending, once the whole title was compared and the
-    work was not recognized. None when it has no ending, or for the reasons for which
+    """Return the title without its ending, once the search for the whole title is over
+    and the work was not recognized. Whoever searches the whole title goes on with this
+    one, so another search in the same turn leaves it alone. None when it has no ending, or for the reasons for which
     the title is not searched."""
     if record.id in workbench.searched_shorter or not _can_search(workbench, record):
         return None
     title = title_alone(record)
-    if title is None or not _is_compared(workbench, record, title):
+    whole = (record.id, words_key(title.words)) if title else None
+    if title is None or whole not in workbench.done_comparing:
         return None
     words = without_ending(title.words)
     if words is None:
@@ -190,7 +196,7 @@ def _is_compared(
 
 async def _search(
     workbench: Workbench, sources: list[Source], title: TitleAlone, users: Users
-) -> list[Asked]:
+) -> TitleSearch:
     """Search a title of a work, which happens once in a task, with a limited time for
     each source, and for both searches for a work together."""
     artwork_id = users[0].id
@@ -201,16 +207,22 @@ async def _search(
     )
     # Before waiting for the sources, because a model can search twice in one turn.
     searched.add(artwork_id)
-    workbench.compared_words.add((artwork_id, words_key(title.words)))
+    words = artwork_id, words_key(title.words)
+    workbench.compared_words.add(words)
     started = time.monotonic()
     before = workbench.title_seconds.get(artwork_id, 0.0)
 
+    given: list[float] = []
+
     def seconds() -> float:
-        return min(
+        """Return how long the next source may take, and note it."""
+        most = min(
             SECONDS_FOR_ONE,
             SECONDS_FOR_ALL - before - (time.monotonic() - started),
             workbench.seconds_left() - SECONDS_TO_DECIDE,
         )
+        given.append(most)
+        return most
 
     asked = await ask_each(
         workbench,
@@ -222,7 +234,13 @@ async def _search(
         without_ending=title.without_ending,
     )
     workbench.title_seconds[artwork_id] = before + time.monotonic() - started
-    return asked
+    workbench.done_comparing.add(words)
+    cut_short = frozenset(
+        one.source.id
+        for one, most in zip(asked, given, strict=True)
+        if isinstance(one.error, OutOfTimeError) and most < SECONDS_FOR_ONE
+    )
+    return TitleSearch(title, asked, cut_short)
 
 
 def _together(found: SearchAnswer, by_title: FoundByTitle) -> SearchAnswer:

@@ -16,6 +16,13 @@ from artwall.lookup.spent import SourceSpentError
 T = TypeVar("T")
 
 
+class OutOfTimeError(SourceError):
+    """The source did not answer within the time that Artwall gave it."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__("busy", message, temporary=True)
+
+
 @dataclass(frozen=True)
 class Request:
     """What a source was asked: to search for words, or to list the works of an
@@ -114,9 +121,7 @@ class Unanswered:
             raise  # It is no failure: the task starts over once the hour is over.
         except TimeoutError:
             self.add(source, request, artwork_id)
-            raise SourceError(
-                "busy", f"{source.name} took too long to answer.", temporary=True
-            ) from None
+            raise OutOfTimeError(f"{source.name} took too long to answer.") from None
         except SourceError as error:
             if error.temporary:
                 self.add(source, request, artwork_id)
