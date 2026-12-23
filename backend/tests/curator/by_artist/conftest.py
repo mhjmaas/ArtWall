@@ -19,6 +19,7 @@ from artwall.curator.store import ModelStore
 from support.by_artist import RIGHT, WRONG_TITLE, give_sisleys
 from support.client import rescan, wait_for_initial_scan
 from support.curator_runs import artwork_id, mark_folders, only_sources, seeing, stored
+from support.fake_rijksmuseum import Rijksmuseum, open_rijksmuseum
 from support.fake_source import Answer, Museum
 from support.fake_wikiart import WikiArt
 from support.fake_wikidata import Wikidata, open_wikidata
@@ -50,6 +51,13 @@ def wikidata() -> Iterator[Wikidata]:
 
 
 @pytest.fixture
+def rijksmuseum() -> Iterator[Rijksmuseum]:
+    """Run the Rijksmuseum on this computer. It is off until a test switches it on."""
+    with open_rijksmuseum() as found:
+        yield found
+
+
+@pytest.fixture
 def scripts() -> list[Script]:
     """The scripts of the coming tasks, which a test adds to."""
     return []
@@ -68,6 +76,7 @@ def client(
     model: ModelStore,
     wikidata: Wikidata,
     wikiart: WikiArt,
+    rijksmuseum: Rijksmuseum,
 ) -> Iterator[TestClient]:
     @asynccontextmanager
     async def connect(connection: Connection) -> AsyncIterator[Model]:
@@ -78,6 +87,7 @@ def client(
         wikidata_address=wikidata.base,
         commons_address=wikidata.base,
         wikiart_address=wikiart.base,
+        rijksmuseum_address=rijksmuseum.base,
     )
     with TestClient(create_app(here, connect=connect)) as test_client:
         wait_for_initial_scan(test_client)

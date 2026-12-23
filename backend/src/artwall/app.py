@@ -111,6 +111,7 @@ def create_app(
             settings.wikipedia_address,
         ),
         settings.wikiart_address,
+        settings.rijksmuseum_address,
     )
     recent = RecentResults()
     curator = Curator(

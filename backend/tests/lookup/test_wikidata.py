@@ -73,14 +73,15 @@ def test_wikidata_is_first_built_in_and_cannot_be_removed(
     assert wikidata["name"] == "Wikidata"
     assert wikidata["built_in"] is True
     assert wikidata["enabled"] is True
-    assert [one["id"] for one in others if one["built_in"]] == ["wikiart", "wikipedia"]
+    built_in = ["rijksmuseum", "wikiart", "wikipedia"]
+    assert [one["id"] for one in others if one["built_in"]] == built_in
 
     response = client.delete("/api/sources/wikidata")
     assert response.status_code == 409
     assert response.json()["detail"] == "Wikidata is built in, so it stays."
     for one in others[:3]:
         assert client.delete(f"/api/sources/{one['id']}").status_code == 204
-    assert list(listed(client)) == ["wikidata", "wikiart", "wikipedia"]
+    assert list(listed(client)) == ["wikidata", *built_in]
 
 
 def test_a_search_finds_works_with_their_details(
@@ -241,7 +242,12 @@ def test_wikidata_comes_first_in_sources_stored_before_it(
     stored.parent.mkdir(parents=True, exist_ok=True)
     stored.write_text("[]", encoding="utf-8")
     with client_factory() as client:
-        assert list(listed(client)) == ["wikidata", "wikiart", "wikipedia"]
+        assert list(listed(client)) == [
+            "wikidata",
+            "rijksmuseum",
+            "wikiart",
+            "wikipedia",
+        ]
         client.put("/api/sources/wikidata/enabled", json={"enabled": False})
     with client_factory() as client:
         assert listed(client)["wikidata"]["enabled"] is False

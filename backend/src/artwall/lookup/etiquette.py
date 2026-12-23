@@ -16,6 +16,9 @@ Checked in the documentation of each source on 2026-12-20:
 - The Met allows 80 requests a second. https://metmuseum.github.io/
 - The Cleveland Museum of Art tells no limit, but may set one, checked on 2026-12-22.
   https://openaccess-api.clevelandart.org/
+- The Rijksmuseum tells no limit, checked on 2026-12-23. A search takes up to 22 small
+  requests, so once a second would keep a user waiting.
+  https://data.rijksmuseum.nl/docs/
 - WikiArt allows 4 requests a second and 400 an hour with free keys, checked on
   2026-12-21. https://www.wikiart.org/en/App/GetApi
 """
@@ -29,6 +32,7 @@ import httpx
 from artwall import __version__
 from artwall.lookup.source import (
     CLEVELAND_ID,
+    RIJKSMUSEUM_ID,
     WIKIART_ID,
     WIKIPEDIA_ID,
     Limits,
@@ -92,6 +96,10 @@ _KNOWN = {
     CLEVELAND_ID: Etiquette(
         Limits(per_minute=60, at_once=1),
         "The Cleveland Museum of Art tells no limit, so Artwall asks carefully.",
+    ),
+    RIJKSMUSEUM_ID: Etiquette(
+        Limits(per_minute=240, at_once=1),
+        "The Rijksmuseum tells no limit, so Artwall asks at most 4 times a second.",
     ),
     WIKIART_ID: Etiquette(
         Limits(per_minute=240, at_once=1, per_hour=400),

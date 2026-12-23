@@ -6,6 +6,7 @@ import { inPlainWords, isTold, type Told } from "@/lib/told";
 const ADDRESS = "/api/sources";
 
 export const WIKIPEDIA_ID = "wikipedia";
+export const RIJKSMUSEUM_ID = "rijksmuseum";
 
 export const DETAILS = [
   { id: "title", name: "Title" },

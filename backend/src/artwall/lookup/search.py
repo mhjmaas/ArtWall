@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from typing import Any
@@ -10,8 +9,9 @@ from typing import Any
 from artwall.artworks.search_text import name_key
 from artwall.catalog.edit import MAX_LENGTHS
 from artwall.lookup.cleveland import with_plain_artists
-from artwall.lookup.client import SourceBusyError, SourceClient, SourceError
+from artwall.lookup.client import SourceClient, SourceError
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.each import fetch_each
 from artwall.lookup.found_text import (
     clean_line,
     clean_text,
@@ -21,8 +21,10 @@ from artwall.lookup.found_text import (
 )
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
+from artwall.lookup.rijksmuseum.search import search_rijksmuseum
 from artwall.lookup.source import (
     CLEVELAND_ID,
+    RIJKSMUSEUM_ID,
     THE_MET_ID,
     WIKIART_ID,
     WIKIDATA_ID,
@@ -95,6 +97,9 @@ async def search(
         if source.id == WIKIPEDIA_ID:
             works = await search_wikipedia(client.fetch, courtesy.wikidata, words)
             return [read_from_wikidata(source, work) for work in works]
+        if source.id == RIJKSMUSEUM_ID:
+            works = await search_rijksmuseum(client, courtesy.rijksmuseum, words)
+            return [read_from_rijksmuseum(source, work) for work in works]
         answer = await client.fetch(source.search_url(words), "search")
         results = listed_results(source, answer)
         if source.details_address:
@@ -138,8 +143,17 @@ async def with_details(
 def read_from_wikidata(source: Source, result: dict[str, Any]) -> SourceResult:
     """Read a work of Wikidata, which has its title in many languages, or the article
     of Wikipedia about it."""
+    return replace(_with_names(source, result), wikidata_id=result["id"])
+
+
+def read_from_rijksmuseum(source: Source, result: dict[str, Any]) -> SourceResult:
+    """Read a work of the Rijksmuseum, which has its titles in English and Dutch."""
+    return _with_names(source, result)
+
+
+def _with_names(source: Source, result: dict[str, Any]) -> SourceResult:
     names = tuple(filter(None, map(clean_line, result["names"])))
-    return replace(read_result(source, result), names=names, wikidata_id=result["id"])
+    return replace(read_result(source, result), names=names)
 
 
 def read_from_wikiart(source: Source, result: dict[str, Any]) -> SourceResult:
@@ -196,31 +210,10 @@ def _names_in(value: object) -> str:
 async def results_with_details(
     source: Source, client: SourceClient, results: list[object]
 ) -> list[object]:
-    """Ask for each result, and leave out those that fail unless all of them do.
-
-    They wait for their turns, as many at the same time as the source takes.
-    """
-
-    async def details(result: object) -> object:
-        try:
-            return await client.fetch(source.details_url(_id_of(result)), "details")
-        except SourceError as error:
-            return error
-
-    answers = await asyncio.gather(*map(details, results))
-    for answer in answers:
-        # Fewer results without a word would look like all there is.
-        if isinstance(answer, SourceBusyError):
-            raise answer
-    usable = [answer for answer in answers if isinstance(answer, dict)]
-    if answers and not usable:
-        for answer in answers:
-            if isinstance(answer, SourceError):
-                raise answer
-        raise SourceError(
-            "address", "The details address did not work: it does not lead to a result."
-        )
-    return usable
+    """Ask for each result, and leave out those that fail unless all of them do."""
+    return await fetch_each(
+        client, [source.details_url(_id_of(result)) for result in results]
+    )
 
 
 def read_result(source: Source, result: object) -> SourceResult:

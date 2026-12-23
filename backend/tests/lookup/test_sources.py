@@ -53,7 +53,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
 ) -> None:
     """All of it outlives a restart, and removed ones do not come back."""
     with client_factory() as client:
-        wikidata, chicago, met, cleveland, wikiart, wikipedia = sources(client)
+        wikidata, chicago, met, cleveland, rijks, wikiart, wikipedia = sources(client)
         added = add(client, museum.settings(name="  My   museum "))
         assert added["name"] == "My museum"
         assert added["enabled"] is True
@@ -63,6 +63,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
             chicago["name"],
             met["name"],
             cleveland["name"],
+            "Rijksmuseum",
             "WikiArt",
             "Wikipedia",
             "My museum",
@@ -82,6 +83,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
             "Wikidata",
             "Chicago",
             cleveland["name"],
+            "Rijksmuseum",
             "WikiArt",
             "Wikipedia",
             "My museum",
@@ -91,7 +93,7 @@ def test_sources_can_be_added_changed_switched_and_removed(
         for one in after[1:]:
             client.delete(f"/api/sources/{one['id']}")
     with client_factory() as client:
-        assert sources(client) == [wikidata, wikiart, wikipedia]
+        assert sources(client) == [wikidata, rijks, wikiart, wikipedia]
         gone = client.put(f"/api/sources/{met['id']}", json=museum.settings())
         assert gone.status_code == 404
         assert client.delete(f"/api/sources/{met['id']}").status_code == 404

@@ -64,6 +64,7 @@ def settings(art_root: Path, tmp_path: Path) -> Settings:
         commons_address=NOWHERE,
         wikiart_address=NOWHERE,
         wikipedia_address=NOWHERE,
+        rijksmuseum_address=NOWHERE,
     )
 
 

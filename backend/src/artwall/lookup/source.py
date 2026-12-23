@@ -185,7 +185,29 @@ WIKIPEDIA = Source(
 )
 """Built in: mainly for better descriptions of works that another source knows."""
 
-BUILT_IN_IDS = (WIKIDATA_ID, WIKIART_ID, WIKIPEDIA_ID)
+RIJKSMUSEUM_ID = "rijksmuseum"
+RIJKSMUSEUM = Source(
+    id=RIJKSMUSEUM_ID,
+    name="Rijksmuseum",
+    enabled=True,
+    search_address="",
+    results_path="",
+    details_address="",
+    # What Artwall makes of each work that the museum answers with.
+    fields=FieldMapping(
+        title="title",
+        artist="artist",
+        year="year",
+        description="description",
+        tags="tags",
+        picture="picture",
+        link="link",
+    ),
+)
+"""Built in, because its search takes a title and an artist apart, and its answers have
+every text in several languages. No mapping can tell that."""
+
+BUILT_IN_IDS = (WIKIDATA_ID, RIJKSMUSEUM_ID, WIKIART_ID, WIKIPEDIA_ID)
 
 
 @dataclass(frozen=True)

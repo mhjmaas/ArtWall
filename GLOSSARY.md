@@ -137,7 +137,7 @@ Where the stored value of a field, or a single tag or collection, came from: the
 _Avoid_: provenance, override
 
 **Source**:
-A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. The Curator asks it for works that no other source has, and for a description when nothing else has one. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork.
+A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, the Rijksmuseum, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. The Curator asks it for works that no other source has, and for a description when nothing else has one. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork.
 _Avoid_: provider, integration, plugin
 
 **Lookup**:

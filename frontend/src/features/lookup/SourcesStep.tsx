@@ -10,6 +10,7 @@ const ABOUT: Partial<Record<string, string>> = {
   "art-institute-of-chicago": "Its own collection, often with a description",
   "the-met": "Its own collection",
   "cleveland-museum-of-art": "Its own collection, often with a description",
+  rijksmuseum: "Its own collection, often with a description",
   wikipedia: "Mainly for more accurate descriptions of well-known works",
 };
 

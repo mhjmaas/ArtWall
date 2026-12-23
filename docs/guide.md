@@ -76,7 +76,7 @@ Say in a sentence what belongs in each entry, because the Curator goes by that. 
 
 **Metadata sources** in the menu lists where Artwall looks up artworks:
 
-- **Wikidata**, **Wikipedia**, **the Art Institute of Chicago**, **The Met**, and **the Cleveland Museum of Art** are on from the start. The museums only know the works in their own collections.
+- **Wikidata**, **Wikipedia**, **the Art Institute of Chicago**, **The Met**, **the Cleveland Museum of Art**, and **the Rijksmuseum** are on from the start. The museums only know the works in their own collections. Many lesser-known works of the Rijksmuseum only have a title and description in Dutch.
 - **WikiArt** needs two free keys, which you get at [wikiart.org](https://www.wikiart.org/en/App/GetApi/GetKeys).
 - **Any other public API** can be added without code. Tell where to search, and which fields hold the title, artist, and so on. **Test source** tries it.
 

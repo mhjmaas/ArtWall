@@ -201,6 +201,7 @@ def curator_from(settings: Settings) -> Curator:
                 settings.wikipedia_address,
             ),
             settings.wikiart_address,
+            settings.rijksmuseum_address,
         ),
         RecentResults(),
     )

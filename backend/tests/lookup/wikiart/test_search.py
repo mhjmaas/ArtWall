@@ -18,6 +18,7 @@ def test_wikiart_is_built_in_after_the_museums_and_off_until_it_has_keys(
         "art-institute-of-chicago",
         "the-met",
         "cleveland-museum-of-art",
+        "rijksmuseum",
         "wikiart",
         "wikipedia",
     ]

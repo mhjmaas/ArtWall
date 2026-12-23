@@ -23,7 +23,16 @@ SECRET = "s3cret-key-of-the-user"
 CHICAGO = "Art Institute of Chicago"
 WIKIDATA = "Wikidata"
 CLEVELAND = "Cleveland Museum of Art"
-STARTING = [WIKIDATA, CHICAGO, "The Met", CLEVELAND, "WikiArt", "Wikipedia"]
+RIJKSMUSEUM = "Rijksmuseum"
+STARTING = [
+    WIKIDATA,
+    CHICAGO,
+    "The Met",
+    CLEVELAND,
+    RIJKSMUSEUM,
+    "WikiArt",
+    "Wikipedia",
+]
 
 
 @contextmanager
@@ -159,7 +168,7 @@ def test_source_is_tried_added_changed_and_removed(
             heading(page, name).wait_for()
             button(page, "Remove").click()
             page.get_by_role("alertdialog").get_by_role("button", name="Remove").click()
-        expect(shown).to_have_text([WIKIDATA, "WikiArt", "Wikipedia"])
+        expect(shown).to_have_text([WIKIDATA, RIJKSMUSEUM, "WikiArt", "Wikipedia"])
         page.reload()
         heading(page, WIKIDATA).wait_for()
 

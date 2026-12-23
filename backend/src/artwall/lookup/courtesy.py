@@ -39,12 +39,18 @@ class Courtesy:
     """One for as long as Artwall runs, because the limits hold for all requests."""
 
     def __init__(
-        self, data_dir: Path, wikidata: WikidataSites, wikiart: str = ""
+        self,
+        data_dir: Path,
+        wikidata: WikidataSites,
+        wikiart: str = "",
+        rijksmuseum: str = "",
     ) -> None:
         self.answers = AnswerCache(data_dir)
         self.wikidata = wikidata
         self.wikiart = wikiart
         """Where WikiArt is. Without an address, it cannot be asked."""
+        self.rijksmuseum = rijksmuseum
+        """Where the Rijksmuseum is, in the same way."""
         self.sessions = Sessions()
         self.hours = HourlyCount(data_dir)
         """What WikiArt was asked in the last hour."""

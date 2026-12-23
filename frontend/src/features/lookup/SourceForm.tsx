@@ -3,6 +3,7 @@ import EditField from "@/components/EditField";
 import QuestionDialog from "@/components/QuestionDialog";
 import {
   DETAILS,
+  RIJKSMUSEUM_ID,
   WIKIPEDIA_ID,
   type Source,
   type SourceTextField,
@@ -152,6 +153,13 @@ export default function SourceForm({
               ask Wikidata.
             </p>
           </>
+        ) : source?.id === RIJKSMUSEUM_ID ? (
+          <p className="source-built-in">
+            Built in and free, so there is nothing to set up. Artwall reads
+            titles, artists, years, tags, descriptions and pictures from the
+            museum’s own collection, and keeps a link to the page it used. Many
+            lesser-known works only have a title and description in Dutch.
+          </p>
         ) : source?.built_in ? (
           <p className="source-built-in">
             Built in and free, so there is nothing to set up. Artwall knows how

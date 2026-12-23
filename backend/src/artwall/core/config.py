@@ -13,6 +13,7 @@ WIKIDATA_ADDRESS = "https://www.wikidata.org"
 COMMONS_ADDRESS = "https://commons.wikimedia.org"
 WIKIART_ADDRESS = "https://www.wikiart.org"
 WIKIPEDIA_ADDRESS = "https://{language}.wikipedia.org"
+RIJKSMUSEUM_ADDRESS = "https://data.rijksmuseum.nl"
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class Settings:
     commons_address: str = COMMONS_ADDRESS
     wikiart_address: str = WIKIART_ADDRESS
     wikipedia_address: str = WIKIPEDIA_ADDRESS
+    rijksmuseum_address: str = RIJKSMUSEUM_ADDRESS
     # How long to wait between looking for changed art that no event told about.
     art_check_seconds: float = 300
     # How long the Curator's model may take to answer one request. A large model on
@@ -71,6 +73,8 @@ class Settings:
             commons_address=os.environ.get("COMMONS_ADDRESS") or COMMONS_ADDRESS,
             wikiart_address=os.environ.get("WIKIART_ADDRESS") or WIKIART_ADDRESS,
             wikipedia_address=os.environ.get("WIKIPEDIA_ADDRESS") or WIKIPEDIA_ADDRESS,
+            rijksmuseum_address=os.environ.get("RIJKSMUSEUM_ADDRESS")
+            or RIJKSMUSEUM_ADDRESS,
             curator_address=os.environ.get("CURATOR_MODEL_ADDRESS") or "",
             curator_model=os.environ.get("CURATOR_MODEL_NAME") or "",
             curator_key=os.environ.get("CURATOR_MODEL_API_KEY") or None,

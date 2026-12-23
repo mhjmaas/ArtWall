@@ -16,6 +16,8 @@ from pydantic import TypeAdapter
 from artwall.artworks.search_text import name_key
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.lookup.source import (
+    RIJKSMUSEUM,
+    RIJKSMUSEUM_ID,
     STARTING_SOURCES,
     WIKIART,
     WIKIART_ID,
@@ -52,9 +54,9 @@ class NoKeysError(ValueError):
 
 
 def _in_order(stored: tuple[Source, ...]) -> tuple[Source, ...]:
-    """Return the stored sources with those that are built in: Wikidata first, and
-    WikiArt after the sources that everybody starts with, followed by Wikipedia, until
-    they are stored.
+    """Return the stored sources with those that are built in: Wikidata first, and the
+    Rijksmuseum after the museums that everybody starts with, followed by WikiArt and
+    Wikipedia, until they are stored.
 
     Only what a user can change of a built-in source is kept. The rest is Artwall's.
     """
@@ -64,7 +66,11 @@ def _in_order(stored: tuple[Source, ...]) -> tuple[Source, ...]:
         own = kept.get(source.id, source)
         return replace(source, enabled=own.enabled, limits=own.limits, codes=own.codes)
 
-    movable = {WIKIART_ID: WIKIART, WIKIPEDIA_ID: WIKIPEDIA}
+    movable = {
+        RIJKSMUSEUM_ID: RIJKSMUSEUM,
+        WIKIART_ID: WIKIART,
+        WIKIPEDIA_ID: WIKIPEDIA,
+    }
     others = [
         built_in(movable[one.id]) if one.id in movable else one
         for one in stored
@@ -79,7 +85,25 @@ def _in_order(stored: tuple[Source, ...]) -> tuple[Source, ...]:
     if WIKIPEDIA_ID not in kept:
         after = next(i for i, one in enumerate(others, 1) if one.id == WIKIART_ID)
         others.insert(after, WIKIPEDIA)
+    if RIJKSMUSEUM_ID not in kept:
+        others = _with_rijksmuseum(others)
     return (built_in(WIKIDATA), *others)
+
+
+def _with_rijksmuseum(others: list[Source]) -> list[Source]:
+    """Add the Rijksmuseum for a user who does not have it yet.
+
+    It is off when all the museums that Artwall started with are off or gone, so that
+    an update never asks a museum for a user who wants none. It stays away while a
+    source that the user added has its name, because two cannot share one.
+    """
+    if any(name_key(one.name) == name_key(RIJKSMUSEUM.name) for one in others):
+        return others
+    starting = {one.id for one in STARTING_SOURCES}
+    museums = [place for place, one in enumerate(others) if one.id in starting]
+    after = max(museums, default=-1) + 1
+    enabled = any(others[place].enabled for place in museums)
+    return [*others[:after], replace(RIJKSMUSEUM, enabled=enabled), *others[after:]]
 
 
 class UnreadableSourcesError(Exception):

@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from artwall.core.text import tidy_name
 from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.by_artist.museums import is_known_museum, list_in_museum
+from artwall.lookup.by_artist.rijksmuseum import list_in_rijksmuseum
 from artwall.lookup.by_artist.wikiart import list_on_wikiart
 from artwall.lookup.by_artist.wikidata import list_on_wikidata
 from artwall.lookup.client import SourceClient
@@ -14,11 +15,12 @@ from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.pace import Priority
 from artwall.lookup.search import (
     SourceResult,
+    read_from_rijksmuseum,
     read_from_wikiart,
     read_from_wikidata,
     read_result,
 )
-from artwall.lookup.source import WIKIART_ID, WIKIDATA_ID, Source
+from artwall.lookup.source import RIJKSMUSEUM_ID, WIKIART_ID, WIKIDATA_ID, Source
 from artwall.lookup.wikiart.client import WikiArtClient
 
 _WHO = Priority.CURATOR
@@ -37,7 +39,8 @@ class ArtistWorks:
 
 def can_list(source: Source) -> bool:
     """Tell whether a source can be asked for the works of an artist."""
-    return source.id in (WIKIDATA_ID, WIKIART_ID) or is_known_museum(source)
+    built_in = (WIKIDATA_ID, RIJKSMUSEUM_ID, WIKIART_ID)
+    return source.id in built_in or is_known_museum(source)
 
 
 async def works_by(source: Source, artist: str, courtesy: Courtesy) -> ArtistWorks:
@@ -58,6 +61,10 @@ async def works_by(source: Source, artist: str, courtesy: Courtesy) -> ArtistWor
                 if source.id == WIKIDATA_ID:
                     listed = await list_on_wikidata(client, courtesy.wikidata, artist)
                     read = read_from_wikidata
+                elif source.id == RIJKSMUSEUM_ID:
+                    site = courtesy.rijksmuseum
+                    listed = await list_in_rijksmuseum(client, site, artist)
+                    read = read_from_rijksmuseum
                 else:
                     listed = await list_in_museum(client, source, artist)
                     read = read_result

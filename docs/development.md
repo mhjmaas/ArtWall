@@ -39,7 +39,7 @@ These are environment variables, or lines in `.env`. A real environment variable
 | `HOST`, `PORT` | Where Artwall listens: `127.0.0.1` and `8080`, or `0.0.0.0` in the image |
 | `CURATOR_MODEL_ADDRESS`, `CURATOR_MODEL_NAME`, `CURATOR_MODEL_API_KEY` | Fill in the Curator's model until it is saved in Artwall. The address includes `/v1` |
 | `INGRESS_GATEWAY`, `APP_OPTIONS` | Only for the Home Assistant app ([ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md)) |
-| `WIKIDATA_ADDRESS`, `COMMONS_ADDRESS`, `WIKIPEDIA_ADDRESS`, `WIKIART_ADDRESS` | Only for tests, which run these sites on their own computer |
+| `WIKIDATA_ADDRESS`, `COMMONS_ADDRESS`, `WIKIPEDIA_ADDRESS`, `WIKIART_ADDRESS`, `RIJKSMUSEUM_ADDRESS` | Only for tests, which run these sites on their own computer |
 
 A catalog from before the first release may be refused after an update. Move `DATA_DIR` away then, to scan your art into a new one. To test with an empty catalog, use **Start over** in Artwall setup.
 

@@ -37,8 +37,8 @@ def wait_for_server(process: BaseProcess, port: int) -> None:
 
 
 NOWHERE = "http://127.0.0.1:9"
-"""Where nothing answers, in place of the wikis and WikiArt, so that no test ever
-calls them."""
+"""Where nothing answers, in place of the wikis, WikiArt, and the Rijksmuseum, so that
+no test ever calls them."""
 
 
 @contextmanager
@@ -71,6 +71,7 @@ def running_server(
         "COMMONS_ADDRESS": wikidata,
         "WIKIART_ADDRESS": wikiart,
         "WIKIPEDIA_ADDRESS": f"{wikidata}/{{language}}.wikipedia",
+        "RIJKSMUSEUM_ADDRESS": NOWHERE,
     }
     if setup_finished:
         SetupStore(data_dir).finish()
