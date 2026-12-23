@@ -13,7 +13,7 @@ interface CuratorPageProps {
   onClose: () => void;
   /** Open the settings of the Curator's model. */
   onOpenModel: () => void;
-  /** Choose works for the Curator to curate again, on the wall. */
+  /** Ask what the Curator is to curate again in all art, on the wall. */
   onCurateAgain: () => void;
   links: QueueLinks;
 }
@@ -123,7 +123,11 @@ export default function CuratorPage({
         {shown && (
           <div className="queue-page">
             <NowCurating status={shown} />
-            <QueueProgress status={shown} links={links} />
+            <QueueProgress
+              status={shown}
+              links={links}
+              onCurateAgain={onCurateAgain}
+            />
           </div>
         )}
       </main>

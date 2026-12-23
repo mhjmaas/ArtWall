@@ -22,7 +22,7 @@ The wall scrolls sideways, folder by folder. The map below it shows every folder
 
 The same picture in several folders is one work. It hangs in the first of those folders, and has one set of details, one favorite, and one turn with the Curator. When you filter by a folder, it hangs there. **File details** on its label list every place of its file. When you change one of the copies, that becomes a work of its own with the same details.
 
-New, changed, and deleted pictures show up by themselves, a few seconds after you are done copying. For art on a network share that takes about five minutes. **Rescan art** in the menu reads every picture again, which also finds damaged files and changes that left no trace in the file's date. A picture that is only half copied waits until the rest is there, and a new one that is damaged shows up after about ten minutes. Over a network that can take a while.
+New, changed, and deleted pictures show up by themselves, a few seconds after you are done copying. For art on a network share that takes about five minutes. **Rescan art** in the menu, the arrow beside the number of works, reads every picture again, which also finds damaged files and changes that left no trace in the file's date. A picture that is only half copied waits until the rest is there, and a new one that is damaged shows up after about ten minutes. Over a network that can take a while.
 
 A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected.
 
@@ -48,7 +48,7 @@ Two people can edit the same artwork at once. Only the fields that you changed a
 
 ## Marking what your folders hold
 
-Under **Folders** in Artwall setup, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it. A picture that you move from an AI images or Other folder to an Art folder keeps its old kind, and the menu counts its old place as a missing copy. To make it art, choose its kind while you edit it.
+Under **Folders** in Settings, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it. A picture that you move from an AI images or Other folder to an Art folder keeps its old kind, and the menu counts its old place as a missing copy. To make it art, choose its kind while you edit it.
 
 The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form.
 
@@ -58,7 +58,7 @@ A work in several folders is an AI image when one of them is marked so, and othe
 
 Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
 
-Switch it on or off with **Read the artist, title and year from file names**, under **Folders** in Artwall setup.
+Switch it on or off with **Read the artist, title and year from file names**, under **Folders** in Settings.
 
 - **Switching it on** also fills in the art that is there already. It only fills in an empty artist or year, and only replaces a title that was the whole file name.
 - **Switching it off** keeps what was read. New art then gets its whole file name as the title.
@@ -66,7 +66,7 @@ Switch it on or off with **Read the artist, title and year from file names**, un
 
 ## Styles, tags, and collections
 
-The lists in Artwall setup are what you and the Curator choose from. They start with common styles and tags, and without collections, because those are personal.
+The lists in Settings are what you and the Curator choose from. They start with common styles and tags, and without collections, because those are personal.
 
 Say in a sentence what belongs in each entry, because the Curator goes by that. You can also switch an entry off for the Curator, so that only you use it. Renaming changes the name on every artwork. Removing and combining cannot be undone, so Artwall asks first and says how many works change.
 
@@ -74,7 +74,7 @@ Say in a sentence what belongs in each entry, because the Curator goes by that. 
 
 ## Sources for details
 
-**Metadata sources** in the menu lists where Artwall looks up artworks:
+**Metadata sources** in Settings lists where Artwall looks up artworks:
 
 - **Wikidata**, **Wikipedia**, **the Art Institute of Chicago**, **The Met**, **the Cleveland Museum of Art**, and **the Rijksmuseum** are on from the start. The museums only know the works in their own collections. Many lesser-known works of the Rijksmuseum only have a title and description in Dutch.
 - **WikiArt** needs two free keys, which you get at [wikiart.org](https://www.wikiart.org/en/App/GetApi/GetKeys).
@@ -106,13 +106,13 @@ The Curator finds out what your art is: its title, artist, year, style, and a sh
 
 ### Connecting a model
 
-The Curator needs a language model at an address that speaks the OpenAI chat completions format. That can be a model server at home, such as `http://192.168.1.20:8000/v1`, or a service on the internet. Fill in the address, and a key if it needs one, under **Curator's model** in Artwall setup, choose a model, and press **Test the model**.
+The Curator needs a language model at an address that speaks the OpenAI chat completions format. That can be a model server at home, such as `http://192.168.1.20:8000/v1`, or a service on the internet. Fill in the address, and a key if it needs one, under **Curator's model** in Settings, choose a model, and press **Test the model**.
 
 With **Show it the pictures**, small copies of your art go to that model. Without it, only the names of files and folders and other details do.
 
 ### Curating
 
-The first-time setup offers to try a few works first. After that, **Start curating** goes through all your art in the background, and new art joins by itself. **Open the Curator** in the menu shows how far it is, where you can pause it.
+The first-time setup offers to try a few works first. After that, **Start curating** goes through all your art in the background, and new art joins by itself. **Curator** in the menu shows how far it is and pauses it, and opens its page.
 
 - It only saves a title, artist, and year that one of your sources gave, or a page on the web that it read, with a link to it.
 - When that source does not know the year, it comes from another source that surely has the same work, if there is one. A year that your art has already never disappears.
@@ -122,11 +122,11 @@ The first-time setup offers to try a few works first. After that, **Start curati
 - It looks in the picture for the tags that fit: the subject, the place, the season or time of day, and the technique.
 - It never changes what you filled in, cleared, or removed yourself.
 
-The **Curator's notes** on an artwork's label tell what it did and why. **Curate again** there does one work again. After you changed your lists, sources, or model, the menu does the same for everything, or for what you filtered.
+The **Curator's notes** on an artwork's label tell what it did and why. **Curate again** there does one work again. After you changed your lists, sources, or model, the Curator's page does the same for everything: with **Curate everything again** while the Curator still has work, and with **Curate again** once it is done. With filters on, **Curate these** in the menu does it for those works.
 
 ## Sending to a Frame
 
-Artwall works with Samsung The Frame TVs from 2020 or later, on the same network. Under **Your Frames** in Artwall setup, enter the address that the TV shows in its network settings, press **Connect**, and choose Allow with the remote.
+Artwall works with Samsung The Frame TVs from 2020 or later, on the same network. Under **Your Frames** in Settings, enter the address that the TV shows in its network settings, press **Connect**, and choose Allow with the remote.
 
 **Send to Frame** on an artwork then shows the mats of your TV around it. The artwork is sent whole and never cropped. A red dot marks what is on a Frame now.
 
@@ -136,7 +136,7 @@ Artwall keeps the latest 20 works that it sent on each TV, or as many as you cho
 
 ## Starting over
 
-**Start over** in Artwall setup empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. Artwall then looks through your art again and opens the first-time setup.
+**Start over** in Settings empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. Artwall then looks through your art again and opens the first-time setup.
 
 Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
 

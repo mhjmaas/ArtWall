@@ -1,8 +1,10 @@
 import { dayAndMonth } from "@/lib/dates";
 import { followInPage } from "@/lib/navigation/routing";
 import { statusName, type CurationStatus } from "@/lib/curation";
+import QueueBar from "./QueueBar";
 import {
   COUNTED,
+  isUnderWay,
   thumbnailOf,
   type FinishedWork,
   type QueueStatus,
@@ -33,13 +35,13 @@ function about(work: FinishedWork): string {
 export default function QueueProgress({
   status,
   links,
+  onCurateAgain,
 }: {
   status: QueueStatus;
   links: QueueLinks;
+  /** Ask what to curate again in all art. */
+  onCurateAgain: () => void;
 }) {
-  const share = status.of
-    ? Math.round((status.done / status.of) * 1000) / 10
-    : 0;
   const waits = wikiArtWait(status);
   return (
     <section
@@ -53,13 +55,7 @@ export default function QueueProgress({
       <p className="queue-count">
         {count(status.done)} <span>of {count(status.of)} works</span>
       </p>
-      <div
-        className="queue-bar"
-        role="img"
-        aria-label={`${share} percent done`}
-      >
-        <i style={{ width: `${Math.max(share, 0.6)}%` }} />
-      </div>
+      <QueueBar status={status} />
       {waits && (
         <p role="status" className="queue-waits">
           <b>{waits.who}</b> {waits.why}
@@ -83,6 +79,16 @@ export default function QueueProgress({
           );
         })}
       </div>
+      {/* Before, starting goes through everything, and after, the ledge offers it. */}
+      {isUnderWay(status.state) && (
+        <button
+          type="button"
+          className="text-link queue-again"
+          onClick={onCurateAgain}
+        >
+          Curate everything again
+        </button>
+      )}
       {status.finished.length > 0 && (
         <>
           <h2 className="queue-subhead" id="just-done">

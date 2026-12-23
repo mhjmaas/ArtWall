@@ -12,11 +12,10 @@ from playwright.sync_api import Browser, Locator, Page, expect
 
 from pages.wall import wait_for_artwork, wait_for_titles
 from pages.wall_menu import menu, menu_button, open_menu
-from support.folder_walls import DESKTOP, PHONE
+from support.folder_walls import DESKTOP, LANDSCAPE_PHONE, PHONE
 from support.server import running_server
 
 REMOVE = "Remove for good"
-LANDSCAPE_PHONE = {"width": 844, "height": 390}
 
 
 @contextmanager
@@ -59,7 +58,7 @@ def test_the_menu_tells_what_is_missing_and_asks_before_removing_it(
         assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
         question.get_by_role("button", name=REMOVE).click()
         expect(panel).not_to_contain_text("missing")
-        expect(panel).to_contain_text("1 work, checked")
+        expect(panel.get_by_text("1 work", exact=True)).to_be_visible()
         expect(panel.get_by_role("button", name="Rescan art")).to_be_focused()
 
 

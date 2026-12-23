@@ -1,4 +1,4 @@
-"""Browser coverage for starting over in Artwall setup."""
+"""Browser coverage for starting over in Settings."""
 
 from __future__ import annotations
 
@@ -106,11 +106,11 @@ def test_when_it_fails_it_says_why_and_can_be_tried_again(
 def test_in_home_assistant_it_opens_the_first_time_setup_too(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """And not Artwall setup again, which is the address that Home Assistant had."""
+    """And not Settings again, which is the address that Home Assistant had."""
     with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
         frame = inside(page)
-        frame.get_by_role("button", name="Wall settings").click()
-        frame.get_by_role("link", name="Artwall setup").click()
+        frame.get_by_role("button", name="Menu").click()
+        frame.get_by_role("link", name="Settings").click()
         page.wait_for_url("**/setup")
         frame.get_by_role("button", name="Start over").click()
 

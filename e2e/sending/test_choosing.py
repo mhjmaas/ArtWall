@@ -186,7 +186,7 @@ def test_a_mat_that_the_new_frame_has_too_stays_chosen(
     browser: Browser, tmp_path: Path
 ) -> None:
     """The panel shows the mats of the Frame that is connected meanwhile, and the
-    way back from the setup leads to it."""
+    way back from Settings leads to it."""
     with (
         frames_on("Living Room Frame") as (tv,),
         wall_with_frames(browser, tmp_path) as page,

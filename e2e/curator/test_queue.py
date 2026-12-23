@@ -13,7 +13,7 @@ from pages.curator_queue import curator_ready, ledge, now, progress, start_run
 from pages.wall import wait_for_artwork
 from pages.wall_menu import open_menu
 from support.fake_source import Museum
-from support.folder_walls import DESKTOP, PHONE, TABLET
+from support.folder_walls import PHONE, TABLET
 
 
 def test_the_curator_starts_shows_what_it_does_and_pauses(
@@ -94,7 +94,7 @@ def test_the_wall_shows_the_progress_on_the_ledge_and_in_the_menu(
 
         chip = page.get_by_role("link", name="Curating, 0%")
         expect(chip).to_be_visible()
-        expect(open_menu(page)).to_contain_text("Working: 0 of 3 works")
+        expect(open_menu(page)).to_contain_text("0 of 3 works")
         page.keyboard.press("Escape")
 
         chip.click()
@@ -111,7 +111,7 @@ def test_on_a_phone_it_shows_the_first_work_and_how_many_more(
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)
         expect(page.get_by_role("link", name="Curating, 0%")).to_be_hidden()
-        expect(open_menu(page)).to_contain_text("Working: 0 of 3 works")
+        expect(open_menu(page)).to_contain_text("0 of 3 works")
         page.goto("/curator", wait_until="domcontentloaded")
 
         expect(now(page)).to_contain_text("and 1 more at the same time")

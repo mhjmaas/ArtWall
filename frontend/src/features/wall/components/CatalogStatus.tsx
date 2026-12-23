@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import MissingWorks from "./MissingWorks";
-import { MenuSection } from "./WallMenu";
+import RescanButton from "./RescanButton";
 import {
   CHANGING,
   isScanning,
@@ -38,24 +38,23 @@ function useNow(): number {
   return now;
 }
 
-/** What the last scan of the art root has to say, if not all is well. */
-function currentNote(state: WallState): string | null {
-  if (state.disconnected) {
-    return "Artwall cannot be reached.";
-  }
-  if (isScanning(state)) {
-    return ["Looking through your art folder…", scanProgress(state)]
-      .filter(Boolean)
-      .join(" ");
-  }
-  return state.changing ? CHANGING : state.scanError;
-}
-
 const STALENESS = {
   behind: "Changes in your art folder may not be on the wall yet.",
   unwatched:
     "Artwall cannot notice changes in your art folder at the moment. Rescan after you change something there.",
 };
+
+/** What is not as it should be, or not yet, in the order in which it matters. */
+function currentNotes(state: WallState): string[] {
+  const { disconnected, changing, scanError, staleness } = state;
+  let note = changing ? CHANGING : scanError;
+  if (disconnected) {
+    note = "Artwall cannot be reached.";
+  }
+  return [note, staleness && STALENESS[staleness]].filter(
+    (words) => words !== null,
+  );
+}
 
 interface CatalogStatusProps {
   state: WallState;
@@ -68,41 +67,41 @@ export default function CatalogStatus({ state, onRescan }: CatalogStatusProps) {
   const now = useNow();
   const rescanRef = useRef<HTMLButtonElement>(null);
   const focusRescan = useCallback(() => rescanRef.current?.focus(), []);
-  const { lastScan } = state;
+  const { lastScan, disconnected } = state;
   const count = lastScan?.count ?? state.catalogTotal;
-  const facts = [
-    count !== null && worksLabel(count),
-    lastScan && `checked ${timeAgo(lastScan.at, now)}`,
-  ].filter(Boolean);
-  const note = currentNote(state);
-  const unavailable = state.disconnected || isScanning(state);
+  const scanning = isScanning(state) && !disconnected;
+  const notes = scanning ? [] : currentNotes(state);
+  let line = lastScan && `Checked ${timeAgo(lastScan.at, now)}`;
+  if (scanning) {
+    line = scanProgress(state) || "Looking through your art folder…";
+  }
 
   return (
-    <MenuSection title="Catalog">
-      {facts.length > 0 && <p>{facts.join(", ")}</p>}
-      {note && <p className="menu-note">{note}</p>}
-      {state.staleness && (
-        <p className="menu-note">{STALENESS[state.staleness]}</p>
-      )}
-      {/* Not really disabled, because that would drop the keyboard focus. */}
-      <button
-        ref={rescanRef}
-        type="button"
-        className="button w-full"
-        aria-disabled={unavailable}
-        onClick={() => {
-          if (!unavailable) {
-            onRescan();
-          }
-        }}
-      >
-        Rescan art
-      </button>
+    <div className="menu-part">
+      <div className="menu-row">
+        <div className="menu-words">
+          <b>{count === null ? "Your art" : worksLabel(count)}</b>
+          {notes.length > 0
+            ? notes.map((note) => (
+                <small key={note} data-trouble>
+                  {note}
+                </small>
+              ))
+            : line && <small>{line}</small>}
+        </div>
+        <RescanButton
+          ref={rescanRef}
+          scanning={scanning}
+          needed={state.staleness !== null || state.scanError !== null}
+          unavailable={scanning || disconnected}
+          onRescan={onRescan}
+        />
+      </div>
       <MissingWorks
         missing={state.missing}
-        disconnected={state.disconnected}
+        disconnected={disconnected}
         onGone={focusRescan}
       />
-    </MenuSection>
+    </div>
   );
 }

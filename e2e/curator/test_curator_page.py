@@ -9,7 +9,7 @@ from playwright.sync_api import Browser, expect
 
 from pages.curator_model import PANEL, field, setup_choice
 from pages.wall import wait_for_artwork
-from pages.wall_menu import open_menu
+from pages.wall_menu import curator_link, open_menu
 from support.folder_walls import DESKTOP, PHONE
 from support.server import running_server
 
@@ -25,7 +25,7 @@ def test_without_a_model_the_curator_offers_to_connect_one(
         wait_for_artwork(page)
         menu = open_menu(page)
         expect(menu.get_by_text("No model connected yet")).to_be_visible()
-        menu.get_by_role("link", name="Open the Curator").click()
+        curator_link(page).click()
 
         expect(page).to_have_url(f"{base_url}/curator")
         expect(

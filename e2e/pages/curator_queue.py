@@ -108,7 +108,11 @@ def showing_steps(
     work that it is busy with in told, after these steps, of which some failed."""
     busy, *others = told["busy"]
     taken = [{"text": step, "failed": step in failed} for step in steps]
-    status = {**told, "busy": [{**busy, "steps": taken, "doing": doing}, *others]}
+    telling(page, {**told, "busy": [{**busy, "steps": taken, "doing": doing}, *others]})
+
+
+def telling(page: Page, status: dict[str, Any]) -> None:
+    """Have the page hear this status of the queue, from its next visit on."""
 
     def answer(route: Route) -> None:
         route.fulfill(

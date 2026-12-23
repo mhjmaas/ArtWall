@@ -17,10 +17,10 @@ import StartOverPanel from "@/features/starting-over/StartOverPanel";
 import FramesPanel from "@/features/frames/FramesPanel";
 import type { Frames } from "@/hooks/useFrames";
 
-/** The part of the setup that shows the Curator's model. */
+/** The part of Settings that shows the Curator's model. */
 export const MODEL_PANEL = "model";
 
-/** The part of the setup with the Frames. */
+/** The part of Settings with the Frames. */
 export const FRAMES_PANEL = "frames";
 
 interface SetupScreenProps {
@@ -56,7 +56,7 @@ function sourcesNote({ names, web }: SourcesInUse): string {
   return web ? `${sources}, and web search` : sources;
 }
 
-/** Artwall setup, with the panels of the features that have something to set up. */
+/** Settings, with the panels of the features that have something to set up. */
 export default function SetupScreen({
   startPanel,
   frames,

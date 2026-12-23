@@ -115,9 +115,7 @@ def test_the_command_needs_a_connected_model(
     with pytest.raises(SystemExit):
         main(["--works", "10"])
 
-    assert (
-        "Connect the Curator’s model in Artwall setup first." in capsys.readouterr().err
-    )
+    assert "Connect the Curator’s model in Settings first." in capsys.readouterr().err
 
 
 def test_the_command_knows_its_ways(capsys: pytest.CaptureFixture[str]) -> None:

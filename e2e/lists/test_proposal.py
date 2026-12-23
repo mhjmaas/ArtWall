@@ -142,7 +142,7 @@ def test_later_it_only_suggests_what_the_lists_lack(
         expect(hints).to_have_count(0)
         assert "evening" not in entries(page, "Tags")
         page.reload()
-        page.get_by_role("navigation", name="Artwall setup").get_by_role(
+        page.get_by_role("navigation", name="Settings").get_by_role(
             "button", name="Styles, tags and collections"
         ).click()
         show(page, "Tags")

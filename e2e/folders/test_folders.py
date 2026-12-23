@@ -1,4 +1,4 @@
-"""Browser coverage for marking what each folder holds, in Artwall setup."""
+"""Browser coverage for marking what each folder holds, in Settings."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def test_setup_opens_from_the_menu_with_the_folders(
 ) -> None:
     with opened_setup(browser, art_root, tmp_path / "data") as page:
         expect(page).to_have_url(re.compile(r"/setup$"))
-        navigation = page.get_by_role("navigation", name="Artwall setup")
+        navigation = page.get_by_role("navigation", name="Settings")
         expect(navigation.get_by_role("button", name="Folders")).to_have_attribute(
             "aria-current", "page"
         )
@@ -87,12 +87,12 @@ def test_leaving_setup_returns_to_the_wall(
 ) -> None:
     with opened_setup(browser, art_root, tmp_path / "data") as page:
         page.get_by_role("link", name="Back to the wall").click()
-        expect(page.get_by_role("button", name="Wall settings")).to_be_visible()
+        expect(page.get_by_role("button", name="Menu")).to_be_visible()
         page.go_forward()
         expect(folder_row(page, "Albums")).to_be_visible()
 
         page.get_by_role("link", name="Metadata sources").click()
-        page.get_by_role("link", name="Back to setup").click()
+        page.get_by_role("link", name="Back to settings").click()
         expect(folder_row(page, "Albums")).to_be_visible()
 
 

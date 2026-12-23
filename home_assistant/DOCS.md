@@ -113,7 +113,7 @@ first.
 
 ## The Curator's model
 
-The Curator needs a model that you connect in Artwall setup. When it runs on another
+The Curator needs a model that you connect in Artwall's Settings. When it runs on another
 computer, use that computer's IP address, such as `http://192.168.1.20:8000/v1`.
 `localhost` does not work, because in here it means the app itself.
 
@@ -130,9 +130,10 @@ it up yourself.
 
 ## Start over
 
-**Start over** in Artwall setup empties the catalog, and also your settings and keys if you
-choose that. You do not have to install the app again. Make a backup first if you may want
-to go back, because you cannot reach the copy that Artwall keeps from Home Assistant.
+**Start over** in Artwall's Settings empties the catalog, and also your settings and keys
+if you choose that. You do not have to install the app again. Make a backup first if you
+may want to go back, because you cannot reach the copy that Artwall keeps from Home
+Assistant.
 
 ## Updates
 

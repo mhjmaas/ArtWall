@@ -13,12 +13,11 @@ from pages.wall import artwork_link, wait_for_artwork
 from pages.wall_menu import menu, open_menu
 from pages.wall_steps import CALM, SCROLL_LEFT, scroll_to
 from support.addresses import plain
-from support.folder_walls import DESKTOP, PHONE, TABLET
+from support.folder_walls import DESKTOP, LANDSCAPE_PHONE, PHONE, TABLET
 from support.numbered_walls import numbered_wall, piece_id, wait_for_detail
 from support.waiting import handled, next_frames, released, wait_until
 
 RANDOM = "**/api/art/random?*"
-LANDSCAPE_PHONE = {"width": 844, "height": 390}
 TITLE = "document.querySelector('h1').textContent"
 PREVIEW_SHOWS = "() => document.querySelector('.picture-preview')?.naturalWidth > 0"
 
@@ -320,7 +319,7 @@ def test_random_is_last_on_the_detail_ledge(
     with numbered_wall(browser, tmp_path, 12, viewport=screen) as page:
         tools = page.locator(".wall-tools").get_by_role("button")
         names = [tools.nth(index).get_attribute("aria-label") for index in range(4)]
-        assert names == ["Step closer", "Step back", "Random work", "Wall settings"]
+        assert names == ["Step closer", "Step back", "Random work", "Menu"]
         random_button(page).click()
         page.locator(".detail-label").wait_for()
         box = random_button(page).bounding_box()

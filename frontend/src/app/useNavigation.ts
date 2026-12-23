@@ -47,14 +47,14 @@ import {
  * Move between the wall and its artworks, and keep the browser's history in step.
  * The wall's entry holds the filters and the anchor. A detail page is one entry
  * after it, whichever artworks it goes on to, and so are the metadata sources,
- * Artwall setup, and the Curator's page, which setup can take the place of. The
- * sources that setup opens are one entry after that.
+ * Settings, and the Curator's page, which Settings can take the place of. The
+ * sources that Settings opens are one entry after that.
  * Filters that cover the wall are one entry after it too, so that Back closes them.
  * The wall keeps what was chosen.
  */
 export function useNavigation() {
   const [startLocation] = useState(currentLocation);
-  // Artwall setup stays behind the sources that it opened, after a reload too.
+  // Settings stays behind the sources that it opened, after a reload too.
   const setupShown = ({ setup, sources }: AppLocation) =>
     setup || (sources && setupBehindSources());
   const [view, setView] = useState<View>({
@@ -100,7 +100,7 @@ export function useNavigation() {
     const { detail, sources, setup, curator, firstSetup } = location;
     const openId = view.detail?.artworkId;
     if (openId && (view.setup ? detail : artworkBehindSetup() === openId)) {
-      // The artwork waits behind the setup as it is, with the mat that was chosen.
+      // The artwork waits behind Settings as it is, with the mat that was chosen.
       if (view.setup) {
         // It may have another Artwork ID since.
         replaceAddress(detailPath(openId, filters));
@@ -420,7 +420,7 @@ export function useNavigation() {
   /** Load the page anew at the wall, without anything that it has now. */
   const loadAnew = () => {
     wallEntry.cancel();
-    // Not with an address to go to: Home Assistant would open the setup again there.
+    // Not with an address to go to: Home Assistant would open Settings again there.
     replaceEntry({ anchor: null }, wallPath(initialFilters));
     window.location.reload();
   };

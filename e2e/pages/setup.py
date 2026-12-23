@@ -1,4 +1,4 @@
-"""Browser test helpers for Artwall setup and its folders."""
+"""Browser test helpers for Settings and its folders."""
 
 from __future__ import annotations
 
@@ -21,12 +21,12 @@ def opened_setup(
     data_dir: Path,
     screen: dict[str, int] = DESKTOP,
 ) -> Iterator[Page]:
-    """Open Artwall setup of a fresh server from the menu of the wall."""
+    """Open Settings of a fresh server from the menu of the wall."""
     with running_server(art_root, data_dir) as base_url:
         page = browser.new_page(base_url=base_url, viewport=screen)
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)
-        open_menu(page).get_by_role("link", name="Artwall setup").click()
+        open_menu(page).get_by_role("link", name="Settings").click()
         folder_row(page, "Albums").wait_for()
         yield page
 

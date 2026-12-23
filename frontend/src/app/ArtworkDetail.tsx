@@ -65,9 +65,9 @@ interface ArtworkDetailProps {
   /** Show everything that matches one filter. */
   onOpenWall: (chosen: Partial<FilterState>) => void;
   frames: Frames;
-  /** Go to the setup of the Frames, and then come back here. */
+  /** Go to the Frames in Settings, and then come back here. */
   onSetUpFrames: () => void;
-  /** The metadata sources are open over the form, or the setup over the page. */
+  /** The metadata sources are open over the form, or Settings over the page. */
   covered: boolean;
   sourcesHref: string;
   onOpenSources: (artworkId: string) => void;

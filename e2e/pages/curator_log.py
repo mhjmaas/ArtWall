@@ -1,4 +1,4 @@
-"""Browser test helpers for the Curator's log in Artwall setup, and the tasks it
+"""Browser test helpers for the Curator's log in Settings, and the tasks it
 keeps, which a test writes into the data directory before the server starts."""
 
 from __future__ import annotations
@@ -47,7 +47,7 @@ def opened_log(
     data_dir: Path,
     screen: dict[str, int] = DESKTOP,
 ) -> Iterator[Page]:
-    """Open the Curator's log in Artwall setup of a fresh server."""
+    """Open the Curator's log in Settings of a fresh server."""
     with opened_setup(browser, art_root, data_dir, screen) as page:
         setup_choice(page, PANEL).click()
         log_switch(page).wait_for()

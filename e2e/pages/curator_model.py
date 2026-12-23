@@ -1,4 +1,4 @@
-"""Browser test helpers for the Curator's model in Artwall setup, and the Curator."""
+"""Browser test helpers for the Curator's model in Settings, and the Curator."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ def opened_model(
     data_dir: Path,
     screen: dict[str, int] = DESKTOP,
 ) -> Iterator[Page]:
-    """Open the Curator's model in Artwall setup of a fresh server."""
+    """Open the Curator's model in Settings of a fresh server."""
     with opened_setup(browser, art_root, data_dir, screen) as page:
         setup_choice(page, PANEL).click()
         field(page, "Address").wait_for()
@@ -32,8 +32,8 @@ def opened_model(
 
 
 def setup_choice(page: Page, name: str) -> Locator:
-    """Return the button of a part of Artwall setup, at the side."""
-    return page.get_by_role("navigation", name="Artwall setup").get_by_role(
+    """Return the button of a part of Settings, at the side."""
+    return page.get_by_role("navigation", name="Settings").get_by_role(
         "button", name=name
     )
 

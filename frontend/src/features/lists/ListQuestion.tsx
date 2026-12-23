@@ -26,7 +26,7 @@ export default function ListQuestion({
       aria-describedby={textId}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
-          // The setup page closes with this key too.
+          // Settings closes with this key too.
           event.stopPropagation();
           onCancel();
         }

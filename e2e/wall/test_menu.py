@@ -12,14 +12,11 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 from pages.wall import artwork_link, wait_for_artwork
-from pages.wall_menu import menu, menu_button, open_menu
+from pages.wall_menu import curator_link, menu, menu_button, open_menu, rescan_button
 from support.files import make_image
-from support.folder_walls import DESKTOP, PHONE, TABLET
+from support.folder_walls import DESKTOP, LANDSCAPE_PHONE, PHONE, SMALL_PHONE, TABLET
 from support.scan_events import FAKE_SCAN_EVENTS
 from support.server import running_server
-
-SMALL_PHONE = {"width": 360, "height": 640}
-LANDSCAPE_PHONE = {"width": 844, "height": 390}
 
 
 @contextmanager
@@ -76,26 +73,40 @@ def test_menu_works_with_the_keyboard(
         page.keyboard.press("Tab")
         expect(menu(page).get_by_role("radio", name="Folder")).to_be_focused()
         page.keyboard.press("Tab")
-        rescan = menu(page).get_by_role("button", name="Rescan art")
-        expect(rescan).to_be_focused()
-        page.keyboard.press("Enter")
-        expect(rescan).to_be_focused()
-        page.keyboard.press("Tab")
-        curator = menu(page).get_by_role("link", name="Open the Curator")
-        expect(curator).to_be_focused()
-        page.keyboard.press("Tab")
-        setup = menu(page).get_by_role("link", name="Artwall setup")
-        expect(setup).to_be_focused()
-        page.keyboard.press("Tab")
-        sources = menu(page).get_by_role("link", name="Metadata sources")
-        expect(sources).to_be_focused()
-        page.keyboard.press("Tab")
-        expect(menu(page).get_by_role("radio", name="Match device")).to_be_focused()
+        expect(menu(page).get_by_role("radio", name="Auto")).to_be_focused()
         page.keyboard.press("ArrowLeft")
-        expect(menu(page).get_by_role("radio", name="Evening")).to_be_checked()
+        expect(menu(page).get_by_role("radio", name="Dark")).to_be_checked()
+        page.keyboard.press("Tab")
+        expect(curator_link(page)).to_be_focused()
+        page.keyboard.press("Tab")
+        expect(rescan_button(page)).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(rescan_button(page)).to_be_focused()
+        page.keyboard.press("Tab")
+        settings = menu(page).get_by_role("link", name="Settings")
+        expect(settings).to_be_focused()
+        expect(settings).to_have_accessible_description(
+            "Folders, sources, Frames and model"
+        )
         page.keyboard.press("Tab")
         expect(menu(page)).to_have_count(0)
         expect(menu_button(page)).not_to_be_focused()
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_the_button_is_filled_while_the_menu_is_open(
+    browser: Browser, art_root: Path, tmp_path: Path, dark: bool
+) -> None:
+    """Also under the pointer that pressed it."""
+    with open_wall(browser, art_root, tmp_path) as page:
+        page.emulate_media(color_scheme="dark" if dark else "light")
+        wait_for_artwork(page)
+        open_menu(page)
+        ink = "rgb(241, 244, 241)" if dark else "rgb(22, 28, 26)"
+        assert menu_button(page).evaluate("button => button.matches(':hover')")
+        expect(menu_button(page)).to_have_css("background-color", ink)
+        menu_button(page).click()
+        expect(menu_button(page)).not_to_have_css("background-color", ink)
 
 
 def test_a_control_on_the_ledge_closes_the_menu_and_works(
@@ -136,7 +147,8 @@ def test_menu_is_reachable_and_fits_every_screen(
         assert panel["x"] >= 0 and panel["y"] >= 0
         assert panel["x"] + panel["width"] <= screen["width"]
         assert panel["y"] + panel["height"] <= screen["height"] - 72
-        page.get_by_role("radio", name="Evening").check()
+        assert menu(page).evaluate("menu => menu.scrollHeight <= menu.clientHeight")
+        page.get_by_role("radio", name="Dark").check()
         assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
 
 
@@ -147,7 +159,7 @@ def test_catalog_status_tells_size_age_and_progress(
     with open_wall(browser, art_root, tmp_path, script=FAKE_SCAN_EVENTS) as page:
         wait_for_artwork(page)
         panel = open_menu(page)
-        rescan = panel.get_by_role("button", name="Rescan art")
+        rescan = rescan_button(page)
         for seconds, words in [
             (5, "just now"),
             (12 * 60 + 5, "12 minutes ago"),
@@ -157,12 +169,13 @@ def test_catalog_status_tells_size_age_and_progress(
         ]:
             last = {"committed_at": time.time() - seconds, "count": 80214}
             page.evaluate("(status) => tell(status)", last)
-            expect(panel).to_contain_text(f"80,214 works, checked {words}")
+            expect(panel).to_contain_text("80,214 works")
+            expect(panel).to_contain_text(f"Checked {words}")
 
         running = {**last, "status": "scanning", "scanned": 1240}
         page.evaluate("(status) => tell(status)", running)
         expect(panel).to_contain_text("1,240 works so far")
-        expect(panel).to_contain_text("80,214 works, checked just now")
+        expect(panel).to_contain_text("80,214 works")
         expect(rescan).to_be_disabled()
 
         failed = {**last, "status": "failed", "error": "Art root does not exist"}
@@ -244,7 +257,8 @@ def test_unanswered_rescan_is_not_a_failed_scan(
     with open_wall(browser, art_root, tmp_path, script=FAKE_SCAN_EVENTS) as page:
         wait_for_artwork(page)
         page.route("**/api/rescan", lambda route: route.abort())
-        open_menu(page).get_by_role("button", name="Rescan art").click()
+        open_menu(page)
+        rescan_button(page).click()
         expect(menu(page)).to_contain_text("Artwall cannot be reached")
         expect(page.locator("#scan-status")).to_have_text("Artwall cannot be reached")
 

@@ -118,7 +118,7 @@ def screen_ratio(place: Locator) -> float:
 
 
 def open_frames(page: Page) -> None:
-    """Open the Frames in Artwall setup."""
+    """Open the Frames in Settings."""
     page.goto("/setup", wait_until="domcontentloaded")
     page.get_by_role("button", name="Your Frames").click()
     connection(page).wait_for()

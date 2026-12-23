@@ -80,6 +80,8 @@
   --evening-passing-far: 0.17;
 
   --duration-quick: 150ms;
+  --duration-menu-open: 200ms;
+  --duration-menu-close: 130ms;
   --duration-lift: 350ms;
   --duration-approach: 600ms;
   --duration-dim: 400ms;
@@ -130,6 +132,8 @@
   @media (prefers-reduced-motion: reduce) {
     :root {
       --duration-quick: 0s;
+      --duration-menu-open: 0s;
+      --duration-menu-close: 0s;
       --duration-lift: 0s;
       --duration-approach: 0s;
       --duration-dim: 0s;

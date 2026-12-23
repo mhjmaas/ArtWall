@@ -7,6 +7,14 @@ New:
 - The Curator can search the web for works that none of your sources has, such as sketches
   and prints. It is off until you set it up under Metadata sources, with a free key of
   Tavily or the address of your own SearXNG.
+- The menu is shorter. It tells what the Curator does, and you can pause it there. Rescan
+  art is a small button now, until your art needs it.
+
+Changed:
+
+- Artwall setup is called Settings now, and leads to the metadata sources, which are no
+  longer in the menu.
+- Choose Light, Dark, or Auto under Appearance in the menu. It was called Lights before.
 
 ## 0.2.0
 

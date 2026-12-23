@@ -245,7 +245,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
         parser.error(f"Choose at least one work, and ways of {', '.join(WAYS)}.")
     curator = curator_from(Settings.from_env())
     if not curator.connected():
-        parser.error("Connect the Curator’s model in Artwall setup first.")
+        parser.error("Connect the Curator’s model in Settings first.")
     report = asyncio.run(
         try_curating(
             curator,

@@ -50,7 +50,9 @@
     line-height: 1;
   }
 
-  .button-filled {
+  /* An icon is filled as long as what it opened is there, also under the pointer. */
+  .button-filled,
+  .button-icon[aria-expanded="true"] {
     background: var(--surface-ink);
     color: var(--surface-fill-ink);
   }
@@ -269,7 +271,11 @@
       color: var(--surface-fill-ink);
     }
 
-    .button-icon:hover:not(:disabled, [aria-disabled="true"]) {
+    .button-icon:hover:not(
+        :disabled,
+        [aria-disabled="true"],
+        [aria-expanded="true"]
+      ) {
       background: color-mix(in srgb, var(--surface-ink) 14%, var(--surface));
       color: var(--surface-ink);
     }

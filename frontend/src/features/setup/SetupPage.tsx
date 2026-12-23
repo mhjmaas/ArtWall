@@ -26,7 +26,7 @@ interface SetupPageProps {
   onClose: () => void;
 }
 
-/** Artwall setup: its parts at the side, and the one that is open beside them. */
+/** Settings: its parts at the side, and the one that is open beside them. */
 export default function SetupPage({
   entries,
   startId,
@@ -58,8 +58,8 @@ export default function SetupPage({
         </div>
       </header>
       <main className="setup-main">
-        <nav className="setup-nav label-card" aria-label="Artwall setup">
-          <h1>Artwall setup</h1>
+        <nav className="setup-nav label-card" aria-label="Settings">
+          <h1>Settings</h1>
           <ul>
             {entries.map((entry) =>
               "content" in entry ? (

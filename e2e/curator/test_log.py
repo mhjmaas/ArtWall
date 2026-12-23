@@ -1,4 +1,4 @@
-"""Browser coverage for the Curator's log in Artwall setup."""
+"""Browser coverage for the Curator's log in Settings."""
 
 from __future__ import annotations
 

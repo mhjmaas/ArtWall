@@ -20,6 +20,7 @@ import SetupScreen, { FRAMES_PANEL, MODEL_PANEL } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
+import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import SourcesPage from "@/features/lookup/SourcesPage";
 import { forgetEveryDraft } from "@/features/edit/drafts";
 import { useNavigation } from "./useNavigation";
@@ -40,8 +41,8 @@ export default function App() {
   const { progress } = firstTime;
   const neverOpened = progress !== null && !progress.finished && !progress.step;
   const [chosenRows, chooseRows] = useChosenRows();
-  // The panel that asks what the Curator is to curate again, on the wall.
-  const [curatingAgain, setCuratingAgain] = useState(false);
+  // What the panel on the wall asks to curate again, while it is open.
+  const [curatingAgain, setCuratingAgain] = useState<CurateScope | null>(null);
   const lights = useLights();
   const frames = useFrames();
   const random = useRandomWork({
@@ -68,7 +69,7 @@ export default function App() {
   /** The way back from the metadata sources, to where they were opened. */
   const sourcesBack = () => {
     if (setup && setupBehindSources()) {
-      return { label: "Back to setup", href: setupPath(filters) };
+      return { label: "Back to settings", href: setupPath(filters) };
     }
     if (formArtworkId === null) {
       return { label: "Back to the wall", href: wallPath(filters) };
@@ -132,7 +133,7 @@ export default function App() {
         onClose={navigation.closePage}
         onOpenModel={() => navigation.openSetupFromCurator(MODEL_PANEL)}
         onCurateAgain={() => {
-          setCuratingAgain(true);
+          setCuratingAgain("everything");
           navigation.closePage();
         }}
         links={{
@@ -175,32 +176,24 @@ export default function App() {
         curatingAgain={curatingAgain}
         onCuratingAgainChange={setCuratingAgain}
         curatorLink={{
-          name: "Open the Curator",
+          name: "Curator",
           href: curatorPath(filters),
           onOpen: navigation.openCurator,
         }}
-        setupLinks={[
-          ...(progress?.step && !progress.finished
-            ? [
-                {
-                  name: "Finish setting up",
-                  href: firstSetupPath(filters),
-                  onOpen: navigation.openFirstSetup,
-                  waiting: true,
-                },
-              ]
-            : []),
-          {
-            name: "Artwall setup",
-            href: setupPath(filters),
-            onOpen: navigation.openSetup,
-          },
-          {
-            name: "Metadata sources",
-            href: sourcesPath(filters),
-            onOpen: navigation.openSources,
-          },
-        ]}
+        finishLink={
+          progress?.step && !progress.finished
+            ? {
+                name: "Finish setting up",
+                href: firstSetupPath(filters),
+                onOpen: navigation.openFirstSetup,
+              }
+            : null
+        }
+        settingsLink={{
+          name: "Settings",
+          href: setupPath(filters),
+          onOpen: navigation.openSetup,
+        }}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}
         onSavedSearchesChange={wall.savedSearchesChanged}

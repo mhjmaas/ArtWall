@@ -9,7 +9,7 @@ import {
   type Part,
   type Selection,
 } from "./queueApi";
-import { count, works } from "./queueWords";
+import { count, curateThese, works } from "./queueWords";
 
 const PART_NAMES: Record<Part, { name: string; detail?: string }> = {
   details: {
@@ -47,6 +47,9 @@ function whatHappens(curated: number, again: boolean, parts: Part[]): string {
     ? `The Curator will look at ${worksOfArt(curated)} again. It replaces what came from your files, your sources, or itself, but only with something better.`
     : `The Curator will fill in what is missing in ${worksOfArt(curated)}.`;
 }
+
+/** What there is to curate again: the works on the wall, or all art. */
+export type CurateScope = "wall" | "everything";
 
 interface CurateAgainPanelProps {
   /** The search and filters that choose the works on the wall. */
@@ -112,7 +115,7 @@ export default function CurateAgainPanel({
   let heading = "Curate works";
   if (selection) {
     heading = filtered
-      ? `Curate these ${works(selection.works)}`
+      ? curateThese(selection.works)
       : `Curate all ${worksOfArt(selection.art)}`;
   }
   return (

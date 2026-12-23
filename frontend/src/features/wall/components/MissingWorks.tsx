@@ -94,8 +94,8 @@ export default function MissingWorks({
   return (
     <>
       {count > 0 && (
-        <>
-          <p className="menu-remark">
+        <div className="menu-missing">
+          <p>
             {missingLine(missing)} Artwall keeps what it knows about{" "}
             {count === 1 ? "it" : "them"} for when{" "}
             {count === 1 ? "it is" : "they are"} back.
@@ -114,11 +114,11 @@ export default function MissingWorks({
             {busy ? "Removing…" : "Remove for good"}
           </button>
           {problem && (
-            <p role="alert" className="menu-note">
+            <p role="alert" className="menu-missing-problem">
               {problem}
             </p>
           )}
-        </>
+        </div>
       )}
       {asked !== null && count > 0 && (
         <QuestionDialog

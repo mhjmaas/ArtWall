@@ -21,7 +21,7 @@ export interface AppLocation {
   detail: DetailLocation | null;
   /** The page with the metadata sources is open. */
   sources: boolean;
-  /** Artwall setup is open. */
+  /** Settings is open. */
   setup: boolean;
   /** The Curator's page is open. */
   curator: boolean;
@@ -46,7 +46,7 @@ export function sourcesPath(filters: FilterState): string {
   return withPrefix(`${SOURCES_PATH}${filterSearch(filters)}`);
 }
 
-/** The address of Artwall setup, with the filters of the wall behind it. */
+/** The address of Settings, with the filters of the wall behind it. */
 export function setupPath(filters: FilterState): string {
   return withPrefix(`${SETUP_PATH}${filterSearch(filters)}`);
 }

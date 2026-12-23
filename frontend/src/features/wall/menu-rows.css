@@ -1,0 +1,60 @@
+/* What the rows at the foot of the menu have of their own, beside the look of a row in
+   styles/menu-row.css. */
+
+@layer components {
+  .menu-rows {
+    flex: none;
+  }
+
+  /* The icon stands in line with the chevrons, and its square reaches further. */
+  .menu-rescan {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    margin-inline-end: -12px;
+    border: 0;
+  }
+
+  /* Inside the row, as that of the rows that are links. */
+  .menu-rescan:focus-visible {
+    outline-offset: -3px;
+  }
+
+  /* The ring says why it cannot be pressed. */
+  .menu-rescan[data-scanning] {
+    opacity: 1;
+  }
+
+  .menu-missing {
+    padding: 0 22px 4px;
+    font-size: 0.9375rem;
+    line-height: 1.35;
+  }
+
+  .menu-missing p {
+    margin: -4px 0 0;
+    color: var(--surface-soft);
+  }
+
+  .menu-missing .menu-missing-problem {
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+    color: var(--surface-ink);
+    font-weight: 600;
+  }
+
+  .menu-missing .text-link {
+    font-size: 1rem;
+  }
+
+  /* Beside the choices on a phone on its side, where nothing is above the first. */
+  @media (width >= 40rem) and (height < 30rem) {
+    .menu-rows {
+      border-inline-start: 1px solid var(--color-label-line);
+    }
+
+    .menu-part:first-child {
+      border-block-start: 0;
+    }
+  }
+}

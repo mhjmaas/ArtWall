@@ -58,23 +58,23 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 
 | Folder | What it holds |
 | --- | --- |
-| `app/` | `App`, the screens that put features together (the wall, an artwork's page, its edit panels, the ledge, Artwall setup), the hooks that follow the address and history, and `index.css` |
-| `features/wall/` | The infinite artwork wall: its hang, map, menu, groups, steps, lights, and scans |
+| `app/` | `App`, the screens that put features together (the wall, an artwork's page, its edit panels, the ledge, the menu, Settings), the hooks that follow the address and history, and `index.css` |
+| `features/wall/` | The infinite artwork wall: its hang, map, menu, groups, steps, light and dark, and scans |
 | `features/random-work/` | Random work, and loading its pictures ahead |
 | `features/filters/` | The filter drawer, its options and matches, the search field, and saving a search as a collection |
 | `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, the zoom from the wall, and making room for the edit form |
 | `features/edit/` | The edit form, its fields, found values, saving them, and keeping unsaved edits as a draft |
 | `features/lookup/` | The lookup panel and its results, the metadata sources page with the keys of WikiArt and web search, and choosing sources in the first-time setup |
 | `features/sending/` | The send button with the choice between Frames, the send panel, and mats |
-| `features/frames/` | Connecting a Frame, in the first-time setup and in Artwall setup, and the settings of each Frame |
-| `features/setup/` | Artwall setup: its panels at the side, and the one that is open |
+| `features/frames/` | Connecting a Frame, in the first-time setup and in Settings, and the settings of each Frame |
+| `features/setup/` | Settings: its panels at the side, and the one that is open |
 | `features/first-setup/` | The first-time setup: its steps with their questions and the way back and on, the first scan, and what the last step sums up |
-| `features/folders/` | The folder list in Artwall setup, where each folder is marked as art, AI images, or other |
-| `features/file-names/` | The switch for reading the artist, title, and year from file names, in Artwall setup and in the first-time setup |
-| `features/lists/` | The styles, tags, and collections in Artwall setup: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
+| `features/folders/` | The folder list in Settings, where each folder is marked as art, AI images, or other |
+| `features/file-names/` | The switch for reading the artist, title, and year from file names, in Settings and in the first-time setup |
+| `features/lists/` | The styles, tags, and collections in Settings: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
 | `features/curating/` | The Curator's notes on an artwork's label, having the Curator curate it again, and the works it tried first |
-| `features/curator/` | The Curator's model in Artwall setup and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
-| `features/starting-over/` | Starting over in Artwall setup: what goes, what stays, and asking first |
+| `features/curator/` | The Curator's model in Settings and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
+| `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, keeping the address in Home Assistant, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |

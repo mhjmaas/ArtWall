@@ -122,7 +122,7 @@ function CancelButton({ sending }: { sending: Sending }) {
 
 interface SendActionProps {
   sending: Sending;
-  /** Go to the setup of the Frames, and then come back here. */
+  /** Go to the Frames in Settings, and then come back here. */
   onSetUp: () => void;
 }
 
@@ -153,7 +153,7 @@ export function SendLedge(props: SendActionProps) {
   );
 }
 
-/** What can be done about a problem in the setup of the Frames. */
+/** What can be done about a problem at the Frames in Settings. */
 const SETUP_WAYS: Partial<Record<string, string>> = {
   silent: "Check its address",
   "other-tv": "Check its address",

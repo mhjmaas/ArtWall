@@ -1,4 +1,4 @@
-"""Browser coverage for several Frames in Artwall setup: adding, the favorite, and
+"""Browser coverage for several Frames in Settings: adding, the favorite, and
 removing."""
 
 from __future__ import annotations

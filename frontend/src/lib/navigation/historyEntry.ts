@@ -15,13 +15,13 @@ export interface SheetPair {
 /** What the browser's history keeps with an address. */
 export type HistoryEntry =
   | ({ anchor: ArtworkAnchor | null } & SheetPair)
-  /** A page of its own; for Artwall setup, the part that it opened at. */
+  /** A page of its own; for Settings, the part that it opened at. */
   | { openedFromWall: boolean; setupPanel?: string; section?: SectionId }
-  /** Artwall setup, over the artwork that it was opened from. */
+  /** Settings, over the artwork that it was opened from. */
   | { openedFromArtwork: string; setupPanel: string }
   /** The metadata sources, over the form with the details of this artwork. */
   | { openedFromForm: string }
-  /** The metadata sources, opened from Artwall setup. */
+  /** The metadata sources, opened from Settings. */
   | { openedFromSetup: true };
 
 function currentEntry(): Record<string, unknown> {
@@ -78,7 +78,7 @@ export function wasOpenedFromWall(): boolean {
   return currentEntry().openedFromWall === true;
 }
 
-/** The part of Artwall setup that its entry opened at, if it says. */
+/** The part of Settings that its entry opened at, if it says. */
 export function savedSetupPanel(): string | undefined {
   const { setupPanel } = currentEntry();
   return typeof setupPanel === "string" ? setupPanel : undefined;
@@ -90,13 +90,13 @@ export function formBehindSources(): string | null {
   return typeof openedFromForm === "string" ? openedFromForm : null;
 }
 
-/** The artwork one entry before Artwall setup, if it is. */
+/** The artwork one entry before Settings, if it is. */
 export function artworkBehindSetup(): string | null {
   const { openedFromArtwork } = currentEntry();
   return typeof openedFromArtwork === "string" ? openedFromArtwork : null;
 }
 
-/** Tell whether Artwall setup is one entry before the metadata sources. */
+/** Tell whether Settings is one entry before the metadata sources. */
 export function setupBehindSources(): boolean {
   return currentEntry().openedFromSetup === true;
 }

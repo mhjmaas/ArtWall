@@ -22,7 +22,7 @@ interface PageOpenersOptions {
 
 /**
  * The ways to the pages that are neither the wall nor an artwork: the metadata
- * sources, Artwall setup, the Curator's page, and the first-time setup.
+ * sources, Settings, the Curator's page, and the first-time setup.
  */
 export function pageOpeners({
   view,
@@ -30,7 +30,6 @@ export function pageOpeners({
   openPage,
   setView,
 }: PageOpenersOptions) {
-  const openSources = () => openPage(sourcesPath(filters), { sources: true });
   const openSetup = () => openPage(setupPath(filters), { setup: true });
   const openCurator = () =>
     openPage(curatorPath(filters), { curator: true });
@@ -50,7 +49,7 @@ export function pageOpeners({
     setView({ ...WALL, curator: true });
   };
 
-  /** Open Artwall setup at one of its parts, in the place of the Curator's page. */
+  /** Open Settings at one of its parts, in the place of the Curator's page. */
   const openSetupFromCurator = (panel: string) => {
     replaceEntry(
       { openedFromWall: wasOpenedFromWall(), setupPanel: panel },
@@ -59,7 +58,7 @@ export function pageOpeners({
     setView({ ...WALL, setup: true });
   };
 
-  /** Open a part of Artwall setup over the artwork, which waits as it is. */
+  /** Open a part of Settings over the artwork, which waits as it is. */
   const openSetupFromArtwork = (panel: string) => {
     const artworkId = view.detail?.artworkId;
     if (artworkId) {
@@ -71,14 +70,13 @@ export function pageOpeners({
     }
   };
 
-  /** Open the metadata sources over Artwall setup, one entry after it. */
+  /** Open the metadata sources over Settings, one entry after it. */
   const openSourcesFromSetup = () => {
     pushEntry({ openedFromSetup: true }, sourcesPath(filters));
     setView({ ...WALL, setup: true, sources: true });
   };
 
   return {
-    openSources,
     openSetup,
     openCurator,
     openFirstSetup,

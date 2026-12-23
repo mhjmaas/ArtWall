@@ -1,4 +1,5 @@
-/* The menu of occasional controls, above the end of the ledge. */
+/* The menu of occasional controls, above the end of the ledge. What its rows have of
+   their own is in menu-rows.css. */
 
 @layer components {
   .wall-menu {
@@ -25,6 +26,39 @@
       6px 16px 34px color-mix(in srgb, var(--color-shade) 36%, transparent);
   }
 
+  /* Its parts bring their own space, because some of them go from side to side.
+
+     It grows out of its button and shrinks back into it. The origin is the middle of
+     that button: from the panel's foot over the gap and the ledge's lip, and then
+     halfway down the ledge. A browser that does not know @starting-style shows the
+     menu at once. */
+  .menu-panel {
+    --to-button-middle: 23px;
+
+    gap: 0;
+    padding: 0 0 6px;
+    transform-origin: calc(100% - var(--to-button-middle))
+      calc(100% + 12px + 5px + (var(--ledge-height) - 5px) / 2);
+    transition:
+      opacity var(--duration-menu-open) var(--ease-settle),
+      scale var(--duration-menu-open) var(--ease-settle),
+      translate var(--duration-menu-open) var(--ease-settle);
+
+    @starting-style {
+      opacity: 0;
+      scale: 0.9;
+      translate: 0 8px;
+    }
+  }
+
+  .menu-panel[data-closing] {
+    opacity: 0;
+    scale: 0.94;
+    translate: 0 8px;
+    transition-duration: var(--duration-menu-close);
+    transition-timing-function: ease-in;
+  }
+
   /* Over the wall, so that a press beside the menu only closes it. Without the
      pointer, Safari on phones would not report the press. */
   .menu-backdrop {
@@ -35,16 +69,43 @@
     cursor: pointer;
   }
 
+  .menu-finish {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 11px;
+    min-height: 54px;
+    padding: 0 22px 1px;
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+    font-size: 1.0625rem;
+    font-weight: 700;
+    transition: background-color var(--duration-quick);
+  }
+
+  .menu-finish > svg {
+    margin-inline-start: auto;
+  }
+
+  /* Inside its edge, where the panel would cut it off. */
+  .menu-finish:focus-visible {
+    outline-color: var(--surface-fill-ink);
+    outline-offset: -6px;
+  }
+
+  .menu-choices {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 22px 16px;
+  }
+
   .menu-section h2 {
     margin: 0 0 8px;
     font-size: 1.0625rem;
     font-weight: 700;
     line-height: 1.4;
-  }
-
-  .menu-section p {
-    margin: -4px 0 12px;
-    color: var(--surface-soft);
   }
 
   /* The one red dot of the wall, on what waits for the user. */
@@ -56,11 +117,29 @@
     background: var(--color-dot);
   }
 
-  .menu-section .menu-note {
-    margin-top: -6px;
+  .menu-note {
+    margin: 0 0 12px;
     overflow-wrap: anywhere;
-    color: var(--surface-ink);
-    font-variant-numeric: tabular-nums;
+  }
+
+  /* Its name beside the choices, which are few and short. */
+  .menu-appearance {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .menu-appearance h2 {
+    margin: 0;
+  }
+
+  .menu-appearance .segments {
+    flex: 0 1 194px;
+  }
+
+  .menu-appearance .segments label {
+    flex-basis: 0;
   }
 
   /* One choice out of a few, side by side. */
@@ -113,8 +192,9 @@
     border-block-start: 1.5px solid var(--surface-ink);
   }
 
-  .menu-section .menu-remark {
+  .menu-remark {
     margin: 8px 0 0;
+    color: var(--surface-soft);
   }
 
   /* Over the whole segment, so that all of it is the target. */
@@ -133,39 +213,78 @@
     .segments label:hover:not(:has(:checked)) {
       background: color-mix(in srgb, var(--surface-ink) 14%, var(--surface));
     }
+
+    .menu-finish:hover {
+      background: color-mix(in srgb, var(--surface-ink) 84%, var(--surface));
+    }
   }
 
   @media (width >= 40rem) {
     .wall-menu {
       right: max(24px, env(safe-area-inset-right));
     }
+
+    /* The ledge's buttons stand 8px further to the side there. */
+    .menu-panel {
+      --to-button-middle: 15px;
+    }
   }
 
-  /* A phone on its side has room beside the sections, but not below them. */
+  /* A phone on its side has room beside the choices, but not below them. */
   @media (width >= 40rem) and (height < 30rem) {
-    .wall-menu {
+    .menu-panel {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      align-items: start;
-      gap: 16px 24px;
       width: 640px;
-      padding-block: 14px 16px;
+      padding: 0;
+    }
+
+    .menu-finish {
+      grid-column: 1 / -1;
+    }
+
+    .menu-choices {
+      gap: 10px;
+      padding-block: 12px;
     }
   }
 
   /* A wider one has room for a third column, so that all of it shows at once. */
   @media (width >= 50rem) and (height < 30rem) {
-    .wall-menu {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px 20px;
+    .menu-panel {
+      grid-template-columns: minmax(0, 496px) minmax(0, 1fr);
       width: 800px;
-      padding-block: 12px;
+    }
+
+    .menu-choices {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 180px;
+      grid-template-rows: auto 1fr;
+      gap: 14px 20px;
+      align-items: start;
+    }
+
+    .menu-choices > :has(.segments-in-rows) {
+      grid-row: 1 / span 2;
+      grid-column: 1;
+    }
+
+    .menu-appearance {
+      display: block;
+    }
+
+    .menu-appearance h2 {
+      margin-bottom: 8px;
     }
   }
 
   @media (width < 40rem) {
     .wall-menu {
       width: 100%;
+    }
+
+    .menu-appearance .segments {
+      flex-basis: 214px;
     }
   }
 }

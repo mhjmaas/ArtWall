@@ -1,4 +1,4 @@
-"""Browser coverage for daylight and evening."""
+"""Browser coverage for light and dark, which the design calls daylight and evening."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from PIL import Image
 from playwright.sync_api import Browser, BrowserContext, Page, expect
 
 from pages.wall import artwork_link, wait_for_artwork
-from pages.wall_menu import choose_light, menu, open_menu
+from pages.wall_menu import choose_appearance, menu, open_menu
 from support.folder_walls import DESKTOP
 from support.server import running_server
 from support.waiting import next_frames
@@ -51,7 +51,7 @@ def open_app(
             context.close()
 
 
-def test_lights_follow_the_device_until_one_is_chosen(
+def test_the_appearance_follows_the_device_until_one_is_chosen(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     """The device's setting counts live, then the choice, and then it again."""
@@ -61,22 +61,22 @@ def test_lights_follow_the_device_until_one_is_chosen(
         expect_look(page, DAYLIGHT)
 
         open_menu(page)
-        expect(menu(page).get_by_role("radio", name="Match device")).to_be_checked()
-        choose_light(page, "Evening")
+        expect(menu(page).get_by_role("radio", name="Auto")).to_be_checked()
+        choose_appearance(page, "Dark")
         expect_look(page, EVENING)
-        choose_light(page, "Daylight")
+        choose_appearance(page, "Light")
         expect_look(page, DAYLIGHT)
         page.emulate_media(color_scheme="dark")
         next_frames(page)
         assert tuple(page.evaluate(LOOK)) == DAYLIGHT
 
-        choose_light(page, "Match device")
+        choose_appearance(page, "Auto")
         expect_look(page, EVENING)
 
 
 @pytest.mark.parametrize(
     ("device", "choice", "look"),
-    [("light", "Evening", EVENING), ("dark", "Daylight", DAYLIGHT)],
+    [("light", "Dark", EVENING), ("dark", "Light", DAYLIGHT)],
 )
 def test_choice_is_there_before_the_app_starts(
     browser: Browser,
@@ -89,7 +89,7 @@ def test_choice_is_there_before_the_app_starts(
     """A later visit has the chosen light before any of the app's code runs."""
     with open_app(browser, art_root, tmp_path, device) as (context, page):
         open_menu(page)
-        choose_light(page, choice)
+        choose_appearance(page, choice)
         expect_look(page, look)
         page.close()
 
@@ -120,8 +120,27 @@ def test_evening_leaves_the_artwork_as_it_is(
         opening = artwork.locator(".picture-opening")
         daylight = opening.screenshot()
         open_menu(page)
-        choose_light(page, "Evening")
+        choose_appearance(page, "Dark")
         expect_look(page, EVENING)
         page.keyboard.press("Escape")
         page.mouse.move(5, 5)
         assert opening.screenshot() == daylight
+
+
+def test_the_choice_of_an_older_visit_still_counts(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """Artwall kept it under these words when the choices had other names."""
+    with open_app(browser, art_root, tmp_path, "light") as (_, page):
+        for kept, name, look in (
+            ("evening", "Dark", EVENING),
+            ("daylight", "Light", DAYLIGHT),
+        ):
+            page.evaluate(
+                "(kept) => localStorage.setItem('artwall-lights', kept)", kept
+            )
+            page.reload(wait_until="domcontentloaded")
+            wait_for_artwork(page)
+            expect_look(page, look)
+            open_menu(page)
+            expect(menu(page).get_by_role("radio", name=name)).to_be_checked()

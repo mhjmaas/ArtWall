@@ -49,7 +49,7 @@ const FIRST_WORDS: ProposalWords = {
   keep: "Use the starter lists",
 };
 
-/** The first-time setup, one step at a time, with the panels of Artwall setup. */
+/** The first-time setup, one step at a time, with the panels of Settings. */
 export default function FirstSetupScreen({
   setup,
   frames,

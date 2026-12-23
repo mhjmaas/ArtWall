@@ -7,12 +7,12 @@ from playwright.sync_api import Locator, Page
 
 def menu_button(page: Page) -> Locator:
     """Return the button that opens and closes the menu."""
-    return page.get_by_role("button", name="Wall settings")
+    return page.get_by_role("button", name="Menu", exact=True)
 
 
 def menu(page: Page) -> Locator:
     """Return the open menu."""
-    return page.get_by_role("dialog", name="Wall settings")
+    return page.get_by_role("dialog", name="Menu", exact=True)
 
 
 def open_menu(page: Page) -> Locator:
@@ -22,12 +22,28 @@ def open_menu(page: Page) -> Locator:
     return menu(page)
 
 
+def menu_panel(page: Page) -> Locator:
+    """Return the menu also while it goes, when it is no dialog any more."""
+    return page.locator(".menu-panel")
+
+
+def curator_link(page: Page) -> Locator:
+    """Return the row in the open menu that leads to the Curator's page."""
+    return menu(page).get_by_role("link", name="Curator", exact=True)
+
+
+def rescan_button(page: Page) -> Locator:
+    """Return the button in the open menu that scans the art root again."""
+    return menu(page).get_by_role("button", name="Rescan art")
+
+
 def rescan_from_menu(page: Page) -> None:
     """Scan the art root again, and close the menu."""
-    open_menu(page).get_by_role("button", name="Rescan art").click()
+    open_menu(page)
+    rescan_button(page).click()
     page.keyboard.press("Escape")
 
 
-def choose_light(page: Page, name: str) -> None:
-    """Choose a light in the open menu."""
+def choose_appearance(page: Page, name: str) -> None:
+    """Choose Light, Dark, or Auto in the open menu."""
     menu(page).get_by_role("radio", name=name).check()

@@ -159,7 +159,7 @@ def test_open_menu_survives_a_snapshot(browser: Browser, tmp_path: Path) -> None
         rescan = open_menu(page).get_by_role("button", name="Rescan art")
         rescan.focus()
         make_image(tmp_path / "art" / "Another.png", (3, 3, 3))
-        expect(menu(page)).to_contain_text("13 works, checked just now")
+        expect(menu(page)).to_contain_text("13 works")
         expect(rescan).to_be_focused()
 
 
@@ -194,14 +194,14 @@ def test_badge_tells_that_the_catalog_may_be_behind(
         button = menu_button(page)
         badge = button.locator(".button-badge")
         expect(badge).to_have_count(0)
-        expect(button).to_have_accessible_description("Wall settings")
+        expect(button).to_have_accessible_description("Menu")
 
         away = art_root.with_name("away")
         art_root.rename(away)
         expect(badge).to_be_visible()
         expect(button).to_have_accessible_description("The catalog may be out of date")
         panel = open_menu(page)
-        expect(panel).to_contain_text("3 works, checked")
+        expect(panel).to_contain_text("3 works")
         expect(panel).to_contain_text("may not be on the wall yet")
 
         away.rename(art_root)

@@ -16,6 +16,8 @@ from support.server import running_server
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}
 PHONE = {"width": 390, "height": 844}
+SMALL_PHONE = {"width": 360, "height": 640}
+LANDSCAPE_PHONE = {"width": 844, "height": 390}
 
 # Headings whose words leave their box, or that touch an artwork.
 HEADING_PROBLEMS = """() => {

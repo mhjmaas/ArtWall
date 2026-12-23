@@ -13,7 +13,7 @@
   }
 }
 
-/* The Curator's log in Artwall setup: the tasks it kept, beside the one shown in
+/* The Curator's log in Settings: the tasks it kept, beside the one shown in
    full, or above it where the panel is narrow. */
 @layer components {
   .log-empty {
@@ -88,7 +88,7 @@
   }
 }
 
-/* In Artwall setup's folders, after marking more art. */
+/* In the folders of Settings, after marking more art. */
 @layer components {
   .curate-more {
     display: flex;

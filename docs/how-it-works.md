@@ -167,7 +167,7 @@ The queue is in the catalog, so it survives a restart, and no work is done twice
 
 ### Its log
 
-**Curator's log** in Artwall setup keeps the full record of the 50 latest tasks, without keys or pictures. It is off by default, and switching it off removes it.
+**Curator's log** in Settings keeps the full record of the 50 latest tasks, without keys or pictures. It is off by default, and switching it off removes it.
 
 ## Frames
 

@@ -8,6 +8,10 @@ export const count = (number: number) => number.toLocaleString("en-US");
 export const works = (number: number) =>
   `${count(number)} ${number === 1 ? "work" : "works"}`;
 
+/** Names curating the works that a search and filters choose. */
+export const curateThese = (number: number) =>
+  number === 1 ? "Curate this work" : `Curate these ${works(number)}`;
+
 /** How far it is, in whole percents, as the ledge says it. */
 export function percentDone({ done, of }: QueueStatus): number {
   return of ? Math.floor((done / of) * 100) : 0;
@@ -29,6 +33,10 @@ function roughly(seconds: number): string {
   return "a minute";
 }
 
+/** The time left in the middle of a sentence, such as "about 4 days left". */
+const remaining = (seconds: number) =>
+  seconds < 60 ? "less than a minute left" : `about ${roughly(seconds)} left`;
+
 /** The time left, by the latest works, such as "About 4 days left, at 6
  * seconds a work". */
 export function timeLeft(status: QueueStatus): string {
@@ -38,9 +46,8 @@ export function timeLeft(status: QueueStatus): string {
   }
   const each = Math.max(1, Math.round(pace));
   const at = `at ${each} ${each === 1 ? "second" : "seconds"} a work`;
-  return left < 60
-    ? `Less than a minute left, ${at}`
-    : `About ${roughly(left)} left, ${at}`;
+  const words = remaining(left);
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}, ${at}`;
 }
 
 /** Above a work that the Curator is busy with, and for how long when that is
@@ -102,21 +109,32 @@ export function wikiArtWait(
   };
 }
 
-/** The line about the Curator in the menu; null where the model says it. */
-export function menuLine(status: QueueStatus): string | null {
-  const far = `${count(status.done)} of ${works(status.of)}`;
+/** How far it is, in percents with one decimal, as wide as a bar shows it. */
+export function shareDone({ done, of }: QueueStatus): number {
+  return of ? Math.round((done / of) * 1000) / 10 : 0;
+}
+
+export const NO_MODEL = "No model connected yet";
+
+/** The line under the Curator's name in the menu, with the name of its model. */
+export function menuLine(status: QueueStatus, model: string): string {
   switch (status.state) {
+    case "no-model":
+      return NO_MODEL;
+    case "not-started":
+      return "Not started yet";
     case "working":
+      return status.seconds_left === null
+        ? "Working"
+        : `Working, ${remaining(status.seconds_left)}`;
     case "pausing":
-      return `Working: ${far}`;
+      return "Pausing, after the works it is busy with";
     case "paused":
-      return `Paused: ${far}`;
+      return "Paused";
     case "lost":
-      return `The model does not answer: ${far}`;
+      return heading("lost");
     case "done":
-      return `All ${works(status.of)} of art looked at, ${count(status.counts["unable-to-match"])} without a match`;
-    default:
-      return null;
+      return `Up to date, with ${model}`;
   }
 }
 

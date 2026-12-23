@@ -1,4 +1,4 @@
-"""Browser test helpers for starting over in Artwall setup."""
+"""Browser test helpers for starting over in Settings."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ SETTINGS_TOO = "Also remove settings and keys"
 
 
 def open_start_over(page: Page) -> None:
-    """Open the part of Artwall setup where it is asked for."""
+    """Open the part of Settings where it is asked for."""
     setup_choice(page, "Start over").click()
     page.get_by_role("heading", name="What goes").wait_for()
 

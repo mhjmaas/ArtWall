@@ -5,6 +5,7 @@
 @import "../styles/controls.css";
 @import "../styles/card-foot.css";
 @import "../styles/pick-row.css";
+@import "../styles/menu-row.css";
 @import "../styles/connection-box.css";
 @import "../styles/framed-picture.css";
 @import "../styles/frame-screen.css";
@@ -28,6 +29,7 @@
 @import "../features/lookup/lookup.css";
 @import "../features/edit/found-values.css";
 @import "../features/wall/menu.css";
+@import "../features/wall/menu-rows.css";
 @import "../features/lookup/sources.css";
 @import "../features/lookup/source-choices.css";
 @import "../features/setup/setup.css";
@@ -41,6 +43,7 @@
 @import "../features/curator/queue.css";
 @import "../features/curator/steps.css";
 @import "../features/curator/trying.css";
+@import "../features/curator/curator-menu.css";
 @import "../features/curator/curate-again.css";
 @import "../features/starting-over/starting-over.css";
 

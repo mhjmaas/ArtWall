@@ -28,6 +28,11 @@ const STATES = [
 ] as const;
 export type QueueState = (typeof STATES)[number];
 
+/** Tell whether there is a queue that the Curator goes through, also while it
+ * stands still. */
+export const isUnderWay = (state: QueueState) =>
+  ["working", "pausing", "paused", "lost"].includes(state);
+
 /** The statuses that the page counts, in its order. */
 export const COUNTED = [
   "curated",

@@ -19,7 +19,7 @@ export default function CuratingChip({
     <a
       href={link.href}
       className="button curating-chip tabular-nums"
-      title={link.name}
+      title="Open the Curator"
       onClick={followInPage(link.onOpen)}
     >
       {text}

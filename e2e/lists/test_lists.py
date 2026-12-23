@@ -1,4 +1,4 @@
-"""Browser coverage for the styles, tags, and collections in Artwall setup."""
+"""Browser coverage for the styles, tags, and collections in Settings."""
 
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ def test_the_lists_start_with_the_starter_styles(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with opened_lists(browser, art_root, tmp_path / "data") as page:
-        navigation = page.get_by_role("navigation", name="Artwall setup")
+        navigation = page.get_by_role("navigation", name="Settings")
         expect(navigation.get_by_role("button", name=PANEL)).to_have_attribute(
             "aria-current", "page"
         )
@@ -128,7 +128,7 @@ def test_removing_asks_and_says_what_changes(
         )
         assert response.ok
         # The lists count the saved searches when they are opened.
-        navigation = page.get_by_role("navigation", name="Artwall setup")
+        navigation = page.get_by_role("navigation", name="Settings")
         navigation.get_by_role("button", name="Folders").click()
         navigation.get_by_role("button", name=PANEL).click()
         show(page, "Tags")

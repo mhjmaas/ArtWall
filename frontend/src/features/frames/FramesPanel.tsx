@@ -15,7 +15,7 @@ import FrameTiles from "./FrameTiles";
 
 const KEPT = [5, 10, 20, 50];
 
-/** The Frames in Artwall setup: all of them, and the settings of the chosen one. */
+/** The Frames in Settings: all of them, and the settings of the chosen one. */
 export default function FramesPanel({ frames }: { frames: Frames }) {
   /** Undefined for the favorite, until another one is chosen. Null is a new one. */
   const [chosenId, setChosenId] = useState<string | null | undefined>(undefined);

@@ -1,24 +1,10 @@
 import { useId, type ReactNode } from "react";
 import IconButton from "@/components/IconButton";
+import { useLingering } from "@/features/wall/hooks/useLingering";
 import { usePopup } from "@/hooks/usePopup";
 
-/** A titled part of the menu. */
-export function MenuSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: ReactNode;
-}) {
-  return (
-    <section className="menu-section">
-      <h2>{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-/** The button at the end of the ledge, with a panel of occasional controls. */
+/** The button at the end of the ledge, with a panel of occasional controls that
+ * grows out of it. */
 export default function WallMenu({
   attention,
   children,
@@ -30,6 +16,7 @@ export default function WallMenu({
   const panelId = useId();
   const { open, toggle, areaRef, panelRef, buttonRef, closeOnBlur } =
     usePopup<HTMLDivElement>();
+  const closing = useLingering(open, panelRef);
 
   return (
     <>
@@ -37,7 +24,7 @@ export default function WallMenu({
       <div ref={areaRef} onBlur={closeOnBlur}>
         <IconButton
           ref={buttonRef}
-          name="Wall settings"
+          name="Menu"
           badge={attention}
           onPress={toggle}
           size={22}
@@ -51,14 +38,18 @@ export default function WallMenu({
             <circle cx="18" cy="11" r="2" />
           </g>
         </IconButton>
-        {open && (
+        {(open || closing) && (
           <div
             ref={panelRef}
             id={panelId}
-            className="wall-menu label-card"
+            className="wall-menu menu-panel label-card"
             role="dialog"
-            aria-label="Wall settings"
+            aria-label="Menu"
             tabIndex={-1}
+            // Closed for the user already, while it is still seen to go: presses reach
+            // what is under it.
+            inert={closing}
+            data-closing={closing || undefined}
             data-own-keys
           >
             {children}

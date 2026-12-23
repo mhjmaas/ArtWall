@@ -1,5 +1,4 @@
 import { GROUPINGS, type Grouping } from "@/lib/wallGroups";
-import { MenuSection } from "./WallMenu";
 
 export interface GroupingChoice {
   chosen: Grouping;
@@ -11,7 +10,8 @@ export interface GroupingChoice {
 /** Choose what the sections of the wall are. */
 export default function GroupChoice({ grouping }: { grouping: GroupingChoice }) {
   return (
-    <MenuSection title="Group the wall by">
+    <section className="menu-section">
+      <h2>Group the wall by</h2>
       <div
         className="segments segments-in-rows"
         role="radiogroup"
@@ -32,6 +32,6 @@ export default function GroupChoice({ grouping }: { grouping: GroupingChoice }) 
       {grouping.byFilters && (
         <p className="menu-remark">Your filters make the groups now.</p>
       )}
-    </MenuSection>
+    </section>
   );
 }

@@ -12,7 +12,7 @@ from playwright.sync_api import Browser, Locator, Page, Route, expect
 from pages.controls import expect_own_look
 from pages.edit_form import button, count, question, text
 from pages.wall import artwork_link, wait_for_artwork
-from pages.wall_menu import menu, open_menu
+from pages.wall_menu import open_menu
 from support.fake_source import BEDROOM, Museum, open_museum
 from support.fake_wikidata import open_wikidata
 from support.folder_walls import DESKTOP, PHONE, TABLET
@@ -43,13 +43,14 @@ def opened_sources(
     screen: dict[str, int] = DESKTOP,
     wikidata: str = NOWHERE,
 ) -> Iterator[Page]:
-    """Open the sources of a fresh server from the menu of the wall."""
+    """Open the sources of a fresh server from Settings, which the menu leads to."""
     with running_server(art_root, tmp_path / "data", wikidata) as base_url:
         options = {"viewport": screen, "reduced_motion": "reduce"}
         page = browser.new_page(base_url=base_url, **options)
         page.goto("/?q=sunset", wait_until="domcontentloaded")
         wait_for_artwork(page)
-        open_menu(page).get_by_role("link", name="Metadata sources").click()
+        open_menu(page).get_by_role("link", name="Settings").click()
+        page.get_by_role("link", name="Metadata sources").click()
         heading(page, WIKIDATA).wait_for()
         yield page
 
@@ -99,22 +100,27 @@ def report(page: Page) -> Locator:
 def test_page_has_its_own_place_in_the_history(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Back, Forward, a reload, and Escape keep the wall with its filters."""
+    """Back, Forward, a reload, and Escape lead to Settings, where it was opened, and
+    keep the filters of the wall behind it. Its own address leads to the wall."""
     with opened_sources(browser, art_root, tmp_path) as page:
         assert page.url.endswith("/sources?q=sunset")
         page.reload()
         heading(page, WIKIDATA).wait_for()
+        settings = page.get_by_role("navigation", name="Settings")
         page.go_back()
-        artwork_link(page, "Sunset One").wait_for()
-        assert page.url.endswith("/?q=sunset")
+        settings.wait_for()
+        assert page.url.endswith("/setup?q=sunset")
         page.go_forward()
         heading(page, WIKIDATA).wait_for()
-        page.get_by_role("link", name="Back to the wall").click()
-        artwork_link(page, "Sunset One").wait_for()
+        page.get_by_role("link", name="Back to settings").click()
+        settings.wait_for()
         page.go_forward()
         heading(page, WIKIDATA).wait_for()
         page.keyboard.press("Escape")
+        settings.wait_for()
+        page.get_by_role("link", name="Back to the wall").click()
         artwork_link(page, "Sunset One").wait_for()
+        assert page.url.endswith("/?q=sunset")
 
         page.goto("/sources")
         heading(page, WIKIDATA).wait_for()
@@ -196,7 +202,7 @@ def test_switch_saves_at_once(browser: Browser, art_root: Path, tmp_path: Path) 
 def test_unsaved_changes_are_not_lost_unasked(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Another source, the wall, Escape, and Back all ask the same question."""
+    """Another source, Settings, Escape, and Back all ask the same question."""
     with opened_sources(browser, art_root, tmp_path) as page:
         open_chicago(page)
         name = text(page, "Name")
@@ -204,7 +210,7 @@ def test_unsaved_changes_are_not_lost_unasked(
         for leave in (
             lambda: row(page, "The Met").click(),
             lambda: button(page, "Add a source").click(),
-            lambda: page.get_by_role("link", name="Back to the wall").click(),
+            lambda: page.get_by_role("link", name="Back to settings").click(),
             lambda: name.press("Escape"),
             lambda: page.evaluate("history.back()"),
         ):
@@ -220,16 +226,16 @@ def test_unsaved_changes_are_not_lost_unasked(
         heading(page, "The Met").wait_for()
         expect(name).to_have_value("The Met")
         name.fill("Typed")
-        page.get_by_role("link", name="Back to the wall").click()
+        page.get_by_role("link", name="Back to settings").click()
         button(page, "Discard").click()
-        artwork_link(page, "Sunset One").wait_for()
-        assert page.url.endswith("/?q=sunset")
+        page.get_by_role("navigation", name="Settings").wait_for()
+        assert page.url.endswith("/setup?q=sunset")
         page.go_forward()
         open_chicago(page)
         text(page, "Name").fill("Typed")
         page.evaluate("history.back()")
         button(page, "Discard").click()
-        artwork_link(page, "Sunset One").wait_for()
+        page.get_by_role("navigation", name="Settings").wait_for()
 
 
 def test_key_is_stored_replaced_and_removed(
@@ -318,18 +324,6 @@ def test_page_fits_every_screen(
         assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
         ledge = page.locator(".form-ledge").bounding_box()
         assert ledge and ledge["y"] + ledge["height"] <= screen["height"] + 1
-
-
-def test_menu_shows_all_of_it_on_a_phone_on_its_side(
-    browser: Browser, art_root: Path, tmp_path: Path
-) -> None:
-    """Nothing in it has to be scrolled to."""
-    screen = {"width": 844, "height": 390}
-    with opened_sources(browser, art_root, tmp_path, screen) as page:
-        page.go_back()
-        wait_for_artwork(page)
-        open_menu(page)
-        assert menu(page).evaluate("menu => menu.scrollHeight <= menu.clientHeight")
 
 
 def more(page: Page) -> Locator:

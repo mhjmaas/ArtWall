@@ -1,4 +1,4 @@
-"""Browser test helpers for the styles, tags, and collections in Artwall setup."""
+"""Browser test helpers for the styles, tags, and collections in Settings."""
 
 from __future__ import annotations
 
@@ -22,9 +22,9 @@ def opened_lists(
     data_dir: Path,
     screen: dict[str, int] = DESKTOP,
 ) -> Iterator[Page]:
-    """Open the lists in Artwall setup of a fresh server, with the styles first."""
+    """Open the lists in Settings of a fresh server, with the styles first."""
     with opened_setup(browser, art_root, data_dir, screen) as page:
-        page.get_by_role("navigation", name="Artwall setup").get_by_role(
+        page.get_by_role("navigation", name="Settings").get_by_role(
             "button", name=PANEL
         ).click()
         names(page, "Styles").wait_for()

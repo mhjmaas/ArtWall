@@ -113,7 +113,7 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
 
         wait_for_artwork(page)
         open_menu(page)
-        expect(menu(page).get_by_role("link", name="Artwall setup")).to_be_visible()
+        expect(menu(page).get_by_role("link", name="Settings")).to_be_visible()
         expect(menu(page).get_by_role("link", name="Finish setting up")).to_be_hidden()
 
 

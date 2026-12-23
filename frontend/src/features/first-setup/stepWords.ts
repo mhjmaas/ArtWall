@@ -76,12 +76,12 @@ export function stepWords(
         ? {
             question: "Your Frame is connected",
             text: "You can now send any work to it, straight from its page.",
-            more: "You can change its address or add another Frame later, in Artwall setup.",
+            more: "You can change its address or add another Frame later, in Settings.",
           }
         : {
             question: "Do you have a Frame TV?",
             text: "Connect your Samsung The Frame, and you can send any work to it, straight from its page.",
-            more: "You can skip this. Your wall works without a TV, and you can connect one later in Artwall setup.",
+            more: "You can skip this. Your wall works without a TV, and you can connect one later in Settings.",
           };
     case "model":
       return {
@@ -108,7 +108,7 @@ export function stepWords(
     case "ready":
       return {
         question: model ? "The Curator can start" : "Your wall is ready",
-        text: "You can change all of this later from the wall settings.",
+        text: "You can change all of this later in Settings.",
       };
   }
 }

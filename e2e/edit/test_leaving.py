@@ -241,7 +241,7 @@ def test_art_that_is_not_there_keeps_the_wall(
         expect(artwork_link(page, "Sunset One")).to_be_visible()
         notice.get_by_role("button", name="Rescan art").click()
         expect(notice).to_contain_text(reason)
-        button(page, "Wall settings").click()
+        button(page, "Menu").click()
         expect(page.get_by_role("dialog")).to_contain_text(reason)
         away.rename(art_root / "Albums")
         expect(notice).to_have_count(0)

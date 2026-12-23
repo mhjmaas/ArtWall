@@ -1,4 +1,4 @@
-"""Browser test helpers for the Curator's suggestion of the lists in Artwall setup."""
+"""Browser test helpers for the Curator's suggestion of the lists in Settings."""
 
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ def lists_with_a_model(
     screen: dict[str, int] = DESKTOP,
     **model: Any,
 ) -> Iterator[tuple[Page, FakeModel]]:
-    """Open the lists in Artwall setup of a fresh server, whose Curator has a model
+    """Open the lists in Settings of a fresh server, whose Curator has a model
     that follows a script, and whose Albums hold art."""
     abilities = {"script": [LOOK, PROPOSE], **model}
     with (
@@ -73,8 +73,8 @@ def lists_with_a_model(
         assert connected.ok, connected.text()
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)
-        open_menu(page).get_by_role("link", name="Artwall setup").click()
-        page.get_by_role("navigation", name="Artwall setup").get_by_role(
+        open_menu(page).get_by_role("link", name="Settings").click()
+        page.get_by_role("navigation", name="Settings").get_by_role(
             "button", name=PANEL
         ).click()
         names(page, "Styles").wait_for()

@@ -8,7 +8,7 @@ from pathlib import Path
 from playwright.sync_api import Browser, Route, expect
 
 from pages.wall import wait_for_titles, wall_notice
-from pages.wall_menu import open_menu, rescan_from_menu
+from pages.wall_menu import open_menu, rescan_button, rescan_from_menu
 from support.files import make_image
 from support.scan_events import FAKE_SCAN_EVENTS
 from support.server import running_server
@@ -102,6 +102,46 @@ def test_changes_are_told_until_they_are_on_the_wall(
 
         page.evaluate("tell({})")
         expect(notice).to_have_count(0)
+
+
+def test_rescan_is_an_icon_until_it_is_needed_and_keeps_the_focus(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """An arrow, a ring while a scan runs, and a word once the wall may be behind."""
+    with running_server(art_root, tmp_path / "data") as base_url:
+        page = browser.new_page()
+        page.add_init_script(FAKE_SCAN_EVENTS)
+        page.goto(base_url, wait_until="domcontentloaded")
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
+        panel = open_menu(page)
+        rescan = rescan_button(page)
+        page.evaluate("tell({})")
+        expect(rescan).to_have_text("")
+        expect(rescan).to_have_attribute("title", "Rescan art")
+        rescan.focus()
+
+        page.evaluate("tell({ status: 'scanning' })")
+        expect(panel).to_contain_text("Looking through your art folder")
+        expect(rescan).to_have_attribute("aria-disabled", "true")
+        expect(rescan).to_be_focused()
+
+        for status, words in (
+            ("{ stale: true }", "may not be on the wall yet"),
+            ("{ stale: true, watch_error: 'x' }", "cannot notice changes"),
+            ("{ status: 'failed', error: 'Art root is gone' }", "Art root is gone"),
+        ):
+            page.evaluate(f"tell({status})")
+            expect(panel).to_contain_text(words)
+            expect(rescan).to_have_text("Rescan")
+            expect(rescan).to_be_focused()
+
+        page.evaluate("tell({ changing: true })")
+        expect(panel).to_contain_text("Changes found in your art folder")
+        expect(rescan).to_have_text("")
+        page.evaluate("loseConnection()")
+        expect(panel).to_contain_text("Artwall cannot be reached")
+        expect(rescan).to_be_disabled()
+        expect(rescan).to_be_focused()
 
 
 def test_an_empty_wall_tells_that_art_is_arriving(

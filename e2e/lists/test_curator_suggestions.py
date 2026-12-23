@@ -47,8 +47,8 @@ def test_a_suggestion_tells_how_many_works_it_fits_and_adding_gives_it_to_them(
         expect(status(page)).to_have_text("Unable to match")
 
         page.get_by_role("link", name="Wall").click()
-        open_menu(page).get_by_role("link", name="Artwall setup").click()
-        page.get_by_role("navigation", name="Artwall setup").get_by_role(
+        open_menu(page).get_by_role("link", name="Settings").click()
+        page.get_by_role("navigation", name="Settings").get_by_role(
             "button", name=PANEL
         ).click()
         hints = page.get_by_role("list", name="The Curator’s suggestions")

@@ -1,23 +1,17 @@
 import { useMemo, useRef, type MouseEvent, type RefObject } from "react";
-import CatalogStatus from "@/features/wall/components/CatalogStatus";
 import FilterDrawer from "@/features/filters/components/FilterDrawer";
 import type { WallAnchor } from "@/lib/navigation/wallAnchor";
 import type { Rows } from "@/lib/hangGroups";
 import HangingWall from "@/features/wall/components/HangingWall";
-import GroupChoice, {
-  type GroupingChoice,
-} from "@/features/wall/components/GroupChoice";
-import LightsChoice from "@/features/wall/components/LightsChoice";
-import { RandomMenuSection, RandomNotice } from "@/features/random-work/RandomWork";
+import type { GroupingChoice } from "@/features/wall/components/GroupChoice";
+import { RandomNotice } from "@/features/random-work/RandomWork";
 import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
-import CuratorMenuSection from "@/features/curator/CuratorMenuSection";
 import CuratingChip from "@/features/curator/CuratingChip";
-import CurateAgainPanel from "@/features/curator/CurateAgainPanel";
+import CurateAgainPanel, {
+  type CurateScope,
+} from "@/features/curator/CurateAgainPanel";
 import { useQueue } from "@/features/curator/useQueue";
 import { useStoredModel } from "@/features/curator/useStoredModel";
-import SetupLinks, {
-  type SetupLink,
-} from "@/features/wall/components/SetupLinks";
 import { animateStep } from "@/features/wall/lib/stepMotion";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
@@ -27,16 +21,15 @@ import type { Lights } from "@/features/wall/hooks/useLights";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
+import Menu from "./Menu";
 import WallLedge from "./WallLedge";
 import OnFrameLink from "@/features/wall/components/OnFrameLink";
-import WallMenu from "@/features/wall/components/WallMenu";
 import { EmptyWallMessage, PassingNotice, WallNotice } from "@/components/WallMessage";
 import { wallSections, type WallSection } from "@/lib/wallSections";
 import {
   initialFilters,
   isFiltered,
   isScanning,
-  worksLabel,
   type FilterState,
   type WallState,
 } from "@/lib/wallState";
@@ -64,13 +57,14 @@ interface ArtworkWallProps {
   onOpenFilters: (covering: boolean) => void;
   onCloseFilters: () => void;
   onOpenDetail: (artworkId: string, position?: number) => void;
-  /** Whether the panel is open that asks what the Curator is to curate again. */
-  curatingAgain: boolean;
-  onCuratingAgainChange: (open: boolean) => void;
+  /** What the open panel asks to curate again; null while it is closed. */
+  curatingAgain: CurateScope | null;
+  onCuratingAgainChange: (scope: CurateScope | null) => void;
   /** The Curator's page, which the menu leads to. */
   curatorLink: PageLink;
-  /** The pages with settings that the menu leads to. */
-  setupLinks: SetupLink[];
+  /** The way back to the first-time setup, until it is finished. */
+  finishLink: PageLink | null;
+  settingsLink: PageLink;
   onShow: (start: number, end: number) => void;
   onFiltersChange: (filters: FilterState) => void;
   onSavedSearchesChange: () => void;
@@ -99,14 +93,15 @@ export default function ArtworkWall({
   curatingAgain,
   onCuratingAgainChange: setCuratingAgain,
   curatorLink,
-  setupLinks,
+  finishLink,
+  settingsLink,
   onShow,
   onFiltersChange,
   onSavedSearchesChange,
   onRescan,
   onReload,
 }: ArtworkWallProps) {
-  const { total, works, sections: loadedSections } = state;
+  const { total, sections: loadedSections } = state;
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
   const queue = useQueue();
@@ -185,28 +180,20 @@ export default function ArtworkWall({
           drawerId={DRAWER_ID}
           drawer={drawer}
           menu={
-            <WallMenu
-              attention={
-                state.staleness && "The catalog may be out of date"
-              }
-            >
-              {!scroll.rows && <RandomMenuSection random={random} />}
-              <GroupChoice grouping={grouping} />
-              <CatalogStatus state={state} onRescan={onRescan} />
-              <CuratorMenuSection
-                link={curatorLink}
-                model={model}
-                queue={queue.status}
-                curateAgain={{
-                  label: filtered
-                    ? `Curate these ${worksLabel(works)}`
-                    : "Curate everything again",
-                  onOpen: () => setCuratingAgain(true),
-                }}
-              />
-              <SetupLinks links={setupLinks} />
-              <LightsChoice lights={lights} />
-            </WallMenu>
+            <Menu
+              state={state}
+              filtered={filtered}
+              random={scroll.rows ? null : random}
+              grouping={grouping}
+              lights={lights}
+              model={model}
+              queue={queue}
+              curatorLink={curatorLink}
+              finishLink={finishLink}
+              settingsLink={settingsLink}
+              onCurateAgain={setCuratingAgain}
+              onRescan={onRescan}
+            />
           }
           curating={<CuratingChip status={queue.status} link={curatorLink} />}
           onFrame={
@@ -225,11 +212,11 @@ export default function ArtworkWall({
         />
         {curatingAgain && (
           <CurateAgainPanel
-            filters={filters}
-            filtered={filtered}
-            onClose={() => setCuratingAgain(false)}
+            filters={curatingAgain === "wall" ? filters : initialFilters}
+            filtered={curatingAgain === "wall" && filtered}
+            onClose={() => setCuratingAgain(null)}
             onAdded={() => {
-              setCuratingAgain(false);
+              setCuratingAgain(null);
               curatorLink.onOpen();
             }}
           />
@@ -254,7 +241,7 @@ export default function ArtworkWall({
               model?.connected
                 ? () => {
                     drawer.close();
-                    setCuratingAgain(true);
+                    setCuratingAgain("wall");
                   }
                 : undefined
             }

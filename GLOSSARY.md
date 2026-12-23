@@ -116,9 +116,9 @@ _Avoid_: scraping, parsing
 What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A folder that neither has nor follows a mark does not count for a work that is also in a marked one. A mark goes along when its folder is renamed or moved, and waits while the folder, or any file of it, is missing.
 _Avoid_: folder type, label, tag
 
-**Artwall setup**:
-The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Frames, the Curator's model, the lists, the Curator's log, and starting over.
-_Avoid_: settings, preferences, onboarding
+**Settings**:
+The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Frames, the Curator's model, the lists, the Curator's log, and starting over. It leads to the metadata sources too, which have a page of their own.
+_Avoid_: Artwall setup, preferences, onboarding
 
 **First-time setup**:
 The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
@@ -173,7 +173,7 @@ An entry that a later proposal of the lists offers because the lists lack it, on
 _Avoid_: recommendation
 
 **Curator's log**:
-The full record of the 50 latest tasks, which a user can switch on in Artwall setup to find out why the Curator did something: what was sent to the model, what it wrote, and the tools it called. It stays on the computer, and switching it off removes it.
+The full record of the 50 latest tasks, which a user can switch on in Settings to find out why the Curator did something: what was sent to the model, what it wrote, and the tools it called. It stays on the computer, and switching it off removes it.
 _Avoid_: trace, debug log
 
 **Curator's notes**:
