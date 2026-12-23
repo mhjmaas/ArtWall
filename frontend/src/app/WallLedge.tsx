@@ -12,6 +12,7 @@ import { hangsInSeveral } from "@/lib/wallPlaces";
 import {
   activeFilterCount,
   worksLabel,
+  type ChangeFilters,
   type FilterState,
   type WallState,
 } from "@/lib/wallState";
@@ -30,7 +31,7 @@ interface WallLedgeProps {
   curating: ReactNode;
   /** What is on the favorite Frame, on wide screens. */
   onFrame: ReactNode;
-  onFiltersChange: (filters: FilterState) => void;
+  onFiltersChange: ChangeFilters;
   onHome: () => void;
   onStep: (rows: Rows) => void;
 }

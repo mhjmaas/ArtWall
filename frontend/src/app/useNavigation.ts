@@ -40,6 +40,7 @@ import { positionOf, sectionAt } from "@/lib/wallPlaces";
 import {
   initialFilters,
   initialWallState,
+  type ChangeFilters,
   type FilterState,
 } from "@/lib/wallState";
 
@@ -177,8 +178,8 @@ export function useNavigation() {
     };
   }, []);
 
-  const changeFilters = (next: FilterState) => {
-    wall.restart(next, null);
+  const changeFilters: ChangeFilters = (next, typing) => {
+    wall.restart(next, null, typing);
     wallEntry.saveSoon();
   };
 

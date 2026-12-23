@@ -11,6 +11,8 @@ New:
   art is a small button now, until your art needs it.
 - Random work takes you along the wall to the work, and then zooms in on it. Click
   anywhere or press Escape to go straight there.
+- The art rearranges itself when you group the wall by something else, pick filters, or
+  search: works glide to their new places, and others leave and come in at the sides.
 - Artwall has a logo. It is painted on the wall in the first-time setup, and is on the
   ledge, in the browser's tab, and in Home Assistant.
 

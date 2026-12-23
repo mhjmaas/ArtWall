@@ -22,6 +22,9 @@ export interface FilterState {
   favoritesOnly: boolean;
 }
 
+/** Change the filters. Typing tells that more words may follow. */
+export type ChangeFilters = (filters: FilterState, typing?: boolean) => void;
+
 /** What an artwork without an artist has instead, also as a filter. */
 export const UNKNOWN_ARTIST = "Artist unknown";
 export const UNKNOWN_YEAR = "Year unknown";

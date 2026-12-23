@@ -47,3 +47,9 @@ def rescan_from_menu(page: Page) -> None:
 def choose_appearance(page: Page, name: str) -> None:
     """Choose Light, Dark, or Auto in the open menu."""
     menu(page).get_by_role("radio", name=name).check()
+
+
+def group_choice(page: Page, name: str) -> Locator:
+    """Return one of the choices of what to group the wall by, in the open menu."""
+    groups = menu(page).get_by_role("radiogroup", name="Group the wall by")
+    return groups.get_by_role("radio", name=name, exact=True)

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from playwright.sync_api import Browser, Locator, Page, expect
+from playwright.sync_api import Browser, Page, expect
 
 from pages.detail import position_of
 from pages.filter_drawer import close_filters, collection, open_filters
@@ -19,7 +19,7 @@ from pages.wall import (
     wait_for_artwork,
     wait_for_titles,
 )
-from pages.wall_menu import menu, menu_button, open_menu
+from pages.wall_menu import group_choice, menu, menu_button, open_menu
 from support.described_works import filters_in_address, hang_works
 from support.folder_walls import DESKTOP, PHONE, heading_words, slider
 from support.server import running_server
@@ -58,16 +58,10 @@ def open_works(
         yield page
 
 
-def choice(page: Page, name: str) -> Locator:
-    """Return one of the choices in the menu."""
-    groups = menu(page).get_by_role("radiogroup", name="Group the wall by")
-    return groups.get_by_role("radio", name=name, exact=True)
-
-
 def group_by(page: Page, name: str) -> None:
     """Group the wall by something else, and close the menu."""
     open_menu(page)
-    choice(page, name).check()
+    group_choice(page, name).check()
     menu_button(page).click()
 
 
@@ -84,8 +78,8 @@ def test_the_chosen_group_is_remembered(
     with open_works(browser, tmp_path, viewport=screen) as page:
         assert titles(page) == ["Monet and others"]
         open_menu(page)
-        expect(choice(page, "Folder")).to_be_checked()
-        choice(page, "Artist").check()
+        expect(group_choice(page, "Folder")).to_be_checked()
+        group_choice(page, "Artist").check()
         first = first_heading(page)
         expect(first).to_have_text("Claude Monet")
         assert heading_words(page)[0] == ["Claude Monet", "2 works"]
@@ -93,7 +87,7 @@ def test_the_chosen_group_is_remembered(
         page.reload(wait_until="domcontentloaded")
         expect(first).to_have_text("Claude Monet")
         open_menu(page)
-        expect(choice(page, "Artist")).to_be_checked()
+        expect(group_choice(page, "Artist")).to_be_checked()
 
 
 def test_a_work_hangs_in_each_of_its_collections(
@@ -204,7 +198,7 @@ def test_picked_filters_make_the_groups(
         open_menu(page)
         note = menu(page).get_by_text("Your filters make the groups now.")
         expect(note).to_be_visible(visible="q=" not in search)
-        expect(choice(page, "Folder")).to_be_checked()
+        expect(group_choice(page, "Folder")).to_be_checked()
 
 
 def test_a_saved_search_is_a_group_at_once(browser: Browser, tmp_path: Path) -> None:

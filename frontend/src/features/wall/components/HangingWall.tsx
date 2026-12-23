@@ -11,6 +11,7 @@ import HangingLabel from "./HangingLabel";
 import HungArtwork from "./HungArtwork";
 import SectionHeading from "./SectionHeading";
 import type { Passing } from "@/features/wall/hooks/useWallGlide";
+import { frameOf, motionsOf } from "@/features/wall/lib/hangMotion";
 import { onDetour } from "@/features/wall/lib/glidePlan";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
 import { framesShowing } from "@/lib/frameWords";
@@ -158,13 +159,12 @@ export default function HangingWall({
     if (link === document.activeElement) {
       scroll.reveal(position);
     }
-    if (hang.labels) {
+    // The label would hang where a frame only passes.
+    if (hang.labels || motionsOf(link).length > 0) {
       return;
     }
     const wall = scroller.getBoundingClientRect();
-    const frame = (
-      link.querySelector(".framed-picture") ?? link
-    ).getBoundingClientRect();
+    const frame = frameOf(link);
     const top = frame.bottom - wall.top + LABEL_GAP;
     setLabel({
       position,

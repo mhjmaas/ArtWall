@@ -45,6 +45,8 @@ import {
 // A fast scroll passes many batches. Asking for a few at a time means the next
 // request is for where the wall is by then, not for everything it passed.
 const MAX_BATCH_REQUESTS = 2;
+// Words that are being typed are searched for once typing pauses.
+const TYPING_PAUSE_MS = 200;
 
 /**
  * Load the Active result set around the part of the wall being shown. New artwork
@@ -72,6 +74,7 @@ export function useWallData(
   const aheadRef = useRef<PositionRange | null>(null);
   const requestsRef = useRef(new AbortController());
   const pendingRef = useRef(new Set<number>());
+  const typingRef = useRef<number | undefined>(undefined);
   // Kept for when the wall is the same again.
   const knownSectionsRef = useRef<LoadedSections | null>(null);
   // A snapshot that was published while the wall was loading.
@@ -89,6 +92,7 @@ export function useWallData(
    * connection is, the answers are from the same moment.
    */
   const load = useCallback(async (expected: number | null) => {
+    window.clearTimeout(typingRef.current);
     requestsRef.current.abort();
     const requests = new AbortController();
     requestsRef.current = requests;
@@ -295,13 +299,19 @@ export function useWallData(
   useEffect(() => {
     void reload();
     return () => {
+      window.clearTimeout(typingRef.current);
       requestsRef.current.abort();
       pace.stop();
     };
   }, [pace, reload]);
 
-  /** Load the artworks that match the filters, around an anchor or the start. */
-  const restart = (next: FilterState, anchor: ArtworkAnchor | null) => {
+  /** Load the artworks that match the filters, around an anchor or the start. While
+   * the user types, that waits for a pause. */
+  const restart = (
+    next: FilterState,
+    anchor: ArtworkAnchor | null,
+    typing = false,
+  ) => {
     filtersRef.current = next;
     setFilters(next);
     anchorRef.current = anchor;
@@ -315,7 +325,18 @@ export function useWallData(
       sections: null,
       loadError: null,
     });
-    void reload();
+    if (typing) {
+      // What is on its way is for other words.
+      requestsRef.current.abort();
+      update({ loading: true });
+      window.clearTimeout(typingRef.current);
+      typingRef.current = window.setTimeout(
+        () => void reload(),
+        TYPING_PAUSE_MS,
+      );
+    } else {
+      void reload();
+    }
   };
 
   /** Return to an anchor, loading only when what is there does not fit it. */

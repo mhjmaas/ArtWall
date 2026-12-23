@@ -59,7 +59,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | Folder | What it holds |
 | --- | --- |
 | `app/` | `App`, the screens that put features together (the wall, an artwork's page, its edit panels, the ledge, the menu, Settings), the hooks that follow the address and history, the trip along the wall to a random work, and `index.css` |
-| `features/wall/` | The infinite artwork wall: its hang, map, menu, groups, steps, light and dark, and scans |
+| `features/wall/` | The infinite artwork wall: its hang, map, menu, groups, steps, rearranging the art when something else hangs, light and dark, and scans |
 | `features/random-work/` | Random work, and loading its pictures ahead |
 | `features/filters/` | The filter drawer, its options and matches, the search field, and saving a search as a collection |
 | `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, the zoom from the wall, and making room for the edit form |

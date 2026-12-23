@@ -4,7 +4,7 @@ import FilterTokens from "./FilterTokens";
 import { smallTextWidth } from "@/lib/headingFit";
 import { SearchIcon } from "@/components/icons";
 import { useElementSize } from "@/hooks/useElementSize";
-import type { FilterState } from "@/lib/wallState";
+import type { ChangeFilters, FilterState } from "@/lib/wallState";
 
 // As in .search-field and .filter-token.
 const TOKEN_TEXT = 15;
@@ -21,7 +21,7 @@ interface SearchFieldProps {
   placeholder: string;
   /** Whether text can be measured. */
   fontsReady: boolean;
-  onFiltersChange: (filters: FilterState) => void;
+  onFiltersChange: ChangeFilters;
   /** The field is being used. */
   onUse: () => void;
   onShowAll: () => void;
@@ -121,7 +121,7 @@ export default function SearchField({
         onKeyDown={handleKey}
         onChange={(event) => {
           onUse();
-          onFiltersChange({ ...filters, query: event.target.value });
+          onFiltersChange({ ...filters, query: event.target.value }, true);
         }}
         placeholder={placeholder}
       />

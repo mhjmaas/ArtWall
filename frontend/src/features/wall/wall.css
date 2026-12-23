@@ -10,6 +10,14 @@
     scrollbar-width: none;
   }
 
+  /* What hung before, while the wall is rearranged. */
+  .wall-stand-ins {
+    position: absolute;
+    inset: 0;
+    overflow: clip;
+    pointer-events: none;
+  }
+
   .wall-ledge {
     display: flex;
     align-items: center;

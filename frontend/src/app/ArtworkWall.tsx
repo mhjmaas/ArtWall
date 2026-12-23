@@ -19,6 +19,7 @@ import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
+import { useRehang } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
@@ -26,11 +27,13 @@ import Menu from "./Menu";
 import WallLedge from "./WallLedge";
 import OnFrameLink from "@/features/wall/components/OnFrameLink";
 import { EmptyWallMessage, PassingNotice, WallNotice } from "@/components/WallMessage";
+import type { Grouping } from "@/lib/wallGroups";
 import { wallSections, type WallSection } from "@/lib/wallSections";
 import {
   initialFilters,
   isFiltered,
   isScanning,
+  type ChangeFilters,
   type FilterState,
   type WallState,
 } from "@/lib/wallState";
@@ -71,7 +74,7 @@ interface ArtworkWallProps {
   finishLink: PageLink | null;
   settingsLink: PageLink;
   onShow: (start: number, end: number) => void;
-  onFiltersChange: (filters: FilterState) => void;
+  onFiltersChange: ChangeFilters;
   onSavedSearchesChange: () => void;
   onRescan: () => void;
   onReload: () => void;
@@ -152,6 +155,18 @@ export default function ArtworkWall({
   );
   const passing = useWallGlide(scroll, glideRef);
   const { hang, scroller } = scroll;
+  const { layerRef, begin, standing } = useRehang(scroller, state.loading);
+  const changeFilters: ChangeFilters = (next, typing) => {
+    // Nobody would see it behind the drawer.
+    if (!covered) {
+      begin();
+    }
+    onFiltersChange(next, typing);
+  };
+  const chooseGroup = (group: Grouping) => {
+    begin();
+    grouping.choose(group);
+  };
   // Then the words on the empty wall are about that already.
   const unloaded = state.disconnected || state.loadError !== null;
 
@@ -195,7 +210,7 @@ export default function ArtworkWall({
               state={state}
               filtered={filtered}
               random={scroll.rows ? null : random}
-              grouping={grouping}
+              grouping={{ ...grouping, choose: chooseGroup }}
               lights={lights}
               model={model}
               queue={queue}
@@ -217,7 +232,7 @@ export default function ArtworkWall({
               />
             )
           }
-          onFiltersChange={onFiltersChange}
+          onFiltersChange={changeFilters}
           onHome={() => scroll.moveTo(0)}
           onStep={stepTo}
         />
@@ -242,7 +257,7 @@ export default function ArtworkWall({
             sheet={drawer.sheet}
             narrow={drawer.narrow}
             snapshot={state.snapshot}
-            onFiltersChange={onFiltersChange}
+            onFiltersChange={changeFilters}
             onSavedSearchesChange={onSavedSearchesChange}
             onViewChange={drawer.changeView}
             onWordsUsed={drawer.focusStart}
@@ -284,16 +299,17 @@ export default function ArtworkWall({
               onShow={onShow}
             />
           )}
-          {state.total === 0 && (
+          {state.total === 0 && !(standing && state.loading) && (
             <EmptyWallMessage
               state={state}
               filters={filters}
               onRescan={onRescan}
               onReload={onReload}
-              onClearFilters={() => onFiltersChange(initialFilters)}
+              onClearFilters={() => changeFilters(initialFilters)}
             />
           )}
         </section>
+        <div ref={layerRef} className="wall-stand-ins" aria-hidden="true" />
         {closedNote ? (
           <PassingNotice text={closedNote} onPassed={onClosedNoteRead} />
         ) : random.error && !random.reason ? (

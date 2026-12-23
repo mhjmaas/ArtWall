@@ -1,19 +1,20 @@
 import { flushSync } from "react-dom";
+import {
+  AT_REST,
+  EASE_SETTLE,
+  endMotions,
+  isOnScreen,
+  keepsStill,
+  moveHung,
+  shownAt,
+} from "./hangMotion";
 
-// As --duration-lift and --ease-settle.
-const TIMING = { duration: 350, easing: "cubic-bezier(0.16, 1, 0.3, 1)" };
-const MOTION_ID = "step";
+// As --duration-lift.
+const TIMING = { duration: 350, easing: EASE_SETTLE };
 
-function onScreen({ left, right }: DOMRect): boolean {
-  return right > 0 && left < window.innerWidth;
-}
-
-/**
- * Hang the wall again, and let the artworks that stay glide from their old places.
- * Only transforms and opacity move, so nothing is laid out again on the way.
- */
+/** Hang the wall again, and let the artworks that stay glide from their old places. */
 export function animateStep(wall: HTMLElement, hangAgain: () => void): void {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  if (keepsStill()) {
     hangAgain();
     return;
   }
@@ -23,11 +24,7 @@ export function animateStep(wall: HTMLElement, hangAgain: () => void): void {
     places().map((place) => [place, place.getBoundingClientRect()]),
   );
   for (const place of before.keys()) {
-    for (const motion of place.getAnimations()) {
-      if (motion.id === MOTION_ID) {
-        motion.cancel();
-      }
-    }
+    endMotions(place);
   }
   flushSync(hangAgain);
 
@@ -37,20 +34,15 @@ export function animateStep(wall: HTMLElement, hangAgain: () => void): void {
     to: place.getBoundingClientRect(),
   }));
   for (const { place, from, to } of moves) {
-    if (!onScreen(to) && !(from && onScreen(from))) {
+    if (!isOnScreen(to) && !(from && isOnScreen(from))) {
       continue;
     }
-    const start: Keyframe = from
-      ? {
-          transformOrigin: "0 0",
-          transform:
-            `translate(${from.left - to.left}px, ${from.top - to.top}px) ` +
-            `scale(${from.width / to.width})`,
-        }
-      : { opacity: 0 };
-    const end: Keyframe = from
-      ? { transformOrigin: "0 0", transform: "none" }
-      : { opacity: 1 };
-    place.animate([start, end], { ...TIMING, id: MOTION_ID });
+    moveHung(
+      place,
+      from
+        ? [shownAt({ place: to, frame: to }, from), AT_REST]
+        : [{ opacity: 0 }, { opacity: 1 }],
+      TIMING,
+    );
   }
 }
