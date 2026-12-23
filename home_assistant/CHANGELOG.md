@@ -7,6 +7,17 @@ New:
 - The Curator can search the web for works that none of your sources has, such as sketches
   and prints. It is off until you set it up under Metadata sources, with a free key of
   Tavily or the address of your own SearXNG.
+- Artwall also looks up works in the Rijksmuseum and the Cleveland Museum of Art.
+- Artwall reads the artist, title, and year from file names such as
+  `Gustav Klimt - The Kiss (1908).jpg`, when enough of your files have such a name. You
+  can switch it on or off under Folders in Settings.
+- The same picture in several folders hangs on the wall once, with one set of details and
+  one favorite. Its label lists all its places.
+- Art that disappears for a while, such as when a drive is not connected, gets its
+  favorite and details back when it returns. The menu tells how many works are missing,
+  and can remove them for good.
+- "Match not confirmed" on a label marks a work whose match Artwall could not confirm by
+  its picture. You can find these works with the filters.
 - The menu is shorter. It tells what the Curator does, and you can pause it there. Rescan
   art is a small button now, until your art needs it.
 - Random work takes you along the wall to the work, and then zooms in on it. Click
@@ -21,6 +32,10 @@ New:
 
 Changed:
 
+- The Curator chooses a style and tags for every work, also when it finds no match. It
+  also finds more matches, and asks a source again that did not answer.
+- New art hangs once you are done copying it, and a picture that is only half copied waits
+  until the rest is there.
 - Artwall setup is called Settings now. Its cards stay where they are when you open
   another part, and on a phone or a small tablet it shows one part at a time.
 - The metadata sources are a part of Settings, and no longer in the menu. They are

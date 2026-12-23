@@ -4,14 +4,14 @@ Artwall hangs your own art on an endless wall. Point it at a folder with paintin
 
 It runs in your own home, in Home Assistant or in Docker, and needs no account.
 
-![The wall, with framed landscapes hanging under the name of their folder, and below it the search, the filters, and a map](docs/images/wall.jpg)
+![The start of the wall, with Artwall's logo painted on it, framed landscapes beside the name of their folder, and below them the search, the filters, and a map](docs/images/wall.jpg)
 
 ## What you get
 
-- **A wall, not a file list.** Your art hangs framed, folder by folder, also with tens of thousands of works. A map takes you anywhere, and **Random work** surprises you.
+- **A wall, not a file list.** Your art hangs framed, also with tens of thousands of works: folder by folder, or by artist, style, year, tag, or collection. A map takes you anywhere, and **Random work** surprises you.
 - **Search and filters** by artist, style, year, tag, collection, and folder. Save a search, and it becomes a collection that keeps itself up to date.
-- **Details for every work.** Look up a title, artist, year, and description in Wikidata, Wikipedia, and museum collections, or fill them in yourself.
-- **A Curator that does it for you**, if you like. It uses a language model of your choice, also one that runs at home, to find out what your art is, and tells where it found each detail.
+- **Details for every work.** Look up a title, artist, year, and description in Wikidata, Wikipedia, and museum collections, or fill them in yourself. Artwall also reads the artist, title, and year from file names such as `Gustav Klimt - The Kiss (1908).jpg`.
+- **A Curator that does it for you**, if you like. It uses a language model of your choice, also one that runs at home, to find out what your art is, and tells where it found each detail. For works that no museum has, such as sketches and prints, it can search the web, once you set that up.
 - **Straight to your Frame.** Choose a mat, see how it looks, and send. It works with The Frame TVs from 2020 or later, and with more than one.
 - **Your files stay as they are.** Artwall never changes, moves, or deletes your art.
 
@@ -28,7 +28,7 @@ You need Home Assistant OS or Supervised.
 
 1. Go to **Settings > Apps > Install app**, open the menu at the top right, choose **Repositories**, and add `https://github.com/mhjmaas/ArtWall`.
 2. Install **Artwall**.
-3. Bring your art to Home Assistant, in the way that suits you:
+3. Bring your art to Home Assistant, in the way that suits you. The first three [tips](#tips) are easiest to follow before you do:
 
    | Your art | What to do | Space it takes in Home Assistant |
    | --- | --- | --- |
@@ -56,11 +56,19 @@ docker compose up -d
 
 [Running in Docker](docs/guide.md#running-in-docker) has the other options.
 
+## Tips
+
+- **Name your files `Artist - Title (Year).jpg`**, if you can. When enough of them have such a name, Artwall [fills in those details](docs/guide.md#reading-file-names) without looking anything up, and the Curator has more to go on.
+- **Give your folders clear names.** They are the headings on the wall, and the Curator takes them as a hint about the style.
+- **Keep AI images, and pictures that are not art, in folders of their own.** You [mark each folder](docs/guide.md#marking-what-your-folders-hold) as Art, AI images, or Other, and the Curator only looks at art.
+- **Let the Curator try a few works first.** The first-time setup offers it, so that you can see how well your model does before it goes through everything.
+- **Say in a sentence what belongs in each style, tag, and collection.** The Curator [goes by that](docs/guide.md#styles-tags-and-collections) when it chooses them.
+
 ## Good to know
 
 - **Your data** is in Artwall's data folder: your edits, favorites, settings, and keys. Back it up. In Home Assistant, it is part of the app's backup. Next to your art, Artwall only adds a folder `.artwall-data` with small copies of the pictures.
 - **Updates** keep all of it. When a new version has to change how it is stored, Artwall saves a copy first.
-- **What leaves your home:** when you or the Curator look something up, the search words go to the sources that you switched on. If you set up web search for the Curator, they also go to Tavily or to the search engines that your own SearXNG asks, and Artwall opens the websites that it finds. The Curator also sends details of your art to the model that you connect, and small copies of the pictures if you allow that. That stays at home when your model does.
+- **What leaves your home:** when you or the Curator look something up, the search words go to the sources that you switched on. If you set up web search for the Curator, they also go to Tavily or to the search engines that your own SearXNG asks, and Artwall opens the websites that it finds. If you fill in a contact address, the sources that ask for one get it too. The Curator also sends details of your art to the model that you connect, and small copies of the pictures if you allow that. That stays at home when your model does.
 
 ## Development
 
