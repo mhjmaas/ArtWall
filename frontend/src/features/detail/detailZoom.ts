@@ -6,6 +6,8 @@ type Direction = "in" | "out";
 
 // The frame that grows from the wall into the detail page, and back.
 const ARTWORK_NAME = "zoom-artwork";
+// Moves the light of the detail page to the frame on the wall, for detail-zoom.css.
+const LIGHT_ON_WALL = "--zoom-light-on-wall";
 // Without its place on the screen, the wall zooms by this much around the middle.
 const UNPLACED_SCALE = 2.5;
 // A wall that was not open before has to load its sections, and the zoom waits
@@ -97,6 +99,7 @@ function zoom(
     flushSync(change);
     if (direction === "in") {
       detailPlace = detailFrame();
+      placeLight(wallPlace, detailPlace);
       return;
     }
     // The page holds still meanwhile, and timers go on where frames may not.
@@ -104,6 +107,7 @@ function zoom(
       await new Promise((resolve) => window.setTimeout(resolve, WALL_STEP_MS));
       waited += WALL_STEP_MS;
     }
+    placeLight(wallPlace, detailPlace);
   });
   zooming = transition;
   transition.ready.then(
@@ -123,6 +127,7 @@ function zoom(
     if (zooming === transition) {
       zooming = null;
       delete root.dataset.zoom;
+      root.style.removeProperty(LIGHT_ON_WALL);
     }
   };
   const finished = transition.finished.then(end, end);
@@ -178,6 +183,27 @@ function detailFrame(): DOMRect | null {
   );
 }
 
+function middleOf(box: DOMRect): { x: number; y: number } {
+  return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+}
+
+/** Set how the light of the detail page gets behind the frame on the wall. */
+function placeLight(wall: DOMRect | null, detail: DOMRect | null): void {
+  const { style } = document.documentElement;
+  if (!wall || !detail) {
+    // A zoom that this one ended may have left its own.
+    style.removeProperty(LIGHT_ON_WALL);
+    return;
+  }
+  const from = middleOf(detail);
+  const to = middleOf(wall);
+  style.setProperty(
+    LIGHT_ON_WALL,
+    `translate(${to.x - from.x}px, ${to.y - from.y}px) ` +
+      `scale(${wall.width / detail.width})`,
+  );
+}
+
 /**
  * Move the picture of the wall as the frame on it moves: the frame's place on the
  * wall ends up where it hangs on the detail page.
@@ -189,11 +215,9 @@ function moveCamera(
 ): Animation {
   const scale = wall ? detail.width / wall.width : UNPLACED_SCALE;
   const from = wall
-    ? { x: wall.left + wall.width / 2, y: wall.top + wall.height / 2 }
+    ? middleOf(wall)
     : { x: window.innerWidth / 2, y: window.innerHeight / 2 };
-  const to = wall
-    ? { x: detail.left + detail.width / 2, y: detail.top + detail.height / 2 }
-    : from;
+  const to = wall ? middleOf(detail) : from;
   const closer: Keyframe = {
     transformOrigin: "0 0",
     transform:

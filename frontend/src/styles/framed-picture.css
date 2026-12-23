@@ -2,6 +2,12 @@
    available box; the frame takes the shape of the picture inside it. */
 
 @layer components {
+  /* The middle of the frame within the light behind it, which reaches further up than
+     down. The light grows and shrinks around it, as the frame does. */
+  :root {
+    --spotlight-origin: 50% calc(80% / 1.46);
+  }
+
   .picture-place {
     /* Used by what is inside, where the container units measure this place. */
     --frame-width: var(--wall-frame-width, clamp(3px, 2cqi, 9px));
@@ -30,6 +36,7 @@
       color-mix(in srgb, var(--color-spotlight) 35%, transparent) 50%,
       transparent 74%
     );
+    transform-origin: var(--spotlight-origin);
     pointer-events: none;
   }
 

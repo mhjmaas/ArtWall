@@ -19,6 +19,11 @@
     view-transition-name: edit-artwork;
   }
 
+  /* The evening light goes along behind it, and behind the card. */
+  :root[data-edit] .detail-hanging::before {
+    view-transition-name: edit-light;
+  }
+
   :root[data-edit] .detail-neighbor-previous {
     view-transition-name: edit-previous;
   }

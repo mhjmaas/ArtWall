@@ -70,7 +70,9 @@
     height: 100%;
   }
 
-  .detail-picture-opening {
+  /* With the light behind it. */
+  .detail-picture-opening,
+  .detail-hanging:has(> .detail-picture-opening)::before {
     animation: detail-approach var(--duration-approach) var(--ease-settle);
   }
 

@@ -1,7 +1,8 @@
 /* Opening an artwork zooms in on it from the wall, and closing it zooms out again.
    Its frame moves between its place on the wall and the detail page, and
    detailZoom.ts moves the picture of the wall with it like a camera, so the
-   artworks around it go off at the sides and come back from there. The other
+   artworks around it go off at the sides and come back from there. The evening
+   light behind the frame goes along with it. The other
    page fades in behind. The label grows out of the side towards the artwork
    as the artwork comes closer. Closing, it shrinks back into that side first,
    and the zoom follows a moment later, so that the artworks coming back do not
@@ -12,6 +13,10 @@
 @layer components {
   :root[data-zoom] .detail-picture > .framed-picture {
     view-transition-name: zoom-artwork;
+  }
+
+  :root[data-zoom] .detail-hanging::before {
+    view-transition-name: zoom-light;
   }
 
   :root[data-zoom] .detail-side {
@@ -96,6 +101,30 @@
     }
   }
 
+  /* In front of the light. It is only on the detail page, and the browser puts what
+     is new on top of what was there. */
+  :root[data-zoom]::view-transition-group(zoom-artwork),
+  :root[data-zoom]::view-transition-group(zoom-label),
+  :root[data-zoom]::view-transition-group(zoom-ledge) {
+    z-index: 1;
+  }
+
+  /* The light on the wall moves and fades with the wall. The one on the detail page
+     takes over from it on the way, behind the same frame. */
+  :root[data-zoom]::view-transition-new(zoom-light),
+  :root[data-zoom]::view-transition-old(zoom-light) {
+    transform-origin: var(--spotlight-origin);
+  }
+
+  :root[data-zoom="in"]::view-transition-new(zoom-light) {
+    animation: zoom-light-come var(--duration-zoom) var(--ease-zoom) both;
+  }
+
+  :root[data-zoom="out"]::view-transition-old(zoom-light) {
+    animation: zoom-light-go var(--duration-zoom) var(--ease-zoom) both;
+    animation-delay: var(--zoom-wait);
+  }
+
   /* An artwork that is not on the screen of the wall comes from its middle. */
   :root[data-zoom="in"]::view-transition-new(zoom-artwork):only-child {
     animation: zoom-arrive var(--duration-zoom) var(--ease-zoom) both;
@@ -129,6 +158,22 @@
     to {
       opacity: 0;
       transform: scale(0.1);
+    }
+  }
+
+  /* detailZoom.ts sets where the frame is on the wall. Without that, the light goes
+     as the artwork does below. */
+  @keyframes zoom-light-come {
+    from {
+      opacity: 0;
+      transform: var(--zoom-light-on-wall, scale(0.4));
+    }
+  }
+
+  @keyframes zoom-light-go {
+    to {
+      opacity: 0;
+      transform: var(--zoom-light-on-wall, scale(0.4));
     }
   }
 
