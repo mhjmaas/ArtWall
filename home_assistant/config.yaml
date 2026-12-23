@@ -2,7 +2,7 @@
 # https://developers.home-assistant.io/docs/apps/configuration
 name: Artwall
 # The same as Artwall's own version, and the tag of the image. A test compares them.
-version: "0.2.0"
+version: "0.3.0"
 slug: artwall
 description: A wall for your own art, with a Curator that finds out what it is
 url: https://github.com/mhjmaas/ArtWall
