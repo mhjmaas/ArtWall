@@ -72,10 +72,17 @@ export interface Lookup extends LookupState {
  * itself, so that the fast ones show first. Nothing is searched until the user opens
  * the lookup or asks for it there.
  */
-export function useLookup(editing: boolean, atSources: boolean): Lookup {
+export function useLookup(
+  editing: boolean,
+  atSources: boolean,
+  /** Does the change that opens or closes the lookup, maybe a moment later. */
+  move: (open: boolean, change: () => void) => void,
+): Lookup {
   const [state, setState] = useState(CLOSED);
   const beside = useMediaQuery("(width >= 75rem) and (height >= 40rem)");
   const requestRef = useRef<AbortController | null>(null);
+  const editingRef = useRef(editing);
+  editingRef.current = editing;
   const update = (changes: Partial<LookupState>) =>
     setState((latest) => ({ ...latest, ...changes }));
 
@@ -224,24 +231,33 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
     }
   };
 
+  const close = () =>
+    move(false, () => {
+      if (!beside) {
+        // On to the form, which shows what there is to choose from at its top.
+        window.scrollTo(0, 0);
+      }
+      update({ open: false });
+    });
+
   return {
     ...state,
     beside,
     showConsidered: (artworkId, words) => void showConsidered(artworkId, words),
     show: (words) => {
-      update({ open: true });
+      move(true, () => {
+        // The form may have closed first, and must not open with the lookup later.
+        if (editingRef.current) {
+          update({ open: true });
+        }
+      });
       // What was typed and found before is still there.
       if (!state.words.trim()) {
         update({ words });
         void search(words);
       }
     },
-    close: () => {
-      if (!beside) {
-        window.scrollTo(0, 0);
-      }
-      update({ open: false });
-    },
+    close,
     setWords: (words) => update({ words }),
     search: () => void search(state.words),
     searchAgain: () => void search(state.words, true),
@@ -252,12 +268,9 @@ export function useLookup(editing: boolean, atSources: boolean): Lookup {
       if (chosen.has_more) {
         void complete(chosen);
       }
-      if (beside) {
-        update({ chosen, chosenNote });
-      } else {
-        // On to the form, which shows what there is to choose from at its top.
-        window.scrollTo(0, 0);
-        update({ chosen, chosenNote, open: false });
+      update({ chosen, chosenNote });
+      if (!beside) {
+        close();
       }
     },
   };

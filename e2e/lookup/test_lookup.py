@@ -92,6 +92,7 @@ def test_chosen_values_are_filled_in_and_saved(
         expect(box(page, "Artist")).to_have_value("")
         expect(count(page)).to_have_text("No changes yet")
         differences = fill_box(page)
+        expect(differences).to_contain_text("Nothing filled in yet.")
         expect(differences).to_contain_text(
             "Museum has 5 values that differ from yours."
         )
@@ -103,11 +104,13 @@ def test_chosen_values_are_filled_in_and_saved(
         expect(text(page, "Year")).to_have_value("1889")
         expect(box(page, "Style")).to_have_value("Post-Impressionism")
         expect(text(page, "Description")).to_have_value(DESCRIPTION)
+        expect(differences).to_contain_text("4 fields filled in from Museum.")
+        expect(differences).to_contain_text("Not saved yet.")
         expect(differences).to_contain_text("Museum has one value that differs")
         button(page, "Use everything found").click()
         expect(text(page, "Title")).to_have_value("The Bedroom")
         expect(differences).to_contain_text("Your details now match Museum.")
-        expect(differences.get_by_role("button")).to_have_count(0)
+        expect(differences.get_by_role("button")).to_have_text(["Undo all"])
         expect(form(page).get_by_role("button", name="Remove tag")).to_have_count(1)
 
         # The artwork has this one already, in another letter case.

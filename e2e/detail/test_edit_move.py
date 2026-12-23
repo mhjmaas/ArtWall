@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -10,36 +9,20 @@ from playwright.sync_api import Browser, Page, expect
 
 from pages.detail import label_of, wait_for_details
 from pages.edit_form import button, form, text
+from pages.edit_move import (
+    HOLD_MOVE,
+    MOVING,
+    moved_down,
+    press_together,
+    wait_until_still,
+    watched_move,
+)
 from support.numbered_walls import numbered_wall, wait_for_detail, wait_for_zoom
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
-# The browser fixture leaves out motion, and these tests are about it.
-MOVING = {"reduced_motion": "no-preference"}
 # The label's button, for a work without an artist.
 EDIT = "Add details"
-
-# Holds the next move still once it is ready, to look at it.
-HOLD_MOVE = """() => {
-    const start = Document.prototype.startViewTransition;
-    document.startViewTransition = (change) => {
-        delete document.startViewTransition;
-        const move = start.call(document, change);
-        window.grown = undefined;
-        window.held = move.ready.then(() => document.getAnimations()
-            .filter((motion) =>
-                motion.effect?.pseudoElement?.startsWith('::view-transition'))
-            .map((motion) => {
-                window.grown ??= parseFloat(document.documentElement.style
-                    .getPropertyValue('--card-grows-down'));
-                motion.pause();
-                return [motion.effect.pseudoElement, motion.animationName];
-            }));
-        return move;
-    };
-}"""
-
-LET_GO = "() => document.getAnimations().forEach((motion) => motion.finish())"
 
 
 def open_piece(page: Page, number: int) -> None:
@@ -48,32 +31,6 @@ def open_piece(page: Page, number: int) -> None:
     wait_for_detail(page, f"Piece {number:03d}")
     wait_for_zoom(page)
     wait_for_details(page)
-
-
-def watched_move(page: Page, action: Callable[[], object]) -> dict[str, set[str]]:
-    """Do something and tell how each part of the move that follows moves."""
-    page.evaluate(HOLD_MOVE)
-    action()
-    page.wait_for_function("window.held !== undefined")
-    motions: list[tuple[str, str]] = page.evaluate("window.held")
-    page.evaluate("delete window.held")
-    page.evaluate(LET_GO)
-    wait_until_still(page)
-    parts: dict[str, set[str]] = {}
-    for part, name in motions:
-        parts.setdefault(part.removeprefix("::view-transition-"), set()).add(name)
-    return parts
-
-
-def moved_down(page: Page) -> float:
-    """Return how far the buttons under the label go down with the card."""
-    distance: float = page.evaluate("window.grown")
-    return distance
-
-
-def wait_until_still(page: Page) -> None:
-    """Wait until no artwork makes room or comes back."""
-    page.wait_for_function("document.documentElement.dataset.edit === undefined")
 
 
 def test_the_artworks_beside_go_off_and_come_back(
@@ -125,17 +82,19 @@ def test_the_label_grows_into_the_form(browser: Browser, tmp_path: Path) -> None
 def test_the_form_closes_while_the_lookup_is_beside_it(
     browser: Browser, tmp_path: Path
 ) -> None:
-    """The lookup is no second card, which would stop the whole move."""
+    """It goes off at its side, and is no second card, which would stop the move."""
     with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP, **MOVING) as page:
         open_piece(page, 3)
         button(page, EDIT).click()
         wait_until_still(page)
         button(page, "Look it up").click()
         page.get_by_role("region", name="Look it up").wait_for()
+        wait_until_still(page)
 
         closing = watched_move(page, button(page, "Cancel").click)
         assert closing["old(edit-card)"] == {"edit-fade-out"}
         assert closing["new(edit-card)"] == {"edit-fade-in"}
+        assert closing["old(edit-lookup)"] == {"edit-lookup-out"}
 
 
 def test_the_ledge_works_while_the_card_grows(browser: Browser, tmp_path: Path) -> None:
@@ -199,17 +158,7 @@ def test_a_step_just_before_does_not_open_the_form_of_another_artwork(
     """Both wait a frame, and the form would have the details of the one before."""
     with numbered_wall(browser, tmp_path, 12, viewport=DESKTOP, **MOVING) as page:
         open_piece(page, 3)
-        # Both in one go, before the browser shows a frame, as Playwright cannot.
-        page.evaluate(
-            """(name) => {
-                const named = (words) => [...document.querySelectorAll('button')]
-                    .find((one) => (one.ariaLabel ?? one.textContent) === words);
-                const edit = named(name);
-                named('Next artwork').click();
-                edit.click();
-            }""",
-            EDIT,
-        )
+        press_together(page, "Next artwork", EDIT)
         wait_for_detail(page, "Piece 004")
         wait_until_still(page)
         expect(label_of(page)).to_be_visible()

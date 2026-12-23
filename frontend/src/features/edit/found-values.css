@@ -15,6 +15,34 @@
     margin: 0;
   }
 
+  .fill-outcome {
+    display: block;
+    font-weight: 700;
+  }
+
+  .fill-box .found-action {
+    align-self: flex-start;
+    margin-inline-start: -8px;
+  }
+
+  /* Over the whole field when a value is filled in, and gone again soon. */
+  .found-flash {
+    position: absolute;
+    z-index: 1;
+    inset: -5px -7px;
+    background: var(--color-note-strong);
+    opacity: 0;
+    pointer-events: none;
+    mix-blend-mode: multiply;
+    animation: found-flash var(--duration-filled) ease-in;
+  }
+
+  @keyframes found-flash {
+    from {
+      opacity: 1;
+    }
+  }
+
   /* What was found for a field hangs right under its control. */
   .found-value {
     display: flex;
@@ -51,6 +79,13 @@
     gap: 10px;
     color: var(--surface-soft);
     font-size: 0.9375rem;
+  }
+
+  .found-source {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
   }
 
   .found-from .found-action {

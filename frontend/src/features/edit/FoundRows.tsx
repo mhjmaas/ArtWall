@@ -1,5 +1,6 @@
 import { useRef, type MouseEvent } from "react";
 import type { Fill, Proposal } from "./foundValues";
+import { CheckIcon } from "@/components/icons";
 import { pressAway } from "@/lib/pressAway";
 
 interface FoundRowsProps {
@@ -10,6 +11,9 @@ interface FoundRowsProps {
   onUse: (proposal: Proposal) => void;
   /** The value came from a source. */
   fill: Fill | undefined;
+  /** Another number each time that the value was filled in just now. */
+  litTurn: number | null;
+  onLitUp: () => void;
   onUndo: () => void;
   /** The field is too narrow for the name of the source. */
   narrow?: boolean;
@@ -22,6 +26,8 @@ export default function FoundRows({
   proposal,
   onUse,
   fill,
+  litTurn,
+  onLitUp,
   onUndo,
   narrow = false,
   saving,
@@ -37,14 +43,21 @@ export default function FoundRows({
 
   return (
     <div ref={rowsRef} className="outline-none" tabIndex={-1}>
+      {fill && litTurn !== null && (
+        <span
+          key={litTurn}
+          className="found-flash"
+          aria-hidden="true"
+          onAnimationEnd={onLitUp}
+        />
+      )}
       {fill && (
         <div className="found-from">
           {/* The field itself tells it to a screen reader. */}
-          {!narrow && (
-            <span className="truncate" aria-hidden="true">
-              From {fill.source}
-            </span>
-          )}
+          <span className="found-source" aria-hidden="true">
+            <CheckIcon />
+            {!narrow && <span className="truncate">From {fill.source}</span>}
+          </span>
           <button
             type="button"
             className="found-action"

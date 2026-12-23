@@ -20,8 +20,9 @@ from pages.curator_notes import (
     status,
 )
 from pages.detail import label_of, position_of
+from pages.edit_move import MOVING, watched_move
 from pages.filter_drawer import open_filters, open_tab, show
-from pages.lookup_panel import fill_box, result, result_rows
+from pages.lookup_panel import fill_box, result, result_rows, searches
 from pages.lookup_panel import status as lookup_status
 from pages.wall import wait_for_artwork, wait_for_titles
 from support.fake_source import Museum
@@ -81,14 +82,19 @@ def test_unable_to_match_stands_out_and_its_candidates_open_in_the_lookup(
         link = opened.get_by_role("link", name="The Blue Room")
         expect(link).to_have_attribute("href", "https://museum.example/works/100")
         expect(opened.get_by_text("Other colours")).to_be_visible()
-        searched = len(museum.requests)
+        searched = searches(museum)
 
-        opened.get_by_role("button", name="Look it up yourself").click()
+        # The form opens together with the lookup, which comes in from its side.
+        page.emulate_media(**MOVING)
+        look_up = opened.get_by_role("button", name="Look it up yourself")
+        opening = watched_move(page, look_up.click)
+        assert opening["new(edit-card)"] == {"edit-fade-in"}
+        assert opening["new(edit-lookup)"] == {"edit-lookup-in"}
 
         expect(lookup_status(page)).to_contain_text("The Curator considered these.")
         expect(result_rows(page)).to_have_count(2)
         expect(result(page, "The Blue Room")).to_be_visible()
-        assert len(museum.requests) == searched
+        assert searches(museum) == searched
         result(page, "The Bedroom").click()
         expect(fill_box(page)).to_contain_text("Museum has")
 

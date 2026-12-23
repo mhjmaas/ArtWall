@@ -40,6 +40,22 @@ export function SearchIcon({
   );
 }
 
+/** Something is done. */
+export function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 20 20"
+      className="size-4 flex-none"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      aria-hidden="true"
+    >
+      <path d="M3.5 10.5l4.5 4.5 8.5-10" />
+    </svg>
+  );
+}
+
 /** Beside a link that opens in a new tab. */
 export function ExternalIcon({ className }: { className: string }) {
   return (

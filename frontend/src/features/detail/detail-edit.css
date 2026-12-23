@@ -3,8 +3,9 @@
    into the form as one card: its words fade out, and the fields fade in once there
    is room. The buttons under it move down with its foot as they fade out. Closing
    the form does all of it the other way round. The ledge changes at once and keeps
-   working. useEditMove.ts sets data-edit for as long as the move lasts, and measures
-   how far things go. */
+   working. editMove.ts sets data-edit for as long as the move lasts, and measures how
+   far things go. The lookup moves by the same rules, with its own in
+   detail-lookup.css. */
 
 @layer components {
   :root[data-edit] {
@@ -28,7 +29,7 @@
 
   /* One card only, because a name that is there twice stops the whole move. The
      lookup is the card where it takes the form's place. */
-  :root[data-edit]
+  :root:is([data-edit="open"], [data-edit="close"])
     .detail-side
     > :is(.detail-label, .edit-form, .lookup-panel):not(.edit-form + .lookup-panel) {
     view-transition-name: edit-card;

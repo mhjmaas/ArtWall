@@ -12,6 +12,7 @@ import OriginalProblem from "@/features/detail/OriginalProblem";
 import { wallPath } from "@/lib/navigation/routing";
 import StartSending from "@/features/sending/StartSending";
 import SendPanel, { SendLedge } from "@/features/sending/SendPanel";
+import { moveForLookup } from "@/features/detail/editMove";
 import { useArtwork } from "@/features/detail/useArtwork";
 import { useBehindSources } from "@/features/detail/useBehindSources";
 import { useDetailMoves } from "@/features/detail/useDetailMoves";
@@ -138,7 +139,7 @@ export default function ArtworkDetail({
     onFollow,
   });
   const { form } = editing;
-  const lookup = useLookup(editingOpen, covered);
+  const lookup = useLookup(editingOpen, covered, moveForLookup);
   // As after saving its details, a curated work stays open with its neighbors.
   const curating = useCurating(artworkId, (curated) => {
     replace(curated);

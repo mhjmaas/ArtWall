@@ -1,4 +1,10 @@
-import { proposalsFor, tagsFor, type Proposal } from "./foundValues";
+import {
+  filledFrom,
+  proposalsFor,
+  tagsFor,
+  type Filled,
+  type Proposal,
+} from "./foundValues";
 import type { FoundResult } from "@/lib/lookupApi";
 import type { EditForm } from "./useEditing";
 
@@ -10,12 +16,18 @@ export interface ChosenResult {
   proposals: Proposal[];
   /** Its tags that the form does not have. */
   tags: string[];
-  /** Some values in the form were taken from it. */
-  filled: boolean;
+  /** What the form took from it. */
+  filled: Filled;
+  /** Something in the form came from another result. */
+  othersFilled: boolean;
+  /** What the form took from it differs from what is stored. */
+  unsaved: boolean;
   /** What is in the form cannot change any more. */
   saving: boolean;
   use: (proposals: Proposal[]) => void;
   addTag: (tag: string) => void;
+  /** Take everything that came from it out of the form again. */
+  undoAll: () => void;
 }
 
 export function chosenResult(
@@ -23,17 +35,23 @@ export function chosenResult(
   result: FoundResult,
   note: string | null,
 ): ChosenResult {
-  const { draft, fills, known, saving } = form;
+  const { draft, fills, known, saving, review } = form;
+  const filled = filledFrom(fills, result.reference);
+  const filledFields = Object.values(fills.fields).filter(Boolean).length;
   return {
     result,
     note,
     proposals: proposalsFor(result, draft, known),
     tags: tagsFor(result, draft),
-    filled: Object.values(fills.fields).some(
-      (fill) => fill?.reference === result.reference,
-    ),
+    filled,
+    othersFilled:
+      filledFields + fills.tags.size > filled.fields.length + filled.tags.length,
+    unsaved:
+      filled.fields.some((field) => review.changed.has(field)) ||
+      (filled.tags.length > 0 && review.changed.has("tags")),
     saving,
     use: (proposals) => form.take(result, proposals),
     addTag: (tag) => form.addTag(result, tag),
+    undoAll: () => form.undoAll(result),
   };
 }

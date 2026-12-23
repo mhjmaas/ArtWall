@@ -24,6 +24,8 @@
   --color-field: #ffffff;
   --color-field-line: #828d88;
   --color-note: #dfe7e3;
+  /* The same green for what shows only for a moment. */
+  --color-note-strong: #c4dacf;
 
   /* Daylight. */
   --color-wall: #b9c3bf;
@@ -81,6 +83,7 @@
   --duration-slide: 600ms;
   --duration-zoom: 650ms;
   --duration-edit: 550ms;
+  --duration-filled: 1600ms;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   /* Starts gently, for what travels across the screen. */
   --ease-glide: cubic-bezier(0.5, 0, 0.2, 1);
@@ -130,6 +133,7 @@
       --duration-slide: 0s;
       --duration-zoom: 0s;
       --duration-edit: 0s;
+      --duration-filled: 0s;
       --hover-lift: 0px;
     }
   }

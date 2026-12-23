@@ -1,0 +1,66 @@
+/* The lookup comes in from the right side of the screen while the artwork and the
+   form move over to make room for it, and goes back there when it closes. Where there
+   is no room beside the form, it passes over the form, which fades. The rest is as in
+   detail-edit.css. */
+
+@layer components {
+  :root[data-edit^="lookup"] .detail-side > .edit-form {
+    view-transition-name: edit-form;
+  }
+
+  /* It also goes along when the form opens or closes with the lookup beside it. */
+  :root[data-edit^="lookup"] .detail-side > .lookup-panel,
+  :root[data-edit] .detail-side > .edit-form + .lookup-panel {
+    view-transition-name: edit-lookup;
+  }
+
+  /* Beside the lookup the form stays the same one, so only the button in it changes,
+     at once. Its pictures only fade where the lookup takes its place. */
+  :root[data-edit]::view-transition-old(edit-form) {
+    animation: none;
+    opacity: 0;
+  }
+
+  :root[data-edit]::view-transition-new(edit-form) {
+    animation: none;
+  }
+
+  :root[data-edit]::view-transition-old(edit-form):only-child {
+    animation: edit-fade-out var(--duration-edit) var(--ease-glide) both;
+    opacity: 1;
+  }
+
+  :root[data-edit]::view-transition-new(edit-form):only-child {
+    animation: edit-fade-in var(--duration-edit) var(--ease-glide) both;
+  }
+
+  /* As they hang: the artwork's shadow behind the form, and the lookup in front of
+     both, also when the form comes back. */
+  :root[data-edit]::view-transition-group(edit-form) {
+    z-index: 1;
+  }
+
+  :root[data-edit]::view-transition-group(edit-lookup) {
+    z-index: 2;
+  }
+
+  :root[data-edit]::view-transition-new(edit-lookup) {
+    animation-name: edit-lookup-in;
+  }
+
+  :root[data-edit]::view-transition-old(edit-lookup) {
+    animation-name: edit-lookup-out;
+  }
+
+  @keyframes edit-lookup-in {
+    from {
+      transform: translateX(calc(var(--lookup-in-view) + var(--edit-shadow-room)));
+    }
+  }
+
+  @keyframes edit-lookup-out {
+    to {
+      transform: translateX(calc(var(--lookup-in-view) + var(--edit-shadow-room)));
+    }
+  }
+}

@@ -116,3 +116,8 @@ def look_up_bedroom(page: Page) -> None:
     button(page, "Look it up").click()
     result(page, "The Bedroom").click()
     expect(page.locator(".fill-box")).to_contain_text("Museum has")
+
+
+def filled_flashes(page: Page) -> Locator:
+    """Return what lights up over the fields that were just filled in."""
+    return page.locator(".found-flash")

@@ -27,6 +27,7 @@ import {
   foundReferences,
   takeProposals,
   undoFill,
+  undoResult,
   withTyped,
   type FormValues,
   type FoundField,
@@ -38,6 +39,12 @@ import { nameKey } from "@/lib/searchText";
 import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
 
 const TIMEOUT_MS = 45_000;
+
+interface LitFields {
+  fields: FoundField[];
+  /** Another one for every time, so that they light up again. */
+  turn: number;
+}
 
 export interface EditForm extends Omit<Session, "tried" | "refused" | "before"> {
   known: KnownNames;
@@ -53,7 +60,12 @@ export interface EditForm extends Omit<Session, "tried" | "refused" | "before"> 
   addStyle: (name: string) => void;
   /** Fill in values of a result that was looked up. */
   take: (result: FoundResult, proposals: Proposal[]) => void;
+  /** The fields that were filled in just now, until they were lit up. */
+  lit: LitFields | null;
+  forgetLit: () => void;
   undo: (field: FoundField) => void;
+  /** Take everything that came from a result out again. */
+  undoAll: (result: FoundResult) => void;
   /** Edits from before, until the user decides about them. */
   offer: DraftOffer | null;
   addTag: (result: FoundResult, tag: string) => void;
@@ -105,6 +117,7 @@ export function useEditing({
   const session = open ? kept : null;
   const [savedId, setSavedId] = useState<string | null>(null);
   const [stops, setStops] = useState(0);
+  const [lit, setLit] = useState<LitFields | null>(null);
   // The save that the open form waits for.
   const attemptRef = useRef<object | null>(null);
   // The style that the open form is adding to the list.
@@ -228,11 +241,20 @@ export function useEditing({
         },
         change: (changes) => revise((values) => withTyped(values, changes)),
         addStyle: (name) => void chooseNewStyle(name),
-        take: (result, proposals) =>
-          revise((values) => takeProposals(values, result, proposals)),
+        take: (result, proposals) => {
+          revise((values) => takeProposals(values, result, proposals));
+          setLit((latest) => ({
+            fields: proposals.map(({ field }) => field),
+            turn: (latest?.turn ?? 0) + 1,
+          }));
+        },
+        lit,
+        forgetLit: () => setLit(null),
         elsewhere: session.elsewhere,
         offer: drafts.offer,
         undo: (field) => revise((values) => undoFill(values, field)),
+        undoAll: ({ reference }) =>
+          revise((values) => undoResult(values, reference)),
         addTag: (result, tag) =>
           revise((values) => addFoundTag(values, result, tag, known)),
         save: () => void save(),

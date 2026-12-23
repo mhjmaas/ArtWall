@@ -110,6 +110,61 @@ export function undoFill(
     : { draft, fills };
 }
 
+/** What the form has of one result. */
+export interface Filled {
+  fields: FoundField[];
+  /** The keys of the tags' names. */
+  tags: string[];
+}
+
+export function filledFrom({ fields, tags }: Fills, reference: string): Filled {
+  return {
+    fields: FOUND_FIELDS.filter((field) => fields[field]?.reference === reference),
+    tags: [...tags]
+      .filter(([, fill]) => fill.reference === reference)
+      .map(([key]) => key),
+  };
+}
+
+/** What a field held before one result filled it in, however often it did. */
+function withoutResult(
+  { text, fill }: Fill["before"],
+  reference: string,
+): Fill["before"] {
+  if (!fill) {
+    return { text, fill };
+  }
+  const before = withoutResult(fill.before, reference);
+  return fill.reference === reference ? before : { text, fill: { ...fill, before } };
+}
+
+/** Put back everything that one result replaced, and take off the tags it added. */
+export function undoResult(
+  { draft, fills }: FormValues,
+  reference: string,
+): FormValues {
+  const texts: Partial<Draft> = {};
+  const fields: Fills["fields"] = {};
+  for (const field of FOUND_FIELDS) {
+    const now = { text: draft[field], fill: fills.fields[field] };
+    const { text, fill } = withoutResult(now, reference);
+    texts[field] = text;
+    fields[field] = fill;
+  }
+  const added = new Set(filledFrom(fills, reference).tags);
+  return {
+    draft: {
+      ...draft,
+      ...texts,
+      tags: draft.tags.filter((tag) => !added.has(nameKey(tag))),
+    },
+    fills: {
+      fields,
+      tags: new Map([...fills.tags].filter(([key]) => !added.has(key))),
+    },
+  };
+}
+
 export function addFoundTag(
   { draft, fills }: FormValues,
   { reference, source }: FoundResult,

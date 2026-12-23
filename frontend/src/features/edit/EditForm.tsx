@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type Ref } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type Ref } from "react";
 import type { ChosenResult } from "./chosenResult";
 import type { SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
@@ -65,6 +65,9 @@ export default function EditForm({
     }
   }, [stops]);
 
+  // They would light up again when the form comes back after the lookup.
+  useEffect(() => form.forgetLit, []);
+
   const about = (field: SingleField) => {
     const elsewhere = form.elsewhere[field];
     return {
@@ -94,6 +97,8 @@ export default function EditForm({
             proposal={chosen?.proposals.find((one) => one.field === field)}
             onUse={(proposal) => chosen?.use([proposal])}
             fill={fill}
+            litTurn={form.lit?.fields.includes(field) ? form.lit.turn : null}
+            onLitUp={form.forgetLit}
             onUndo={() => form.undo(field)}
             narrow={narrow}
             saving={saving}
