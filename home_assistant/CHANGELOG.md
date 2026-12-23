@@ -20,6 +20,10 @@ Changed:
   longer in the menu.
 - Choose Light, Dark, or Auto under Appearance in the menu. It was called Lights before.
 
+Fixed:
+
+- Turning the mouse wheel moves the wall exactly as far as it should.
+
 ## 0.2.0
 
 New:

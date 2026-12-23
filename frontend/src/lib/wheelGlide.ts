@@ -9,19 +9,28 @@ export function glideWithWheel(scroller: HTMLElement): () => void {
   let remaining = 0;
   let frame = 0;
   let lastLeft = 0;
+  // Where the glide is, because the browser may round what it scrolls to.
+  let exact = 0;
 
   const glide = () => {
     // A key, a touch, or a jump that moves the wall ends the glide.
     if (Math.abs(scroller.scrollLeft - lastLeft) > 1) {
       remaining = 0;
+      frame = 0;
+      return;
     }
     const distance = Math.abs(remaining);
     const step =
       Math.sign(remaining) *
       Math.min(distance, Math.max(1, distance * GLIDE_SHARE));
     remaining -= step;
-    scroller.scrollLeft += step;
+    exact += step;
+    scroller.scrollLeft = exact;
     lastLeft = scroller.scrollLeft;
+    if (Math.abs(lastLeft - exact) > 1) {
+      // At an end of the wall, it goes no further.
+      exact = lastLeft;
+    }
     frame = remaining === 0 ? 0 : requestAnimationFrame(glide);
   };
 
@@ -48,6 +57,7 @@ export function glideWithWheel(scroller: HTMLElement): () => void {
     remaining = remaining * delta < 0 ? delta : remaining + delta;
     if (!frame) {
       lastLeft = scroller.scrollLeft;
+      exact = lastLeft;
       frame = requestAnimationFrame(glide);
     }
   };

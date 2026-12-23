@@ -13,6 +13,7 @@ from playwright.sync_api import Browser, Page
 from pages.wall import artwork_link, wait_for_artwork
 from support.files import make_image
 from support.server import running_server
+from support.waiting import next_frames
 
 DESKTOP = {"width": 1440, "height": 900}
 TABLET = {"width": 820, "height": 1180}
@@ -155,7 +156,7 @@ def test_wheel_glides_and_wordmark_returns_to_the_start(
         page.mouse.move(400, 300)
         for _ in range(3):
             page.mouse.wheel(0, 120)
-        page.wait_for_function(f"Math.abs({SCROLL_LEFT} - 360) <= 2")
+        page.wait_for_function(f"{SCROLL_LEFT} === 360")
 
         prevented = page.evaluate(
             """() => !document.querySelector('.wall-scroller').dispatchEvent(
@@ -175,6 +176,37 @@ def test_wheel_glides_and_wordmark_returns_to_the_start(
         # A glide that went on would have moved the wall again by now.
         page.evaluate("() => new Promise((resolve) => setTimeout(resolve, 200))")
         assert page.evaluate(SCROLL_LEFT) == 0
+
+
+@pytest.mark.parametrize("frames", [[0, 2, 5], [0, 5, 11], [0, 4, 7]])
+def test_wheel_glide_ends_exactly(
+    browser: Browser, tmp_path: Path, frames: list[int]
+) -> None:
+    """The browser rounds every step, which must not add up over a glide."""
+    with open_wall(browser, tmp_path, DESKTOP) as page:
+        page.emulate_media(reduced_motion="no-preference")
+        page.evaluate(
+            """(notches) => {
+                const scroller = document.querySelector('.wall-scroller');
+                let frame = 0;
+                const turn = () => {
+                    if (notches.includes(frame)) {
+                        scroller.dispatchEvent(new WheelEvent('wheel',
+                            { deltaY: 120, bubbles: true, cancelable: true }));
+                    }
+                    frame += 1;
+                    if (frame <= Math.max(...notches)) {
+                        requestAnimationFrame(turn);
+                    }
+                };
+                requestAnimationFrame(turn);
+            }""",
+            frames,
+        )
+        page.wait_for_function(f"{SCROLL_LEFT} === 360")
+        # A glide that went on would have moved the wall by now.
+        next_frames(page)
+        assert page.evaluate(SCROLL_LEFT) == 360
 
 
 @SCREENS
