@@ -18,9 +18,9 @@ export interface Detour {
 
 // The way of a detour, in screens, give or take a group of artworks.
 const DETOUR_SCREENS = 3;
-const SHORTEST_MS = 550;
-const MS_PER_SCREEN = 230;
-const LONGEST_MS = 1300;
+const SHORTEST_MS = 700;
+const MS_PER_SCREEN = 290;
+const LONGEST_MS = 1650;
 
 /** The share of the way that is done at a share of the time. It starts and ends slowly,
  * and is fastest halfway. */

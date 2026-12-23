@@ -21,7 +21,7 @@ const WALL_STEP_MS = 16;
 
 // The frame settles so gently that it is nearly there at this share of the zoom, and
 // what follows can start as gently.
-const LANDED_SHARE = 0.35;
+const LANDED_SHARE = 0.55;
 
 let zooming: ViewTransition | null = null;
 

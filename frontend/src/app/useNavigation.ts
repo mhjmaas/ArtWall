@@ -269,8 +269,16 @@ export function useNavigation() {
     return wallReturn.open(artworkId, position, open, atOnce);
   };
   /** Open an artwork, at its place on the wall if it was opened there. */
-  const openDetail = (artworkId: string, position: number | null = null) =>
-    closeFilters(() => void openFromWall(artworkId, position, null));
+  const openDetail = (artworkId: string, position: number | null = null) => {
+    const open = () => void openFromWall(artworkId, position, null);
+    if (pairRef.current.sheetOver === undefined) {
+      // Closed first, the filters would have the wall hang again right before the
+      // zoom, which starts from where the artwork hangs now. They go along with it.
+      open();
+    } else {
+      closeFilters(open);
+    }
+  };
 
   /** Open a page of its own, one entry after the wall. */
   const openPage = (path: string, page: Partial<View>) =>

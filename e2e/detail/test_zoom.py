@@ -6,9 +6,12 @@ from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import pytest
 from playwright.sync_api import Browser, Page
 
+from pages.filter_drawer import drawer, open_filters
 from pages.wall import artwork_link
+from support.folder_walls import PHONE
 from support.numbered_walls import numbered_wall, wait_for_detail, wait_for_zoom
 
 DESKTOP = {"width": 1440, "height": 900}
@@ -35,6 +38,20 @@ WATCH_ZOOM = """() => {
             }
         };
         requestAnimationFrame(look);
+    });
+}"""
+
+# Notes where the open wall has an artwork when the browser pictures it for the zoom.
+NOTE_PICTURED = """(link) => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (change) => start(() => {
+        const place = CSS.escape(link.dataset.place);
+        const hung = document.querySelector(`#wall [data-place="${place}"]`);
+        if (hung) {
+            const { left, top } = hung.getBoundingClientRect();
+            window.pictured = [left, top];
+        }
+        return change();
     });
 }"""
 
@@ -87,6 +104,51 @@ def test_opening_zooms_in_and_closing_zooms_out(
         seen = watched_zoom(page, page.go_back)
         artwork_link(page, "Piece 005").wait_for()
         assert "camera" in moved(seen, "::view-transition-new(root)")
+
+
+def test_from_the_wall_above_the_filters_it_starts_where_the_artwork_hangs(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The wall does not hang again first, and the drawer goes down by itself."""
+    with numbered_wall(browser, tmp_path, 40, viewport=DESKTOP, **MOVING) as page:
+        open_filters(page)
+        page.wait_for_function(
+            "document.getAnimations().every((one) => one.playState !== 'running')"
+        )
+        link = artwork_link(page, "Piece 004")
+        link.evaluate(NOTE_PICTURED)
+        box = link.bounding_box()
+        assert box is not None
+
+        seen = watched_zoom(page, link.click)
+        wait_for_detail(page, "Piece 004")
+        assert page.evaluate("window.pictured") == pytest.approx(
+            [box["x"], box["y"]], abs=1
+        )
+        assert moved(seen, "::view-transition-old(zoom-artwork)")
+        assert moved(seen, "::view-transition-old(zoom-drawer)") == {"zoom-drawer-go"}
+
+        page.keyboard.press("Escape")
+        link.wait_for()
+        wait_for_zoom(page)
+        assert drawer(page).count() == 0
+
+
+def test_a_sheet_goes_down_from_the_artwork_that_was_found_in_it(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """It is no part of the wall that comes closer."""
+    with numbered_wall(browser, tmp_path, 12, viewport=PHONE, **MOVING) as page:
+        sheet = open_filters(page)
+        page.get_by_role("searchbox").fill("Piece 001")
+        found = sheet.get_by_role("link", name="Piece 001")
+        found.wait_for()
+        seen = watched_zoom(page, found.click)
+        wait_for_detail(page, "Piece 001")
+        assert moved(seen, "::view-transition-old(zoom-drawer)") == {"zoom-drawer-go"}
+        page.go_back()
+        artwork_link(page, "Piece 001").wait_for()
+        assert drawer(page).count() == 0
 
 
 def test_the_wall_comes_back_with_the_artwork_that_was_open(
