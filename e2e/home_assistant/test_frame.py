@@ -118,6 +118,31 @@ def test_leaving_the_form_with_back_asks_first(
         page.wait_for_url(opened)
 
 
+def test_the_address_is_put_right_when_an_older_one_is_repeated(
+    browser: Browser, art: Path, tmp_path: Path
+) -> None:
+    """The two pages pass addresses on to each other, and after a quick Back and
+    Forward an older one can arrive last."""
+    with opened_panel(browser, art, tmp_path / "data") as (page, house):
+        open_first(page, "Trees 000")
+        page.wait_for_url("**/artwork/*")
+        opened = page.url
+        # However slow the test is, the address of the wall stays a recent one.
+        inside(page).evaluate("Date.now = ((now) => () => now)(Date.now())")
+        page.go_back(wait_until="commit")
+        expect_titles(page, 5)
+        page.wait_for_url(house.panel)
+        page.go_forward(wait_until="commit")
+        expect_heading(page, "Trees 000")
+        page.wait_for_url(opened)
+
+        page.evaluate(
+            "(wall) => { history.replaceState(null, '', wall); send(); }", PANEL
+        )
+        page.wait_for_url(opened)
+        expect_heading(page, "Trees 000")
+
+
 @pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
 def test_every_page_fits_beside_the_sidebar(
     browser: Browser, art: Path, tmp_path: Path, screen: dict[str, int]

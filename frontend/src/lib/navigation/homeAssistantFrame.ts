@@ -108,11 +108,18 @@ function follow(path: string): void {
       told.delete(address);
     }
   }
-  if (path === known && path !== outsidePath() && !told.has(path)) {
-    // Loading it anew has the browser ask first when there are unsaved changes.
-    // The new page opens what the address asks for, because it starts at the wall.
-    window.location.replace(withPrefix("/"));
+  if (path !== known || path === outsidePath()) {
+    return;
   }
+  if (told.has(path)) {
+    // It repeats an older address, which arrives after a newer one when the user goes
+    // back and forward quickly. It would stay there, and a reload would open it.
+    tellAddress();
+    return;
+  }
+  // Loading it anew has the browser ask first when there are unsaved changes.
+  // The new page opens what the address asks for, because it starts at the wall.
+  window.location.replace(withPrefix("/"));
 }
 
 function routeFrom(
