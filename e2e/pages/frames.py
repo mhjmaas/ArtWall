@@ -11,6 +11,7 @@ import pytest
 from PIL import Image, ImageDraw
 from playwright.sync_api import Browser, Locator, Page
 
+from pages.setup import open_part
 from pages.wall import wait_for_artwork
 from support.fake_frame import FakeFrame, running
 from support.folder_walls import DESKTOP
@@ -120,7 +121,7 @@ def screen_ratio(place: Locator) -> float:
 def open_frames(page: Page) -> None:
     """Open the Frames in Settings."""
     page.goto("/setup", wait_until="domcontentloaded")
-    page.get_by_role("button", name="Your Frames").click()
+    open_part(page, "Your Frames")
     connection(page).wait_for()
 
 

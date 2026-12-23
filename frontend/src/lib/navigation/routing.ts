@@ -2,11 +2,15 @@ import type { MouseEvent } from "react";
 import { fromAddress, toAddress } from "./addressText";
 import { withoutPrefix, withPrefix } from "./prefix";
 import { filterSearch, filtersFromParameters } from "./filterParameters";
+import {
+  setupAddress,
+  setupPlaceAt,
+  SETUP_START,
+  type SetupPlace,
+} from "./setupPlace";
 import type { FilterState } from "@/lib/wallState";
 
 const DETAIL_PREFIX = "/artwork/";
-const SOURCES_PATH = "/sources";
-const SETUP_PATH = "/setup";
 const CURATOR_PATH = "/curator";
 const FIRST_SETUP_PATH = "/first-setup";
 const INVALID_DETAIL_MESSAGE = "This artwork detail URL is invalid.";
@@ -19,10 +23,8 @@ export interface DetailLocation {
 export interface AppLocation {
   /** Null when no artwork is open. */
   detail: DetailLocation | null;
-  /** The page with the metadata sources is open. */
-  sources: boolean;
-  /** Settings is open. */
-  setup: boolean;
+  /** Null when Settings is not open. */
+  setup: SetupPlace | null;
   /** The Curator's page is open. */
   curator: boolean;
   /** The first-time setup is open. */
@@ -41,14 +43,12 @@ export function detailPath(artworkId: string, filters: FilterState): string {
   );
 }
 
-/** The address of the metadata sources, with the filters of the wall behind it. */
-export function sourcesPath(filters: FilterState): string {
-  return withPrefix(`${SOURCES_PATH}${filterSearch(filters)}`);
-}
-
-/** The address of Settings, with the filters of the wall behind it. */
-export function setupPath(filters: FilterState): string {
-  return withPrefix(`${SETUP_PATH}${filterSearch(filters)}`);
+/** The address of a place in Settings, with the filters of the wall behind it. */
+export function setupPath(
+  filters: FilterState,
+  place: SetupPlace = SETUP_START,
+): string {
+  return withPrefix(`${setupAddress(place)}${filterSearch(filters)}`);
 }
 
 /** The address of the Curator's page, with the filters of the wall behind it. */
@@ -74,8 +74,7 @@ export function currentLocation(): AppLocation {
   const pathname = withoutPrefix(window.location.pathname);
   return {
     detail: detailLocation(pathname),
-    sources: pathname === SOURCES_PATH,
-    setup: pathname === SETUP_PATH,
+    setup: setupPlaceAt(pathname),
     curator: pathname === CURATOR_PATH,
     firstSetup: pathname === FIRST_SETUP_PATH,
     filters: filtersFromParameters(new URLSearchParams(search)),

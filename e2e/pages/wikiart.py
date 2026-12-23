@@ -1,12 +1,11 @@
-"""Browser test helpers for the user's keys of WikiArt, on the page with the sources
+"""Browser test helpers for the user's keys of WikiArt, among the sources
 and in the first-time setup."""
 
 from __future__ import annotations
 
-import re
-
 from playwright.sync_api import Locator, Page
 
+from pages.sources import row
 from support.fake_wikiart import ACCESS, SECRET
 
 
@@ -33,7 +32,7 @@ def keys_box(page: Page) -> Locator:
 
 def wikiart_row(page: Page) -> Locator:
     """Return the button that opens WikiArt among the sources."""
-    return page.get_by_role("button", name=re.compile("^WikiArt (Needs|Uses)"))
+    return row(page, "WikiArt")
 
 
 def wikiart_switch(page: Page) -> Locator:

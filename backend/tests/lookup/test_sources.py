@@ -242,8 +242,9 @@ def test_no_source_is_asked_before_the_user_does(
     assert museum.requests == []
 
 
-def test_page_has_an_address(client: TestClient) -> None:
-    """A reload on the page of the sources gets the app."""
-    response = client.get("/sources")
+@pytest.mark.parametrize("address", ["/sources", "/sources/wikidata"])
+def test_every_level_has_an_address(client: TestClient, address: str) -> None:
+    """A reload on the sources, or on one of them, gets the app."""
+    response = client.get(address)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")

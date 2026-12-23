@@ -74,15 +74,19 @@ Say in a sentence what belongs in each entry, because the Curator goes by that. 
 
 ## Sources for details
 
-**Metadata sources** in Settings lists where Artwall looks up artworks:
+**Metadata sources** in Settings lists where Artwall looks up artworks. Each has a switch, and opens for what there is to set:
 
 - **Wikidata**, **Wikipedia**, **the Art Institute of Chicago**, **The Met**, **the Cleveland Museum of Art**, and **the Rijksmuseum** are on from the start. The museums only know the works in their own collections. Many lesser-known works of the Rijksmuseum only have a title and description in Dutch.
-- **WikiArt** needs two free keys, which you get at [wikiart.org](https://www.wikiart.org/en/App/GetApi/GetKeys).
-- **Any other public API** can be added without code. Tell where to search, and which fields hold the title, artist, and so on. **Test source** tries it.
+- **WikiArt** says **Set up** until it has two free keys, which you get at [wikiart.org](https://www.wikiart.org/en/App/GetApi/GetKeys).
+- **Any other public API** can be added without code, with **Add a source**. Tell where to search, and which fields hold the title, artist, and so on. **Test source** tries it.
+
+Under **How often Artwall asks** you can have Artwall ask a source less often. Changes are saved as you make them. Only how Artwall reads a source has a button to save it.
+
+**Your contact address** is for the sources that want to know who is asking. Without it, they get the address of Artwall's project page.
 
 ### Searching the web
 
-Many works, such as sketches and prints, are in no museum's collection. For those, the Curator can search the web, read the pages it finds, and compare their pictures with yours. It is off until you set it up, under **Web search** at the end of **Metadata sources** or in the first-time setup, and it needs a model. Looking a work up yourself does not use it.
+Many works, such as sketches and prints, are in no museum's collection. For those, the Curator can search the web, read the pages it finds, and compare their pictures with yours. It is off until you set it up, under **Web search** in **Metadata sources** or in the first-time setup, and it needs a model. Looking a work up yourself does not use it.
 
 Choose one of two services. Setting up the other one takes the place of the first, with its key or address:
 

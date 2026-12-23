@@ -6,10 +6,9 @@ import { currentLocation, wallPath, type AppLocation } from "@/lib/navigation/ro
 import { positionOf, type HungWall } from "@/lib/wallPlaces";
 import type { FilterState } from "@/lib/wallState";
 
-const ON_THE_WALL: Pick<AppLocation, "detail" | "sources" | "setup"> = {
+const ON_THE_WALL: Pick<AppLocation, "detail" | "setup"> = {
   detail: null,
-  sources: false,
-  setup: false,
+  setup: null,
 };
 
 // Every browser on an iPhone or iPad has Safari's engine too, and this vendor.
@@ -29,8 +28,8 @@ export function useWallReturn(
   // Opening waits a frame for the zoom, and a second press would open it twice.
   const openingRef = useRef(false);
   const wallSeenRef = useRef(false);
-  const { detail, sources, setup, curator, firstSetup } = view;
-  const onWall = !detail && !sources && !setup && !curator && !firstSetup;
+  const { detail, setup, curator, firstSetup } = view;
+  const onWall = !detail && !setup && !curator && !firstSetup;
   const wallShows = onWall && wall.batches.size > 0;
   useEffect(() => {
     if (wallShows) {
@@ -59,10 +58,9 @@ export function useWallReturn(
   /** The artwork whose page closes for the wall at this address, if one does. */
   const leftFor = ({
     detail,
-    sources,
     setup,
-  }: Pick<AppLocation, "detail" | "sources" | "setup">): string | null =>
-    detail || sources || setup || view.editing || view.sources || view.setup
+  }: Pick<AppLocation, "detail" | "setup">): string | null =>
+    detail || setup || view.editing || view.setup
       ? null
       : (view.detail?.artworkId ?? null);
 

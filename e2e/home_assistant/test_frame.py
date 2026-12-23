@@ -12,6 +12,8 @@ from playwright.sync_api import Browser, Page, expect
 from pages.edit_form import button, count, open_form, question, text
 from pages.filter_drawer import close_filters, folder, open_filters
 from pages.home_assistant import expect_heading, expect_titles, inside, opened_panel
+from pages.setup import open_part, title, way_up
+from pages.sources import row
 from pages.wall import artwork_link
 from support.folder_walls import DESKTOP, PHONE, fill_folders
 from support.home_assistant import PANEL
@@ -58,6 +60,24 @@ def test_a_reload_and_a_shared_link_show_the_same_artwork_and_filters(
         expect_heading(other, "Sea #1 001")
         inside(other).get_by_role("link", name="Back to wall").click()
         expect_titles(other, 2)
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_a_reload_stays_at_the_level_of_settings(
+    browser: Browser, art: Path, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    """The frame is made anew then, and only the address tells what was open."""
+    with opened_panel(browser, art, tmp_path / "data", screen) as (page, _):
+        frame = inside(page)
+        frame.get_by_role("button", name="Menu").click()
+        frame.get_by_role("link", name="Settings").click()
+        open_part(frame, "Metadata sources")
+        row(frame, "WikiArt").click()
+        page.wait_for_url(re.compile(PANEL + "/sources/wikiart$"))
+        page.reload(wait_until="domcontentloaded")
+        expect(title(inside(page))).to_have_text("WikiArt")
+        way_up(inside(page), "All sources").click()
+        page.wait_for_url(re.compile(PANEL + "/sources$"))
 
 
 def test_back_and_forward_move_through_artwall(

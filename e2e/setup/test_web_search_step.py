@@ -18,6 +18,7 @@ from pages.first_setup import (
     step_count,
     summary_row,
 )
+from pages.setup import part_button
 from pages.web_search import key_field, web_box, web_choice, web_switch
 from support.fake_source import Museum
 from support.fake_tavily import KEY, Tavily
@@ -68,7 +69,7 @@ def test_adding_web_search_with_a_model(
         go_to(page, "ready")
         expect(summary_row(page, "Sources")).to_contain_text("Museum, web search")
         page.goto("/setup", wait_until="domcontentloaded")
-        expect(page.get_by_role("link", name="Metadata sources")).to_contain_text(
+        expect(part_button(page, "Metadata sources")).to_contain_text(
             "1 in use, and web search"
         )
 

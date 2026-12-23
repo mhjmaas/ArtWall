@@ -19,10 +19,10 @@ from pages.curator_model import (
     picker,
     result,
     result_line,
-    setup_choice,
     store,
     stored,
 )
+from pages.setup import open_part, part_button, way_up
 from support.fake_model import open_model
 from support.folder_walls import PHONE, TABLET
 from support.server import NOWHERE
@@ -46,7 +46,7 @@ def test_connecting_a_model_shows_at_the_side_and_stays(
         open_model() as model,
         opened_model(browser, art_root, tmp_path / "data") as page,
     ):
-        expect(setup_choice(page, PANEL)).to_contain_text("Not connected")
+        expect(part_button(page, PANEL)).to_contain_text("Not connected")
         expect(page.get_by_role("heading", name="The Curator’s model")).to_be_visible()
         expect(field(page, "Show it the pictures")).to_have_attribute(
             "aria-checked", "true"
@@ -54,9 +54,9 @@ def test_connecting_a_model_shows_at_the_side_and_stays(
         expect(field(page, "Works at the same time")).to_have_value("2")
         connect(page, model.address, model.name)
 
-        expect(setup_choice(page, PANEL)).to_contain_text(model.name)
+        expect(part_button(page, PANEL)).to_contain_text(model.name)
         page.reload()
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
         expect(field(page, "Address")).to_have_value(model.address)
         expect(picker(page)).to_have_text(model.name)
 
@@ -109,7 +109,7 @@ def test_using_a_model_that_misses_something_anyway(
         chosen = "You chose to use it anyway. This note goes away once a test passes."
         expect(result(page)).to_contain_text(chosen)
         page.reload()
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
         expect(result(page)).to_contain_text(chosen)
 
 
@@ -133,7 +133,8 @@ def test_a_wrong_address_and_a_stored_key(
         page.get_by_role("button", name="Remove the model").click()
         expect(field(page, "Address")).to_have_value("")
         expect(link(page)).to_contain_text("Not connected yet")
-        expect(setup_choice(page, PANEL)).to_contain_text("Not connected")
+        way_up(page, "Settings").click()
+        expect(part_button(page, PANEL)).to_contain_text("Not connected")
 
 
 def test_a_test_that_finds_the_model_gone(
@@ -147,7 +148,7 @@ def test_a_test_that_finds_the_model_gone(
             lambda route: route.fulfill(json={"names": ["qwen3"], "problem": None}),
         )
         page.reload()
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
         expect(link(page)).to_contain_text("Connected")
         page.unroute(NAMES)
         button_to_test(page).click()

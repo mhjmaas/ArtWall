@@ -2,26 +2,20 @@ import { useEffect, useState } from "react";
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
-import {
-  artworkBehindSetup,
-  formBehindSources,
-  savedSetupPanel,
-  setupBehindSources,
-} from "@/lib/navigation/historyEntry";
+import { artworkBehindSetup } from "@/lib/navigation/historyEntry";
 import {
   curatorPath,
   detailPath,
   firstSetupPath,
   setupPath,
-  sourcesPath,
   wallPath,
 } from "@/lib/navigation/routing";
-import SetupScreen, { FRAMES_PANEL, MODEL_PANEL } from "./SetupScreen";
+import { SOURCES_PART } from "@/lib/navigation/setupPlace";
+import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
-import SourcesPage from "@/features/lookup/SourcesPage";
 import { forgetEveryDraft } from "@/features/edit/drafts";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
@@ -38,7 +32,6 @@ export default function App() {
   const { state, filters } = wall;
   const {
     detail,
-    sources,
     setup,
     curator,
     firstSetup,
@@ -70,8 +63,7 @@ export default function App() {
   });
 
   // The setup opens by itself once, on the first visit to the wall.
-  const atWall =
-    !detail && !sources && !setup && !curator && !firstSetup && !trip;
+  const atWall = !detail && !setup && !curator && !firstSetup && !trip;
   useEffect(() => {
     if (neverOpened && atWall) {
       navigation.startFirstSetup();
@@ -82,45 +74,24 @@ export default function App() {
   const openOnly = (chosen: Partial<FilterState>) =>
     navigation.openWall({ ...initialFilters, ...chosen });
 
-  const formArtworkId = sources ? formBehindSources() : null;
-  /** The way back from the metadata sources, to where they were opened. */
-  const sourcesBack = () => {
-    if (setup && setupBehindSources()) {
-      return { label: "Back to settings", href: setupPath(filters) };
-    }
-    if (formArtworkId === null) {
-      return { label: "Back to the wall", href: wallPath(filters) };
-    }
-    return {
-      // After a reload, the form is not there any more.
-      label: navigation.view.editing
-        ? "Back to editing"
-        : "Back to the artwork",
-      href: detailPath(formArtworkId, filters),
-    };
-  };
-  const sourcesPage = sources && (
-    <SourcesPage back={sourcesBack()} onClose={navigation.closePage} />
-  );
-  if (sourcesPage && !detail) {
-    return sourcesPage;
-  }
-
-  const artworkId = setup ? artworkBehindSetup() : null;
+  const artworkId = setup && artworkBehindSetup();
   const setupPage = setup && (
     <SetupScreen
-      startPanel={savedSetupPanel()}
+      place={setup}
+      ways={navigation.setupWays}
+      arrived={navigation.arrived}
       frames={frames}
       back={
         artworkId === null
           ? { label: "Back to the wall", href: wallPath(filters) }
           : {
-              label: "Back to the artwork",
+              // After a reload, the form is not there any more.
+              label: navigation.view.editing
+                ? "Back to editing"
+                : "Back to the artwork",
               href: detailPath(artworkId, filters),
             }
       }
-      sourcesHref={sourcesPath(filters)}
-      onOpenSources={navigation.openSourcesFromSetup}
       onStartedOver={() => {
         forgetEveryDraft();
         navigation.loadAnew();
@@ -148,7 +119,7 @@ export default function App() {
       <CuratorPage
         back={{ label: "Back to the wall", href: wallPath(filters) }}
         onClose={navigation.closePage}
-        onOpenModel={() => navigation.openSetupFromCurator(MODEL_PANEL)}
+        onOpenModel={() => navigation.openSetupFromCurator(MODEL_PART)}
         onCurateAgain={() => {
           setCuratingAgain("everything");
           navigation.closePage();
@@ -262,12 +233,11 @@ export default function App() {
         onFavoriteChange={wall.favoriteChanged}
         onOpenWall={openOnly}
         frames={frames}
-        onSetUpFrames={() => navigation.openSetupFromArtwork(FRAMES_PANEL)}
-        covered={sources || setup}
-        sourcesHref={sourcesPath(filters)}
-        onOpenSources={navigation.openSourcesFromForm}
+        onSetUpFrames={() => navigation.openSetupFromArtwork(FRAMES_PART)}
+        covered={setup !== null}
+        sourcesHref={setupPath(filters, { part: SOURCES_PART, level: null })}
+        onOpenSources={() => navigation.openSetupFromArtwork(SOURCES_PART)}
       />
-      {sourcesPage}
       {setupPage}
     </>
   );

@@ -10,8 +10,10 @@ import pytest
 from playwright.sync_api import Browser, expect
 
 from pages.detail import opened_artwork
-from pages.edit_form import button, count, open_form, text
+from pages.edit_form import button, open_form, text
 from pages.lookup_panel import fill_box, panel, result, use_sources, words
+from pages.setup import way_up
+from pages.sources import LIMITS, REMOVE, entry, fold, open_source
 from pages.wikiart import (
     codes,
     enter_keys,
@@ -37,36 +39,34 @@ def test_wikiart_among_the_sources(
     with running_server(art_root, tmp_path / "data", wikiart=wikiart.base) as url:
         page = browser.new_page(base_url=url, viewport=screen)
         page.goto("/sources", wait_until="domcontentloaded")
-        expect(wikiart_row(page)).to_contain_text("Needs your free keys")
-
-        # Without keys, the switch leads to where they go.
-        wikiart_switch(page).click()
-        expect(page.get_by_role("heading", level=2, name="WikiArt")).to_be_visible()
-        expect(wikiart_switch(page)).not_to_be_checked()
-        expect(button(page, "Remove")).to_have_count(0)
+        # Without keys, there is nothing to switch.
+        expect(entry(page, "WikiArt")).to_contain_text("Set up")
+        open_source(page, "WikiArt")
+        expect(wikiart_switch(page)).to_have_count(0)
+        expect(button(page, REMOVE)).to_have_count(0)
         enter_keys(page)
         expect(keys_box(page)).to_contain_text("Your keys work")
-        expect(wikiart_row(page)).to_contain_text("Uses your keys")
         expect(wikiart_switch(page)).to_be_checked()
 
-        button(page, "More settings").click()
+        fold(page, LIMITS).click()
         per_hour = text(page, "Requests per hour")
         expect(per_hour).to_have_value("400")
         expect(text(page, "Requests per minute")).to_have_value("240")
         per_hour.fill("300")
-        button(page, "Save source").click()
-        expect(count(page)).to_have_text("Source saved.")
+        per_hour.press("Enter")
+        expect(keys_box(page)).to_contain_text("300 times an hour")
         assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]
 
         page.reload(wait_until="domcontentloaded")
-        wikiart_row(page).click()
         expect(keys_box(page)).to_contain_text("Your keys are stored")
         expect(keys_box(page)).to_contain_text("300 times an hour")
         for field in codes(page):
             expect(field).to_have_value("")
         button(page, "Remove the stored keys").click()
         expect(keys_box(page)).to_contain_text("No keys yet")
-        expect(wikiart_switch(page)).not_to_be_checked()
+        expect(wikiart_switch(page)).to_have_count(0)
+        way_up(page, "All sources").click()
+        expect(entry(page, "WikiArt")).to_contain_text("Set up")
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])

@@ -6,7 +6,6 @@ import {
   ENGINES,
   isStored,
   TAVILY_KEY_PAGE,
-  type Engine,
   type WebSearch,
 } from "./api";
 import type { WebConnection } from "./useWebConnection";
@@ -15,15 +14,12 @@ import { connectionWords, SENDS } from "./words";
 interface ConnectionFieldsProps {
   web: WebSearch;
   connection: WebConnection;
-  /** Shows the other service. Without it, that needs no question first. */
-  onChoose?: (engine: Engine) => void;
 }
 
 /** Which service searches the web, and the key or address that it needs. */
 export default function ConnectionFields({
   web,
   connection,
-  onChoose = connection.choose,
 }: ConnectionFieldsProps) {
   const { engine, check, problem } = connection;
   const wordsId = useId();
@@ -40,7 +36,7 @@ export default function ConnectionFields({
               type="radio"
               name={groupName}
               checked={engine === id}
-              onChange={() => onChoose(id)}
+              onChange={() => connection.choose(id)}
             />
             {name}
           </label>

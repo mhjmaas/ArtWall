@@ -6,6 +6,7 @@ import ConnectionFields from "@/features/lookup/web/ConnectionFields";
 import { isConnected } from "@/features/lookup/web/api";
 import { aboutWebSearch } from "@/features/lookup/web/words";
 import { WIKIART_ID } from "./wikiArtApi";
+import Switch from "./Switch";
 import WikiArtKeys from "./WikiArtKeys";
 
 /** What the sources that Artwall starts with have. */
@@ -46,14 +47,7 @@ function WebSearchChoice() {
           <small>{aboutWebSearch(web)}</small>
         </span>
         {isConnected(web) ? (
-          <button
-            type="button"
-            className="switch"
-            role="switch"
-            aria-checked={web.enabled}
-            aria-label="Use web search"
-            onClick={() => setEnabled(!web.enabled)}
-          />
+          <Switch name="web search" on={web.enabled} onChange={setEnabled} />
         ) : (
           !adding && (
             <button
@@ -115,13 +109,10 @@ export default function SourcesStep({
                   <small>{aboutOf(source)}</small>
                 </span>
                 {!isWikiArt || source.has_key ? (
-                  <button
-                    type="button"
-                    className="switch"
-                    role="switch"
-                    aria-checked={source.enabled}
-                    aria-label={`Use ${source.name}`}
-                    onClick={() => setEnabled(source, !source.enabled)}
+                  <Switch
+                    name={source.name}
+                    on={source.enabled}
+                    onChange={(on) => setEnabled(source, on)}
                   />
                 ) : (
                   !adding && (

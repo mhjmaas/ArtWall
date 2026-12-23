@@ -17,10 +17,9 @@ const times = (number: number) =>
 
 /** What a user may want to know before opening it. */
 export function webSearchNote(web: WebSearch): string {
-  if (!web.enabled) {
-    return "Off, only for the Curator";
-  }
-  return `${web.engine === "tavily" ? "Tavily" : "Your SearXNG"}, only for the Curator`;
+  return isConnected(web)
+    ? `With ${web.engine === "tavily" ? "Tavily" : "your SearXNG"}, only for the Curator`
+    : "For works that no source has";
 }
 
 /** The same in the first-time setup. */

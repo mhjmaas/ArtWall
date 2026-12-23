@@ -12,8 +12,7 @@ from pathlib import Path
 from playwright.sync_api import Browser, Locator, Page
 
 from artwall.curator.log import CuratorLog, Entry, LoggedTask
-from pages.curator_model import setup_choice
-from pages.setup import opened_setup
+from pages.setup import open_part, opened_setup
 from support.folder_walls import DESKTOP
 
 PANEL = "Curator’s log"
@@ -49,7 +48,7 @@ def opened_log(
 ) -> Iterator[Page]:
     """Open the Curator's log in Settings of a fresh server."""
     with opened_setup(browser, art_root, data_dir, screen) as page:
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
         log_switch(page).wait_for()
         yield page
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fieldProblems, reasonOf } from "@/lib/api";
 import { testSource } from "@/features/lookup/sources/api";
-import type { SourceForm } from "./useSources";
+import type { SourceForm } from "./useSourceForm";
 
 export interface SourceTest {
   words: string;

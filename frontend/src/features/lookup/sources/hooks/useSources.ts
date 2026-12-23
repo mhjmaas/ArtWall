@@ -1,206 +1,117 @@
-import { useState } from "react";
-import { fieldProblems, reasonOf, RequestError } from "@/lib/api";
-import {
-  changeCount,
-  draftOf,
-  removeSource,
-  saveSource,
-  type Source,
-  type SourceDraft,
-} from "@/features/lookup/sources/api";
-import { useSourceList } from "./useSourceList";
-import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { useRef, useState } from "react";
+import { reasonOf, RequestError } from "@/lib/api";
+import type { SavedFields } from "@/features/lookup/useSavedFields";
+import { useWebSearch, type WebSearchState } from "@/features/lookup/web/useWebSearch";
+import { removeSource, type Source } from "@/features/lookup/sources/api";
+import { useContact, type Contact } from "./useContact";
+import { useLevelFields } from "./useLevelFields";
+import { useSourceForm, type SourceForm } from "./useSourceForm";
+import { useSourceList, type SourceListState } from "./useSourceList";
 
-export type SourceProblems = Partial<Record<string, string>>;
-
-/** The source in the form. */
-export interface SourceForm {
-  /** As it is stored. Null for a new one. */
-  source: Source | null;
-  draft: SourceDraft;
-  changes: number;
-  problems: SourceProblems;
-  /** It is being saved or removed, so it cannot change. */
-  saving: boolean;
-  /** Counts how often the form was opened by the user, to bring it into view. */
-  opened: number;
-  change: (changes: Partial<SourceDraft>) => void;
-  save: () => void;
-  remove: () => void;
-  /** Show what the server did not accept, and go to the first of it. */
-  refuse: (problems: SourceProblems) => void;
-  /** Counts how often something was not accepted. */
-  stops: number;
-}
-
-/** What else on the page can have unsaved changes, and is dropped with them. */
-export interface Beside {
-  changes: number;
-  saving: boolean;
-  reset: () => void;
-}
-
-export interface Sources {
-  /** In search order. Null until they are loaded. */
-  list: Source[] | null;
-  loadError: string | null;
-  reload: () => void;
+export interface SourcesState extends SourceListState {
+  /** How Artwall reads the source that is open. */
   form: SourceForm;
-  guard: UnsavedGuard;
-  /** Open a source, or null for a new one. */
-  open: (source: Source | null, onOpened?: () => void) => void;
-  /** Do something else that drops the changes, after asking when there are any. */
-  instead: (action: () => void) => void;
-  setEnabled: (source: Source, enabled: boolean) => void;
-  /** A source changed besides what is in the form. */
-  replace: (source: Source) => void;
-  /** What went wrong last, and what went well. */
-  error: string | null;
-  note: string | null;
+  web: WebSearchState;
+  contact: Contact;
+  /** What is saved by leaving it on the level that is open. */
+  fields: SavedFields;
+  /** What came of the last change, when that does not show by itself. */
+  told: string | null;
+  remove: (source: Source) => void;
+  removing: boolean;
+  /** Why the source could not be removed. */
+  removeError: string | null;
 }
 
-/** Load the metadata sources, and change them one at a time in a form. */
-export function useSources(onLeave: () => void, beside: Beside): Sources {
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [draft, setDraft] = useState(() => draftOf(null));
-  const [problems, setProblems] = useState<SourceProblems>({});
-  const [saving, setSaving] = useState(false);
-  const [opened, setOpened] = useState(0);
-  const [stops, setStops] = useState(0);
-  const [note, setNote] = useState<string | null>(null);
-
-  const sources = useSourceList((loaded) => show(loaded[0] ?? null));
-  const { list, change, replace, setError } = sources;
-
-  const source = list?.find(({ id }) => id === openId) ?? null;
-  const changes = changeCount(source, draft);
-  const guard = useUnsavedGuard(changes + beside.changes > 0, onLeave);
-
-  const busy = saving || beside.saving;
-  const instead = (action: () => void) => {
-    if (!busy) {
-      guard.requestInstead(() => {
-        beside.reset();
-        action();
-      });
+/** Everything about where details come from, for the overview and for the one source
+ * that is open. */
+export function useSources(
+  /** The user is at the sources. */
+  open: boolean,
+  /** What is open a level deeper than the overview, or null. */
+  level: string | null,
+  onUp: () => void,
+): SourcesState {
+  const sources = useSourceList();
+  const [told, setTold] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const [seen, setSeen] = useState({ open, level });
+  if (seen.open !== open || seen.level !== level) {
+    setSeen({ open, level });
+    setRemoveError(null);
+    // What came of adding or removing a source is told on the way up from it.
+    const wentUp = open && seen.open && level === null;
+    if (!wentUp) {
+      setTold(null);
     }
-  };
+  }
 
-  const show = (shown: Source | null) => {
-    setOpenId(shown?.id ?? null);
-    setDraft(draftOf(shown));
-    setProblems({});
-    setError(null);
-    setNote(null);
-  };
+  const web = useWebSearch();
+  const contact = useContact((address) =>
+    setTold(address ? "Contact address saved." : "Contact address removed."),
+  );
+  const fields = useLevelFields(level, sources, web, contact);
 
-  const refuse = (refused: SourceProblems) => {
-    setProblems(refused);
-    setStops((count) => count + 1);
-  };
+  const levelRef = useRef(level);
+  levelRef.current = level;
 
-  const save = async () => {
-    if (saving || changes === 0) {
-      return;
+  const form = useSourceForm(level, sources, (saved) => {
+    setTold(saved === "added" ? "Source added." : "Source saved.");
+    if (saved === "added") {
+      onUp();
     }
-    setSaving(true);
-    setError(null);
-    setNote(null);
+  });
+
+  const remove = async ({ id, name }: Source) => {
+    setRemoving(true);
+    setRemoveError(null);
     try {
-      const saved = await saveSource(source, draft);
-      if (openId === null) {
-        change((latest) => [...latest, saved]);
-      } else {
-        replace(saved);
-      }
-      show(saved);
-      setNote("Source saved.");
-    } catch (reason: unknown) {
-      const refused = fieldProblems(reason);
-      refuse(refused);
-      if (Object.keys(refused).length === 0) {
-        setError(`The source could not be saved. ${reasonOf(reason)}`);
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const remove = async () => {
-    if (!source || saving) {
-      return;
-    }
-    // So that nothing is typed or opened that would be lost with it.
-    setSaving(true);
-    try {
-      await removeSource(source.id);
+      await removeSource(id);
     } catch (reason: unknown) {
       // Somebody else was faster.
       if (!(reason instanceof RequestError && reason.status === 404)) {
-        setError(`${source.name} could not be removed. ${reasonOf(reason)}`);
+        setRemoveError(`${name} could not be removed. ${reasonOf(reason)}`);
         return;
       }
     } finally {
-      setSaving(false);
+      setRemoving(false);
     }
-    const others = (all: Source[]) =>
-      all.filter(({ id }) => id !== source.id);
-    change(others);
-    show(others(list ?? [])[0] ?? null);
-    setNote(`${source.name} removed.`);
+    if (levelRef.current === id) {
+      // Nothing is left of it to ask about on the way up.
+      form.reset();
+      fields.reset();
+      onUp();
+    }
+    sources.change((all) => all.filter((one) => one.id !== id));
+    setTold(`${name} removed.`);
   };
 
   return {
-    list,
-    loadError: sources.loadError,
-    reload: sources.reload,
+    ...sources,
     form: {
-      source,
-      draft,
-      changes,
-      problems,
-      saving,
-      opened,
-      stops,
+      ...form,
       change: (changed) => {
-        // What is being saved does not change any more.
-        if (!saving) {
-          setDraft((latest) => ({ ...latest, ...changed }));
-          setProblems((latest) =>
-            Object.fromEntries(
-              Object.entries(latest).filter(([field]) => !(field in changed)),
-            ),
-          );
-          setError(null);
-          setNote(null);
-        }
-      },
-      save: () => void save(),
-      remove: () => void remove(),
-      refuse,
-    },
-    guard: {
-      ...guard,
-      requestLeave: () => {
-        if (!busy) {
-          guard.requestLeave();
-        }
+        setTold(null);
+        form.change(changed);
       },
     },
-    open: (chosen, onOpened) =>
-      instead(() => {
-        show(chosen);
-        onOpened?.();
-        setOpened((count) => count + 1);
-      }),
-    instead: (action) =>
-      instead(() => {
-        show(source);
-        action();
-      }),
-    setEnabled: sources.setEnabled,
-    replace,
-    error: sources.error,
-    note,
+    web,
+    contact,
+    fields: {
+      ...fields,
+      change: (name, value) => {
+        setTold(null);
+        fields.change(name, value);
+      },
+      put: (values) => {
+        setTold(null);
+        fields.put(values);
+      },
+    },
+    told,
+    remove: (source) => void remove(source),
+    removing,
+    removeError,
   };
 }

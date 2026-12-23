@@ -48,7 +48,7 @@ def test_it_asks_first_and_then_opens_the_first_time_setup(
         expect(question.get_by_role("button", name="Keep everything")).to_be_focused()
         page.keyboard.press("Escape")
         expect(question).to_be_hidden()
-        expect(page).to_have_url(re.compile("/setup$"))
+        expect(page).to_have_url(re.compile("/setup/start-over$"))
 
         ask_to_start_over(page).get_by_role("button", name="Start over").click()
 
@@ -111,7 +111,7 @@ def test_in_home_assistant_it_opens_the_first_time_setup_too(
         frame = inside(page)
         frame.get_by_role("button", name="Menu").click()
         frame.get_by_role("link", name="Settings").click()
-        page.wait_for_url("**/setup")
+        page.wait_for_url("**/setup/folders")
         frame.get_by_role("button", name="Start over").click()
 
         ask_to_start_over(frame).get_by_role("button", name="Start over").click()

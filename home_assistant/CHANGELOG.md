@@ -16,8 +16,12 @@ New:
 
 Changed:
 
-- Artwall setup is called Settings now, and leads to the metadata sources, which are no
-  longer in the menu.
+- Artwall setup is called Settings now. Its cards stay where they are when you open
+  another part, and on a phone or a small tablet it shows one part at a time.
+- The metadata sources are a part of Settings, and no longer in the menu. They are
+  grouped by when Artwall asks them, and each opens for what there is to set. Limits, keys
+  and your contact address are saved as you change them.
+- Reloading Settings stays at the part that was open.
 - Choose Light, Dark, or Auto under Appearance in the menu. It was called Lights before.
 
 Fixed:

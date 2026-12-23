@@ -117,7 +117,7 @@ What a user said a folder holds: Art, AI images, or Other. A folder without one 
 _Avoid_: folder type, label, tag
 
 **Settings**:
-The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the Frames, the Curator's model, the lists, the Curator's log, and starting over. It leads to the metadata sources too, which have a page of their own.
+The page, opened from the menu, where a user sets up what Artwall works with, one part at a time: the folders, the lists, the metadata sources, the Frames, the Curator's model, the Curator's log, and starting over. A part can have a level deeper in it, such as a single source.
 _Avoid_: Artwall setup, preferences, onboarding
 
 **First-time setup**:

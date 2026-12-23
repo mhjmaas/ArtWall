@@ -1,85 +1,58 @@
 import { useEffect, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
-import { requestContact, saveContact } from "@/features/lookup/sources/api";
+import { requestContact, saveContact } from "@/features/lookup/sources/contactApi";
+import { useSaveQueue } from "@/features/lookup/useSaveQueue";
+import { reasonOf } from "@/lib/api";
 
 export interface Contact {
-  address: string;
-  setAddress: (address: string) => void;
-  problem: string | undefined;
-  /** What came of the last save. */
-  note: string | null;
-  /** Store what was typed, unless that is what is stored. */
-  save: () => void;
+  /** Empty when there is none, and null until it is known. */
+  address: string | null;
+  loadError: string | null;
+  /** Store an address, or remove it when it is empty. Rejects when that fails. */
+  save: (address: string) => Promise<void>;
 }
 
-/** The contact address that some sources receive, saved as soon as it is done. */
-export function useContact(): Contact {
-  const [address, setAddress] = useState("");
-  const [problem, setProblem] = useState<string>();
-  const [note, setNote] = useState<string | null>(null);
-  const storedRef = useRef("");
-  // What is typed now, for a save that waited for the one before.
-  const typedRef = useRef("");
-  const touchedRef = useRef(false);
-  // One save at a time and after loading, so that the last one typed is the one
-  // stored.
-  const savingRef = useRef(Promise.resolve());
+/** The contact address that some sources receive. */
+export function useContact(
+  /** Another address was stored, which is empty when it was removed. */
+  onSaved: (address: string) => void,
+): Contact {
+  const [address, setAddress] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  // As it is now, for a save that waits for the one before.
+  const addressRef = useRef(address);
+  const queue = useSaveQueue();
+
+  const keep = (stored: string) => {
+    addressRef.current = stored;
+    setAddress(stored);
+    setLoadError(null);
+  };
 
   useEffect(() => {
     const controller = new AbortController();
-    savingRef.current = requestContact(controller.signal).then(
-      (stored) => {
-        storedRef.current = stored ?? "";
-        if (!touchedRef.current) {
-          typedRef.current = stored ?? "";
-          setAddress(stored ?? "");
-        }
-      },
-      (reason: unknown) => {
+    // Saving waits for it, so that it never brings an older address back.
+    void queue(async () => {
+      try {
+        keep((await requestContact(controller.signal)) ?? "");
+      } catch (reason: unknown) {
         if (!controller.signal.aborted) {
-          setNote(`The contact address could not be loaded. ${reasonOf(reason)}`);
+          setLoadError(reasonOf(reason));
         }
-      },
-    );
+      }
+    });
     return () => controller.abort();
   }, []);
 
-  const save = async () => {
-    const typed = typedRef.current.trim();
-    if (typed === storedRef.current) {
-      return;
-    }
-    try {
-      const saved = (await saveContact(typed)) ?? "";
-      storedRef.current = saved;
-      if (typedRef.current.trim() === typed) {
-        typedRef.current = saved;
-        setAddress(saved);
-      }
-      setProblem(undefined);
-      setNote(saved ? "Contact address saved." : "Contact address removed.");
-    } catch (reason: unknown) {
-      const refused = fieldProblems(reason).address;
-      setProblem(refused);
-      setNote(
-        refused ? null : `The contact address could not be saved. ${reasonOf(reason)}`,
-      );
-    }
-  };
-
   return {
     address,
-    setAddress: (typed) => {
-      touchedRef.current = true;
-      typedRef.current = typed;
-      setAddress(typed);
-      setProblem(undefined);
-      setNote(null);
-    },
-    problem,
-    note,
-    save: () => {
-      savingRef.current = savingRef.current.then(save);
-    },
+    loadError,
+    save: (typed) =>
+      queue(async () => {
+        if (typed !== addressRef.current) {
+          const stored = (await saveContact(typed)) ?? "";
+          keep(stored);
+          onSaved(stored);
+        }
+      }),
   };
 }

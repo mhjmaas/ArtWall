@@ -148,7 +148,7 @@ export function useEditing({
     review !== null && review.changed.size > 0,
     close,
     // The question is about the form, so that comes back into view.
-    () => onOpenChange(true),
+    { onAsk: () => onOpenChange(true) },
   );
 
   const drafts = useDraft(session, review?.changed.size ?? 0, (resumed) =>

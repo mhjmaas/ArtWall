@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
-from pages.lists import entries, name_of, opened_lists, question, show
+from pages.lists import entries, name_of, names, opened_lists, question, show
 from pages.proposal import ASK, lists_with_a_model, row, show_suggested, suggested
 from support.folder_walls import DESKTOP, PHONE, TABLET
 
@@ -142,9 +142,8 @@ def test_later_it_only_suggests_what_the_lists_lack(
         expect(hints).to_have_count(0)
         assert "evening" not in entries(page, "Tags")
         page.reload()
-        page.get_by_role("navigation", name="Settings").get_by_role(
-            "button", name="Styles, tags and collections"
-        ).click()
+        # The page stays at the lists.
+        names(page, "Styles").wait_for()
         show(page, "Tags")
         expect(page.get_by_text("No tags yet.")).to_be_visible()
         expect(hints).to_have_count(0)

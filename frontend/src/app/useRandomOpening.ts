@@ -98,7 +98,7 @@ export function useRandomOpening({
   const openFromDetail = (choice: RandomChoice) => {
     const { artwork, position } = choice;
     const section = sectionAt(state, position);
-    const covered = view.sources || view.setup;
+    const covered = view.setup !== null;
     const same = view.detail?.artworkId === artwork.id;
     const way = covered || same || !canMove() ? null : wallReturn.wayOut();
     if (!way) {

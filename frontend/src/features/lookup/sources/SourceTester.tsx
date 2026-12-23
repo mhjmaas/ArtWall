@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
-import type { SourceForm } from "@/features/lookup/sources/hooks/useSources";
+import type { SourceForm } from "@/features/lookup/sources/hooks/useSourceForm";
 import { useSourceTest } from "@/features/lookup/sources/hooks/useSourceTest";
 
 /** Runs one real search with what is in the form, and tells what came of it. */
@@ -24,7 +24,7 @@ export default function SourceTester({ form }: { form: SourceForm }) {
         run();
       }}
     >
-      <h3 id={headingId}>Try it</h3>
+      <h3 id={headingId} className="source-heading">Try it</h3>
       <div className="flex gap-2.5">
         <input
           className="edit-input mt-0 min-w-0 flex-1"

@@ -18,7 +18,7 @@ from pages.curator_log import (
     task,
     tasks,
 )
-from pages.curator_model import setup_choice
+from pages.setup import open_part, part_button
 from support.folder_walls import PHONE, TABLET
 
 GIVEN = Entry(
@@ -37,7 +37,7 @@ def test_the_log_is_off_until_it_is_switched_on(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with opened_log(browser, art_root, tmp_path / "data") as page:
-        expect(setup_choice(page, PANEL)).to_contain_text("Off")
+        expect(part_button(page, PANEL)).to_contain_text("Off")
         expect(page.get_by_role("heading", name="Curator’s log")).to_be_visible()
         expect(log_switch(page)).to_have_attribute("aria-checked", "false")
         expect(
@@ -51,10 +51,10 @@ def test_the_log_is_off_until_it_is_switched_on(
         expect(
             page.get_by_text("Switching it off removes what it kept.")
         ).to_be_visible()
-        expect(setup_choice(page, PANEL)).to_contain_text("On, the last 50 tasks")
+        expect(part_button(page, PANEL)).to_contain_text("On, the last 50 tasks")
         expect(page.get_by_text("No tasks yet.")).to_be_visible()
         page.reload()
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
         expect(log_switch(page)).to_have_attribute("aria-checked", "true")
 
 

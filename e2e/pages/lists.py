@@ -9,7 +9,7 @@ from typing import Any
 
 from playwright.sync_api import Browser, Locator, Page
 
-from pages.setup import opened_setup
+from pages.setup import open_part, opened_setup
 from support.folder_walls import DESKTOP
 
 PANEL = "Styles, tags and collections"
@@ -24,9 +24,7 @@ def opened_lists(
 ) -> Iterator[Page]:
     """Open the lists in Settings of a fresh server, with the styles first."""
     with opened_setup(browser, art_root, data_dir, screen) as page:
-        page.get_by_role("navigation", name="Settings").get_by_role(
-            "button", name=PANEL
-        ).click()
+        open_part(page, PANEL)
         names(page, "Styles").wait_for()
         yield page
 

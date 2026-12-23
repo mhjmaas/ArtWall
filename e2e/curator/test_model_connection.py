@@ -18,10 +18,10 @@ from pages.curator_model import (
     opened_model,
     picker,
     result,
-    setup_choice,
     store,
     stored,
 )
+from pages.setup import open_part, part_button, way_up
 from support.fake_model import open_model
 from support.folder_walls import TABLET
 from support.server import NOWHERE
@@ -142,7 +142,7 @@ def test_only_another_address_or_key_connects_again(
         field(page, "Works at the same time").select_option("4")
         expect(field(page, "Works at the same time")).to_have_value("4")
         page.reload()
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
         expect(field(page, "Works at the same time")).to_have_value("4")
         expect(link(page)).to_contain_text("Connected")
         # Once for the new address, and once for the opened page.
@@ -188,13 +188,14 @@ def test_a_stored_model_whose_computer_is_off(
         for step in ("test", "use-anyway"):
             assert page.request.post(f"/api/curator/model/{step}").ok
         page.reload()
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
 
         expect(link(page)).to_contain_text("Nothing answers at this address")
         expect(picker(page)).to_be_disabled()
         expect(picker(page)).to_have_text("qwen3-vl-32b")
         expect(result(page)).to_contain_text("You chose to use it anyway.")
-        expect(setup_choice(page, PANEL)).to_contain_text("qwen3-vl-32b")
+        way_up(page, "Settings").click()
+        expect(part_button(page, PANEL)).to_contain_text("qwen3-vl-32b")
         assert stored(page)["connected"] is True
 
 

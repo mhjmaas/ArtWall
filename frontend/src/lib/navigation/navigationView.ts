@@ -4,6 +4,7 @@ import type { RandomChoice } from "@/lib/api";
 import { savedAnchor, savedSection } from "./historyEntry";
 import type { SectionId } from "@/lib/wallGroups";
 import type { AppLocation, DetailLocation } from "./routing";
+import type { SetupPlace } from "./setupPlace";
 import type { ArtworkAnchor } from "./wallAnchor";
 import { positionOf, type HungWall } from "@/lib/wallPlaces";
 
@@ -26,11 +27,9 @@ export interface RandomTrip {
 export interface View {
   /** Null when no artwork is open. */
   detail: OpenArtwork | null;
-  /** The metadata sources are open, over the form when that is open too. */
-  sources: boolean;
-  /** Settings is open, over the artwork when that is open too, and behind the
-   * metadata sources when those are. */
-  setup: boolean;
+  /** Where Settings is open, over the artwork and its form when those are open too.
+   * Null when it is closed. */
+  setup: SetupPlace | null;
   /** The Curator's page is open. */
   curator: boolean;
   /** The first-time setup is open. */
@@ -51,8 +50,7 @@ export interface View {
 
 export const WALL: View = {
   detail: null,
-  sources: false,
-  setup: false,
+  setup: null,
   curator: false,
   firstSetup: false,
   moved: false,

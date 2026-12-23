@@ -231,7 +231,10 @@ def test_an_artwork_with_an_awkward_name_is_curated(
         expect(status(page)).to_have_text("Unable to match")
 
 
-@pytest.mark.parametrize("address", ["/setup", "/curator", "/sources"])
+@pytest.mark.parametrize(
+    "address",
+    ["/setup/folders", "/setup/model", "/curator", "/sources", "/sources/new"],
+)
 def test_the_other_pages_open_at_their_own_address(
     browser: Browser, tmp_path: Path, address: str
 ) -> None:

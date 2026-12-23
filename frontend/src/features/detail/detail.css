@@ -11,7 +11,7 @@
 
 @layer components {
   /* What the page scrolls to must not stop behind the ledge. */
-  :root:has(.detail-page, .sources-page) {
+  :root:has(.detail-page) {
     scroll-padding-bottom: calc(
       var(--ledge-height) + env(safe-area-inset-bottom) + 12px
     );

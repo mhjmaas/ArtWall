@@ -197,9 +197,19 @@
         "purpose": "Control color changes and the picture reveal. Zero under reduced motion."
       },
       {
+        "name": "duration-ink",
+        "value": "250ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The ink in the menu of Settings gliding to another row. Zero under reduced motion."
+      },
+      {
+        "name": "duration-part",
+        "value": "300ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "The words of another part of Settings drifting in, and the foot of its label. Zero under reduced motion."
+      },
+      {
         "name": "duration-lift",
         "value": "350ms cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "A frame lifting 3px under the pointer. Zero, with no lift, under reduced motion."
+        "purpose": "A frame lifting 3px under the pointer, and a level of Settings coming in from the side. Zero, with no lift, under reduced motion."
       },
       {
         "name": "duration-approach",

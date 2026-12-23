@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef } from "react";
 
 /**
- * Give the focus and the place on the page back once the metadata sources, which
- * covered the page, have closed. Returns what to call just before they open.
+ * Give the focus and the place on the page back once Settings, which covered
+ * the page, has closed. Returns what to call just before it opens.
  */
-export function useBehindSources(covered: boolean): () => void {
+export function useBehindSettings(covered: boolean): () => void {
   const leftRef = useRef<{ focused: Element | null; top: number } | null>(null);
   useLayoutEffect(() => {
     if (covered) {

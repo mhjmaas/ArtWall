@@ -3,16 +3,20 @@ setup."""
 
 from __future__ import annotations
 
-import re
-
 from playwright.sync_api import Locator, Page
 
+from pages.sources import entry, row
 from support.fake_tavily import KEY
 
 
 def web_row(page: Page) -> Locator:
-    """Return the button that opens web search below the sources."""
-    return page.get_by_role("button", name=re.compile("^Web search "))
+    """Return the button that opens web search among the sources."""
+    return row(page, "Web search")
+
+
+def web_entry(page: Page) -> Locator:
+    """Return all that the overview of the sources tells about web search."""
+    return entry(page, "Web search")
 
 
 def web_switch(page: Page) -> Locator:

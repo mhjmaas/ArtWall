@@ -3,6 +3,7 @@ form tells about a key or an address, the limits, and trying it."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -10,13 +11,16 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from pages.edit_form import button, count, question, text
+from pages.edit_form import button, question, text
+from pages.setup import title, way_up
+from pages.sources import OVERVIEW
 from pages.web_search import (
     address_field,
     key_field,
     service,
     store_web_key,
     web_box,
+    web_entry,
     web_row,
     web_settings,
     web_switch,
@@ -47,10 +51,6 @@ def opened(
         yield page
 
 
-def heading(page: Page) -> None:
-    expect(page.get_by_role("heading", level=2, name="Web search")).to_be_visible()
-
-
 @pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
 def test_adding_tavily(
     browser: Browser,
@@ -60,14 +60,12 @@ def test_adding_tavily(
     screen: dict[str, int],
 ) -> None:
     with opened(browser, art_root, tmp_path, screen, tavily.base) as page:
-        expect(page.get_by_text("When no source has it")).to_be_visible()
-        expect(web_row(page)).to_contain_text("Off, only for the Curator")
-        expect(web_switch(page)).not_to_be_checked()
-
-        # Without a key, the switch leads to where it goes.
-        web_switch(page).click()
-        heading(page)
-        expect(web_switch(page)).not_to_be_checked()
+        expect(web_entry(page)).to_contain_text("For works that no source has")
+        # Without a key, there is nothing to switch.
+        expect(web_entry(page)).to_contain_text("Set up")
+        web_row(page).click()
+        expect(title(page)).to_have_text("Web search")
+        expect(web_switch(page)).to_have_count(0)
         expect(service(page, "Tavily")).to_be_checked()
         expect(page.get_by_role("link", name="Get your key")).to_have_attribute(
             "href", "https://app.tavily.com/home"
@@ -88,16 +86,20 @@ def test_adding_tavily(
             " times a month."
         )
         expect(web_switch(page)).to_be_checked()
-        expect(web_row(page)).to_contain_text("Tavily, only for the Curator")
         expect(key_field(page)).to_have_value("")
         expect(key_field(page)).to_have_attribute("placeholder", "A key is stored")
         assert page.evaluate("document.documentElement.scrollWidth") <= screen["width"]
         assert tavily.searches == []
 
+        way_up(page, "All sources").click()
+        expect(web_entry(page)).to_contain_text("With Tavily, only for the Curator")
         web_switch(page).click()
-        expect(web_row(page)).to_contain_text("Off, only for the Curator")
+        expect(web_switch(page)).not_to_be_checked()
+        web_row(page).click()
+        expect(web_switch(page)).not_to_be_checked()
         button(page, "Remove the stored key").click()
         expect(web_box(page)).to_contain_text("No key yet")
+        expect(web_switch(page)).to_have_count(0)
         assert web_settings(page)["has_key"] is False
 
 
@@ -112,7 +114,7 @@ def test_a_key_that_is_refused_can_be_corrected(
         expect(web_box(page)).to_contain_text("It starts with tvly-.")
         expect(key_field(page)).to_have_value("tvly-wrong")
         expect(key_field(page)).to_have_attribute("aria-invalid", "true")
-        expect(web_switch(page)).not_to_be_checked()
+        expect(web_switch(page)).to_have_count(0)
 
         key_field(page).fill(KEY)
         expect(web_box(page)).to_contain_text("Your key works")
@@ -167,7 +169,7 @@ def test_your_own_searxng(
             "SearXNG answers, but not in a form Artwall can read"
         )
         expect(web_box(page)).to_contain_text("Add json under formats")
-        expect(web_switch(page)).not_to_be_checked()
+        expect(web_switch(page)).to_have_count(0)
 
         address_field(page).fill(NOWHERE)
         address_field(page).press("Enter")
@@ -190,7 +192,6 @@ def test_a_searxng_that_works_takes_the_place_of_tavily(
         web_row(page).click()
         service(page, "Your own SearXNG").check()
         # Only looking changes nothing.
-        expect(web_row(page)).to_contain_text("Tavily, only for the Curator")
         expect(text(page, "Searches in a month")).to_have_value("")
         expect(text(page, "Searches in a month")).not_to_be_editable()
         assert web_settings(page)["engine"] == "tavily"
@@ -198,7 +199,6 @@ def test_a_searxng_that_works_takes_the_place_of_tavily(
         address_field(page).fill(searxng.base)
         address_field(page).press("Enter")
         expect(web_box(page)).to_contain_text("Your SearXNG answers")
-        expect(web_row(page)).to_contain_text("Your SearXNG, only for the Curator")
         # Tavily's count is not told while it is not in use, rather than a wrong one.
         service(page, "Tavily").check()
         expect(page.get_by_text("Tavily gives 1,000 a month for free.")).to_be_visible()
@@ -208,8 +208,11 @@ def test_a_searxng_that_works_takes_the_place_of_tavily(
         expect(page.get_by_text("Your own SearXNG has no limit.")).to_be_visible()
 
         page.reload(wait_until="domcontentloaded")
-        web_row(page).click()
         expect(address_field(page)).to_have_value(searxng.base)
+        way_up(page, "All sources").click()
+        expect(web_entry(page)).to_contain_text(
+            "With your SearXNG, only for the Curator"
+        )
 
 
 def test_going_back_to_tavily_does_not_store_the_address(
@@ -233,12 +236,12 @@ def test_going_back_to_tavily_does_not_store_the_address(
         assert web_settings(page)["has_key"] is True
 
 
-def test_the_limits_are_saved_and_asked_about(
+def test_the_limits_are_saved_by_leaving_them(
     browser: Browser, art_root: Path, tmp_path: Path, tavily: Tavily
 ) -> None:
+    """One that is not accepted stays with its problem, beside one that is."""
     with opened(browser, art_root, tmp_path, tavily=tavily.base, with_key=True) as page:
         web_row(page).click()
-        expect(page.get_by_text("Your key stays on your Artwall")).to_be_visible()
         per_work, per_month = (
             text(page, name)
             for name in ("Searches for one work", "Searches in a month")
@@ -250,31 +253,28 @@ def test_the_limits_are_saved_and_asked_about(
         ).to_be_visible()
 
         per_work.fill("11")
-        button(page, "Save web search").click()
+        per_work.press("Enter")
         expect(page.get_by_text("Enter a whole number from 1 to 10.")).to_be_visible()
-        expect(per_work).to_be_focused()
-        per_work.fill("5")
+        expect(per_work).to_have_value("11")
         per_month.fill("")
-        expect(count(page)).to_contain_text("2 changes")
-        button(page, "Save web search").click()
-        expect(count(page)).to_have_text("Web search saved.")
+        with page.expect_response("**/api/web-search/limits"):
+            per_month.press("Tab")
         stored = web_settings(page)
-        assert (stored["per_work"], stored["per_month"]) == (5, None)
+        assert (stored["per_work"], stored["per_month"]) == (3, None)
+        per_work.fill("5")
+        with page.expect_response("**/api/web-search/limits"):
+            per_work.press("Tab")
+        expect(web_box(page)).to_contain_text("the Curator may search 5 times for it.")
+        expect(page.get_by_role("button", name=re.compile("^Save"))).to_have_count(0)
+        assert web_settings(page)["per_work"] == 5
 
-        # Leaving for another source or the wall asks first.
+        # Going away leaves the field as well.
         per_month.fill("100")
-        page.get_by_role("button", name="Wikidata").click()
-        question(page).get_by_role("button", name="Keep editing").click()
-        expect(per_month).to_have_value("100")
         page.keyboard.press("Escape")
-        question(page).get_by_role("button", name="Keep editing").click()
-        page.get_by_role("button", name="Wikidata").click()
-        question(page).get_by_role("button", name="Discard").click()
-        expect(
-            page.get_by_role("heading", level=2, name="Wikidata", exact=True)
-        ).to_be_visible()
+        expect(question(page)).to_have_count(0)
+        expect(title(page)).to_have_text(OVERVIEW)
         web_row(page).click()
-        expect(per_month).to_have_value("")
+        expect(per_month).to_have_value("100")
 
 
 def test_trying_it_counts_as_one_search(

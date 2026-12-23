@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
-from pages.curator_model import PANEL, field, setup_choice
+from pages.curator_model import field
+from pages.setup import title
 from pages.wall import wait_for_artwork
 from pages.wall_menu import curator_link, open_menu
 from support.folder_walls import DESKTOP, PHONE
@@ -36,7 +37,7 @@ def test_without_a_model_the_curator_offers_to_connect_one(
         ).to_be_visible()
         page.get_by_role("button", name="Connect a model").click()
 
-        expect(setup_choice(page, PANEL)).to_have_attribute("aria-current", "page")
+        expect(title(page)).to_have_text("The Curator’s model")
         expect(field(page, "Address")).to_be_visible()
         page.get_by_role("link", name="Back to the wall").click()
         expect(page).to_have_url(f"{base_url}/")

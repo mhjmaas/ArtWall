@@ -16,6 +16,7 @@ from pages.curator_notes import (
     status,
 )
 from pages.lists import PANEL, name_of, show
+from pages.setup import open_part
 from pages.wall_menu import open_menu
 from support.fake_source import Museum
 from support.folder_walls import PHONE
@@ -48,9 +49,7 @@ def test_a_suggestion_tells_how_many_works_it_fits_and_adding_gives_it_to_them(
 
         page.get_by_role("link", name="Wall").click()
         open_menu(page).get_by_role("link", name="Settings").click()
-        page.get_by_role("navigation", name="Settings").get_by_role(
-            "button", name=PANEL
-        ).click()
+        open_part(page, PANEL)
         hints = page.get_by_role("list", name="The Curator’s suggestions")
         expect(hints).to_contain_text(
             "The Curator suggests a style: Pointillism. 1 work fits none of yours well."

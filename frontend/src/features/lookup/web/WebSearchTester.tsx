@@ -75,7 +75,7 @@ export default function WebSearchTester({
         void run();
       }}
     >
-      <h3 id={headingId}>Try it</h3>
+      <h3 id={headingId} className="source-heading">Try it</h3>
       <div className="flex gap-2.5">
         <input
           className="edit-input mt-0 min-w-0 flex-1"

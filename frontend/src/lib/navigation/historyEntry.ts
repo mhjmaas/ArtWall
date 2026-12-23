@@ -15,14 +15,10 @@ export interface SheetPair {
 /** What the browser's history keeps with an address. */
 export type HistoryEntry =
   | ({ anchor: ArtworkAnchor | null } & SheetPair)
-  /** A page of its own; for Settings, the part that it opened at. */
-  | { openedFromWall: boolean; setupPanel?: string; section?: SectionId }
+  /** An artwork, or a page of its own. */
+  | { openedFromWall: boolean; section?: SectionId }
   /** Settings, over the artwork that it was opened from. */
-  | { openedFromArtwork: string; setupPanel: string }
-  /** The metadata sources, over the form with the details of this artwork. */
-  | { openedFromForm: string }
-  /** The metadata sources, opened from Settings. */
-  | { openedFromSetup: true };
+  | { openedFromArtwork: string };
 
 function currentEntry(): Record<string, unknown> {
   const entry: unknown = window.history.state;
@@ -78,27 +74,17 @@ export function wasOpenedFromWall(): boolean {
   return currentEntry().openedFromWall === true;
 }
 
-/** The part of Settings that its entry opened at, if it says. */
-export function savedSetupPanel(): string | undefined {
-  const { setupPanel } = currentEntry();
-  return typeof setupPanel === "string" ? setupPanel : undefined;
-}
-
-/** The artwork whose form is one entry before the metadata sources, if it is. */
-export function formBehindSources(): string | null {
-  const { openedFromForm } = currentEntry();
-  return typeof openedFromForm === "string" ? openedFromForm : null;
-}
-
-/** The artwork one entry before Settings, if it is. */
+/** The artwork that Settings was opened from, if it was. It is before all entries of
+ * Settings. */
 export function artworkBehindSetup(): string | null {
   const { openedFromArtwork } = currentEntry();
   return typeof openedFromArtwork === "string" ? openedFromArtwork : null;
 }
 
-/** Tell whether Settings is one entry before the metadata sources. */
-export function setupBehindSources(): boolean {
-  return currentEntry().openedFromSetup === true;
+/** Count the entries of Settings before this one, which are higher levels of it. */
+export function setupDepth(): number {
+  const { setupDepth: depth } = currentEntry();
+  return typeof depth === "number" ? depth : 0;
 }
 
 /** Count the entries before this one, to tell Back from Forward. */
@@ -130,6 +116,28 @@ export function replaceArtwork(
 ): void {
   window.history.replaceState({ ...currentEntry(), section }, "", path);
   tellAddress();
+}
+
+/** Go a level deeper in Settings, which was opened from the same place then. */
+export function pushSetupLevel(path: string): void {
+  window.history.pushState(
+    {
+      ...currentEntry(),
+      setupDepth: setupDepth() + 1,
+      index: historyIndex() + 1,
+    },
+    "",
+    path,
+  );
+  tellAddress();
+}
+
+/** The artwork that Settings was opened from has another Artwork ID now. */
+export function replaceArtworkBehindSetup(artworkId: string): void {
+  window.history.replaceState(
+    { ...currentEntry(), openedFromArtwork: artworkId },
+    "",
+  );
 }
 
 type MoveGuard = () => boolean;

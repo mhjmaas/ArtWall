@@ -1,5 +1,4 @@
 import {
-  pushEntry,
   replaceEntry,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
@@ -8,11 +7,13 @@ import {
   curatorPath,
   firstSetupPath,
   setupPath,
-  sourcesPath,
 } from "@/lib/navigation/routing";
+import { SETUP_START } from "@/lib/navigation/setupPlace";
 import type { FilterState } from "@/lib/wallState";
+import type { useArtworkEntry } from "./useArtworkEntry";
 
 interface PageOpenersOptions {
+  artworkEntry: ReturnType<typeof useArtworkEntry>;
   view: View;
   filters: FilterState;
   /** Open a page one entry after the wall. */
@@ -21,16 +22,17 @@ interface PageOpenersOptions {
 }
 
 /**
- * The ways to the pages that are neither the wall nor an artwork: the metadata
- * sources, Settings, the Curator's page, and the first-time setup.
+ * The ways to the pages that are neither the wall nor an artwork: Settings, the
+ * Curator's page, and the first-time setup.
  */
 export function pageOpeners({
+  artworkEntry,
   view,
   filters,
   openPage,
   setView,
 }: PageOpenersOptions) {
-  const openSetup = () => openPage(setupPath(filters), { setup: true });
+  const openSetup = () => openPage(setupPath(filters), { setup: SETUP_START });
   const openCurator = () =>
     openPage(curatorPath(filters), { curator: true });
 
@@ -50,30 +52,24 @@ export function pageOpeners({
   };
 
   /** Open Settings at one of its parts, in the place of the Curator's page. */
-  const openSetupFromCurator = (panel: string) => {
+  const openSetupFromCurator = (part: string) => {
+    const place = { part, level: null };
     replaceEntry(
-      { openedFromWall: wasOpenedFromWall(), setupPanel: panel },
-      setupPath(filters),
+      { openedFromWall: wasOpenedFromWall() },
+      setupPath(filters, place),
     );
-    setView({ ...WALL, setup: true });
+    setView({ ...WALL, setup: place });
   };
 
-  /** Open a part of Settings over the artwork, which waits as it is. */
-  const openSetupFromArtwork = (panel: string) => {
+  /** Open a part of Settings over the artwork, which waits as it is, and so does the
+   * form with its details. */
+  const openSetupFromArtwork = (part: string) => {
     const artworkId = view.detail?.artworkId;
     if (artworkId) {
-      pushEntry(
-        { openedFromArtwork: artworkId, setupPanel: panel },
-        setupPath(filters),
-      );
-      setView({ ...view, setup: true });
+      const place = { part, level: null };
+      artworkEntry.openSetup(artworkId, setupPath(filters, place));
+      setView({ ...view, setup: place });
     }
-  };
-
-  /** Open the metadata sources over Settings, one entry after it. */
-  const openSourcesFromSetup = () => {
-    pushEntry({ openedFromSetup: true }, sourcesPath(filters));
-    setView({ ...WALL, setup: true, sources: true });
   };
 
   return {
@@ -84,6 +80,5 @@ export function pageOpeners({
     openCuratorFromFirstSetup,
     openSetupFromCurator,
     openSetupFromArtwork,
-    openSourcesFromSetup,
   };
 }

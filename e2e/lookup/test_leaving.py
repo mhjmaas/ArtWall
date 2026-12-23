@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from pathlib import Path
 
 import pytest
@@ -18,6 +17,9 @@ from pages.lookup_panel import (
     searches,
     words,
 )
+from pages.setup import open_part
+from pages.setup import title as setup_title
+from pages.sources import OVERVIEW, open_reading, open_source
 from pages.wall import artwork_link
 from support.addresses import plain
 from support.fake_source import BEDROOM, Museum
@@ -29,7 +31,7 @@ ADD = {"edit": "Add details"}
 
 def sources_heading(page: Page) -> Locator:
     """Return what shows that the metadata sources are open."""
-    return page.get_by_role("heading", level=1, name="Where details come from")
+    return page.get_by_role("heading", name=OVERVIEW)
 
 
 def test_closing_the_lookup_keeps_everything(
@@ -113,12 +115,46 @@ def test_unsaved_source_asks_before_the_form_returns(
         text(page, "Title").fill("Typed")
         button(page, "Look it up").click()
         panel(page).get_by_role("link", name="Sources").click()
-        page.locator("button.source-pick", has_text=re.compile("^Museum")).click()
+        open_reading(page, "Museum")
         text(page, "Name").fill("Other")
         page.go_back()
         expect(question(page)).to_be_visible()
-        expect(sources_heading(page)).to_be_visible()
+        expect(setup_title(page)).to_have_text("Museum")
+        button(page, "Keep editing").click()
+
+        # The ledge leads back to the form, from however deep.
+        page.get_by_role("link", name="Back to editing").click()
+        expect(question(page)).to_contain_text("1 unsaved change")
         button(page, "Discard").click()
+        expect(form(page)).to_be_visible()
+        expect(text(page, "Title")).to_have_value("Typed")
+        expect(question(page)).to_have_count(0)
+        assert page.request.get("/api/sources").json()["sources"][-1]["name"] == (
+            "Museum"
+        )
+
+
+def test_the_form_waits_behind_all_of_settings(
+    browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
+) -> None:
+    """Back goes up a level at a time, and Forward back in, and it keeps its edits."""
+    with opened_lookup_form(browser, art_root, tmp_path, museum, **ADD) as page:
+        text(page, "Title").fill("Typed")
+        button(page, "Look it up").click()
+        panel(page).get_by_role("link", name="Sources").click()
+        open_source(page, "Museum")
+        page.go_back()
+        expect(sources_heading(page)).to_be_visible()
+        page.go_forward()
+        expect(setup_title(page)).to_have_text("Museum")
+        open_part(page, "Curator’s log")
+        expect(page.get_by_role("link", name="Back to editing")).to_be_visible()
+        page.go_back()
+        expect(form(page)).to_be_visible()
+        expect(text(page, "Title")).to_have_value("Typed")
+        page.go_forward()
+        expect(setup_title(page)).to_have_text("Curator’s log")
+        page.keyboard.press("Escape")
         expect(text(page, "Title")).to_have_value("Typed")
         expect(question(page)).to_have_count(0)
 

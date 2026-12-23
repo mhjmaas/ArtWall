@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from playwright.sync_api import Frame, Locator, Page
 
-from pages.curator_model import setup_choice
+from pages.setup import open_part
 
 SETTINGS_TOO = "Also remove settings and keys"
 
 
 def open_start_over(page: Page) -> None:
     """Open the part of Settings where it is asked for."""
-    setup_choice(page, "Start over").click()
+    open_part(page, "Start over")
     page.get_by_role("heading", name="What goes").wait_for()
 
 

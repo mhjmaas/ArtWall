@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import { milliseconds } from "@/lib/motion";
 import { canMove } from "./pageMove";
 
 type Direction = "in" | "out";
@@ -223,13 +224,4 @@ function zoomTiming() {
     delay: milliseconds(style.getPropertyValue("--zoom-wait")),
     easing: style.getPropertyValue("--ease-zoom"),
   };
-}
-
-/** A CSS time, which the build may write in seconds. None is no time. */
-function milliseconds(time: string): number {
-  const value = Number.parseFloat(time);
-  if (Number.isNaN(value)) {
-    return 0;
-  }
-  return time.trim().endsWith("ms") ? value : value * 1000;
 }

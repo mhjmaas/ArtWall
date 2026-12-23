@@ -64,10 +64,10 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/filters/` | The filter drawer, its options and matches, the search field, and saving a search as a collection |
 | `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, the zoom from the wall, and making room for the edit form |
 | `features/edit/` | The edit form, its fields, found values, saving them, and keeping unsaved edits as a draft |
-| `features/lookup/` | The lookup panel and its results, the metadata sources page with the keys of WikiArt and web search, and choosing sources in the first-time setup |
+| `features/lookup/` | The lookup panel and its results, the fields that are saved when they are left, and saving one thing after the other; in `sources/` the metadata sources: their overview and what each has to set in Settings, the keys of WikiArt, the contact address, and choosing sources in the first-time setup; in `web/` web search |
 | `features/sending/` | The send button with the choice between Frames, the send panel, and mats |
 | `features/frames/` | Connecting a Frame, in the first-time setup and in Settings, and the settings of each Frame |
-| `features/setup/` | Settings: its panels at the side, and the one that is open |
+| `features/setup/` | Settings: the menu of its parts, the one that is open with a level deeper in it, the way up, the ways out with what is not saved yet, the focus, and the motion between them |
 | `features/first-setup/` | The first-time setup: its steps with their questions and the way back and on, the first scan, and what the last step sums up |
 | `features/folders/` | The folder list in Settings, where each folder is marked as art, AI images, or other |
 | `features/file-names/` | The switch for reading the artist, title, and year from file names, in Settings and in the first-time setup |
@@ -76,7 +76,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/curator/` | The Curator's model in Settings and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
-| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, keeping the address in Home Assistant, and the wall's place |
+| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, and frames |
 
 ## Coding standards

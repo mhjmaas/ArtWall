@@ -1,0 +1,47 @@
+/* The motion between the parts of Settings and their levels. The card stays where it
+   is, and only the words in it move: up or down as the parts stand in the menu, and to
+   the side between levels. useInkGlide.ts moves the ink in the menu, and
+   useCardGlide.ts the foot of the card. */
+
+@layer components {
+  /* What opened can be pressed at once, wherever it is on its way. */
+  :is(.setup-words, .setup-up)[data-from] {
+    animation: setup-words-come var(--duration-part) var(--ease-settle);
+  }
+
+  .setup-words[data-from="below"] {
+    --setup-way: 0 20px;
+  }
+
+  .setup-words[data-from="above"] {
+    --setup-way: 0 -20px;
+  }
+
+  :is(.setup-words, .setup-up)[data-from="right"] {
+    --setup-way: 44px 0;
+
+    animation-duration: var(--duration-lift);
+  }
+
+  .setup-words[data-from="left"] {
+    --setup-way: -44px 0;
+
+    animation-duration: var(--duration-lift);
+  }
+
+  @keyframes setup-words-come {
+    from {
+      opacity: 0;
+      translate: var(--setup-way);
+    }
+  }
+
+  /* Without a scroll bar that would come and go, or words outside the card. */
+  .setup-card[data-gliding] {
+    overflow: clip;
+  }
+
+  .setup-card[data-gliding] > .setup-panel {
+    overflow: hidden;
+  }
+}

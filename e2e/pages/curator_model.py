@@ -10,7 +10,7 @@ from typing import Any
 
 from playwright.sync_api import Browser, Locator, Page
 
-from pages.setup import opened_setup
+from pages.setup import open_part, opened_setup
 from support.fake_model import FakeModel
 from support.folder_walls import DESKTOP
 
@@ -26,16 +26,9 @@ def opened_model(
 ) -> Iterator[Page]:
     """Open the Curator's model in Settings of a fresh server."""
     with opened_setup(browser, art_root, data_dir, screen) as page:
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
         field(page, "Address").wait_for()
         yield page
-
-
-def setup_choice(page: Page, name: str) -> Locator:
-    """Return the button of a part of Settings, at the side."""
-    return page.get_by_role("navigation", name="Settings").get_by_role(
-        "button", name=name
-    )
 
 
 def field(page: Page, name: str) -> Locator:

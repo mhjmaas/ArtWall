@@ -6,7 +6,7 @@ import {
   searchSource,
   type FoundResult,
 } from "@/lib/lookupApi";
-import { requestSources } from "@/features/lookup/sources/api";
+import { requestSources } from "./sources/api";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 // Longer than the server takes for a source that answers as slowly as it may.

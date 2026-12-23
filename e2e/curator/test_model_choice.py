@@ -18,10 +18,10 @@ from pages.curator_model import (
     opened_model,
     picker,
     result,
-    setup_choice,
     store,
     stored,
 )
+from pages.setup import open_part, part_button, way_up
 from support.fake_model import open_model
 from support.folder_walls import PHONE
 
@@ -49,7 +49,7 @@ def test_a_model_is_chosen_from_the_list(
         expect(picker(page)).to_have_text("qwen3-vl-32b")
         expect(picker(page)).to_have_accessible_name("Model qwen3-vl-32b")
         expect(picker(page)).to_be_focused()
-        expect(setup_choice(page, PANEL)).to_contain_text("qwen3-vl-32b")
+        expect(part_button(page, PANEL)).to_contain_text("qwen3-vl-32b")
         expect(button_to_test(page)).not_to_have_attribute("aria-disabled", "true")
         expect(button_to_test(page)).to_have_accessible_description("")
         picker(page).click()
@@ -160,7 +160,9 @@ def test_typing_a_name_when_the_address_lists_none(
         field(page, "Model").fill(model.name)
         button_to_test(page).click()
         expect(result(page)).to_contain_text("This model is ready for the work")
-        expect(setup_choice(page, PANEL)).to_contain_text(model.name)
+        way_up(page, "Settings").click()
+        expect(part_button(page, PANEL)).to_contain_text(model.name)
+        open_part(page, PANEL)
 
         enter(page, "Model", "another-one")
         expect(result(page)).to_have_count(0)
@@ -179,7 +181,7 @@ def test_a_stored_model_that_the_address_does_not_have(
     ):
         store(page, model.address, "qwen2-old")
         page.reload()
-        setup_choice(page, PANEL).click()
+        open_part(page, PANEL)
 
         expect(picker(page)).to_have_text("qwen2-old")
         expect(picker(page)).to_have_accessible_description(

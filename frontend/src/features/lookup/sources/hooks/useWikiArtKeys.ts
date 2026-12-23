@@ -46,8 +46,6 @@ export function useWikiArtKeys(
   const timerRef = useRef<number | undefined>(undefined);
   /** The latest check, which stores the keys when they work. */
   const runningRef = useRef<Promise<void>>(Promise.resolve());
-  useEffect(() => () => window.clearTimeout(timerRef.current), []);
-
   const type = (typed: Codes) => {
     typedRef.current = typed;
     setCodes(typed);
@@ -57,6 +55,10 @@ export function useWikiArtKeys(
     const earlier = runningRef.current;
     runningRef.current = Promise.all([earlier, checkTyped()]).then(() => undefined);
   };
+  const runRef = useRef(run);
+  runRef.current = run;
+  // Leaving the keys behind leaves their fields too.
+  useEffect(() => () => runRef.current(), []);
 
   const checkTyped = async () => {
     window.clearTimeout(timerRef.current);

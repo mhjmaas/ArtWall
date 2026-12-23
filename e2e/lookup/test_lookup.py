@@ -289,7 +289,9 @@ def test_each_empty_outcome_says_what_to_do(
         expect(panel(page)).to_contain_text("No source is switched on.")
         assert len(searches(museum)) == asked
         panel(page).get_by_role("link", name="Metadata sources").click()
-        expect(page.get_by_role("heading", level=2, name="Wikidata")).to_be_visible()
+        expect(
+            page.get_by_role("heading", name="Where details come from")
+        ).to_be_visible()
 
 
 def test_style_is_matched_or_added(

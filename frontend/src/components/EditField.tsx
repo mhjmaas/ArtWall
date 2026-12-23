@@ -21,6 +21,8 @@ interface EditFieldProps {
   /** Where the value came from. */
   origin: ShownOrigin | null;
   problem: string | undefined;
+  /** What explains the field, somewhere else on the page. */
+  noteId?: string;
   /** The label names a group of controls, and not a single one. */
   group?: boolean;
   /** What a source has for it, right under the control. */
@@ -33,6 +35,7 @@ export default function EditField({
   label,
   origin,
   problem,
+  noteId,
   group = false,
   found,
   children,
@@ -40,7 +43,11 @@ export default function EditField({
   const id = useId();
   const originId = `${id}-origin`;
   const problemId = `${id}-problem`;
-  const described = [problem && problemId, origin && originId].filter(Boolean);
+  const described = [
+    problem && problemId,
+    origin && originId,
+    noteId,
+  ].filter(Boolean);
   return (
     <div
       className="edit-field"

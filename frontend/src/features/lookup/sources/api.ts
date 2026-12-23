@@ -34,6 +34,9 @@ type Setting = (typeof SETTINGS)[number];
 const LIMITS = ["per_minute", "at_once", "per_hour"] as const;
 type Limit = (typeof LIMITS)[number];
 
+/** What is saved by leaving it, and not with how Artwall reads the source. */
+export const LEFT_SETTINGS = [...LIMITS, "header_name", "header_value"] as const;
+
 /** As many at the same time as a source may take. */
 export const AT_ONCE_CHOICES = ["1", "2", "3"];
 
@@ -64,14 +67,18 @@ export interface Source extends Texts<Setting> {
   receives_contact: boolean;
 }
 
-/** What is in the form. */
+/** The settings of a source, as a form has them. */
 export interface SourceDraft extends Texts<Setting | Detail | Limit> {
   /** A new key. Empty keeps what is stored, unless that is removed. */
   key: string;
   keyRemoved: boolean;
 }
 
-export type SourceTextField = Setting | Detail | Limit | "key";
+/** What tells how Artwall reads a source, which is saved together. */
+export type ReadingField =
+  | Exclude<Setting, "header_name" | "header_value">
+  | Detail
+  | "key";
 
 function hasTexts<Name extends string>(
   value: unknown,
@@ -161,25 +168,19 @@ export function draftOf(source: Source | null): SourceDraft {
   };
 }
 
-/** The limits of what the source allows, in the form. */
-export function defaultLimits(source: Source | null): Pick<SourceDraft, Limit> {
-  return source
-    ? {
-        per_minute: String(source.default_per_minute),
-        at_once: String(source.default_at_once),
-        per_hour: String(source.default_per_hour ?? ""),
-      }
-    : {
-        per_minute: EMPTY_DRAFT.per_minute,
-        at_once: EMPTY_DRAFT.at_once,
-        per_hour: EMPTY_DRAFT.per_hour,
-      };
+/** The limits of what the source allows. */
+export function defaultLimits(source: Source): Pick<SourceDraft, Limit> {
+  return {
+    per_minute: String(source.default_per_minute),
+    at_once: String(source.default_at_once),
+    per_hour: String(source.default_per_hour ?? ""),
+  };
 }
 
 /** Count what differs from the stored source. */
 export function changeCount(source: Source | null, draft: SourceDraft): number {
   const stored = draftOf(source);
-  const texts = [...SETTINGS, ...LIMITS, ...DETAILS.map(({ id }) => id)];
+  const texts = [...SETTINGS, ...DETAILS.map(({ id }) => id)];
   const changed = texts.filter((name) => draft[name] !== stored[name]);
   return changed.length + (draft.key || draft.keyRemoved ? 1 : 0);
 }
@@ -278,33 +279,4 @@ export async function testSource(
     isTestAnswer,
   );
   return inPlainWords(message);
-}
-
-function isContact(value: unknown): value is { address: string | null } {
-  return (
-    isRecord(value) &&
-    (value.address === null || typeof value.address === "string")
-  );
-}
-
-const CONTACT_ADDRESS = "/api/lookup/contact";
-
-/** The contact address that some sources receive. Null when there is none. */
-export async function requestContact(signal: AbortSignal): Promise<string | null> {
-  const { address } = await requestValidated(
-    CONTACT_ADDRESS,
-    { signal },
-    isContact,
-  );
-  return address;
-}
-
-/** Store the contact address, or remove it when it is empty. */
-export async function saveContact(address: string): Promise<string | null> {
-  const saved = await requestValidated(
-    CONTACT_ADDRESS,
-    withBody("PUT", { address }),
-    isContact,
-  );
-  return saved.address;
 }

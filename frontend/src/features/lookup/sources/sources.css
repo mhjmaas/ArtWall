@@ -1,130 +1,98 @@
-/* The page with the metadata sources: the list, and the form for one of them. They
-   stand below each other until the window has room for both side by side. */
+/* The metadata sources in Settings: the overview with an entry for each, and what one
+   of them has to set. How to get and enter a key is in source-choices.css. */
 
 @layer components {
-  .sources-page {
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-  }
-
-  .sources-main {
-    position: relative;
-    display: grid;
-    flex: 1 0 auto;
-    grid-template-columns: minmax(0, 56rem);
-    align-content: safe center;
-    align-items: start;
-    justify-content: center;
-    gap: 16px;
-    padding: 16px max(14px, env(safe-area-inset-right)) 24px
-      max(14px, env(safe-area-inset-left));
-  }
-
-  .source-card {
-    padding: 20px;
-    overflow-wrap: anywhere;
-  }
-
-  .source-card > .card-foot {
-    --card-end: 22px;
-  }
-
-  .source-card:has(> .card-foot)
-    :is(input, textarea, select, button, a, li, .source-report):not(.card-foot *) {
-    scroll-margin-block-end: calc(
-      var(--keyboard-height, 0px) + var(--ledge-height) + var(--card-foot-room)
-    );
-  }
-
-  .source-card h1,
-  .source-title h2 {
-    margin: 0;
-    font-size: 1.6875rem;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    line-height: 1.12;
-    text-wrap: balance;
-  }
-
-  .source-card h3 {
-    margin: 22px 0 10px;
-    font-size: 1rem;
-    font-weight: 700;
-  }
-
-  .source-hint {
-    margin: 6px 0 14px;
-    color: var(--surface-soft);
-  }
-
-  .source-list ul {
-    margin: 0 0 16px;
-    padding: 0;
-    list-style: none;
-  }
-
-  .source-row {
-    display: flex;
-    align-items: center;
-    margin-inline: -12px;
-    padding-inline: 12px;
-    border-top: 1px solid var(--color-label-line);
-  }
-
-  .source-row[data-open] {
-    --surface-soft: color-mix(
-      in srgb,
-      var(--surface-fill-ink) 82%,
-      var(--surface-ink)
-    );
-
-    background: var(--surface-ink);
-    color: var(--surface-fill-ink);
-  }
-
-  .source-pick {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    justify-content: center;
-    min-width: 0;
-    min-height: 64px;
-    margin: 0;
-    padding-block: 8px;
-    line-height: 1.3;
-    text-align: start;
-  }
-
-  button.source-pick {
-    cursor: pointer;
-  }
-
-  .source-pick b {
-    font-size: 1.0625rem;
-    font-weight: 700;
-  }
-
-  .source-pick span {
+  .source-group > p {
+    margin: 0 0 6px;
     color: var(--surface-soft);
     font-size: 0.9375rem;
   }
 
-  /* A knob in a box, which is at the far end and full ink while it is on. */
-  .source-row :focus-visible {
+  .source-heading {
+    margin: 20px 0 8px;
+    font-size: 1.0625rem;
+    font-weight: 700;
+  }
+
+  .source-group .source-heading {
+    margin-bottom: 0;
+  }
+
+  .source-entries {
+    display: grid;
+    gap: 0 28px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .source-entry {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 58px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .source-open {
+    flex: 1;
+    min-width: 0;
+    padding: 7px 0 8px;
+    line-height: 1.28;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  /* All of the entry is the button, but for the switch in front of it. */
+  .source-open::after {
+    content: "";
+    position: absolute;
+    inset: 0 -8px;
+  }
+
+  .source-open:focus-visible {
+    outline: none;
+  }
+
+  .source-open:focus-visible::after {
+    outline: 3px solid var(--surface-ink);
     outline-offset: -3px;
   }
 
-  .source-title {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    min-height: 44px;
+  .source-open b {
+    display: block;
+    font-size: 1.0625rem;
+    font-weight: 700;
   }
 
-  .source-title h2 {
-    min-width: 0;
+  .source-open small {
+    display: block;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .source-entry .switch {
+    z-index: 1;
+  }
+
+  .source-todo {
+    flex: none;
+    font-weight: 700;
+  }
+
+  .source-on {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .source-about {
+    max-width: 36em;
+    margin: 8px 0 0;
+    font-size: 1.0625rem;
   }
 
   .source-pair,
@@ -134,7 +102,7 @@
     gap: 0 18px;
   }
 
-  .source-card .edit-input {
+  .setup-panel :is(.source-pair, .source-fields, .source-contact) .edit-input {
     font-size: 1rem;
   }
 
@@ -161,29 +129,17 @@
     grid-column: 2;
   }
 
-  /* Web search, which comes after all of them. */
-  .source-last {
-    margin: 22px 0 10px;
-    font-size: 1rem;
-    font-weight: 700;
-  }
-
-  .source-web {
-    margin-bottom: 14px;
-  }
-
   .source-contact {
-    margin-top: 6px;
+    max-width: 420px;
   }
 
-  .source-contact .source-note:empty {
-    display: none;
+  .source-receivers {
+    margin: 0;
+    color: var(--surface-soft);
   }
 
-  .source-built-in {
-    max-width: 34em;
-    margin: 8px 0 0;
-    font-size: 1.0625rem;
+  .source-folds {
+    margin-top: 16px;
   }
 
   .source-more {
@@ -192,19 +148,39 @@
     gap: 9px;
     width: 100%;
     min-height: 46px;
-    margin-top: 16px;
     border-top: 1px solid var(--color-label-line);
     color: var(--surface-soft);
     font-weight: 600;
     cursor: pointer;
   }
 
+  .source-more[aria-expanded="true"],
   .source-more:hover {
     color: var(--surface-ink);
   }
 
+  .source-more svg {
+    transition: rotate var(--duration-quick);
+  }
+
+  .source-more[aria-expanded="true"] svg {
+    rotate: 180deg;
+  }
+
+  .source-more:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .source-more + div:not([hidden]) {
+    padding-bottom: 14px;
+  }
+
   .source-note {
     margin-top: 8px;
+  }
+
+  .source-note:empty {
+    display: none;
   }
 
   .source-report {
@@ -217,34 +193,45 @@
     background: var(--color-note);
   }
 
+  .source-remove {
+    margin-top: 14px;
+  }
+
+  @media (hover: hover) {
+    .source-entry:hover {
+      --entry-ground: color-mix(
+        in srgb,
+        var(--surface-ink) 6%,
+        var(--surface)
+      );
+
+      background: var(--entry-ground);
+      box-shadow:
+        -8px 0 var(--entry-ground),
+        8px 0 var(--entry-ground);
+    }
+  }
+
   @media (width >= 40rem) {
-    .sources-main {
-      padding: 24px max(40px, env(safe-area-inset-right)) 24px
-        max(40px, env(safe-area-inset-left));
-    }
-
-    .source-card {
-      padding: 22px 26px;
-    }
-
     .source-pair,
     .source-fields {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  @media (width >= 64rem) {
-    .sources-main {
-      grid-template-columns: 350px minmax(0, 804px);
-      gap: 26px;
+  @container setup-panel (width >= 40rem) {
+    .source-entries,
+    .source-groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
 
-  /* The list stays in view beside a form that is higher than the window. */
-  @media (width >= 64rem) and (height >= 40rem) {
-    .source-list {
-      position: sticky;
-      top: 24px;
+    .source-groups {
+      display: grid;
+      gap: 0 28px;
+    }
+
+    .source-groups .source-entries {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 }

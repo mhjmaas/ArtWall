@@ -8,29 +8,37 @@ import LogPanel from "@/features/curator/LogPanel";
 import { useCuratorLog } from "@/features/curator/useCuratorLog";
 import ListsPanel from "@/features/lists/ListsPanel";
 import { useProposing } from "@/features/lists/useProposing";
+import SourcesOverview from "@/features/lookup/sources/SourcesOverview";
+import { sourcesLevel } from "@/features/lookup/sources/sourcesLevel";
 import {
-  useSourcesInUse,
-  type SourcesInUse,
-} from "@/features/lookup/sources/hooks/useSourcesInUse";
+  useSources,
+  type SourcesState,
+} from "@/features/lookup/sources/hooks/useSources";
 import SetupPage from "@/features/setup/SetupPage";
 import StartOverPanel from "@/features/starting-over/StartOverPanel";
 import FramesPanel from "@/features/frames/FramesPanel";
 import type { Frames } from "@/hooks/useFrames";
+import {
+  SOURCES_PART,
+  type SetupPlace,
+  type SetupWays,
+} from "@/lib/navigation/setupPlace";
 
 /** The part of Settings that shows the Curator's model. */
-export const MODEL_PANEL = "model";
+export const MODEL_PART = "model";
 
 /** The part of Settings with the Frames. */
-export const FRAMES_PANEL = "frames";
+export const FRAMES_PART = "frames";
 
 interface SetupScreenProps {
-  /** The part that shows at the start; without it, the folders. */
-  startPanel?: string;
+  /** The part that is open, and what is open in it. */
+  place: SetupPlace;
+  ways: SetupWays;
+  /** The user came here, and did not load the page here. */
+  arrived: boolean;
   frames: Frames;
   /** The way back to the page that it was opened from. */
   back: { label: string; href: string };
-  sourcesHref: string;
-  onOpenSources: () => void;
   /** Artwall is empty now, so nothing that this page has loaded holds any more. */
   onStartedOver: () => void;
   onClose: () => void;
@@ -51,23 +59,31 @@ function framesNote({ household, frames, favorite }: Frames): string {
 }
 
 /** The metadata sources in a few words. */
-function sourcesNote({ names, web }: SourcesInUse): string {
-  const sources = names.length ? `${names.length} in use` : "None in use";
-  return web ? `${sources}, and web search` : sources;
+function sourcesNote({ list, web: { web } }: SourcesState): string {
+  if (!list) {
+    return "Where details are looked up";
+  }
+  const count = list.filter(({ enabled }) => enabled).length;
+  const sources = count ? `${count} in use` : "None in use";
+  return web?.enabled ? `${sources}, and web search` : sources;
 }
 
-/** Settings, with the panels of the features that have something to set up. */
+/** Settings, with the parts of the features that have something to set up. */
 export default function SetupScreen({
-  startPanel,
+  place,
+  ways,
+  arrived,
   frames,
   back,
-  sourcesHref,
-  onOpenSources,
   onStartedOver,
   onClose,
 }: SetupScreenProps) {
   const folders = useFolders();
-  const sourcesInUse = useSourcesInUse();
+  const atSources = place.part === SOURCES_PART;
+  const source = atSources ? place.level : null;
+  const sources = useSources(atSources, source, () =>
+    ways.up({ part: SOURCES_PART, level: null }),
+  );
   const curatorModel = useCuratorModel();
   const { model } = curatorModel;
   const curatorLog = useCuratorLog();
@@ -75,8 +91,10 @@ export default function SetupScreen({
   const proposing = useProposing();
   return (
     <SetupPage
-      startId={startPanel}
-      entries={[
+      place={place}
+      ways={ways}
+      arrived={arrived}
+      parts={[
         {
           id: "folders",
           name: "Folders",
@@ -105,15 +123,22 @@ export default function SetupScreen({
           ),
         },
         {
+          id: SOURCES_PART,
           name: "Metadata sources",
-          note: sourcesInUse
-            ? sourcesNote(sourcesInUse)
-            : "Where details are looked up",
-          href: sourcesHref,
-          onOpen: onOpenSources,
+          note: sourcesNote(sources),
+          title: "Where details come from",
+          hint: "You and the Curator look up titles, artists and years here.",
+          content: (
+            <SourcesOverview
+              state={sources}
+              onOpen={(level) => ways.deeper({ part: SOURCES_PART, level })}
+            />
+          ),
+          level: sourcesLevel(sources, source),
+          told: sources.told,
         },
         {
-          id: FRAMES_PANEL,
+          id: FRAMES_PART,
           name: "Your Frames",
           note: framesNote(frames),
           ...(frames.frames.length > 0
@@ -128,7 +153,7 @@ export default function SetupScreen({
           content: <FramesPanel frames={frames} />,
         },
         {
-          id: MODEL_PANEL,
+          id: MODEL_PART,
           name: "Curator’s model",
           note: model ? (model.connected ? model.model : "Not connected") : "",
           title: "The Curator’s model",

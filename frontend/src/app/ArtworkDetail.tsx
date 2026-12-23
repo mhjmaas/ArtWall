@@ -15,7 +15,7 @@ import StartSending from "@/features/sending/StartSending";
 import SendPanel, { SendLedge } from "@/features/sending/SendPanel";
 import { moveForLookup } from "@/features/detail/editMove";
 import { useArtwork } from "@/features/detail/useArtwork";
-import { useBehindSources } from "@/features/detail/useBehindSources";
+import { useBehindSettings } from "@/features/detail/useBehindSettings";
 import { useDetailMoves } from "@/features/detail/useDetailMoves";
 import { useEditMove } from "@/features/detail/useEditMove";
 import { useEditing } from "@/features/edit/useEditing";
@@ -67,10 +67,10 @@ interface ArtworkDetailProps {
   frames: Frames;
   /** Go to the Frames in Settings, and then come back here. */
   onSetUpFrames: () => void;
-  /** The metadata sources are open over the form, or Settings over the page. */
+  /** Settings is open over the page. */
   covered: boolean;
   sourcesHref: string;
-  onOpenSources: (artworkId: string) => void;
+  onOpenSources: () => void;
 }
 
 /** One artwork on the wall, between the ones before and after it. */
@@ -153,7 +153,7 @@ export default function ArtworkDetail({
     onCurating();
     curating.start();
   };
-  const rememberPlace = useBehindSources(covered);
+  const rememberPlace = useBehindSettings(covered);
   // The one in the form stays there, whatever becomes of it in the catalog.
   const shown = artwork ?? form?.original ?? null;
   const original = useOriginal(shown, moved);
@@ -313,7 +313,7 @@ export default function ArtworkDetail({
             sourcesHref={sourcesHref}
             onOpenSources={() => {
               rememberPlace();
-              onOpenSources(artworkId);
+              onOpenSources();
             }}
           />
         ) : sending.open ? (

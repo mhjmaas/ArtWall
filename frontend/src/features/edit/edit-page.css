@@ -25,7 +25,7 @@
   }
 
   /* What gets the focus stays clear of the ledge, and of a keyboard below it. */
-  :is(.edit-form, .lookup-panel, .source-card) :is(input, textarea, select, button, li) {
+  :is(.edit-form, .lookup-panel) :is(input, textarea, select, button, li) {
     scroll-margin-block: 16px
       calc(var(--keyboard-height, 0px) + var(--ledge-height) + 16px);
   }
