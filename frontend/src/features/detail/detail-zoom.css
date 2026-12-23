@@ -7,7 +7,7 @@
    and the zoom follows a moment later, so that the artworks coming back do not
    pass over it. The ledge stays where it is. detailZoom.ts sets data-zoom for as
    long as the zoom lasts. On the way to a random work, useRandomTrip.ts sets
-   data-trip, and both zooms are quicker. */
+   data-trip, and both zooms have a pace of their own. */
 
 @layer components {
   :root[data-zoom] .detail-picture > .framed-picture {
@@ -22,9 +22,13 @@
     view-transition-name: zoom-ledge;
   }
 
+  :root[data-zoom] {
+    --ease-zoom: var(--ease-settle);
+  }
+
   :root[data-zoom]::view-transition-group(*) {
     animation-duration: var(--duration-zoom);
-    animation-timing-function: var(--ease-settle);
+    animation-timing-function: var(--ease-zoom);
   }
 
   /* Closing waits for the label to be mostly gone. detailZoom.ts reads it too. */
@@ -34,13 +38,15 @@
   }
 
   :root[data-trip][data-zoom="out"] {
-    --duration-zoom: 400ms;
-    --zoom-wait: 80ms;
-    --zoom-label-away: 120ms;
+    --duration-zoom: 550ms;
+    --zoom-wait: 120ms;
+    --zoom-label-away: 180ms;
   }
 
+  /* The wall has just come to a stop, so it starts as gently. */
   :root[data-trip][data-zoom="in"] {
-    --duration-zoom: 550ms;
+    --duration-zoom: 700ms;
+    --ease-zoom: cubic-bezier(0.35, 0, 0.15, 1);
   }
 
   :root[data-zoom="out"]::view-transition-group(*),
@@ -74,7 +80,7 @@
 
   /* Along with the frame, a little after it starts. */
   :root[data-zoom="in"]::view-transition-new(zoom-label) {
-    animation: zoom-label-grow var(--duration-zoom) var(--ease-settle) both;
+    animation: zoom-label-grow var(--duration-zoom) var(--ease-zoom) both;
     animation-delay: 100ms;
   }
 
@@ -92,7 +98,7 @@
 
   /* An artwork that is not on the screen of the wall comes from its middle. */
   :root[data-zoom="in"]::view-transition-new(zoom-artwork):only-child {
-    animation: zoom-arrive var(--duration-zoom) var(--ease-settle) both;
+    animation: zoom-arrive var(--duration-zoom) var(--ease-zoom) both;
   }
 
   :root[data-zoom="out"]::view-transition-old(zoom-artwork):only-child {

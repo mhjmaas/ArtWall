@@ -6,8 +6,17 @@ import {
   type Ref,
 } from "react";
 import { flushSync } from "react-dom";
-import { planGlide, type GlideLeg } from "@/features/wall/lib/glidePlan";
+import {
+  detourShift,
+  easeGlide,
+  glideDuration,
+  planDetour,
+  type Detour,
+} from "@/features/wall/lib/glidePlan";
 import type { WallScroll } from "./useWallScroll";
+
+// What hangs just off the screen still throws its shadow on it.
+const SHADOW = 60;
 
 export interface WallGlide {
   /** Glide along until an artwork is in the middle, unless all of it shows already.
@@ -15,65 +24,49 @@ export interface WallGlide {
   glideTo: (position: number) => Promise<void>;
   /** Stand still where the wall is now. */
   stop: () => void;
+  /** Go to the end of the glide at once. */
+  finish: () => void;
 }
 
 /** Groups of artworks, from the first to the last. */
-export type GroupRange = [first: number, last: number];
+type GroupRange = [first: number, last: number];
 
-/**
- * Let the page above glide the wall along to an artwork. Returns the groups where the
- * wall is about to come out further on. They hang before that, because a picture that
- * is new on the page is empty at first.
- */
+/** What the wall shows on a glide. */
+export interface Passing {
+  /** The middle of the way that is left out, until the screen has passed it. */
+  detour: Detour | null;
+  /** The groups on the way. They hang there from the start, because a picture that is
+   * new on the page is empty at first. */
+  groups: GroupRange[];
+}
+
+interface Glide {
+  cancel: () => void;
+  stop: () => void;
+  finish: () => void;
+}
+
+/** Let the page above glide the wall along to an artwork, and tell what passes. */
 export function useWallGlide(
   scroll: WallScroll,
   ref: Ref<WallGlide>,
-): GroupRange | null {
-  const [soon, setSoon] = useState<GroupRange | null>(null);
+): Passing | null {
+  const [passing, setPassing] = useState<Passing | null>(null);
   // The wall slides along behind its run on the way, which renders it again.
   const scrollRef = useRef(scroll);
   scrollRef.current = scroll;
-  const stopRef = useRef<(() => void) | null>(null);
-  const stop = () => stopRef.current?.();
+  const glideRef = useRef<Glide | null>(null);
 
-  const goTo = (x: number) => {
-    const { scroller, origin } = scrollRef.current;
-    if (scroller) {
-      scroller.scrollLeft = x - origin;
-    }
-  };
-
-  /** Go along one stretch, and tell whether nothing stopped it. */
-  const goAlong = ({ from, to, duration, ease }: GlideLeg) =>
-    new Promise<boolean>((resolve) => {
-      // From now and not from the next frame, so that the wall does not stand still for
-      // a frame between two stretches.
-      const started = performance.now();
-      let frame = 0;
-      const end = (whole: boolean) => {
-        cancelAnimationFrame(frame);
-        stopRef.current = null;
-        resolve(whole);
-      };
-      const step = (now: number) => {
-        const time = Math.min(1, Math.max(0, now - started) / duration);
-        const x = from + (to - from) * ease(time);
-        // The last pixel takes a while, in which nothing seems to happen.
-        if (Math.abs(to - x) >= 1) {
-          goTo(x);
-          frame = requestAnimationFrame(step);
-        } else {
-          goTo(to);
-          end(true);
-        }
-      };
-      stopRef.current = () => end(false);
-      frame = requestAnimationFrame(step);
+  /** Go to another part of the wall in one step, with what hangs there. */
+  const change = (x: number, next: Passing | null) =>
+    flushSync(() => {
+      setPassing(next);
+      scrollRef.current.moveTo(x);
     });
 
   const glideTo = async (position: number) => {
-    stop();
-    const { hang, scroller, origin } = scrollRef.current;
+    glideRef.current?.stop();
+    const { hang, scroller, origin, position: marker } = scrollRef.current;
     if (!hang || !scroller || position >= hang.count) {
       return;
     }
@@ -88,22 +81,102 @@ export function useWallGlide(
     if (to === from) {
       return;
     }
-    const [first, second] = planGlide(from, to, screen);
-    if (!second) {
-      await goAlong(first);
-      return;
-    }
-    const start = Math.min(second.from, second.to);
-    const end = Math.max(second.from, second.to) + screen;
-    setSoon([hang.groupAtX(start), hang.groupAtX(end)]);
-    if (await goAlong(first)) {
-      flushSync(() => scrollRef.current.moveTo(second.from));
-      await goAlong(second);
-    }
-    setSoon(null);
+
+    const detour = planDetour(hang, from, to, screen);
+    /** The groups from a screen, or a place on the wall, to another one. */
+    const groupsIn = (...ends: number[]): GroupRange => [
+      hang.groupAtX(Math.min(...ends)),
+      hang.groupAtX(Math.max(...ends)),
+    ];
+    const leaving = [from, from + screen];
+    const arriving = [to, to + screen];
+    const last = groupsIn(...arriving, ...(detour ? [detour.join] : leaving));
+    // What the scroll is ahead of the wall by, until the join has passed.
+    let shift = detour ? detourShift(detour) : 0;
+    const end = to + shift;
+    const distance = end - from;
+    setPassing({
+      detour,
+      groups: detour ? [groupsIn(...leaving, detour.leave), last] : [last],
+    });
+
+    const firstMarked = marker.get();
+    const duration = glideDuration(distance, screen);
+    const started = performance.now();
+    let x = from;
+    const hasPassed = () =>
+      detour !== null &&
+      (detour.ahead > 0
+        ? x > detour.leave + SHADOW
+        : x + screen < detour.leave - SHADOW);
+    /** Hang everything where it belongs, in the moment that only the end shows. */
+    const passJoin = () => {
+      x -= shift;
+      shift = 0;
+      change(x, { detour: null, groups: [last] });
+    };
+
+    await new Promise<void>((resolve) => {
+      let frame = 0;
+      const over = () => {
+        cancelAnimationFrame(frame);
+        glideRef.current = null;
+        marker.lead(null);
+        resolve();
+      };
+      const step = (now: number) => {
+        const time = Math.min(1, Math.max(0, now - started) / duration);
+        const share = easeGlide(time);
+        x = from + distance * share - (end - to - shift);
+        if (detour) {
+          // The map goes all the way, and not only along what is shown.
+          marker.lead(
+            Math.round(firstMarked + (position - firstMarked) * share),
+          );
+        }
+        if (shift !== 0 && hasPassed()) {
+          passJoin();
+        } else {
+          const { scroller, origin } = scrollRef.current;
+          if (scroller) {
+            scroller.scrollLeft = x - origin;
+          }
+        }
+        if (time < 1) {
+          frame = requestAnimationFrame(step);
+        } else {
+          over();
+          setPassing(null);
+        }
+      };
+      glideRef.current = {
+        cancel: over,
+        stop: () => {
+          over();
+          // Of the two parts on the screen, the one with most of it stays.
+          const beyond =
+            detour !== null &&
+            detour.ahead * (x + screen / 2 - detour.leave) > 0;
+          change(beyond ? x - shift : x, null);
+        },
+        finish: () => {
+          over();
+          change(to, null);
+        },
+      };
+      frame = requestAnimationFrame(step);
+    });
   };
 
-  useImperativeHandle(ref, () => ({ glideTo, stop }), []);
-  useEffect(() => stop, []);
-  return soon;
+  useImperativeHandle(
+    ref,
+    () => ({
+      glideTo,
+      stop: () => glideRef.current?.stop(),
+      finish: () => glideRef.current?.finish(),
+    }),
+    [],
+  );
+  useEffect(() => () => glideRef.current?.cancel(), []);
+  return passing;
 }

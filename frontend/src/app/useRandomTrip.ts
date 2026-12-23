@@ -44,7 +44,7 @@ export function useRandomTrip(
       letGo: holdInput(() => {
         journey.skipped = true;
         skipZoom();
-        glideRef.current?.stop();
+        glideRef.current?.finish();
       }),
     };
     journeyRef.current = journey;

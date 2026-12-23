@@ -150,7 +150,7 @@ export default function ArtworkWall({
     revealRef,
     onAnchor,
   );
-  const soon = useWallGlide(scroll, glideRef);
+  const passing = useWallGlide(scroll, glideRef);
   const { hang, scroller } = scroll;
   // Then the words on the empty wall are about that already.
   const unloaded = state.disconnected || state.loadError !== null;
@@ -278,7 +278,7 @@ export default function ArtworkWall({
               filters={filters}
               hang={hang}
               scroll={scroll}
-              soon={soon}
+              passing={passing}
               frames={frames.frames}
               onOpenDetail={onOpenDetail}
               onShow={onShow}

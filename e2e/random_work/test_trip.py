@@ -11,7 +11,7 @@ from playwright.sync_api import Browser, Page, expect
 from pages.wall import artwork_link
 from pages.wall_menu import menu, open_menu
 from support.addresses import plain
-from support.folder_walls import DESKTOP, PHONE
+from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.numbered_walls import numbered_wall, piece_id, wait_for_detail
 from support.waiting import next_frames
 
@@ -73,6 +73,46 @@ WHEN_GLIDING = """(act) => {
             requestAnimationFrame(look);
         };
         look();
+    });
+}"""
+
+# Notes each time that the wall breaks on the way: when no artwork stays on the screen
+# from one frame to the next, or when those that stay do not all move by the same.
+WATCH_BREAKS = """() => {
+    const root = document.documentElement;
+    const seen = { breaks: [], positions: new Set(), frames: 0 };
+    window.breaksSeen = new Promise((resolve) => {
+        let before = null;
+        let last = 0;
+        const look = (now) => {
+            const gliding = root.dataset.trip !== undefined && !root.dataset.zoom;
+            const places = new Map();
+            for (const place of document.querySelectorAll('#wall [data-place]')) {
+                const { left, right } = place.getBoundingClientRect();
+                if (right > 0 && left < innerWidth) {
+                    places.set(place.dataset.place, left);
+                    seen.positions.add(Number(place.dataset.place));
+                }
+            }
+            // A slow computer may miss frames, and then much may have passed.
+            if (gliding && before && now - last < 60) {
+                const moves = [...places].filter(([key]) => before.has(key))
+                    .map(([key, left]) => left - before.get(key));
+                const same = Math.max(...moves) - Math.min(...moves) < 1;
+                if (moves.length === 0 || !same) {
+                    seen.breaks.push([[...before.keys()], [...places.keys()]]);
+                }
+                seen.frames += 1;
+            }
+            if (before && root.dataset.trip === undefined) {
+                resolve({ ...seen, positions: [...seen.positions] });
+                return;
+            }
+            before = gliding ? places : before;
+            last = now;
+            requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
     });
 }"""
 
@@ -146,6 +186,33 @@ def test_from_the_wall_it_glides_and_zooms_in(browser: Browser, tmp_path: Path) 
         assert page.evaluate(ON_SCREEN, "Piece 200")
 
 
+@pytest.mark.parametrize("screen", [DESKTOP, TABLET, PHONE])
+@pytest.mark.parametrize(("start", "end"), [(0, 230), (259, 20)])
+def test_a_long_way_goes_by_as_one_wall(
+    browser: Browser, tmp_path: Path, start: int, end: int, screen: dict[str, int]
+) -> None:
+    """Most of the way is left out, and nobody sees where, in either direction."""
+    options = {**MOVING, "viewport": screen}
+    with numbered_wall(browser, tmp_path, 260, **options) as page:
+        choose(page, end)
+        reload_wall(page)
+        if start:
+            page.keyboard.press("End")
+            artwork_link(page, f"Piece {start}").wait_for()
+            next_frames(page)
+        page.evaluate(WATCH_BREAKS)
+        if screen == PHONE:
+            open_menu(page).get_by_role("button", name="Open a random work").click()
+        else:
+            press_random(page)
+        seen = page.evaluate("window.breaksSeen")
+        wait_for_detail(page, f"Piece {end:03d}")
+        assert seen["frames"] > 5
+        assert seen["breaks"] == []
+        assert {start, end} <= set(seen["positions"])
+        assert len(seen["positions"]) < 130
+
+
 def test_from_an_artwork_it_zooms_out_first(browser: Browser, tmp_path: Path) -> None:
     """The next work takes the place of the one before, also for the keyboard."""
     with numbered_wall(browser, tmp_path, 260, **MOVING) as page:
@@ -209,6 +276,11 @@ def test_any_press_on_the_way_goes_straight_to_the_work(
         assert "in" not in seen["zooms"]
         end_trip(page)
         assert page.evaluate("location.pathname").startswith("/artwork/")
+
+        page.go_back()
+        artwork_link(page, "Piece 200").wait_for()
+        end_trip(page)
+        assert page.evaluate(ON_SCREEN, "Piece 200")
 
 
 def test_back_on_the_way_stays_on_the_wall(browser: Browser, tmp_path: Path) -> None:

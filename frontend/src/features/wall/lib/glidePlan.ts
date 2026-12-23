@@ -1,53 +1,92 @@
-/** How the wall glides along to an artwork, as one or two stretches of it. */
+/** How the wall glides along to an artwork, and what it leaves out of a long way. */
 
-export interface GlideLeg {
-  from: number;
-  to: number;
-  /** In milliseconds. */
-  duration: number;
-  /** The share of the way that is done at a share of the time. */
-  ease: (time: number) => number;
+import type { Hang } from "./hang";
+
+/**
+ * A long way without its middle. Until the screen has passed the join, everything
+ * that hangs from there on is hung directly after what the glide leaves, so that one
+ * unbroken wall goes by.
+ */
+export interface Detour {
+  /** 1 to the right along the wall, and -1 to the left. */
+  ahead: 1 | -1;
+  /** Where the part that the glide leaves is cut off. */
+  leave: number;
+  /** Where the part that it arrives in is cut off, which hangs there instead. */
+  join: number;
 }
 
-// In screens. Any faster than this, the artworks on the way would only flicker.
-const FURTHEST_SEEN = 3;
-const SHORTEST_MS = 350;
-const MS_PER_SCREEN = 120;
+// The way of a detour, in screens, give or take a group of artworks.
+const DETOUR_SCREENS = 3;
+const SHORTEST_MS = 550;
+const MS_PER_SCREEN = 230;
+const LONGEST_MS = 1300;
 
-// A longer way leaves out the middle, where the wall goes fastest. Both stretches
-// have about the same speed there, so that the cut between them does not show.
-const AWAY = { screens: 1.25, duration: 280 };
-const ARRIVING = { screens: 1.4, duration: 420 };
+/** The share of the way that is done at a share of the time. It starts and ends slowly,
+ * and is fastest halfway. */
+export function easeGlide(time: number): number {
+  return time ** 3 * (time * (6 * time - 15) + 10);
+}
 
-const speedUp = (time: number) => time ** 3;
-const slowDown = (time: number) => 1 - (1 - time) ** 4;
-const speedUpAndSlowDown = (time: number) =>
-  time < 0.5 ? 4 * time ** 3 : 1 - (2 - 2 * time) ** 3 / 2;
+export function glideDuration(distance: number, screen: number): number {
+  const screens = Math.abs(distance) / screen;
+  return Math.min(LONGEST_MS, SHORTEST_MS + MS_PER_SCREEN * screens);
+}
 
-/** Plan the way between two places on the wall, for a screen of this width. */
-export function planGlide(
+/** Leave out the middle of a long way, or return null for one that is short enough. */
+export function planDetour(
+  hang: Hang,
   from: number,
   to: number,
   screen: number,
-): GlideLeg[] {
-  const screens = Math.abs(to - from) / screen;
-  if (screens <= FURTHEST_SEEN) {
-    const duration = SHORTEST_MS + MS_PER_SCREEN * screens;
-    return [{ from, to, duration, ease: speedUpAndSlowDown }];
+): Detour | null {
+  if (Math.abs(to - from) <= (DETOUR_SCREENS + 1) * screen) {
+    return null;
   }
-  const ahead = Math.sign(to - from) * screen;
-  return [
-    {
-      from,
-      to: from + ahead * AWAY.screens,
-      duration: AWAY.duration,
-      ease: speedUp,
-    },
-    {
-      from: to - ahead * ARRIVING.screens,
-      to,
-      duration: ARRIVING.duration,
-      ease: slowDown,
-    },
-  ];
+  const ahead = to > from ? 1 : -1;
+  // The join is in the middle of the screen halfway, when the wall goes fastest. It is
+  // never on the screen at the start or the end, however wide a group is.
+  const half = (DETOUR_SCREENS * screen) / 2;
+  const [before, after] = ahead > 0 ? [to, from] : [from, to];
+  const cutBefore = startOfHanging(
+    hang,
+    hang.groupAtX(before + screen / 2 - half),
+  );
+  const cutAfter = startOfHanging(
+    hang,
+    hang.groupAtX(after + screen / 2 + half) + 1,
+  );
+  const [leave, join] =
+    ahead > 0 ? [cutAfter, cutBefore] : [cutBefore, cutAfter];
+  // Wide groups can leave nothing between the two parts.
+  return ahead * (join - leave) > 0 ? { ahead, leave, join } : null;
+}
+
+/** How far the part that the glide arrives in is moved to hang after the other. */
+export function detourShift({ leave, join }: Detour): number {
+  return leave - join;
+}
+
+/** Where something that hangs at x is on a detour, or null when that leaves it out. */
+export function onDetour(detour: Detour, x: number): number | null {
+  const { ahead, leave, join } = detour;
+  const isAfter = (cut: number) => x > cut - 0.5;
+  if (ahead > 0 ? !isAfter(leave) : isAfter(leave)) {
+    return x;
+  }
+  return (ahead > 0 ? isAfter(join) : !isAfter(join))
+    ? x + detourShift(detour)
+    : null;
+}
+
+/**
+ * The start of a group of artworks, with its section's heading when it is the first.
+ * What hangs before it is all to its left, so the wall can be cut there.
+ */
+function startOfHanging(hang: Hang, group: number): number {
+  const position = hang.firstPosition(group);
+  const section = hang.sectionOf(position);
+  const heading =
+    hang.sectionStart(section) === position ? hang.headingOf(section) : null;
+  return heading?.x ?? Math.min(...hang.places(group).map((place) => place.x));
 }

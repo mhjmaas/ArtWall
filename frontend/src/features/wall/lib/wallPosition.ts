@@ -4,7 +4,10 @@
  */
 export interface WallPosition {
   get: () => number;
+  /** Follow the wall, unless something leads. */
   set: (position: number) => void;
+  /** Lead the way on a glide that leaves out a part of the wall, until null. */
+  lead: (position: number | null) => void;
   subscribe: (listener: () => void) => () => void;
 }
 
@@ -14,13 +17,25 @@ export interface WallPosition {
  */
 export function createWallPosition(): WallPosition {
   let current = 0;
+  let isLed = false;
   const listeners = new Set<() => void>();
+  const change = (position: number) => {
+    if (position !== current) {
+      current = position;
+      listeners.forEach((listener) => listener());
+    }
+  };
   return {
     get: () => current,
     set: (position) => {
-      if (position !== current) {
-        current = position;
-        listeners.forEach((listener) => listener());
+      if (!isLed) {
+        change(position);
+      }
+    },
+    lead: (position) => {
+      isLed = position !== null;
+      if (position !== null) {
+        change(position);
       }
     },
     subscribe: (listener) => {

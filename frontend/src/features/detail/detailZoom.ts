@@ -12,14 +12,15 @@ const UNPLACED_SCALE = 2.5;
 const WALL_WAIT_MS = 320;
 const WALL_STEP_MS = 16;
 
-// The frame settles so gently that it is as good as there at this share of the zoom.
-const LANDED_SHARE = 0.55;
+// The frame settles so gently that it is nearly there at this share of the zoom, and
+// what follows can start as gently.
+const LANDED_SHARE = 0.35;
 
 let zooming: ViewTransition | null = null;
 
 /** What a zoom comes to. Both resolve as well when it does not move or is skipped. */
 export interface Zoom {
-  /** The page has changed, and the frames are as good as in their places. */
+  /** The page has changed, and the frames are nearly in their places. */
   landed: Promise<unknown>;
   /** Nothing moves any more. */
   finished: Promise<unknown>;
@@ -134,7 +135,7 @@ function zoom(
   };
 }
 
-/** Wait until the frames are as good as in their places. */
+/** Wait until the frames are nearly in their places. */
 function landed(): Promise<void> {
   const { delay, duration } = zoomTiming();
   return new Promise((resolve) =>
@@ -220,7 +221,7 @@ function zoomTiming() {
   return {
     duration: milliseconds(style.getPropertyValue("--duration-zoom")),
     delay: milliseconds(style.getPropertyValue("--zoom-wait")),
-    easing: style.getPropertyValue("--ease-settle"),
+    easing: style.getPropertyValue("--ease-zoom"),
   };
 }
 

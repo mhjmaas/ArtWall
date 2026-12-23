@@ -10,7 +10,8 @@ import type { Place } from "@/lib/hangGroups";
 import HangingLabel from "./HangingLabel";
 import HungArtwork from "./HungArtwork";
 import SectionHeading from "./SectionHeading";
-import type { GroupRange } from "@/features/wall/hooks/useWallGlide";
+import type { Passing } from "@/features/wall/hooks/useWallGlide";
+import { onDetour } from "@/features/wall/lib/glidePlan";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
 import { framesShowing } from "@/lib/frameWords";
 import type { Frame } from "@/lib/framesApi";
@@ -25,8 +26,8 @@ interface HangingWallProps {
   filters: FilterState;
   hang: Hang;
   scroll: WallScroll;
-  /** The groups that the wall is about to come out at. */
-  soon: GroupRange | null;
+  /** What a glide along the wall shows, while there is one. */
+  passing: Passing | null;
   frames: Frame[];
   onOpenDetail: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
@@ -65,22 +66,33 @@ function hungPlaces(hang: Hang, groups: Iterable<number>): HungPlace[] {
 function headingsNear(
   hang: Hang,
   { firstGroup, lastGroup, origin, runWidth }: WallScroll,
+  passing: Passing | null,
 ) {
-  const first = hang.sectionOf(hang.firstPosition(firstGroup)) - 1;
-  const last = hang.sectionOf(hang.firstPosition(lastGroup)) + 1;
-  const near: { position: number; heading: HungHeading }[] = [];
-  for (let section = Math.max(0, first); section <= last; section += 1) {
-    const heading = hang.headingOf(section);
-    // One beyond the run would make it longer.
-    const inRun =
-      heading &&
-      heading.x >= origin &&
-      heading.x + heading.width <= origin + runWidth;
-    if (inRun) {
-      near.push({ position: hang.sectionStart(section), heading });
+  const sections = new Set<number>();
+  const ranges = [[firstGroup, lastGroup], ...(passing?.groups ?? [])];
+  for (const [firstNear, lastNear] of ranges) {
+    const first = hang.sectionOf(hang.firstPosition(firstNear)) - 1;
+    const last = hang.sectionOf(hang.firstPosition(lastNear)) + 1;
+    for (let section = Math.max(0, first); section <= last; section += 1) {
+      sections.add(section);
     }
   }
-  return near;
+  return [...sections].flatMap((section) => {
+    const hung = hang.headingOf(section);
+    const x =
+      hung && passing?.detour ? onDetour(passing.detour, hung.x) : hung?.x;
+    // One beyond the run would make it longer.
+    const inRun =
+      hung &&
+      typeof x === "number" &&
+      x >= origin &&
+      x + hung.width <= origin + runWidth;
+    if (!inRun) {
+      return [];
+    }
+    const heading: HungHeading = x === hung.x ? hung : { ...hung, x };
+    return [{ position: hang.sectionStart(section), heading }];
+  });
 }
 
 export default function HangingWall({
@@ -88,12 +100,12 @@ export default function HangingWall({
   filters,
   hang,
   scroll,
-  soon,
+  passing,
   frames,
   onOpenDetail,
   onShow,
 }: HangingWallProps) {
-  const { scroller, origin, runWidth, firstGroup, lastGroup } = scroll;
+  const { scroller, origin, firstGroup, lastGroup } = scroll;
   const [focused, setFocused] = useState<number | null>(null);
   const [label, setLabel] = useState<WallLabel | null>(null);
 
@@ -115,25 +127,25 @@ export default function HangingWall({
       }
     }
   }
-  const isSoon = (group: number) =>
-    soon !== null && group >= soon[0] && group <= soon[1];
-  for (let group = soon?.[0] ?? 0; isSoon(group); group += 1) {
-    // One beyond the run would make it longer.
-    const inRun = hang
-      .places(group)
-      .every(({ x, width }) => x >= origin && x + width <= origin + runWidth);
-    if (inRun) {
+  const soon = new Set<number>();
+  for (const [first, last] of passing?.groups ?? []) {
+    for (let group = first; group <= last; group += 1) {
+      soon.add(group);
       groups.add(group);
     }
   }
+  const detour = passing?.detour;
   const places = hungPlaces(
     hang,
     [...groups].sort((a, b) => a - b),
-  );
+  ).flatMap((place) => {
+    const x = detour ? onDetour(detour, place.x) : place.x;
+    return x === null ? [] : [{ ...place, x }];
+  });
 
   // In the order of the wall, with each heading before its artworks.
   const hung = [
-    ...headingsNear(hang, scroll),
+    ...headingsNear(hang, scroll, passing),
     ...places.map((place) => ({ position: place.position, place })),
   ].sort((a, b) => a.position - b.position);
 
@@ -218,7 +230,7 @@ export default function HangingWall({
               {...place}
               x={place.x - origin}
               artwork={artwork}
-              soon={isSoon(hang.groupOf(place.position))}
+              soon={soon.has(hang.groupOf(place.position))}
               onFrame={artwork ? framesShowing(frames, artwork.id) : null}
               labelled={hang.labels}
               filters={filters}
