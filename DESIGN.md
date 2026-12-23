@@ -224,7 +224,7 @@ Light falls from the top left, so every shadow falls down and to the right.
 - **Picture:** a faint inner shadow along the top and left, cast by the frame.
 - **Label:** one tight and one soft shadow, shallower than a frame's.
 - **Ledge:** a 5px lip and a soft shadow on the wall above it.
-- **Evening:** a warm light on the wall behind each frame. It goes along with the frame wherever the frame moves to another place.
+- **Evening:** a warm light on the wall behind each frame. It goes along with the frame wherever the frame moves to another place, and so does the red dot of a Frame.
 
 The plaster is a seamless 512px tile of fine, even grain (`frontend/src/assets/plaster.webp`). It is neutral gray and blended with soft light, so it takes the color of the wall. Keep it subtle: if the texture is noticed before the art, it is too strong.
 

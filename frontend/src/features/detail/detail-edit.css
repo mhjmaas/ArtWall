@@ -24,6 +24,11 @@
     view-transition-name: edit-light;
   }
 
+  /* So does the dot of a Frame that shows it, beside its corner. */
+  :root[data-edit] .detail-picture > .frame-dot {
+    view-transition-name: edit-dot;
+  }
+
   :root[data-edit] .detail-neighbor-previous {
     view-transition-name: edit-previous;
   }
@@ -85,7 +90,8 @@
   }
 
   /* Over the card, whose top it passes in smaller windows. */
-  :root[data-edit]::view-transition-group(edit-artwork) {
+  :root[data-edit]::view-transition-group(edit-artwork),
+  :root[data-edit]::view-transition-group(edit-dot) {
     z-index: 1;
   }
 

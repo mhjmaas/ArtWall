@@ -2,7 +2,8 @@
    Its frame moves between its place on the wall and the detail page, and
    detailZoom.ts moves the picture of the wall with it like a camera, so the
    artworks around it go off at the sides and come back from there. The evening
-   light behind the frame goes along with it. The other
+   light behind the frame goes along with it, and so does the dot of a Frame that
+   shows the artwork. The other
    page fades in behind. The label grows out of the side towards the artwork
    as the artwork comes closer. Closing, it shrinks back into that side first,
    and the zoom follows a moment later, so that the artworks coming back do not
@@ -17,6 +18,10 @@
 
   :root[data-zoom] .detail-hanging::before {
     view-transition-name: zoom-light;
+  }
+
+  :root[data-zoom] .detail-picture > .frame-dot {
+    view-transition-name: zoom-dot;
   }
 
   :root[data-zoom] .detail-side {
@@ -104,6 +109,7 @@
   /* In front of the light. It is only on the detail page, and the browser puts what
      is new on top of what was there. */
   :root[data-zoom]::view-transition-group(zoom-artwork),
+  :root[data-zoom]::view-transition-group(zoom-dot),
   :root[data-zoom]::view-transition-group(zoom-label),
   :root[data-zoom]::view-transition-group(zoom-ledge) {
     z-index: 1;
@@ -125,11 +131,19 @@
     animation-delay: var(--zoom-wait);
   }
 
-  /* An artwork that is not on the screen of the wall comes from its middle. */
+  /* An artwork that is not on the screen of the wall comes from its middle, and its
+     dot stays beside the corner. detailZoom.ts tells where the frame is from it. */
+  :root[data-zoom]::view-transition-new(zoom-dot),
+  :root[data-zoom]::view-transition-old(zoom-dot) {
+    transform-origin: var(--zoom-dot-origin, center);
+  }
+
+  :root[data-zoom="in"]::view-transition-new(zoom-dot):only-child,
   :root[data-zoom="in"]::view-transition-new(zoom-artwork):only-child {
     animation: zoom-arrive var(--duration-zoom) var(--ease-zoom) both;
   }
 
+  :root[data-zoom="out"]::view-transition-old(zoom-dot):only-child,
   :root[data-zoom="out"]::view-transition-old(zoom-artwork):only-child {
     animation: zoom-leave var(--duration-zoom) var(--ease-settle) both;
     animation-delay: var(--zoom-wait);

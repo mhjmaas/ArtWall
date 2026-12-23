@@ -6,6 +6,10 @@ type Direction = "in" | "out";
 
 // The frame that grows from the wall into the detail page, and back.
 const ARTWORK_NAME = "zoom-artwork";
+// The dot beside it, while a Frame shows the artwork.
+const DOT_NAME = "zoom-dot";
+// The middle of the frame on the detail page, seen from its dot.
+const DOT_ORIGIN = "--zoom-dot-origin";
 // Moves the light of the detail page to the frame on the wall, for detail-zoom.css.
 const LIGHT_ON_WALL = "--zoom-light-on-wall";
 // Without its place on the screen, the wall zooms by this much around the middle.
@@ -94,12 +98,14 @@ function zoom(
     findWallFrame();
   } else {
     detailPlace = detailFrame();
+    placeDot(detailPlace);
   }
   const transition = document.startViewTransition(async () => {
     flushSync(change);
     if (direction === "in") {
       detailPlace = detailFrame();
       placeLight(wallPlace, detailPlace);
+      placeDot(detailPlace);
       return;
     }
     // The page holds still meanwhile, and timers go on where frames may not.
@@ -123,11 +129,14 @@ function zoom(
   const end = () => {
     // Kept on the page, it would hold the next zoom's pictures of the pages.
     camera?.cancel();
-    onWall?.style.removeProperty("view-transition-name");
+    if (onWall) {
+      nameFrame(onWall, "", "");
+    }
     if (zooming === transition) {
       zooming = null;
       delete root.dataset.zoom;
       root.style.removeProperty(LIGHT_ON_WALL);
+      root.style.removeProperty(DOT_ORIGIN);
     }
   };
   const finished = transition.finished.then(end, end);
@@ -171,8 +180,19 @@ function nameWallFrame(
   if (!frame) {
     return null;
   }
-  frame.style.viewTransitionName = ARTWORK_NAME;
+  nameFrame(frame, ARTWORK_NAME, DOT_NAME);
   return frame;
+}
+
+/** Name a frame on the wall and the dot beside it, or take their names away. */
+function nameFrame(frame: HTMLElement, name: string, dotName: string): void {
+  frame.style.viewTransitionName = name;
+  const dot = frame.parentElement?.querySelector<HTMLElement>(
+    ":scope > .frame-dot",
+  );
+  if (dot) {
+    dot.style.viewTransitionName = dotName;
+  }
 }
 
 function detailFrame(): DOMRect | null {
@@ -202,6 +222,20 @@ function placeLight(wall: DOMRect | null, detail: DOMRect | null): void {
     `translate(${to.x - from.x}px, ${to.y - from.y}px) ` +
       `scale(${wall.width / detail.width})`,
   );
+}
+
+/** Set where the frame of the detail page is from its dot, to grow around it. */
+function placeDot(detail: DOMRect | null): void {
+  const { style } = document.documentElement;
+  const dot = document
+    .querySelector(".detail-picture > .frame-dot")
+    ?.getBoundingClientRect();
+  if (!dot || !detail) {
+    style.removeProperty(DOT_ORIGIN);
+    return;
+  }
+  const { x, y } = middleOf(detail);
+  style.setProperty(DOT_ORIGIN, `${x - dot.left}px ${y - dot.top}px`);
 }
 
 /**
