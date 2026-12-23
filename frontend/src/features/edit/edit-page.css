@@ -85,7 +85,8 @@
     }
   }
 
-  /* Side by side, with the artwork and the form at the same height. */
+  /* Side by side. The artwork stays as high as it hangs without the form, and the
+     form has its own place in the middle. */
   @media (width >= 75rem) and (height >= 40rem) {
     .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) {
       --hanging-space: 34px;
@@ -94,20 +95,20 @@
       --picture-max-width: calc(
         100cqi - 2 * 76px - var(--hanging-space) - var(--label-width)
       );
-      --picture-max-height: calc(var(--wall-height) - var(--edit-top) - 60px);
 
       grid-template: minmax(0, 1fr) / auto var(--label-width);
       gap: 0 var(--hanging-space);
       justify-content: center;
-      padding-block: var(--edit-top) 20px;
     }
 
     .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) .detail-hanging {
       grid-area: 1 / 1;
+      align-self: center;
     }
 
     .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) .detail-side {
       grid-area: 1 / 2;
+      padding-top: var(--edit-top);
     }
   }
 }

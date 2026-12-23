@@ -45,6 +45,13 @@ def label_of(page: Page) -> Locator:
     return page.get_by_role("region", name="Artwork label")
 
 
+def middle_of_picture(page: Page) -> float:
+    """Return how far down the window the middle of the artwork hangs."""
+    picture = page.locator(".detail-picture").bounding_box()
+    assert picture is not None
+    return picture["y"] + picture["height"] / 2
+
+
 def position_of(page: Page) -> Locator:
     """Return where the artwork is among the works of the wall, on the ledge."""
     return page.locator(".detail-position")

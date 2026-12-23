@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, Locator, Page, expect
 
+from pages.detail import middle_of_picture
 from pages.edit_form import box, button, count, form, question, text
 from pages.lookup_panel import (
     look_up_bedroom,
@@ -210,12 +211,15 @@ def test_wide_windows_show_everything_together(
     museum: Museum,
     screen: dict[str, int],
 ) -> None:
-    """The form and the results scroll by themselves, above the ledge."""
+    """The form and the results scroll by themselves, above the ledge, and the artwork
+    stays as high as it was."""
     museum.answers["/search"] = {"data": [{**BEDROOM, "id": n} for n in range(10)]}
     options = {"screen": screen, **ADD}
     with opened_lookup_form(browser, art_root, tmp_path, museum, **options) as page:
+        before = middle_of_picture(page)
         button(page, "Look it up").click()
         result(page, "The Bedroom").last.click()
+        assert middle_of_picture(page) == pytest.approx(before, abs=1)
         hanging, edit, found, ledge = (
             page.locator(part).bounding_box()
             for part in (".detail-hanging", ".edit-form", ".lookup-panel", ".ledge")

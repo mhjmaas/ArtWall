@@ -10,7 +10,7 @@ import pytest
 from playwright.sync_api import Browser, Route, expect
 
 from pages.controls import expect_own_look
-from pages.detail import label_of, opened_artwork
+from pages.detail import label_of, middle_of_picture, opened_artwork
 from pages.edit_form import (
     box,
     button,
@@ -281,26 +281,29 @@ def test_phone_has_one_column_above_its_keyboard(
         expect(page.get_by_text("Details saved.")).to_be_in_viewport()
 
 
-@pytest.mark.parametrize("width", [1200, 1440, 1920])
+@pytest.mark.parametrize(
+    ("width", "height"), [(1200, 640), (1440, 900), (1920, 1080), (2560, 1300)]
+)
 def test_form_hangs_beside_the_artwork(
-    browser: Browser, described: Path, tmp_path: Path, width: int
+    browser: Browser, described: Path, tmp_path: Path, width: int, height: int
 ) -> None:
-    """Both start at the same height, in the middle, and nothing else hangs there."""
+    """The artwork stays as high as it was, and nothing else hangs there."""
     with opened_artwork(
         browser,
         described,
         tmp_path / "data",
-        viewport={"width": width, "height": 900},
+        viewport={"width": width, "height": height},
         **CALM,
     ) as page:
+        before = middle_of_picture(page)
         open_form(page)
+        assert middle_of_picture(page) == pytest.approx(before, abs=1)
         picture = page.locator(".detail-picture").bounding_box()
         shown = form(page).bounding_box()
         assert picture is not None and shown is not None
-        assert picture["y"] == pytest.approx(shown["y"], abs=1)
         assert shown["x"] - picture["x"] - picture["width"] == pytest.approx(34, abs=1)
         right = width - shown["x"] - shown["width"]
         assert picture["x"] == pytest.approx(right, abs=1) and right >= 75
-        assert shown["y"] + shown["height"] <= 900 - 76
+        assert shown["y"] >= 20 and shown["y"] + shown["height"] <= height - 76
         expect(page.locator(".detail-neighbor")).to_have_count(0)
         expect(button(page, "Send to Frame")).to_have_count(0)

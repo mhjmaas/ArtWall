@@ -242,7 +242,7 @@ On the wall, `HangingLabel` shows the title and artist under an artwork that is 
 
 ### Editing
 
-`EditForm` takes the label's place, and the ledge has nothing but "Cancel", the number of changes, and "Save details". From 1200px wide and 640px high the form is 440px wide, 34px beside the artwork, with both starting at the same height and no neighbors. It scrolls by itself when it does not fit. In smaller windows the artwork is 300px wide above the form, or 168px on phones.
+`EditForm` takes the label's place, and the ledge has nothing but "Cancel", the number of changes, and "Save details". From 1200px wide and 640px high the form is 440px wide, 34px beside the artwork, with no neighbors. The artwork stays in the middle of the wall, as high as it hung beside its label, so that it only moves to the side, and it is smaller only when the form needs the width. The form has its own place in the middle. It scrolls by itself when it does not fit. In smaller windows the artwork is 300px wide above the form, or 168px on phones.
 
 - **Field** (`EditField`): a small bold label above the control, and at the other end, in the soft color, where the value came from: "Your file", "You", "Curator", or the name of a source, which links to its page about the artwork. A field that nobody filled in has nothing there. A problem stands under the control in bold, whose border is 3px then. Problems never use color.
 - **Controls** (`.edit-input`): at least 44px high with a `field` ground and a thin `field-line` border, which becomes ink with the focus. Text is at least 16px, so phones do not zoom in. Fields that only take what is in a list have a small triangle (`.select-field`), and so does every select in the app, with square edges in place of the browser's own look.
@@ -254,7 +254,7 @@ On the wall, `HangingLabel` shows the title and artist under an artwork that is 
 
 ### Lookup
 
-"Look it up" at the top of the form searches the metadata sources. From 1200px wide and 640px high, `LookupPanel` hangs beside the form: the artwork, the form (400 to 440px), and the results (344 to 384px), 34px apart. In smaller windows it takes the form's place, with only "Back" on the ledge, and picking a result leads back to the form.
+"Look it up" at the top of the form searches the metadata sources. From 1200px wide and 640px high, `LookupPanel` hangs beside the form: the artwork, the form (400 to 440px), and the results (344 to 384px), 34px apart, with the artwork still in the middle. In smaller windows it takes the form's place, with only "Back" on the ledge, and picking a result leads back to the form.
 
 - **Results** (`ResultRow`): a 92x52px picture, cropped because it is only there to recognize the artwork, then the title on at most three lines, the artist and year, and "See it at" with the name of the source, which opens its own page in a new tab. Without a picture the place reads "No picture". The one that was picked is filled with ink.
 - **Status:** one small line tells what to do or which source is still searching. A source that failed is named in bold with its reason. Results of one source stay together, in search order.
