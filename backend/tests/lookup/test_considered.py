@@ -3,6 +3,7 @@ considered."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -15,8 +16,11 @@ from support.fake_source import Museum
 from support.lookup_requests import PICTURE_PATH, add_museum, picture
 
 
-def considered(client: TestClient, source_id: str, museum: Museum) -> str:
-    """Let the Curator have considered a result of the museum for the sunset."""
+def considered(
+    client: TestClient, source_id: str, museum: Museum, **changes: Any
+) -> str:
+    """Let the Curator have considered a result of the museum for the sunset, with
+    other details if given."""
     marked = client.put("/api/folders/mark", json={"folder": "Albums", "kind": "art"})
     assert marked.status_code == 200, marked.text
     artwork = detail(client)["id"]
@@ -27,18 +31,21 @@ def considered(client: TestClient, source_id: str, museum: Museum) -> str:
             "unable-to-match",
             "Not clearly the same.",
             candidates=(
-                Candidate(
-                    source_id=source_id,
-                    source="Museum",
-                    title="The Bedroom",
-                    artist="Vincent van Gogh",
-                    year=1889,
-                    style=None,
-                    description="His room.",
-                    tags=("beds",),
-                    picture=f"{museum.base}{PICTURE_PATH}",
-                    link="https://museum.example/works/28560",
-                    why="Another room",
+                replace(
+                    Candidate(
+                        source_id=source_id,
+                        source="Museum",
+                        title="The Bedroom",
+                        artist="Vincent van Gogh",
+                        year=1889,
+                        style=None,
+                        description="His room.",
+                        tags=("beds",),
+                        picture=f"{museum.base}{PICTURE_PATH}",
+                        link="https://museum.example/works/28560",
+                        why="Another room",
+                    ),
+                    **changes,
                 ),
             ),
         ),
@@ -92,6 +99,20 @@ def test_results_of_a_source_that_is_gone_come_without_their_picture(
 
     assert source["name"] == "Museum"
     assert source["results"][0]["picture_url"] is None
+
+
+def test_a_result_kept_as_not_sharing_its_picture_still_says_so(
+    client: TestClient, museum: Museum
+) -> None:
+    source_id = add_museum(client, museum)
+    artwork = considered(
+        client, source_id, museum, picture=None, picture_not_shared=True
+    )
+
+    [source] = look_at_considered(client, artwork)["sources"]
+
+    [result] = source["results"]
+    assert (result["picture_url"], result["picture_not_shared"]) == (None, True)
 
 
 def test_an_unknown_artwork_is_not_found(client: TestClient) -> None:

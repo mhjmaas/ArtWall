@@ -22,12 +22,16 @@ def use_sources(
     page: Page, museum: Museum, with_wikidata: bool = False, **paths: str
 ) -> None:
     """Replace every source, so that no real one is ever asked. Wikidata stays,
-    switched off unless asked for, and the server has it on this computer."""
+    switched off unless asked for, and the server has it on this computer. A museum
+    that Artwall starts with stays too when its name is given, and asks the fake one."""
+    stays = {}
     for source in page.request.get("/api/sources").json()["sources"]:
         if source["built_in"]:
             switched = {"enabled": with_wikidata and source["id"] == "wikidata"}
             address = f"/api/sources/{source['id']}/enabled"
             assert page.request.put(address, data=switched).ok
+        elif source["name"] in paths:
+            stays[source["name"]] = f"/api/sources/{source['id']}"
         else:
             assert page.request.delete(f"/api/sources/{source['id']}").ok
     for name, path in paths.items():
@@ -38,7 +42,10 @@ def use_sources(
             # So many that no test waits for them.
             per_minute=6_000,
         )
-        assert page.request.post("/api/sources", data=settings).ok
+        if name in stays:
+            assert page.request.put(stays[name], data=settings).ok
+        else:
+            assert page.request.post("/api/sources", data=settings).ok
 
 
 @contextmanager

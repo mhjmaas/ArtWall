@@ -23,6 +23,7 @@ from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
 from artwall.lookup.source import (
     CLEVELAND_ID,
+    THE_MET_ID,
     WIKIART_ID,
     WIKIDATA_ID,
     WIKIPEDIA_ID,
@@ -57,6 +58,8 @@ class SourceResult:
     """What to ask its other details by, when the search did not ask for them."""
     wikidata_id: str | None = None
     """The item of the work in Wikidata, when the source tells it."""
+    picture_not_shared: bool = False
+    """Whether the source keeps the picture to its own page, because of its rights."""
 
 
 async def search(
@@ -241,6 +244,7 @@ def read_result(source: Source, result: object) -> SourceResult:
         tag = clean_line(text)
         if tag and len(tag) <= MAX_LENGTHS["tags"] and len(tags) < MAX_TAGS:
             tags.setdefault(name_key(tag), tag)
+    picture = address(fields.picture)
     return SourceResult(
         title=line(fields.title, MAX_LENGTHS["title"]),
         artist=line(fields.artist, MAX_LENGTHS["artist"]),
@@ -251,6 +255,20 @@ def read_result(source: Source, result: object) -> SourceResult:
         )
         or None,
         tags=tuple(tags.values()),
-        picture=address(fields.picture),
+        picture=picture,
         link=address(fields.link),
+        picture_not_shared=picture is None and _keeps_picture(source, result),
+    )
+
+
+def _keeps_picture(source: Source, result: object) -> bool:
+    """Tell whether the source says that it may not share the picture of a work.
+
+    The Met only gives the pictures of works in the public domain. Its page shows the
+    others too, checked on 2026-12-23. https://metmuseum.github.io/
+    """
+    return (
+        source.id == THE_MET_ID
+        and isinstance(result, dict)
+        and result.get("isPublicDomain") is False
     )

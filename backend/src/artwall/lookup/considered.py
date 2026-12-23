@@ -33,6 +33,7 @@ def _result(candidate: Candidate, *, asks: bool) -> SourceResult:
         picture=candidate.picture if asks else None,
         link=candidate.link,
         details_id=candidate.details_id if asks else None,
+        picture_not_shared=candidate.picture_not_shared,
     )
 
 

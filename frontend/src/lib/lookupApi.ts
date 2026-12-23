@@ -20,6 +20,8 @@ interface SourceResult {
   tags: string[];
   /** A small picture to recognize it by. */
   picture_url: string | null;
+  /** The source only shows the picture on its own page. */
+  picture_not_shared: boolean;
   /** The source's own page about it. */
   link: string | null;
   /** Its style, description, tags, and link are still to be asked for. */
@@ -42,6 +44,7 @@ function isResult(value: unknown): value is SourceResult {
     isNullableString(value.description) &&
     isStringArray(value.tags) &&
     isNullableString(value.picture_url) &&
+    typeof value.picture_not_shared === "boolean" &&
     typeof value.has_more === "boolean" &&
     (value.link === null ||
       (typeof value.link === "string" && /^https?:\/\//.test(value.link)))

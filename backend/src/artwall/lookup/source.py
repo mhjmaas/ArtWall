@@ -198,6 +198,9 @@ class WikidataSites:
     """Has {language} for the language of a Wikipedia, such as en."""
 
 
+THE_MET_ID = "the-met"
+"""Artwall knows how this one tells that it does not share the picture of a work."""
+
 CLEVELAND_ID = "cleveland-museum-of-art"
 """Artwall tidies the artists of this one, which come with where and when they lived."""
 
@@ -223,7 +226,7 @@ STARTING_SOURCES = (
         ),
     ),
     Source(
-        id="the-met",
+        id=THE_MET_ID,
         name="The Met",
         enabled=True,
         search_address="https://collectionapi.metmuseum.org/public/collection/"

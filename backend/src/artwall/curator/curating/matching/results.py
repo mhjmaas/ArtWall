@@ -67,4 +67,5 @@ def candidate(found: FoundResult, why: str) -> Candidate:
         link=result.link,
         why=fitted(plain(why), MAX_REASON),
         details_id=result.details_id,
+        picture_not_shared=result.picture_not_shared,
     )

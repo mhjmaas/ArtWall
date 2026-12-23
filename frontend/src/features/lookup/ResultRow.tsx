@@ -9,14 +9,22 @@ interface ResultRowProps {
 }
 
 /** A small picture, only there to recognize the artwork by. */
-function ResultPicture({ url }: { url: string | null }) {
+function ResultPicture({
+  url,
+  notShared,
+}: {
+  url: string | null;
+  notShared: boolean;
+}) {
   const [failed, setFailed] = useState(false);
   return (
     <span className="result-picture">
       {url && !failed ? (
         <img src={withPrefix(url)} alt="" loading="lazy" onError={() => setFailed(true)} />
       ) : (
-        <span className="result-no-picture">No picture</span>
+        <span className="result-no-picture">
+          {notShared ? "Picture not shared" : "No picture"}
+        </span>
       )}
     </span>
   );
@@ -43,7 +51,7 @@ export default function ResultRow({
       className="result-row"
       data-chosen={chosen || undefined}
     >
-      <ResultPicture url={picture} />
+      <ResultPicture url={picture} notShared={result.picture_not_shared} />
       <div className="min-w-0">
         {/* Its ground is the whole row, except for the link. */}
         <button

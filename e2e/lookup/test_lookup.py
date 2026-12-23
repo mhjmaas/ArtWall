@@ -322,6 +322,29 @@ def test_style_is_matched_or_added(
         expect(page.get_by_role("option", name="Rinpa")).to_be_visible()
 
 
+def test_a_picture_that_the_met_does_not_share_is_told_apart(
+    browser: Browser, titled: Path, tmp_path: Path, museum: Museum
+) -> None:
+    """The Met has it on its own page, so it is not simply missing."""
+    work = {key: value for key, value in BEDROOM.items() if key != "image_id"}
+    museum.answers["/search"] = {
+        "data": [
+            {**work, "isPublicDomain": False},
+            {**work, "title": "Chair", "isPublicDomain": True},
+        ]
+    }
+    sources = {"The Met": "/search"}
+    with open_titled(browser, titled, tmp_path, museum, sources=sources) as page:
+        button(page, "Look it up").click()
+        labels = result_rows(page).locator(".result-no-picture")
+        expect(labels).to_have_text(["Picture not shared", "No picture"])
+        # It stays within the place of the picture.
+        assert labels.first.evaluate(
+            "label => label.scrollHeight <= label.clientHeight"
+            " && label.scrollWidth <= label.clientWidth"
+        )
+
+
 def test_found_text_is_only_text(
     browser: Browser, titled: Path, tmp_path: Path, museum: Museum
 ) -> None:

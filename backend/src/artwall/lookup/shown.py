@@ -93,6 +93,7 @@ def shown_result(result: SourceResult) -> dict[str, Any]:
     del shown["details_id"]
     del shown["names"]
     del shown["wikidata_id"]
+    del shown["picture_not_shared"]
     return shown
 
 
@@ -105,6 +106,7 @@ def payload_of(reference: str, result: SourceResult) -> dict[str, Any]:
         **shown,
         "has_more": result.details_id is not None,
         "picture_url": picture and f"/api/lookup/pictures/{reference}",
+        "picture_not_shared": result.picture_not_shared,
     }
 
 

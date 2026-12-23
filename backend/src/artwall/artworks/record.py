@@ -44,6 +44,9 @@ class Candidate:
     why: str
     # What to ask its source by for the details that are missing here, if any are.
     details_id: str | None = None
+    # Whether its source only shows the picture on its own page. False also for the
+    # results that were kept before Artwall asked.
+    picture_not_shared: bool = False
 
 
 @dataclass(frozen=True)
