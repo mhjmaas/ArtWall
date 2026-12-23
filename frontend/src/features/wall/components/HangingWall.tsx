@@ -22,6 +22,8 @@ import { artworkAt, type FilterState, type WallState } from "@/lib/wallState";
 // Room for a label with a title on two lines.
 const LABEL_HEIGHT = 80;
 const LABEL_GAP = 8;
+// The tile of plaster.webp, as wall.css repeats it.
+const PLASTER_WIDTH = 512;
 
 interface HangingWallProps {
   batches: WallState["batches"];
@@ -200,6 +202,8 @@ export default function HangingWall({
   const runStyle: CSSProperties & Record<"--wall-frame-width", string> = {
     width: scroll.runWidth,
     "--wall-frame-width": `${hang.frameWidth}px`,
+    // The plaster stays with the art when a long wall slides along behind the run.
+    backgroundPositionX: -(origin % PLASTER_WIDTH),
   };
   return (
     <div
@@ -213,7 +217,8 @@ export default function HangingWall({
         }
       }}
     >
-      <div className="relative h-full" style={runStyle}>
+      <div className="wall-run" style={runStyle}>
+        <div className="wall-run-light" aria-hidden="true" />
         {hang.logo && logoX !== null && logoX >= origin && (
           <PaintedLogo place={{ ...hang.logo, x: logoX }} origin={origin} />
         )}

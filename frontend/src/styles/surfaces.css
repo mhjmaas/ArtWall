@@ -9,17 +9,20 @@
     --surface-soft: var(--color-on-wall-soft);
     --surface-fill-ink: var(--color-ledge);
 
+    --wall-light:
+      radial-gradient(120% 90% at 22% -10%, var(--color-glow), transparent 62%),
+      linear-gradient(
+        transparent 70%,
+        color-mix(in srgb, var(--color-shade) 10%, transparent)
+      );
+
     position: relative;
     isolation: isolate;
     /* Frame shadows and evening light must not widen the page. */
     overflow-x: clip;
     background-color: var(--surface);
     background-image:
-      radial-gradient(120% 90% at 22% -10%, var(--color-glow), transparent 62%),
-      linear-gradient(
-        transparent 70%,
-        color-mix(in srgb, var(--color-shade) 10%, transparent)
-      ),
+      var(--wall-light),
       url("../assets/plaster.webp");
     background-size:
       auto,
