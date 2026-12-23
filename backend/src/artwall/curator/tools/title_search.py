@@ -14,6 +14,7 @@ import time
 from dataclasses import dataclass, replace
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.search_text import name_key
 from artwall.curator.tools.answers import MAX_ANSWER_CHARACTERS
 from artwall.curator.tools.compared import SECONDS_TO_DECIDE, Users, passed_by
 from artwall.curator.tools.searching import (
@@ -209,6 +210,7 @@ async def _search(
     searched.add(artwork_id)
     words = artwork_id, words_key(title.words)
     workbench.compared_words.add(words)
+    workbench.searched_names.add(name_key(title.words))
     started = time.monotonic()
     before = workbench.title_seconds.get(artwork_id, 0.0)
 

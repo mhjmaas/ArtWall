@@ -31,6 +31,7 @@ from artwall.curator.tools.references import (
 )
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.web.reading import best_parts
+from artwall.curator.tools.web.sources_of_title import search_named_title
 from artwall.curator.web_task import Lead, Named
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import clean_line, parse_year, shortened
@@ -60,6 +61,12 @@ SAVE_NOT_CONFIRMED = (
     "Save the details with save_details, with this reference as result and without a"
     " description. Artwall marks the match as not confirmed, because {why}."
 )
+SAVE_FROM_SOURCE = (
+    "The sources have this work too, and one of their results shows the same picture."
+    " Save the details with that result's reference instead of this one, since its"
+    " record tells more: its date, style, and tags."
+)
+SOURCES_NOT_SAME = "The sources have no result with this picture under that title. "
 NOT_THE_SAME_PICTURE = "it did not recognize the work in the picture itself"
 ONLY_ONE_SITE = (
     "only {site} gives this title. Another website that shows the work and has the same"
@@ -140,14 +147,24 @@ async def name_web_work(
     else:
         why = ONLY_ONE_SITE.format(site=site) if recognized else NOT_THE_SAME_PICTURE
         what_next = SAVE_NOT_CONFIRMED.format(why=why)
-    return Answer(
-        {
-            **result_for_model(reference, result),
-            "confirmed": proven,
-            "next": what_next,
-        },
-        (_taken_from(facts),),
-    )
+    value: dict[str, object] = {
+        **result_for_model(reference, result),
+        "confirmed": proven,
+        "next": what_next,
+    }
+    steps: tuple[str, ...] = (_taken_from(facts),)
+    # The sources hold the same work with a record of their own, which is searched for
+    # by its title, and compared with the picture of a work of the task.
+    works = recognized or list(workbench.artwork_ids)
+    found = await search_named_title(ctx, works[0], named.value) if works else None
+    if found is not None:
+        value["sources_with_title"] = found.answer.value
+        steps += found.answer.steps
+        if found.recognized:
+            value["next"] = SAVE_FROM_SOURCE
+        else:
+            value["next"] = SOURCES_NOT_SAME + what_next
+    return Answer(value, steps)
 
 
 def _checked(

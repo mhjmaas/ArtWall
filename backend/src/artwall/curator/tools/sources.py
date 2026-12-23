@@ -13,6 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import Field
 from pydantic_ai import RunContext
 
+from artwall.artworks.search_text import name_key
 from artwall.curator.exceptions import (
     NOT_THERE,
     WIKIART_LAST,
@@ -76,6 +77,7 @@ async def search_sources(
     in_use = await switched_on(ctx.deps)
     if in_use.none:
         raise ToolProblemError("search the sources", "No source is switched on.")
+    ctx.deps.searched_names.add(name_key(words))
     if users is not None:
         ctx.deps.compared_words.add((users[0].id, words_key(words)))
     asked = await ask_each(ctx.deps, in_use.first, words, users)
