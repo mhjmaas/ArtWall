@@ -122,17 +122,6 @@
     border-inline-start: 1px solid var(--color-ledge-line);
   }
 
-  /* A click beside the pictures closes the drawer, and the wall says so. */
-  .wall-beside-drawer::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: color-mix(in srgb, var(--color-shade) 7%, transparent);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--duration-lift) var(--ease-settle);
-  }
-
   .drawer-bar,
   .drawer-form {
     display: flex;
@@ -215,11 +204,6 @@
   @media (hover: hover) {
     .drawer-tab:hover:not([aria-selected="true"]) {
       background: var(--color-ledge-line);
-    }
-
-    /* Not over an artwork, which opens. */
-    .wall-beside-drawer:hover:not(:has(a[href]:hover, button:hover))::after {
-      opacity: 1;
     }
   }
 
