@@ -89,6 +89,11 @@ def step_count(page: Page) -> Locator:
     return ledge(page).get_by_role("status")
 
 
+def logo(page: Page) -> Locator:
+    """Return the logo, on the wall or on the ledge."""
+    return page.locator(".first-setup").get_by_role("img", name="Artwall")
+
+
 def way(page: Page, name: str) -> Locator:
     """Return the button that leads back or on: Back, Next, or Skip for now. It is at
     the foot of the step's label, or on the ledge in smaller windows."""

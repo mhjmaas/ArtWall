@@ -85,12 +85,10 @@
     font-size: 1.0625rem;
   }
 
+  /* Its place stays without the logo, so that the step does not move. */
   .first-setup-mark {
-    font-family: var(--font-wall);
-    font-size: 1.6875rem;
-    font-weight: 700;
-    letter-spacing: -0.02em;
-    line-height: 44px;
+    flex: none;
+    min-width: 60px;
   }
 
   .first-setup-panel {
@@ -214,13 +212,36 @@
     /* It grows and shrinks with every step of the Curator, so its top stays where
        it is, about where it would be in the middle of the window. */
     .first-setup-main:has(.first-setup-stack) {
+      --setup-top: max(24px, 50dvh - 450px);
+
       align-content: start;
       align-items: start;
-      padding-top: max(24px, 50dvh - 450px);
+      padding-top: var(--setup-top);
     }
 
     .first-setup-points {
       display: block;
+    }
+  }
+
+  /* The words stay clear of the logo, which is painted above them, and in the middle
+     as long as that leaves room for it. As in logo.css. */
+  @media (width >= 64rem) and (height >= 40rem) {
+    .first-setup-side {
+      --words-start: 150px;
+
+      display: grid;
+      align-self: stretch;
+      grid-template-rows: minmax(calc(var(--words-start) - 24px), 1fr) auto 1fr;
+    }
+
+    .first-setup-say {
+      grid-row: 2;
+    }
+
+    .first-setup-main:has(.first-setup-stack) .first-setup-side {
+      grid-template-rows: max(0px, var(--words-start) - var(--setup-top)) auto;
+      align-self: start;
     }
   }
 }

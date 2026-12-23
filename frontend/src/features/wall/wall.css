@@ -21,16 +21,6 @@
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  .wordmark {
-    height: 46px;
-    cursor: pointer;
-    font-family: var(--font-wall);
-    font-size: 1.6875rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 44px;
-  }
-
   /* Phones and tablets have no room for it. The media query at the end brings it
      in. */
   .wall-map {

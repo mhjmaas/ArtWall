@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import CardFoot from "@/components/CardFoot";
+import Logo from "@/components/Logo";
 import { useRoomForCardFoot } from "@/hooks/useRoomForCardFoot";
 import type { StepWords } from "./stepWords";
 
@@ -60,10 +61,12 @@ export default function FirstSetupPage({
   // As on the wall, the ledge comes first in the page and only looks last.
   return (
     <div className="wall-surface first-setup">
+      <Logo painted />
       <header className="detail-header">
         <div className="wall-ledge form-ledge cards-ledge ledge">
           {(!roomForFoot && back) || (
-            <span className="first-setup-mark">Artwall</span>
+            // With room for the foot, the logo is on the wall instead.
+            <span className="first-setup-mark">{!roomForFoot && <Logo />}</span>
           )}
           <p role="status" className="edit-count">
             {number === null ? "Trying the Curator" : `Step ${number} of 6`}
@@ -72,33 +75,35 @@ export default function FirstSetupPage({
         </div>
       </header>
       <main className="first-setup-main">
-        <div className="first-setup-say">
-          <h1>{words.question}</h1>
-          <p>{words.text}</p>
-          {words.points && (
-            <ul className="first-setup-points">
-              {words.points.map((point) => (
-                <li key={point}>{point}</li>
-              ))}
-            </ul>
-          )}
-          {words.more && <p className="max-sm:hidden">{words.more}</p>}
-          {words.note && <p className="first-setup-note">{words.note}</p>}
-          {problem && (
-            <p className="first-setup-problem" role="alert">
-              {problem}
-            </p>
-          )}
-          {ways}
-          {onLater && (
-            <button
-              type="button"
-              className="text-link first-setup-later"
-              onClick={onLater}
-            >
-              Finish later
-            </button>
-          )}
+        <div className="first-setup-side">
+          <div className="first-setup-say">
+            <h1>{words.question}</h1>
+            <p>{words.text}</p>
+            {words.points && (
+              <ul className="first-setup-points">
+                {words.points.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
+            )}
+            {words.more && <p className="max-sm:hidden">{words.more}</p>}
+            {words.note && <p className="first-setup-note">{words.note}</p>}
+            {problem && (
+              <p className="first-setup-problem" role="alert">
+                {problem}
+              </p>
+            )}
+            {ways}
+            {onLater && (
+              <button
+                type="button"
+                className="text-link first-setup-later"
+                onClick={onLater}
+              >
+                Finish later
+              </button>
+            )}
+          </div>
         </div>
         <div className="first-setup-column">
           {children}

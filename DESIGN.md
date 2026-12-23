@@ -149,9 +149,22 @@ Behind transparent parts of an artwork is `picture-ground`, `#98a19d` in both li
 
 All text meets 4.5:1 on its surface in both lights.
 
+## Logo
+
+The name on two lines, "Art" above "wa", like the title of an exhibition. The two l's of "wall" run the full height. They are the wall, and "Art" stands against it.
+
+- **One ink in two strengths:** "wall" is at 60% of "Art", so the two l's read as a part of "wa" and the wall steps back behind the art. The surface gives the ink, so it is pale in the evening. It is never red. Where only one strength is possible, all of it is at full strength.
+- **On the ledge** (`Logo`): 44px high, at the left end.
+- **On the wall** (`Logo painted`): 84px high in the first-time setup, and only on a wall without art. It is paint, with the grain of the plaster on it. It starts in line with the cards and stays where it is while they change.
+- **Never twice on a screen:** while it is on the wall, its place on the ledge is empty.
+- **Small form:** A above w against the same two l's, for app icons and wherever the logo would be under 40px high.
+- **Free space:** as much as the two l's are wide, on every side.
+
+The letters are Ysabeau 600. `frontend/src/assets/logo.svg` has the shape and both strengths. The small form is `frontend/public/icon.svg`, for the browser's tab. `apple-touch-icon.png` beside it and `home_assistant/icon.png` are the same, on plaster.
+
 ## Typography
 
-**Wall lettering:** Ysabeau 600, 44 to 78px. Words painted on the wall (40 to 52px on an empty wall), and the wordmark, which is 27px outside the wall's own heading.
+**Wall lettering:** Ysabeau 600, 44 to 78px. Words painted on the wall (40 to 52px on an empty wall).
 **Labels, lists, and controls:** Ysabeau Office 500, 600, and 700.
 
 Both are bundled with the app in their Latin and Latin Extended subsets and served by Artwall itself. Their license ships as `/static/ysabeau-OFL.txt`.
@@ -266,7 +279,7 @@ On the wall, `HangingLabel` shows the title and artist under an artwork that is 
 
 On a large screen the ends of the ledge are far from the card that the user works in. So what finishes that work stands at the foot of the card (`CardFoot`), and the ledge is only for getting around. The foot stays in view while the card scrolls, behind a thin line on the card's own ground. From the left it has what changed, the way out, and the main button last. It is there from 1024px wide and 640px high, and for the edit form from 1200px, where that is beside the artwork. In smaller windows, and so on phones and most tablets, the same controls are on the ledge.
 
-The steps of the first-time setup have "Back" at the left of their foot, and "Skip for now" or "Next" at the right, with the number of the step on the ledge. On pages with cards in the middle (`.cards-ledge`), what is on the ledge starts and ends in line with the cards, so that "Back to the wall" is right below them.
+The steps of the first-time setup have "Back" at the left of their foot, and "Skip for now" or "Next" at the right, with the number of the step on the ledge. The logo is painted on the wall above the question then, and the words keep clear of it. In smaller windows it is at the left end of the ledge on the first step, where "Back" is on the others. On pages with cards in the middle (`.cards-ledge`), what is on the ledge starts and ends in line with the cards, so that "Back to the wall" is right below them.
 
 ### Metadata sources
 
@@ -292,7 +305,7 @@ After a send the label returns, with "Now on the Living Room Frame." under it in
 
 ### Ledge
 
-`.ledge` holds controls. Under the wall it is 76px high, or 72px on phones, with the wordmark, the search field, and the Filters button from the left. Phones leave the wordmark out. The filter drawer opens above it. While it is open, the Filters button, the map, and the icon buttons make room for one filled button that counts the matches, "Show 3,902 works", and closes the drawer. The ledge is 72px high then, with a line instead of its lip.
+`.ledge` holds controls. Under the wall it is 76px high, or 72px on phones, with the logo, the search field, and the Filters button from the left. Phones leave the logo out. The filter drawer opens above it. While it is open, the Filters button, the map, and the icon buttons make room for one filled button that counts the matches, "Show 3,902 works", and closes the drawer. The ledge is 72px high then, with a line instead of its lip.
 
 Under the detail page it holds the way back to the wall on the left, and the arrows to the previous and next artwork in the middle with the position between them, such as "12 of 745", or "Harbours and Boats, 12 of 1,276" where works hang in several sections. Phones leave the position out. "Random work" stands at the right end: in words from 1200px wide, as an icon on tablets, and not on phones, where the wall offers it. The actions for the artwork, Favorite and Send to Frame, join on the right before it while the label hangs below the artwork, with Favorite as its heart alone, and otherwise hang under the label.
 

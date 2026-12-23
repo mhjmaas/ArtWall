@@ -35,6 +35,7 @@ def test_the_gateway_gets_pages_under_its_prefix(settings: Settings) -> None:
             assert f'name="artwall-prefix" content="{PREFIX}"' in page
             assert f'src="{PREFIX}/static/assets/' in page
             assert f'href="{PREFIX}/static/assets/' in page
+            assert f'href="{PREFIX}/static/icon.svg"' in page
             assert '"./' not in page
         assert client.get("/api/art", headers=THROUGH).status_code == 200
 

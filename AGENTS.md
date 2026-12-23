@@ -77,7 +77,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, keeping the address in Home Assistant, and the wall's place |
-| `styles/` | Global CSS: fonts, tokens, surfaces, controls, and frames |
+| `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, and frames |
 
 ## Coding standards
 

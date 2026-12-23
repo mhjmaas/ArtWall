@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { reasonOf } from "@/lib/api";
+import Logo from "@/components/Logo";
 import { askQueue } from "@/features/curator/queueApi";
 import ModelPanel from "@/features/curator/ModelPanel";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
@@ -98,6 +99,7 @@ export default function FirstSetupScreen({
     // Until it is known which step the user was at.
     return (
       <div className="wall-surface first-setup">
+        <Logo painted />
         {setup.problem && <p role="alert">{setup.problem}</p>}
       </div>
     );

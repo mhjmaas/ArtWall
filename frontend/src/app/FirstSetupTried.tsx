@@ -1,3 +1,4 @@
+import Logo from "@/components/Logo";
 import { useQueue } from "@/features/curator/useQueue";
 import TryingWorks from "@/features/curator/TryingWorks";
 import TriedWorks from "@/features/curating/TriedWorks";
@@ -33,7 +34,11 @@ export default function FirstSetupTried({
   const { works } = tried;
   const waiting = works?.some((work) => work.curation_status === "waiting");
   if (!works || (waiting && !status)) {
-    return <div className="wall-surface first-setup" />;
+    return (
+      <div className="wall-surface first-setup">
+        <Logo painted />
+      </div>
+    );
   }
   // The art that is still to curate.
   const more = status?.more;

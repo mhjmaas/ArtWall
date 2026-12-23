@@ -1,0 +1,47 @@
+/* The logo: "Art" in ink, and "wall" at 60% of that, so that the two tall l's read as
+   a part of "wall". The shape and both strengths are in logo.svg, and the surface
+   gives the ink. */
+
+@layer components {
+  .logo {
+    display: block;
+    flex: none;
+    height: 44px;
+    aspect-ratio: 666.7 / 486.3;
+    background-color: var(--surface-ink);
+    mask: url("../assets/logo.svg") center / contain no-repeat;
+  }
+
+  /* On the wall it is paint, so it has the grain of the plaster. */
+  .logo-painted {
+    position: absolute;
+    z-index: -1;
+    top: 26px;
+    /* In line with the cards in the middle of the page. */
+    inset-inline-start: max(
+      40px,
+      env(safe-area-inset-left),
+      (100% - var(--cards-width)) / 2
+    );
+    display: none;
+    height: 84px;
+    background-image: url("../assets/plaster.webp");
+    background-size: 512px 512px;
+    /* Stronger than on the wall, because the ink takes less of it. */
+    background-blend-mode: hard-light;
+  }
+
+  /* As in useRoomForCardFoot.ts. In smaller windows the logo is on the ledge. */
+  @media (width >= 64rem) and (height >= 40rem) {
+    .logo-painted {
+      display: block;
+    }
+  }
+
+  @media (forced-colors: active) {
+    .logo {
+      background: CanvasText;
+      forced-color-adjust: none;
+    }
+  }
+}

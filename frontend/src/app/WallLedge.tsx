@@ -1,4 +1,5 @@
 import { useRef, type ReactNode } from "react";
+import Logo from "@/components/Logo";
 import { RandomIconButton } from "@/features/random-work/RandomWork";
 import type { Rows } from "@/lib/hangGroups";
 import SearchField from "@/features/filters/components/SearchField";
@@ -69,11 +70,11 @@ export default function WallLedge({
     <div className={`wall-ledge ledge ${drawer.open ? "wall-ledge-finding" : ""}`}>
       <button
         type="button"
-        className="wordmark hidden sm:block"
+        className="hidden flex-none cursor-pointer sm:block"
         aria-label="Artwall, back to the start of the wall"
         onClick={onHome}
       >
-        Artwall
+        <Logo />
       </button>
       <SearchField
         filters={filters}
