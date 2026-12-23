@@ -62,7 +62,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/wall/` | The infinite artwork wall: its hang, map, menu, groups, steps, lights, and scans |
 | `features/random-work/` | Random work, and loading its pictures ahead |
 | `features/filters/` | The filter drawer, its options and matches, the search field, and saving a search as a collection |
-| `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, and the zoom from the wall |
+| `features/detail/` | An artwork's page: hanging, navigation, label, original, favorite, the zoom from the wall, and making room for the edit form |
 | `features/edit/` | The edit form, its fields, found values, saving them, and keeping unsaved edits as a draft |
 | `features/lookup/` | The lookup panel and its results, the metadata sources page with the keys of WikiArt, and choosing sources in the first-time setup |
 | `features/sending/` | The send button with the choice between Frames, the send panel, and mats |

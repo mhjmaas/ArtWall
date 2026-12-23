@@ -1,0 +1,183 @@
+/* Editing makes room for the form: the artworks at both sides go off the screen,
+   while the one in the middle glides to its place beside the form. The label grows
+   into the form as one card: its words fade out, and the fields fade in once there
+   is room. The buttons under it move down with its foot as they fade out. Closing
+   the form does all of it the other way round. The ledge changes at once and keeps
+   working. useEditMove.ts sets data-edit for as long as the move lasts, and measures
+   how far things go. */
+
+@layer components {
+  :root[data-edit] {
+    /* Past the edge, so that no shadow is left in view. */
+    --edit-shadow-room: 100px;
+
+    view-transition-name: none;
+  }
+
+  :root[data-edit] .detail-picture > .framed-picture {
+    view-transition-name: edit-artwork;
+  }
+
+  :root[data-edit] .detail-neighbor-previous {
+    view-transition-name: edit-previous;
+  }
+
+  :root[data-edit] .detail-neighbor-next {
+    view-transition-name: edit-next;
+  }
+
+  /* One card only, because a name that is there twice stops the whole move. The
+     lookup is the card where it takes the form's place. */
+  :root[data-edit]
+    .detail-side
+    > :is(.detail-label, .edit-form, .lookup-panel):not(.edit-form + .lookup-panel) {
+    view-transition-name: edit-card;
+  }
+
+  :root[data-edit] .detail-side > .detail-actions {
+    view-transition-name: edit-actions;
+  }
+
+  /* What the form may ask first, in front of the card. */
+  :root[data-edit] .question-dialog {
+    view-transition-name: edit-question;
+  }
+
+  /* Everything moves behind the ledge, as it hangs there. The ledge takes no part,
+     because it could not be pressed until the move is over. */
+  :root[data-edit]::view-transition {
+    clip-path: inset(
+      0 0 calc(var(--ledge-height) + env(safe-area-inset-bottom)) 0
+    );
+  }
+
+  :root[data-edit]::view-transition-group(*),
+  :root[data-edit]::view-transition-image-pair(*),
+  :root[data-edit]::view-transition-old(*),
+  :root[data-edit]::view-transition-new(*) {
+    animation-duration: var(--duration-edit);
+    animation-timing-function: var(--ease-glide);
+    animation-fill-mode: both;
+  }
+
+  :root[data-edit]::view-transition-old(edit-previous) {
+    animation-name: edit-previous-away;
+  }
+
+  :root[data-edit]::view-transition-old(edit-next) {
+    animation-name: edit-next-away;
+  }
+
+  :root[data-edit]::view-transition-new(edit-previous) {
+    animation-name: edit-previous-back;
+  }
+
+  :root[data-edit]::view-transition-new(edit-next) {
+    animation-name: edit-next-back;
+  }
+
+  /* Over the card, whose top it passes in smaller windows. */
+  :root[data-edit]::view-transition-group(edit-artwork) {
+    z-index: 1;
+  }
+
+  :root[data-edit]::view-transition-group(edit-question) {
+    z-index: 2;
+  }
+
+  /* The card itself. What is on it keeps its size and is cut off at the edges,
+     without the shadows that the pictures of the label and the form have. */
+  :root[data-edit]::view-transition-group(edit-card) {
+    background: var(--color-label);
+    box-shadow: var(--shadow-label);
+  }
+
+  :root[data-edit]::view-transition-image-pair(edit-card) {
+    overflow: clip;
+  }
+
+  :root[data-edit]::view-transition-old(edit-card),
+  :root[data-edit]::view-transition-new(edit-card) {
+    overflow: clip;
+    width: auto;
+    height: auto;
+    /* A shadow can still show along an edge that is not on a whole pixel. */
+    clip-path: inset(0 1px 1px 0);
+    mix-blend-mode: normal;
+  }
+
+  :root[data-edit]::view-transition-old(edit-card) {
+    animation: edit-fade-out calc(var(--duration-edit) * 0.3) ease-out both;
+  }
+
+  :root[data-edit]::view-transition-new(edit-card) {
+    animation: edit-fade-in calc(var(--duration-edit) * 0.5) ease-out both;
+    animation-delay: calc(var(--duration-edit) * 0.35);
+  }
+
+  /* They go as far as the foot of the card and as fast, so it never reaches them. */
+  :root[data-edit]::view-transition-old(edit-actions) {
+    animation:
+      edit-actions-away var(--duration-edit) var(--ease-glide) both,
+      edit-fade-out calc(var(--duration-edit) * 0.6) ease-in both;
+  }
+
+  :root[data-edit]::view-transition-new(edit-actions) {
+    animation:
+      edit-actions-back var(--duration-edit) var(--ease-glide) both,
+      edit-fade-in calc(var(--duration-edit) * 0.6) ease-out
+        calc(var(--duration-edit) * 0.4) both;
+  }
+
+  @keyframes edit-fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+
+  @keyframes edit-fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes edit-actions-away {
+    to {
+      transform: translate(var(--card-moves-across), var(--card-grows-down));
+    }
+  }
+
+  @keyframes edit-actions-back {
+    from {
+      transform: translate(var(--card-moves-across), var(--card-grows-down));
+    }
+  }
+
+  @keyframes edit-previous-away {
+    to {
+      transform: translateX(
+        calc(-1 * (var(--previous-in-view) + var(--edit-shadow-room)))
+      );
+    }
+  }
+
+  @keyframes edit-next-away {
+    to {
+      transform: translateX(calc(var(--next-in-view) + var(--edit-shadow-room)));
+    }
+  }
+
+  @keyframes edit-previous-back {
+    from {
+      transform: translateX(
+        calc(-1 * (var(--previous-in-view) + var(--edit-shadow-room)))
+      );
+    }
+  }
+
+  @keyframes edit-next-back {
+    from {
+      transform: translateX(calc(var(--next-in-view) + var(--edit-shadow-room)));
+    }
+  }
+}

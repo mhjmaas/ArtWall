@@ -31,8 +31,13 @@ def opened_artwork(
         wait_for_artwork(page)
         artwork_link(page, link_title).click()
         page.get_by_role("heading", level=1, name=link_title).wait_for()
-        page.locator(".detail-label[aria-busy='false']").wait_for()
+        wait_for_details(page)
         yield page
+
+
+def wait_for_details(page: Page) -> None:
+    """Wait until everything about the artwork is on its label."""
+    page.locator(".detail-label[aria-busy='false']").wait_for()
 
 
 def label_of(page: Page) -> Locator:

@@ -16,6 +16,7 @@
 @import "../features/curating/curating.css";
 @import "../features/detail/detail-ledge.css";
 @import "../features/detail/detail-slide.css";
+@import "../features/detail/detail-edit.css";
 @import "../features/detail/detail-zoom.css";
 @import "../features/sending/send.css";
 @import "../features/sending/frame-choice.css";

@@ -15,6 +15,7 @@ import SendPanel, { SendLedge } from "@/features/sending/SendPanel";
 import { useArtwork } from "@/features/detail/useArtwork";
 import { useBehindSources } from "@/features/detail/useBehindSources";
 import { useDetailMoves } from "@/features/detail/useDetailMoves";
+import { useEditMove } from "@/features/detail/useEditMove";
 import { useEditing } from "@/features/edit/useEditing";
 import { useFavorite } from "@/features/detail/useFavorite";
 import { useLookup } from "@/features/lookup/useLookup";
@@ -117,13 +118,19 @@ export default function ArtworkDetail({
     hungBeside(0) ?? chosen?.artwork,
     state.snapshot,
   );
+  const changeEditing = useEditMove({
+    artworkId,
+    editing: editingOpen,
+    covered,
+    onEditingChange,
+  });
   const editing = useEditing({
     artworkId,
     artwork,
     snapshot: state.snapshot,
     open: editingOpen,
     missing,
-    onOpenChange: onEditingChange,
+    onOpenChange: changeEditing,
     onSaved: (saved) => {
       replace(saved);
       onEdited(saved);

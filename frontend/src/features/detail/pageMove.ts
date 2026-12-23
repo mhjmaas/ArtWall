@@ -1,0 +1,41 @@
+/** What moves on the detail page, as the root element's data attribute names it. */
+type Move = "slide" | "edit";
+
+const underWay: Partial<Record<Move, ViewTransition>> = {};
+
+/** The browser can move things between two pictures of the page, and may. */
+export function canMove(): boolean {
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return !still && typeof document.startViewTransition === "function";
+}
+
+/**
+ * Change the page while the browser moves what is on it from its old place to its
+ * new one. The data attribute names what moves and tells the direction for as long
+ * as that takes. A move that starts during another one ends that one where it was
+ * going.
+ */
+export function startMove(
+  move: Move,
+  direction: string,
+  /** Has changed the page when it returns, so it renders at once. */
+  change: () => void,
+  /** The move is over, and no other of its kind has taken its place. */
+  onEnd?: () => void,
+): void {
+  const root = document.documentElement;
+  root.dataset[move] = direction;
+  const transition = document.startViewTransition(change);
+  underWay[move] = transition;
+  transition.ready.catch(() => {
+    // Rejects when nothing moves, as in a hidden tab. The page changes anyway.
+  });
+  const end = () => {
+    if (underWay[move] === transition) {
+      delete underWay[move];
+      delete root.dataset[move];
+      onEnd?.();
+    }
+  };
+  transition.finished.then(end, end);
+}

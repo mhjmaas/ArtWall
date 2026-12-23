@@ -1,4 +1,5 @@
 import { flushSync } from "react-dom";
+import { canMove } from "./pageMove";
 
 type Direction = "in" | "out";
 
@@ -48,8 +49,7 @@ function zoom(
   place: number | null,
   change: () => void,
 ) {
-  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (still || typeof document.startViewTransition !== "function") {
+  if (!canMove()) {
     change();
     return;
   }
