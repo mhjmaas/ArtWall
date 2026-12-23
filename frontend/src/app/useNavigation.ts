@@ -32,6 +32,7 @@ import { useDetailCheck } from "./useDetailCheck";
 import { useFormEntry } from "./useFormEntry";
 import { useChosenGroup } from "@/features/wall/hooks/useChosenGroup";
 import { useWallData } from "@/features/wall/hooks/useWallData";
+import { useRandomOpening } from "./useRandomOpening";
 import { useWallEntry } from "./useWallEntry";
 import { useWallReturn } from "./useWallReturn";
 import { groupOfFilters } from "@/lib/filterGrouping";
@@ -42,6 +43,13 @@ import {
   initialWallState,
   type FilterState,
 } from "@/lib/wallState";
+
+/** Whether an address is that of the wall with these filters. */
+function isWallWith(filters: FilterState, location: AppLocation): boolean {
+  const { detail, sources, setup, curator, firstSetup } = location;
+  const onPage = detail || sources || setup || curator || firstSetup;
+  return !onPage && wallPath(location.filters) === wallPath(filters);
+}
 
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
@@ -97,6 +105,13 @@ export function useNavigation() {
       return;
     }
     const location = currentLocation();
+    if (view.trip?.fromDetail && isWallWith(filters, location)) {
+      // Back from the work on its way. The wall stays where the trip is now.
+      pairRef.current = savedPair();
+      setView(WALL);
+      wallEntry.saveSoon();
+      return;
+    }
     const { detail, sources, setup, curator, firstSetup } = location;
     const openId = view.detail?.artworkId;
     if (openId && (view.setup ? detail : artworkBehindSetup() === openId)) {
@@ -151,6 +166,8 @@ export function useNavigation() {
   useEffect(() => {
     const follow = (event: PopStateEvent) => {
       if (!isMoveHeld()) {
+        // At once, and not only when the zoom that may follow changes the page.
+        stopTrip();
         wallReturnRef.current.followHistory(event, () =>
           followHistoryRef.current(),
         );
@@ -239,22 +256,24 @@ export function useNavigation() {
     artworkId: string,
     position: number | null,
     chosen: RandomChoice | null,
+    atOnce = false,
   ) => {
     const section = sectionAt(state, position);
     // Now, as a key may still move the wall while the zoom starts.
     saveWall();
-    wallReturn.open(artworkId, position, () => {
+    const open = () => {
       pairRef.current = {};
       pushEntry(
         { openedFromWall: true, section },
         detailPath(artworkId, filters),
       );
       showDetail(artworkId, false, chosen, section);
-    });
+    };
+    return wallReturn.open(artworkId, position, open, atOnce);
   };
   /** Open an artwork, at its place on the wall if it was opened there. */
   const openDetail = (artworkId: string, position: number | null = null) =>
-    closeFilters(() => openFromWall(artworkId, position, null));
+    closeFilters(() => void openFromWall(artworkId, position, null));
 
   /** Open a page of its own, one entry after the wall. */
   const openPage = (path: string, page: Partial<View>) =>
@@ -340,18 +359,18 @@ export function useNavigation() {
     }));
   };
 
-  const openRandom = (choice: RandomChoice) => {
-    if (view.editing) {
-      // It was asked for before that, and would take the form away.
-      return;
-    }
-    const { artwork, position } = choice;
-    if (view.detail) {
-      goOnTo(artwork.id, sectionAt(state, position), choice);
-    } else {
-      closeFilters(() => openFromWall(artwork.id, position, choice));
-    }
-  };
+  const { openRandom, glideRef, stopTrip } = useRandomOpening({
+    view,
+    setView,
+    state,
+    filters,
+    anchorRef,
+    wallReturn,
+    closeFilters,
+    openFromWall,
+    showDetail,
+    goOnTo,
+  });
 
   /** Leave a page for the one it was opened from, or else for the wall. */
   const closePage = () => {
@@ -433,7 +452,13 @@ export function useNavigation() {
     revealRef: wallReturn.revealRef,
     closedNote,
     forgetClosedNote: useCallback(() => setClosedNote(null), []),
-    saveWallSoon: wallEntry.saveSoon,
+    glideRef,
+    saveWallSoon: () => {
+      // Not over the address of the work that the wall is on its way to.
+      if (!view.trip?.fromDetail) {
+        wallEntry.saveSoon();
+      }
+    },
     changeFilters,
     grouping: {
       chosen: chosenGroup,

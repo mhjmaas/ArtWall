@@ -16,7 +16,7 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 
 ## The wall
 
-The wall scrolls sideways, folder by folder. The map below it shows every folder by its size, and takes you anywhere. The two buttons beside it step closer or back. **Random work** opens any artwork that matches your search and filters.
+The wall scrolls sideways, folder by folder. The map below it shows every folder by its size, and takes you anywhere. The two buttons beside it step closer or back. **Random work** takes you along the wall to any artwork that matches your search and filters, and opens it. Click anywhere or press Escape on the way to go straight to it.
 
 **Group the wall by** in the menu hangs it by style, artist, year, tag, or collection instead, and each device remembers its choice. A work with several tags or collections hangs in each of them. Works without one hang at the end, such as under "No style yet". Your favorites and saved searches are collections here too. When you pick filters, those make the groups: five artists are five groups. With several kinds of filter on, the kind with the most picks does.
 

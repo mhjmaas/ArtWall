@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import { zoomIn, zoomOut } from "@/features/detail/detailZoom";
+import { zoomIn, zoomOut, type Zoom } from "@/features/detail/detailZoom";
 import { inHomeAssistant } from "@/lib/navigation/homeAssistantFrame";
-import type { View } from "@/lib/navigation/navigationView";
+import { centered, type View } from "@/lib/navigation/navigationView";
 import { currentLocation, wallPath, type AppLocation } from "@/lib/navigation/routing";
 import { positionOf, type HungWall } from "@/lib/wallPlaces";
 import type { FilterState } from "@/lib/wallState";
@@ -43,9 +43,13 @@ export function useWallReturn(
     positionOf(wall, { artworkId, section: detail?.section });
 
   /** In a frame, Safari leaves the page empty until it is resized after a zoom out
-   * to a wall that it did not show before. The wall then comes at once. */
+   * to a wall that it did not show before. */
+  const canZoomOut = () =>
+    !inHomeAssistant || !isSafari || wallSeenRef.current;
+
+  /** Leave an artwork for the wall, which comes at once where it cannot zoom. */
   const leave = (artworkId: string, change: () => void) => {
-    if (inHomeAssistant && isSafari && !wallSeenRef.current) {
+    if (!canZoomOut()) {
       change();
     } else {
       zoomOut(artworkId, placeOf(artworkId), change);
@@ -70,20 +74,39 @@ export function useWallReturn(
         : null;
   };
 
-  /** Open an artwork from the wall, once. */
+  /** The way out to the wall from the open artwork, before a trip along it to another
+   * one, or null when the wall cannot show where it hangs. */
+  const wayOut = () => {
+    const artworkId = view.detail?.artworkId;
+    const place = artworkId ? placeOf(artworkId) : null;
+    if (!artworkId || place === null || !canZoomOut()) {
+      return null;
+    }
+    return {
+      anchor: centered(artworkId, place, view.detail?.section),
+      zoomOut: (change: () => void): Zoom => zoomOut(artworkId, place, change),
+    };
+  };
+
+  /** Open an artwork from the wall, once. Resolves when nothing moves any more. */
   const open = (
     artworkId: string,
     position: number | null,
     change: () => void,
-  ) => {
+    atOnce = false,
+  ): Promise<unknown> => {
     if (openingRef.current) {
-      return;
+      return Promise.resolve();
+    }
+    if (atOnce) {
+      change();
+      return Promise.resolve();
     }
     openingRef.current = true;
-    zoomIn(artworkId, position, () => {
+    return zoomIn(artworkId, position, () => {
       openingRef.current = false;
       change();
-    });
+    }).finished;
   };
 
   /** Follow Back or Forward, and zoom out when it leaves an artwork for the wall. */
@@ -112,5 +135,5 @@ export function useWallReturn(
     }
   };
 
-  return { revealRef, open, followHistory, close };
+  return { revealRef, wayOut, open, followHistory, close };
 }

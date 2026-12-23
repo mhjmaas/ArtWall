@@ -12,11 +12,32 @@ const UNPLACED_SCALE = 2.5;
 const WALL_WAIT_MS = 320;
 const WALL_STEP_MS = 16;
 
+// The frame settles so gently that it is as good as there at this share of the zoom.
+const LANDED_SHARE = 0.55;
+
 let zooming: ViewTransition | null = null;
+
+/** What a zoom comes to. Both resolve as well when it does not move or is skipped. */
+export interface Zoom {
+  /** The page has changed, and the frames are as good as in their places. */
+  landed: Promise<unknown>;
+  /** Nothing moves any more. */
+  finished: Promise<unknown>;
+}
+
+const NO_ZOOM: Zoom = {
+  landed: Promise.resolve(),
+  finished: Promise.resolve(),
+};
 
 /** A zoom is under way, so the detail page comes in without its own motion. */
 export function isZooming(): boolean {
   return document.documentElement.dataset.zoom !== undefined;
+}
+
+/** End a zoom that is under way where it was going. */
+export function skipZoom(): void {
+  zooming?.skipTransition();
 }
 
 /** Zoom in from an artwork on the wall to its detail page. */
@@ -24,8 +45,8 @@ export function zoomIn(
   artworkId: string,
   place: number | null,
   open: () => void,
-): void {
-  zoom("in", artworkId, place, open);
+): Zoom {
+  return zoom("in", artworkId, place, open);
 }
 
 /** Zoom out from an artwork's detail page to its place on the wall. */
@@ -33,8 +54,8 @@ export function zoomOut(
   artworkId: string,
   place: number | null,
   close: () => void,
-): void {
-  zoom("out", artworkId, place, close);
+): Zoom {
+  return zoom("out", artworkId, place, close);
 }
 
 /**
@@ -48,10 +69,10 @@ function zoom(
   artworkId: string,
   place: number | null,
   change: () => void,
-) {
+): Zoom {
   if (!canMove()) {
     change();
-    return;
+    return NO_ZOOM;
   }
   const root = document.documentElement;
   root.dataset.zoom = direction;
@@ -102,7 +123,23 @@ function zoom(
       delete root.dataset.zoom;
     }
   };
-  transition.finished.then(end, end);
+  const finished = transition.finished.then(end, end);
+  const landing = transition.ready.then(landed, () => finished);
+  return {
+    // Skipped before it started, it still has to change the page.
+    landed: transition.updateCallbackDone.then(() =>
+      Promise.race([landing, finished]),
+    ),
+    finished,
+  };
+}
+
+/** Wait until the frames are as good as in their places. */
+function landed(): Promise<void> {
+  const { delay, duration } = zoomTiming();
+  return new Promise((resolve) =>
+    window.setTimeout(resolve, delay + duration * LANDED_SHARE),
+  );
 }
 
 /**
@@ -163,14 +200,11 @@ function moveCamera(
     opacity: 0,
   };
   const away: Keyframe = { transformOrigin: "0 0", transform: "none", opacity: 1 };
-  const style = getComputedStyle(document.documentElement);
   return document.documentElement.animate(
     direction === "in" ? [away, closer] : [closer, away],
     {
       // As the frame's own move, so that it stays in its place on the wall.
-      duration: milliseconds(style.getPropertyValue("--duration-zoom")),
-      delay: milliseconds(style.getPropertyValue("--zoom-wait")),
-      easing: style.getPropertyValue("--ease-settle"),
+      ...zoomTiming(),
       fill: "both",
       pseudoElement:
         direction === "in"
@@ -178,6 +212,16 @@ function moveCamera(
           : "::view-transition-new(root)",
     },
   );
+}
+
+/** How the stylesheet times this zoom. */
+function zoomTiming() {
+  const style = getComputedStyle(document.documentElement);
+  return {
+    duration: milliseconds(style.getPropertyValue("--duration-zoom")),
+    delay: milliseconds(style.getPropertyValue("--zoom-wait")),
+    easing: style.getPropertyValue("--ease-settle"),
+  };
 }
 
 /** A CSS time, which the build may write in seconds. None is no time. */

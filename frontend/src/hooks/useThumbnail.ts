@@ -13,12 +13,14 @@ interface Thumbnail {
 const NEAR_SCREEN = "200px 600px";
 
 /** Show a thumbnail from the shared cache, held while its place is near the screen. */
-export function useThumbnail({
-  sha256,
-  thumbnail_url,
-}: Pick<Artwork, "sha256" | "thumbnail_url">): Thumbnail {
+export function useThumbnail(
+  { sha256, thumbnail_url }: Pick<Artwork, "sha256" | "thumbnail_url">,
+  /** Its place is about to come near. */
+  soon = false,
+): Thumbnail {
   const placeRef = useRef<HTMLDivElement>(null);
-  const [near, setNear] = useState(false);
+  const [nearNow, setNear] = useState(false);
+  const near = nearNow || soon;
   const [entry, setEntry] = useState(() => thumbnailCache.peek(sha256));
   const [failed, setFailed] = useState(false);
 

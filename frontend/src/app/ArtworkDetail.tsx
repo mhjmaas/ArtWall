@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Artwork, RandomChoice } from "@/lib/api";
 import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
@@ -101,6 +101,9 @@ export default function ArtworkDetail({
   onOpenSources,
 }: ArtworkDetailProps) {
   const mainRef = useRef<HTMLElement>(null);
+  // A text that comes with the page, as after a trip along the wall, is not announced.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => setSettled(true), []);
   const sending = useSending(artworkId, frames);
   const { position, gap, hungBeside, neighbors, isFirst, isLast, move, swipe } =
     useDetailMoves({
@@ -285,7 +288,7 @@ export default function ArtworkDetail({
       }
     >
       <p role="status" className="sr-only">
-        {moved && !form && announcement}
+        {settled && moved && !form && announcement}
       </p>
       <DetailHanging
         artwork={shown}

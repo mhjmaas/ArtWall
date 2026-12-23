@@ -5,7 +5,9 @@
    page fades in behind. The label grows out of the side towards the artwork
    as the artwork comes closer. Closing, it shrinks back into that side first,
    and the zoom follows a moment later, so that the artworks coming back do not
-   pass over it. The ledge stays where it is. detailZoom.ts sets data-zoom for as long as the zoom lasts. */
+   pass over it. The ledge stays where it is. detailZoom.ts sets data-zoom for as
+   long as the zoom lasts. On the way to a random work, useRandomTrip.ts sets
+   data-trip, and both zooms are quicker. */
 
 @layer components {
   :root[data-zoom] .detail-picture > .framed-picture {
@@ -28,6 +30,17 @@
   /* Closing waits for the label to be mostly gone. detailZoom.ts reads it too. */
   :root[data-zoom="out"] {
     --zoom-wait: 140ms;
+    --zoom-label-away: 220ms;
+  }
+
+  :root[data-trip][data-zoom="out"] {
+    --duration-zoom: 400ms;
+    --zoom-wait: 80ms;
+    --zoom-label-away: 120ms;
+  }
+
+  :root[data-trip][data-zoom="in"] {
+    --duration-zoom: 550ms;
   }
 
   :root[data-zoom="out"]::view-transition-group(*),
@@ -66,7 +79,7 @@
   }
 
   :root[data-zoom="out"]::view-transition-old(zoom-label) {
-    animation: zoom-label-shrink 220ms cubic-bezier(0.5, 0, 0.75, 0) both;
+    animation: zoom-label-shrink var(--zoom-label-away) cubic-bezier(0.5, 0, 0.75, 0) both;
     animation-delay: 0s;
   }
 

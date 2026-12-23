@@ -18,6 +18,8 @@ interface HungArtworkProps extends Place {
   /** Missing while it loads; an empty frame then holds its place. */
   artwork: Artwork | undefined;
   position: number;
+  /** The screen is about to come here. */
+  soon: boolean;
   /** Hang its label below it. */
   labelled: boolean;
   filters: FilterState;
@@ -37,6 +39,7 @@ interface HungArtworkProps extends Place {
 export default memo(function HungArtwork({
   artwork,
   position,
+  soon,
   labelled,
   filters,
   onFrame,
@@ -95,7 +98,7 @@ export default memo(function HungArtwork({
       onBlur={onLeave}
     >
       {artwork ? (
-        <ThumbnailPicture key={artwork.id} artwork={artwork}>
+        <ThumbnailPicture key={artwork.id} artwork={artwork} soon={soon}>
           {labelled && (
             <div className="framed-picture-label">
               <HangingLabel artwork={artwork} />

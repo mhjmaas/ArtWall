@@ -12,6 +12,17 @@ export interface OpenArtwork extends DetailLocation {
   section?: SectionId;
 }
 
+/** On the way to a random work, with the wall gliding along to it. */
+export interface RandomTrip {
+  choice: RandomChoice;
+  /** The position on the wall where it started. */
+  from: number;
+  /** Another artwork was open, and the address is already that of the next one. */
+  fromDetail: boolean;
+  /** The button that started it had the focus, and gets it back. */
+  hadFocus: boolean;
+}
+
 export interface View {
   /** Null when no artwork is open. */
   detail: OpenArtwork | null;
@@ -28,6 +39,10 @@ export interface View {
   moved: boolean;
   /** What is known about the artwork when it was chosen at random. */
   chosen: RandomChoice | null;
+  /** The wall shows only until the random work that it glides to opens. */
+  trip: RandomTrip | null;
+  /** The artwork came after such a trip, and its button takes the focus. */
+  randomFocused: boolean;
   /** The filters are open on the wall. */
   finding: boolean;
   /** The artwork's details are being edited. */
@@ -42,6 +57,8 @@ export const WALL: View = {
   firstSetup: false,
   moved: false,
   chosen: null,
+  trip: null,
+  randomFocused: false,
   finding: false,
   editing: false,
 };

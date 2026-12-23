@@ -28,6 +28,7 @@ import { WallWords } from "@/components/WallMessage";
 import { useFrames } from "@/hooks/useFrames";
 import { useChosenRows } from "@/features/wall/hooks/useChosenRows";
 import { useLights } from "@/features/wall/hooks/useLights";
+import { canMove } from "@/features/detail/pageMove";
 import { useRandomWork } from "@/features/random-work/useRandomWork";
 import { initialFilters, type FilterState } from "@/lib/wallState";
 
@@ -35,8 +36,17 @@ export default function App() {
   const navigation = useNavigation();
   const { wall, changeFilters } = navigation;
   const { state, filters } = wall;
-  const { detail, sources, setup, curator, firstSetup, moved, chosen, finding } =
-    navigation.view;
+  const {
+    detail,
+    sources,
+    setup,
+    curator,
+    firstSetup,
+    moved,
+    chosen,
+    trip,
+    finding,
+  } = navigation.view;
   const firstTime = useFirstSetup();
   const { progress } = firstTime;
   const neverOpened = progress !== null && !progress.finished && !progress.step;
@@ -51,10 +61,17 @@ export default function App() {
     view: navigation.view,
     onOpen: navigation.openRandom,
     onNothingLeft: () => void wall.reload(),
+    onChosen: (position) => {
+      // Without motion there is no trip that would show the wall around it.
+      if (canMove()) {
+        wall.loadAhead(position);
+      }
+    },
   });
 
   // The setup opens by itself once, on the first visit to the wall.
-  const atWall = !detail && !sources && !setup && !curator && !firstSetup;
+  const atWall =
+    !detail && !sources && !setup && !curator && !firstSetup && !trip;
   useEffect(() => {
     if (neverOpened && atWall) {
       navigation.startFirstSetup();
@@ -166,6 +183,8 @@ export default function App() {
         frames={frames}
         anchorRef={navigation.anchorRef}
         revealRef={navigation.revealRef}
+        glideRef={navigation.glideRef}
+        travelling={trip !== null}
         onAnchor={navigation.saveWallSoon}
         closedNote={navigation.closedNote}
         onClosedNoteRead={navigation.forgetClosedNote}

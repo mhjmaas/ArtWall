@@ -9,6 +9,8 @@ New:
   Tavily or the address of your own SearXNG.
 - The menu is shorter. It tells what the Curator does, and you can pause it there. Rescan
   art is a small button now, until your art needs it.
+- Random work takes you along the wall to the work, and then zooms in on it. Click
+  anywhere or press Escape to go straight there.
 
 Changed:
 

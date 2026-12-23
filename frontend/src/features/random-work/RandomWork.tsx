@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import IconButton from "@/components/IconButton";
 import type { RandomWork } from "./useRandomWork";
 import { ErrorNotice } from "@/components/WallMessage";
@@ -46,8 +47,17 @@ function RandomTextButton({
 
 /** At the end of the detail page's ledge: an icon on tablets, words from 1200px. */
 export function RandomLedgeButton({ random }: RandomProps) {
+  const areaRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (random.takesFocus) {
+      // Only the one that shows can take it.
+      for (const button of areaRef.current?.querySelectorAll("button") ?? []) {
+        button.focus({ preventScroll: true });
+      }
+    }
+  }, []);
   return (
-    <>
+    <div ref={areaRef} className="contents">
       <span className="max-sm:hidden min-[75rem]:hidden">
         <RandomIconButton random={random} />
       </span>
@@ -56,7 +66,7 @@ export function RandomLedgeButton({ random }: RandomProps) {
         label="Random work"
         className="max-[75rem]:hidden"
       />
-    </>
+    </div>
   );
 }
 

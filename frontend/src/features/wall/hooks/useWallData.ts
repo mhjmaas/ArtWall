@@ -68,6 +68,8 @@ export function useWallData(
   const stateRef = useRef(state);
   const filtersRef = useRef(filters);
   const shownRef = useRef<PositionRange>(rangeAround(anchorRef.current));
+  // Where the user may go next, which loads after what is shown.
+  const aheadRef = useRef<PositionRange | null>(null);
   const requestsRef = useRef(new AbortController());
   const pendingRef = useRef(new Set<number>());
   // Kept for when the wall is the same again.
@@ -205,6 +207,9 @@ export function useWallData(
     [reload],
   );
 
+  const isAhead = (batch: number) =>
+    aheadRef.current !== null && batchesIn(aheadRef.current).includes(batch);
+
   const loadBatch = async (batch: number) => {
     const { signal } = requestsRef.current;
     const previous = stateRef.current.batches.get(batch - 1)?.at(-1);
@@ -234,6 +239,10 @@ export function useWallData(
     } catch (error: unknown) {
       if (!signal.aborted) {
         pendingRef.current.delete(batch);
+        if (!batchesIn(shownRef.current).includes(batch) && isAhead(batch)) {
+          // Nobody waits for it yet. Once the wall gets there, it is asked for again.
+          return;
+        }
         update({
           loadError: `More artwork could not be loaded. ${errorMessage(error)}`,
         });
@@ -241,13 +250,15 @@ export function useWallData(
     }
   };
 
-  /** Request what is missing from the part of the wall being shown. */
+  /** Request what is missing from the part of the wall being shown, and then from
+   * where the user may go next. */
   const fill = () => {
     const { batches, loading, total } = stateRef.current;
     if (loading || !pace.isResting()) {
       return;
     }
-    for (const batch of batchesIn(shownRef.current)) {
+    const ahead = aheadRef.current ? batchesIn(aheadRef.current) : [];
+    for (const batch of [...batchesIn(shownRef.current), ...ahead]) {
       if (pendingRef.current.size >= MAX_BATCH_REQUESTS) {
         return;
       }
@@ -272,6 +283,15 @@ export function useWallData(
     fillRef.current();
   }, [pace]);
 
+  /** Load the wall around a position ahead of time. */
+  const loadAhead = useCallback((position: number) => {
+    aheadRef.current = {
+      start: Math.max(0, position - PREFETCH),
+      end: position + PREFETCH,
+    };
+    fillRef.current();
+  }, []);
+
   useEffect(() => {
     void reload();
     return () => {
@@ -286,6 +306,7 @@ export function useWallData(
     setFilters(next);
     anchorRef.current = anchor;
     shownRef.current = rangeAround(anchor);
+    aheadRef.current = null;
     update({
       batches: new Map(),
       total: 0,
@@ -356,6 +377,7 @@ export function useWallData(
     filters,
     reload,
     showPositions,
+    loadAhead,
     restart,
     regroup,
     returnTo,

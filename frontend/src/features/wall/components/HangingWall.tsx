@@ -10,6 +10,7 @@ import type { Place } from "@/lib/hangGroups";
 import HangingLabel from "./HangingLabel";
 import HungArtwork from "./HungArtwork";
 import SectionHeading from "./SectionHeading";
+import type { GroupRange } from "@/features/wall/hooks/useWallGlide";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
 import { framesShowing } from "@/lib/frameWords";
 import type { Frame } from "@/lib/framesApi";
@@ -24,6 +25,8 @@ interface HangingWallProps {
   filters: FilterState;
   hang: Hang;
   scroll: WallScroll;
+  /** The groups that the wall is about to come out at. */
+  soon: GroupRange | null;
   frames: Frame[];
   onOpenDetail: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
@@ -85,11 +88,12 @@ export default function HangingWall({
   filters,
   hang,
   scroll,
+  soon,
   frames,
   onOpenDetail,
   onShow,
 }: HangingWallProps) {
-  const { scroller, origin, firstGroup, lastGroup } = scroll;
+  const { scroller, origin, runWidth, firstGroup, lastGroup } = scroll;
   const [focused, setFocused] = useState<number | null>(null);
   const [label, setLabel] = useState<WallLabel | null>(null);
 
@@ -109,6 +113,17 @@ export default function HangingWall({
       if (near >= 0 && near < hang.groupCount) {
         groups.add(near);
       }
+    }
+  }
+  const isSoon = (group: number) =>
+    soon !== null && group >= soon[0] && group <= soon[1];
+  for (let group = soon?.[0] ?? 0; isSoon(group); group += 1) {
+    // One beyond the run would make it longer.
+    const inRun = hang
+      .places(group)
+      .every(({ x, width }) => x >= origin && x + width <= origin + runWidth);
+    if (inRun) {
+      groups.add(group);
     }
   }
   const places = hungPlaces(
@@ -203,6 +218,7 @@ export default function HangingWall({
               {...place}
               x={place.x - origin}
               artwork={artwork}
+              soon={isSoon(hang.groupOf(place.position))}
               onFrame={artwork ? framesShowing(frames, artwork.id) : null}
               labelled={hang.labels}
               filters={filters}

@@ -19,6 +19,7 @@ import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
+import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
 import Menu from "./Menu";
@@ -48,6 +49,10 @@ interface ArtworkWallProps {
   anchorRef: RefObject<WallAnchor | null>;
   /** An artwork to bring onto the screen when the wall comes back, if it is not. */
   revealRef: RefObject<number | null>;
+  /** Glides the wall along to a random work. */
+  glideRef: RefObject<WallGlide | null>;
+  /** The wall glides to a random work, and nothing on it can be used meanwhile. */
+  travelling: boolean;
   onAnchor: () => void;
   /** Why the detail page closed by itself, for a while after it did. */
   closedNote: string | null;
@@ -83,6 +88,8 @@ export default function ArtworkWall({
   frames,
   anchorRef,
   revealRef,
+  glideRef,
+  travelling,
   onAnchor,
   closedNote,
   onClosedNoteRead,
@@ -143,6 +150,7 @@ export default function ArtworkWall({
     revealRef,
     onAnchor,
   );
+  const soon = useWallGlide(scroll, glideRef);
   const { hang, scroller } = scroll;
   // Then the words on the empty wall are about that already.
   const unloaded = state.disconnected || state.loadError !== null;
@@ -163,6 +171,7 @@ export default function ArtworkWall({
     <div
       ref={pageRef}
       className="wall-surface flex h-dvh flex-col overflow-clip"
+      inert={travelling}
     >
       {/* Before the wall in the page, so the keyboard reaches its controls without
           passing every artwork. Only its look puts it below. */}
@@ -181,6 +190,8 @@ export default function ArtworkWall({
           drawer={drawer}
           menu={
             <Menu
+              // A trip that starts in the menu closes it.
+              key={travelling ? "travelling" : "resting"}
               state={state}
               filtered={filtered}
               random={scroll.rows ? null : random}
@@ -267,6 +278,7 @@ export default function ArtworkWall({
               filters={filters}
               hang={hang}
               scroll={scroll}
+              soon={soon}
               frames={frames.frames}
               onOpenDetail={onOpenDetail}
               onShow={onShow}
