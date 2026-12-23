@@ -19,6 +19,11 @@ def artwork_at(page: Page, place: int) -> Locator:
     return page.locator(f'#wall [data-place="{place}"]')
 
 
+def wall_notice(page: Page) -> Locator:
+    """Return the small label by the ledge about scans and errors."""
+    return page.locator(".wall-notice")
+
+
 def first_heading(page: Page) -> Locator:
     """Return the name of the first section near the screen."""
     return page.locator("#wall").get_by_role("heading", level=2).first

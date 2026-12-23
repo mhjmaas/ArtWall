@@ -47,6 +47,7 @@ export function useScans(
       const { committed_at: committedAt, count, snapshot } = status;
       update({
         scanning: status.status === "queued" || status.status === "scanning",
+        changing: status.changing,
         scanned: status.scanned,
         scanStatus: scanStatusLabel(status),
         scanError: status.error,
@@ -82,6 +83,7 @@ export function useScans(
         update({
           disconnected: true,
           scanning: false,
+          changing: false,
           scanStatus: "Artwall cannot be reached",
         });
         // Browsers try again by themselves, unless something else answered.

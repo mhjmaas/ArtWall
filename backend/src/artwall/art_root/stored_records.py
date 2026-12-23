@@ -28,18 +28,22 @@ class StoredRecords:
         self, records: Iterable[ArtworkRecord], scanned_at: float | None
     ) -> None:
         """Take the records of the latest scan, and when it was published."""
+        self._all = {record.relative_path: record for record in records}
         self._records = {
-            record.relative_path: record
-            for record in records
+            path: record
+            for path, record in self._all.items()
             if is_settled(record.modified_at, scanned_at)
             # Its metadata could not be read, which may have been an accident.
             and record.width is not None
         }
+
+    def at(self, relative_path: str) -> ArtworkRecord | None:
+        """Return the record of whatever file was at this path."""
+        return self._all.get(relative_path)
 
     def of(self, file: ImageFile) -> ArtworkRecord | None:
         """Return the record of a file with this path, size, and modified time."""
         record = self._records.get(file.relative_path)
         if record is None:
             return None
-        known = ImageFile(record.relative_path, record.file_size, record.modified_at)
-        return record if known == file else None
+        return record if ImageFile.of_record(record) == file else None

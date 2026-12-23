@@ -41,6 +41,8 @@ export interface ScanStatus {
   watch_error: string | null;
   /** The catalog may have missed changes for a while. */
   stale: boolean;
+  /** The art root changes, and a scan follows once that pauses, or goes on. */
+  changing: boolean;
 }
 
 const SCAN_STATUSES = ["idle", "queued", "scanning", "completed", "failed"] as const;
@@ -61,7 +63,8 @@ function isScanStatus(value: unknown): value is ScanStatus {
     isNullableNumber(value.snapshot) &&
     isFiniteNumber(value.scanned) &&
     isNullableString(value.watch_error) &&
-    typeof value.stale === "boolean"
+    typeof value.stale === "boolean" &&
+    typeof value.changing === "boolean"
   );
 }
 

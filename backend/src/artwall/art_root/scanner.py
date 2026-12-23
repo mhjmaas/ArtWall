@@ -7,7 +7,7 @@ import unicodedata
 from collections.abc import Callable, Iterable, Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path, PurePosixPath
-from typing import NamedTuple, TypeVar
+from typing import NamedTuple, Protocol, TypeVar
 
 from artwall.art_root.file_names import (
     SUPPORTED_EXTENSIONS,
@@ -32,6 +32,24 @@ class ImageFile(NamedTuple):
     relative_path: str
     size: int
     modified_at: float
+
+    @classmethod
+    def of_record(cls, record: ArtworkRecord) -> ImageFile:
+        """Return the file as it was when it was read for a record."""
+        return cls(record.relative_path, record.file_size, record.modified_at)
+
+
+class Admission(Protocol):
+    """What decides which of the files that a scan reads it takes."""
+
+    def admits(self, path: Path, record: ArtworkRecord) -> bool:
+        """Tell whether to take a file that was just read."""
+
+    def refused(self, path: Path, file: ImageFile) -> None:
+        """Take note of a file that may not be opened."""
+
+    def in_place(self, records: Sequence[ArtworkRecord]) -> Iterable[ArtworkRecord]:
+        """Return what to use for the files that were left out, given all others."""
 
 
 def normalized_relative_path(path: Path, art_root: Path) -> str:
@@ -112,15 +130,24 @@ def _read_record(
     path: Path,
     relative_path: str,
     reuse: Callable[[ImageFile], ArtworkRecord | None],
-) -> ArtworkRecord:
+    admission: Admission | None,
+) -> ArtworkRecord | None:
     # First, so that a file that changes while it is read differs from its record.
     stat = path.stat()
-    stored = reuse(ImageFile(relative_path, stat.st_size, stat.st_mtime))
+    file = ImageFile(relative_path, stat.st_size, stat.st_mtime)
+    stored = reuse(file)
     if stored is not None:
         return stored
-    sha256 = file_sha256(path)
+    try:
+        sha256 = file_sha256(path)
+    except PermissionError as error:
+        if admission is None:
+            raise
+        logger.warning("Leaving out a file that cannot be read: %s", error)
+        admission.refused(path, file)
+        return None
     metadata = read_image_metadata(path)
-    return ArtworkRecord(
+    record = ArtworkRecord(
         id=make_artwork_id(sha256),
         sha256=sha256,
         relative_path=relative_path,
@@ -137,6 +164,7 @@ def _read_record(
         file_size=stat.st_size,
         modified_at=stat.st_mtime,
     )
+    return record if admission is None or admission.admits(path, record) else None
 
 
 T = TypeVar("T")
@@ -190,6 +218,7 @@ def scan_art_root(
     on_progress: Callable[[int], None] = lambda scanned: None,
     reuse: Callable[[ImageFile], ArtworkRecord | None] = lambda file: None,
     reads_names: Callable[[Sequence[ArtworkRecord]], bool] = lambda records: False,
+    admission: Admission | None = None,
 ) -> list[ArtworkRecord]:
     """Hash images and import sidecars only for newly discovered artwork.
 
@@ -201,7 +230,8 @@ def scan_art_root(
     the snapshot. The progress callback gets the number of files read so far. The reuse
     callback returns the cataloged record of a file that need not be read, or None to
     read it. Without it, every file is read. The reads_names callback tells whether
-    details are read from the names of these files.
+    details are read from the names of these files. The admission decides which files
+    are left out, and what is used in their place. Without it, every file is taken.
     """
     root = art_root.resolve()
     if not root.exists():
@@ -216,8 +246,13 @@ def scan_art_root(
 
     records: list[ArtworkRecord] = []
     for path in _iter_image_paths(root):
-        records.append(_read_record(path, normalized_relative_path(path, root), reuse))
+        relative_path = normalized_relative_path(path, root)
+        record = _read_record(path, relative_path, reuse, admission)
+        if record is not None:
+            records.append(record)
         on_progress(len(records))
+    if admission is not None:
+        records.extend(admission.in_place(records))
 
     records.sort(key=lambda record: wall_key(record.relative_path))
     previous_ids = match(records) if match is not None else [None] * len(records)

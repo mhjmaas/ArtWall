@@ -131,8 +131,9 @@ def test_changes_make_the_catalog_stale_until_a_scan_has_them(
     sidecar = art_root / "Slow.json"
     os.mkfifo(sidecar)
     make_image(art_root / "Slow.png", (1, 2, 3))
-    status = wait_for_scan_status(client, lambda status: status["stale"])
-    assert status["status"] == "scanning"
+    status = wait_for_scan_status(
+        client, lambda status: status["stale"] and status["status"] == "scanning"
+    )
     assert status["count"] == 3
 
     # This scan has missed the next change, so another one follows.

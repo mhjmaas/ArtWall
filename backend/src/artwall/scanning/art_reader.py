@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
 from artwall.art_root.scanner import (
@@ -10,8 +10,49 @@ from artwall.art_root.scanner import (
     normalized_relative_path,
     scan_art_root,
 )
+from artwall.art_root.stored_records import StoredRecords
+from artwall.art_root.unfinished import UnfinishedFiles
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.store import Catalog
+
+
+class _Admission:
+    """Leaves unfinished files out of one scan. Artwork that the catalog has stays as
+    it was."""
+
+    def __init__(self, stored: StoredRecords, unfinished: UnfinishedFiles) -> None:
+        self._stored = stored
+        self._unfinished = unfinished
+        self._met: set[str] = set()
+        self._left_out: list[str] = []
+
+    def admits(self, path: Path, record: ArtworkRecord) -> bool:
+        self._met.add(record.relative_path)
+        known = self._stored.at(record.relative_path)
+        if known is not None and known.sha256 == record.sha256:
+            self._unfinished.forget(record.relative_path)
+            return True
+        if self._unfinished.hold_if_unfinished(path, record):
+            self._left_out.append(record.relative_path)
+            return False
+        return True
+
+    def refused(self, path: Path, file: ImageFile) -> None:
+        self._met.add(file.relative_path)
+        self._left_out.append(file.relative_path)
+        self._unfinished.hold_unreadable(path, file)
+
+    def in_place(self, records: Sequence[ArtworkRecord]) -> list[ArtworkRecord]:
+        self._unfinished.keep_only(self._met)
+        known = [one for path in self._left_out if (one := self._stored.at(path))]
+        # Its file was moved away, so what arrives at its old path is something else.
+        moved = {
+            record.sha256
+            for record in records
+            if (before := self._stored.at(record.relative_path)) is None
+            or before.sha256 != record.sha256
+        }
+        return [record for record in known if record.sha256 not in moved]
 
 
 class ArtReader:
@@ -24,6 +65,7 @@ class ArtReader:
         self._catalog = catalog
         self._on_progress = on_progress
         self._reported: set[str] = set()
+        self.unfinished = UnfinishedFiles()
         # Whether the last reading took anything from the catalog.
         self.reused = False
 
@@ -41,28 +83,26 @@ class ArtReader:
         self._reported.clear()
 
     def read(self, thorough: bool) -> list[ArtworkRecord]:
-        """Return the records of all art, reading every file if thorough."""
+        """Return the records of all art, reading every file if thorough.
+
+        A new file that is unfinished is left out, and one that the catalog knows
+        stays as it was there.
+        """
         self.reused = False
-        if thorough:
-            return self._scan()
         stored = self._catalog.stored_records()
 
         def reuse(file: ImageFile) -> ArtworkRecord | None:
-            if file.relative_path in self._reported:
+            if thorough or file.relative_path in self._reported:
                 return None
             record = stored.of(file)
             self.reused = self.reused or record is not None
             return record
 
-        return self._scan(reuse)
-
-    def _scan(
-        self, reuse: Callable[[ImageFile], ArtworkRecord | None] = lambda file: None
-    ) -> list[ArtworkRecord]:
         return scan_art_root(
             self._art_root,
             self._catalog.match,
             self._on_progress,
             reuse,
             self._catalog.file_names.would_read,
+            _Admission(stored, self.unfinished),
         )

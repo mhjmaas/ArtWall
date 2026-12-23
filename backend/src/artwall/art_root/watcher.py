@@ -54,13 +54,20 @@ def _path_as_spelled(path: Path) -> Path:
 class ImageChangeHandler(FileSystemEventHandler):
     """Report the paths where supported images may have changed.
 
-    A folder is reported without looking at what it holds or held.
+    A folder is reported without looking at what it holds or held. That a sidecar
+    changed is reported apart, because it is no reason to scan.
     """
 
-    def __init__(self, art_root: Path, on_change: Callable[[Path], None]) -> None:
+    def __init__(
+        self,
+        art_root: Path,
+        on_change: Callable[[Path], None],
+        on_sidecar: Callable[[], None],
+    ) -> None:
         self.art_root = art_root
         self._spelled_root = _path_as_spelled(art_root)
         self.on_change = on_change
+        self.on_sidecar = on_sidecar
 
     def on_any_event(self, event: FileSystemEvent) -> None:
         """Report the paths of an event that can matter to the catalog."""
@@ -74,23 +81,27 @@ class ImageChangeHandler(FileSystemEventHandler):
             if not raw_path or not path.is_relative_to(self._spelled_root):
                 continue
             relative = path.relative_to(self._spelled_root)
-            if self._is_relevant(relative, event.is_directory):
+            folders = relative.parts if event.is_directory else relative.parts[:-1]
+            if any(is_skipped_directory(name) for name in folders):
+                continue
+            if event.is_directory or has_image_name(relative):
                 self.on_change(self.art_root / relative)
-
-    @staticmethod
-    def _is_relevant(path: Path, is_directory: bool) -> bool:
-        folders = path.parts if is_directory else path.parts[:-1]
-        if any(is_skipped_directory(name) for name in folders):
-            return False
-        return is_directory or has_image_name(path)
+            elif relative.suffix == ".json" and not relative.name.startswith("."):
+                self.on_sidecar()
 
 
 class ArtRootWatcher:
     """Own a recursive observer and restart it when the art root changes."""
 
-    def __init__(self, art_root: Path, on_change: Callable[[Path], None]) -> None:
+    def __init__(
+        self,
+        art_root: Path,
+        on_change: Callable[[Path], None],
+        on_sidecar: Callable[[], None],
+    ) -> None:
         self.art_root = art_root.resolve()
         self.on_change = on_change
+        self.on_sidecar = on_sidecar
         self.error: str | None = None
         self._observer: BaseObserver | None = None
         self._root_id: tuple[int, int] | None = None
@@ -127,7 +138,7 @@ class ArtRootWatcher:
             observer = Observer()
             try:
                 observer.schedule(
-                    ImageChangeHandler(self.art_root, self.on_change),
+                    ImageChangeHandler(self.art_root, self.on_change, self.on_sidecar),
                     str(self.art_root),
                     recursive=True,
                 )

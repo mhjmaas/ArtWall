@@ -131,6 +131,7 @@ FIRST_SCAN = {
     "scanned": 31402,
     "watch_error": None,
     "stale": False,
+    "changing": False,
 }
 
 

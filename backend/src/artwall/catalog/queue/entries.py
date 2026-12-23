@@ -240,26 +240,35 @@ def follow_scan(
     connection: sqlite3.Connection,
     new_ids: Sequence[str],
     goes_on: Mapping[str, str],
+    copied: Iterable[tuple[str, str]],
     returned: Collection[str],
 ) -> None:
-    """Follow a published scan: works that changed keep their place, and once the
-    first run has started, new art joins the queue, and so does art that was missing
-    and is not curated. Then tidy it up."""
+    """Follow a published scan: works that changed keep their place, with new tries,
+    and once the first run has started, new art joins the queue. So does art that was
+    missing and is not curated, and art without a match whose picture changed: the
+    Curator may have seen a damaged one. Then tidy it up."""
     connection.executemany(
-        "UPDATE curator_queue SET artwork_id = ? WHERE artwork_id = ?",
+        "UPDATE curator_queue SET artwork_id = ?, tries = 0 WHERE artwork_id = ?",
         [(new_id, previous_id) for previous_id, new_id in goes_on.items()],
     )
     started = connection.execute("SELECT started FROM curator_run").fetchone()[0]
     if started:
-        back = [one for one in returned if _is_not_curated(connection, one)]
-        add(connection, [*new_ids, *back], "rest", None)
+        back = [one for one in returned if _has_status(connection, one, "not-curated")]
+        changed = [
+            one
+            for one in (*goes_on.values(), *(new for _, new in copied))
+            if _has_status(connection, one, "unable-to-match")
+        ]
+        add(connection, [*new_ids, *back, *changed], "rest", None)
     tidy(connection)
 
 
-def _is_not_curated(connection: sqlite3.Connection, artwork_id: str) -> bool:
+def _has_status(
+    connection: sqlite3.Connection, artwork_id: str, status: CurationStatus
+) -> bool:
     row = connection.execute(
-        "SELECT 1 FROM artworks WHERE id = ? AND curation_status = 'not-curated'",
-        (artwork_id,),
+        "SELECT 1 FROM artworks WHERE id = ? AND curation_status = ?",
+        (artwork_id, status),
     ).fetchone()
     return row is not None
 

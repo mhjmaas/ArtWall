@@ -31,6 +31,7 @@ def public_status(
     commit: CatalogCommit | None,
     watch_error: str | None,
     stale: bool,
+    changing: bool,
 ) -> dict[str, Any]:
     """Describe a scan, and the catalog as the last successful one left it."""
     return {
@@ -46,4 +47,5 @@ def public_status(
         "snapshot": commit.snapshot if commit else None,
         "watch_error": watch_error,
         "stale": stale,
+        "changing": changing,
     }

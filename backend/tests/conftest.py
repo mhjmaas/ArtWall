@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
+from artwall.scanning import changes
 from support.client import ClientFactory, wait_for_initial_scan
 from support.fake_source import Museum, open_museum
 from support.fake_wikiart import WikiArt, open_wikiart
@@ -30,6 +31,12 @@ def isolate_curator_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[Non
         # Empty values prevent load_dotenv from restoring the real .env values.
         monkeypatch.setenv(name, "")
     yield
+
+
+@pytest.fixture(autouse=True)
+def short_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Let automatic scans follow soon, because tests do not copy slowly."""
+    monkeypatch.setattr(changes, "QUIET_SECONDS", 0.25)
 
 
 @pytest.fixture

@@ -31,13 +31,14 @@ class KnownFiles:
     @classmethod
     def of_records(cls, records: Iterable[ArtworkRecord]) -> KnownFiles:
         """Take the files that a scan read."""
-        return cls(
-            (
-                ImageFile(record.relative_path, record.file_size, record.modified_at),
-                record.sha256,
-            )
-            for record in records
-        )
+        return cls((ImageFile.of_record(record), record.sha256) for record in records)
+
+    def with_read(self, files: Iterable[tuple[ImageFile, str]]) -> KnownFiles:
+        """Return these files with others, with their hashes, in place of any at the
+        same paths."""
+        read = {file.relative_path: (file, sha256) for file, sha256 in files}
+        others = (known for known in self._files if known[0].relative_path not in read)
+        return KnownFiles([*others, *read.values()])
 
     def are(self, files: list[ImageFile]) -> bool:
         """Tell whether these sorted files are the known ones, without reading any."""

@@ -31,6 +31,8 @@ export const BATCH_SIZE = 48;
 /** What is known about scans of the art root. */
 export interface ScanState {
   scanning: boolean;
+  /** The art root changes, and a scan follows once that pauses, or goes on. */
+  changing: boolean;
   /** How many artworks the running scan has read. */
   scanned: number;
   scanStatus: string;
@@ -116,6 +118,7 @@ export const initialWallState: WallState = {
   loading: true,
   rescanning: false,
   scanning: false,
+  changing: false,
   scanned: 0,
   scanStatus: "Loading catalog…",
   loadError: null,
@@ -204,7 +207,14 @@ export function scanProgress({ scanned }: ScanState): string {
   return scanned > 0 ? `${worksLabel(scanned)} so far` : "";
 }
 
+export const CHANGING =
+  "Changes found in your art folder. The wall follows once they are complete.";
+
 export function scanStatusLabel(status: ScanStatus): string {
+  // Also during its scan, which is often too short to read other words.
+  if (status.changing) {
+    return CHANGING;
+  }
   if (status.status === "queued") {
     return "Changes detected — scan queued…";
   }

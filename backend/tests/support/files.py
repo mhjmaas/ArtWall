@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from io import BytesIO
 from pathlib import Path
 
 from PIL import Image
@@ -15,6 +16,19 @@ from artwall.thumbnails.store import OWN_FOLDER
 def make_image(path: Path, color: tuple[int, int, int]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     Image.new("RGB", (32, 24), color).save(path)
+
+
+def make_detailed_jpeg() -> bytes:
+    """Return a JPEG that is long enough to be cut off in the middle."""
+    content = BytesIO()
+    Image.effect_noise((300, 200), 90).save(content, "JPEG", quality=90)
+    return content.getvalue()
+
+
+def with_another_density(jpeg: bytes) -> bytes:
+    """Return a JPEG of the same size with other content, that shows the same."""
+    at = 15  # In the header, the low byte of how many dots go into an inch.
+    return jpeg[:at] + bytes([jpeg[at] ^ 0xFF]) + jpeg[at + 1 :]
 
 
 def hang_pictures(art_root: Path, count: int) -> None:

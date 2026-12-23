@@ -13,8 +13,12 @@ The age of the last scan that was committed to the catalog, rather than a guaran
 _Avoid_: real-time catalog
 
 **Stale catalog**:
-A catalog that may have missed changes to artwork, because the last scan failed, changes are waiting for longer than usual, or the art root is not watched. Sidecar changes never make it stale.
+A catalog that may have missed changes to artwork, because the last scan failed, changes are waiting for longer than usual, a file is unfinished, or the art root is not watched. Sidecar changes never make it stale.
 _Avoid_: outdated index, dirty
+
+**Unfinished file**:
+A new or changed file whose picture is not all there yet, such as while it is copied. Scans leave it out until it is finished, or until it has stayed the same for so long that it must be damaged. Artwork that the catalog already has stays as it was until then.
+_Avoid_: partial, corrupt file
 
 **Artwork**:
 A picture in the art root, with one entry in the catalog. Identical files are one artwork, whatever they are called and wherever they are. Artwall never changes, moves, or deletes a file.
@@ -149,7 +153,7 @@ One short run of the Curator with a goal, the tools it may use, and limits on it
 _Avoid_: job, agent run (in the interface)
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work that needs WikiArt for a match after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work that needs WikiArt for a match after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:

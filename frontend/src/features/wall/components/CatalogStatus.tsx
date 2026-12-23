@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import MissingWorks from "./MissingWorks";
 import { MenuSection } from "./WallMenu";
 import {
+  CHANGING,
   isScanning,
   scanProgress,
   worksLabel,
@@ -47,7 +48,7 @@ function currentNote(state: WallState): string | null {
       .filter(Boolean)
       .join(" ");
   }
-  return state.scanError;
+  return state.changing ? CHANGING : state.scanError;
 }
 
 const STALENESS = {

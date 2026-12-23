@@ -96,6 +96,8 @@ def _follow_ids(
     copy_entries(connection, matches.copied)
     copy_suggestions(connection, matches.copied)
     new = [one for one in first if matches.previous(one) is None]
-    follow_scan(connection, new, matches.goes_on, matches.returned)
+    follow_scan(
+        connection, new, matches.goes_on, matches.copied, matches.returned
+    )
     remember_former_ids(connection, matches.goes_on)
     follow_new_ids(connection)

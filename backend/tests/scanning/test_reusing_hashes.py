@@ -19,7 +19,7 @@ from artwall.core.config import Settings
 from support.client import wait_for_art, wait_for_initial_scan
 from support.copies import copy_to
 from support.edit_requests import SUNSET
-from support.files import make_image
+from support.files import make_image, with_another_density
 
 ALBUMS = ["Blue-Ray.png", "Dawn.jpg", "Sunset_One.jpg"]
 
@@ -33,10 +33,9 @@ def make_old(folder: Path) -> None:
 
 
 def change_unseen(path: Path) -> None:
-    """Change the content, but neither the size nor the modified time."""
+    """Change the content of a JPEG, but neither the size nor the modified time."""
     before = path.stat()
-    content = path.read_bytes()
-    path.write_bytes(content[:-1] + bytes([content[-1] ^ 0xFF]))
+    path.write_bytes(with_another_density(path.read_bytes()))
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 

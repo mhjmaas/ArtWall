@@ -15,6 +15,10 @@ from tempfile import TemporaryDirectory
 with TemporaryDirectory() as empty:
     os.environ.update(ART_ROOT=empty, DATA_DIR=empty)
     import artwall.app  # noqa: F401
+    from artwall.scanning import changes
+
+# Tests do not copy slowly, so automatic scans may follow soon.
+changes.QUIET_SECONDS = 0.25
 
 # A server imports this module again, and so creates its app with its own settings and
 # only after it prepared its data, as it does when it is started by itself.

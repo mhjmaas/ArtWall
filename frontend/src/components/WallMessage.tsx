@@ -74,6 +74,12 @@ function emptyWallMessage({
       passing: true,
     };
   }
+  if (state.changing) {
+    return {
+      title: "Your art is arriving",
+      text: "It hangs here once the changes in your art folder are complete.",
+    };
+  }
   if (state.scanError) {
     return {
       title: "Your art could not be scanned",
@@ -201,6 +207,9 @@ export function WallNotice({
   }
   if (error) {
     return <ErrorNotice className="wall-notice" error={error} retry={reload} />;
+  }
+  if (state.changing) {
+    return <p className="wall-notice label-card">{state.scanStatus}</p>;
   }
   return state.scanError ? (
     <ErrorNotice

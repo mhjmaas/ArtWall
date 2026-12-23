@@ -18,14 +18,16 @@ from artwall.catalog.snapshot import CatalogCommit
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
 from artwall.core.status_feed import Status, StatusFeed
+from artwall.scanning import changes
 from artwall.scanning.art_reader import ArtReader
+from artwall.scanning.changes import ArtChanges
 from artwall.scanning.execution import NO_SCAN, ScanExecution, public_status
 from artwall.scanning.listing_check import ListingCheck
 from artwall.scanning.watch_supervisor import WatchSupervisor
 
 logger = logging.getLogger(__name__)
 
-# Most changes are in the catalog sooner, and then nobody needs to hear of them.
+# How long changes may wait before the catalog counts as stale, as in a long copy.
 STALE_AFTER_SECONDS = 10.0
 
 
@@ -36,12 +38,10 @@ class ScanManager:
         self,
         settings: Settings,
         catalog: Catalog,
-        debounce_seconds: float = 0.25,
         scanner: Callable[[], Sequence[ArtworkRecord]] | None = None,
         on_published: Callable[[], None] = lambda: None,
     ) -> None:
         self.catalog = catalog
-        self.debounce_seconds = debounce_seconds
         self._art_root = settings.art_root.resolve()
         self._reader = ArtReader(self._art_root, catalog, self._report_progress)
         self.scanner = scanner or (
@@ -65,22 +65,24 @@ class ScanManager:
         self._last = NO_SCAN
         self._commit: CatalogCommit | None = None
         # Reported by the watcher, and not yet compared with a scan or the catalog.
-        self._changed: set[Path] = set()
-        self._change_count = 0
-        self._changed_since: float | None = None
+        self._changes = ArtChanges(self._condition)
+        # They differ from the catalog, and an automatic scan follows them.
+        self._changing = False
         # A scan has failed or a watcher was missing, and no scan has made up for it.
         self._behind = False
         self._stop = False
         self._worker_thread = threading.Thread(
             target=self._work, name="artwall-scan-lifecycle", daemon=True
         )
-        self._watcher = ArtRootWatcher(self._art_root, self.note_change)
+        self._watcher = ArtRootWatcher(
+            self._art_root, self.note_change, self.note_sidecar
+        )
         self._watch_supervisor = WatchSupervisor(self._supervise)
         self._listing_check = ListingCheck(
             self._art_root,
             catalog.known_files,
             lambda: self._behind,
-            lambda: self.note_change(self._art_root),
+            lambda: self._note_unannounced(self._art_root),
         )
         self._check_supervisor = WatchSupervisor(
             self._check_listing, settings.art_check_seconds, "artwall-listing-check"
@@ -125,8 +127,8 @@ class ScanManager:
             if execution is None:
                 execution = self._pending = self._new_execution(trigger)
                 self._send_locked()
-                self._condition.notify_all()
             execution.thorough = execution.thorough or trigger == "manual"
+            self._condition.notify_all()
             return execution
 
     def start_over(self, empty: Callable[[], None]) -> None:
@@ -164,11 +166,16 @@ class ScanManager:
     def note_change(self, path: Path) -> None:
         """Remember that the art at a path may have changed, and look into it."""
         with self._condition:
-            if self._changed_since is None:
-                self._changed_since = time.monotonic()
-            self._changed.add(path)
-            self._change_count += 1
-            self._condition.notify_all()
+            self._changes.note(path)
+
+    def _note_unannounced(self, path: Path) -> None:
+        with self._condition:
+            self._changes.note(path, unannounced=True)
+
+    def note_sidecar(self) -> None:
+        """Wait longer with a scan that is to come, because art is still arriving."""
+        with self._condition:
+            self._changes.note_activity()
 
     def announce_edit(self) -> None:
         """Tell everyone who follows the status that an edit changed the catalog."""
@@ -189,15 +196,28 @@ class ScanManager:
 
     def _status_of(self, execution: ScanExecution) -> dict[str, Any]:
         return public_status(
-            execution, self._commit, self._watcher.error, self._is_stale()
+            execution,
+            self._commit,
+            self._watcher.error,
+            self._is_stale(),
+            self._is_changing(),
+        )
+
+    def _is_changing(self) -> bool:
+        """Tell whether changes are on their way to the wall. After a failed scan, its
+        error matters more than a file that waits for the next one."""
+        return self._changing or (
+            not self._behind
+            and self._reader.unfinished.are_arriving(changes.QUIET_SECONDS)
         )
 
     def _is_stale(self) -> bool:
         """Tell whether the catalog may have missed something for a while."""
-        since = self._changed_since
+        since = self._changes.since
         return (
             self._behind
             or self._watcher.error is not None
+            or bool(self._reader.unfinished.files())
             or (since is not None and time.monotonic() - since > STALE_AFTER_SECONDS)
         )
 
@@ -225,6 +245,8 @@ class ScanManager:
             with self._condition:
                 self._behind = True
                 self.note_change(self._art_root)
+        for path in self._reader.unfinished.take_due(changes.QUIET_SECONDS):
+            self._note_unannounced(path)
         with self._condition:
             if not self._stop and self.status() != self._sent:
                 self._send_locked()
@@ -232,7 +254,7 @@ class ScanManager:
     def _check_listing(self) -> None:
         """Look for changes without an event, unless a scan reads the art anyway."""
         with self._condition:
-            busy = self._active or self._pending or self._changed
+            busy = self._active or self._pending or self._changes.since is not None
         if not busy:
             self._listing_check.run()
 
@@ -260,26 +282,50 @@ class ScanManager:
         while True:
             with self._condition:
                 self._condition.wait_for(
-                    lambda: self._stop or self._pending or self._changed
+                    lambda: self._is_interrupted() or bool(self._changes)
                 )
-                if self._pending is None:
-                    self._wait_for_quiet()
+                self._condition.wait_for(self._is_interrupted, changes.GATHER_SECONDS)
                 if self._stop:
                     return None
                 changed = self._take_changes()
             # After a failure, any change may be what makes the next scan work.
-            needed = self._behind or files_differ(
-                self.catalog.known_files, changed, self._art_root
-            )
+            differs = files_differ(self._known_files, changed, self._art_root)
             with self._condition:
-                if self._stop:
-                    return None
-                if needed or self._pending:
-                    self._active = self._pending or self._new_execution("watch")
-                    self._pending = None
-                    return self._active
-                self._settle_changes()
-                self._reader.forget_reported()
+                needed = differs or self._behind or self._pending is not None
+                self._tell_changing(differs and self._pending is None)
+                if not needed:
+                    self._changes.settle()
+                    self._reader.forget_reported()
+                    continue
+                unannounced = self._changes.unannounced
+                if not unannounced:
+                    self._wait_for_quiet()
+            if unannounced:
+                self._changes.wait_until_listings_agree(
+                    self._art_root, self._is_interrupted, self._is_asked_for
+                )
+            with self._condition:
+                return self._begin()
+
+    def _known_files(self) -> KnownFiles:
+        """Return the files as scans read them, also those that they left out."""
+        return self.catalog.known_files().with_read(self._reader.unfinished.files())
+
+    def _begin(self) -> ScanExecution | None:
+        """Begin the scan that a user asked for, or else an automatic one. None means
+        to stop."""
+        if self._stop:
+            return None
+        self._active = self._pending or self._new_execution("watch")
+        if self._pending:
+            self._changing = False
+        self._pending = None
+        return self._active
+
+    def _tell_changing(self, changing: bool) -> None:
+        if changing != self._changing:
+            self._changing = changing
+            self._send_locked()
 
     def _scan(self, execution: ScanExecution) -> bool:
         """Scan and publish, or return False when another scan has to follow at once.
@@ -300,7 +346,7 @@ class ScanManager:
         try:
             records = self.scanner()
         except Exception:  # Art that changed under the scan may be the only reason.
-            if self._changed or self._times_emptied != times_emptied:
+            if self._changes or self._times_emptied != times_emptied:
                 return self._put_off(execution)
             raise
         with self._condition:
@@ -308,7 +354,11 @@ class ScanManager:
                 return True
             changed = self._take_changes()
         if files_differ(
-            lambda: KnownFiles.of_records(records), changed, self._art_root
+            lambda: KnownFiles.of_records(records).with_read(
+                self._reader.unfinished.files()
+            ),
+            changed,
+            self._art_root,
         ):
             return self._put_off(execution)
         with self._publishing:
@@ -344,27 +394,26 @@ class ScanManager:
             self._behind = error is not None
             self._keep_newer(commit)
             self._active = None
-            self._settle_changes()
+            # What changed since the scan is told without a pause in between.
+            self._changing = self._changing and bool(self._changes)
+            self._changes.settle()
             self._send_locked()
             execution.done.set()
 
     def _take_changes(self) -> set[Path]:
-        changed, self._changed = self._changed, set()
+        changed = self._changes.take()
         self._reader.read_reported(changed)
         return changed
 
-    def _settle_changes(self) -> None:
-        """Forget since when there were changes, unless there are new ones."""
-        if not self._changed:
-            self._changed_since = None
-
     def _wait_for_quiet(self) -> None:
-        """Wait until changes pause, unless a scan is asked for."""
-        seen = self._change_count
-        while self._condition.wait_for(
-            lambda: self._stop or self._pending or self._change_count != seen,
-            self.debounce_seconds,
-        ):
-            if self._stop or self._pending:
-                return
-            seen = self._change_count
+        """Wait until changes pause, unless a scan is asked for. Who asked for the
+        one that goes on waits for a short pause only."""
+        self._changes.wait_for_pause(self._is_interrupted, self._is_asked_for)
+
+    def _is_interrupted(self) -> bool:
+        return self._stop or self._pending is not None
+
+    def _is_asked_for(self) -> bool:
+        """Tell whether the active scan is more than an automatic one."""
+        active = self._active
+        return active is not None and (active.trigger != "watch" or active.thorough)

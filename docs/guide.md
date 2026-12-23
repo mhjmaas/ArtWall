@@ -22,7 +22,7 @@ The wall scrolls sideways, folder by folder. The map below it shows every folder
 
 The same picture in several folders is one work. It hangs in the first of those folders, and has one set of details, one favorite, and one turn with the Curator. When you filter by a folder, it hangs there. **File details** on its label list every place of its file. When you change one of the copies, that becomes a work of its own with the same details.
 
-New, changed, and deleted pictures show up by themselves. For art on a network share that takes about five minutes. **Rescan art** in the menu reads every picture again, which also finds damaged files and changes that left no trace in the file's date. Over a network that can take a while.
+New, changed, and deleted pictures show up by themselves, a few seconds after you are done copying. For art on a network share that takes about five minutes. **Rescan art** in the menu reads every picture again, which also finds damaged files and changes that left no trace in the file's date. A picture that is only half copied waits until the rest is there, and a new one that is damaged shows up after about ten minutes. Over a network that can take a while.
 
 A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected.
 

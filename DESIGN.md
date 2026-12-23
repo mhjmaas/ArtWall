@@ -237,7 +237,7 @@ Every corner is square except the red dot. Control borders are 1.5px of ink.
 
 On the detail page, `ArtworkLabel` reads like a museum label: title, artist, year, style, description, collections, tags. A missing artist reads "Artist unknown"; anything else that is missing leaves no gap. Collections are underlined links to the wall. The artist and the tags are links too, with a fainter line, and tags are small. "File details" at its foot opens the facts about the file, with a list of its places instead of the file and folder when there are identical ones, "(missing)" after one that is gone, and beside it "Edit", with a pencil, opens the form. It reads "Add details" when the artist is unknown. "Curator's notes" above it opens what the Curator did, with the curation status at the other end in 600. "Unable to match" is filled with ink, because it waits for the user. "Match not confirmed" stands in the soft color on a line of its own under the status.
 
-On the wall, `HangingLabel` shows the title and artist under an artwork that is pointed at or focused, and stays inside the screen. At the closest distance every artwork has one, at most as wide as its place, and pointing adds no other. `.wall-notice` is a small label by the ledge for a running scan or an error while artwork hangs. It also tells why an open artwork closed by itself, for 12 seconds.
+On the wall, `HangingLabel` shows the title and artist under an artwork that is pointed at or focused, and stays inside the screen. At the closest distance every artwork has one, at most as wide as its place, and pointing adds no other. `.wall-notice` is a small label by the ledge for changes in the art folder, a running scan, or an error while artwork hangs. For changes it keeps the same words from the first one until they are on the wall, because the scan itself is often too short to read. It also tells why an open artwork closed by itself, for 12 seconds.
 
 ### Editing
 
@@ -349,7 +349,7 @@ The label keeps one height while the Curator works, so that nothing around it mo
 
 ### Words on an empty wall
 
-`.wall-message` paints one heading (40 to 52px wall lettering), one sentence, and at most one button on the wall when no artwork hangs there: loading, a first scan with its count, an empty library, no match, a failed scan, or an Artwall that cannot be reached. `WallWords` draws it, also for an artwork that cannot be shown.
+`.wall-message` paints one heading (40 to 52px wall lettering), one sentence, and at most one button on the wall when no artwork hangs there: loading, a first scan with its count, an empty library, art that is arriving, no match, a failed scan, or an Artwall that cannot be reached. `WallWords` draws it, also for an artwork that cannot be shown.
 
 ### Passing frames
 

@@ -21,9 +21,11 @@ Only the user who runs Artwall can read the files with settings. Keys are never 
 
 ## Scanning
 
-Artwall scans when it starts, when files change, and on **Rescan art**. Changes that follow each other quickly lead to one scan, and only when something really differs from the catalog. A change to only a sidecar file does not start a scan.
+Artwall scans when it starts, when files change, and on **Rescan art**. A change to only a sidecar file does not start a scan.
 
 - **Startup and automatic scans** read only files that are new, whose size or modified time changed, that changed less than an hour before the last scan ended, or that an event reported. **Rescan art** reads everything: 100GB takes at least 13 minutes at 1 gigabit per second.
+- **An automatic scan waits** until nothing has changed for 5 seconds, sidecar files included, so that copying many files leads to one scan. It only follows when something really differs from the catalog, and the wall tells so meanwhile (`changing` in the status). Where no event tells of changes, it compares two lists of the files instead. After 10 minutes without a pause it scans anyway. **Rescan art** does not wait.
+- **Unfinished files** are left out by every scan (`art_root/unfinished.py`): new or changed files of the last hour whose picture is not all there, that change while they are read, or that cannot be opened yet. When the catalog knows the file, the artwork stays as it was. Artwall looks at them every second, and scans once they have stopped changing. One that stays the same for 10 minutes is damaged, and hangs as it is, unless it still cannot be opened.
 - **Network shares** do not report what other computers change. So Artwall lists the art folder every 5 minutes and compares paths, sizes, and times, without opening pictures.
 - **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
 
@@ -135,7 +137,7 @@ Artwall checks what the model wants to save, whatever the model says:
 The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose, then the rest in the order of the wall. **Works at the same time** says how many run at once.
 
 - **The model does not answer:** the queue waits, and tries again every minute.
-- **A task fails:** it is tried three times. Then the work is "Unable to match", with the reason in its notes.
+- **A task fails:** it is tried three times. Then the work is "Unable to match", with the reason in its notes. When the picture of a work without a match changes, the work waits again, because the Curator may have seen a damaged one.
 - **WikiArt's hour is used up:** a work that needs it for a match waits, while the others go on.
 - **Curating again** replaces only what came from the file, a source, or the Curator, and only with something better.
 

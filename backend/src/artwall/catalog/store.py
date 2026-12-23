@@ -43,6 +43,7 @@ from artwall.catalog.queries import (
     summarize_matches,
 )
 from artwall.catalog.queue.entries import (
+    add,
     earlier_status,
     leave_queue,
     tidy,
@@ -439,6 +440,10 @@ class Catalog:
             if publish:
                 advance_snapshot(connection)
             leave_queue(connection, record.id)
+            changed = row["id"] != artwork_id
+            if changed and record.curation_status == "unable-to-match":
+                # The Curator saw the picture from before its file changed.
+                add(connection, [record.id], "rest", None)
             for one in curation.suggestions:
                 suggest_for_work(connection, one, record.id)
         return record

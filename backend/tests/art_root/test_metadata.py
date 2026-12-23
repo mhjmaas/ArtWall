@@ -9,8 +9,9 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, TiffImagePlugin
 
+from artwall.art_root import unfinished
 from artwall.core.config import Settings
-from support.client import ClientFactory, rescan
+from support.client import ClientFactory, rescan, wait_for_art
 from support.files import make_image
 
 
@@ -240,14 +241,18 @@ def test_filename_fallback_does_not_invent_artist_or_year(
 
 
 def test_unreadable_image_metadata_is_reported_and_image_remains_cataloged(
-    client: TestClient, art_root: Path, caplog: pytest.LogCaptureFixture
+    client: TestClient,
+    art_root: Path,
+    caplog: pytest.LogCaptureFixture,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Unreadable embedded metadata is visible without dropping the image."""
     broken = art_root / "Albums" / "Broken.jpg"
-    broken.write_bytes(b"not an image")
+    monkeypatch.setattr(unfinished, "GIVE_UP_AFTER_SECONDS", 0)
 
     with caplog.at_level(logging.WARNING):
-        page = rescan(client)
+        broken.write_bytes(b"not an image")
+        page = wait_for_art(client, lambda page: page["total"] == 4)
 
     item = next(
         item

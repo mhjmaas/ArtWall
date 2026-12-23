@@ -11,7 +11,12 @@ from fastapi.testclient import TestClient
 
 from artwall.core.config import Settings
 from support.client import rescan
-from support.files import cache_files, file_snapshot, make_image
+from support.files import (
+    cache_files,
+    file_snapshot,
+    make_image,
+    with_another_density,
+)
 
 
 def test_scan_catalogs_supported_artwork_without_modifying_originals(
@@ -55,7 +60,7 @@ def test_rescan_rehashes_files_with_unchanged_size_and_mtime(
     original_bytes = source.read_bytes()
     original_stat = source.stat()
     original_hash = hashlib.sha256(original_bytes).hexdigest()
-    changed_bytes = bytes([original_bytes[0] ^ 0xFF]) + original_bytes[1:]
+    changed_bytes = with_another_density(original_bytes)
     source.write_bytes(changed_bytes)
     os.utime(
         source,

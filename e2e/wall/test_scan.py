@@ -5,11 +5,12 @@ from __future__ import annotations
 import threading
 from pathlib import Path
 
-from playwright.sync_api import Browser, Route
+from playwright.sync_api import Browser, Route, expect
 
-from pages.wall import wait_for_titles
-from pages.wall_menu import rescan_from_menu
+from pages.wall import wait_for_titles, wall_notice
+from pages.wall_menu import open_menu, rescan_from_menu
 from support.files import make_image
+from support.scan_events import FAKE_SCAN_EVENTS
 from support.server import running_server
 
 
@@ -78,6 +79,43 @@ def test_browser_scan_progress_keeps_loaded_wall_available(
             "() => document.querySelector('#scan-status')?.textContent.includes('Scan complete')"
         )
         wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
+
+
+def test_changes_are_told_until_they_are_on_the_wall(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """The words stay the same while art arrives and while it is scanned."""
+    with running_server(art_root, tmp_path / "data") as base_url:
+        page = browser.new_page()
+        page.add_init_script(FAKE_SCAN_EVENTS)
+        page.goto(base_url, wait_until="domcontentloaded")
+        wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
+        notice = wall_notice(page)
+
+        page.evaluate("tell({ changing: true })")
+        expect(notice).to_contain_text("Changes found in your art folder")
+        rescan = open_menu(page).get_by_role("button", name="Rescan art")
+        expect(rescan).to_have_attribute("aria-disabled", "false")
+
+        page.evaluate("tell({ changing: true, status: 'scanning', scanned: 2 })")
+        expect(notice).to_contain_text("Changes found in your art folder")
+
+        page.evaluate("tell({})")
+        expect(notice).to_have_count(0)
+
+
+def test_an_empty_wall_tells_that_art_is_arriving(
+    browser: Browser, tmp_path: Path
+) -> None:
+    (tmp_path / "art").mkdir()
+    with running_server(tmp_path / "art", tmp_path / "data") as base_url:
+        page = browser.new_page()
+        page.add_init_script(FAKE_SCAN_EVENTS)
+        page.goto(base_url, wait_until="domcontentloaded")
+        page.get_by_text("This wall is still empty").wait_for()
+
+        page.evaluate("tell({ changing: true })")
+        expect(page.get_by_role("heading", name="Your art is arriving")).to_be_visible()
 
 
 def test_browser_failed_rescan_keeps_last_good_wall_and_retries(
