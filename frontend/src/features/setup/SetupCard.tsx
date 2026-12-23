@@ -1,8 +1,8 @@
 import { useRef, type ReactNode, type Ref } from "react";
 import { ChevronIcon } from "@/components/icons";
+import { useCardGlide } from "@/hooks/useCardGlide";
+import type { Side } from "@/lib/motion";
 import type { SetupPart } from "./parts";
-import type { Side } from "./useTravel";
-import { useCardGlide } from "./useCardGlide";
 
 interface SetupCardProps {
   part: SetupPart;
@@ -37,7 +37,7 @@ export default function SetupCard({
   return (
     <div
       ref={cardRef}
-      className="setup-card label-card"
+      className="setup-card gliding-card label-card"
       onKeyDown={(event) => {
         // The page leaves the keys alone in a field.
         if (level && event.key === "Escape" && !event.defaultPrevented) {
@@ -50,7 +50,7 @@ export default function SetupCard({
         <button
           key={`up from ${shown}`}
           type="button"
-          className="setup-up"
+          className="setup-up card-words"
           data-from={from === "right" ? from : undefined}
           aria-busy={up.busy}
           onClick={up.go}
@@ -68,7 +68,7 @@ export default function SetupCard({
       >
         <div
           ref={wordsRef}
-          className="setup-words"
+          className="setup-words card-words"
           data-from={from ?? undefined}
         >
           <div

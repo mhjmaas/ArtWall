@@ -5,6 +5,7 @@ import { isPlainLeftClick } from "@/lib/navigation/routing";
 import type { Lookup, SourceAnswer } from "./useLookup";
 import { inWords } from "./words";
 
+const NOTHING_FOUND = "Nothing found. Try fewer words, or only the title.";
 // As many as the server takes.
 const MAX_WORDS = 500;
 
@@ -42,7 +43,7 @@ function statusOf({
     return "Pick the one that matches your picture.";
   }
   return answers.some(({ problem }) => !problem)
-    ? "Nothing found. Try fewer words, or only the title."
+    ? NOTHING_FOUND
     : "";
 }
 
@@ -74,9 +75,9 @@ function SourcesLink({ href, onOpen, children }: SourcesLinkProps) {
 function Problem({ answer }: { answer: SourceAnswer }) {
   // A busy one says by itself how long to wait.
   return answer.busy ? (
-    <p className="lookup-problem">{answer.problem}</p>
+    <p className="lookup-problem appears">{answer.problem}</p>
   ) : (
-    <p className="lookup-problem">
+    <p className="lookup-problem appears">
       <b>{answer.name} could not be searched.</b> {answer.problem}
     </p>
   );
@@ -103,6 +104,7 @@ export default function LookupPanel({
   const { answers, error, words, chosen } = lookup;
   const failed = answers?.filter(({ problem }) => problem !== null) ?? [];
   const results = answers?.flatMap((answer) => answer.results) ?? [];
+  const status = statusOf(lookup);
   const searchable = words.trim() !== "";
 
   return (
@@ -149,10 +151,14 @@ export default function LookupPanel({
       <div className="lookup-found">
         {/* Always there, so that a new text in it is announced. */}
         <p role="status" className="lookup-status">
-          {statusOf(lookup)}
+          {status === NOTHING_FOUND ? (
+            <span className="appears">{status}</span>
+          ) : (
+            status
+          )}
         </p>
         {answers?.length === 0 && !lookup.sourcesVisited && (
-          <p className="lookup-problem">
+          <p className="lookup-problem appears">
             No source is switched on. Turn one on under{" "}
             <SourcesLink href={sourcesHref} onOpen={onOpenSources}>
               Metadata sources
@@ -161,7 +167,7 @@ export default function LookupPanel({
           </p>
         )}
         <div role="alert">
-          {error && <p className="lookup-problem">{error}</p>}
+          {error && <p className="lookup-problem appears">{error}</p>}
           {failed.map((answer) => (
             <Problem key={answer.id} answer={answer} />
           ))}

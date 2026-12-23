@@ -68,7 +68,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/sending/` | The send button with the choice between Frames, the send panel, and mats |
 | `features/frames/` | Connecting a Frame, in the first-time setup and in Settings, and the settings of each Frame |
 | `features/setup/` | Settings: the menu of its parts, the one that is open with a level deeper in it, the way up, the ways out with what is not saved yet, the focus, and the motion between them |
-| `features/first-setup/` | The first-time setup: its steps with their questions and the way back and on, the first scan, and what the last step sums up |
+| `features/first-setup/` | The first-time setup: its steps with their questions and the way back and on, the motion between them, the first scan, and what the last step sums up |
 | `features/folders/` | The folder list in Settings, where each folder is marked as art, AI images, or other |
 | `features/file-names/` | The switch for reading the artist, title, and year from file names, in Settings and in the first-time setup |
 | `features/lists/` | The styles, tags, and collections in Settings: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
@@ -77,7 +77,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
 | `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place |
-| `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, and frames |
+| `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, the motion in a card that shows something else, words that fade in, and frames |
 
 ## Coding standards
 

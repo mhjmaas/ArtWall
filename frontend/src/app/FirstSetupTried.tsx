@@ -5,11 +5,14 @@ import TriedWorks from "@/features/curating/TriedWorks";
 import { useTriedWorks } from "@/features/curating/useTriedWorks";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
 import { triedWords, tryingWords } from "@/features/first-setup/stepWords";
+import type { Side } from "@/lib/motion";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 
 interface FirstSetupTriedProps {
   /** The works that the Curator tries. */
   ids: string[];
+  /** The side that it comes from. Null when nothing is to move. */
+  from: Side | null;
   /** Starting is on its way. */
   busy: boolean;
   /** Why the last change did not work. */
@@ -22,6 +25,7 @@ interface FirstSetupTriedProps {
  * ways on. */
 export default function FirstSetupTried({
   ids,
+  from,
   busy,
   problem,
   onContinue,
@@ -65,6 +69,9 @@ export default function FirstSetupTried({
     );
     return (
       <FirstSetupPage
+        shown="trying"
+        from={from}
+        ownLabels
         number={null}
         words={tryingWords(works.length, Boolean(more))}
         problem={problem ?? queueProblem}
@@ -79,6 +86,8 @@ export default function FirstSetupTried({
   }
   return (
     <FirstSetupPage
+      shown="tried"
+      from={from}
       number={null}
       words={triedWords(works.length, Boolean(more))}
       problem={problem}

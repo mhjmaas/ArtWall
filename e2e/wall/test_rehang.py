@@ -278,3 +278,66 @@ def test_reduced_motion_changes_the_wall_at_once(
         wait_for_titles(page, BY_ARTIST)
         expect(stand_ins(page)).to_have_count(0)
         assert page.evaluate(f"{MOTIONS}.length") == 0
+
+
+def test_what_an_empty_wall_says_fades_in_once(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """As the art goes. More letters that match nothing leave it as it is."""
+    with open_works(browser, tmp_path) as page:
+        page.evaluate(
+            """() => {
+                window.appeared = [];
+                addEventListener('animationstart', ({ target, animationName }) => {
+                    if (target.matches('.wall-message')) {
+                        appeared.push(animationName);
+                    }
+                });
+            }"""
+        )
+        type_words(page, "no such words")
+        words = page.locator(".wall-message")
+        expect(words).to_contain_text("Nothing here matches all of that")
+        expect(words).to_have_css("opacity", "1")
+        words.evaluate("(words) => { words.dataset.same = ''; }")
+
+        held = hold_wall(page)
+        page.route("**/api/art/sections?*", held.append)
+        page.get_by_role("searchbox").fill("no such words either")
+        wait_until(page, lambda: bool(held), "the request for the wall")
+        next_frames(page)
+        expect(words).to_contain_text("Nothing here matches all of that")
+        let_go(page, held)
+        next_frames(page)
+
+        expect(words).to_have_attribute("data-same", "")
+        assert page.evaluate("appeared") == ["appear"]
+
+
+def test_what_an_empty_wall_says_fades_out_as_the_art_comes(
+    browser: Browser, tmp_path: Path
+) -> None:
+    with open_works(browser, tmp_path) as page:
+        type_words(page, "no such words")
+        words = page.locator(".wall-message")
+        expect(words).to_have_css("opacity", "1")
+        # Slow enough to look at it on its way.
+        page.add_style_tag(content=":root { --duration-ink: 60s !important; }")
+        page.get_by_role("button", name="Clear search and filters").click()
+        wait_for_titles(page, list(WORKS))
+
+        going = page.locator("[data-going]")
+        expect(going).to_contain_text("Nothing here matches all of that")
+        assert float(going.evaluate("(one) => getComputedStyle(one).opacity")) > 0.5
+        going.evaluate("(one) => one.getAnimations().forEach((fade) => fade.finish())")
+        expect(words).to_have_count(0)
+
+
+def test_what_an_empty_wall_says_goes_at_once_with_reduced_motion(
+    browser: Browser, tmp_path: Path
+) -> None:
+    with open_works(browser, tmp_path, motion="reduce") as page:
+        page.get_by_role("searchbox").fill("no such words")
+        page.get_by_role("button", name="Clear search and filters").click()
+        wait_for_titles(page, list(WORKS))
+        expect(page.locator(".wall-message")).to_have_count(0)

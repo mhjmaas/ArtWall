@@ -228,16 +228,6 @@
     overflow-wrap: anywhere;
   }
 
-  .wall-message-delayed {
-    animation: wall-message-appear var(--duration-quick) 400ms ease-out backwards;
-  }
-
-  @keyframes wall-message-appear {
-    from {
-      opacity: 0;
-    }
-  }
-
   .wall-notice {
     position: absolute;
     bottom: 8px;

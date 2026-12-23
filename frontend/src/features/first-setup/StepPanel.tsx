@@ -7,11 +7,11 @@ interface StepPanelProps {
   children: ReactNode;
 }
 
-/** The label beside a step's question, with what the step sets up. */
+/** What a step sets up, in the label beside its question. */
 export default function StepPanel({ title, hint, children }: StepPanelProps) {
   return (
     <section
-      className="first-setup-panel label-card"
+      className="first-setup-panel"
       aria-labelledby={title && "first-setup-panel-heading"}
     >
       {title && <h2 id="first-setup-panel-heading">{title}</h2>}

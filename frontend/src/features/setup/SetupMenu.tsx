@@ -1,7 +1,7 @@
 import { useRef, type Ref } from "react";
 import { ChevronIcon } from "@/components/icons";
+import type { Side } from "@/lib/motion";
 import type { SetupPart } from "./parts";
-import type { Side } from "./useTravel";
 import { useInkGlide } from "./useInkGlide";
 
 interface SetupMenuProps {
@@ -31,7 +31,7 @@ export default function SetupMenu({
 
   return (
     <nav className="setup-nav label-card" aria-label="Settings">
-      <div className="setup-words" data-from={from ?? undefined}>
+      <div className="setup-words card-words" data-from={from ?? undefined}>
         <h1 ref={titleRef} tabIndex={-1}>
           Settings
         </h1>

@@ -1,4 +1,5 @@
-"""Browser test helpers for the motion between the parts of Settings."""
+"""Browser test helpers for the motion between the parts of Settings, and between the
+steps of the first-time setup."""
 
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ FROZEN = """
     };
     addEventListener('DOMContentLoaded', () => document.head.append(
         Object.assign(document.createElement('style'), {
-            textContent: '.setup-words, .setup-up {animation-play-state: paused}',
+            textContent: '.card-words, .first-setup-say {animation-play-state: paused}',
         })));
 """
 
@@ -106,6 +107,27 @@ def drawn_ends(page: Page) -> dict[str, float]:
                 foot: foot.bottom,
                 foot_start: foot.top,
                 words: end(words) - parseFloat(hidden),
+            };
+        }"""
+    )
+    return found
+
+
+def step_ends(page: Page) -> dict[str, float]:
+    """Return where the card of a step of the first-time setup is, and where what is
+    drawn of it is right now: its surface, its foot, and its heading."""
+    found: dict[str, float] = page.evaluate(
+        """() => {
+            const card = document.querySelector('.first-setup-card');
+            const place = card.getBoundingClientRect();
+            const { top, bottom } = getComputedStyle(card, '::before');
+            return {
+                top: place.top,
+                bottom: place.bottom,
+                surface_top: place.top + parseFloat(top),
+                surface_bottom: place.bottom - parseFloat(bottom),
+                foot: card.querySelector('.card-foot').getBoundingClientRect().bottom,
+                heading: card.querySelector('h2').getBoundingClientRect().top,
             };
         }"""
     )

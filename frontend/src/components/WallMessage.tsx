@@ -113,7 +113,7 @@ export function WallWords({
 }: WallWordsProps) {
   return (
     <div
-      className={`wall-message ${delayed ? "wall-message-delayed" : ""}`}
+      className={`wall-message ${delayed ? "appears-delayed" : "appears-after-art"}`}
       role={role}
     >
       <Heading className="wall-lettering text-[clamp(2.5rem,3.6vw,3.25rem)] leading-[1.04]">
@@ -160,7 +160,7 @@ export function ErrorNotice({
   retry: { label: string; run: () => void };
 }) {
   return (
-    <div className={`${className} label-card`} role="alert">
+    <div className={`${className} label-card appears`} role="alert">
       <p className="m-0">{error}</p>
       <button type="button" className="text-link" onClick={retry.run}>
         {retry.label}
@@ -185,7 +185,7 @@ export function PassingNotice({
   }, [text, onPassed]);
   // An alert, because nothing the user did led to it.
   return (
-    <p className="wall-notice label-card" role="alert">
+    <p className="wall-notice label-card appears" role="alert">
       {text}
     </p>
   );
@@ -203,13 +203,13 @@ export function WallNotice({
   const reload = { label: "Try again", run: onReload };
 
   if (!state.disconnected && isScanning(state)) {
-    return <p className="wall-notice label-card">{state.scanStatus}</p>;
+    return <p className="wall-notice label-card appears">{state.scanStatus}</p>;
   }
   if (error) {
     return <ErrorNotice className="wall-notice" error={error} retry={reload} />;
   }
   if (state.changing) {
-    return <p className="wall-notice label-card">{state.scanStatus}</p>;
+    return <p className="wall-notice label-card appears">{state.scanStatus}</p>;
   }
   return state.scanError ? (
     <ErrorNotice

@@ -1,0 +1,18 @@
+/* The motion between the steps of the first-time setup. The words beside the label fade
+   out (useWordsLeaving.ts), and then those of the step that opened fade in (appearing.css). The label
+   itself moves as in Settings (card-motion.css). */
+
+@layer components {
+  .first-setup-say[data-arrives] {
+    animation: appear var(--duration-ink) ease-out
+      var(--duration-quick) backwards;
+  }
+
+  /* A copy of the words before, where those were. */
+  .first-setup-leaving {
+    position: absolute;
+    /* Its place is on the page, and not in a row of it. */
+    grid-area: auto;
+    pointer-events: none;
+  }
+}

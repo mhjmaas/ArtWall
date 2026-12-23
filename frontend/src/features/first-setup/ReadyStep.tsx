@@ -19,7 +19,7 @@ interface ReadyStepProps {
 /** The last step: what was set up, each with "Change", and the ways to start. */
 export default function ReadyStep({ rows, text, children }: ReadyStepProps) {
   return (
-    <section className="first-setup-panel label-card" aria-labelledby="ready-heading">
+    <section className="first-setup-panel" aria-labelledby="ready-heading">
       <h2 id="ready-heading">Ready when you are</h2>
       <ul className="ready-rows" aria-label="Your setup">
         {rows.map(({ name, value, onChange }) => (

@@ -27,6 +27,9 @@ Changed:
   grouped by when Artwall asks them, and each opens for what there is to set. Limits, keys
   and your contact address are saved as you change them.
 - Reloading Settings stays at the part that was open.
+- The steps of the first-time setup slide in, and their card glides to its new height, as in
+  Settings.
+- Messages fade in and out, such as when nothing matches your search, and stay up while you type on.
 - Choose Light, Dark, or Auto under Appearance in the menu. It was called Lights before.
 
 Fixed:

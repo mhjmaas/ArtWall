@@ -19,6 +19,7 @@ import { settling } from "@/lib/motion";
 import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
+import { useLingering } from "@/features/wall/hooks/useLingering";
 import { useRehang } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
@@ -166,6 +167,27 @@ export default function ArtworkWall({
     begin();
     grouping.choose(group);
   };
+  // While the next art loads, an empty wall keeps what it says. Otherwise the words would
+  // go and come back with every letter of a search that matches nothing.
+  const emptyRef = useRef<{ state: WallState; filters: FilterState } | null>(null);
+  if (!state.loading) {
+    emptyRef.current = total === 0 ? { state, filters } : null;
+  }
+  const empty =
+    standing && state.loading
+      ? emptyRef.current
+      : total === 0
+        ? { state, filters }
+        : null;
+  // Its words fade out as the art comes. Those about loading go at once, because they
+  // may not have come up yet.
+  const wordsRef = useRef<HTMLDivElement>(null);
+  const saidRef = useRef(empty);
+  if (empty) {
+    saidRef.current = empty.state.loading ? null : empty;
+  }
+  const wordsGoing = useLingering(empty !== null, wordsRef);
+  const words = empty ?? (wordsGoing ? saidRef.current : null);
   // Then the words on the empty wall are about that already.
   const unloaded = state.disconnected || state.loadError !== null;
 
@@ -294,14 +316,20 @@ export default function ArtworkWall({
               onShow={onShow}
             />
           )}
-          {state.total === 0 && !(standing && state.loading) && (
-            <EmptyWallMessage
-              state={state}
-              filters={filters}
-              onRescan={onRescan}
-              onReload={onReload}
-              onClearFilters={() => changeFilters(initialFilters)}
-            />
+          {words && (
+            <div
+              ref={wordsRef}
+              className="goes-as-art-comes"
+              data-going={wordsGoing || undefined}
+              inert={wordsGoing}
+            >
+              <EmptyWallMessage
+                {...words}
+                onRescan={onRescan}
+                onReload={onReload}
+                onClearFilters={() => changeFilters(initialFilters)}
+              />
+            </div>
           )}
         </section>
         <div ref={layerRef} className="wall-stand-ins" aria-hidden="true" />

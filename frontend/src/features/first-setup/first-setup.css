@@ -1,6 +1,7 @@
 /* The first-time setup: a step's question at the side, its label beside it with
    the way back and on at its foot. They stand below each other until the window has
-   room for both side by side, and the way back and on is along the ledge then. */
+   room for both side by side, and the way back and on is along the ledge then. The
+   motion between the steps is in first-setup-motion.css. */
 
 @layer components {
   .first-setup {
@@ -10,6 +11,7 @@
   }
 
   .first-setup-main {
+    position: relative;
     display: grid;
     flex: 1 0 auto;
     grid-template-columns: minmax(0, 1fr);
@@ -106,28 +108,29 @@
     text-wrap: balance;
   }
 
-  /* The label can be any of several, so the foot hangs right below it. */
   .first-setup-column {
     min-width: 0;
   }
 
-  .first-setup-column > .card-foot {
+  /* What slides in from the side stays in the label. */
+  .first-setup-window {
+    overflow-x: clip;
+  }
+
+  .first-setup-card > .card-foot {
     --card-side: 20px;
 
     margin: 0;
     padding-block: 14px 16px;
-    box-shadow: var(--shadow-label);
-    /* No shadow on the label that it belongs to. */
-    clip-path: inset(0 -40px -40px);
   }
 
-  .first-setup-column:has(> .card-foot)
+  .first-setup-card:has(> .card-foot)
     :is(input, textarea, select, button, a, li):not(.card-foot *) {
     scroll-margin-block-end: calc(var(--ledge-height) + var(--card-foot-room));
   }
 
   /* A list that is open in the label goes over the foot. */
-  .first-setup-column > :has([role="listbox"]) {
+  .first-setup-window:has([role="listbox"]) {
     position: relative;
     z-index: 4;
   }

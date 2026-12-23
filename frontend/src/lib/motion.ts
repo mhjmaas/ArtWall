@@ -37,3 +37,6 @@ export function settling(
 export function gliding(duration: `--duration-${string}`): MotionTiming | null {
   return timingOf(duration, "--ease-glide");
 }
+
+/** Where the words of what opened come from. */
+export type Side = "below" | "above" | "right" | "left";

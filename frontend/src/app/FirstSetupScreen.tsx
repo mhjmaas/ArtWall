@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { reasonOf } from "@/lib/api";
+import PassingFrames from "@/components/PassingFrames";
 import Logo from "@/components/Logo";
 import { askQueue } from "@/features/curator/queueApi";
 import ModelPanel from "@/features/curator/ModelPanel";
@@ -15,6 +16,7 @@ import StepPanel from "@/features/first-setup/StepPanel";
 import type { Step } from "@/features/first-setup/api";
 import { stepWords } from "@/features/first-setup/stepWords";
 import { useFirstScan } from "@/features/first-setup/useFirstScan";
+import { useStepSide } from "@/features/first-setup/useStepSide";
 import type { FirstSetup } from "@/features/first-setup/useFirstSetup";
 import FirstSetupFolders from "./FirstSetupFolders";
 import FirstSetupReady from "./FirstSetupReady";
@@ -68,6 +70,7 @@ export default function FirstSetupScreen({
   const [meanwhile, setMeanwhile] = useState(false);
   const { progress, goTo } = setup;
   const step = progress?.step ?? "folders";
+  const from = useStepSide(progress && step);
   const leave = (to: Step) => {
     if (to !== "model" && to !== "frame") {
       setMeanwhile(false);
@@ -108,6 +111,7 @@ export default function FirstSetupScreen({
     return (
       <FirstSetupTried
         ids={progress.tried}
+        from={from}
         busy={starting}
         problem={startProblem ?? setup.problem}
         onContinue={startCurating}
@@ -207,6 +211,9 @@ export default function FirstSetupScreen({
 
   return (
     <FirstSetupPage
+      shown={step}
+      from={from}
+      behind={step === "folders" && scanning && <PassingFrames />}
       number={NUMBERS[step]}
       words={stepWords(step, {
         hasFrame: frames.favorite !== null,

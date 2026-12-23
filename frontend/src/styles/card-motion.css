@@ -1,60 +1,60 @@
-/* The motion between the parts of Settings and their levels. The card stays where it
-   is, and only the words in it move: up or down as the parts stand in the menu, and to
-   the side between levels. useInkGlide.ts moves the ink in the menu, and
-   useCardGlide.ts the foot of the card, as far as it is drawn. */
+/* The motion in a card that goes on to show something else, in Settings and in the
+   first-time setup. The card stays, and only the words in it move: up or down as the
+   parts of Settings stand in the menu, and to the side between levels and steps.
+   useCardGlide.ts moves the ends of the card, as far as they are drawn. */
 
 @layer components {
   /* Safari draws what moves by itself, and shifts it a little when it draws it with the
      rest of the page again. So there it stays by itself. Elsewhere the words would only
      be less sharp for it. Only Safari knows this font. */
   @supports (font: -apple-system-body) {
-    :is(.setup-words, .setup-up) {
+    .card-words {
       will-change: translate, opacity;
     }
   }
 
   /* What opened can be pressed at once, wherever it is on its way. */
-  :is(.setup-words, .setup-up)[data-from] {
-    animation: setup-words-come var(--duration-part) var(--ease-settle);
+  .card-words[data-from] {
+    animation: card-words-come var(--duration-part) var(--ease-settle);
   }
 
-  .setup-words[data-from="below"] {
-    --setup-way: 0 20px;
+  .card-words[data-from="below"] {
+    --card-way: 0 20px;
   }
 
-  .setup-words[data-from="above"] {
-    --setup-way: 0 -20px;
+  .card-words[data-from="above"] {
+    --card-way: 0 -20px;
   }
 
-  :is(.setup-words, .setup-up)[data-from="right"] {
-    --setup-way: 44px 0;
+  .card-words[data-from="right"] {
+    --card-way: 44px 0;
 
     animation-duration: var(--duration-lift);
   }
 
-  .setup-words[data-from="left"] {
-    --setup-way: -44px 0;
+  .card-words[data-from="left"] {
+    --card-way: -44px 0;
 
     animation-duration: var(--duration-lift);
   }
 
-  @keyframes setup-words-come {
+  @keyframes card-words-come {
     from {
       opacity: 0;
-      translate: var(--setup-way);
+      translate: var(--card-way);
     }
   }
 
   /* The surface of the card is by itself, so that it can glide to another height. The
      card has that height at once (useCardGlide.ts). */
-  .setup-card {
+  .gliding-card {
     position: relative;
     isolation: isolate;
     background: none;
     box-shadow: none;
   }
 
-  .setup-card::before {
+  .gliding-card::before {
     content: "";
     position: absolute;
     z-index: -1;

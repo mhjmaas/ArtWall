@@ -1,0 +1,34 @@
+/* Words that come up by themselves fade in, so that they do not startle: what an empty
+   wall says, notices, and what a search found nothing for. */
+
+@layer components {
+  .appears {
+    animation: appear var(--duration-lift) ease-out backwards;
+  }
+
+  /* Once the art that hung there is well on its way, as the headings on the wall
+     (rehangMotion.ts). */
+  .appears-after-art {
+    animation: appear var(--duration-lift) var(--duration-ink) ease-out backwards;
+  }
+
+  /* Only when the wait is long enough to notice. */
+  .appears-delayed {
+    animation: appear var(--duration-quick) 400ms ease-out backwards;
+  }
+
+  /* Around the words, which may not have come up yet. */
+  .goes-as-art-comes {
+    transition: opacity var(--duration-ink) ease-out;
+  }
+
+  .goes-as-art-comes[data-going] {
+    opacity: 0;
+  }
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+    }
+  }
+}

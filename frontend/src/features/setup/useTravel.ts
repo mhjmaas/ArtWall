@@ -1,4 +1,5 @@
 import { useState } from "react";
+import type { Side } from "@/lib/motion";
 
 /** What Settings shows, as far as its motion and the focus are about that. */
 export interface Stop {
@@ -8,9 +9,6 @@ export interface Stop {
   part: string | null;
   level: string | null;
 }
-
-/** Where the words of what opened come from. */
-export type Side = "below" | "above" | "right" | "left";
 
 export interface Travel {
   /** Null when nothing is to move. */

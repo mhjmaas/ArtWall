@@ -1,7 +1,7 @@
 /* Settings: a menu of its parts, and the one that is open. One of both shows at a
    time, and the page scrolls, until the window has room for both side by side. Then
    both hang from one line that never depends on what is open. The motion between them
-   is in setup-motion.css. */
+   is in card-motion.css. */
 
 @layer components {
   :root:has(.setup-page) {

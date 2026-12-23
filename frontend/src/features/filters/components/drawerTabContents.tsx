@@ -210,7 +210,7 @@ export function drawerTabs({
         columns.length > 0 ? (
           <MatchList columns={columns} />
         ) : (
-          <p className="drawer-message" role="status">
+          <p className="drawer-message appears" role="status">
             {titles.loading
               ? "Looking for titles…"
               : `Nothing is called “${query}”. The wall also looks in the names of files and folders.`}

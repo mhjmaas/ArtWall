@@ -229,7 +229,7 @@ export default function SendPanel({
         )}
         {sender && <MatChoices sender={sender} sending={sending} />}
         {!sender && !error && (
-          <p role="status" className="wall-message-delayed mb-0 mt-4.5">
+          <p role="status" className="appears-delayed mb-0 mt-4.5">
             Loading the mats…
           </p>
         )}

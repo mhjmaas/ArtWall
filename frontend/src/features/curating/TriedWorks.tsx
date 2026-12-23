@@ -41,7 +41,7 @@ export default function TriedWorks({
 }: TriedWorksProps) {
   return (
     <section
-      className="first-setup-panel label-card"
+      className="first-setup-panel"
       aria-labelledby="tried-heading"
     >
       <h2 id="tried-heading">

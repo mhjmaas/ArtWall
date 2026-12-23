@@ -5,6 +5,8 @@
 @import "../styles/logo.css";
 @import "../styles/controls.css";
 @import "../styles/card-foot.css";
+@import "../styles/card-motion.css";
+@import "../styles/appearing.css";
 @import "../styles/pick-row.css";
 @import "../styles/menu-row.css";
 @import "../styles/connection-box.css";
@@ -35,8 +37,8 @@
 @import "../features/lookup/sources/sources.css";
 @import "../features/lookup/sources/source-choices.css";
 @import "../features/setup/setup.css";
-@import "../features/setup/setup-motion.css";
 @import "../features/first-setup/first-setup.css";
+@import "../features/first-setup/first-setup-motion.css";
 @import "../features/folders/folders.css";
 @import "../features/frames/frames.css";
 @import "../features/lists/lists.css";
