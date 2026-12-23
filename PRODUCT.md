@@ -38,7 +38,7 @@ Confirmed for the first release:
 Open decisions and planning references:
 
 - Sending through FrameDeck, for automations in Home Assistant, is an optional extra that nobody has asked for yet (`docs/adr/0004-sending-directly-to-frame-tvs.md`).
-- The proposed 80,000-item scale, SQLite/FTS5 catalog, sidecar metadata, thumbnail caching, read-only originals, and sender implementations in `PLAN.md` and `GLOSSARY.md` remain planning material until confirmed.
+- The proposed 80,000-item scale, SQLite/FTS5 catalog, sidecar metadata, thumbnail caching, read-only originals, and sender implementations in `GLOSSARY.md` remain planning material until confirmed.
 
 ## Brand Commitments
 
@@ -46,7 +46,6 @@ ArtWall is the product name. The approved visual direction is "A wall, a ledge, 
 
 ## Evidence on Hand
 
-- `PLAN.md` — existing standalone-first architecture and phased implementation plan.
 - `GLOSSARY.md` — existing ArtWall vocabulary.
 - `docs/adr/0001-content-hash-artwork-identity.md` — existing artwork identity decision.
 - `frontend/` contains the React/TypeScript source; `backend/artwall/static/` contains the Vite-built assets served by FastAPI.

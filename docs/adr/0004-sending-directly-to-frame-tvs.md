@@ -1,6 +1,6 @@
 # Artwall sends to Frame TVs itself
 
-> **Status:** Accepted, for ticket #67. It replaces the order in `PLAN.md`, where sending through Home Assistant came first.
+> **Status:** Accepted, for ticket #67.
 
 Artwall speaks to each Samsung The Frame over the local network. A user enters the TV's address, accepts Artwall with the remote, and sends. Nothing else has to be installed.
 
