@@ -226,7 +226,7 @@
   }
 
   @media (width < 64rem) {
-    .setup-card {
+    .setup-panel {
       /* Words that come from the side stay in the card. */
       overflow-x: clip;
     }

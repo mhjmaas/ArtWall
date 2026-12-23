@@ -1,9 +1,18 @@
 /* The motion between the parts of Settings and their levels. The card stays where it
    is, and only the words in it move: up or down as the parts stand in the menu, and to
    the side between levels. useInkGlide.ts moves the ink in the menu, and
-   useCardGlide.ts the foot of the card. */
+   useCardGlide.ts the foot of the card, as far as it is drawn. */
 
 @layer components {
+  /* Safari draws what moves by itself, and shifts it a little when it draws it with the
+     rest of the page again. So there it stays by itself. Elsewhere the words would only
+     be less sharp for it. Only Safari knows this font. */
+  @supports (font: -apple-system-body) {
+    :is(.setup-words, .setup-up) {
+      will-change: translate, opacity;
+    }
+  }
+
   /* What opened can be pressed at once, wherever it is on its way. */
   :is(.setup-words, .setup-up)[data-from] {
     animation: setup-words-come var(--duration-part) var(--ease-settle);
@@ -36,12 +45,21 @@
     }
   }
 
-  /* Without a scroll bar that would come and go, or words outside the card. */
-  .setup-card[data-gliding] {
-    overflow: clip;
+  /* The surface of the card is by itself, so that it can glide to another height. The
+     card has that height at once (useCardGlide.ts). */
+  .setup-card {
+    position: relative;
+    isolation: isolate;
+    background: none;
+    box-shadow: none;
   }
 
-  .setup-card[data-gliding] > .setup-panel {
-    overflow: hidden;
+  .setup-card::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--surface);
+    box-shadow: var(--shadow-label);
   }
 }

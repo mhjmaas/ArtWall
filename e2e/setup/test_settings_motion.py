@@ -18,8 +18,15 @@ from pages.setup import (
     way_up,
     words,
 )
-from pages.setup_motion import card_height, frozen, glides, moving_page, note_glides
-from pages.sources import OVERVIEW, WIKIDATA, opened_sources, row
+from pages.setup_motion import (
+    card_height,
+    drawn_ends,
+    frozen,
+    glides,
+    moving_page,
+    note_glides,
+)
+from pages.sources import ADD, OVERVIEW, WIKIDATA, opened_sources, row
 from support.folder_walls import DESKTOP, PHONE
 from support.waiting import released, wait_until
 
@@ -41,7 +48,7 @@ def test_words_come_from_where_the_part_is(
         assert found["times"]["setup-words"] == 300
         assert found["times"]["ink"] == 250
         # The foot starts where it was.
-        assert found["times"]["setup-card"] == 300
+        assert found["times"]["surface"] == 300
 
         open_part(page, "Metadata sources")
         assert frozen(page)["way"] == "0px -20px"
@@ -122,3 +129,26 @@ def test_the_foot_of_the_card_glides_to_its_new_height(
         assert low in [end for _, end in found]
         assert found[-1][0] < found[-1][1] == card_height(page)
         assert not errors
+
+
+def test_only_what_is_drawn_of_the_card_glides(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """The card itself has its new height at once: Safari jerks the words in a card that
+    changes its height while they move."""
+    with opened_sources(
+        browser, art_root, tmp_path, reduced_motion="no-preference"
+    ) as page:
+        moving_page(page)
+        before = part_card(page).bounding_box()
+        assert before
+        part_card(page).get_by_role("button", name=ADD).click()
+        expect(title(page)).to_have_text("New source")
+
+        found = drawn_ends(page)
+        start = before["y"] + before["height"]
+        assert found["card"] > start + 40
+        assert found["surface"] == pytest.approx(start, abs=0.1)
+        # The buttons come along with it, and no words show under them.
+        assert found["foot"] == pytest.approx(start, abs=0.1)
+        assert found["words"] == pytest.approx(found["foot_start"], abs=0.1)

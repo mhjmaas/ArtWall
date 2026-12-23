@@ -36,10 +36,16 @@ def frozen(page: Page) -> dict[str, Any]:
                 way: translate, opacity,
                 times: Object.fromEntries(document.getAnimations()
                     .filter((one) => one.playState === 'paused')
-                    .map(({ effect }) => [
-                        effect.pseudoElement ? 'ink' : effect.target.classList[0],
-                        effect.getTiming().duration,
-                    ])),
+                    .map((one) => {
+                        const { target, pseudoElement } = one.effect;
+                        const name = target.classList[0];
+                        const drawn = { 'setup-card': 'surface', 'setup-words': 'clip' };
+                        return [
+                            one instanceof CSSAnimation ? name
+                                : drawn[name] ?? (pseudoElement ? 'ink' : name),
+                            one.effect.getTiming().duration,
+                        ];
+                    })),
             };
         }"""
     )
@@ -54,14 +60,16 @@ def moving_page(page: Page) -> None:
 
 
 def note_glides(page: Page) -> None:
-    """Note from here on between which heights the card glides."""
+    """Note from here on between which heights the surface of the card glides."""
     page.evaluate(
         """() => {
             window.glides = [];
             const animate = Element.prototype.animate;
             Element.prototype.animate = function (frames, options) {
                 if (this.matches('.setup-card')) {
-                    glides.push(frames.map(({ height }) => parseInt(height)));
+                    const { height } = this.getBoundingClientRect();
+                    glides.push(frames.bottom.map(
+                        (way) => Math.round(height - parseFloat(way))));
                 }
                 return animate.call(this, frames, options);
             };
@@ -70,7 +78,7 @@ def note_glides(page: Page) -> None:
 
 
 def glides(page: Page) -> list[list[int]]:
-    """Return where each glide of the card started and where it was to end."""
+    """Return at which height each glide started and at which it was to end."""
     found: list[list[int]] = page.evaluate("glides")
     return found
 
@@ -79,3 +87,26 @@ def card_height(page: Page) -> int:
     """Return how high the card is now."""
     height: int = page.evaluate("document.querySelector('.setup-card').offsetHeight")
     return height
+
+
+def drawn_ends(page: Page) -> dict[str, float]:
+    """Return where the card ends, and where what is drawn of it does right now: its
+    surface, its foot, and its words, which end where the foot starts."""
+    found: dict[str, float] = page.evaluate(
+        """() => {
+            const card = document.querySelector('.setup-card');
+            const words = card.querySelector('.setup-words');
+            const foot = card.querySelector('.card-foot').getBoundingClientRect();
+            const end = (one) => one.getBoundingClientRect().bottom;
+            const { bottom } = getComputedStyle(card, '::before');
+            const [, , hidden] = getComputedStyle(words).clipPath.match(/-?[\\d.]+/g);
+            return {
+                card: end(card),
+                surface: end(card) - parseFloat(bottom),
+                foot: foot.bottom,
+                foot_start: foot.top,
+                words: end(words) - parseFloat(hidden),
+            };
+        }"""
+    )
+    return found

@@ -72,8 +72,13 @@ def title_line(page: Page) -> Locator:
 
 
 def wait_until_foot_is_still(page: Page) -> None:
-    """Wait until the card has the height of what it shows."""
-    expect(page.locator(".setup-card:not([data-gliding])")).to_be_visible()
+    """Wait until the card is drawn as high as it is."""
+    page.wait_for_function(
+        """() => {
+            const card = document.querySelector('.setup-card');
+            return card && getComputedStyle(card, '::before').bottom === '0px';
+        }"""
+    )
 
 
 def cards_line(page: Page) -> dict[str, dict[str, float]]:
