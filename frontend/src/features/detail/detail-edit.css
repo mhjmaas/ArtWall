@@ -61,19 +61,21 @@
     animation-fill-mode: both;
   }
 
-  :root[data-edit]::view-transition-old(edit-previous) {
+  /* An animation is only for the direction in which its picture is there. Safari also
+     plays it for a picture that is not, and then holds it as over the next time. */
+  :root[data-edit="open"]::view-transition-old(edit-previous) {
     animation-name: edit-previous-away;
   }
 
-  :root[data-edit]::view-transition-old(edit-next) {
+  :root[data-edit="open"]::view-transition-old(edit-next) {
     animation-name: edit-next-away;
   }
 
-  :root[data-edit]::view-transition-new(edit-previous) {
+  :root[data-edit="close"]::view-transition-new(edit-previous) {
     animation-name: edit-previous-back;
   }
 
-  :root[data-edit]::view-transition-new(edit-next) {
+  :root[data-edit="close"]::view-transition-new(edit-next) {
     animation-name: edit-next-back;
   }
 
@@ -117,13 +119,13 @@
   }
 
   /* They go as far as the foot of the card and as fast, so it never reaches them. */
-  :root[data-edit]::view-transition-old(edit-actions) {
+  :root[data-edit="open"]::view-transition-old(edit-actions) {
     animation:
       edit-actions-away var(--duration-edit) var(--ease-glide) both,
       edit-fade-out calc(var(--duration-edit) * 0.6) ease-in both;
   }
 
-  :root[data-edit]::view-transition-new(edit-actions) {
+  :root[data-edit="close"]::view-transition-new(edit-actions) {
     animation:
       edit-actions-back var(--duration-edit) var(--ease-glide) both,
       edit-fade-in calc(var(--duration-edit) * 0.6) ease-out

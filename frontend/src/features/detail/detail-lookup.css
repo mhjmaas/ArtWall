@@ -44,11 +44,11 @@
     z-index: 2;
   }
 
-  :root[data-edit]::view-transition-new(edit-lookup) {
+  :root[data-edit$="open"]::view-transition-new(edit-lookup) {
     animation-name: edit-lookup-in;
   }
 
-  :root[data-edit]::view-transition-old(edit-lookup) {
+  :root[data-edit$="close"]::view-transition-old(edit-lookup) {
     animation-name: edit-lookup-out;
   }
 
