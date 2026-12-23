@@ -1,0 +1,33 @@
+/* The filter drawer rises from behind the ledge, and goes down behind it again. A browser
+   that does not know @starting-style shows it at once. The wall gets its new height at
+   once too, and newPlacesMotion.ts has the art glide along with the drawer. */
+
+@layer components {
+  .filter-drawer {
+    z-index: -1;
+    transition: translate var(--duration-drawer) var(--ease-glide);
+
+    @starting-style {
+      translate: 0 100%;
+    }
+  }
+
+  /* Over the wall, which has its whole height again. */
+  .filter-drawer[data-closing] {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 100%;
+    translate: 0 100%;
+  }
+
+  /* What hangs lower than the wall is now stays in view until the drawer covers it, so
+     both go on behind the drawer. */
+  .wall-beside-drawer .wall-scroller,
+  .wall-beside-drawer ~ .wall-stand-ins {
+    bottom: calc(-1 * var(--drawer-max-height));
+  }
+
+  .wall-beside-drawer .wall-scroller {
+    padding-bottom: var(--drawer-max-height);
+  }
+}

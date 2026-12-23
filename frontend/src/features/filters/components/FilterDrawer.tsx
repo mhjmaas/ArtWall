@@ -17,6 +17,8 @@ interface FilterDrawerProps {
   id: string;
   filters: FilterState;
   loaded: LoadedOptions;
+  /** Closed for the user already, while it is still seen to go. */
+  closing: boolean;
   snapshot: number | null;
   view: DrawerView;
   /** The drawer covers the wall, on a small screen. */
@@ -42,6 +44,7 @@ export default function FilterDrawer({
   id,
   filters,
   loaded,
+  closing,
   snapshot,
   view,
   sheet,
@@ -97,6 +100,8 @@ export default function FilterDrawer({
       className="filter-drawer ledge"
       aria-label="Artwork filters"
       tabIndex={-1}
+      inert={closing}
+      data-closing={closing || undefined}
       data-own-keys
     >
       <div className="drawer-rail">

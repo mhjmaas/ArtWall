@@ -19,6 +19,16 @@ def artwork_at(page: Page, place: int) -> Locator:
     return page.locator(f'#wall [data-place="{place}"]')
 
 
+def hanging_label(page: Page) -> Locator:
+    """Return the label under the artwork that is pointed at."""
+    return page.locator(".hanging-label")
+
+
+def wait_for_every_artwork(page: Page) -> None:
+    """Wait until no place near the screen is empty."""
+    page.wait_for_function("!document.querySelector('[data-empty-place]')")
+
+
 def wall_notice(page: Page) -> Locator:
     """Return the small label by the ledge about scans and errors."""
     return page.locator(".wall-notice")

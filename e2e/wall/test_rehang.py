@@ -60,7 +60,8 @@ def type_words(page: Page, words: str) -> None:
     """Search for words, once the open drawer has made the wall lower."""
     search = page.get_by_role("searchbox")
     search.click()
-    next_frames(page)
+    # The art made room for the drawer, which is another motion.
+    finish_motion(page)
     search.fill(words)
 
 

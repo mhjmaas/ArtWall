@@ -3,11 +3,13 @@
  * loads, in a layer over it, and go on with the motion that the wall was in.
  */
 
-import { endMotions, isOnScreen, motionsOf } from "./hangMotion";
+import { endMotions, isOnScreen, motionsOf, moveHung } from "./hangMotion";
 
 export const HEADING = "hung-heading";
 // Set on a copy that is on its way out, and removes itself.
 const LEAVING = "leaving";
+// As --duration-quick.
+const FADE_OUT = { duration: 150, easing: "ease-out" };
 
 interface Motion {
   keyframes: Keyframe[];
@@ -53,6 +55,34 @@ export function drawAtOnce(hung: HTMLElement): void {
   }
 }
 
+/** Give copies the same frames as the wall has now. */
+export function matchFrames(wall: HTMLElement, layer: HTMLElement): void {
+  const run = wall.firstElementChild;
+  if (run) {
+    layer.style.setProperty(
+      "--wall-frame-width",
+      getComputedStyle(run).getPropertyValue("--wall-frame-width"),
+    );
+  }
+}
+
+/** Copy a hung element for a place on the screen. It is not in the layer yet. */
+export function copyAt(
+  hung: HTMLElement,
+  { left, top, width, height }: DOMRect,
+  layer: HTMLElement,
+): HTMLElement {
+  const origin = layer.getBoundingClientRect();
+  const copy = copyLook(hung);
+  Object.assign(copy.style, {
+    left: `${left - origin.left}px`,
+    top: `${top - origin.top}px`,
+    width: `${width}px`,
+    height: `${height}px`,
+  });
+  return copy;
+}
+
 /** Let copies take the place of a wall that is about to be cleared. */
 export function standIn(wall: HTMLElement, layer: HTMLElement): void {
   const hung = [...wall.querySelectorAll<HTMLElement>(`a, .${HEADING}`)]
@@ -61,27 +91,13 @@ export function standIn(wall: HTMLElement, layer: HTMLElement): void {
       ({ source, motions }) =>
         motions.length > 0 || isOnScreen(source.getBoundingClientRect()),
     );
-  const run = wall.firstElementChild;
-  if (run) {
-    layer.style.setProperty(
-      "--wall-frame-width",
-      getComputedStyle(run).getPropertyValue("--wall-frame-width"),
-    );
-  }
+  matchFrames(wall, layer);
   // A copy hangs where its source rests, and moves as that did.
   hung.forEach(({ source }) => endMotions(source));
-  const origin = layer.getBoundingClientRect();
-  const copies = hung.map(({ source, motions }) => {
-    const { left, top, width, height } = source.getBoundingClientRect();
-    const copy = copyLook(source);
-    Object.assign(copy.style, {
-      left: `${left - origin.left}px`,
-      top: `${top - origin.top}px`,
-      width: `${width}px`,
-      height: `${height}px`,
-    });
-    return { copy, motions };
-  });
+  const copies = hung.map(({ source, motions }) => ({
+    copy: copyAt(source, source.getBoundingClientRect(), layer),
+    motions,
+  }));
   layer.append(...copies.map(({ copy }) => copy));
   for (const { copy, motions } of copies) {
     for (const { keyframes, timing, time } of motions) {
@@ -111,4 +127,16 @@ export function isLeaving(copy: HTMLElement): boolean {
 export function removeAfter(copy: HTMLElement, motion: Animation): void {
   copy.dataset[LEAVING] = "";
   motion.onfinish = () => copy.remove();
+}
+
+/** Fade a copy, which goes on with the motion that it was in. */
+export function fadeOut(copy: HTMLElement): void {
+  const { opacity } = getComputedStyle(copy);
+  removeAfter(
+    copy,
+    moveHung(copy, [{ opacity }, { opacity: 0 }], {
+      ...FADE_OUT,
+      fill: "forwards",
+    }),
+  );
 }

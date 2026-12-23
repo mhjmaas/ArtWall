@@ -222,6 +222,11 @@
         "purpose": "Another mat moving in around the artwork. Zero under reduced motion."
       },
       {
+        "name": "duration-drawer",
+        "value": "450ms cubic-bezier(0.5, 0, 0.2, 1)",
+        "purpose": "The filter drawer rising from behind the ledge and going back, with the art that makes room for it. Zero under reduced motion."
+      },
+      {
         "name": "duration-menu-open",
         "value": "200ms cubic-bezier(0.16, 1, 0.3, 1)",
         "purpose": "The menu growing out of its button. Zero under reduced motion."

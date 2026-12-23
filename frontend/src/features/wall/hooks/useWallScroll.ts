@@ -42,6 +42,8 @@ export interface WallScroll {
   firstGroup: number;
   lastGroup: number;
   scroller: HTMLElement | null;
+  /** How high the wall is, without what goes on behind the filter drawer. */
+  height: number;
   setWall: (wall: HTMLElement | null) => void;
   setScroller: (scroller: HTMLElement | null) => void;
   onScroll: () => void;
@@ -251,6 +253,7 @@ export function useWallScroll(
     firstGroup,
     lastGroup,
     scroller,
+    height: size?.height ?? 0,
     setWall,
     setScroller,
     onScroll,

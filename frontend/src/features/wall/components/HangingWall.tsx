@@ -174,7 +174,7 @@ export default function HangingWall({
         (link.getBoundingClientRect().left - wall.left),
       screenWidth: wall.width,
       indent: Math.max(0, frame.left - wall.left - LABEL_GAP),
-      top: top + LABEL_HEIGHT <= wall.height ? top : null,
+      top: top + LABEL_HEIGHT <= scroll.height ? top : null,
     });
   };
 
@@ -216,6 +216,7 @@ export default function HangingWall({
               <SectionHeading
                 key={`section-${item.position}`}
                 heading={item.heading}
+                position={item.position}
                 origin={origin}
               />
             );

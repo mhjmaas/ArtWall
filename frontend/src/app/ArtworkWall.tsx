@@ -12,10 +12,10 @@ import CurateAgainPanel, {
 } from "@/features/curator/CurateAgainPanel";
 import { useQueue } from "@/features/curator/useQueue";
 import { useStoredModel } from "@/features/curator/useStoredModel";
-import { animateStep } from "@/features/wall/lib/stepMotion";
-import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
+import { glideToNewPlaces } from "@/features/wall/lib/newPlacesMotion";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
+import { settling } from "@/lib/motion";
 import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
@@ -24,6 +24,7 @@ import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
 import Menu from "./Menu";
+import { useWallDrawer } from "./useWallDrawer";
 import WallLedge from "./WallLedge";
 import OnFrameLink from "@/features/wall/components/OnFrameLink";
 import { EmptyWallMessage, PassingNotice, WallNotice } from "@/components/WallMessage";
@@ -117,16 +118,14 @@ export default function ArtworkWall({
   const queue = useQueue();
   const { model } = useStoredModel();
   const filtered = isFiltered(filters);
-  const drawer = useFilterDrawer({
+  const drawer = useWallDrawer({
+    pageRef,
     open: finding,
     hasWords: filters.query.trim() !== "",
     onOpen: onOpenFilters,
     onClose: onCloseFilters,
   });
-  const covered = drawer.open && drawer.sheet;
-  // Then the wall shows above the drawer, and a click beside the pictures on it
-  // closes the drawer.
-  const besideDrawer = drawer.open && !drawer.sheet;
+  // A click beside the pictures on the wall above the drawer closes the drawer.
   const closeFromWall = (event: MouseEvent) => {
     // An artwork opens as ever, and the wall's own buttons work.
     const control = (event.target as Element).closest("a[href], button, input");
@@ -147,7 +146,7 @@ export default function ArtworkWall({
   const scroll = useWallScroll(
     sections,
     chosenRows,
-    drawer.open && !drawer.sheet,
+    drawer.besideWall,
     state.anchorMoves,
     anchorRef,
     revealRef,
@@ -158,7 +157,7 @@ export default function ArtworkWall({
   const { layerRef, begin, standing } = useRehang(scroller, state.loading);
   const changeFilters: ChangeFilters = (next, typing) => {
     // Nobody would see it behind the drawer.
-    if (!covered) {
+    if (!drawer.covering) {
       begin();
     }
     onFiltersChange(next, typing);
@@ -171,15 +170,10 @@ export default function ArtworkWall({
   const unloaded = state.disconnected || state.loadError !== null;
 
   const stepTo = (rows: Rows) => {
-    const hangAgain = () => {
+    glideToNewPlaces(pageRef.current, settling("--duration-lift"), () => {
       scroll.holdMiddle();
       onRowsChange(rows);
-    };
-    if (scroller) {
-      animateStep(scroller, hangAgain);
-    } else {
-      hangAgain();
-    }
+    });
   };
 
   return (
@@ -247,12 +241,13 @@ export default function ArtworkWall({
             }}
           />
         )}
-        {drawer.open && (
+        {(drawer.open || drawer.closing) && (
           <FilterDrawer
             ref={drawer.drawerRef}
             id={DRAWER_ID}
             filters={filters}
             loaded={loadedOptions}
+            closing={drawer.closing}
             view={drawer.view}
             sheet={drawer.sheet}
             narrow={drawer.narrow}
@@ -274,7 +269,7 @@ export default function ArtworkWall({
           />
         )}
       </header>
-      <main className="relative min-h-0 flex-1" inert={covered}>
+      <main className="relative min-h-0 flex-1" inert={drawer.covering}>
         <h1 className="sr-only">Artwall</h1>
         <p id="scan-status" role="status" className="sr-only">
           {state.scanStatus}
@@ -282,8 +277,8 @@ export default function ArtworkWall({
         <section
           ref={scroll.setWall}
           id="wall"
-          className={`absolute inset-0 ${besideDrawer ? "wall-beside-drawer" : ""}`}
-          onClick={besideDrawer ? closeFromWall : undefined}
+          className={`absolute inset-0 ${drawer.besideWall ? "wall-beside-drawer" : ""}`}
+          onClick={drawer.besideWall ? closeFromWall : undefined}
           aria-label="Artwork wall"
           aria-busy={state.loading || isScanning(state)}
         >

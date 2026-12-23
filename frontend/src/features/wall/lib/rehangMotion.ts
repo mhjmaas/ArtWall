@@ -17,6 +17,7 @@ import {
 } from "./hangMotion";
 import {
   drawAtOnce,
+  fadeOut,
   HEADING,
   isLeaving,
   readStandIns,
@@ -27,8 +28,7 @@ import {
 const GLIDE = { duration: 600, easing: "cubic-bezier(0.5, 0, 0.2, 1)" };
 // What moves already does not start gently again.
 const GO_ON = { duration: 600, easing: EASE_SETTLE };
-// As --duration-quick and --duration-lift.
-const FADE_OUT = { duration: 150, easing: "ease-out" };
+// As --duration-lift.
 const FADE_IN = { duration: 350, easing: "ease-out", delay: 250 };
 // Neighbors start a little after each other, as if by hand.
 const STAGGER_MS = 35;
@@ -103,18 +103,6 @@ function changeHeadings(wall: HTMLElement | null, before: HTMLElement[]): void {
       fill: "backwards",
     });
   }
-}
-
-/** Fade a copy, which goes on with the motion that it was in. */
-function fadeOut(copy: HTMLElement): void {
-  const { opacity } = getComputedStyle(copy);
-  removeAfter(
-    copy,
-    moveHung(copy, [{ opacity }, { opacity: 0 }], {
-      ...FADE_OUT,
-      fill: "forwards",
-    }),
-  );
 }
 
 /** Put the new wall in the place of the copies, from where each of them is now. */

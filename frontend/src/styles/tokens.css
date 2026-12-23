@@ -55,6 +55,8 @@
 
   /* With its lip, without the safe area under it. */
   --ledge-height: 72px;
+  /* The filter drawer, where the wall shows above it. */
+  --drawer-max-height: 424px;
   /* Cards beside each other in the middle of a page, together. */
   --cards-width: 1180px;
   /* What has the focus keeps this far from the end of a card, clear of its foot. */
@@ -91,6 +93,7 @@
   --duration-slide: 600ms;
   --duration-zoom: 650ms;
   --duration-edit: 550ms;
+  --duration-drawer: 450ms;
   --duration-filled: 1600ms;
   --ease-settle: cubic-bezier(0.16, 1, 0.3, 1);
   /* Starts gently, for what travels across the screen. */
@@ -145,6 +148,7 @@
       --duration-slide: 0s;
       --duration-zoom: 0s;
       --duration-edit: 0s;
+      --duration-drawer: 0s;
       --duration-filled: 0s;
       --hover-lift: 0px;
     }

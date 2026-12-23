@@ -1,6 +1,6 @@
-/* The filter drawer above the ledge. useFilterDrawer.ts has the same two media
-   queries: below 40rem wide it is as narrow as a phone, and there and below 40rem
-   high it is a sheet that covers the wall. */
+/* The filter drawer above the ledge. drawer-motion.css has it come and go.
+   useFilterDrawer.ts has the same two media queries: below 40rem wide it is as narrow
+   as a phone, and there and below 40rem high it is a sheet that covers the wall. */
 
 @layer components {
   .wall-controls {
@@ -14,7 +14,7 @@
     translate: 0 calc(-1 * var(--keyboard-height, 0px));
   }
 
-  .wall-controls:has(.filter-drawer) {
+  .wall-controls:has(.filter-drawer:not([data-closing])) {
     --ledge-height: 72px;
   }
 
@@ -28,18 +28,11 @@
   .filter-drawer {
     display: flex;
     height: min(
-      clamp(330px, 46dvh, 424px),
+      clamp(330px, 46dvh, var(--drawer-max-height)),
       var(--visible-height, 100dvh) - var(--ledge-height) - env(safe-area-inset-bottom)
     );
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
     outline: none;
-    animation: drawer-rise var(--duration-lift) var(--ease-settle);
-  }
-
-  @keyframes drawer-rise {
-    from {
-      translate: 0 40px;
-    }
   }
 
   .drawer-rail {

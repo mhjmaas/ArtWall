@@ -13,6 +13,7 @@
 @import "../styles/passing-frames.css";
 @import "../features/wall/wall.css";
 @import "../features/filters/drawer.css";
+@import "../features/filters/drawer-motion.css";
 @import "../features/filters/options.css";
 @import "../features/filters/matches.css";
 @import "../features/detail/detail.css";

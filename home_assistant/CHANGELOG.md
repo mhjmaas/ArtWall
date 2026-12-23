@@ -13,6 +13,8 @@ New:
   anywhere or press Escape to go straight there.
 - The art rearranges itself when you group the wall by something else, pick filters, or
   search: works glide to their new places, and others leave and come in at the sides.
+- The filters slide up from behind the ledge and back down, and the art on the wall makes
+  room for them as they do.
 - Artwall has a logo. It is painted on the wall in the first-time setup, and is on the
   ledge, in the browser's tab, and in Home Assistant.
 
