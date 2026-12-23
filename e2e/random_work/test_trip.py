@@ -19,8 +19,16 @@ RANDOM = "**/api/art/random?*"
 # The browser fixture leaves out motion, and these tests are about it.
 MOVING = {"viewport": DESKTOP, "reduced_motion": "no-preference"}
 
+# How far along the wall the screen is. The wall is not scrolled on the way: the browser
+# moves what hangs on it.
+WALL_X = """() => {
+    const hung = document.querySelector('.wall-scroller [data-place]')?.parentElement;
+    return hung ? -hung.getBoundingClientRect().left : null;
+}"""
+
 # Notes where the wall was and which way it zoomed, until the trip is over.
 WATCH_TRIP = """() => {
+    const wallX = WALL_X;
     const root = document.documentElement;
     const seen = { zooms: [], places: [], path: null };
     window.tripSeen = new Promise((resolve) => {
@@ -32,9 +40,9 @@ WATCH_TRIP = """() => {
             if (zoom && seen.zooms.at(-1) !== zoom) {
                 seen.zooms.push(zoom);
             }
-            const scroller = document.querySelector('.wall-scroller');
-            if (travelling && scroller) {
-                seen.places.push(Math.round(scroller.scrollLeft));
+            const x = wallX();
+            if (travelling && x !== null) {
+                seen.places.push(Math.round(x));
                 seen.path ??= location.pathname;
             }
             if (started && !travelling) {
@@ -45,18 +53,19 @@ WATCH_TRIP = """() => {
         };
         look();
     });
-}"""
+}""".replace("WALL_X", WALL_X)
 
 # Does something in the page as soon as the wall glides, however slow the test is.
 WHEN_GLIDING = """(act) => {
+    const wallX = WALL_X;
     const root = document.documentElement;
     window.acted = new Promise((resolve) => {
         let first = null;
         const look = () => {
-            const scroller = document.querySelector('.wall-scroller');
-            if (root.dataset.trip !== undefined && scroller) {
-                first ??= scroller.scrollLeft;
-                if (Math.abs(scroller.scrollLeft - first) > 5) {
+            const x = wallX();
+            if (root.dataset.trip !== undefined && x !== null) {
+                first ??= x;
+                if (Math.abs(x - first) > 5) {
                     if (act === 'back') {
                         history.back();
                     } else if (act === 'press') {
@@ -74,7 +83,7 @@ WHEN_GLIDING = """(act) => {
         };
         look();
     });
-}"""
+}""".replace("WALL_X", WALL_X)
 
 # Notes each time that the wall breaks on the way: when no artwork stays on the screen
 # from one frame to the next, or when those that stay do not all move by the same.

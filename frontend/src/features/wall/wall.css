@@ -10,22 +10,37 @@
     scrollbar-width: none;
   }
 
-  /* The plaster that the art hangs on. It is painted on what scrolls, so that the
-     browser moves both as one. */
+  /* The plaster, the light on it, and the art that hangs on it, on top of each other.
+     All of it scrolls except the light. */
   .wall-run {
     position: relative;
     isolation: isolate;
     min-width: 100%;
     height: 100%;
+  }
+
+  /* On a glide, useWallGlide.ts moves these two over the scroll, and not the run, which
+     would take the light along. */
+  .wall-run-plaster,
+  .wall-run-art {
+    position: absolute;
+    inset: 0;
+  }
+
+  .wall-run-plaster {
     background: var(--surface) url("../../assets/plaster.webp") 0 0 / 512px 512px;
     background-blend-mode: soft-light;
+  }
+
+  /* The evening light behind each frame stays in front of the light of the room. */
+  .wall-run-art {
+    isolation: isolate;
   }
 
   /* The light stays where it is in the room while the wall goes by. It is as large as
      on the whole page, which shows below the run and on an empty wall. */
   .wall-run-light {
     position: sticky;
-    z-index: -1;
     left: 0;
     width: 100vw;
     height: 100%;

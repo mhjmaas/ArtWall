@@ -157,7 +157,7 @@ export default function ArtworkWall({
     revealRef,
     onAnchor,
   );
-  const passing = useWallGlide(scroll, glideRef);
+  const { passing, plasterShift } = useWallGlide(scroll, glideRef);
   const { hang, scroller } = scroll;
   useArrivalPreload(trip, state, (artwork, position) =>
     hang && position < hang.count
@@ -320,6 +320,7 @@ export default function ArtworkWall({
               hang={hang}
               scroll={scroll}
               passing={passing}
+              plasterShift={plasterShift}
               frames={frames.frames}
               onOpenDetail={onOpenDetail}
               onShow={onShow}

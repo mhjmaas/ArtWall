@@ -52,6 +52,7 @@ Fixed:
 - Turning the mouse wheel moves the wall exactly as far as it should.
 - The wall moves more smoothly in Safari. It shows small pictures in small places, which
   Artwall makes from the thumbnails that it has.
+- On the way to a random work the wall also keeps moving while Artwall is busy.
 
 ## 0.2.0
 

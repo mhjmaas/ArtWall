@@ -48,6 +48,8 @@ export interface WallScroll {
   setScroller: (scroller: HTMLElement | null) => void;
   onScroll: () => void;
   moveTo: (x: number) => void;
+  /** The screen shows x while something else than its scroll moves the wall. */
+  passBy: (x: number) => void;
   position: WallPosition;
   /** Whether the logo that is painted on the wall is on the screen. */
   showsLogo: boolean;
@@ -152,6 +154,11 @@ export function useWallScroll(
   const moveTo = (x: number) => {
     place(x);
     anchorTo(pendingXRef.current);
+  };
+
+  const passBy = (x: number) => {
+    showPosition(x);
+    anchorTo(x);
   };
 
   const jumpTo = (target: number) => {
@@ -262,6 +269,7 @@ export function useWallScroll(
     setScroller,
     onScroll,
     moveTo,
+    passBy,
     position: wallPosition,
     showsLogo: atLogo && hang?.logo !== null,
     jumpTo,

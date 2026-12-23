@@ -3,9 +3,9 @@
 import type { Hang } from "./hang";
 
 /**
- * A long way without its middle. Until the screen has passed the join, everything
- * that hangs from there on is hung directly after what the glide leaves, so that one
- * unbroken wall goes by.
+ * A long way without its middle. Until the glide ends, everything that hangs from the
+ * join on is hung directly after what the glide leaves, so that one unbroken wall goes
+ * by.
  */
 export interface Detour {
   /** 1 to the right along the wall, and -1 to the left. */
@@ -26,6 +26,20 @@ const LONGEST_MS = 1650;
  * and is fastest halfway. */
 export function easeGlide(time: number): number {
   return time ** 3 * (time * (6 * time - 15) + 10);
+}
+
+// Between two of these the wall moves evenly, which is too short to see.
+const GLIDE_STEPS = 100;
+
+/**
+ * How the wall moves on a glide, for the browser to play by itself. It is written out in
+ * steps, because Safari plays an easing with `linear()` in the page, along with
+ * everything else that the page does.
+ */
+export function glideKeyframes(distance: number): Keyframe[] {
+  return Array.from({ length: GLIDE_STEPS + 1 }, (_, step) => ({
+    transform: `translateX(${-distance * easeGlide(step / GLIDE_STEPS)}px)`,
+  }));
 }
 
 export function glideDuration(distance: number, screen: number): number {

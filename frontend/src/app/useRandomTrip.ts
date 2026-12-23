@@ -32,6 +32,8 @@ export function useRandomTrip(
   const end = (journey: Journey) => {
     if (journeyRef.current === journey) {
       journeyRef.current = null;
+      // The wall is gone when the work has opened. If it is still there, it rests.
+      glideRef.current?.stop();
       journey.letGo();
       delete document.documentElement.dataset.trip;
     }
@@ -53,7 +55,10 @@ export function useRandomTrip(
       const zoom = zoomOut?.();
       await zoom?.landed;
       if (!journey.skipped && !journey.stopped) {
-        await glideRef.current?.glideTo(trip.choice.position);
+        await glideRef.current?.glideTo(
+          trip.choice.position,
+          zoom?.finished,
+        );
       }
       // The next zoom would cut this one short.
       await zoom?.finished;
@@ -70,7 +75,6 @@ export function useRandomTrip(
     const journey = journeyRef.current;
     if (journey) {
       journey.stopped = true;
-      glideRef.current?.stop();
       end(journey);
     }
   };

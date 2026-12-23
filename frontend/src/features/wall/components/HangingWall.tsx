@@ -33,6 +33,8 @@ interface HangingWallProps {
   scroll: WallScroll;
   /** What a glide along the wall shows, while there is one. */
   passing: Passing | null;
+  /** How far glides have moved the art along the plaster that it hangs on. */
+  plasterShift: number;
   frames: Frame[];
   onOpenDetail: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
@@ -106,6 +108,7 @@ export default function HangingWall({
   hang,
   scroll,
   passing,
+  plasterShift,
   frames,
   onOpenDetail,
   onShow,
@@ -203,8 +206,10 @@ export default function HangingWall({
   const runStyle: CSSProperties & Record<"--wall-frame-width", string> = {
     width: scroll.runWidth,
     "--wall-frame-width": `${hang.frameWidth}px`,
-    // The plaster stays with the art when a long wall slides along behind the run.
-    backgroundPositionX: -(origin % PLASTER_WIDTH),
+  };
+  // The plaster stays with the art when a long wall slides along behind the run.
+  const plasterStyle = {
+    backgroundPositionX: -((origin + plasterShift) % PLASTER_WIDTH),
   };
   return (
     <div
@@ -219,62 +224,69 @@ export default function HangingWall({
       }}
     >
       <div className="wall-run" style={runStyle}>
+        <div
+          className="wall-run-plaster"
+          style={plasterStyle}
+          aria-hidden="true"
+        />
         <div className="wall-run-light" aria-hidden="true" />
-        {hang.logo && logoX !== null && logoX >= origin && (
-          <PaintedLogo place={{ ...hang.logo, x: logoX }} origin={origin} />
-        )}
-        {hung.map((item) => {
-          if ("heading" in item) {
+        <div className="wall-run-art">
+          {hang.logo && logoX !== null && logoX >= origin && (
+            <PaintedLogo place={{ ...hang.logo, x: logoX }} origin={origin} />
+          )}
+          {hung.map((item) => {
+            if ("heading" in item) {
+              return (
+                <SectionHeading
+                  key={`section-${item.position}`}
+                  heading={item.heading}
+                  position={item.position}
+                  origin={origin}
+                />
+              );
+            }
+            const { place } = item;
+            const artwork = artworkAt(batches, place.position);
             return (
-              <SectionHeading
-                key={`section-${item.position}`}
-                heading={item.heading}
-                position={item.position}
-                origin={origin}
+              <HungArtwork
+                // By position, not ID: the element must outlive the loading of its
+                // artwork and a rescan, so that keyboard focus stays on it.
+                key={place.position}
+                {...place}
+                x={place.x - origin}
+                artwork={artwork}
+                size={
+                  artwork
+                    ? sizeInPlace(artwork, place, hang.frameWidth)
+                    : "small"
+                }
+                soon={soon.has(hang.groupOf(place.position))}
+                onFrame={artwork ? framesShowing(frames, artwork.id) : null}
+                labelled={hang.labels}
+                filters={filters}
+                onOpen={open}
+                onPoint={point}
+                onLeave={hideLabel}
+                onFocus={setFocused}
               />
             );
-          }
-          const { place } = item;
-          const artwork = artworkAt(batches, place.position);
-          return (
-            <HungArtwork
-              // By position, not ID: the element must outlive the loading of its
-              // artwork and a rescan, so that keyboard focus stays on it.
-              key={place.position}
-              {...place}
-              x={place.x - origin}
-              artwork={artwork}
-              size={
-                artwork
-                  ? sizeInPlace(artwork, place, hang.frameWidth)
-                  : "small"
-              }
-              soon={soon.has(hang.groupOf(place.position))}
-              onFrame={artwork ? framesShowing(frames, artwork.id) : null}
-              labelled={hang.labels}
-              filters={filters}
-              onOpen={open}
-              onPoint={point}
-              onLeave={hideLabel}
-              onFocus={setFocused}
-            />
-          );
-        })}
-        {label && labelled && (
-          <div
-            className="hanging-label-line"
-            style={{
-              left: label.screenX + LABEL_GAP - origin,
-              width: label.screenWidth - 2 * LABEL_GAP,
-              gridTemplateColumns: `minmax(0, ${label.indent}px) max-content`,
-              ...(label.top === null
-                ? { bottom: LABEL_GAP }
-                : { top: label.top }),
-            }}
-          >
-            <HangingLabel artwork={labelled} />
-          </div>
-        )}
+          })}
+          {label && labelled && (
+            <div
+              className="hanging-label-line"
+              style={{
+                left: label.screenX + LABEL_GAP - origin,
+                width: label.screenWidth - 2 * LABEL_GAP,
+                gridTemplateColumns: `minmax(0, ${label.indent}px) max-content`,
+                ...(label.top === null
+                  ? { bottom: LABEL_GAP }
+                  : { top: label.top }),
+              }}
+            >
+              <HangingLabel artwork={labelled} />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
