@@ -5,6 +5,8 @@ import HangingLabel from "./HangingLabel";
 import type { Place } from "@/lib/hangGroups";
 import { detailPath, isPlainLeftClick } from "@/lib/navigation/routing";
 import ThumbnailPicture from "@/components/ThumbnailPicture";
+import { useOpeningAhead } from "@/features/wall/hooks/useOpeningAhead";
+import type { ThumbnailSize } from "@/lib/thumbnailSize";
 import type { FilterState } from "@/lib/wallState";
 
 const UNKNOWN_ARTWORK = {
@@ -18,6 +20,8 @@ interface HungArtworkProps extends Place {
   /** Missing while it loads; an empty frame then holds its place. */
   artwork: Artwork | undefined;
   position: number;
+  /** The thumbnail that is sharp enough for its place. */
+  size: ThumbnailSize;
   /** The screen is about to come here. */
   soon: boolean;
   /** Hang its label below it. */
@@ -39,6 +43,7 @@ interface HungArtworkProps extends Place {
 export default memo(function HungArtwork({
   artwork,
   position,
+  size,
   soon,
   labelled,
   filters,
@@ -52,6 +57,7 @@ export default memo(function HungArtwork({
   onLeave,
   onFocus,
 }: HungArtworkProps) {
+  const opening = useOpeningAhead(artwork);
   const link = artwork
     ? {
         href: detailPath(artwork.id, filters),
@@ -84,21 +90,29 @@ export default memo(function HungArtwork({
         }
       }}
       onPointerEnter={(event: PointerEvent<HTMLAnchorElement>) => {
+        opening.prepare(event.currentTarget);
         if (event.pointerType !== "touch") {
           onPoint(position, event.currentTarget);
         }
       }}
-      onPointerLeave={onLeave}
+      onPointerLeave={() => {
+        opening.forget();
+        onLeave();
+      }}
       onFocus={(event: FocusEvent<HTMLAnchorElement>) => {
         onFocus(position);
+        opening.prepare(event.currentTarget);
         if (event.currentTarget.matches(":focus-visible")) {
           onPoint(position, event.currentTarget);
         }
       }}
-      onBlur={onLeave}
+      onBlur={() => {
+        opening.forget();
+        onLeave();
+      }}
     >
       {artwork ? (
-        <ThumbnailPicture key={artwork.id} artwork={artwork} soon={soon}>
+        <ThumbnailPicture key={artwork.id} artwork={artwork} size={size} soon={soon}>
           {labelled && (
             <div className="framed-picture-label">
               <HangingLabel artwork={artwork} />

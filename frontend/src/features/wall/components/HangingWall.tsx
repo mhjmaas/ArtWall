@@ -17,6 +17,7 @@ import { onDetour } from "@/features/wall/lib/glidePlan";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
 import { framesShowing } from "@/lib/frameWords";
 import type { Frame } from "@/lib/framesApi";
+import { sizeInPlace } from "@/lib/thumbnailSize";
 import { artworkAt, type FilterState, type WallState } from "@/lib/wallState";
 
 // Room for a label with a title on two lines.
@@ -243,6 +244,11 @@ export default function HangingWall({
               {...place}
               x={place.x - origin}
               artwork={artwork}
+              size={
+                artwork
+                  ? sizeInPlace(artwork, place, hang.frameWidth)
+                  : "small"
+              }
               soon={soon.has(hang.groupOf(place.position))}
               onFrame={artwork ? framesShowing(frames, artwork.id) : null}
               labelled={hang.labels}

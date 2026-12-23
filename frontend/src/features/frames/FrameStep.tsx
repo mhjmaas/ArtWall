@@ -17,6 +17,7 @@ function OneScreen({ frame, step }: { frame: Frame | null; step: LinkStep }) {
   return (
     <FrameScreen
       artwork={shows}
+      size="large"
       dot
       label={label}
       // On a phone it only takes room while it has something to show.

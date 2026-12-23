@@ -242,8 +242,8 @@ Every corner is square except the red dot. Control borders are 1.5px of ink.
 
 - **Frames:** black ash, walnut, oak, and white. The artwork's content hash chooses, so an artwork keeps its frame wherever it hangs. Half of all frames are black, a fifth each walnut and oak, and a tenth white.
 - **Thickness:** 2% of the place's width, from 3 to 9px. On the wall every frame is as thick as a small one. On the detail page it is 0.95% of the width, from 5 to 11px.
-- **Sharpness:** the wall shows thumbnails of 1280px on the longest edge, enough for a large place on a high-density screen. The detail page shows the original, and thumbnails for its neighbors.
-- **Loading:** a calm solid color with no text or motion, or the thumbnail of the same artwork while its original loads.
+- **Sharpness:** a thumbnail is 1280px on the longest edge, enough for a large place on a high-density screen, or 640px where the picture takes up fewer pixels than that. On a high-density screen it may be enlarged by a quarter, as a large one is in the largest places. `thumbnailSize.ts` decides. The detail page shows the original, and large thumbnails for its neighbors.
+- **Loading:** a calm solid color with no text or motion, or the large thumbnail of the same artwork while its original loads. Where only one size is there yet, it shows until the other one takes its place, so a frame that had a picture is never empty.
 - **Unavailable:** "Picture unavailable" on a pale ground, in a 16:9 frame so the words fit.
 - **Hover and focus:** inside a link or button the frame lifts 3px and its shadow grows.
 

@@ -12,6 +12,7 @@ import { isSteps, type Step } from "@/lib/curatorStep";
 import { toAddress } from "@/lib/navigation/addressText";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import { withPrefix } from "@/lib/navigation/prefix";
+import { sizedAddress, type ThumbnailSize } from "@/lib/thumbnailSize";
 import type { FilterState } from "@/lib/wallState";
 
 const QUEUE = "/api/curator/queue";
@@ -42,9 +43,9 @@ export const COUNTED = [
 ] as const;
 type Counted = (typeof COUNTED)[number];
 
-/** The address of a work's small picture. */
-export const thumbnailOf = (id: string) =>
-  withPrefix(`/api/art/thumbnail?id=${toAddress(id)}`);
+/** The address of a work's picture, which is mostly shown very small. */
+export const thumbnailOf = (id: string, size: ThumbnailSize = "small") =>
+  withPrefix(sizedAddress(`/api/art/thumbnail?id=${toAddress(id)}`, size));
 
 /** What the Curator does right now. */
 export interface Doing {

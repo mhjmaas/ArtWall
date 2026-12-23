@@ -13,6 +13,7 @@ from artwall.core.addresses import Addressed
 from artwall.thumbnails.store import (
     READING_ERRORS,
     ArtworkSourceNotFoundError,
+    ThumbnailSize,
     ThumbnailStore,
 )
 
@@ -22,12 +23,15 @@ def create_thumbnail_router(catalog: Catalog, thumbnails: ThumbnailStore) -> API
     router = APIRouter()
 
     @router.get("/api/art/thumbnail")
-    def thumbnail(id: Annotated[Addressed, Query(min_length=1)]) -> Response:
+    def thumbnail(
+        id: Annotated[Addressed, Query(min_length=1)],
+        size: ThumbnailSize = ThumbnailSize.LARGE,
+    ) -> Response:
         record = catalog.get(id)
         if record is None:
             raise HTTPException(status_code=404, detail="Artwork not found")
         try:
-            content = thumbnails.get(record)
+            content = thumbnails.get(record, size)
         except ArtworkSourceNotFoundError as error:
             raise HTTPException(
                 status_code=404, detail="Thumbnail source not found"

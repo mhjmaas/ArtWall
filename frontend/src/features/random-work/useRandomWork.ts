@@ -1,20 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { errorMessage, requestRandomChoice, type RandomChoice } from "@/lib/api";
-import type { RandomTrip, View } from "@/lib/navigation/navigationView";
-import { usePreload } from "./usePreload";
+import type { View } from "@/lib/navigation/navigationView";
+import { forDetail, usePreload } from "./usePreload";
 import { randomUrl } from "@/lib/navigation/wallRequest";
-import {
-  artworkAt,
-  isFiltered,
-  type FilterState,
-  type WallState,
-} from "@/lib/wallState";
+import { isFiltered, type FilterState, type WallState } from "@/lib/wallState";
 
 const TIMEOUT_MS = 15_000;
-// The wall comes along this many works on its last stretch to a random one, and shows
-// this many beyond it.
-const ON_THE_WAY = 24;
-const BEYOND = 6;
 
 export interface RandomWork {
   open: () => void;
@@ -69,8 +60,7 @@ export function useRandomWork({
   const wantedRef = useRef(false);
   const handlersRef = useRef({ onOpen, onChosen, onNothingLeft });
   handlersRef.current = { onOpen, onChosen, onNothingLeft };
-  // On a trip, what hangs around the work comes first, for when the wall gets there.
-  usePreload(trip ? arrival(trip, state) : [next?.choice.artwork], !trip);
+  usePreload(forDetail(trip?.choice.artwork ?? next?.choice.artwork), !trip);
 
   const request = async () => {
     const controller = new AbortController();
@@ -153,16 +143,4 @@ export function useRandomWork({
     error: failure?.place === place ? failure.text : null,
     takesFocus: randomFocused,
   };
-}
-
-/** What the wall shows as a trip arrives, from the work itself back along the way. */
-function arrival({ choice, from }: RandomTrip, { batches }: WallState) {
-  const { artwork, position } = choice;
-  const back = position < from ? 1 : -1;
-  const at = (distance: number) => artworkAt(batches, position + distance);
-  return [
-    artwork,
-    ...Array.from({ length: ON_THE_WAY }, (_, index) => at(back * (index + 1))),
-    ...Array.from({ length: BEYOND }, (_, index) => at(-back * (index + 1))),
-  ];
 }

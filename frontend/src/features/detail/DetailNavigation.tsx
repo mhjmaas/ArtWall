@@ -101,7 +101,8 @@ export function Neighbor({
       }}
     >
       <span className="absolute inset-0">
-        <ThumbnailPicture key={artwork.id} artwork={artwork} />
+        {/* The size that it needs once it hangs in the middle. */}
+        <ThumbnailPicture key={artwork.id} artwork={artwork} size="large" />
       </span>
     </a>
   );

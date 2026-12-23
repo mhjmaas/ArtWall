@@ -1,27 +1,47 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentProps,
+  type RefObject,
+} from "react";
 import type { Artwork } from "@/lib/api";
 import type { PictureState } from "@/components/FramedPicture";
-import { thumbnailCache } from "@/lib/thumbnailCache";
+import { thumbnailCache, type ThumbnailEntry } from "@/lib/thumbnailCache";
+import type { ThumbnailSize } from "@/lib/thumbnailSize";
 
 interface Thumbnail {
   placeRef: RefObject<HTMLDivElement | null>;
   state: PictureState;
-  image: { src: string | undefined };
+  image: Pick<ComponentProps<"img">, "src" | "decoding">;
+}
+
+interface Shown {
+  entry: ThumbnailEntry | undefined;
+  /** It took the place of another size of the same picture. */
+  swapped: boolean;
 }
 
 // How far from the screen a thumbnail loads, further along the wall's direction.
 const NEAR_SCREEN = "200px 600px";
 
-/** Show a thumbnail from the shared cache, held while its place is near the screen. */
+/**
+ * Show a thumbnail from the shared cache, held while its place is near the screen. The
+ * other size stands in for it until it arrives, and stays when it cannot be loaded.
+ */
 export function useThumbnail(
   { sha256, thumbnail_url }: Pick<Artwork, "sha256" | "thumbnail_url">,
+  size: ThumbnailSize,
   /** Its place is about to come near. */
   soon = false,
 ): Thumbnail {
   const placeRef = useRef<HTMLDivElement>(null);
   const [nearNow, setNear] = useState(false);
   const near = nearNow || soon;
-  const [entry, setEntry] = useState(() => thumbnailCache.peek(sha256));
+  const [{ entry, swapped }, setShown] = useState<Shown>(() => ({
+    entry: thumbnailCache.peek(sha256, size),
+    swapped: false,
+  }));
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -44,11 +64,15 @@ export function useThumbnail(
       return;
     }
     let active = true;
-    const hold = thumbnailCache.hold({ sha256, thumbnail_url }, place);
+    const hold = thumbnailCache.hold({ sha256, thumbnail_url }, size, place);
     hold.entry.then(
       (loaded) => {
         if (active) {
-          setEntry(loaded);
+          setShown((before) =>
+            before.entry === loaded
+              ? before
+              : { entry: loaded, swapped: before.entry !== undefined },
+          );
           setFailed(false);
         }
       },
@@ -62,15 +86,26 @@ export function useThumbnail(
       active = false;
       hold.release();
     };
-  }, [near, sha256, thumbnail_url]);
+  }, [near, sha256, thumbnail_url, size]);
 
-  // Away from the screen an entry may be evicted, which ends its URL. Coming near
-  // renders this again, and the place then waits for the new entry.
-  const src =
-    entry && thumbnailCache.peek(sha256) === entry ? entry.url : undefined;
+  // What it shows stays in memory by itself, also while another size is on its way.
+  useEffect(() => {
+    const place = placeRef.current;
+    return near && entry && place
+      ? thumbnailCache.keep(entry, place)
+      : undefined;
+  }, [near, entry]);
+
+  // An evicted entry's address no longer works.
+  const src = entry && thumbnailCache.has(entry) ? entry.url : undefined;
   return {
     placeRef,
     state: src ? "loaded" : failed ? "unavailable" : "loading",
-    image: { src },
+    image: {
+      src,
+      // Not an empty frame first, when the screen comes here from afar, or when
+      // another size was there already.
+      decoding: soon || swapped ? "sync" : "async",
+    },
   };
 }

@@ -14,7 +14,8 @@ from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-MAX_ENTRIES = 100_000
+# Enough for both sizes of 100,000 works.
+MAX_ENTRIES = 200_000
 MAX_BYTES = 36_000_000_000
 # A full store is emptied to this share of its caps, so that the next cleanup, which
 # looks at every file, is thousands of new thumbnails away.
@@ -36,7 +37,7 @@ class _StoredFile:
 
 
 class ThumbnailFiles:
-    """Keep thumbnails on disk, named by renderer settings and content hash.
+    """Keep thumbnails on disk, each under a key that names the content it shows.
 
     The files themselves are the only record: cleanup counts them anew, so a crash
     or files deleted by hand correct themselves. Between cleanups two running totals
@@ -44,12 +45,10 @@ class ThumbnailFiles:
     room in the background, and nothing that the wall asks for waits for it.
     """
 
-    def __init__(
-        self, directory: Path, prefix: str, live_hashes: Callable[[], set[str]]
-    ) -> None:
+    def __init__(self, directory: Path, live_keys: Callable[[], set[str]]) -> None:
+        """Take what tells which keys belong to an artwork. Cleanup removes the rest."""
         self._directory = directory
-        self._prefix = prefix
-        self._live_hashes = live_hashes
+        self._live_keys = live_keys
         # Guards the totals, the keys in use, and every change to the files. It is
         # held for one file at a time.
         self._guard = threading.Lock()
@@ -85,9 +84,9 @@ class ThumbnailFiles:
         self._cleanup_wanted.set()
 
     @contextmanager
-    def using(self, sha256: str) -> Iterator[None]:
+    def using(self, key: str) -> Iterator[None]:
         """Let one caller at a time work on a key, and keep cleanup away from it."""
-        name = self._name(sha256)
+        name = self._name(key)
         with self._guard:
             key_lock = self._keys_in_use.setdefault(name, _KeyLock())
             key_lock.users += 1
@@ -100,9 +99,9 @@ class ThumbnailFiles:
                 if key_lock.users == 0:
                     del self._keys_in_use[name]
 
-    def read(self, sha256: str) -> bytes | None:
+    def read(self, key: str) -> bytes | None:
         """Return a stored thumbnail and mark it as just used."""
-        path = self._directory / self._name(sha256)
+        path = self._directory / self._name(key)
         try:
             content = path.read_bytes()
         except FileNotFoundError:
@@ -117,9 +116,9 @@ class ThumbnailFiles:
             logger.warning("A thumbnail could not be marked as used", exc_info=True)
         return content
 
-    def save(self, sha256: str, content: bytes) -> None:
+    def save(self, key: str, content: bytes) -> None:
         """Store a thumbnail, unless it does not fit or the disk refuses it."""
-        path = self._directory / self._name(sha256)
+        path = self._directory / self._name(key)
         unfinished = path.with_name(f".{path.name}")
         size = len(content)
         with self._guard:
@@ -148,8 +147,9 @@ class ThumbnailFiles:
             self._entries += 1
             self._bytes += size
 
-    def _name(self, sha256: str) -> str:
-        return f"{self._prefix}{sha256}{SUFFIX}"
+    @staticmethod
+    def _name(key: str) -> str:
+        return f"{key}{SUFFIX}"
 
     def _clean_when_wanted(self) -> None:
         while True:
@@ -174,7 +174,7 @@ class ThumbnailFiles:
             self._entries += len(files) - entries
             self._bytes += sum(file.size for file in files) - stored_bytes
 
-        live = {self._name(sha256) for sha256 in self._live_hashes()}
+        live = {self._name(key) for key in self._live_keys()}
         kept: list[_StoredFile] = []
         for file in files:
             # No artwork at all more likely means that the art root is not mounted

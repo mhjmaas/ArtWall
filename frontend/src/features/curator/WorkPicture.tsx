@@ -11,7 +11,7 @@ export default function WorkPicture({
   return (
     <div className={`queue-picture ${className}`}>
       <div className="queue-frame">
-        <img src={thumbnailOf(work.id)} alt={work.title} />
+        <img src={thumbnailOf(work.id, "large")} alt={work.title} />
       </div>
     </div>
   );

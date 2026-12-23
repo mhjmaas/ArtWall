@@ -87,6 +87,31 @@ def test_rescan_removes_only_thumbnails_without_artwork(
     wait_until(lambda: cache_files(settings) == [other])
 
 
+def test_cleanup_knows_both_sizes(
+    client_factory: ClientFactory, art_root: Path, settings: Settings
+) -> None:
+    """Both stay as long as their artwork does, and both go with it."""
+    Image.new("RGB", (2000, 1000), (20, 100, 180)).save(art_root / "Large.png")
+    with client_factory() as client:
+        item = next(
+            item
+            for item in rescan(client)["items"]
+            if item["relative_path"] == "Large.png"
+        )
+        client.get(f"{item['thumbnail_url']}&size=small")
+    kept = cache_files(settings)
+    assert len(kept) == 2
+    for path in kept:
+        obsolete = path.name.replace(item["sha256"], "a" * 64)
+        path.with_name(obsolete).write_bytes(b"of a removed artwork")
+
+    with client_factory() as client:
+        wait_until(lambda: cache_files(settings) == kept)
+        (art_root / "Large.png").unlink()
+        client.post("/api/rescan")
+        wait_until(lambda: cache_files(settings) == [])
+
+
 def test_empty_catalog_keeps_thumbnails(
     client_factory: ClientFactory, art_root: Path, settings: Settings
 ) -> None:

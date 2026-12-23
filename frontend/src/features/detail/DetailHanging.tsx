@@ -31,7 +31,9 @@ function HungOriginal({
   ComponentProps<typeof FramedPicture>,
   "state" | "image" | "className" | "screen" | "children"
 >) {
-  const thumbnail = useThumbnail(artwork);
+  // A small one from the wall stands in for it until it is there. It does not wait
+  // until the page has been drawn and is found to be on the screen.
+  const thumbnail = useThumbnail(artwork, "large", true);
   return (
     <FramedPicture
       {...picture}

@@ -69,7 +69,9 @@ The wall asks for artwork in batches of 48 around what is visible. Only nearby a
 
 By folder, the wall hangs in the order of the catalog. For other groups, the server works out which work hangs in which place, and keeps that for the latest walls until the catalog, the favorites, or the saved searches change. That takes under a second for 80,000 works.
 
-Thumbnails are WebP files with a longest edge of 1280px. They are about 170KB each, so 80,000 artworks take about 14GB. They are made when first shown, and copies of a picture are one artwork, with one thumbnail. The folder holds at most 100,000 files and 36GB, and those that were not used longest go first. The browser keeps up to 512 of them, or 512MB of decoded pictures.
+Thumbnails are WebP files in two sizes, with a longest edge of 1280px and of 640px. The wall takes the small one wherever that is sharp enough, because Safari decodes a thumbnail in the middle of moving the wall, which takes a quarter of the time for a small one. An artwork's page takes the large one, which starts to load when the artwork is pointed at.
+
+Together they are about 220KB for each artwork, so 80,000 artworks take about 18GB. They are made when first shown: the large one from the original, and the small one from the large one, so that the original is read only once. Copies of a picture are one artwork, with one thumbnail of each size. The folder holds at most 200,000 files and 36GB, and those that were not used longest go first. The browser keeps up to 512 of them, or 512MB of decoded pictures.
 
 ## Addresses
 

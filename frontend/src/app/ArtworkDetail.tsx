@@ -23,7 +23,7 @@ import { useFavorite } from "@/features/detail/useFavorite";
 import { useLookup } from "@/features/lookup/useLookup";
 import { useOriginal } from "@/features/detail/useOriginal";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
-import { usePreload } from "@/features/random-work/usePreload";
+import { forDetail, usePreload } from "@/features/random-work/usePreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useSending } from "@/features/sending/useSending";
 import type { Frames } from "@/hooks/useFrames";
@@ -164,7 +164,7 @@ export default function ArtworkDetail({
   const sendFocus = usePanelFocus(sending.open, { subject: artworkId });
   const editFocus = usePanelFocus(editingOpen, { startAtTop: true });
   const formId = useId();
-  usePreload([neighbors.next, neighbors.previous, hungBeside(2)]);
+  usePreload(forDetail(neighbors.next, neighbors.previous, hungBeside(2)));
   // Anywhere on the wall, which on a touch screen is mostly not the artwork.
   const swipeHandlers = useSwipe((direction) =>
     swipe(direction === "left" ? "next" : "previous"),

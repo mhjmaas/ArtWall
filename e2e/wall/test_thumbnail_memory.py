@@ -37,7 +37,8 @@ def content_hash(artwork_id: str) -> str:
 
 def requested(route: Route) -> str:
     """Return the content that a thumbnail request is for."""
-    return content_hash(plain(route.request.url).partition("?id=")[2])
+    artwork_id = plain(route.request.url).partition("?id=")[2].partition("&")[0]
+    return content_hash(artwork_id)
 
 
 def hashes_on_screen(page: Page) -> set[str]:

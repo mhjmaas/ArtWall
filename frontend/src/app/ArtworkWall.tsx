@@ -1,5 +1,6 @@
 import { useMemo, useRef, type MouseEvent, type RefObject } from "react";
 import FilterDrawer from "@/features/filters/components/FilterDrawer";
+import type { RandomTrip } from "@/lib/navigation/navigationView";
 import type { WallAnchor } from "@/lib/navigation/wallAnchor";
 import type { Rows } from "@/lib/hangGroups";
 import HangingWall from "@/features/wall/components/HangingWall";
@@ -18,6 +19,7 @@ import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { settling } from "@/lib/motion";
 import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
+import { useArrivalPreload } from "@/features/random-work/useArrivalPreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useLingering } from "@/features/wall/hooks/useLingering";
 import { useRehang } from "@/features/wall/hooks/useRehang";
@@ -29,6 +31,7 @@ import { useWallDrawer } from "./useWallDrawer";
 import WallLedge from "./WallLedge";
 import OnFrameLink from "@/features/wall/components/OnFrameLink";
 import { EmptyWallMessage, PassingNotice, WallNotice } from "@/components/WallMessage";
+import { sizeInPlace } from "@/lib/thumbnailSize";
 import type { Grouping } from "@/lib/wallGroups";
 import { wallSections, type WallSection } from "@/lib/wallSections";
 import {
@@ -57,7 +60,7 @@ interface ArtworkWallProps {
   /** Glides the wall along to a random work. */
   glideRef: RefObject<WallGlide | null>;
   /** The wall glides to a random work, and nothing on it can be used meanwhile. */
-  travelling: boolean;
+  trip: RandomTrip | null;
   onAnchor: () => void;
   /** Why the detail page closed by itself, for a while after it did. */
   closedNote: string | null;
@@ -94,7 +97,7 @@ export default function ArtworkWall({
   anchorRef,
   revealRef,
   glideRef,
-  travelling,
+  trip,
   onAnchor,
   closedNote,
   onClosedNoteRead,
@@ -114,6 +117,7 @@ export default function ArtworkWall({
   onReload,
 }: ArtworkWallProps) {
   const { total, sections: loadedSections } = state;
+  const travelling = trip !== null;
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
   const queue = useQueue();
@@ -155,6 +159,11 @@ export default function ArtworkWall({
   );
   const passing = useWallGlide(scroll, glideRef);
   const { hang, scroller } = scroll;
+  useArrivalPreload(trip, state, (artwork, position) =>
+    hang && position < hang.count
+      ? sizeInPlace(artwork, hang.placeOf(position), hang.frameWidth)
+      : "small",
+  );
   const { layerRef, begin, standing } = useRehang(scroller, state.loading);
   const changeFilters: ChangeFilters = (next, typing) => {
     // Nobody would see it behind the drawer.

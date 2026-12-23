@@ -192,6 +192,7 @@ def test_covers_load_when_they_show_and_after_the_wall(
         # Those of the list that show, and the few on the wall that were not loaded.
         assert shown <= len(covers) < 60
         assert len(covers) == len(set(covers))
+        assert all("size=small" in url for url in covers)
 
         requests.clear()
         close_filters(page)

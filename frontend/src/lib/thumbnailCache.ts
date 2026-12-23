@@ -1,21 +1,29 @@
-import { withPrefix } from "./navigation/prefix";
+import { requestThumbnail, type LoadedPicture } from "./thumbnailRequest";
+import { sizedAddress, type ThumbnailSize } from "./thumbnailSize";
 
-export interface ThumbnailEntry {
-  url: string;
-  /** Keeps the decoded picture ready for the next place that shows it. */
-  image: HTMLImageElement;
-  decodedBytes: number;
+/** One size of an artwork's thumbnail. */
+interface SizedThumbnail {
+  /** Names the content and the size, so duplicates share one. */
+  key: string;
+  address: string;
 }
+
+export interface ThumbnailEntry extends SizedThumbnail, LoadedPicture {}
 
 interface ThumbnailSource {
   sha256: string;
   thumbnail_url: string;
 }
 
+/** One reason to keep a thumbnail. A place can have two for the same one. */
+interface Need {
+  /** What shows it, or will. */
+  place: HTMLElement;
+}
+
 interface HeldThumbnail {
   entry: Promise<ThumbnailEntry>;
-  /** The places near the screen that show it; duplicates share one thumbnail. */
-  places: Set<HTMLElement>;
+  needs: Set<Need>;
   /** Waits for all artwork on the wall, and leaves it most of the connections. */
   afterWall: boolean;
   /** Only for a small cover so far, and not for a place on the wall. */
@@ -23,11 +31,11 @@ interface HeldThumbnail {
 }
 
 interface Queued {
-  source: ThumbnailSource;
+  thumbnail: SizedThumbnail;
   resolve: (entry: Promise<ThumbnailEntry>) => void;
 }
 
-interface Hold {
+export interface Hold {
   entry: Promise<ThumbnailEntry>;
   release: () => void;
 }
@@ -39,18 +47,10 @@ const MAX_DECODED_BYTES = 512 * 1024 * 1024;
 const MAX_LOADING = 4;
 // What loads after the wall leaves the others to artwork that comes near meanwhile.
 const MAX_LOADING_AFTER_WALL = 2;
-const LOADING_TIMEOUT_MS = 60_000;
 // Further away than any place near the screen.
 const BEHIND_THE_WALL = 1_000_000;
 
-function decodeImage(url: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Thumbnail could not be decoded"));
-    image.src = url;
-  });
-}
+const keyOf = (sha256: string, size: ThumbnailSize) => `${size} ${sha256}`;
 
 /** How far a place is from the screen, in pixels. */
 function distanceFromScreen(place: HTMLElement): number {
@@ -75,8 +75,19 @@ class ThumbnailCache {
   private loadingAfterWall = 0;
   private decodedBytes = 0;
 
-  peek(key: string): ThumbnailEntry | undefined {
-    return this.entries.get(key);
+  /** The thumbnail of an artwork that is in memory: the wanted size, or else the
+   * other one, which can be shown until the wanted one arrives. */
+  peek(sha256: string, size: ThumbnailSize): ThumbnailEntry | undefined {
+    const other = size === "small" ? "large" : "small";
+    return (
+      this.entries.get(keyOf(sha256, size)) ??
+      this.entries.get(keyOf(sha256, other))
+    );
+  }
+
+  /** Whether an entry is still in memory. Its address no longer works if not. */
+  has(entry: ThumbnailEntry): boolean {
+    return this.entries.get(entry.key) === entry;
   }
 
   /**
@@ -85,10 +96,19 @@ class ThumbnailCache {
    */
   hold(
     source: ThumbnailSource,
+    size: ThumbnailSize,
     place: HTMLElement,
     afterWall = false,
   ): Hold {
-    return this.holdFor(source, place, afterWall, false);
+    return this.holdFor(this.choose(source, size), place, afterWall, false);
+  }
+
+  /** Keep what a place shows, for as long as it waits for another size. Returns the
+   * way to let go of it. */
+  keep(entry: ThumbnailEntry, place: HTMLElement): (() => void) | undefined {
+    return this.has(entry)
+      ? this.holdFor(entry, place, false, false).release
+      : undefined;
   }
 
   /**
@@ -96,25 +116,40 @@ class ThumbnailCache {
    * all artwork on the wall and take no lasting room from it.
    */
   holdForCover(source: ThumbnailSource, place: HTMLElement): Hold {
-    return this.holdFor(source, place, true, true);
+    return this.holdFor(this.choose(source, "small"), place, true, true);
+  }
+
+  /** Take the large one where a small one is asked for, when only that is there. */
+  private choose(
+    { sha256, thumbnail_url }: ThumbnailSource,
+    size: ThumbnailSize,
+  ): SizedThumbnail {
+    const there = size === "small" ? this.peek(sha256, size) : undefined;
+    return (
+      there ?? {
+        key: keyOf(sha256, size),
+        address: sizedAddress(thumbnail_url, size),
+      }
+    );
   }
 
   private holdFor(
-    source: ThumbnailSource,
+    thumbnail: SizedThumbnail,
     place: HTMLElement,
     afterWall: boolean,
     forCover: boolean,
   ): Hold {
-    const key = source.sha256;
-    const held = this.held.get(key) ?? this.startHolding(source);
-    held.places.add(place);
+    const { key } = thumbnail;
+    const held = this.held.get(key) ?? this.startHolding(thumbnail);
+    const need: Need = { place };
+    held.needs.add(need);
     held.afterWall &&= afterWall;
     held.coverOnly &&= forCover;
     return {
       entry: held.entry,
       release: () => {
-        held.places.delete(place);
-        if (held.places.size === 0 && this.held.get(key) === held) {
+        held.needs.delete(need);
+        if (held.needs.size === 0 && this.held.get(key) === held) {
           this.held.delete(key);
           this.queue.delete(key);
           if (held.coverOnly) {
@@ -128,26 +163,27 @@ class ThumbnailCache {
     };
   }
 
-  private startHolding(source: ThumbnailSource): HeldThumbnail {
+  private startHolding(thumbnail: SizedThumbnail): HeldThumbnail {
+    const { key } = thumbnail;
     const held: HeldThumbnail = {
       afterWall: true,
       // What is in memory already is there for the wall.
-      coverOnly: !this.entries.has(source.sha256),
-      entry: this.load(source),
-      places: new Set(),
+      coverOnly: !this.entries.has(key),
+      entry: this.load(thumbnail),
+      needs: new Set(),
     };
-    this.held.set(source.sha256, held);
+    this.held.set(key, held);
     held.entry.catch(() => {
       // A duplicate that comes near later may still have its file.
-      if (this.held.get(source.sha256) === held) {
-        this.held.delete(source.sha256);
+      if (this.held.get(key) === held) {
+        this.held.delete(key);
       }
     });
     return held;
   }
 
-  private load(source: ThumbnailSource): Promise<ThumbnailEntry> {
-    const key = source.sha256;
+  private load(thumbnail: SizedThumbnail): Promise<ThumbnailEntry> {
+    const { key } = thumbnail;
     const entry = this.entries.get(key);
     if (entry) {
       return Promise.resolve(entry);
@@ -157,7 +193,7 @@ class ThumbnailCache {
       return loading;
     }
     return new Promise((resolve) => {
-      this.queue.set(key, { source, resolve });
+      this.queue.set(key, { thumbnail, resolve });
       // Wait for the other places that come near at the same moment.
       queueMicrotask(() => this.loadNearest());
     });
@@ -179,7 +215,7 @@ class ThumbnailCache {
       this.loadingAfterWall += afterWall ? 1 : 0;
       // This always runs to its end. The server renders the thumbnail anyway, and
       // stopping early would let its work pile up behind a fast scroll.
-      const loading = this.create(queued.source).finally(() => {
+      const loading = this.create(queued.thumbnail).finally(() => {
         this.loading.delete(key);
         this.loadingAfterWall -= afterWall ? 1 : 0;
         if (forCover && !this.held.has(key)) {
@@ -199,7 +235,7 @@ class ThumbnailCache {
     let shortest = Infinity;
     for (const key of this.queue.keys()) {
       const held = this.held.get(key);
-      for (const place of held?.places ?? []) {
+      for (const { place } of held?.needs ?? []) {
         const distance =
           distanceFromScreen(place) + (held?.afterWall ? BEHIND_THE_WALL : 0);
         if (distance < shortest) {
@@ -211,36 +247,13 @@ class ThumbnailCache {
     return nearest;
   }
 
-  private async create(source: ThumbnailSource): Promise<ThumbnailEntry> {
-    const thumbnailUrl = new URL(source.thumbnail_url, window.location.origin);
-    if (
-      thumbnailUrl.origin !== window.location.origin ||
-      thumbnailUrl.pathname !== "/api/art/thumbnail"
-    ) {
-      throw new Error("Invalid thumbnail URL");
-    }
-    const response = await fetch(withPrefix(`/api/art/thumbnail${thumbnailUrl.search}`), {
-      signal: AbortSignal.timeout(LOADING_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new Error(`Thumbnail request failed (${response.status})`);
-    }
-    const url = URL.createObjectURL(await response.blob());
-    try {
-      const image = await decodeImage(url);
-      const entry = {
-        url,
-        image,
-        decodedBytes: Math.max(1, image.naturalWidth * image.naturalHeight * 4),
-      };
-      this.entries.set(source.sha256, entry);
-      this.decodedBytes += entry.decodedBytes;
-      this.evict();
-      return entry;
-    } catch (error) {
-      URL.revokeObjectURL(url);
-      throw error;
-    }
+  private async create(thumbnail: SizedThumbnail): Promise<ThumbnailEntry> {
+    const { key, address } = thumbnail;
+    const entry = { key, address, ...(await requestThumbnail(address)) };
+    this.entries.set(key, entry);
+    this.decodedBytes += entry.decodedBytes;
+    this.evict();
+    return entry;
   }
 
   private markUsed(key: string): void {

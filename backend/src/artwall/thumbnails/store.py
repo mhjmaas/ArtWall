@@ -6,6 +6,7 @@ import hashlib
 import os
 import threading
 from collections.abc import Callable
+from enum import StrEnum
 from io import BytesIO
 from pathlib import Path
 from typing import BinaryIO, TypeVar
@@ -15,13 +16,24 @@ from PIL import Image, ImageOps
 from artwall.artworks.record import ArtworkRecord, Place
 from artwall.thumbnails.files import ThumbnailFiles
 
-MAX_EDGE = 1280
+
+class ThumbnailSize(StrEnum):
+    """How large a thumbnail is, by the names that the API uses."""
+
+    # For small places on the wall, because Safari decodes a thumbnail each time that
+    # it first draws it, which takes four times as long for a large one.
+    SMALL = "small"
+    LARGE = "large"
+
+
+# The longest edge of each, in pixels.
+MAX_EDGES = {ThumbnailSize.SMALL: 640, ThumbnailSize.LARGE: 1280}
 WEBP_QUALITY = 80
 # Half the encoding time of the most thorough method, for files 6% larger.
 WEBP_METHOD = 4
 # The renderer's version and settings are part of every key. Raise the version when
 # rendering changes in another way.
-FILE_PREFIX = f"v1-{MAX_EDGE}-q{WEBP_QUALITY}-"
+KEY_PREFIXES = {size: f"v1-{edge}-q{WEBP_QUALITY}-" for size, edge in MAX_EDGES.items()}
 # The only folder in the art root that Artwall manages. Scans and the watcher skip it,
 # because its name starts with a dot.
 OWN_FOLDER = ".artwall-data"
@@ -37,6 +49,11 @@ READING_ERRORS = (OSError, EOFError, ValueError, SyntaxError)
 
 class ArtworkSourceNotFoundError(FileNotFoundError):
     """The cataloged source no longer exists at its art-root path."""
+
+
+def file_key(sha256: str, size: ThumbnailSize) -> str:
+    """Return what the thumbnail of a picture is stored under."""
+    return KEY_PREFIXES[size] + sha256
 
 
 def render_webp(opened: Image.Image, max_edge: int) -> bytes:
@@ -79,8 +96,16 @@ class ThumbnailStore:
         """Take what tells which hashes are in use, and whether a file that is still
         from a modified time that the catalog knows has the content that it knows."""
         self.art_root = art_root.resolve()
+
+        def live_keys() -> set[str]:
+            return {
+                file_key(sha256, size)
+                for sha256 in live_hashes()
+                for size in ThumbnailSize
+            }
+
         self.files = ThumbnailFiles(
-            self.art_root / OWN_FOLDER / "thumbnails", FILE_PREFIX, live_hashes
+            self.art_root / OWN_FOLDER / "thumbnails", live_keys
         )
         self._vouches_for = vouches_for
         self._rendering = threading.BoundedSemaphore(MAX_RENDERING)
@@ -143,14 +168,53 @@ class ThumbnailStore:
             if hashlib.sha256(original).hexdigest() != sha256:
                 return None
             with Image.open(BytesIO(original)) as opened:
-                return render_webp(opened, MAX_EDGE)
+                return render_webp(opened, MAX_EDGES[ThumbnailSize.LARGE])
 
-    def get(self, record: ArtworkRecord) -> bytes:
+    def _render_smaller(self, large: bytes) -> bytes | None:
+        """Render a small thumbnail from the large one, or return None when that is
+        no larger."""
+        edge = MAX_EDGES[ThumbnailSize.SMALL]
+        with self._rendering, Image.open(BytesIO(large)) as opened:
+            return render_webp(opened, edge) if max(opened.size) > edge else None
+
+    def _thumbnail(
+        self, source_file: BinaryIO, sha256: str, size: ThumbnailSize
+    ) -> bytes | None:
+        """Return a stored thumbnail, or make and store it. Returns None when the
+        file's content is not as hashed.
+
+        A small one is made from the large one, which is stored as well. The original
+        may be large and on a slow drive, and is read only once that way, and the
+        artwork's page needs the large one.
+        """
+        key = file_key(sha256, size)
+        with self.files.using(key):
+            content = self.files.read(key)
+            if content is not None and self._is_intact(content):
+                return content
+            if size is ThumbnailSize.LARGE:
+                made = self._render(source_file, sha256)
+            else:
+                large = self._thumbnail(source_file, sha256, ThumbnailSize.LARGE)
+                if large is None:
+                    return None
+                made = self._render_smaller(large)
+                if made is None:
+                    return large
+            if made is not None:
+                self.files.save(key, made)
+            return made
+
+    def get(
+        self, record: ArtworkRecord, size: ThumbnailSize = ThumbnailSize.LARGE
+    ) -> bytes:
         """Return a current thumbnail, from the first of an artwork's files that can
         be read."""
-        return _from_any(record, lambda place: self._current(place, record.sha256))
+        return _from_any(
+            record, lambda place: self._current(place, record.sha256, size)
+        )
 
-    def _current(self, place: Place, known_sha256: str) -> bytes:
+    def _current(self, place: Place, known_sha256: str, size: ThumbnailSize) -> bytes:
         """Return the thumbnail of a file, retrying if that changes meanwhile.
 
         The original may be on a network share, so it is not read for a stored one
@@ -174,14 +238,7 @@ class ThumbnailStore:
                     trusted = False  # Unless this works, only reading it tells.
                 else:
                     sha256 = hashlib.file_digest(source_file, "sha256").hexdigest()
-                with self.files.using(sha256):
-                    content = self.files.read(sha256)
-                    stored = content is not None and self._is_intact(content)
-                    if not stored:
-                        content = self._render(source_file, sha256)
-                    if content is None or not self._source_unchanged(source, before):
-                        continue
-                    if not stored:
-                        self.files.save(sha256, content)
-                return content
+                content = self._thumbnail(source_file, sha256, size)
+                if content is not None and self._source_unchanged(source, before):
+                    return content
         raise OSError("Artwork source changed repeatedly during thumbnail generation")

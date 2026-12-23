@@ -155,7 +155,7 @@ export default function App() {
         anchorRef={navigation.anchorRef}
         revealRef={navigation.revealRef}
         glideRef={navigation.glideRef}
-        travelling={trip !== null}
+        trip={trip}
         onAnchor={navigation.saveWallSoon}
         closedNote={navigation.closedNote}
         onClosedNoteRead={navigation.forgetClosedNote}
