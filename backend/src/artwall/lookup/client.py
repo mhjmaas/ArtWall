@@ -26,7 +26,13 @@ from artwall.lookup.cache import Kind
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import PLAIN_USER_AGENT, etiquette_of
 from artwall.lookup.pace import BusyError, Priority
-from artwall.lookup.source import KEY_HEADER, Source, server_of, web_url
+from artwall.lookup.source import (
+    KEY_HEADER,
+    Source,
+    is_website,
+    server_of,
+    web_url,
+)
 from artwall.lookup.stored_key import StoredKey
 
 REQUEST_SECONDS = 8.0
@@ -38,6 +44,7 @@ BUSY_STATUSES = (429, 503)
 TEMPORARY_STATUSES = (408, *range(500, 600))
 """What a source answers when the fault is its own, or when it took too long."""
 JSON_TYPE = "application/json"
+HTML_TYPE = "text/html"
 
 _log = logging.getLogger(__name__)
 # These log whole addresses and headers, where the key and the contact may be.
@@ -58,6 +65,10 @@ class SourceError(Exception):
         """The part of the settings that is most likely wrong."""
         self.temporary = temporary
         """Whether it only did not answer for now, so that asking again can help."""
+
+
+class SourceRefusesError(SourceError):
+    """The server lets Artwall have nothing, whatever it is asked for."""
 
 
 class SourceBusyError(SourceError):
@@ -85,7 +96,8 @@ def _every_answer(_: object) -> bool:
 class SourceClient:
     """Sends requests for one source. They hold nothing but what its settings say.
 
-    A request by hand hears at once that a source is busy. The Curator waits.
+    A request by hand hears at once that a source is busy. The Curator waits, but not
+    for a website, because the web has others.
     A fresh client asks the source again, and keeps what it answers.
     """
 
@@ -103,6 +115,7 @@ class SourceClient:
         self._fresh = fresh
         self._key = StoredKey(source.key)
         self._home = courtesy.home(source)
+        self._waits = priority is Priority.CURATOR and not is_website(source.id)
         self._client = httpx.AsyncClient(
             headers={
                 "User-Agent": PLAIN_USER_AGENT,
@@ -111,6 +124,7 @@ class SourceClient:
             # The environment could add passwords that belong to a host.
             trust_env=False,
             timeout=REQUEST_SECONDS,
+            transport=courtesy.open_web() if is_website(source.id) else None,
         )
 
     async def __aenter__(self) -> Self:
@@ -186,13 +200,21 @@ class SourceClient:
         self, address: str, label: str, media_type: str, max_bytes: int
     ) -> bytes:
         """Return what an address answers, or tell why that did not work."""
+        return (await self._good(address, label, media_type, max_bytes)).body
+
+    async def _good(
+        self, address: str, label: str, media_type: str, max_bytes: int
+    ) -> Answered:
+        """Return the answer of an address that has what was asked for, or tell why
+        there is none."""
         answer = await self._answered(address, label, media_type, max_bytes)
         url, status = httpx.URL(address), answer.status
         host = url.host
         if status in (401, 403):
             if server_of(url) not in self._home:
                 # No key ever goes there, so none can be what is missing.
-                raise _failed(label, f"{host} refused to answer.")
+                message = f"The {label} address did not work: {host} refused to answer."
+                raise SourceRefusesError("address", message)
             raise SourceError(
                 "key",
                 f"The API key did not work: {host} did not accept it."
@@ -204,7 +226,7 @@ class SourceClient:
         if not 200 <= status < 300:
             reason = f"{host} answered with error {status}."
             raise _failed(label, reason, temporary=status in TEMPORARY_STATUSES)
-        return answer.body
+        return answer
 
     async def _answered(
         self, address: str, label: str, media_type: str, max_bytes: int
@@ -218,15 +240,15 @@ class SourceClient:
         pacer = self._courtesy.pacer(self._source, url)
         while True:
             try:
-                async with pacer.turn(self._priority):
+                async with pacer.turn(self._priority, waits=self._waits):
                     await self._count(label)
                     answer = await self._ask(url, label, media_type, max_bytes)
             except BusyError as busy:
                 raise SourceBusyError(self._source.name, busy.seconds) from None
             if answer.status not in BUSY_STATUSES:
                 break
-            seconds = pacer.busy(_seconds_until(answer.retry_after))
-            if self._priority is Priority.BY_HAND:
+            seconds = pacer.busy(seconds_until(answer.retry_after))
+            if not self._waits:
                 raise SourceBusyError(self._source.name, seconds)
             # The Curator asks again on its next turn, which waits for the source.
         pacer.answered()
@@ -263,7 +285,9 @@ class SourceClient:
             source = self._source
             headers = {"Accept": media_type, **self._courtesy.headers(source, url)}
             # Pictures are compressed already.
-            if media_type == JSON_TYPE and etiquette_of(source.id).asks_for_gzip:
+            if media_type == HTML_TYPE or (
+                media_type == JSON_TYPE and etiquette_of(source.id).asks_for_gzip
+            ):
                 headers["Accept-Encoding"] = GZIP
             # Only for the servers that the user set up.
             if (
@@ -278,6 +302,8 @@ class SourceClient:
                         response.status_code,
                         response.headers.get("retry-after"),
                         await read_body(response, max_bytes),
+                        response.headers.get("content-type", ""),
+                        str(url),
                     )
                 target = web_url(str(url.join(response.headers["location"])))
             if target is None:
@@ -299,9 +325,12 @@ class Answered:
     status: int
     retry_after: str | None
     body: bytes
+    media_type: str = ""
+    address: str = ""
+    """Where it came from in the end, after the redirects."""
 
 
-def _seconds_until(retry_after: str | None) -> float | None:
+def seconds_until(retry_after: str | None) -> float | None:
     """Read a Retry-After header: seconds, or a date. None when there is none."""
     if not retry_after:
         return None

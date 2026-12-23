@@ -5,6 +5,7 @@ WikiArt, and where the built-in sources are."""
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from weakref import WeakValueDictionary
 
@@ -25,12 +26,16 @@ from artwall.lookup.pace import Pacer, Pacers
 from artwall.lookup.source import (
     WIKIART_ID,
     WIKIPEDIA_ID,
+    Limits,
     Server,
     Source,
     WikidataSites,
+    is_website,
     server_of,
     web_url,
 )
+from artwall.lookup.source import WIKIDATA as WIKIDATA_SOURCE
+from artwall.lookup.web.public_addresses import PublicOnly
 from artwall.lookup.wikiart.hours import HourlyCount
 from artwall.lookup.wikiart.sessions import Sessions
 
@@ -44,6 +49,7 @@ class Courtesy:
         wikidata: WikidataSites,
         wikiart: str = "",
         rijksmuseum: str = "",
+        open_web: Callable[[], httpx.AsyncBaseTransport] = PublicOnly,
     ) -> None:
         self.answers = AnswerCache(data_dir)
         self.wikidata = wikidata
@@ -55,6 +61,8 @@ class Courtesy:
         self.hours = HourlyCount(data_dir)
         """What WikiArt was asked in the last hour."""
         self.contact = ContactStore(data_dir)
+        self.open_web = open_web
+        """Makes what opens websites, which has to refuse the home network."""
         self._pacers = Pacers()
         self._asking: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
 
@@ -76,6 +84,10 @@ class Courtesy:
             pool, etiquette_of(pool).limits
         )
 
+    def pacer_of(self, service: str, limits: Limits) -> Pacer:
+        """Return the turns of a service that is no source, such as Tavily."""
+        return self._pacers.get(service, limits)
+
     def home(self, source: Source) -> set[Server]:
         """Return the servers of a source, which alone get to see its keys."""
         site = web_url(self.wikiart) if source.id == WIKIART_ID else None
@@ -88,6 +100,9 @@ class Courtesy:
         have its pictures, and for Wikidata and Wikipedia every Wikimedia site,
         because Wikimedia asks that of all of them.
         """
+        if is_website(source.id) and pool_of(source.id, url) == WIKIDATA:
+            # Whatever page led to it, Wikimedia wants to know who is asking.
+            source = WIKIDATA_SOURCE
         server = server_of(url)
         own_site = server in source.servers() or (
             source.id in (WIKIDATA, WIKIPEDIA_ID)

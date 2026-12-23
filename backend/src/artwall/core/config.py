@@ -14,6 +14,7 @@ COMMONS_ADDRESS = "https://commons.wikimedia.org"
 WIKIART_ADDRESS = "https://www.wikiart.org"
 WIKIPEDIA_ADDRESS = "https://{language}.wikipedia.org"
 RIJKSMUSEUM_ADDRESS = "https://data.rijksmuseum.nl"
+TAVILY_ADDRESS = "https://api.tavily.com"
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,8 @@ class Settings:
     wikiart_address: str = WIKIART_ADDRESS
     wikipedia_address: str = WIKIPEDIA_ADDRESS
     rijksmuseum_address: str = RIJKSMUSEUM_ADDRESS
+    # Only asked once a user switched web search on with a key.
+    tavily_address: str = TAVILY_ADDRESS
     # How long to wait between looking for changed art that no event told about.
     art_check_seconds: float = 300
     # How long the Curator's model may take to answer one request. A large model on
@@ -75,6 +78,7 @@ class Settings:
             wikipedia_address=os.environ.get("WIKIPEDIA_ADDRESS") or WIKIPEDIA_ADDRESS,
             rijksmuseum_address=os.environ.get("RIJKSMUSEUM_ADDRESS")
             or RIJKSMUSEUM_ADDRESS,
+            tavily_address=os.environ.get("TAVILY_ADDRESS") or TAVILY_ADDRESS,
             curator_address=os.environ.get("CURATOR_MODEL_ADDRESS") or "",
             curator_model=os.environ.get("CURATOR_MODEL_NAME") or "",
             curator_key=os.environ.get("CURATOR_MODEL_API_KEY") or None,

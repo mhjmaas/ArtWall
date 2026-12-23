@@ -26,10 +26,11 @@ def first_visit(
     data_dir: Path,
     screen: dict[str, int] = DESKTOP,
     wikiart: str = NOWHERE,
+    tavily: str = NOWHERE,
 ) -> Iterator[Page]:
     """Open a fresh server whose setup was never opened, at the wall."""
     with running_server(
-        art_root, data_dir, wikiart=wikiart, setup_finished=False
+        art_root, data_dir, wikiart=wikiart, tavily=tavily, setup_finished=False
     ) as base_url:
         page = browser.new_page(base_url=base_url, viewport=screen)
         open_first_time(page)
@@ -43,6 +44,7 @@ def first_visit_with_a_model(
     data_dir: Path,
     museum: Museum,
     screen: dict[str, int] = DESKTOP,
+    tavily: str = NOWHERE,
     **model: Any,
 ) -> Iterator[tuple[Page, FakeModel]]:
     """Open a fresh server whose setup was never opened, at the wall, with a model
@@ -52,7 +54,9 @@ def first_visit_with_a_model(
     museum.answers[PICTURE_PATH] = picture()
     with (
         open_model(script=[LOOK, PROPOSE], **model) as fake,
-        running_server(art_root, data_dir, setup_finished=False) as base_url,
+        running_server(
+            art_root, data_dir, tavily=tavily, setup_finished=False
+        ) as base_url,
     ):
         page = browser.new_page(base_url=base_url, viewport=screen)
         use_sources(page, museum, Museum="/search")

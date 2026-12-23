@@ -1,5 +1,7 @@
 import ContactField from "./ContactField";
 import { WIKIPEDIA_ID, type Source } from "./sourceApi";
+import type { WebSearch } from "./web/api";
+import { webSearchNote } from "./web/words";
 import { WIKIART_ID } from "./wikiArtApi";
 
 /** What a user may want to know about a source before opening it. */
@@ -28,6 +30,13 @@ interface SourceListProps {
   openId: string | null;
   onOpen: (source: Source | null) => void;
   onSwitch: (source: Source, enabled: boolean) => void;
+  /** Null until it is loaded, or when it could not be. */
+  web: WebSearch | null;
+  /** Why it could not be loaded. */
+  webProblem: string | null;
+  webOpen: boolean;
+  onOpenWeb: () => void;
+  onSwitchWeb: (enabled: boolean) => void;
 }
 
 /** Every source in search order, with its switch. */
@@ -36,7 +45,13 @@ export default function SourceList({
   openId,
   onOpen,
   onSwitch,
+  web,
+  webProblem,
+  webOpen,
+  onOpenWeb,
+  onSwitchWeb,
 }: SourceListProps) {
+  const isOpen = (source: Source) => !webOpen && source.id === openId;
   return (
     <section className="source-card source-list label-card">
       <h1>Where details come from</h1>
@@ -46,12 +61,12 @@ export default function SourceList({
           <li
             key={source.id}
             className="source-row"
-            data-open={source.id === openId || undefined}
+            data-open={isOpen(source) || undefined}
           >
             <button
               type="button"
               className="source-pick"
-              aria-current={source.id === openId || undefined}
+              aria-current={isOpen(source) || undefined}
               onClick={() => onOpen(source)}
             >
               <b>{source.name}</b>
@@ -72,7 +87,7 @@ export default function SourceList({
             />
           </li>
         ))}
-        {openId === null && (
+        {openId === null && !webOpen && (
           <li className="source-row" data-open>
             <p className="source-pick" aria-current>
               <b>New source</b>
@@ -88,6 +103,33 @@ export default function SourceList({
       >
         Add a source
       </button>
+      <h2 className="source-last">When no source has it</h2>
+      {webProblem && (
+        <p role="alert" className="edit-problem">
+          Web search could not be loaded. {webProblem}
+        </p>
+      )}
+      {web && (
+        <div className="source-row source-web" data-open={webOpen || undefined}>
+          <button
+            type="button"
+            className="source-pick"
+            aria-current={webOpen || undefined}
+            onClick={onOpenWeb}
+          >
+            <b>Web search</b>
+            <span>{webSearchNote(web)}</span>
+          </button>
+          <button
+            type="button"
+            className="switch"
+            role="switch"
+            aria-checked={web.enabled}
+            aria-label="Use web search"
+            onClick={() => onSwitchWeb(!web.enabled)}
+          />
+        </div>
+      )}
       <ContactField sources={sources} />
     </section>
   );

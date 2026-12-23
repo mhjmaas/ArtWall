@@ -73,7 +73,7 @@ def row(page: Page, name: str) -> Locator:
 
 def names(page: Page) -> Locator:
     """Return the names of the sources in the list."""
-    return page.locator(".source-pick b")
+    return page.locator(".source-list ul .source-pick b")
 
 
 def switch(page: Page, name: str) -> Locator:

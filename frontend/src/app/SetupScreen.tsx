@@ -8,7 +8,10 @@ import LogPanel from "@/features/curator/LogPanel";
 import { useCuratorLog } from "@/features/curator/useCuratorLog";
 import ListsPanel from "@/features/lists/ListsPanel";
 import { useProposing } from "@/features/lists/useProposing";
-import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
+import {
+  useSourcesInUse,
+  type SourcesInUse,
+} from "@/features/lookup/useSourcesInUse";
 import SetupPage from "@/features/setup/SetupPage";
 import StartOverPanel from "@/features/starting-over/StartOverPanel";
 import FramesPanel from "@/features/frames/FramesPanel";
@@ -45,6 +48,12 @@ function framesNote({ household, frames, favorite }: Frames): string {
     return `${favorite.name} and ${frames.length - 1} more`;
   }
   return favorite.state === "silent" ? "Does not answer" : favorite.name;
+}
+
+/** The metadata sources in a few words. */
+function sourcesNote({ names, web }: SourcesInUse): string {
+  const sources = names.length ? `${names.length} in use` : "None in use";
+  return web ? `${sources}, and web search` : sources;
 }
 
 /** Artwall setup, with the panels of the features that have something to set up. */
@@ -98,9 +107,7 @@ export default function SetupScreen({
         {
           name: "Metadata sources",
           note: sourcesInUse
-            ? sourcesInUse.length
-              ? `${sourcesInUse.length} in use`
-              : "None in use"
+            ? sourcesNote(sourcesInUse)
             : "Where details are looked up",
           href: sourcesHref,
           onOpen: onOpenSources,

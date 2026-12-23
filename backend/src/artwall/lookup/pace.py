@@ -62,12 +62,17 @@ class Pacer:
         self._limits = limits
 
     @asynccontextmanager
-    async def turn(self, priority: Priority) -> AsyncIterator[None]:
+    async def turn(
+        self, priority: Priority, *, waits: bool | None = None
+    ) -> AsyncIterator[None]:
         """Wait for a turn, and keep it while asking.
 
-        Raises BusyError for a user while the source is busy. The Curator waits.
+        While the source is busy, it raises BusyError for a user, and the Curator
+        waits, unless told otherwise.
         """
-        await self._wait_for_turn(priority)
+        await self._wait_for_turn(
+            priority, priority is Priority.CURATOR if waits is None else waits
+        )
         try:
             yield
         finally:
@@ -96,12 +101,12 @@ class Pacer:
         """Note that the source answered, so that a next wait starts short again."""
         self._busy_answers = 0
 
-    async def _wait_for_turn(self, priority: Priority) -> None:
+    async def _wait_for_turn(self, priority: Priority, waits: bool) -> None:
         ticket = (int(priority), next(self._tickets))
         async with self._changed:
             heapq.heappush(self._waiting, ticket)
             try:
-                while (wait := self._wait_before(ticket)) is None or wait > 0:
+                while (wait := self._wait_before(ticket, waits)) is None or wait > 0:
                     try:
                         async with asyncio.timeout(wait):
                             await self._changed.wait()
@@ -117,10 +122,10 @@ class Pacer:
             self._next_start = _now() + 60 / self._limits.per_minute
             self._changed.notify_all()
 
-    def _wait_before(self, ticket: tuple[int, int]) -> float | None:
+    def _wait_before(self, ticket: tuple[int, int], waits: bool) -> float | None:
         """Return how long to wait for the turn, or None to wait for a change."""
         now = _now()
-        if self._busy_until > now and ticket[0] == Priority.BY_HAND:
+        if self._busy_until > now and not waits:
             raise BusyError(self._busy_until - now)
         if self._waiting[0] != ticket or self._running >= self._limits.at_once:
             return None

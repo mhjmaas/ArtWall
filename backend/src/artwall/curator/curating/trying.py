@@ -45,8 +45,10 @@ from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.pace import Priority
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.source import WikidataSites
+from artwall.lookup.source import WikidataSites, is_website
 from artwall.lookup.store import SourceNotFoundError, SourceStore
+from artwall.lookup.web.search import WebSearch
+from artwall.lookup.web.sites import website
 from artwall.thumbnails.store import ThumbnailStore
 
 WAYS: dict[str, Way] = {
@@ -94,7 +96,11 @@ async def _found_picture(library: Library, curation: Curation | None) -> bytes |
     if not match or not match.picture:
         return None
     try:
-        source = await run_in_threadpool(library.sources.get, match.source_id)
+        source = (
+            website(match.source)
+            if is_website(match.source_id)
+            else await run_in_threadpool(library.sources.get, match.source_id)
+        )
         found = await fetch_small_picture(
             source, match.picture, library.courtesy, priority=Priority.CURATOR
         )
@@ -144,6 +150,7 @@ async def _try_way(
         saved: Saved = {}
         wikiart = await run_in_threadpool(curator.library.wikiart_per_hour)
         wikipedia = await run_in_threadpool(curator.library.uses_wikipedia)
+        web = await run_in_threadpool(curator.library.web.state)
         lists = await run_in_threadpool(curator.library.catalog.lists.lists)
         started = time.monotonic()
         outcome = await curator.run(
@@ -153,6 +160,7 @@ async def _try_way(
                 lists=lists,
                 wikiart=wikiart is not None,
                 wikipedia=wikipedia,
+                web=web == "ready",
             ),
             ways=Ways(code=way.at_once, pictures=pictures),
             keep_steps=False,
@@ -187,23 +195,25 @@ def curator_from(settings: Settings) -> Curator:
     """Return the Curator as Artwall makes it, without starting Artwall."""
     catalog = Catalog(settings.data_dir)
     catalog.initialize()
+    courtesy = Courtesy(
+        settings.data_dir,
+        WikidataSites(
+            settings.wikidata_address,
+            settings.commons_address,
+            settings.wikipedia_address,
+        ),
+        settings.wikiart_address,
+        settings.rijksmuseum_address,
+    )
     library = Library(
         catalog,
         ThumbnailStore(
             settings.art_root, catalog.content_hashes, catalog.vouches_for
         ),
         SourceStore(settings.data_dir),
-        Courtesy(
-            settings.data_dir,
-            WikidataSites(
-                settings.wikidata_address,
-                settings.commons_address,
-                settings.wikipedia_address,
-            ),
-            settings.wikiart_address,
-            settings.rijksmuseum_address,
-        ),
+        courtesy,
         RecentResults(),
+        WebSearch(settings.data_dir, courtesy, settings.tavily_address),
     )
     limits = Limits(answer_seconds=settings.model_answer_seconds)
     return Curator(

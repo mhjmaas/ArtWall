@@ -37,8 +37,8 @@ def wait_for_server(process: BaseProcess, port: int) -> None:
 
 
 NOWHERE = "http://127.0.0.1:9"
-"""Where nothing answers, in place of the wikis, WikiArt, and the Rijksmuseum, so that
-no test ever calls them."""
+"""Where nothing answers, in place of the wikis, WikiArt, the Rijksmuseum, and Tavily,
+so that no test ever calls them."""
 
 
 @contextmanager
@@ -48,11 +48,12 @@ def running_server(
     wikidata: str = NOWHERE,
     *,
     wikiart: str = NOWHERE,
+    tavily: str = NOWHERE,
     setup_finished: bool = True,
     environment: Mapping[str, str] | None = None,
 ) -> Iterator[str]:
     """Run an isolated standalone server and return its base URL. Wikidata,
-    Commons, and Wikipedia are at the given address, and so is WikiArt.
+    Commons, and Wikipedia are at the given address, and so are WikiArt and Tavily.
 
     Its first-time setup is finished, as a user who set it up left it, so that the
     wall opens; the tests of the setup itself ask for one that is not.
@@ -72,6 +73,7 @@ def running_server(
         "WIKIART_ADDRESS": wikiart,
         "WIKIPEDIA_ADDRESS": f"{wikidata}/{{language}}.wikipedia",
         "RIJKSMUSEUM_ADDRESS": NOWHERE,
+        "TAVILY_ADDRESS": tavily,
     }
     if setup_finished:
         SetupStore(data_dir).finish()

@@ -69,6 +69,8 @@ def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResul
         if one is not None
         # An article about a result has the picture of that result.
         and one.reference not in workbench.articles
+        # A picture on the web tells that the work is there, but not what it is called.
+        and not workbench.web.is_no_match(one.reference)
         and is_recognized(workbench, artwork_id, one)
     ]
     found.sort(key=lambda one: (one.found_at, one.result.title or "", one.reference))
@@ -112,7 +114,7 @@ def why_not_confirmed(
         )
         looked = any(has_seen_both(workbench, artwork_id, one) for one in match)
         why += CURATOR_LOOKED if looked else CURATOR_DID_NOT_LOOK
-    return why.format(source=shortened(match[-1].source.name, MAX_SOURCE_NAME))
+    return why.format(source=shortened(match[-1].picture_source, MAX_SOURCE_NAME))
 
 
 def check_artist(

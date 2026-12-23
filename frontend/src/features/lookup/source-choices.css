@@ -1,28 +1,28 @@
-/* The sources as a step of the first-time setup, and the free keys of WikiArt, which
-   are among the metadata sources too. */
+/* The sources as a step of the first-time setup, and how to get and enter a key, as
+   WikiArt and web search ask for, which are among the metadata sources too. */
 
 @layer components {
-  /* The free keys of WikiArt: how to get them, and where they go. */
-  .wikiart-keys ol {
+  /* How to get a key, and where it goes. */
+  .key-steps ol {
     margin: 14px 0 0;
     padding: 0;
     list-style: none;
-    counter-reset: wikiart-step;
+    counter-reset: key-step;
   }
 
-  .wikiart-keys li {
+  .key-steps li {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0 12px;
     min-height: 46px;
-    counter-increment: wikiart-step;
+    counter-increment: key-step;
     font-size: 1.0625rem;
     line-height: 1.35;
   }
 
-  .wikiart-keys li::before {
-    content: counter(wikiart-step);
+  .key-steps li::before {
+    content: counter(key-step);
     display: grid;
     flex: none;
     place-items: center;
@@ -33,27 +33,45 @@
     font-weight: 700;
   }
 
-  .wikiart-keys li > span {
+  .key-steps li > span {
     flex: 1 1 220px;
     min-width: 0;
   }
 
   /* Under the words, where it does not fit beside them. */
-  .wikiart-keys li > .button {
+  .key-steps li > .button {
     margin: 6px 0 6px 38px;
   }
 
-  .wikiart-keys .edit-input {
+  .key-steps .edit-input {
     font-size: 1rem;
   }
 
   /* As high with its thicker line as the field beside it. */
-  .wikiart-keys .edit-input[aria-invalid="true"] {
+  .key-steps .edit-input[aria-invalid="true"] {
     padding-block: 7.5px;
   }
 
-  .wikiart-keys > .text-link {
+  .key-steps > .text-link {
     margin-top: 6px;
+  }
+
+  /* Which service searches the web. */
+  .web-connection > .segments {
+    margin-top: 14px;
+  }
+
+  .web-connection > .segments label {
+    flex-basis: 0;
+  }
+
+  .web-about {
+    margin: 14px 0 0;
+    font-size: 1.0625rem;
+  }
+
+  .web-connection > .source-note {
+    margin-top: 12px;
   }
 
   /* The sources as a step of the first-time setup. */
@@ -94,7 +112,7 @@
   }
 
   @media (width >= 40rem) {
-    .wikiart-keys li > .button {
+    .key-steps li > .button {
       margin-inline-start: auto;
     }
   }

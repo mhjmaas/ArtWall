@@ -10,6 +10,6 @@ class StartOverInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    # The Curator's model, the sources, the contact address, and the Frames, with
-    # their keys. Always told, because removing them cannot be undone.
+    # The Curator's model, the sources, web search, the contact address, and the
+    # Frames, with their keys. Always told, because removing them cannot be undone.
     settings_too: StrictBool

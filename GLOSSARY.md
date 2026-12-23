@@ -89,7 +89,7 @@ A JSON metadata file associated with an artwork, optionally defining its title, 
 _Avoid_: metadata file
 
 **Curator**:
-The optional language model that a user connects to fill in the details of artworks. It never changes what a user filled in, cleared, or removed.
+The optional language model that a user connects to fill in the details of artworks. It looks them up in the sources, and on the web as well when the user set up web search. It never changes what a user filled in, cleared, or removed.
 _Avoid_: AI, assistant, bot
 
 **Style**:
@@ -137,8 +137,16 @@ Where the stored value of a field, or a single tag or collection, came from: the
 _Avoid_: provenance, override
 
 **Source**:
-A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, the Rijksmuseum, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. The Curator asks it for works that no other source has, and for a description when nothing else has one. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork.
+A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, the Rijksmuseum, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. The Curator asks it for works that no other source has, and for a description when nothing else has one. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork. Web search is not a source, but each website on which the Curator found a work is named like one, as the origin of what it gave.
 _Avoid_: provider, integration, plugin
+
+**Web search**:
+The Curator's last way to find a work, when no source has it: it searches the web with Tavily, or with a SearXNG that the user runs, reads the pages, and compares their pictures with the user's. It is off until a user sets it up, and while it is off the Curator does not know that it exists. Looking a work up by hand never uses it.
+_Avoid_: internet search, browsing, web source
+
+**Lead**:
+A page or a picture that a web search found. It is never a match by itself, because the title of a page is often not that of the work. The Curator reads the page, and says what the work is with the exact words there, which Artwall checks. What passes is a result like that of any source.
+_Avoid_: hit, search result, candidate
 
 **Lookup**:
 Searching the sources for the details of the artwork in the edit form, for the user to pick a result and to choose which of its values to use.
@@ -177,7 +185,7 @@ A result that a source returned in the Curator's task and that the Curator says 
 _Avoid_: hit, identification
 
 **Match not confirmed**:
-The mark of a work whose details come from a match that no picture confirmed: Artwall did not recognize the work in the picture of the result, often because the source gave none. Only that recognition confirms a match. That the Curator looked at both pictures and found the same work does not. The work is curated, or waits to be curated again, and its details are saved as for any match. The mark goes away when the user checks the work, or when a later run confirms the match. A work without the mark can have been curated before Artwall kept it.
+The mark of a work whose details come from a match that no picture confirmed: Artwall did not recognize the work in the picture of the result, often because the source gave none. Only that recognition confirms a match. For a work from the web, it is not enough: a page can show other works too, so the title needs a proof as well, which is the caption of the recognized picture, the name of the user's file, or another website that shows the work. That the Curator looked at both pictures and found the same work does not. The work is curated, or waits to be curated again, and its details are saved as for any match. The mark goes away when the user checks the work, or when a later run confirms the match. A work without the mark can have been curated before Artwall kept it.
 _Avoid_: uncertain, unverified, doubtful
 
 **Print**:

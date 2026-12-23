@@ -45,7 +45,7 @@ def facts_of(found: FoundResult) -> dict[OriginField, tuple[Value, Origin]]:
         "year": result.year,
     }
     return {
-        name: (value, found.origin)
+        name: (value, found.origin_of(name))
         for name, value in values.items()
         if value is not None
     }

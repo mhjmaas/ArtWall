@@ -13,8 +13,12 @@ from artwall.lookup.source import web_url
 MAX_RAW_LENGTH = 50_000
 MAX_ADDRESS_LENGTH = 2_000
 
-_PARAGRAPHS = {"p", "div", "ul", "ol", "blockquote", "h1", "h2", "h3", "h4"}
-_LINES = {"br", "li", "tr"}
+_PARAGRAPHS = frozenset(
+    "p div ul ol blockquote h1 h2 h3 h4 h5 h6 title section article header footer main"
+    " nav aside figure figcaption table dl".split()
+)
+_LINES = frozenset("br li tr td th dt dd option button label".split())
+"""What stands apart on a page, so that its words do not run into those beside it."""
 _WITHOUT_WORDS = {"script", "style", "template"}
 
 
@@ -51,11 +55,12 @@ class _Words(HTMLParser):
             self.parts.append("\n")
 
 
-def clean_text(raw: str) -> str:
-    """Return the words of a text, without markup or characters that do not show."""
+def clean_text(raw: str, limit: int = MAX_RAW_LENGTH) -> str:
+    """Return the words of a text, without markup or characters that do not show. Only
+    as much of it is read as the limit says."""
     words = _Words()
     try:
-        words.feed(raw[:MAX_RAW_LENGTH])
+        words.feed(raw[:limit])
         words.close()
     except AssertionError:
         # What some Python versions do with a broken declaration such as "<![".

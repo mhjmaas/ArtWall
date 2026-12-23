@@ -60,7 +60,7 @@ docker compose up -d
 
 - **Your data** is in Artwall's data folder: your edits, favorites, settings, and keys. Back it up. In Home Assistant, it is part of the app's backup. Next to your art, Artwall only adds a folder `.artwall-data` with small copies of the pictures.
 - **Updates** keep all of it. When a new version has to change how it is stored, Artwall saves a copy first.
-- **What leaves your home:** when you or the Curator look something up, the search words go to the sources that you switched on. The Curator also sends details of your art to the model that you connect, and small copies of the pictures if you allow that. That stays at home when your model does.
+- **What leaves your home:** when you or the Curator look something up, the search words go to the sources that you switched on. If you set up web search for the Curator, they also go to Tavily or to the search engines that your own SearXNG asks, and Artwall opens the websites that it finds. The Curator also sends details of your art to the model that you connect, and small copies of the pictures if you allow that. That stays at home when your model does.
 
 ## Development
 

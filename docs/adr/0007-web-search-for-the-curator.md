@@ -1,6 +1,6 @@
 # The Curator can search the web, and Artwall checks what it takes from there
 
-> **Status:** Draft, for ticket #73. It replaces the rule from #50 that the Curator has no free web search.
+> **Status:** Accepted, with ticket #73. It replaces the rule from #50 that the Curator has no free web search.
 
 Many works, such as sketches and prints, are in no museum's collection, while a web search finds them at once, with a picture. So the Curator gets a web search as its last way to find a work. It is off until a user sets it up, with a free key of [Tavily](https://tavily.com) or the address of their own [SearXNG](https://docs.searxng.org).
 

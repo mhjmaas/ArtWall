@@ -31,7 +31,7 @@
   }
 
   .source-card:has(> .card-foot)
-    :is(input, textarea, select, button, a, li):not(.card-foot *) {
+    :is(input, textarea, select, button, a, li, .source-report):not(.card-foot *) {
     scroll-margin-block-end: calc(
       var(--keyboard-height, 0px) + var(--ledge-height) + var(--card-foot-room)
     );
@@ -159,6 +159,17 @@
 
   .source-fields .edit-problem {
     grid-column: 2;
+  }
+
+  /* Web search, which comes after all of them. */
+  .source-last {
+    margin: 22px 0 10px;
+    font-size: 1rem;
+    font-weight: 700;
+  }
+
+  .source-web {
+    margin-bottom: 14px;
   }
 
   .source-contact {

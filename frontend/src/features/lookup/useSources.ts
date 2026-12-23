@@ -33,6 +33,13 @@ export interface SourceForm {
   stops: number;
 }
 
+/** What else on the page can have unsaved changes, and is dropped with them. */
+export interface Beside {
+  changes: number;
+  saving: boolean;
+  reset: () => void;
+}
+
 export interface Sources {
   /** In search order. Null until they are loaded. */
   list: Source[] | null;
@@ -41,7 +48,9 @@ export interface Sources {
   form: SourceForm;
   guard: UnsavedGuard;
   /** Open a source, or null for a new one. */
-  open: (source: Source | null) => void;
+  open: (source: Source | null, onOpened?: () => void) => void;
+  /** Do something else that drops the changes, after asking when there are any. */
+  instead: (action: () => void) => void;
   setEnabled: (source: Source, enabled: boolean) => void;
   /** A source changed besides what is in the form. */
   replace: (source: Source) => void;
@@ -51,7 +60,7 @@ export interface Sources {
 }
 
 /** Load the metadata sources, and change them one at a time in a form. */
-export function useSources(onLeave: () => void): Sources {
+export function useSources(onLeave: () => void, beside: Beside): Sources {
   const [openId, setOpenId] = useState<string | null>(null);
   const [draft, setDraft] = useState(() => draftOf(null));
   const [problems, setProblems] = useState<SourceProblems>({});
@@ -65,7 +74,17 @@ export function useSources(onLeave: () => void): Sources {
 
   const source = list?.find(({ id }) => id === openId) ?? null;
   const changes = changeCount(source, draft);
-  const guard = useUnsavedGuard(changes > 0, onLeave);
+  const guard = useUnsavedGuard(changes + beside.changes > 0, onLeave);
+
+  const busy = saving || beside.saving;
+  const instead = (action: () => void) => {
+    if (!busy) {
+      guard.requestInstead(() => {
+        beside.reset();
+        action();
+      });
+    }
+  };
 
   const show = (shown: Source | null) => {
     setOpenId(shown?.id ?? null);
@@ -163,19 +182,22 @@ export function useSources(onLeave: () => void): Sources {
     guard: {
       ...guard,
       requestLeave: () => {
-        if (!saving) {
+        if (!busy) {
           guard.requestLeave();
         }
       },
     },
-    open: (chosen) => {
-      if (!saving) {
-        guard.requestInstead(() => {
-          show(chosen);
-          setOpened((count) => count + 1);
-        });
-      }
-    },
+    open: (chosen, onOpened) =>
+      instead(() => {
+        show(chosen);
+        onOpened?.();
+        setOpened((count) => count + 1);
+      }),
+    instead: (action) =>
+      instead(() => {
+        show(source);
+        action();
+      }),
     setEnabled: sources.setEnabled,
     replace,
     error: sources.error,

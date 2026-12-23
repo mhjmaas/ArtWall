@@ -16,12 +16,20 @@ from artwall.curator.curating.matching.confirmed import (
 )
 from artwall.curator.curating.matching.results import facts_of, found_in_task
 from artwall.curator.curating.matching.titles import check_title
+from artwall.curator.curating.matching.web_titles import why_title_not_proven
 from artwall.curator.curating.matching.years import YEAR_FROM, year_from_another
 from artwall.curator.curating.staying import told_more
+from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.sources import with_details, with_more_details
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
+
+ONLY_A_LEAD = (
+    "This is a lead from the web, whose title is that of a page and not of the work."
+    " Read its page, and say what the work is with name_web_work. That gives you the"
+    " reference to save with."
+)
 
 
 @dataclass(frozen=True)
@@ -49,6 +57,8 @@ async def match_of(
 ) -> Match:
     """Return the match with this reference, or refuse it. The work is given as the
     Curator may know it, and as it is stored."""
+    if reference in ctx.deps.web.leads:
+        raise RefusedError(NOT_ACCEPTED, ONLY_A_LEAD)
     before = found_in_task(ctx, reference)
     other_title = check_title(
         ctx.deps,
@@ -65,7 +75,9 @@ async def match_of(
             "result": result_for_model(reference, found.result),
             "more": told_more(stored, choices, "curated"),
         }
-    not_confirmed = why_not_confirmed(ctx.deps, record.id, (before, found))
+    not_confirmed = why_not_confirmed(
+        ctx.deps, record.id, (before, found)
+    ) or why_title_not_proven(ctx.deps, record, reference)
     fields = facts_of(found)
     if (
         "year" in fields

@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from contextlib import asynccontextmanager
 from functools import partial
 
+import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
@@ -39,6 +41,9 @@ from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.router import create_lookup_router, create_source_router
 from artwall.lookup.source import WikidataSites
 from artwall.lookup.store import SourceStore
+from artwall.lookup.web.public_addresses import PublicOnly
+from artwall.lookup.web.router import create_web_search_router
+from artwall.lookup.web.search import WebSearch
 from artwall.lookup.wikiart.router import create_wikiart_router
 from artwall.saved_searches.router import create_saved_search_router
 from artwall.scanning.lifecycle import ScanManager
@@ -64,11 +69,13 @@ def create_app(
     settings: Settings | None = None,
     connect: Connect | None = None,
     frame_options: FrameOptions | None = None,
+    open_web: Callable[[], httpx.AsyncBaseTransport] = PublicOnly,
 ) -> FastAPI:
     """Create the standalone Artwall application.
 
     The Curator connects to its model with connect, when tests give one, and they wait
-    less for the Frames with frame_options.
+    less for the Frames with frame_options. With open_web, their websites are on this
+    computer.
     """
     show_server_log()
     settings = settings or Settings.from_env()
@@ -112,10 +119,12 @@ def create_app(
         ),
         settings.wikiart_address,
         settings.rijksmuseum_address,
+        open_web,
     )
+    web = WebSearch(settings.data_dir, courtesy, settings.tavily_address)
     recent = RecentResults()
     curator = Curator(
-        Library(catalog, thumbnails, sources, courtesy, recent),
+        Library(catalog, thumbnails, sources, courtesy, recent, web),
         model_store,
         model_limits,
         curator_log,
@@ -131,6 +140,7 @@ def create_app(
         at_once=curator.at_once,
         on_changed=follow_edit,
         wikiart_per_hour=curator.library.wikiart_per_hour,
+        web_spent_until=web.spent_until,
     )
 
     household = Household(
@@ -182,6 +192,7 @@ def create_app(
     app.include_router(create_list_router(catalog.lists, follow_edit))
     app.include_router(create_wikiart_router(sources, courtesy))
     app.include_router(create_source_router(sources, courtesy))
+    app.include_router(create_web_search_router(web))
     app.include_router(create_lookup_router(sources, recent, courtesy, catalog))
     app.state.curator = curator
     app.state.proposing = proposing
@@ -214,6 +225,7 @@ def create_app(
                 (
                     model_store.remove,
                     sources.remove_all,
+                    web.settings.remove,
                     partial(courtesy.contact.set, None),
                 ),
             )

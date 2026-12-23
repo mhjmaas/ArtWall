@@ -28,6 +28,8 @@ ToolName = Literal[
     "look_at_found_picture",
     "read_wikipedia",
     "search_wikipedia",
+    "search_web",
+    "read_web_page",
 ]
 
 # What each tool is called in the log, as the Curator's tickets call it.
@@ -45,6 +47,9 @@ PLAIN_NAMES: dict[str, str] = {
     "look_at_found_picture": "look at a found picture",
     "read_wikipedia": "read about a work in Wikipedia",
     "search_wikipedia": "search Wikipedia",
+    "search_web": "search the web",
+    "read_web_page": "read a page of the web",
+    "name_web_work": "tell what a work from the web is",
 }
 
 

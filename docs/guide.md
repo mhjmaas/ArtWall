@@ -80,6 +80,26 @@ Say in a sentence what belongs in each entry, because the Curator goes by that. 
 - **WikiArt** needs two free keys, which you get at [wikiart.org](https://www.wikiart.org/en/App/GetApi/GetKeys).
 - **Any other public API** can be added without code. Tell where to search, and which fields hold the title, artist, and so on. **Test source** tries it.
 
+### Searching the web
+
+Many works, such as sketches and prints, are in no museum's collection. For those, the Curator can search the web, read the pages it finds, and compare their pictures with yours. It is off until you set it up, under **Web search** at the end of **Metadata sources** or in the first-time setup, and it needs a model. Looking a work up yourself does not use it.
+
+Choose one of two services. Setting up the other one takes the place of the first, with its key or address:
+
+- **Tavily** is the easiest. Sign up at [app.tavily.com](https://app.tavily.com/home), which is free and asks for no card, and paste your API key. It gives 1,000 searches a month for free.
+- **Your own SearXNG** is a search engine that you run yourself, without a key. Artwall can only read its answers in JSON, which is off at first. Add `json` to the formats in its `settings.yml`, and restart it:
+
+  ```yaml
+  search:
+    formats: [html, json]
+  ```
+
+  Enter its address, such as `http://192.168.1.20:8080`. When Artwall runs in Docker or Home Assistant, `localhost` is Artwall's own container, so enter the address of the computer in your network, also when SearXNG runs on the same one.
+
+**How much it may search** starts at 3 searches for one work, and 900 a month with Tavily. When a month's searches are used up, the Curator goes on without them until the first of the next month. The notes of a work that it could not match then say that it is worth curating again.
+
+The artist, the title, and other words that the Curator searches for go to Tavily, or to the search engines that your SearXNG asks. Your pictures never do. Artwall also opens the websites that were found, for their pages and pictures.
+
 ## The Curator
 
 The Curator finds out what your art is: its title, artist, year, style, and a short description, with tags and collections from your lists. It is optional, and everything else works without it.
@@ -94,10 +114,10 @@ With **Show it the pictures**, small copies of your art go to that model. Withou
 
 The first-time setup offers to try a few works first. After that, **Start curating** goes through all your art in the background, and new art joins by itself. **Open the Curator** in the menu shows how far it is, where you can pause it.
 
-- It only saves a title, artist, and year that one of your sources gave, with a link to it.
+- It only saves a title, artist, and year that one of your sources gave, or a page on the web that it read, with a link to it.
 - When that source does not know the year, it comes from another source that surely has the same work, if there is one. A year that your art has already never disappears.
 - Without a clear match it changes none of those, and marks the work "Unable to match". You can look at what it considered. When a source did not answer, also not the second time, its notes name it. Then the work is worth curating again later. When Artwall recognized the work in a picture of a source and the Curator still found no clear match, its notes tell why, so that you can look for yourself.
-- A match is confirmed only when Artwall itself recognized your work in the picture of the source. Otherwise, such as when the source has no picture, or when only the Curator is sure, it saves the details, and the label says "Match not confirmed". The notes tell why. Look at these works yourself: under **Filters**, **Kind and status** finds them all. The mark goes away once you save details of the work, or when the Curator curates it again and Artwall recognizes the work. Works that were curated before Artwall had this mark do not have it.
+- A match is confirmed only when Artwall itself recognized your work in the picture of the source. Otherwise, such as when the source has no picture, or when only the Curator is sure, it saves the details, and the label says "Match not confirmed". A title from the web also needs a proof, because a page can show other works too: the caption of the picture, the name of your file, or another website that shows the work. The notes tell why a match is not confirmed. Look at these works yourself: under **Filters**, **Kind and status** finds them all. The mark goes away once you save details of the work, or when the Curator curates it again and Artwall recognizes the work. Works that were curated before Artwall had this mark do not have it.
 - It gives every work the style in your lists that suits it best, also without a clear match. When the source names a style, it takes the one in your lists that it belongs to. Otherwise it judges by the picture, the artist, and the year. When none fits, its notes say why.
 - It looks in the picture for the tags that fit: the subject, the place, the season or time of day, and the technique.
 - It never changes what you filled in, cleared, or removed yourself.

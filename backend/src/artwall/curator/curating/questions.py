@@ -42,6 +42,12 @@ NO_TAGS = (
     " this."
 )
 
+WEB_FIRST = (
+    "You did not search the web yet, and it may have this work. Search it with"
+    " search_web, with the ID of the work as like, before you say “no clear match”. When"
+    " that finds nothing either, save the details again with everything else the same."
+)
+
 
 @dataclass(frozen=True)
 class Missing:
@@ -84,6 +90,7 @@ class Questions:
     tags: set[str] = field(default_factory=set)
     overruled: set[str] = field(default_factory=set)
     better_match: set[str] = field(default_factory=set)
+    web: set[str] = field(default_factory=set)
 
     def ask_before_saving(
         self,
@@ -94,11 +101,13 @@ class Questions:
         *,
         gives_up: bool,
         sees_pictures: bool,
+        web_is_left: bool = False,
     ) -> dict[str, object]:
         """Return what to ask before a work is saved, and note that it was asked: about
         the results in which Artwall recognized it, although the Curator found no match
-        or gave one that no picture confirmed, and for a style. Nothing when none of
-        that is new, or when there are no styles to choose from."""
+        or gave one that no picture confirmed, to search the web when that is left, and
+        for a style. Nothing when none of that is new, or when there are no styles to
+        choose from."""
         told: dict[str, object] = {}
         problem = ""
         # A model can give another result first, and then give the work up.
@@ -109,6 +118,9 @@ class Questions:
                 overruled, gives_up=gives_up, sees_pictures=sees_pictures
             )
             problem = str(told["problem"])
+        elif web_is_left and not overruled and artwork_id not in self.web:
+            self.web.add(artwork_id)
+            problem = WEB_FIRST
         if missing.style and artwork_id not in self.style and may_use(lists, "style"):
             self.style.add(artwork_id)
             problem += (NO_STYLE_EITHER if problem else NO_STYLE) + HOW_TO_CHOOSE

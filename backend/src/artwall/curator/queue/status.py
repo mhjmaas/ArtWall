@@ -4,6 +4,7 @@ the works that it curates now and did last."""
 from __future__ import annotations
 
 from dataclasses import asdict
+from datetime import date
 from typing import Any, Literal
 
 from artwall.artworks.record import ArtworkRecord
@@ -61,6 +62,7 @@ def queue_status(
     seconds_a_work: float | None,
     retry_in: float | None,
     wikiart: dict[str, Any] | None,
+    web_spent_until: date | None,
 ) -> dict[str, Any]:
     """Tell how far the queue is, and what the Curator does now."""
     state = _state(progress, has_model=has_model, lost=lost, busy=bool(busy))
@@ -81,6 +83,8 @@ def queue_status(
         else None,
         # The works that need WikiArt, until it can be asked again.
         "wikiart": wikiart,
+        # When the web can be searched again, while the month's searches are used up.
+        "web_spent_until": web_spent_until and web_spent_until.isoformat(),
         "busy": [
             {
                 "id": work.artwork_id,

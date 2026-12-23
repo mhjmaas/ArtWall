@@ -2,9 +2,10 @@
 # publishes it for the Home Assistant app and for Docker.
 #
 # To release: give Artwall its new version (backend/tests/test_versions.py lists where),
-# write home_assistant/CHANGELOG.md, merge, and publish a GitHub release right after
-# that, whose tag is the version, such as 0.2.0. Home Assistant offers the update as
-# soon as it is merged, and can install it once this workflow is done.
+# name what is unreleased in home_assistant/CHANGELOG.md after it, merge, and publish a
+# GitHub release right after that, whose tag is the version, such as 0.2.0. Home
+# Assistant offers the update as soon as it is merged, and can install it once this
+# workflow is done.
 name: Image
 
 on:

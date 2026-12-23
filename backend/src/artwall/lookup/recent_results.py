@@ -10,10 +10,10 @@ import secrets
 import threading
 import time
 from collections import OrderedDict
-from collections.abc import Iterable
-from dataclasses import dataclass, replace
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field, replace
 
-from artwall.artworks.origins import Origin
+from artwall.artworks.origins import Origin, OriginField
 from artwall.lookup.search import SourceResult
 from artwall.lookup.source import Source
 
@@ -31,11 +31,25 @@ class FoundResult:
     source: Source
     result: SourceResult
     found_at: float
+    origins: Mapping[OriginField, Origin] = field(default_factory=dict)
+    """The origins of the values that did not come from the source itself, such as a
+    year that another website told."""
+    picture_from: str = ""
+    """The name of whoever has the picture, when that is not the source."""
 
     @property
     def origin(self) -> Origin:
         """The origin of a value that was taken from this result."""
         return Origin("source", self.source.name, self.result.link)
+
+    def origin_of(self, name: OriginField) -> Origin:
+        """The origin of one of its values."""
+        return self.origins.get(name, self.origin)
+
+    @property
+    def picture_source(self) -> str:
+        """The name of whoever has the picture."""
+        return self.picture_from or self.source.name
 
 
 class RecentResults:
@@ -45,13 +59,22 @@ class RecentResults:
         self._results: OrderedDict[str, FoundResult] = OrderedDict()
         self._lock = threading.Lock()
 
-    def remember(self, source: Source, results: Iterable[SourceResult]) -> list[str]:
+    def remember(
+        self,
+        source: Source,
+        results: Iterable[SourceResult],
+        *,
+        origins: Mapping[OriginField, Origin] | None = None,
+        picture_from: str = "",
+    ) -> list[str]:
         """Return a new reference for each result, which nobody can guess."""
         without_key = replace(source, key=None, codes=None)
         now = time.monotonic()
         references = [(secrets.token_urlsafe(16), result) for result in results]
         found = {
-            reference: FoundResult(reference, without_key, result, now)
+            reference: FoundResult(
+                reference, without_key, result, now, origins or {}, picture_from
+            )
             for reference, result in references
         }
         with self._lock:

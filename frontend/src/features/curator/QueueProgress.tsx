@@ -1,3 +1,4 @@
+import { dayAndMonth } from "@/lib/dates";
 import { followInPage } from "@/lib/navigation/routing";
 import { statusName, type CurationStatus } from "@/lib/curation";
 import {
@@ -62,6 +63,13 @@ export default function QueueProgress({
       {waits && (
         <p role="status" className="queue-waits">
           <b>{waits.who}</b> {waits.why}
+        </p>
+      )}
+      {status.web_spent_until && (
+        <p role="status" className="queue-waits">
+          <b>The web searches for this month are used up.</b> The Curator goes on
+          without them until {dayAndMonth(status.web_spent_until)}. You can allow
+          more under Metadata sources.
         </p>
       )}
       <div className="queue-tally">

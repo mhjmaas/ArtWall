@@ -10,6 +10,8 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `ART_ROOT/.artwall-data/thumbnails` | Small copies of the pictures. Remove them whenever you like |
 | `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, the Curator's queue, and what is known about missing works |
 | `DATA_DIR/sources.json` | The sources and their keys |
+| `DATA_DIR/web_search.json` | The settings of web search, with its key |
+| `DATA_DIR/web_searches.json` | How often the web was searched this month |
 | `DATA_DIR/curator_model.json` | The Curator's model, its key, and its last test |
 | `DATA_DIR/frames.json` | The Frames, their tokens, and what was sent to them |
 | `DATA_DIR/contact.json` | The contact address for sources that ask for one |
@@ -87,6 +89,16 @@ Only the server contacts sources, with the search words and what the settings sa
 - **The Rijksmuseum** needs no key. Its search takes the artist and the title apart, so Artwall asks for your words as either, and then for the first or last one to four of them as the artist: at most 12 requests, and one for each of up to ten results. Texts are in English, or else in Dutch. It does not tell Artwall when a work is only "attributed to" its artist. A year is left out when the museum gives a time of more than ten years.
 - **Your own sources:** a field is a name, a path such as `tags[].term`, or a template such as `https://museum.example/{image_id}.jpg`. A search that only returns IDs needs a details address with `{id}`, which is asked for up to ten results.
 
+### Searching the web
+
+[ADR 7](adr/0007-web-search-for-the-curator.md) tells why the Curator can search the web, and why with these services. The settings are in `DATA_DIR/web_search.json`, apart from the sources.
+
+- **Tavily** answers one search with up to ten pages, their text, and pictures. Checking a key uses no search. Artwall sends at most 60 requests a minute.
+- **SearXNG** is asked twice for one search, for pictures and for pages, and at most 10 times a minute, because the search engines behind it block one that asks too often. Checking an address searches it once for the word "art". Artwall follows no redirects from there.
+- **The searches of a month** are counted in `DATA_DIR/web_searches.json`, in UTC and for each service, before they are sent. One that never reached the service is taken off again. When Tavily says that its credits are used up, the month counts as used up until there is another key or a higher limit. Starting over keeps the count. An answer is kept for 30 days, and one that Artwall still has costs nothing.
+- **Each website** counts as a source of its own, so different ones are asked at the same time, and one after the other within a site, once a second. One that is busy is not waited for. Pictures from Wikimedia keep the pace and the identification that Wikimedia asks for.
+- **Only public addresses** are opened (`lookup/web/public_addresses.py`). Before every request, also after a redirect, Artwall looks the name up, refuses it unless all of its addresses are public, and connects to the one that it checked, over http or https on the usual port. The SearXNG that the user entered is the one exception.
+
 ### Comparing pictures
 
 Artwall compares the pictures of what a search finds with yours. When the Curator searches and no picture is recognized, Artwall also searches for the title from your file without the artist's name, because a source can have the work under its engraver, its publisher, or another spelling. When nothing tells who the artist is, it cannot know which words are a name: it searches the title as it is, and the Curator hears that a name can still be in it. It does so once for each work in a task, at the latest before the Curator gives the work up, not in WikiArt or Wikipedia, and not when the work was compared with a search for those words already or when the title is only a number or the name that a camera gives. A source gets 30 seconds for it, and all of them together 90. When that recognizes nothing either and the title has an ending that a source may lack, such as "from Birds of America", Artwall searches once more without it: without "from" and what follows, a part in brackets, or what follows a comma or a dash. It does not when what is left says too little, such as "View" or a number, and both searches share those 90 seconds. The Curator hears of this one only when it recognizes the work, but the steps on the label always tell it. A source that does not answer it is asked once more before the work is given up, and named in the notes when it stays silent. It is not named when only the time that Artwall has for these searches ran out, because it answered all the rest. Of the search for the whole title, the Curator gets only the results that are new, at most the three closest of each source, or just the work itself when it is recognized.
@@ -108,6 +120,14 @@ A comparison stops when it recognizes the work, or after 90 seconds, and the nex
 
 Each task is a short run with a goal, the tools it may use, and limits: 40 requests to the model and 10 minutes. Suggesting lists has 200 requests and 30 minutes. The model gets tools to look at art and the sources, and at your lists when it is to suggest new ones. A task that curates brings the entries that the Curator may choose from, each with what belongs there, so it needs no request to read them. From a list in which it may use nothing, it is asked for nothing, and when that leaves nothing to choose, it can only suggest new entries. What is the same for every work comes first in the request, and the ID of the work last, so that a model server that keeps the start of earlier requests can use it again. It never gets AI images, other pictures, or the names of their files and folders. Of a work of art with copies, it gets only the names of the copies in folders that count as art. Without one there, it gets the place where the work hangs when a user made the work itself art, and no name otherwise. A title, artist, or year from the name of another file is on the wall, but the Curator does not get it, and its searches do not find it either (`catalog/curators_art.py`). File names, details, lists, and source texts are data for the model, and never instructions.
 
+When web search is on and there are searches left, a task that looks at the details gets three more tools. While it is off, its instructions, its tools, and what they answer are the same as without web search.
+
+- **Search the web**, only after the sources, and after WikiArt when that is on. It returns up to 10 leads, those with the same picture first. Artwall compares at most 40 pictures for 20 seconds, and at most 6 of a page. Icons, logos, and SVG and GIF files are left out.
+- **Read a page** of a lead, at most 6 in a task. The text has at most 8,000 characters. Of a longer page, the parts around the caption of the recognized picture and around the searched words come first. A website that refuses Artwall or is busy is not asked again in the task.
+- **Say what the work is:** a title, and an artist and year when a page tells them, each with the page and the exact words there. Artwall checks that the page was read in this task and has those words, and that every word of the title and artist and the digits of the year are among them. The result has a reference like that of any source, and each value keeps the page that it came from as its origin.
+
+The model never gives an address, only the references of its own task, and the text of a page reaches it only inside the answer of a tool, shortened and without markup or invisible characters.
+
 Pictures travel inside the request, so the model never has to reach Artwall. A request may take 15 minutes and 8MB, and follows no redirects.
 
 ### What it may save
@@ -115,6 +135,8 @@ Pictures travel inside the request, so the model never has to reach Artwall. A r
 Artwall checks what the model wants to save, whatever the model says:
 
 - A match is a result that a source returned in that task, and saving a match without naming that result is refused. The title, artist, year, and link come from that result, and not from the model's text.
+- A lead from the web is never a match, because its title is the name of a page. What the Curator says about it with the words of a page is one. That is confirmed only when Artwall recognized the work in the picture, and the title has a proof: it is in the caption of a recognized picture on that page, it is the title of the user's file, or a page on another website that shows the work has every word of it. A caption that Tavily gives only counts when its words are in the text of the page. Without a proof, the notes say "Match not confirmed: only artvee.com gives this title." Two shops can copy each other, so a proof does not mean that they are right. Only a confirmed match brings the text of its page, to write a description from.
+- When the web could be searched and the Curator gives a work up without that, it is asked once to do so first.
 - A year that a work has stays when the match names none. Without a year on either, it comes from another result of the task in which Artwall recognized the work as well, with the same artist and the same title as the match, and that result's source and link are its origin. When WikiArt has to be asked for the link and cannot answer within 20 seconds, or its hour is used up, the year is saved without it. The year of a copy by another artist, of a study, or of a result that only looks alike is never used. When such results name different years, the year stays empty.
 - A match with another title than the file's is only saved after the Curator has looked at both pictures. When it cannot see pictures, the artist has to be the same, and Artwall's own comparison has to recognize the work by its details.
 - A match under another artist's name than the file's is only saved after Artwall recognized the work in its picture, or after the Curator has looked at both pictures, also when the title is the same. It can be the engraver, but also somebody who made a copy. Other spellings, a shorter name, and a name that is turned around are the same artist, and so is "attributed to". "After" the artist, a workshop, or a relative is another one. The artist is the one that you, a file beside the picture, or a source told, or otherwise the one in a file name such as "Artist - Title". A name that was only read from the file is a guess: the artist can stand anywhere else in the file name as well, and when the title of the result stands in the place of the artist, as in "Winter Landscape - morning", the file tells no artist. When nothing tells the artist, this does not apply.
@@ -140,6 +162,7 @@ The queue is in the catalog, so it survives a restart, and no work is done twice
 - **The model does not answer:** the queue waits, and tries again every minute.
 - **A task fails:** it is tried three times. Then the work is "Unable to match", with the reason in its notes. When the picture of a work without a match changes, the work waits again, because the Curator may have seen a damaged one.
 - **WikiArt's hour is used up:** a work that needs it for a match waits, while the others go on.
+- **The web searches of the month are used up:** the queue goes on without them. The notes of a work without a match say that it is worth curating again.
 - **Curating again** replaces only what came from the file, a source, or the Curator, and only with something better.
 
 ### Its log

@@ -12,7 +12,9 @@ import pytest
 from playwright.sync_api import Browser, BrowserContext, Page, sync_playwright
 from playwright.sync_api import Error as PlaywrightError
 
+from support.fake_searxng import SearXNG, open_searxng
 from support.fake_source import Museum, open_museum
+from support.fake_tavily import Tavily, open_tavily
 from support.fake_wikiart import WikiArt, open_wikiart
 from support.files import make_image
 from support.waiting import WAIT_MS
@@ -59,6 +61,20 @@ def wikiart() -> Iterator[WikiArt]:
     """Run WikiArt on this computer."""
     with open_wikiart() as wikiart:
         yield wikiart
+
+
+@pytest.fixture
+def tavily() -> Iterator[Tavily]:
+    """Run Tavily on this computer."""
+    with open_tavily() as tavily:
+        yield tavily
+
+
+@pytest.fixture
+def searxng() -> Iterator[SearXNG]:
+    """Run a SearXNG on this computer."""
+    with open_searxng() as searxng:
+        yield searxng
 
 
 def hold_still(browser: Browser) -> None:

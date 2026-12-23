@@ -10,11 +10,13 @@ from dataclasses import dataclass, field
 from artwall.catalog.store import Catalog
 from artwall.curator.log import Entry
 from artwall.curator.unanswered import Unanswered
+from artwall.curator.web_task import WebTask
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import limits_of
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID
 from artwall.lookup.store import SourceStore, UnreadableSourcesError
+from artwall.lookup.web.search import WebSearch
 from artwall.thumbnails.store import ThumbnailStore
 
 
@@ -27,6 +29,7 @@ class Library:
     sources: SourceStore
     courtesy: Courtesy
     recent: RecentResults
+    web: WebSearch
 
     def wikiart_per_hour(self) -> int | None:
         """Return how often WikiArt can be asked in an hour, or None when it is
@@ -82,6 +85,8 @@ class Workbench:
     steps: list[str] = field(default_factory=list)
     # The full record of the task, for the Curator's log.
     entries: list[Entry] = field(default_factory=list)
+    # The works of art that the task is about, by ID, if it is about any.
+    artwork_ids: tuple[str, ...] = ()
     # The references of the results that this task found.
     references: set[str] = field(default_factory=set)
     # The works of art that the task has seen, by ID, with their folders.
@@ -128,6 +133,8 @@ class Workbench:
     recognized: set[tuple[str, str]] = field(default_factory=set)
     # Those whose details it compared with the work, recognized or not, in the same form.
     compared: set[tuple[str, str]] = field(default_factory=set)
+    # What it found and read on the web.
+    web: WebTask = field(default_factory=WebTask)
     _tools_running: int = 0
 
     def pictures_arrive(self, pictures: Collection[bytes]) -> None:

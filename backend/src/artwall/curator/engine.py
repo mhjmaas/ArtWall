@@ -69,6 +69,8 @@ async def run_task(
     how much it has seen.
     """
     workbench = Workbench(library, on_step, on_doing, sees_pictures=ways.pictures)
+    workbench.artwork_ids = task.artwork_ids
+    workbench.web.offered = "search_web" in task.tools
     if seen is not None:
         workbench.seen = seen
     instructions = f"{RULES}\n\nGoal: {task.goal}"

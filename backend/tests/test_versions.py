@@ -29,7 +29,9 @@ def test_every_version_is_the_same(config: dict[str, Any]) -> None:
     assert project["project"]["version"] == __version__
     assert config["version"] == __version__
     changelog = (APP / "CHANGELOG.md").read_text("utf-8")
-    [latest, *_] = re.findall(r"^## (\S+)", changelog, flags=re.MULTILINE)
+    versions = re.findall(r"^## (\S+)", changelog, flags=re.MULTILINE)
+    # What is new since then waits at the top until the next release names it.
+    [latest, *_] = [one for one in versions if one != "Unreleased"]
     assert latest == __version__
 
 

@@ -19,6 +19,7 @@ from artwall.curator.curating.choosing import (
 )
 from artwall.curator.curating.goal import goal_of
 from artwall.curator.curating.tool import Saved, save_details_tool
+from artwall.curator.curating.web_naming import name_web_work
 from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
 
@@ -101,6 +102,7 @@ WIKIART_TOOLS: tuple[ToolName, ...] = (
     "list_artist_works_in_wikiart",
 )
 WIKIPEDIA_TOOLS: tuple[ToolName, ...] = ("read_wikipedia", "search_wikipedia")
+WEB_TOOLS: tuple[ToolName, ...] = ("search_web", "read_web_page")
 
 
 def curating_task(
@@ -112,12 +114,13 @@ def curating_task(
     lists: Lists,
     wikiart: bool = False,
     wikipedia: bool = False,
+    web: bool = False,
 ) -> Task:
     """Return the task for one work of art, or a few by the same artist, that looks
-    at what the user chose, in WikiArt and Wikipedia too when they are on. It brings
-    the entries of the lists to choose from, which the model needs no tool for, and asks
-    for nothing from a list without any. Its tool keeps what it accepts in saved, until
-    the task is done."""
+    at what the user chose, in WikiArt, Wikipedia, and the web too when they are on. It
+    brings the entries of the lists to choose from, which the model needs no tool for,
+    and asks for nothing from a list without any. Its tool keeps what it accepts in
+    saved, until the task is done."""
     many = len(artwork_ids) > 1
     ids = ", ".join(f"“{artwork_id}”" for artwork_id in artwork_ids)
     curate = (
@@ -133,6 +136,8 @@ def curating_task(
         own += WIKIART_TOOLS
     if details and wikipedia:
         own += WIKIPEDIA_TOOLS
+    if details and web:
+        own += WEB_TOOLS
     request = []
     if choices != EVERYTHING and asked.parts:
         request.append(_asked(asked))
@@ -144,10 +149,13 @@ def curating_task(
     request.append(curate)
     return Task(
         name="Curating",
-        goal=goal_of(choices, asked, wikiart=wikiart, wikipedia=wikipedia),
+        goal=goal_of(choices, asked, wikiart=wikiart, wikipedia=wikipedia, web=web),
         request="\n\n".join(request),
         tools=TOOLS + (SOURCE_TOOLS if details else ()) + own,
-        extra=(Tool(reported(save_details_tool(artwork_ids, saved, choices))),),
+        extra=(
+            *((Tool(reported(name_web_work)),) if details and web else ()),
+            Tool(reported(save_details_tool(artwork_ids, saved, choices))),
+        ),
         limits=limits,
         artwork_ids=artwork_ids,
     )

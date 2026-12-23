@@ -95,7 +95,7 @@ export function stepWords(
         text: model
           ? "The Curator looks up titles, artists and years in these sources instead of guessing them. So can you, when you edit a work."
           : "When you edit a work, Artwall can look up its title, artist and year in these sources.",
-        more: "WikiArt asks for free keys of your own, and often knows the style of a work too. The others work right away. Wikipedia is mainly there for more accurate descriptions, once a work is found.",
+        more: `WikiArt asks for free keys of your own, and often knows the style of a work too. The others work right away. Wikipedia is mainly there for more accurate descriptions, once a work is found.${model ? " Web search stays off until you add it." : ""}`,
       };
     case "lists":
       return {

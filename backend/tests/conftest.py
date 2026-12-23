@@ -12,9 +12,13 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
+from artwall.lookup.source import Limits
 from artwall.scanning import changes
 from support.client import ClientFactory, wait_for_initial_scan
+from support.fake_searxng import SearXNG, open_searxng
 from support.fake_source import Museum, open_museum
+from support.fake_tavily import Tavily, open_tavily
+from support.fake_websites import Websites
 from support.fake_wikiart import WikiArt, open_wikiart
 from support.files import make_image
 from support.lookup_requests import NOWHERE
@@ -65,6 +69,7 @@ def settings(art_root: Path, tmp_path: Path) -> Settings:
         wikiart_address=NOWHERE,
         wikipedia_address=NOWHERE,
         rijksmuseum_address=NOWHERE,
+        tavily_address=NOWHERE,
     )
 
 
@@ -100,3 +105,25 @@ def wikiart() -> Iterator[WikiArt]:
     """Run WikiArt on this computer."""
     with open_wikiart() as wikiart:
         yield wikiart
+
+
+@pytest.fixture
+def tavily(monkeypatch: pytest.MonkeyPatch) -> Iterator[Tavily]:
+    """Run Tavily on this computer, which no test waits for."""
+    monkeypatch.setattr("artwall.lookup.web.tavily.LIMITS", Limits(6_000, 1))
+    with open_tavily() as tavily:
+        yield tavily
+
+
+@pytest.fixture
+def searxng(monkeypatch: pytest.MonkeyPatch) -> Iterator[SearXNG]:
+    """Run a SearXNG on this computer, which no test waits for."""
+    monkeypatch.setattr("artwall.lookup.web.searxng.LIMITS", Limits(6_000, 1))
+    with open_searxng() as searxng:
+        yield searxng
+
+
+@pytest.fixture
+def websites() -> Websites:
+    """Websites without the web, for an app that opens them."""
+    return Websites()

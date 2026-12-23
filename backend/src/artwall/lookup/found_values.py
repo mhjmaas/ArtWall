@@ -54,7 +54,7 @@ class FoundValues:
         for field in get_args(OriginField):
             found = self.result_for(field)
             if found and self.has(field, changes.get(field)):
-                fields[field] = found.origin
+                fields[field] = found.origin_of(field)
         return Origins(fields=fields, tags=self._tag_origins(changes.get("tags", ())))
 
     def _tag_origins(self, tags: tuple[str, ...]) -> Mapping[str, Origin]:

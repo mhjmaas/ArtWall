@@ -85,7 +85,7 @@ export default function WikiArtKeys({
   const wordsId = useId();
   const wrong = check.state === "refused";
   return (
-    <div className="wikiart-keys">
+    <div className="key-steps">
       <ol>
         <li>
           <span>

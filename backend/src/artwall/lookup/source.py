@@ -210,6 +210,16 @@ every text in several languages. No mapping can tell that."""
 BUILT_IN_IDS = (WIKIDATA_ID, RIJKSMUSEUM_ID, WIKIART_ID, WIKIPEDIA_ID)
 
 
+WEBSITE = "web:"
+"""How the ID of a website starts, which a search of the web found. It is followed by
+its name, and it is no source that a user has."""
+
+
+def is_website(source_id: str) -> bool:
+    """Tell whether a source is a website that a search of the web found."""
+    return source_id.startswith(WEBSITE)
+
+
 @dataclass(frozen=True)
 class WikidataSites:
     """Where Wikidata, the pictures of Wikimedia Commons, and Wikipedia are."""

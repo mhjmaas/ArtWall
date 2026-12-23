@@ -1,6 +1,10 @@
 import { useState } from "react";
 import type { Source } from "./sourceApi";
 import { useSourceList } from "./useSourceList";
+import { useWebSearch } from "./web/useWebSearch";
+import ConnectionFields from "./web/ConnectionFields";
+import { isConnected } from "./web/api";
+import { aboutWebSearch } from "./web/words";
 import { WIKIART_ID } from "./wikiArtApi";
 import WikiArtKeys from "./WikiArtKeys";
 
@@ -19,6 +23,57 @@ function aboutOf(source: Source): string {
     return `Well-known artists, with styles. ${source.has_key ? "Uses your keys" : "Needs free keys"}`;
   }
   return ABOUT[source.id] ?? "Added by you";
+}
+
+/** Web search, which only the Curator uses. It is off until the user adds it. */
+function WebSearchChoice() {
+  const { web, loadError, connection, setEnabled, error } = useWebSearch();
+  const [adding, setAdding] = useState(false);
+  if (!web) {
+    return loadError ? (
+      <li>
+        <p role="alert" className="edit-problem">
+          Web search could not be loaded. {loadError}
+        </p>
+      </li>
+    ) : null;
+  }
+  return (
+    <li>
+      <div className="source-choice">
+        <span>
+          <b>Web search</b>
+          <small>{aboutWebSearch(web)}</small>
+        </span>
+        {isConnected(web) ? (
+          <button
+            type="button"
+            className="switch"
+            role="switch"
+            aria-checked={web.enabled}
+            aria-label="Use web search"
+            onClick={() => setEnabled(!web.enabled)}
+          />
+        ) : (
+          !adding && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => setAdding(true)}
+            >
+              Add web search
+            </button>
+          )
+        )}
+      </div>
+      {adding && <ConnectionFields web={web} connection={connection} />}
+      {error && (
+        <p role="alert" className="edit-problem">
+          {error}
+        </p>
+      )}
+    </li>
+  );
 }
 
 /** Which sources to search, as a step of the first-time setup: a switch for each,
@@ -90,6 +145,7 @@ export default function SourcesStep({
             </li>
           );
         })}
+        {hasCurator && <WebSearchChoice />}
       </ul>
       {error && (
         <p role="alert" className="edit-problem">

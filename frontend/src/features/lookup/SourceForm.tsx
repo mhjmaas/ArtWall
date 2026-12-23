@@ -8,15 +8,13 @@ import {
   type Source,
   type SourceTextField,
 } from "./sourceApi";
+import { SIDE_BY_SIDE } from "./layout";
 import SourceLimits from "./SourceLimits";
 import SourceTester from "./SourceTester";
 import { WIKIART_ID } from "./wikiArtApi";
 import WikiArtKeys from "./WikiArtKeys";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { SourceForm as SourceFormState } from "./useSources";
-
-// As in sources.css, where the form moves beside the list.
-const SIDE_BY_SIDE = "(width >= 64rem)";
 
 interface SourceFormProps {
   /** Ties the form to its Save button, which is not in it. */

@@ -71,7 +71,12 @@ export default function FirstSetupReady({
         },
         {
           name: "Sources",
-          value: sources && (sources.join(", ") || "None"),
+          value:
+            sources &&
+            ([...sources.names, ...(sources.web ? ["web search"] : [])].join(
+              ", ",
+            ) ||
+              "None"),
           onChange: () => onChange("sources"),
         },
       ]}

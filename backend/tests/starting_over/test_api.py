@@ -17,6 +17,7 @@ from artwall.catalog.emptying import COPY_NAME
 from artwall.core.config import Settings
 from artwall.core.settings_file import SettingsFile
 from artwall.curator.log import CuratorLog, LoggedTask
+from artwall.lookup.web.settings import WebSettingsStore
 from support.client import (
     ClientFactory,
     rescan,
@@ -247,6 +248,25 @@ def test_settings_and_keys_go_when_asked_to(
     # And Artwall goes on, so that everything can be filled in anew.
     connect(client, living_room)
     assert len(household(client)["frames"]) == 1
+
+
+def test_web_search_goes_with_the_settings_but_the_count_of_the_month_stays(
+    client: TestClient, settings: Settings
+) -> None:
+    """Starting over does not give more searches than Tavily does."""
+    store = WebSettingsStore(settings.data_dir)
+    store.change(lambda now: now.connected_to("tavily", "tvly-secret"))
+    web = client.app.state.curator.library.web  # type: ignore[attr-defined]
+    web.count.take("tavily", 900)
+
+    start_over(client)
+    kept = client.get("/api/web-search").json()
+    assert (kept["enabled"], kept["used_this_month"]) == (True, 1)
+
+    start_over(client, settings_too=True)
+    after = client.get("/api/web-search").json()
+    assert (after["enabled"], after["has_key"]) == (False, False)
+    assert after["used_this_month"] == 1
 
 
 def test_frames_that_cannot_be_read_go_too(

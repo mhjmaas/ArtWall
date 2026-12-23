@@ -101,6 +101,19 @@ async def _last_look(
     return look, overruled(ctx.deps, record)
 
 
+async def _web_state(
+    ctx: RunContext[Workbench], *, gives_up: bool
+) -> tuple[bool, bool]:
+    """Tell for a work that is given up whether the web is still to be searched, and
+    whether it was not because the searches of the month are used up."""
+    web = ctx.deps.web
+    if not gives_up:
+        return False, False
+    state = await run_in_threadpool(ctx.deps.library.web.state)
+    is_left = web.offered and not web.tried and state == "ready"
+    return is_left, state == "spent" and not web.searched
+
+
 def _not_confirmed(
     stored: ArtworkRecord, curation: Curation, choices: Choices, match: Match | None
 ) -> str:
@@ -111,6 +124,13 @@ def _not_confirmed(
     if match and "details" in choices.parts:
         return match.not_confirmed or OTHERS_NOT_CONFIRMED
     return STILL_NOT_CONFIRMED
+
+
+def _silent(workbench: Workbench, artwork_id: str) -> list[str]:
+    """Return the names of the sources, and of the service that searches the web, that
+    did not answer for a work."""
+    names = workbench.unanswered.silent(artwork_id)
+    return [*names, workbench.web.silent] if workbench.web.silent else names
 
 
 def save_details_tool(
@@ -221,6 +241,7 @@ def save_details_tool(
             if curation.match_not_confirmed and "details" in choices.parts
             else []
         )
+        web_is_left, web_is_spent = await _web_state(ctx, gives_up=gives_up)
         # Near its end a task keeps what it gets, because it could end with nothing.
         ask = can_decide(ctx) and questions.ask_before_saving(
             id,
@@ -229,6 +250,7 @@ def save_details_tool(
             recognized or better,
             gives_up=gives_up,
             sees_pictures=ctx.deps.sees_pictures,
+            web_is_left=web_is_left,
         )
         if ask:
             # With what the sources told only now, which they will not tell again.
@@ -241,7 +263,8 @@ def save_details_tool(
             not_confirmed=_not_confirmed(stored, curation, choices, match),
             recognized_in=recognized[0].source.name if recognized else "",
             why_not_the_same=plain(why_not_the_same or ""),
-            silent=ctx.deps.unanswered.silent(record.id) if gives_up else (),
+            silent=_silent(ctx.deps, record.id) if gives_up else (),
+            web_is_spent=web_is_spent,
             why_no_style=why,
         )
         finished = whole_notes(

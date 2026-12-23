@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+New:
+
+- The Curator can search the web for works that none of your sources has, such as sketches
+  and prints. It is off until you set it up under Metadata sources, with a free key of
+  Tavily or the address of your own SearXNG.
+
 ## 0.2.0
 
 New:

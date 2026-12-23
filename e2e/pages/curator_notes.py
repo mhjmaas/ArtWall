@@ -134,6 +134,11 @@ def status(page: Page) -> Locator:
     return page.locator(".curation-status")
 
 
+def not_confirmed(page: Page) -> Locator:
+    """Return the mark of a match that is not confirmed, under the status."""
+    return page.locator(".match-not-confirmed")
+
+
 def curate_again(page: Page) -> None:
     """Have the Curator curate the open work now."""
     notes(page).get_by_role("button", name="Curate again").click()

@@ -15,7 +15,7 @@ From the first packaged release on, an update keeps what a user did: favorites, 
 
 ## The settings files
 
-`sources.json`, `curator_model.json`, `first_setup.json`, `frames.json`, and `contact.json` go through `core/settings_file.py`, which gives each a structure number of its own and the same rule. The copy is `<name>-before-upgrade.json`. When a later file or the catalog cannot be upgraded, the files that were upgraded are put back, so that the older version can start again. Its messages never show what is in a file, because it may be a key.
+`sources.json`, `curator_model.json`, `first_setup.json`, `frames.json`, `contact.json`, and `web_search.json` go through `core/settings_file.py`, which gives each a structure number of its own and the same rule. The copy is `<name>-before-upgrade.json`. When a later file or the catalog cannot be upgraded, the files that were upgraded are put back, so that the older version can start again. Its messages never show what is in a file, because it may be a key.
 
 ## A change needs a step and a test
 

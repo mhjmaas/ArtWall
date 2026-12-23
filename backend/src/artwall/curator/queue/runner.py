@@ -13,6 +13,7 @@ import time
 from collections import deque
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from datetime import date
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
@@ -65,6 +66,7 @@ class CuratorQueue:
         at_once: Callable[[], int],
         on_changed: Callable[[], None],
         wikiart_per_hour: Callable[[], int | None] = lambda: None,
+        web_spent_until: Callable[[], date | None] = lambda: None,
         retry_seconds: float = RETRY_SECONDS,
         follow_seconds: float = FOLLOW_SECONDS,
         now: Callable[[], float] = time.time,
@@ -76,6 +78,8 @@ class CuratorQueue:
         self._at_once = at_once
         self._on_changed = on_changed
         self._wikiart_per_hour = wikiart_per_hour
+        self._read_web_spent_until = web_spent_until
+        self._web_spent_until: date | None = None
         self._now = now
         self._retry_seconds = retry_seconds
         self._publishing = LimitedRate(self._publish, follow_seconds)
@@ -199,6 +203,7 @@ class CuratorQueue:
             seconds_a_work=self._pace.seconds_a_work(),
             retry_in=self._model_wait.seconds_left(),
             wikiart=self._wikiart_wait.status(),
+            web_spent_until=self._web_spent_until,
         )
 
     def works(self) -> dict[str, Any]:
@@ -254,6 +259,7 @@ class CuratorQueue:
     async def _refresh(self) -> None:
         def read() -> tuple[QueueProgress, bool]:
             self._wikiart_wait.follow(self._wikiart_per_hour())
+            self._web_spent_until = self._read_web_spent_until()
             if waiting := self._wikiart_wait.works:
                 # Such as those that a user checked meanwhile.
                 gone = waiting - self._queue.still_waiting(waiting)

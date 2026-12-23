@@ -9,6 +9,7 @@ from artwall.curator.store import ModelStore
 from artwall.first_setup.store import SetupStore
 from artwall.lookup.contact import ContactStore
 from artwall.lookup.store import SourceStore
+from artwall.lookup.web.settings import WebSettingsStore
 from artwall.sending.frames.store import FrameStore
 
 
@@ -22,6 +23,7 @@ def prepare_data(data_dir: Path) -> None:
             SetupStore(data_dir),
             SourceStore(data_dir),
             ContactStore(data_dir),
+            WebSettingsStore(data_dir),
             FrameStore(data_dir),
         )
     ]

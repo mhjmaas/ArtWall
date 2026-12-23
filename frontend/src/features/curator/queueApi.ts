@@ -90,6 +90,9 @@ export interface QueueStatus {
   /** The works that need WikiArt, and when it can be asked again, in seconds
    * since 1970. Null while none has to wait for it. */
   wikiart: { works: number; again_at: number; per_hour: number } | null;
+  /** The day on which the web can be searched again, once the searches of the month
+   * are used up, such as 2027-01-01. Null while there are some, or it is off. */
+  web_spent_until: string | null;
   busy: BusyWork[];
   /** The latest first. */
   finished: FinishedWork[];
@@ -148,6 +151,7 @@ export function isQueueStatus(value: unknown): value is QueueStatus {
         isFiniteNumber(value.wikiart.works) &&
         isFiniteNumber(value.wikiart.again_at) &&
         isFiniteNumber(value.wikiart.per_hour))) &&
+    isNullableString(value.web_spent_until) &&
     Array.isArray(value.busy) &&
     value.busy.every(isBusyWork) &&
     Array.isArray(value.finished) &&

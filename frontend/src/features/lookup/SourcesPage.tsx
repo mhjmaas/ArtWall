@@ -1,4 +1,4 @@
-import { useId, useRef } from "react";
+import { useId, useRef, useState } from "react";
 import CardFoot from "@/components/CardFoot";
 import ChangesNote from "@/components/ChangesNote";
 import { usePageKeys } from "@/lib/keyboard";
@@ -6,10 +6,13 @@ import LeaveQuestion from "@/components/LeaveQuestion";
 import { isPlainLeftClick } from "@/lib/navigation/routing";
 import SourceForm from "./SourceForm";
 import SourceList from "./SourceList";
+import type { Source } from "./sourceApi";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { useRoomForCardFoot } from "@/hooks/useRoomForCardFoot";
 import { useSources } from "./useSources";
+import { useWebSearch } from "./web/useWebSearch";
 import { WallWords } from "@/components/WallMessage";
+import WebSearchForm from "./web/WebSearchForm";
 
 interface SourcesPageProps {
   /** The way back to where they were opened from. */
@@ -19,30 +22,63 @@ interface SourcesPageProps {
 
 /** The metadata sources, on a stretch of wall above a ledge with the way back. */
 export default function SourcesPage({ back, onClose }: SourcesPageProps) {
-  const sources = useSources(onClose);
-  const { list, form, guard, error, note } = sources;
+  const webSearch = useWebSearch();
+  const { web, limits } = webSearch;
+  const sources = useSources(onClose, limits);
+  const { list, form, guard } = sources;
+  const [webOpen, setWebOpen] = useState(false);
+  const [webOpened, setWebOpened] = useState(0);
+  const [webStops, setWebStops] = useState(0);
+  const [webNote, setWebNote] = useState<string | null>(null);
+  const isTavily = webSearch.connection.engine === "tavily";
   const formId = useId();
   const windowRef = useRef<HTMLDivElement>(null);
   const keyboardSpace = useKeyboardSpace(true, windowRef);
   const roomForFoot = useRoomForCardFoot();
   usePageKeys({ Escape: guard.requestLeave });
 
+  const openSource = (source: Source | null) =>
+    sources.open(source, () => setWebOpen(false));
+  const openWeb = () =>
+    sources.instead(() => {
+      setWebOpen(true);
+      setWebNote(null);
+      setWebOpened((count) => count + 1);
+    });
+  const saveWeb = () =>
+    void limits.save().then((saved) => {
+      if (saved) {
+        setWebNote("Web search saved.");
+      } else {
+        setWebStops((count) => count + 1);
+      }
+    });
+
+  // Only what is in the form can have changes.
+  const changes = webOpen ? limits.changes : form.changes;
+  const saving = webOpen ? limits.saving : form.saving;
+  const error = sources.error ?? webSearch.error;
+  const note = webOpen
+    ? (webNote ??
+      (isTavily
+        ? "Your key stays on your Artwall server."
+        : "Only the Curator uses it."))
+    : (sources.note ?? "Keys stay on your Artwall server.");
+
   const actions = (
     <>
       <p role="status" className="edit-count">
-        <ChangesNote count={form.changes}>
-          {note ?? "Keys stay on your Artwall server."}
-        </ChangesNote>
+        <ChangesNote count={changes}>{note}</ChangesNote>
       </p>
       {list && (
         <button
           type="submit"
           form={formId}
           className="button button-filled max-sm:px-3"
-          disabled={form.changes === 0}
-          aria-busy={form.saving}
+          disabled={changes === 0}
+          aria-busy={saving}
         >
-          {form.saving ? "Saving…" : "Save source"}
+          {saving ? "Saving…" : webOpen ? "Save web search" : "Save source"}
         </button>
       )}
       {error && (
@@ -50,9 +86,11 @@ export default function SourcesPage({ back, onClose }: SourcesPageProps) {
           {error}
         </p>
       )}
-      {guard.asking && <LeaveQuestion count={form.changes} guard={guard} />}
+      {guard.asking && <LeaveQuestion count={changes} guard={guard} />}
     </>
   );
+
+  const foot = roomForFoot && <CardFoot aboveLedge>{actions}</CardFoot>;
 
   // As on the wall, the ledge comes first in the page and only looks last.
   return (
@@ -63,7 +101,7 @@ export default function SourcesPage({ back, onClose }: SourcesPageProps) {
           <a
             href={back.href}
             className="button max-sm:px-3"
-            aria-disabled={form.saving}
+            aria-disabled={saving}
             onClick={(event) => {
               if (isPlainLeftClick(event)) {
                 event.preventDefault();
@@ -82,16 +120,42 @@ export default function SourcesPage({ back, onClose }: SourcesPageProps) {
             <SourceList
               sources={list}
               openId={form.source?.id ?? null}
-              onOpen={sources.open}
+              onOpen={openSource}
               onSwitch={sources.setEnabled}
+              web={web}
+              webProblem={webSearch.loadError}
+              webOpen={webOpen}
+              onOpenWeb={openWeb}
+              onSwitchWeb={(enabled) => {
+                // Without a key or an address, there is something to do first.
+                if (!webSearch.setEnabled(enabled)) {
+                  openWeb();
+                }
+              }}
             />
-            <SourceForm
-              id={formId}
-              form={form}
-              onChanged={sources.replace}
-              onEscape={guard.requestLeave}
-              foot={roomForFoot && <CardFoot aboveLedge>{actions}</CardFoot>}
-            />
+            {webOpen && web ? (
+              <WebSearchForm
+                id={formId}
+                web={web}
+                state={webSearch}
+                opened={webOpened}
+                stops={webStops}
+                onChoose={(engine) =>
+                  sources.instead(() => webSearch.connection.choose(engine))
+                }
+                onSave={saveWeb}
+                onEscape={guard.requestLeave}
+                foot={foot}
+              />
+            ) : (
+              <SourceForm
+                id={formId}
+                form={form}
+                onChanged={sources.replace}
+                onEscape={guard.requestLeave}
+                foot={foot}
+              />
+            )}
           </>
         ) : sources.loadError ? (
           <WallWords

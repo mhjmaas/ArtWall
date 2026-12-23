@@ -42,6 +42,7 @@ Notes = Annotated[
         " which sources did not answer, because Artwall adds that itself.",
     ),
 ]
+WEB_IS_SPENT = "The web searches for this month were used up, so this work is worth curating again."
 MAX_REASON = 200
 # With two reasons, so that there is room for the notes themselves.
 MAX_EACH_REASON = 100
@@ -143,6 +144,8 @@ class Added:
     silent: Sequence[str] = ()
     """The sources that did not answer."""
     why_no_style: str = ""
+    web_is_spent: bool = False
+    """The web was not searched, because the searches of the month are used up."""
 
     def sentences(self) -> list[str]:
         """Return it as the user reads it."""
@@ -154,6 +157,8 @@ class Added:
             told.append(_recognized(self.recognized_in, why))
         if self.silent:
             told.append(_did_not_answer(self.silent))
+        if self.web_is_spent:
+            told.append(WEB_IS_SPENT)
         if self.why_no_style:
             told.append(f"No style: {fitted(self.why_no_style, most)}")
         return told

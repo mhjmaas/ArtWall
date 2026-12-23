@@ -22,6 +22,8 @@ from artwall.curator.tools.sources import (
     search_sources,
     search_wikiart,
 )
+from artwall.curator.tools.web.reading import read_web_page
+from artwall.curator.tools.web.search import search_web
 from artwall.curator.tools.wikiart import read_wikiart
 from artwall.curator.tools.wikipedia import read_wikipedia, search_wikipedia
 from artwall.curator.workbench import Workbench
@@ -40,6 +42,8 @@ TOOLS: dict[ToolName, Tool[Workbench]] = {
     "look_at_found_picture": Tool(reported(look_at_found_picture)),
     "read_wikipedia": Tool(reported(read_wikipedia)),
     "search_wikipedia": Tool(reported(search_wikipedia)),
+    "search_web": Tool(reported(search_web)),
+    "read_web_page": Tool(reported(read_web_page)),
 }
 
 # The tools that send pictures, which only a model that is to see them gets.

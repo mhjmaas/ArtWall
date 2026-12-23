@@ -35,6 +35,7 @@ NOT_THERE = "Asked for something that is not there, and tries another way"
 NOT_ACCEPTED = "The details did not pass Artwall’s check, so the Curator corrects them"
 WIKIART_LAST = "Wanted to ask WikiArt, which comes after the other sources"
 WIKIPEDIA_LAST = "Wanted to ask Wikipedia, which comes after the other sources"
+WEB_LAST = "Wanted to search the web, which comes after the sources"
 
 
 class NoArtworkError(LookupError):

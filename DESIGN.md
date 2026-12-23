@@ -274,6 +274,7 @@ The steps of the first-time setup have "Back" at the left of their foot, and "Sk
 
 - **List** (`SourceList`): rows of 64px with the name and whether it needs a key. The one in the form is filled with ink. Its switch (`.switch`, shared) is a 46x24px box with a square knob, pale at the left while off, and saves at once.
 - **Form** (`SourceForm`): the same fields as the form for an artwork. The details it maps have their names beside the field, in two columns from 640px wide. "Remove" at the top right asks first, on a small label above the ledge (`QuestionDialog`).
+- **Web search** (`WebSearchForm`) has a row of its own under "When no source has it", below "Add a source", because it is no source and only the Curator uses it. Its switch opens the form as long as there is no key or address that works. The form starts with the two services side by side (`.segments`, equally wide), then how to get a key (`.key-steps`, shared with WikiArt), the field, and a `ConnectionBox` that tells how it is with the key or address. The limits follow in a pair, and "Try it" last. The limits of a service that is not in use yet show what it starts with and cannot change. The main button reads "Save web search". In the first-time setup the same fields open in place under "Add web search", without the limits and the test.
 - **Try it** (`SourceTester`): the result of a test is one sentence on a `note` ground.
 - **A stored key** shows only as "A key is stored" in an empty field, with "Remove the stored key" under it.
 
