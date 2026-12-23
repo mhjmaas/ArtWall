@@ -27,8 +27,12 @@ def test_it_curates_twelve_works_from_different_folders_and_then_waits(
     folders = [details(client, work)["folder"] for work in tried["tried"]]
     assert len(set(folders[:3])) == 3
     assert Counter(folders) == {"By Artist/Signac": 8, "Portraits": 2, "Seascapes": 2}
+    # The last work counts a moment before the queue is at rest.
     waited = queue_until(
-        client, lambda status: status["counts"]["unable-to-match"] == 12
+        client,
+        lambda status: (
+            status["counts"]["unable-to-match"] == 12 and status["state"] != "working"
+        ),
     )
     assert waited["state"] == "not-started"
     assert waited["more"] == 2

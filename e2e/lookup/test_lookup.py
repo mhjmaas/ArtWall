@@ -28,7 +28,7 @@ from support.fake_wikidata import open_wikidata
 from support.files import describe_sunset
 from support.folder_walls import PHONE
 from support.museum_pictures import PICTURE_PATH, picture
-from support.waiting import answered
+from support.waiting import answered, wait_until
 
 DESCRIPTION = "His room in Arles & its bed.\n\nOne of 3."
 
@@ -239,6 +239,8 @@ def test_new_search_replaces_the_one_before(
         expect(page.locator(".result-row")).to_have_count(0)
         expect(page.locator(".fill-box")).to_have_count(0)
         expect(status(page)).to_have_text("Searching Museum…")
+        # Until then the first search would get the answer that is for the second.
+        wait_until(page, lambda: searches(museum)[-1] == "first", "the first search")
         museum.answers["/search"] = {"data": [{"title": "New"}]}
         words(page).fill("second")
         button(page, "Search").click()

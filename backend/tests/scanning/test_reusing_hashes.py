@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import threading
 import time
@@ -37,6 +38,11 @@ def change_unseen(path: Path) -> None:
     content = path.read_bytes()
     path.write_bytes(content[:-1] + bytes([content[-1] ^ 0xFF]))
     os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))
+
+
+def content_hash(path: Path) -> str:
+    """Return the hash of what a file holds now."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
 def hash_of(client: TestClient, name: str) -> str:
@@ -119,10 +125,9 @@ def test_file_with_another_time_is_read(
     change_unseen(changed)
     os.utime(changed)
     with TestClient(create_app(settings)) as client:
-        before = hash_of(client, "Dawn.jpg")
         wait_for_initial_scan(client)
         assert read == ["Dawn.jpg"]
-        assert hash_of(client, "Dawn.jpg") != before
+        assert hash_of(client, "Dawn.jpg") == content_hash(changed)
 
 
 def test_files_changed_shortly_before_a_scan_are_read_again(
@@ -131,13 +136,13 @@ def test_files_changed_shortly_before_a_scan_are_read_again(
     """They may have changed once more within the same step of their time."""
     with TestClient(create_app(settings)) as client:
         wait_for_initial_scan(client)
-    change_unseen(art_root / "Albums" / "Dawn.jpg")
+    changed = art_root / "Albums" / "Dawn.jpg"
+    change_unseen(changed)
     read.clear()
     with TestClient(create_app(settings)) as client:
-        before = hash_of(client, "Dawn.jpg")
         wait_for_initial_scan(client)
         assert sorted(read) == ALBUMS
-        assert hash_of(client, "Dawn.jpg") != before
+        assert hash_of(client, "Dawn.jpg") == content_hash(changed)
 
 
 @pytest.mark.usefixtures("old_art")
