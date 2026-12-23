@@ -228,7 +228,8 @@ def test_busy_source_says_when_to_try_again(
 def test_new_search_replaces_the_one_before(
     browser: Browser, titled: Path, tmp_path: Path, museum: Museum
 ) -> None:
-    """What the first one still finds is dropped, and so is what was picked."""
+    """It does not wait for the first one, though the museum is asked one at a time. What
+    was picked is dropped."""
     release = threading.Event()
     with open_titled(browser, titled, tmp_path, museum) as page:
         look_up_bedroom(page)

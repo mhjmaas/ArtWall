@@ -35,9 +35,8 @@ def use_sources(
             museum,
             name=name,
             search_address=f"{museum.base}{path}?q={{query}}",
-            # So many that no test waits for them, nor for a search that it left.
+            # So many that no test waits for them.
             per_minute=6_000,
-            at_once=2,
         )
         assert page.request.post("/api/sources", data=settings).ok
 

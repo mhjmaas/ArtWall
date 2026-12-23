@@ -7,7 +7,7 @@ import uuid
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -18,6 +18,7 @@ from artwall.lookup.client import SourceBusyError, SourceError
 from artwall.lookup.considered import considered_by_source, remembered
 from artwall.lookup.contact import UnreadableContactError
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.leaving import unless_left
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.search import search
@@ -125,7 +126,9 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
             store.remove(source_id)
 
     @router.post("/api/sources/test")
-    async def test_source(payload: Annotated[Any, Body()]) -> dict[str, Any]:
+    async def test_source(
+        request: Request, payload: Annotated[Any, Body()]
+    ) -> dict[str, Any]:
         """Search with the given settings, and tell what came of it."""
         settings: SourceTestInput | BuiltInTestInput
         if isinstance(payload, dict) and payload.get("id") in BUILT_IN_IDS:
@@ -142,7 +145,9 @@ def create_source_router(store: SourceStore, courtesy: Courtesy) -> APIRouter:
             source = applied(settings, stored)
         try:
             # A test always asks the source itself.
-            found = await search(source, settings.words, courtesy, fresh=True)
+            found = await unless_left(
+                request, search(source, settings.words, courtesy, fresh=True)
+            )
         except SourceError as error:
             return {"problem": error.part, "message": told(error), "first": None}
         return {
@@ -183,7 +188,7 @@ def create_lookup_router(
 
     @router.post("/api/sources/{source_id}/search")
     async def search_source(
-        source_id: str, payload: Annotated[Any, Body()]
+        request: Request, source_id: str, payload: Annotated[Any, Body()]
     ) -> dict[str, Any]:
         """Search one source, so that a slow one does not hold up the others."""
         asked = validated(SearchInput, payload)
@@ -192,7 +197,9 @@ def create_lookup_router(
         if not source.enabled:
             raise HTTPException(409, "This source is switched off.")
         try:
-            results = await search(source, asked.words, courtesy, fresh=asked.fresh)
+            results = await unless_left(
+                request, search(source, asked.words, courtesy, fresh=asked.fresh)
+            )
         except SourceBusyError as error:
             raise busy_problem(error) from error
         except SourceError as error:
@@ -201,11 +208,13 @@ def create_lookup_router(
         return {"results": list(map(payload_of, references, results))}
 
     @router.post("/api/lookup/results/{reference}/details")
-    async def complete_result(reference: str) -> dict[str, Any]:
+    async def complete_result(request: Request, reference: str) -> dict[str, Any]:
         """Return a result with the details that its search did not ask for."""
         with store_problems():
             try:
-                found = await completed(reference, store, recent, courtesy)
+                found = await unless_left(
+                    request, completed(reference, store, recent, courtesy)
+                )
             except SourceBusyError as error:
                 raise busy_problem(error) from error
             except SourceError as error:
@@ -215,14 +224,15 @@ def create_lookup_router(
         return payload_of(reference, found.result)
 
     @router.get("/api/lookup/pictures/{reference}")
-    async def found_picture(reference: str) -> Response:
+    async def found_picture(request: Request, reference: str) -> Response:
         """Return a small picture of a result to recognize it by."""
         found = recent.get(reference)
         if found is None or found.result.picture is None:
             raise HTTPException(404, "There is no such picture.")
         try:
-            content = await fetch_small_picture(
-                found.source, found.result.picture, courtesy
+            content = await unless_left(
+                request,
+                fetch_small_picture(found.source, found.result.picture, courtesy),
             )
         except SourceBusyError as error:
             raise busy_problem(error) from error

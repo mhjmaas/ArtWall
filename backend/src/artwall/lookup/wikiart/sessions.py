@@ -33,12 +33,28 @@ class Sessions:
         self._worked = False
         """WikiArt answered with the session, so it is one that can end."""
         self._since = 0.0
+        self._asking: set[asyncio.Task[str]] = set()
+        """Those that ask for the session now, also for users who have left."""
 
     async def get(self, codes: Codes, sign_in: SignIn) -> str:
         """Return the session of the keys, and sign in only when there is none.
 
         Keys that were refused are not tried again, until a user has them checked.
+        Signing in goes on when who asked for it leaves, because WikiArt gives few
+        sessions and the next one to ask needs it as well.
         """
+        asking = asyncio.create_task(self._get(codes, sign_in))
+        self._asking.add(asking)
+        asking.add_done_callback(self._asked)
+        await asyncio.wait((asking,))
+        return asking.result()
+
+    def _asked(self, asking: asyncio.Task[str]) -> None:
+        self._asking.discard(asking)
+        if not asking.cancelled():
+            asking.exception()  # Who left does not hear of it, which is fine.
+
+    async def _get(self, codes: Codes, sign_in: SignIn) -> str:
         async with self._lock:
             if codes == self._codes:
                 if self._session is None:

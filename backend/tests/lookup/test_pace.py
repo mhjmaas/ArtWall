@@ -159,3 +159,30 @@ def test_a_user_who_gives_up_leaves_the_queue() -> None:
         return order
 
     assert asyncio.run(run()) == ["first", "last"]
+
+
+def test_a_turn_that_is_cancelled_goes_to_the_next() -> None:
+    """Also when several leave at the same time, whether they had a turn or not."""
+
+    async def run() -> None:
+        pacer = Pacer(Limits(per_minute=600_000, at_once=2))
+
+        async def ask() -> None:
+            async with pacer.turn(Priority.BY_HAND):
+                await asyncio.sleep(60)
+
+        leaving = [asyncio.create_task(ask()) for _ in range(6)]
+        await asyncio.sleep(0.01)
+        for _ in range(2):  # A second time while they clean up.
+            for task in leaving:
+                task.cancel()
+            await asyncio.sleep(0)
+        await asyncio.wait(leaving)
+        async with (
+            asyncio.timeout(2),
+            pacer.turn(Priority.BY_HAND),
+            pacer.turn(Priority.BY_HAND),
+        ):
+            pass
+
+    asyncio.run(run())

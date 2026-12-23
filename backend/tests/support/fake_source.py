@@ -70,6 +70,8 @@ class Museum:
         default_factory=dict
     )
     requests: list[dict[str, Any]] = field(default_factory=list)
+    asked: threading.Condition = field(default_factory=threading.Condition)
+    """Tells of each request, for a test that waits for one."""
 
     @property
     def paths(self) -> list[str]:
@@ -117,6 +119,8 @@ def open_museum() -> Iterator[Museum]:
                 }
             )
             found = museum.answers.get(address.path, Answer({}, 404))
+            with museum.asked:
+                museum.asked.notify_all()
             if isinstance(found, InTurns):
                 turns = found.answers
                 found = turns.pop(0) if len(turns) > 1 else turns[0]
