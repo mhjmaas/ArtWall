@@ -55,6 +55,8 @@ class Close:
     """Up to 1, for the same picture."""
     same: bool = False
     """Whether its details show that it is the same work."""
+    checked: bool = False
+    """Whether its details were compared at all. Without them, only its print was."""
 
 
 @dataclass(frozen=True)
@@ -102,31 +104,37 @@ class _Comparison:
     on_compared: OnCompared
     scores: dict[int, float] = field(default_factory=dict)
     same: set[int] = field(default_factory=set)
+    checked: set[int] = field(default_factory=set)
+    """Those whose details were compared."""
     failed: set[int] = field(default_factory=set)
     """What could not be had, or turned out to be no picture."""
     recognized: list[int] = field(default_factory=list)
 
-    def score(self, look: _Look) -> tuple[float | None, bool]:
+    def score(self, look: _Look) -> tuple[float | None, bool | None]:
         """Return how close a picture is, or None when it is none, and whether its
-        details are known to be the same."""
+        details are the same, or None when they are not known."""
         if look.made == _NO_PICTURE:
-            return None, False
+            return None, None
         return closeness(self.own.made, look.made), self.is_same(look.details)
 
-    def is_same(self, details: Details | None) -> bool:
-        """Tell whether these are the details of the same work."""
+    def is_same(self, details: Details | None) -> bool | None:
+        """Tell whether these are the details of the same work, or return None when
+        there are none to compare."""
         if details is None or self.own.details is None:
-            return False
+            return None
         return shared_details(self.own.details, details) >= SAME_WORK
 
-    def add(self, number: int, score: float | None, same: bool = False) -> None:
-        """Keep how close a work is, and note when it is the same. One without a score
-        failed, but stays as close as it was when its print had been kept."""
+    def add(self, number: int, score: float | None, same: bool | None = None) -> None:
+        """Keep how close a work is, and note when it is the same, which is None when
+        its details were not compared. One without a score failed, but stays as close
+        as it was when its print had been kept."""
         if score is None:
             if number not in self.scores:
                 self.failed.add(number)
             return
         self.scores[number] = score
+        if same is not None:
+            self.checked.add(number)
         if same:
             self.same.add(number)
             if self.passed is not None and self.addresses[number] not in self.passed:
@@ -140,7 +148,7 @@ class _Comparison:
         """Return the works that were compared: the same work first, and then the
         closest."""
         compared = [
-            Close(number, score, number in self.same)
+            Close(number, score, number in self.same, number in self.checked)
             for number, score in self.scores.items()
         ]
         return tuple(

@@ -1,6 +1,12 @@
-"""Telling whether the pictures confirm that a result is the user's work."""
+"""Telling whether the pictures confirm that a result is the user's work.
+
+Only Artwall's own recognition confirms it. That the Curator looked at both pictures is
+enough to save a match, but not to confirm it, because it can be sure and wrong.
+"""
 
 from __future__ import annotations
+
+from collections.abc import Sequence
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.curator.curating.matching.artists import names_another_artist
@@ -31,22 +37,21 @@ NO_PICTURE = (
 )
 # What the notes tell the user about a match that is not confirmed.
 GAVE_NO_PICTURE = "Match not confirmed: {source} gave no picture to compare."
-NOT_COMPARED = (
+NOTES_NOT_RECOGNIZED = (
     "Match not confirmed: Artwall did not recognize your work in the picture from"
-    " {source}, and the Curator did not look at both pictures."
+    " {source}"
 )
+NOTES_NOT_COMPARED = (
+    "Match not confirmed: Artwall did not compare your work with the picture from"
+    " {source}"
+)
+# How either of these two goes on.
+CURATOR_LOOKED = ". The Curator looked at both pictures and found it the same."
+CURATOR_DID_NOT_LOOK = ", and the Curator did not look at both pictures."
 OTHERS_NOT_CONFIRMED = (
     "A picture confirmed this match, but not the details that stay from an earlier one."
 )
 STILL_NOT_CONFIRMED = "The match from before stays, and is still not confirmed."
-
-
-def is_confirmed(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
-    """Tell whether a match was confirmed: Artwall recognized the work in the picture of
-    the result, or the Curator looked at both pictures."""
-    return is_recognized(workbench, artwork_id, found) or has_seen_both(
-        workbench, artwork_id, found
-    )
 
 
 def is_recognized(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
@@ -88,21 +93,38 @@ def has_seen_both(workbench: Workbench, artwork_id: str, found: FoundResult) -> 
     )
 
 
-def why_not_confirmed(found: FoundResult) -> str:
-    """Return what the notes tell about a match that is not confirmed."""
-    source = shortened(found.source.name, MAX_SOURCE_NAME)
-    why = GAVE_NO_PICTURE if found.result.picture is None else NOT_COMPARED
-    return why.format(source=source)
+def why_not_confirmed(
+    workbench: Workbench, artwork_id: str, match: Sequence[FoundResult]
+) -> str:
+    """Return what the notes tell about a match, or nothing when Artwall recognized the
+    work in its picture. The match is given as it was found and with its details, which
+    can come with another address of the picture that was compared."""
+    if any(is_recognized(workbench, artwork_id, one) for one in match):
+        return ""
+    pictures = {(artwork_id, one.result.picture) for one in match if one.result.picture}
+    if not pictures:
+        why = GAVE_NO_PICTURE
+    else:
+        why = (
+            NOTES_NOT_COMPARED
+            if pictures.isdisjoint(workbench.compared)
+            else NOTES_NOT_RECOGNIZED
+        )
+        looked = any(has_seen_both(workbench, artwork_id, one) for one in match)
+        why += CURATOR_LOOKED if looked else CURATOR_DID_NOT_LOOK
+    return why.format(source=shortened(match[-1].source.name, MAX_SOURCE_NAME))
 
 
 def check_artist(
     workbench: Workbench, record: ArtworkRecord, found: FoundResult
 ) -> None:
-    """Refuse a match by another artist than the user's work that no picture
-    confirmed."""
+    """Refuse a match by another artist than the user's work, unless Artwall recognized
+    the work or the Curator looked at both pictures."""
     if not names_another_artist(record, found.result):
         return
-    if is_confirmed(workbench, record.id, found):
+    if is_recognized(workbench, record.id, found):
+        return
+    if has_seen_both(workbench, record.id, found):
         return
     if found.result.picture is None:
         what_to_do = NO_PICTURE

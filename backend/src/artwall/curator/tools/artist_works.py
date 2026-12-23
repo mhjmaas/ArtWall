@@ -19,7 +19,7 @@ from artwall.curator.tools.compared import (
     Like,
     how_close,
     passed_by,
-    remember_same,
+    remember_compared,
     users_work,
 )
 from artwall.curator.tools.listing import Works, works_in
@@ -194,7 +194,7 @@ async def _closest(
     except UnusablePictureError as error:
         raise ToolProblemError(DOING, UNREADABLE) from error
     can_go_on = workbench.seconds_left() - SECONDS_TO_DECIDE > COMPARE_SECONDS / 3
-    remember_same(workbench, record, works, compared)
+    remember_compared(workbench, record, works, compared)
     look = LOOK_NOW if workbench.sees_pictures else SAVE_NOW
     what_next = look if compared.recognized else GO_ON if can_go_on else DECIDE
     closest = compared.closest[:CLOSEST]

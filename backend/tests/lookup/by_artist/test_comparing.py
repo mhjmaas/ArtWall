@@ -238,6 +238,7 @@ def test_details_that_were_not_kept_are_fetched_again_for_the_closest_only(
     found = comparing(own, works)
 
     assert (found.closest[0].number, found.closest[0].same) == (6, True)
+    assert [close.checked for close in found.closest].count(True) == 3
     assert (len(found.closest), found.left) == (12, 0)
     assert len(pictures.requests) == 12 + 3
 
@@ -253,6 +254,7 @@ def test_a_picture_that_is_gone_since_stays_as_close_as_it_was(
     found = comparing(as_file(brushwork(1)), works)
 
     assert (found.closest[0].number, found.closest[0].same) == (1, False)
+    assert not any(close.checked for close in found.closest)
     assert (len(found.closest), found.unusable, found.left) == (3, 0, 0)
 
 

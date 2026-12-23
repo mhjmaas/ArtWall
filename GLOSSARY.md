@@ -177,7 +177,7 @@ A result that a source returned in the Curator's task and that the Curator says 
 _Avoid_: hit, identification
 
 **Match not confirmed**:
-The mark of a work whose details come from a match that no picture confirmed: Artwall did not recognize the work in the picture of the result, and the Curator did not look at both pictures, often because the source gave none. The work is curated, or waits to be curated again, and its details are saved as for any match. The mark goes away when the user checks the work, or when a later run confirms the match. A work without the mark can have been curated before Artwall kept it.
+The mark of a work whose details come from a match that no picture confirmed: Artwall did not recognize the work in the picture of the result, often because the source gave none. Only that recognition confirms a match. That the Curator looked at both pictures and found the same work does not. The work is curated, or waits to be curated again, and its details are saved as for any match. The mark goes away when the user checks the work, or when a later run confirms the match. A work without the mark can have been curated before Artwall kept it.
 _Avoid_: uncertain, unverified, doubtful
 
 **Print**:

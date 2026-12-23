@@ -54,18 +54,21 @@ def passed_by(workbench: Workbench, record: ArtworkRecord) -> set[str]:
     }
 
 
-def remember_same(
+def remember_compared(
     workbench: Workbench,
     record: ArtworkRecord,
     works: Sequence[tuple[Source, SourceResult]],
     compared: Compared,
 ) -> None:
-    """Keep in which pictures the work was recognized."""
-    workbench.recognized |= {
-        (record.id, works[close.number][1].picture or "")
-        for close in compared.closest
-        if close.same
-    }
+    """Keep in which pictures the work was looked for by their details, and in which it
+    was recognized. One of which only the print was compared could not be recognized."""
+    for close in compared.closest:
+        if not close.checked:
+            continue
+        pair = (record.id, works[close.number][1].picture or "")
+        workbench.compared.add(pair)
+        if close.same:
+            workbench.recognized.add(pair)
 
 
 async def compared_results(
@@ -86,5 +89,5 @@ async def compared_results(
         )
     except UnusablePictureError as error:
         raise ToolProblemError(DOING, UNREADABLE) from error
-    remember_same(workbench, record, works, compared)
+    remember_compared(workbench, record, works, compared)
     return {close.number: close for close in compared.closest}

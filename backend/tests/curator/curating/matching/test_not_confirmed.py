@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import Choices, chosen
+from artwall.core.config import Settings
 from artwall.curator.store import ModelStore
 from support.curating import (
     LA_ROCHELLE,
@@ -29,9 +30,21 @@ from support.scripted_model import Calls, Script, Turn
 
 SEARCH = searching("La Rochelle")
 NO_PICTURE = "Match not confirmed: Museum 1 gave no picture to compare."
-NOT_COMPARED = (
+NOT_RECOGNIZED = (
     "Match not confirmed: Artwall did not recognize your work in the picture from"
     " Museum 1, and the Curator did not look at both pictures."
+)
+NOT_COMPARED = (
+    "Match not confirmed: Artwall did not compare your work with the picture from"
+    " Museum 1, and the Curator did not look at both pictures."
+)
+ONLY_THE_CURATOR = (
+    "Match not confirmed: Artwall did not recognize your work in the picture from"
+    " Museum 1. The Curator looked at both pictures and found it the same."
+)
+ONLY_THE_CURATOR_COMPARED = (
+    "Match not confirmed: Artwall did not compare your work with the picture from"
+    " Museum 1. The Curator looked at both pictures and found it the same."
 )
 OTHERS_STAY = (
     "A picture confirmed this match, but not the details that stay from an earlier one."
@@ -52,6 +65,12 @@ def art_root(art_root: Path) -> Path:
 def picture(museum: Museum) -> None:
     """The museum has the picture of the user's work."""
     museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(1)))
+
+
+@pytest.fixture
+def sees_pictures(client: TestClient, settings: Settings) -> None:
+    """The model gets pictures, so it can look at them."""
+    seeing(ModelStore(settings.data_dir))
 
 
 def comparing(artwork: str) -> Turn:
@@ -100,7 +119,19 @@ def test_a_match_whose_picture_nobody_compared_says_that_instead(
     assert work["curators_notes"] == f"Found it. {NOT_COMPARED}"
 
 
-def test_a_match_that_artwall_recognized_is_confirmed(
+def test_a_match_that_artwall_did_not_recognize_says_that_it_compared(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(2)))
+
+    run(client, scripts, signac, comparing(signac), matching(signac))
+
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is True
+    assert work["curators_notes"] == f"Found it. {NOT_RECOGNIZED}"
+
+
+def test_a_match_that_artwall_recognized_is_confirmed_without_a_look(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     run(client, scripts, signac, comparing(signac), matching(signac))
@@ -110,19 +141,50 @@ def test_a_match_that_artwall_recognized_is_confirmed(
     assert work["curators_notes"] == "Found it."
 
 
+@pytest.mark.usefixtures("sees_pictures")
 @pytest.mark.parametrize("saved", [0, 2], ids=["the same result", "found again"])
-def test_a_match_whose_pictures_the_curator_looked_at_is_confirmed(
-    client: TestClient, scripts: list[Script], signac: str, saved: int
+def test_a_look_of_the_curator_alone_does_not_confirm_a_match(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum, saved: int
 ) -> None:
     """Another search gives the same result another reference."""
-    seeing(ModelStore(client.app.state.settings.data_dir))  # type: ignore[attr-defined]
+    museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(2)))
 
-    turns = [SEARCH, SEARCH, looking_at(signac), matching(signac, saved)]
+    turns = [comparing(signac), SEARCH, looking_at(signac), matching(signac, saved)]
     run(client, scripts, signac, *turns)
 
     work = details(client, signac)
-    assert work["match_not_confirmed"] is False
-    assert work["curators_notes"] == "Found it."
+    assert (work["title"], work["year"]) == ("La Rochelle", 1912)
+    assert work["curation_status"] == "curated"
+    assert work["match_not_confirmed"] is True
+    assert work["curators_notes"] == f"Found it. {ONLY_THE_CURATOR}"
+
+
+@pytest.mark.usefixtures("sees_pictures")
+@pytest.mark.parametrize("before", [False, True], ids=["never", "only its print"])
+def test_the_notes_do_not_say_that_artwall_compared_when_there_was_no_time(
+    client: TestClient,
+    scripts: list[Script],
+    signac: str,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    before: bool,
+) -> None:
+    """A print that was kept tells how close a picture is, but not whether it is the
+    same work."""
+    if before:
+        run(client, scripts, signac, comparing(signac), matching(signac))
+        for path in settings.data_dir.glob("source-answers/*.details"):
+            path.unlink()
+    monkeypatch.setattr("artwall.curator.tools.compared.SEARCH_SECONDS", 0.0)
+
+    turns = [comparing(signac), looking_at(signac), matching(signac)]
+    script = run(client, scripts, signac, *turns)
+
+    [found_first, *_] = script.answers[0]["sources"][0]["results"]
+    assert ("closeness" in found_first) is before
+    work = details(client, signac)
+    assert work["match_not_confirmed"] is True
+    assert work["curators_notes"] == f"Found it. {ONLY_THE_CURATOR_COMPARED}"
 
 
 def test_that_a_match_is_not_confirmed_is_never_cut_off(

@@ -126,6 +126,8 @@ class Workbench:
     # that work and the address of the picture. A comparison stops at one for the model
     # to look, and goes on past it when it is asked again.
     recognized: set[tuple[str, str]] = field(default_factory=set)
+    # Those whose details it compared with the work, recognized or not, in the same form.
+    compared: set[tuple[str, str]] = field(default_factory=set)
     _tools_running: int = 0
 
     def pictures_arrive(self, pictures: Collection[bytes]) -> None:
