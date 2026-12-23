@@ -175,16 +175,16 @@ def test_an_artwork_opened_by_its_address_zooms_out_to_the_wall(
 ) -> None:
     """Without a wall before it, the page comes closer by itself, and still leaves."""
     with numbered_wall(browser, tmp_path, 40, viewport=DESKTOP, **MOVING) as page:
-        artwork_link(page, "Piece 010").click()
-        wait_for_detail(page, "Piece 010")
+        artwork_link(page, "Piece 008").click()
+        wait_for_detail(page, "Piece 008")
         page.goto(urlsplit(page.url).path)
-        wait_for_detail(page, "Piece 010")
+        wait_for_detail(page, "Piece 008")
         assert page.locator(".detail-picture-opening").count() == 1
 
         seen = watched_zoom(
             page, lambda: page.get_by_role("link", name="Back to wall").click()
         )
-        artwork_link(page, "Piece 010").wait_for()
+        artwork_link(page, "Piece 008").wait_for()
         # Its frame lands in its place on the wall.
         assert moved(seen, "::view-transition-old(zoom-artwork)")
         assert moved(seen, "::view-transition-new(zoom-artwork)")

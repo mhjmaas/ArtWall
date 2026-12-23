@@ -61,7 +61,7 @@ export default function FirstSetupPage({
   // As on the wall, the ledge comes first in the page and only looks last.
   return (
     <div className="wall-surface first-setup">
-      <Logo painted />
+      <Logo place="corner" />
       <header className="detail-header">
         <div className="wall-ledge form-ledge cards-ledge ledge">
           {(!roomForFoot && back) || (

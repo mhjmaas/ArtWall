@@ -18,10 +18,10 @@ import {
 import {
   drawAtOnce,
   fadeOut,
-  HEADING,
   isLeaving,
   readStandIns,
   removeAfter,
+  WORDS,
 } from "./standIns";
 
 // Its easing is --ease-glide.
@@ -76,19 +76,19 @@ function delayAt(index: number): number {
   return (index % STAGGERED) * STAGGER_MS;
 }
 
-/** Fade the headings over, except those that say the same in the same place. */
-function changeHeadings(wall: HTMLElement | null, before: HTMLElement[]): void {
+/** Fade the words over, except those that say the same in the same place. */
+function changeWords(wall: HTMLElement | null, before: HTMLElement[]): void {
   const after = [
-    ...(wall?.querySelectorAll<HTMLElement>(`.${HEADING}`) ?? []),
-  ].filter((heading) => isOnScreen(heading.getBoundingClientRect()));
+    ...(wall?.querySelectorAll<HTMLElement>(`.${WORDS}`) ?? []),
+  ].filter((painted) => isOnScreen(painted.getBoundingClientRect()));
   const isSame = (one: HTMLElement, other: HTMLElement) =>
     one.textContent === other.textContent &&
     distance(one.getBoundingClientRect(), other.getBoundingClientRect()) < 1;
   const staying = before.filter((copy) =>
-    after.some((heading) => isSame(copy, heading)),
+    after.some((painted) => isSame(copy, painted)),
   );
   const arriving = after.filter(
-    (heading) => !staying.some((copy) => isSame(copy, heading)),
+    (painted) => !staying.some((copy) => isSame(copy, painted)),
   );
   for (const copy of before) {
     if (staying.includes(copy)) {
@@ -97,8 +97,8 @@ function changeHeadings(wall: HTMLElement | null, before: HTMLElement[]): void {
       fadeOut(copy);
     }
   }
-  for (const heading of arriving) {
-    moveHung(heading, [{ opacity: 0 }, { opacity: 1 }], {
+  for (const painted of arriving) {
+    moveHung(painted, [{ opacity: 0 }, { opacity: 1 }], {
       ...FADE_IN,
       fill: "backwards",
     });
@@ -111,7 +111,7 @@ export function rehang(wall: HTMLElement | null, layer: HTMLElement): void {
     layer.replaceChildren();
     return;
   }
-  const { artworks, headings } = readStandIns(layer);
+  const { artworks, words } = readStandIns(layer);
   const waiting = new Set<MovingCopy>(
     artworks.map((copy) => ({
       copy,
@@ -125,7 +125,7 @@ export function rehang(wall: HTMLElement | null, layer: HTMLElement): void {
       rest: { place: link.getBoundingClientRect(), frame: frameOf(link) },
     }),
   );
-  changeHeadings(wall, headings);
+  changeWords(wall, words);
 
   hung.forEach(({ link, rest }, index) => {
     const taken = nearestCopy(waiting, link.dataset.artworkId, rest.frame);
@@ -175,6 +175,6 @@ export function fadeStandIns(layer: HTMLElement): void {
     layer.replaceChildren();
     return;
   }
-  const { artworks, headings } = readStandIns(layer);
-  [...artworks.filter((copy) => !isLeaving(copy)), ...headings].forEach(fadeOut);
+  const { artworks, words } = readStandIns(layer);
+  [...artworks.filter((copy) => !isLeaving(copy)), ...words].forEach(fadeOut);
 }

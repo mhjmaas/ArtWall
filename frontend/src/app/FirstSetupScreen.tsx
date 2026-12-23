@@ -99,7 +99,7 @@ export default function FirstSetupScreen({
     // Until it is known which step the user was at.
     return (
       <div className="wall-surface first-setup">
-        <Logo painted />
+        <Logo place="corner" />
         {setup.problem && <p role="alert">{setup.problem}</p>}
       </div>
     );

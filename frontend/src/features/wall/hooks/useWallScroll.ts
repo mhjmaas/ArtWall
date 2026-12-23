@@ -49,6 +49,8 @@ export interface WallScroll {
   onScroll: () => void;
   moveTo: (x: number) => void;
   position: WallPosition;
+  /** Whether the logo that is painted on the wall is on the screen. */
+  showsLogo: boolean;
   /** Go to an artwork, or to its section's heading when it is the first. */
   jumpTo: (position: number) => void;
   /** Bring all of an artwork onto the screen at once. */
@@ -86,6 +88,7 @@ export function useWallScroll(
   const [size, setSize] = useState<WallSize | null>(null);
   const [view, setView] = useState<View>({ x: 0, origin: 0 });
   const [wallPosition] = useState(createWallPosition);
+  const [atLogo, setAtLogo] = useState(true);
   const pendingXRef = useRef<number | null>(null);
   // Where this hook last put the scroll, to tell it from the user's scrolling.
   const placedRef = useRef<number | null>(null);
@@ -124,6 +127,7 @@ export function useWallScroll(
       // The wall's last screen starts well before its last artwork.
       const atEnd = x > 0 && x > hang.width - screen - 1;
       wallPosition.set(atEnd ? hang.count - 1 : hang.anchorAt(x).position);
+      setAtLogo(hang.logo !== null && x < hang.logo.x + hang.logo.width);
     }
   };
 
@@ -259,6 +263,7 @@ export function useWallScroll(
     onScroll,
     moveTo,
     position: wallPosition,
+    showsLogo: atLogo && hang?.logo !== null,
     jumpTo,
     reveal,
     holdMiddle,

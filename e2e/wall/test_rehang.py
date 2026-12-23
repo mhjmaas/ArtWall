@@ -22,7 +22,7 @@ from pages.rehang import (
     type_at_once,
     wait_for_motion,
 )
-from pages.wall import wait_for_titles
+from pages.wall import ledge_logo, painted_logo, wait_for_titles
 from pages.wall_menu import group_choice, menu_button, open_menu
 from support.described_works import hang_works
 from support.folder_walls import DESKTOP
@@ -100,6 +100,31 @@ def test_artworks_glide_to_where_another_group_hangs_them(
         after = {title: frames(page, title)["hung"][0] for title in WORKS}
         assert sorted(after, key=lambda title: after[title][0])[0] == "Dune"
         assert after["Dune"] != pytest.approx(before["Dune"], abs=1)
+
+
+def test_the_logo_stays_up_while_the_wall_loads(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """A copy stands in for it in the same place, and nothing of it moves or fades."""
+    with open_works(browser, tmp_path) as page:
+        before = painted_logo(page).bounding_box()
+        held = hold_wall(page)
+        open_menu(page)
+        group_choice(page, "Artist").check()
+        copy = page.locator(".wall-stand-ins .logo")
+        expect(copy).to_have_count(1)
+        assert copy.bounding_box() == before
+        expect(ledge_logo(page)).to_be_hidden()
+
+        let_go(page, held)
+        wait_for_titles(page, BY_ARTIST)
+        wait_for_motion(page)
+        expect(copy).to_have_count(0)
+        assert painted_logo(page).bounding_box() == before
+        moving = (
+            f"{MOTIONS}.some(({{ effect }}) => effect.target.querySelector('.logo'))"
+        )
+        assert not page.evaluate(moving)
 
 
 def test_an_artwork_in_two_groups_comes_from_one_place(

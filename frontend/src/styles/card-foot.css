@@ -64,5 +64,14 @@
         (100% - var(--cards-width)) / 2
       );
     }
+
+    /* After the logo, where that is wider than the space beside the cards. */
+    .wall-ledge.cards-ledge:has(> .logo-off-corner) {
+      padding-inline-start: max(
+        104px,
+        env(safe-area-inset-left) + 80px,
+        (100% - var(--cards-width)) / 2
+      );
+    }
   }
 }

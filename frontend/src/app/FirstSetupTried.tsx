@@ -36,7 +36,7 @@ export default function FirstSetupTried({
   if (!works || (waiting && !status)) {
     return (
       <div className="wall-surface first-setup">
-        <Logo painted />
+        <Logo place="corner" />
       </div>
     );
   }

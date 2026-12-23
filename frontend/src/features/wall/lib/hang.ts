@@ -9,6 +9,7 @@ import {
   type WallSize,
 } from "@/lib/hangGroups";
 import { fitHeading, type HeadingFit } from "@/lib/headingFit";
+import { fitLogo } from "./hungLogo";
 import type { WallAnchor } from "@/lib/navigation/wallAnchor";
 import type { WallHeading, WallSection } from "@/lib/wallSections";
 
@@ -23,6 +24,8 @@ export interface Hang {
   frameWidth: number;
   /** Whether a label hangs below every artwork. */
   labels: boolean;
+  /** Where the logo is painted, if the wall has room for it. */
+  logo: Place | null;
   groupCount: number;
   groupOf: (position: number) => number;
   groupAtX: (x: number) => number;
@@ -86,7 +89,7 @@ export function createHang(
   chosenRows: Rows | null,
 ): Hang {
   const groups = createGroups(wall, chosenRows);
-  const { margin, groupGap, headingGap, sectionGap, cycle, drift } = groups;
+  const { margin, top, groupGap, headingGap, sectionGap, cycle, drift } = groups;
 
   const cycleStarts: number[] = [];
   const cycleXs: number[] = [];
@@ -124,6 +127,7 @@ export function createHang(
   let count = 0;
   let groupCount = 0;
   let end = 0;
+  let logo: Place | null = null;
   for (const section of sections) {
     const x = count === 0 ? margin : end + sectionGap;
     const heading = section.heading && {
@@ -131,7 +135,15 @@ export function createHang(
       ...fitHeading(section.heading, section.count, wall),
       x,
     };
-    const artworkX = x + (heading ? heading.width + headingGap : 0);
+    if (count === 0) {
+      logo = fitLogo(wall, x, top, heading);
+    }
+    // The first heading shares its column with the logo.
+    const column = Math.max(
+      heading?.width ?? 0,
+      count === 0 && logo ? logo.width : 0,
+    );
+    const artworkX = x + (column ? column + headingGap : 0);
     const lastGroup = groupInSection(section.count - 1);
     headings.push(heading);
     positionStarts.push(count);
@@ -257,6 +269,7 @@ export function createHang(
     count,
     frameWidth: groups.frameWidth,
     labels: groups.labels,
+    logo,
     groupCount,
     groupOf,
     groupAtX,

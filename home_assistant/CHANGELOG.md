@@ -15,8 +15,9 @@ New:
   search: works glide to their new places, and others leave and come in at the sides.
 - The filters slide up from behind the ledge and back down, and the art on the wall makes
   room for them as they do.
-- Artwall has a logo. It is painted on the wall in the first-time setup, and is on the
-  ledge, in the browser's tab, and in Home Assistant.
+- Artwall has a logo. It is painted at the start of the wall and moves away with the art,
+  and it is in the corner or on the ledge of other pages, in the browser's tab, and in
+  Home Assistant.
 
 Changed:
 

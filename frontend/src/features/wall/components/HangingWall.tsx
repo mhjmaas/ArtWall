@@ -9,6 +9,7 @@ import type { Hang, HungHeading } from "@/features/wall/lib/hang";
 import type { Place } from "@/lib/hangGroups";
 import HangingLabel from "./HangingLabel";
 import HungArtwork from "./HungArtwork";
+import PaintedLogo from "./PaintedLogo";
 import SectionHeading from "./SectionHeading";
 import type { Passing } from "@/features/wall/hooks/useWallGlide";
 import { frameOf, motionsOf } from "@/features/wall/lib/hangMotion";
@@ -193,6 +194,9 @@ export default function HangingWall({
   );
   const hideLabel = useCallback(() => setLabel(null), []);
 
+  // It is at the very start, which a glide leaves or comes to as any other part.
+  const logoX =
+    hang.logo && (detour ? onDetour(detour, hang.logo.x) : hang.logo.x);
   const runStyle: CSSProperties & Record<"--wall-frame-width", string> = {
     width: scroll.runWidth,
     "--wall-frame-width": `${hang.frameWidth}px`,
@@ -210,6 +214,9 @@ export default function HangingWall({
       }}
     >
       <div className="relative h-full" style={runStyle}>
+        {hang.logo && logoX !== null && logoX >= origin && (
+          <PaintedLogo place={{ ...hang.logo, x: logoX }} origin={origin} />
+        )}
         {hung.map((item) => {
           if ("heading" in item) {
             return (

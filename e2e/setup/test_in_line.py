@@ -9,7 +9,7 @@ from playwright.sync_api import Browser, expect
 
 from pages.card_foot import foot, page_ledge, place_of
 from pages.detail import opened_artwork
-from pages.first_setup import first_visit, heading, logo, way
+from pages.first_setup import first_visit, heading, way
 
 WIDE = {"width": 1920, "height": 1080}
 
@@ -17,13 +17,11 @@ WIDE = {"width": 1920, "height": 1080}
 def test_a_step_leads_on_at_the_foot_of_its_label(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """The ledge tells which step it is. The logo is in line with the words below it."""
+    """The ledge tells which step it is."""
     with first_visit(browser, art_root, tmp_path / "data") as page:
         way(page, "Next").wait_for()
         expect(foot(page).get_by_role("button")).to_have_text(["Next"])
         expect(page_ledge(page)).to_contain_text("Step 1 of 6")
-        words = place_of(heading(page))
-        assert place_of(logo(page))["x"] == pytest.approx(words["x"], abs=1)
         way(page, "Next").click()
         expect(heading(page)).to_have_text("Do you have a Frame TV?")
         expect(foot(page).get_by_role("button")).to_have_text(["Back", "Skip for now"])

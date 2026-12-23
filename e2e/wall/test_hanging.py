@@ -109,6 +109,8 @@ def test_rows_follow_the_available_height(browser: Browser, tmp_path: Path) -> N
         assert rows({"width": 844, "height": 390}) == 2
 
         resize(page, PHONE)
+        # Past the logo, which has a column of its own where there is no heading.
+        page.evaluate(f"{SCROLL_LEFT} = 99")
         groups = sorted({left for left, *_ in page.evaluate(PLACES)})
         assert groups[0] == 22
         next_group = next(left for left in groups if left > PHONE["width"] * 0.8)

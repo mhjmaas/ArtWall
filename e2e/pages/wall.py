@@ -54,3 +54,13 @@ def wait_for_titles(page: Page, titles: list[str]) -> None:
         }""",
         arg=titles,
     )
+
+
+def painted_logo(page: Page) -> Locator:
+    """Return the logo that is painted at the start of the wall."""
+    return page.locator("#wall").get_by_role("img", name="Artwall", exact=True)
+
+
+def ledge_logo(page: Page) -> Locator:
+    """Return the logo on the ledge, which leads back to the start of the wall."""
+    return page.locator(".ledge-logo")

@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import CardFoot from "@/components/CardFoot";
 import LeaveQuestion from "@/components/LeaveQuestion";
+import Logo from "@/components/Logo";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useRoomForCardFoot } from "@/hooks/useRoomForCardFoot";
@@ -135,8 +136,10 @@ export default function SetupPage({
       data-keyboard={keyboardSpace !== undefined || undefined}
     >
       <div ref={windowRef} className="invisible fixed inset-y-0" />
+      <Logo place="corner" className="logo-beside-cards" />
       <header className="detail-header">
         <div className="wall-ledge form-ledge cards-ledge ledge">
+          <Logo className="logo-off-corner" />
           <a
             href={back.href}
             // Phones have no room for the way out beside what finishes the work.

@@ -14,27 +14,58 @@
 
   /* On the wall it is paint, so it has the grain of the plaster. */
   .logo-painted {
-    position: absolute;
-    z-index: -1;
-    top: 26px;
-    /* In line with the cards in the middle of the page. */
-    inset-inline-start: max(
-      40px,
-      env(safe-area-inset-left),
-      (100% - var(--cards-width)) / 2
-    );
-    display: none;
-    height: 84px;
+    height: 100%;
     background-image: url("../assets/plaster.webp");
     background-size: 512px 512px;
     /* Stronger than on the wall, because the ink takes less of it. */
     background-blend-mode: hard-light;
   }
 
-  /* As in useRoomForCardFoot.ts. In smaller windows the logo is on the ledge. */
+  /* Exactly where it is at the start of the wall, see hungLogo.ts, so that it stays
+     when another page opens. */
+  .logo-corner {
+    position: absolute;
+    z-index: -1;
+    top: 46px;
+    left: 64px;
+    display: none;
+    height: 84px;
+  }
+
+  /* As in useRoomForCardFoot.ts. The first-time setup keeps its words below it. */
   @media (width >= 64rem) and (height >= 40rem) {
-    .logo-painted {
+    .logo-corner {
       display: block;
+    }
+
+    .logo-beside-cards {
+      display: none;
+    }
+  }
+
+  /* Phones have no room for it beside the way back. */
+  @media (width < 40rem) {
+    .logo-off-corner {
+      display: none;
+    }
+  }
+
+  /* Where it is on the ledge of the wall, although this ledge starts with the cards. */
+  @media (width >= 64rem) and (height >= 40rem) {
+    .cards-ledge > .logo-off-corner {
+      position: absolute;
+      left: max(24px, env(safe-area-inset-left));
+    }
+  }
+
+  /* Then the cards leave the corner free. */
+  @media (width >= 101rem) and (height >= 40rem) {
+    .logo-beside-cards {
+      display: block;
+    }
+
+    .logo-off-corner {
+      display: none;
     }
   }
 

@@ -175,12 +175,13 @@ def test_tokens_show_and_remove_the_active_filters(
     browser: Browser, tmp_path: Path
 ) -> None:
     """Tokens that do not fit are counted, and can all be listed."""
-    names = ["Impressionism", "Cubism", "Expressionism", "Romanticism"]
+    names = ["Impressionism", "Cubism", "Expressionism", "Abstract Expressionism"]
     folders = {f"Style/{name}": 1 for name in names}
     address = "/?" + "&".join(f"folder=Style/{name}" for name in names)
     with open_library(browser, tmp_path, folders, path=address) as page:
         tokens = page.get_by_role("search").get_by_role("button")
-        expect(tokens).to_have_text(["Impressionism", "Cubism", "+2"])
+        # The field is wider at the start of the wall, where the ledge has no logo.
+        expect(tokens).to_have_text(["Impressionism", "Cubism", "Expressionism", "+1"])
         page.get_by_role("button", name="Filters, 4 on").wait_for()
         tokens.first.click()
         expect(tokens).to_have_text(["Cubism", "Expressionism", "+1"])

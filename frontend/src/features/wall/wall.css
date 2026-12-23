@@ -137,6 +137,33 @@
     right: -5px;
   }
 
+  .hung-logo {
+    position: absolute;
+  }
+
+  /* While the logo on the wall is in view, the search field has its place on the ledge,
+     except for the keyboard's focus. They take turns, so that they never overlap: the
+     field makes room before the logo fades in, and waits until it has faded out. */
+  .ledge-logo {
+    flex: none;
+    cursor: pointer;
+    transition:
+      opacity var(--duration-quick) var(--duration-ink),
+      visibility var(--duration-quick) var(--duration-ink);
+  }
+
+  .ledge-logo[data-away]:not(:focus-visible) {
+    opacity: 0;
+    visibility: hidden;
+    transition-delay: 0s;
+  }
+
+  .ledge-logo + .search-field {
+    transition:
+      flex-basis var(--duration-ink) var(--ease-glide),
+      margin var(--duration-ink) var(--ease-glide);
+  }
+
   .hung-heading {
     position: absolute;
     inset-block: 0;
@@ -219,6 +246,16 @@
   }
 
   @media (width >= 40rem) {
+    /* Its other end stays where it is. */
+    .ledge-logo[data-away]:not(:focus-visible) + .search-field {
+      /* The logo's width, and the gap after it. */
+      --logo-room: calc(44px * 666.7 / 486.3 + 20px);
+
+      flex-basis: calc(28.75rem + var(--logo-room));
+      margin-inline-start: calc(-1 * var(--logo-room));
+      transition-delay: var(--duration-quick);
+    }
+
     .wall-ledge {
       gap: 20px;
       padding-inline: max(24px, env(safe-area-inset-left))

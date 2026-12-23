@@ -5,7 +5,8 @@
 
 import { endMotions, isOnScreen, motionsOf, moveHung } from "./hangMotion";
 
-export const HEADING = "hung-heading";
+/** What is painted on the wall: the logo and the headings. */
+export const WORDS = "hung-words";
 // Set on a copy that is on its way out, and removes itself.
 const LEAVING = "leaving";
 // As --duration-quick.
@@ -19,7 +20,7 @@ interface Motion {
 
 export interface StandIns {
   artworks: HTMLElement[];
-  headings: HTMLElement[];
+  words: HTMLElement[];
 }
 
 function readMotions(element: HTMLElement): Motion[] {
@@ -39,7 +40,9 @@ function readMotions(element: HTMLElement): Motion[] {
 /** Copy how a hung element looks, without what makes it a link or an artwork. */
 function copyLook(hung: HTMLElement): HTMLElement {
   const copy = document.createElement("div");
-  copy.className = hung.classList.contains(HEADING) ? HEADING : "absolute";
+  copy.className = hung.classList.contains(WORDS)
+    ? hung.className
+    : "absolute";
   copy.append(...[...hung.childNodes].map((node) => node.cloneNode(true)));
   drawAtOnce(copy);
   if (hung.dataset.artworkId) {
@@ -85,7 +88,7 @@ export function copyAt(
 
 /** Let copies take the place of a wall that is about to be cleared. */
 export function standIn(wall: HTMLElement, layer: HTMLElement): void {
-  const hung = [...wall.querySelectorAll<HTMLElement>(`a, .${HEADING}`)]
+  const hung = [...wall.querySelectorAll<HTMLElement>(`a, .${WORDS}`)]
     .map((source) => ({ source, motions: readMotions(source) }))
     .filter(
       ({ source, motions }) =>
@@ -106,15 +109,15 @@ export function standIn(wall: HTMLElement, layer: HTMLElement): void {
   }
 }
 
-/** What is in the layer, except headings that fade out already. */
+/** What is in the layer, except words that fade out already. */
 export function readStandIns(layer: HTMLElement): StandIns {
   const copies = [...layer.children].filter(
     (copy): copy is HTMLElement => copy instanceof HTMLElement,
   );
   return {
-    artworks: copies.filter((copy) => !copy.classList.contains(HEADING)),
-    headings: copies.filter(
-      (copy) => copy.classList.contains(HEADING) && !isLeaving(copy),
+    artworks: copies.filter((copy) => !copy.classList.contains(WORDS)),
+    words: copies.filter(
+      (copy) => copy.classList.contains(WORDS) && !isLeaving(copy),
     ),
   };
 }

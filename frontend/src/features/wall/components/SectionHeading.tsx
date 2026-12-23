@@ -16,7 +16,7 @@ export default memo(function SectionHeading({
 }: SectionHeadingProps) {
   return (
     <header
-      className="hung-heading"
+      className="hung-words hung-heading"
       data-section={position}
       style={{ left: x - origin, width }}
     >

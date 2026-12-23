@@ -228,7 +228,7 @@
      as long as that leaves room for it. As in logo.css. */
   @media (width >= 64rem) and (height >= 40rem) {
     .first-setup-side {
-      --words-start: 150px;
+      --words-start: 156px;
 
       display: grid;
       align-self: stretch;

@@ -5,6 +5,8 @@ import type { WallHeading } from "./wallSections";
 
 export interface HeadingFit {
   width: number;
+  /** Of all its words, at most. They are in the middle of the wall's height. */
+  height: number;
   fontSize: number;
   /** Cut the title off after this many lines, so that it stays on the wall. */
   maxLines: number;
@@ -16,6 +18,9 @@ const SMALL_FONT =
 // As in .wall-lettering and .hung-heading, like the fonts and sizes here.
 const TITLE_SPACING = -0.02;
 const SMALL_SIZE = 18;
+const SMALL_LINE = 1.35 * SMALL_SIZE;
+const LINE_GAP = 10;
+const MAX_DETAIL_LINES = 3;
 
 const MAX_WIDTH = 520;
 const MAX_SCREEN_SHARE = 0.7;
@@ -123,10 +128,19 @@ export function fitHeading(
       small ? Math.min(detailWidth, SMALL_SECTION_DETAIL_WIDTH) : detailWidth,
     ),
   );
+  const maxLines = Math.floor(room / fontSize);
+  // The browser breaks a word that is too wide, wherever it has to.
+  const titleLines = wrapped.width > maxWidth ? maxLines : wrapped.lines;
+  const detailLines = detailWidth > width ? MAX_DETAIL_LINES : 1;
   return {
     // A little spare room, because a browser rounds what it measures.
     width: Math.ceil(width * 1.01) + 2,
+    height:
+      titleLines * fontSize +
+      (detail ? LINE_GAP + detailLines * SMALL_LINE : 0) +
+      LINE_GAP +
+      SMALL_LINE,
     fontSize,
-    maxLines: Math.floor(room / fontSize),
+    maxLines,
   };
 }

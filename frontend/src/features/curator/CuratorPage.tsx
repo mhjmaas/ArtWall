@@ -1,3 +1,4 @@
+import Logo from "@/components/Logo";
 import { WallWords } from "@/components/WallMessage";
 import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
@@ -61,8 +62,10 @@ export default function CuratorPage({
   // As on the wall, the ledge comes first in the page and only looks last.
   return (
     <div className="wall-surface curator-page">
+      <Logo place="corner" className="logo-beside-cards" />
       <header className="detail-header">
         <div className="wall-ledge form-ledge ledge">
+          <Logo className="logo-off-corner" />
           <a
             href={back.href}
             className="button max-sm:px-3"

@@ -117,6 +117,8 @@ export function loweredRows(wall: WallSize, chosen: Rows | null): Rows | null {
 export interface WallGroups {
   /** Space before the first thing on the wall and after the last. */
   margin: number;
+  /** Space above the highest artwork. */
+  top: number;
   groupGap: number;
   /** Space between a heading and its first artwork. */
   headingGap: number;
@@ -224,6 +226,7 @@ export function createGroups(
   });
   return {
     margin,
+    top,
     groupGap,
     headingGap: phone ? 22 : 40,
     sectionGap: groupGap + (phone ? 30 : 70),

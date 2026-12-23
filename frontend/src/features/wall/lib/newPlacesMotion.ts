@@ -13,11 +13,11 @@ import {
   moveHung,
   shownAt,
 } from "./hangMotion";
-import { copyAt, drawAtOnce, fadeOut, HEADING, matchFrames } from "./standIns";
+import { copyAt, drawAtOnce, fadeOut, matchFrames, WORDS } from "./standIns";
 import type { MotionTiming } from "@/lib/motion";
 
 // The words on the wall move along with the art.
-const HUNG = `.wall-scroller :is(a, .${HEADING}), .wall-message, .wall-notice`;
+const HUNG = `.wall-scroller :is(a, .${WORDS}), .wall-message, .wall-notice`;
 
 // What is new comes once the art is well on its way, to be in front of it only
 // shortly. As shares of the whole motion.

@@ -90,8 +90,8 @@ def step_count(page: Page) -> Locator:
 
 
 def logo(page: Page) -> Locator:
-    """Return the logo, on the wall or on the ledge."""
-    return page.locator(".first-setup").get_by_role("img", name="Artwall")
+    """Return the logo of any page, on the wall or on the ledge."""
+    return page.get_by_role("img", name="Artwall", exact=True)
 
 
 def way(page: Page, name: str) -> Locator:

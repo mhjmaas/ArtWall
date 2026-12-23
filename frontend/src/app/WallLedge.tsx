@@ -65,13 +65,16 @@ export default function WallLedge({
   if (!state.loading) {
     matchesRef.current = state.works;
   }
+  // A wall that still loads is most likely at its start.
+  const logoOnWall = scroll.showsLogo && (scroll.hang !== null || state.loading);
   const matches = worksLabel(matchesRef.current);
 
   return (
     <div className={`wall-ledge ledge ${drawer.open ? "wall-ledge-finding" : ""}`}>
       <button
         type="button"
-        className="hidden flex-none cursor-pointer sm:block"
+        className="ledge-logo max-sm:hidden"
+        data-away={logoOnWall || undefined}
         aria-label="Artwall, back to the start of the wall"
         onClick={onHome}
       >
