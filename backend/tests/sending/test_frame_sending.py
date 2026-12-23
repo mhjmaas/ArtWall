@@ -15,6 +15,7 @@ from support.fake_frame import ART_STORE_PICTURE, MAT_COLORS, FakeFrame, running
 from support.files import file_snapshot
 from support.frame_requests import (
     checked,
+    checked_after_tidying,
     connect,
     frame_of,
     problem_of,
@@ -56,7 +57,8 @@ def test_the_dot_goes_when_the_tv_shows_something_else(
     send(client, frame_id, works(client)[0]["id"])
 
     living_room.current = ART_STORE_PICTURE
-    assert checked(client, frame_id)["shows"] is None
+    frame = checked_after_tidying(client, living_room, frame_id)
+    assert frame["shows"] is None
     living_room.current = living_room.uploads[0].content_id
     assert checked(client, frame_id)["shows"] is not None
     living_room.art_mode = False

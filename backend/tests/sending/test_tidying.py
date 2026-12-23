@@ -15,6 +15,7 @@ from support.fake_frame import ART_STORE_PICTURE, OWN_PICTURE, FakeFrame, runnin
 from support.files import hang_pictures
 from support.frame_requests import (
     checked,
+    checked_after_tidying,
     connect,
     frame_of,
     problem_of,
@@ -78,7 +79,7 @@ def test_another_picture_with_the_id_of_a_sent_one_stays(
 ) -> None:
     """As after a reset of the TV, which then counts from the start again."""
     send_works(client, frame_id, 1)
-    checked(client, frame_id)
+    checked_after_tidying(client, living_room, frame_id)
     content_id = living_room.uploads[0].content_id
     living_room.pictures[content_id]["image_date"] = "2025:05:05 05:05:05"
 
@@ -94,7 +95,7 @@ def test_the_record_survives_a_new_server_and_a_new_catalog(
     client: TestClient, living_room: FakeFrame, frame_id: str, settings: Settings
 ) -> None:
     send_works(client, frame_id, 2)
-    checked(client, frame_id)
+    checked_after_tidying(client, living_room, frame_id)
     for file in settings.data_dir.glob("catalog*"):
         file.unlink()
 
@@ -133,7 +134,7 @@ def test_only_the_works_that_can_go_are_offered_for_deleting(
     living_room.make_favorite(living_room.sent[0])
     living_room.art_mode = False
 
-    frame = checked(client, frame_id)
+    frame = checked_after_tidying(client, living_room, frame_id)
 
     assert (frame["works"], frame["deletable"], frame["shows"]) == (4, 2, None)
 
@@ -160,7 +161,7 @@ def test_nothing_is_deleted_while_it_is_not_known_what_the_tv_shows(
 
     client.put(f"/api/frames/{frame_id}/keep", json={"keep": 5})
 
-    checked(client, frame_id)
+    checked_after_tidying(client, living_room, frame_id)
     assert living_room.deleted == []
 
 
@@ -174,7 +175,7 @@ def test_checking_with_a_work_costs_no_other_work(
 
     client.put(f"/api/frames/{frame_id}/trial")
     client.put(f"/api/frames/{frame_id}/keep", json={"keep": 5})
-    checked(client, frame_id)
+    checked_after_tidying(client, living_room, frame_id)
     client.delete(f"/api/frames/{frame_id}/trial")
 
     assert living_room.current == oldest

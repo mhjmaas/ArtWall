@@ -44,6 +44,25 @@ def checked(client: TestClient, frame_id: str, by_user: bool = False) -> dict[st
     return frame_of(client, frame_id)
 
 
+def checked_after_tidying(
+    client: TestClient, tv: FakeFrame, frame_id: str
+) -> dict[str, Any]:
+    """Have a Frame checked after a send or another number of works to keep, and
+    return it.
+
+    Artwall then tidies up the TV without anyone waiting for it, and a check leaves a
+    Frame alone meanwhile. Only a check that asks the TV looks at what it is.
+    """
+    looks = tv.looks
+
+    def asked() -> bool:
+        checked(client, frame_id)
+        return tv.looks > looks
+
+    wait_until(asked, "a check that asks the TV")
+    return frame_of(client, frame_id)
+
+
 def works(client: TestClient) -> list[dict[str, Any]]:
     """Return the works on the wall."""
     items: list[dict[str, Any]] = client.get("/api/art").json()["items"]
