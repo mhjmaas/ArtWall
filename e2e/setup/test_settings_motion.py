@@ -140,6 +140,8 @@ def test_only_what_is_drawn_of_the_card_glides(
         browser, art_root, tmp_path, reduced_motion="no-preference"
     ) as page:
         moving_page(page)
+        # The card grows once the sources are there, a moment after its title.
+        row(page, WIKIDATA).wait_for()
         before = part_card(page).bounding_box()
         assert before
         part_card(page).get_by_role("button", name=ADD).click()
