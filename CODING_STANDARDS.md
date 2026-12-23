@@ -172,7 +172,7 @@ e2e/
 - **Find elements the way a user does.** Prefer Playwright's `get_by_role`, `get_by_label`, and `get_by_text` to CSS selectors. Use a CSS selector only for what has no role or name, and keep it in a page helper.
 - **Wait for a condition, not for time.** Use Playwright's auto-waiting and `expect`, and `support/waiting.py`: `wait_until` for what a test collects, such as held requests, `released` or `handled` for an answer the page must have handled, and `next_frames` to let the page show what it already has. Hold a request with a route to see the page while it waits, instead of slowing the answer down. A fixed wait (`wait_for_timeout`, `time.sleep`) is allowed only to show that something does not happen, with a comment that says so.
 - **Pages leave out motion, and give up soon.** The `browser` fixture opens pages with reduced motion, so a test need not wait for movement; a test of the movement itself asks for `reduced_motion="no-preference"`. A page waits at most 5 seconds for anything, and a test fails after 60.
-- **Each test uses its own server, art root, and data directory,** so it can run alone and in any order.
+- **Each test uses its own server, art root, and data directory,** so it can run alone and in any order. The servers are forked from a process that has imported Artwall once (`support/serving.py`), because importing it takes seconds. Start one with `running_server`, not with the command.
 
 ## Robustness, security, and verification
 

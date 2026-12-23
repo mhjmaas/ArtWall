@@ -12,6 +12,10 @@ from fastapi.testclient import TestClient
 
 ClientFactory = Callable[[], AbstractContextManager[TestClient]]
 
+BETWEEN_LOOKS = 0.005
+"""Seconds between asking again. A scan of a test's art takes about ten milliseconds,
+and more than a thousand tests wait for one."""
+
 
 def rescan(client: TestClient) -> dict[str, Any]:
     """Run a manual scan and return the first batch of what it published."""
@@ -34,7 +38,7 @@ def wait_for_art(
         latest = response.json()
         if predicate(latest):
             return latest
-        time.sleep(0.05)
+        time.sleep(BETWEEN_LOOKS)
     raise AssertionError(f"Artwork snapshot did not reach expected state: {latest}")
 
 
@@ -52,7 +56,7 @@ def wait_for_scan_status(
         latest = response.json()
         if predicate(latest):
             return latest
-        time.sleep(0.05)
+        time.sleep(BETWEEN_LOOKS)
     raise AssertionError(f"Scan status did not reach expected state: {latest}")
 
 
@@ -67,5 +71,5 @@ def wait_for_initial_scan(client: TestClient) -> None:
             return
         if status["status"] == "failed":
             pytest.fail(f"Initial scan failed: {status['error']}")
-        time.sleep(0.05)
+        time.sleep(BETWEEN_LOOKS)
     pytest.fail("Initial scan did not complete")

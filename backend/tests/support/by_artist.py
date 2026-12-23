@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import cache
 from typing import Any
 
 from support.curating import CHOSEN
@@ -19,6 +20,12 @@ SEARCHED_TITLE = "Winter Landscape"
 WRONG_TITLE = f"{ARTIST} - {SEARCHED_TITLE}"
 
 
+@cache
+def _small_picture(number: int) -> bytes:
+    """Return the picture of a work, drawn once for all tests."""
+    return as_file(brushwork(number).resize((250, 188)))
+
+
 def give_sisleys(wikidata: Wikidata, count: int = 20) -> None:
     """Have Wikidata know the artist and works, each with a picture of its own."""
     wikidata.items = {
@@ -34,8 +41,7 @@ def give_sisleys(wikidata: Wikidata, count: int = 20) -> None:
         },
     }
     wikidata.pictures = {
-        f"Snow {number}.jpg": as_file(brushwork(number).resize((250, 188)))
-        for number in range(count)
+        f"Snow {number}.jpg": _small_picture(number) for number in range(count)
     }
 
 

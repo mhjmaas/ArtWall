@@ -54,8 +54,9 @@ artwall = ["static/*", "static/assets/*", "artworks/*.toml", "sending/samsung/LI
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-# Tests run on every core. Pass -n0 to run in one process, as pdb and -s need.
-addopts = ["-ra", "--import-mode=importlib", "-n", "auto"]
+# Tests run on every core, and a core without tests takes over some of another's. Pass
+# -n0 to run in one process, as pdb and -s need.
+addopts = ["-ra", "--import-mode=importlib", "-n", "auto", "--dist", "worksteal"]
 # A test that hangs fails after this many seconds; the slowest take a few.
 timeout = 30
 # Makes tests/support importable.

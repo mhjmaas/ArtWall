@@ -83,6 +83,8 @@ class Museum:
             "search_address": f"{self.base}/search?q={{query}}",
             "results_path": "data",
             "details_address": "",
+            # So many that no test waits for its turn to ask.
+            "per_minute": 6_000,
             "fields": {
                 "title": "title",
                 "artist": "artist_title",

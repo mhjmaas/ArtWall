@@ -4,24 +4,24 @@ from __future__ import annotations
 
 import os
 import socket
-import subprocess
-import sys
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from http.client import HTTPConnection
+from multiprocessing.process import BaseProcess
 from pathlib import Path
 
 import pytest
 
 from artwall.first_setup.store import SetupStore
+from support.serving import start_server
 
 
-def wait_for_server(process: subprocess.Popen[bytes], port: int) -> None:
+def wait_for_server(process: BaseProcess, port: int) -> None:
     """Wait until the standalone server answers health checks."""
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
-        if process.poll() is not None:
+        if not process.is_alive():
             pytest.fail("Artwall server exited early")
         connection = HTTPConnection("127.0.0.1", port, timeout=1)
         try:
@@ -30,7 +30,7 @@ def wait_for_server(process: subprocess.Popen[bytes], port: int) -> None:
             if response.status == 200:
                 return
         except OSError:
-            time.sleep(0.1)
+            time.sleep(0.01)
         finally:
             connection.close()
     pytest.fail("Artwall server did not become ready")
@@ -75,14 +75,9 @@ def running_server(
     if setup_finished:
         SetupStore(data_dir).finish()
     log_path = data_dir.with_name(f"{data_dir.name}-server.log")
-    with log_path.open("ab") as log:
-        process = subprocess.Popen(
-            [sys.executable, "-m", "artwall"],
-            cwd=Path(__file__).parents[2] / "backend",
-            env={**os.environ, **paths, **(environment or {}), "PORT": str(port)},
-            stdout=log,
-            stderr=subprocess.STDOUT,
-        )
+    process = start_server(
+        {**os.environ, **paths, **(environment or {}), "PORT": str(port)}, log_path
+    )
     try:
         wait_for_server(process, port)
         yield base_url
@@ -92,4 +87,4 @@ def running_server(
         raise
     finally:
         process.kill()
-        process.wait(timeout=5)
+        process.join(timeout=5)
