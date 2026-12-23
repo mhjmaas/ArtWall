@@ -1,4 +1,5 @@
 import { useId, useRef } from "react";
+import CardFoot from "@/components/CardFoot";
 import ChangesNote from "@/components/ChangesNote";
 import { usePageKeys } from "@/lib/keyboard";
 import LeaveQuestion from "@/components/LeaveQuestion";
@@ -6,6 +7,7 @@ import { isPlainLeftClick } from "@/lib/navigation/routing";
 import SourceForm from "./SourceForm";
 import SourceList from "./SourceList";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
+import { useRoomForCardFoot } from "@/hooks/useRoomForCardFoot";
 import { useSources } from "./useSources";
 import { WallWords } from "@/components/WallMessage";
 
@@ -22,14 +24,42 @@ export default function SourcesPage({ back, onClose }: SourcesPageProps) {
   const formId = useId();
   const windowRef = useRef<HTMLDivElement>(null);
   const keyboardSpace = useKeyboardSpace(true, windowRef);
+  const roomForFoot = useRoomForCardFoot();
   usePageKeys({ Escape: guard.requestLeave });
+
+  const actions = (
+    <>
+      <p role="status" className="edit-count">
+        <ChangesNote count={form.changes}>
+          {note ?? "Keys stay on your Artwall server."}
+        </ChangesNote>
+      </p>
+      {list && (
+        <button
+          type="submit"
+          form={formId}
+          className="button button-filled max-sm:px-3"
+          disabled={form.changes === 0}
+          aria-busy={form.saving}
+        >
+          {form.saving ? "Saving…" : "Save source"}
+        </button>
+      )}
+      {error && (
+        <p role="alert" className="detail-notice label-card">
+          {error}
+        </p>
+      )}
+      {guard.asking && <LeaveQuestion count={form.changes} guard={guard} />}
+    </>
+  );
 
   // As on the wall, the ledge comes first in the page and only looks last.
   return (
     <div className="wall-surface sources-page" style={keyboardSpace}>
       <div ref={windowRef} className="invisible fixed inset-y-0" />
       <header className="detail-header">
-        <div className="wall-ledge form-ledge ledge">
+        <div className="wall-ledge form-ledge cards-ledge ledge">
           <a
             href={back.href}
             className="button max-sm:px-3"
@@ -43,28 +73,7 @@ export default function SourcesPage({ back, onClose }: SourcesPageProps) {
           >
             {back.label}
           </a>
-          <p role="status" className="edit-count">
-            <ChangesNote count={form.changes}>
-              {note ?? "Keys stay on your Artwall server."}
-            </ChangesNote>
-          </p>
-          {list && (
-            <button
-              type="submit"
-              form={formId}
-              className="button button-filled max-sm:px-3"
-              disabled={form.changes === 0}
-              aria-busy={form.saving}
-            >
-              {form.saving ? "Saving…" : "Save source"}
-            </button>
-          )}
-          {error && (
-            <p role="alert" className="detail-notice label-card">
-              {error}
-            </p>
-          )}
-          {guard.asking && <LeaveQuestion count={form.changes} guard={guard} />}
+          {!roomForFoot && actions}
         </div>
       </header>
       <main className="sources-main">
@@ -81,6 +90,7 @@ export default function SourcesPage({ back, onClose }: SourcesPageProps) {
               form={form}
               onChanged={sources.replace}
               onEscape={guard.requestLeave}
+              foot={roomForFoot && <CardFoot aboveLedge>{actions}</CardFoot>}
             />
           </>
         ) : sources.loadError ? (

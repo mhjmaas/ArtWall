@@ -3,15 +3,18 @@ import LeaveQuestion from "@/components/LeaveQuestion";
 import DraftQuestion from "./DraftQuestion";
 import type { EditForm } from "./useEditing";
 
-interface EditLedgeProps {
+interface EditActionsProps {
   formId: string;
   form: EditForm;
   /** Back to the form, while the lookup has its place. */
   onBack: (() => void) | null;
 }
 
-/** The whole ledge while the form is open: the way out or back, and to save. */
-export default function EditLedge({ formId, form, onBack }: EditLedgeProps) {
+/**
+ * The way out of the form or back to it, and to save. They stand at the foot of the
+ * form, or are the whole ledge in smaller windows.
+ */
+export default function EditActions({ formId, form, onBack }: EditActionsProps) {
   const { saving, guard, error } = form;
   const count = form.review.changed.size;
   return (

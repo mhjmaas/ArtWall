@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import EditField from "@/components/EditField";
 import QuestionDialog from "@/components/QuestionDialog";
 import {
@@ -19,12 +19,14 @@ import type { SourceForm as SourceFormState } from "./useSources";
 const SIDE_BY_SIDE = "(width >= 64rem)";
 
 interface SourceFormProps {
-  /** Ties the form to its Save button on the ledge. */
+  /** Ties the form to its Save button, which is not in it. */
   id: string;
   form: SourceFormState;
   /** The source changed on the server, besides what is in the form. */
   onChanged: (source: Source) => void;
   onEscape: () => void;
+  /** Stays in view at the foot of the card. */
+  foot: ReactNode;
 }
 
 /** The settings of one source, with a way to try them. */
@@ -33,6 +35,7 @@ export default function SourceForm({
   form,
   onChanged,
   onEscape,
+  foot,
 }: SourceFormProps) {
   const { source, draft, problems, saving, opened, stops, change } = form;
   const headingId = useId();
@@ -227,6 +230,7 @@ export default function SourceForm({
         )}
       </form>
       <SourceTester form={form} />
+      {foot}
       {removing && source && (
         <QuestionDialog
           title={`Remove ${source.name}?`}

@@ -37,8 +37,14 @@ function differencesOf({ result, proposals, tags, filled }: ChosenResult): strin
     : `${result.source} has nothing that differs from yours.${rest}`;
 }
 
+interface FillBoxProps {
+  chosen: ChosenResult;
+  /** The foot of the form is in view, and tells that nothing is saved yet. */
+  besideForm?: boolean;
+}
+
 /** What the chosen result has, and the ways to use more than one value at once. */
-export default function FillBox({ chosen }: { chosen: ChosenResult }) {
+export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
   const { proposals, use, undoAll, filled, unsaved, saving } = chosen;
   const boxRef = useRef<HTMLDivElement>(null);
   const empty = proposals.filter(({ fillsEmpty }) => fillsEmpty);
@@ -50,7 +56,7 @@ export default function FillBox({ chosen }: { chosen: ChosenResult }) {
     <div ref={boxRef} className="fill-box outline-none" tabIndex={-1}>
       <p role="status">
         {outcome && <b className="fill-outcome">{outcome}</b>}{" "}
-        {unsaved && "Not saved yet. "}
+        {unsaved && !besideForm && "Not saved yet. "}
         {differencesOf(chosen)} {chosen.note}
       </p>
       {empty.length > 0 && (

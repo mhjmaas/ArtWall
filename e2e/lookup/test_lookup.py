@@ -105,7 +105,7 @@ def test_chosen_values_are_filled_in_and_saved(
         expect(box(page, "Style")).to_have_value("Post-Impressionism")
         expect(text(page, "Description")).to_have_value(DESCRIPTION)
         expect(differences).to_contain_text("4 fields filled in from Museum.")
-        expect(differences).to_contain_text("Not saved yet.")
+        expect(count(page)).to_have_text("4 changes, not saved yet")
         expect(differences).to_contain_text("Museum has one value that differs")
         button(page, "Use everything found").click()
         expect(text(page, "Title")).to_have_value("The Bedroom")

@@ -252,8 +252,8 @@ export default function SendPanel({
         <SendProblem sending={sending} onSetUp={onSetUp} />
       </div>
       <div className="send-panel-actions">
-        <SendNowButton sending={sending} onSetUp={onSetUp} />
         <CancelButton sending={sending} />
+        <SendNowButton sending={sending} onSetUp={onSetUp} />
       </div>
     </section>
   );

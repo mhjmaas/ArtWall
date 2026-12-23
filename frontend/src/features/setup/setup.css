@@ -15,7 +15,7 @@
     align-content: safe center;
     gap: 20px;
     width: 100%;
-    max-width: calc(1180px + 80px);
+    max-width: calc(var(--cards-width) + 80px);
     margin-inline: auto;
     padding: 16px max(14px, env(safe-area-inset-right)) 24px
       max(14px, env(safe-area-inset-left));

@@ -42,7 +42,7 @@ Two artists show the works of either one. An artist and a style show only works 
 
 **Edit** on an artwork's label changes its title, artist, year, style, kind, description, tags, and collections. Each field tells where its value came from. Edits are kept in Artwall, survive every rescan, and are never written to your files.
 
-Two people can edit the same artwork at once. Only the fields that you changed are saved, and the last one to save a field wins. Edits that you did not save stay in your browser, and the form offers them when you open it again.
+Two people can edit the same artwork at once. Only the fields that you changed are saved, and the last one to save a field wins. **Save details** is at the foot of the form, or at the bottom of a smaller screen. Edits that you did not save stay in your browser, and the form offers them when you open it again.
 
 **Look it up** searches your sources with the title and the artist. Pick a result, and use what you like from it. "Picture not shared" means that the source only shows the picture on its own page, such as The Met for works that may still be under copyright: follow the link to see it. Nothing is filled in by itself: the green box tells what you took from the result, and **Undo all** takes it out again. Nothing is stored until you save. Check a source's license before you share its descriptions outside your household.
 

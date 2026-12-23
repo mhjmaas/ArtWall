@@ -12,10 +12,10 @@ from pages.first_setup import (
     first_visit,
     go_to,
     heading,
-    ledge,
     press,
     step_count,
     summary_row,
+    way,
 )
 from pages.wikiart import codes, enter_keys, keys_box, wikiart_switch
 from support.fake_wikiart import WikiArt
@@ -132,7 +132,7 @@ def test_the_step_can_be_left_as_it_is(
         page.reload(wait_until="domcontentloaded")
         expect(heading(page)).to_have_text(ASKED)
         expect(met).not_to_be_checked()
-        ledge(page).get_by_role("button", name="Next").focus()
+        way(page, "Next").focus()
         page.keyboard.press("Enter")
         expect(heading(page)).to_have_text("How do you want to sort it?")
         press(page, "Back")

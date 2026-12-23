@@ -261,11 +261,9 @@ export function useEditing({
         guard: {
           ...guard,
           // What is being saved can no longer be taken back.
-          requestLeave: () => {
-            if (!session.saving) {
-              guard.requestLeave();
-            }
-          },
+          requestLeave: () => session.saving || guard.requestLeave(),
+          requestInstead: (action) =>
+            session.saving || guard.requestInstead(action),
           discard: () => {
             drafts.forget(session.original);
             guard.discard();

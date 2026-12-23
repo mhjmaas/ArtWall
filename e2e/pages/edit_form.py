@@ -6,6 +6,18 @@ from typing import Any
 
 from playwright.sync_api import Locator, Page, expect
 
+# Stands in for an on-screen keyboard: showKeyboard(height) opens one.
+KEYBOARD = """
+    const viewport = Object.assign(new EventTarget(), {
+        height: innerHeight, width: innerWidth, scale: 1, pageTop: 0, offsetTop: 0,
+    });
+    Object.defineProperty(window, 'visualViewport', { value: viewport });
+    window.showKeyboard = (height) => {
+        viewport.height = innerHeight - height;
+        viewport.dispatchEvent(new Event('resize'));
+    };
+"""
+
 
 def button(page: Page, name: str) -> Locator:
     """Return the button with exactly this name."""

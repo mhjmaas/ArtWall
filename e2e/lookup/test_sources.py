@@ -209,7 +209,7 @@ def test_unsaved_changes_are_not_lost_unasked(
             lambda: page.evaluate("history.back()"),
         ):
             leave()
-            expect(question(page)).to_contain_text("1 change is not saved yet.")
+            expect(question(page)).to_contain_text("1 unsaved change")
             button(page, "Keep editing").click()
             expect(question(page)).to_have_count(0)
             expect(name).to_have_value("Typed")

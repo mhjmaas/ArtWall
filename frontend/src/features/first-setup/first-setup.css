@@ -1,6 +1,6 @@
-/* The first-time setup: a step's question at the side, its label beside it, and
-   the way back and on along the ledge. They stand below each other until the
-   window has room for both side by side. */
+/* The first-time setup: a step's question at the side, its label beside it with
+   the way back and on at its foot. They stand below each other until the window has
+   room for both side by side, and the way back and on is along the ledge then. */
 
 @layer components {
   .first-setup {
@@ -16,7 +16,7 @@
     align-content: safe center;
     gap: 20px;
     width: 100%;
-    max-width: calc(1180px + 80px);
+    max-width: calc(var(--cards-width) + 80px);
     margin-inline: auto;
     padding: 20px max(14px, env(safe-area-inset-right)) 24px
       max(14px, env(safe-area-inset-left));
@@ -106,6 +106,32 @@
     letter-spacing: -0.015em;
     line-height: 1.12;
     text-wrap: balance;
+  }
+
+  /* The label can be any of several, so the foot hangs right below it. */
+  .first-setup-column {
+    min-width: 0;
+  }
+
+  .first-setup-column > .card-foot {
+    --card-side: 20px;
+
+    margin: 0;
+    padding-block: 14px 16px;
+    box-shadow: var(--shadow-label);
+    /* No shadow on the label that it belongs to. */
+    clip-path: inset(0 -40px -40px);
+  }
+
+  .first-setup-column:has(> .card-foot)
+    :is(input, textarea, select, button, a, li):not(.card-foot *) {
+    scroll-margin-block-end: calc(var(--ledge-height) + var(--card-foot-room));
+  }
+
+  /* A list that is open in the label goes over the foot. */
+  .first-setup-column > :has([role="listbox"]) {
+    position: relative;
+    z-index: 4;
   }
 
   .first-setup-hint {

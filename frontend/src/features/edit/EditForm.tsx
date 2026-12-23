@@ -1,8 +1,16 @@
-import { useEffect, useId, useLayoutEffect, useRef, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  type ReactNode,
+  type Ref,
+} from "react";
 import type { ChosenResult } from "./chosenResult";
 import type { SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
 import { fieldOrigin, namesOrigin, withName } from "./editRules";
+import EditNotes from "./EditNotes";
 import ElsewhereRow from "./ElsewhereRow";
 import FillBox from "./FillBox";
 import FoundRows from "./FoundRows";
@@ -20,7 +28,7 @@ const addCollection = (name: string) => `Add collection “${name}”`;
 const addStyle = (name: string) => `Add style “${name}”`;
 
 interface EditFormProps {
-  /** Ties the form to its Save button on the ledge. */
+  /** Ties the form to its Save button, which is not in it. */
   id: string;
   form: EditFormState;
   /** Counts how often saving was held up by a field that is not right. */
@@ -33,6 +41,8 @@ interface EditFormProps {
   resultsBeside: boolean;
   onEscape: () => void;
   lookupButtonRef: Ref<HTMLButtonElement>;
+  /** Stays in view at the foot of the card. */
+  foot: ReactNode;
   ref?: Ref<HTMLElement>;
 }
 
@@ -47,6 +57,7 @@ export default function EditForm({
   resultsBeside,
   onEscape,
   lookupButtonRef,
+  foot,
   ref,
 }: EditFormProps) {
   const headingId = useId();
@@ -281,17 +292,8 @@ export default function EditForm({
           }
         />
       </form>
-      {form.namesError && (
-        <p className="edit-note">
-          Existing names cannot be suggested at the moment.{" "}
-          <button type="button" className="text-link" onClick={form.retryNames}>
-            Try again
-          </button>
-        </p>
-      )}
-      <p className="edit-note">
-        Saved in Artwall only. Your picture file never changes.
-      </p>
+      <EditNotes form={form} />
+      {foot}
     </section>
   );
 }

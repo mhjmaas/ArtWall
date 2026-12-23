@@ -54,7 +54,9 @@ const CLOSED: LookupState = {
 };
 
 export interface Lookup extends LookupState {
-  /** There is room for the results beside the form. Otherwise they take its place. */
+  /** There is room for the artwork, the form, and the results beside each other. The
+   * form has its buttons at its own foot then. Otherwise the results take its place,
+   * and the buttons are on the ledge. */
   beside: boolean;
   show: (words: string) => void;
   /** Open with the results that the Curator considered for an artwork. */

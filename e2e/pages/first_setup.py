@@ -76,7 +76,7 @@ def heading(page: Page) -> Locator:
 
 
 def ledge(page: Page) -> Locator:
-    """Return the ledge of the setup, with the way back and on."""
+    """Return the ledge of the setup."""
     return page.locator(".first-setup .wall-ledge")
 
 
@@ -85,9 +85,15 @@ def step_count(page: Page) -> Locator:
     return ledge(page).get_by_role("status")
 
 
+def way(page: Page, name: str) -> Locator:
+    """Return the button that leads back or on: Back, Next, or Skip for now. It is at
+    the foot of the step's label, or on the ledge in smaller windows."""
+    return page.locator(".first-setup").get_by_role("button", name=name, exact=True)
+
+
 def press(page: Page, name: str) -> None:
-    """Press a button on the ledge: Back, Next, or Skip for now."""
-    ledge(page).get_by_role("button", name=name, exact=True).click()
+    """Press the button that leads back or on."""
+    way(page, name).click()
 
 
 def pass_the_frame(page: Page) -> None:

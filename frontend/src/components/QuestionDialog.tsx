@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
+import { placeOverFoot } from "@/lib/placeOverFoot";
 
 interface QuestionDialogProps {
   title: string;
@@ -10,7 +11,10 @@ interface QuestionDialogProps {
   onConfirm: () => void;
 }
 
-/** Asks before something is lost, on a small label above the ledge. */
+/**
+ * Asks before something is lost, on a small label above the ledge, or over the foot of
+ * the card that it is in.
+ */
 export default function QuestionDialog({
   title,
   text,
@@ -22,11 +26,17 @@ export default function QuestionDialog({
   const headingId = useId();
   const textId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const keepRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
+    const stopPlacing = dialog ? placeOverFoot(dialog) : undefined;
     dialog?.showModal();
-    // Gives the focus back to where it was, while it is still in the page.
-    return () => dialog?.close();
+    keepRef.current?.focus();
+    return () => {
+      stopPlacing?.();
+      // Gives the focus back to where it was, while it is still in the page.
+      dialog?.close();
+    };
   }, []);
 
   return (
@@ -49,19 +59,33 @@ export default function QuestionDialog({
         onKeep();
       }}
     >
-      <h2 id={headingId}>{title}</h2>
-      <p id={textId}>{text}</p>
+      <div className="question-words">
+        <h2 id={headingId}>{title}</h2>
+        <p id={textId}>{text}</p>
+      </div>
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          className="button"
+          onClick={({ detail: clicks }) => {
+            // It can be where the button was that asked, and be hit by the second
+            // click of a double click.
+            if (clicks <= 1) {
+              onConfirm();
+            } else {
+              keepRef.current?.focus();
+            }
+          }}
+        >
+          {confirmLabel}
+        </button>
+        <button
+          ref={keepRef}
+          type="button"
           className="button button-filled"
-          autoFocus
           onClick={onKeep}
         >
           {keepLabel}
-        </button>
-        <button type="button" className="button" onClick={onConfirm}>
-          {confirmLabel}
         </button>
       </div>
     </dialog>

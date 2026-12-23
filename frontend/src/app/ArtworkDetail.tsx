@@ -4,8 +4,9 @@ import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import { DetailNavigation } from "@/features/detail/DetailNavigation";
+import CardFoot from "@/components/CardFoot";
 import DetailPage from "./DetailPage";
-import EditLedge from "@/features/edit/EditLedge";
+import EditActions from "@/features/edit/EditActions";
 import EditPanels from "./EditPanels";
 import FavoriteButton from "@/features/detail/FavoriteButton";
 import OriginalProblem from "@/features/detail/OriginalProblem";
@@ -184,10 +185,19 @@ export default function ArtworkDetail({
     onSetUpFrames();
   };
   const several = frames.frames.length > 1;
+  const editActions = form && (
+    <EditActions
+      formId={formId}
+      form={form}
+      onBack={lookup.open && !lookup.beside ? lookup.close : null}
+    />
+  );
 
   const page = {
     wallHref: wallPath(filters),
-    onClose,
+    onClose: form ? () => form.guard.requestInstead(onClose) : onClose,
+    editing: form !== null,
+    saving: form?.saving,
     onEscape: form
       ? lookup.open
         ? lookup.close
@@ -242,7 +252,7 @@ export default function ArtworkDetail({
             positionText={positionText}
             isFirst={isFirst}
             isLast={isLast}
-            onMove={move}
+            onMove={form ? null : move}
           />
         )
       }
@@ -263,15 +273,7 @@ export default function ArtworkDetail({
       ledgeTask={
         sending.open && <SendLedge sending={sending} onSetUp={setUpFrames} />
       }
-      formLedge={
-        form && (
-          <EditLedge
-            formId={formId}
-            form={form}
-            onBack={lookup.open && !lookup.beside ? lookup.close : null}
-          />
-        )
-      }
+      formLedge={!lookup.beside && editActions}
       notice={
         state.loadError && (
           <ErrorNotice
@@ -304,6 +306,7 @@ export default function ArtworkDetail({
             stops={editing.stops}
             formRef={editFocus.panelRef}
             lookup={lookup}
+            foot={lookup.beside && <CardFoot>{editActions}</CardFoot>}
             sourcesHref={sourcesHref}
             onOpenSources={() => {
               rememberPlace();

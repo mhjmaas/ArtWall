@@ -12,7 +12,7 @@ export default function LeaveQuestion({ count, guard }: LeaveQuestionProps) {
   return (
     <QuestionDialog
       title="Leave without saving?"
-      text={`${count === 1 ? "1 change is" : `${count} changes are`} not saved yet.`}
+      text={count === 1 ? "1 unsaved change" : `${count} unsaved changes`}
       keepLabel="Keep editing"
       onKeep={guard.keepEditing}
       confirmLabel="Discard"

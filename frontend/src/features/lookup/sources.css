@@ -26,6 +26,17 @@
     overflow-wrap: anywhere;
   }
 
+  .source-card > .card-foot {
+    --card-end: 22px;
+  }
+
+  .source-card:has(> .card-foot)
+    :is(input, textarea, select, button, a, li):not(.card-foot *) {
+    scroll-margin-block-end: calc(
+      var(--keyboard-height, 0px) + var(--ledge-height) + var(--card-foot-room)
+    );
+  }
+
   .source-card h1,
   .source-title h2 {
     margin: 0;

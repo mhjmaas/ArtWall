@@ -12,11 +12,11 @@ from playwright.sync_api import Browser, Route, expect
 from pages.first_setup import (
     first_visit,
     heading,
-    ledge,
     pass_the_frame,
     press,
     step_count,
     summary_row,
+    way,
 )
 from pages.passing_frames import passing_frames
 from pages.setup import holds, mark
@@ -167,7 +167,7 @@ def test_step_one_shows_the_first_scan_and_offers_the_frame_meanwhile(
         expect(scan).to_contain_text(
             "With 80,000 pictures, that takes about 15 minutes."
         )
-        expect(ledge(page).get_by_role("button", name="Next")).to_be_hidden()
+        expect(way(page, "Next")).to_be_hidden()
         expect(passing_frames(page)).to_be_visible()
         scan.get_by_role("button", name="Connect your Frame meanwhile").click()
         expect(heading(page)).to_have_text("Do you have a Frame TV?")
@@ -228,7 +228,7 @@ def test_the_steps_work_with_the_keyboard(
         page.keyboard.press("Enter")
 
         expect(heading(page)).to_have_text("Who does the work?")
-        ledge(page).get_by_role("button", name="Back").focus()
+        way(page, "Back").focus()
         page.keyboard.press("Enter")
         expect(heading(page)).to_have_text("Do you have a Frame TV?")
 

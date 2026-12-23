@@ -19,7 +19,11 @@ interface DetailPageProps {
   ledgeActions?: ReactNode;
   /** Takes the place of everything on the ledge while the label hangs below. */
   ledgeTask?: ReactNode;
-  /** Takes the place of the whole ledge, in every layout, for typing in a form. */
+  /** The details are being edited, so the ledge only leads back to the wall. */
+  editing?: boolean;
+  /** The details are being saved, so the page cannot be left. */
+  saving?: boolean;
+  /** Takes the place of the whole ledge, where a form has no foot of its own. */
   formLedge?: ReactNode;
   /** A small label just above the ledge. */
   notice?: ReactNode;
@@ -40,6 +44,8 @@ export default function DetailPage({
   navigation,
   ledgeActions,
   ledgeTask,
+  editing = false,
+  saving = false,
   formLedge,
   notice,
   mainRef,
@@ -50,7 +56,7 @@ export default function DetailPage({
   const ownMainRef = useRef<HTMLElement>(null);
   const shownRef = mainRef ?? ownMainRef;
   const windowRef = useRef<HTMLDivElement>(null);
-  const keyboardSpace = useKeyboardSpace(Boolean(formLedge), windowRef);
+  const keyboardSpace = useKeyboardSpace(editing, windowRef);
   usePageKeys(covered ? {} : { Escape: onEscape });
 
   // As on the wall, the ledge comes first in the page and only looks last.
@@ -73,6 +79,7 @@ export default function DetailPage({
               href={wallHref}
               className="button justify-self-start"
               aria-label="Back to wall"
+              aria-disabled={saving}
               onClick={(event) => {
                 if (isPlainLeftClick(event)) {
                   event.preventDefault();
@@ -97,10 +104,10 @@ export default function DetailPage({
               {ledgeActions && (
                 <div className="detail-ledge-actions">{ledgeActions}</div>
               )}
-              <RandomLedgeButton random={random} />
+              {!editing && <RandomLedgeButton random={random} />}
             </div>
           </div>
-          {random.error ? (
+          {random.error && !editing ? (
             <RandomNotice
               random={random}
               className="detail-notice"

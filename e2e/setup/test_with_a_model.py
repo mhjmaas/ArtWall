@@ -21,6 +21,7 @@ from pages.first_setup import (
     step_count,
     summary_row,
     tried,
+    way,
 )
 from pages.lists import question
 from pages.setup import mark
@@ -52,7 +53,7 @@ def test_with_a_model_the_curator_suggests_the_lists_and_starts(
         expect(
             page.get_by_role("heading", name="The Curator’s suggestion")
         ).to_be_visible()
-        expect(ledge(page).get_by_role("button", name="Next")).to_be_hidden()
+        expect(way(page, "Next")).to_be_hidden()
         page.get_by_role("button", name="Use these lists").click()
         question(page).get_by_role("button", name="Use them").click()
 
@@ -85,7 +86,7 @@ def test_connecting_a_model_on_a_phone(
         pass_the_frame(page)
         enter(page, "Address", f"{NOWHERE}/v1")
         expect(link(page)).to_contain_text("Nothing answers at this address")
-        expect(ledge(page).get_by_role("button", name="Skip for now")).to_be_visible()
+        expect(way(page, "Skip for now")).to_be_visible()
         address, key = (
             field(page, name).bounding_box()
             for name in ("Address", "API key, if it needs one")
@@ -120,7 +121,7 @@ def test_a_stopped_suggestion_leaves_the_starter_lists_on_step_five(
         expect(
             page.get_by_role("heading", name="The Curator is studying your art")
         ).to_be_visible()
-        expect(ledge(page).get_by_role("button", name="Next")).to_be_hidden()
+        expect(way(page, "Next")).to_be_hidden()
         page.get_by_role("button", name="Stop, and use the starter lists").click()
 
         expect(

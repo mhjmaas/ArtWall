@@ -38,7 +38,8 @@ interface DetailNavigationProps {
   positionText: string;
   isFirst: boolean;
   isLast: boolean;
-  onMove: (side: Side) => void;
+  /** Null while the artwork has to stay, which leaves only its position. */
+  onMove: ((side: Side) => void) | null;
 }
 
 /** The ledge's buttons to the artworks before and after the one on the wall. */
@@ -48,6 +49,11 @@ export function DetailNavigation({
   isLast,
   onMove,
 }: DetailNavigationProps) {
+  if (!onMove) {
+    return (
+      <p className="detail-navigation detail-position m-0">{positionText}</p>
+    );
+  }
   return (
     <nav className="detail-navigation" aria-label="Artworks beside this one">
       <MoveButton side="previous" atEnd={isFirst} onMove={onMove} />

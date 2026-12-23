@@ -1,4 +1,4 @@
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import { chosenResult } from "@/features/edit/chosenResult";
 import EditForm from "@/features/edit/EditForm";
 import FillBox from "@/features/edit/FillBox";
@@ -14,6 +14,8 @@ interface EditPanelsProps {
   stops: number;
   formRef: Ref<HTMLElement>;
   lookup: Lookup;
+  /** Stays in view at the foot of the form. */
+  foot: ReactNode;
   sourcesHref: string;
   onOpenSources: () => void;
 }
@@ -25,6 +27,7 @@ export default function EditPanels({
   stops,
   formRef,
   lookup,
+  foot,
   sourcesHref,
   onOpenSources,
 }: EditPanelsProps) {
@@ -47,6 +50,7 @@ export default function EditPanels({
           resultsBeside={open}
           onEscape={open ? lookup.close : form.guard.requestLeave}
           lookupButtonRef={focus.sideButtonRef}
+          foot={foot}
         />
       )}
       {open && (
@@ -56,7 +60,7 @@ export default function EditPanels({
           sourcesHref={sourcesHref}
           // What is being saved must not be left.
           onOpenSources={form.saving ? null : onOpenSources}
-          foot={beside && chosen && <FillBox chosen={chosen} />}
+          foot={beside && chosen && <FillBox chosen={chosen} besideForm />}
         />
       )}
     </>

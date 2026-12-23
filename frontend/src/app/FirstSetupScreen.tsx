@@ -27,7 +27,7 @@ interface FirstSetupScreenProps {
   onCurating: () => void;
 }
 
-/** Where a step leads, along the ledge. */
+/** Where a step leads: back, past it, or on. */
 interface Ways {
   back?: Step;
   skip?: Step;

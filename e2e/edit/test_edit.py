@@ -12,6 +12,7 @@ from playwright.sync_api import Browser, Route, expect
 from pages.controls import expect_own_look
 from pages.detail import label_of, middle_of_picture, opened_artwork
 from pages.edit_form import (
+    KEYBOARD,
     box,
     button,
     count,
@@ -236,18 +237,8 @@ def test_phone_has_one_column_above_its_keyboard(
     browser: Browser, described: Path, tmp_path: Path
 ) -> None:
     """A small picture on top, text that iOS does not zoom, and the ledge in reach."""
-    keyboard = """
-        const viewport = Object.assign(new EventTarget(), {
-            height: innerHeight, width: innerWidth, scale: 1, pageTop: 0, offsetTop: 0,
-        });
-        Object.defineProperty(window, 'visualViewport', { value: viewport });
-        window.showKeyboard = (height) => {
-            viewport.height = innerHeight - height;
-            viewport.dispatchEvent(new Event('resize'));
-        };
-    """
     with opened_artwork(browser, described, tmp_path / "data", **PHONE) as page:
-        page.add_init_script(keyboard)
+        page.add_init_script(KEYBOARD)
         page.reload()
         open_form(page)
         picture = page.locator(".detail-picture").bounding_box()

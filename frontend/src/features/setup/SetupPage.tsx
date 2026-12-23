@@ -42,7 +42,7 @@ export default function SetupPage({
   return (
     <div className="wall-surface setup-page">
       <header className="detail-header">
-        <div className="wall-ledge form-ledge ledge">
+        <div className="wall-ledge form-ledge cards-ledge ledge">
           <a
             href={back.href}
             className="button max-sm:px-3"

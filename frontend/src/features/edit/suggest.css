@@ -87,6 +87,11 @@
     inset-inline: 0;
   }
 
+  /* The last fields have no room below them, where the foot of the form is. */
+  .edit-form:has(> .card-foot) .edit-names .suggest-list {
+    inset-block: auto calc(100% + 2px);
+  }
+
   .suggest-list li {
     padding: 7px 12px 8px;
     cursor: pointer;

@@ -148,8 +148,8 @@
       scrollbar-width: thin;
     }
 
-    .edit-form :is(input, textarea, select, button, li) {
-      scroll-margin-block: 16px;
+    .edit-form form :is(input, textarea, select, button, li, .suggest-list) {
+      scroll-margin-block: 16px var(--card-foot-room);
     }
   }
 }

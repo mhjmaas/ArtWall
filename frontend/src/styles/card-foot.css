@@ -1,0 +1,68 @@
+/* The foot of a card, with what finishes the work in it: how much has changed, the
+   way out, and the main button last. It stays in view while the card scrolls. The
+   ledge is only for getting around then, and stands in line with the cards. */
+
+@layer components {
+  .card-foot {
+    /* What the card has below and beside its content. */
+    --card-end: 20px;
+    --card-side: 26px;
+
+    position: sticky;
+    z-index: 3;
+    /* The card's own space below comes after it, when all of the card is seen. */
+    bottom: calc(-1 * var(--card-end));
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    margin: 18px calc(-1 * var(--card-side)) calc(-1 * var(--card-end));
+    padding: 12px var(--card-side) 14px;
+    border-top: 1px solid var(--color-label-line);
+    /* The card has one already. */
+    box-shadow: none;
+  }
+
+  /* In a page that scrolls as a whole, it stays above the ledge. */
+  .card-foot-above-ledge {
+    bottom: calc(
+      var(--ledge-height) + env(safe-area-inset-bottom) +
+        var(--keyboard-height, 0px)
+    );
+  }
+
+  /* First to read, and after the way out in the page, as on the ledge. */
+  .card-foot .edit-count {
+    order: -1;
+    color: var(--surface-soft);
+    line-height: 1.3;
+    text-align: start;
+  }
+
+  .card-foot .detail-notice {
+    position: static;
+    flex: 1 0 100%;
+    order: -2;
+    padding: 0;
+    box-shadow: none;
+    font-weight: 700;
+  }
+
+  /* It is in view already, so pressing one scrolls nothing. */
+  .card-foot .button {
+    scroll-margin-block: 0;
+  }
+
+  /* As in useRoomForCardFoot.ts. The ledge has a class more, because wall.css comes
+     later and sets its padding too. */
+  @media (width >= 64rem) and (height >= 40rem) {
+    .wall-ledge.cards-ledge {
+      padding-inline: max(
+        40px,
+        env(safe-area-inset-left),
+        (100% - var(--cards-width)) / 2
+      );
+    }
+  }
+}
