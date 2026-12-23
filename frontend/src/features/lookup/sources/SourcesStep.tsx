@@ -1,10 +1,10 @@
 import { useState } from "react";
-import type { Source } from "./sourceApi";
-import { useSourceList } from "./useSourceList";
-import { useWebSearch } from "./web/useWebSearch";
-import ConnectionFields from "./web/ConnectionFields";
-import { isConnected } from "./web/api";
-import { aboutWebSearch } from "./web/words";
+import type { Source } from "./api";
+import { useSourceList } from "@/features/lookup/sources/hooks/useSourceList";
+import { useWebSearch } from "@/features/lookup/web/useWebSearch";
+import ConnectionFields from "@/features/lookup/web/ConnectionFields";
+import { isConnected } from "@/features/lookup/web/api";
+import { aboutWebSearch } from "@/features/lookup/web/words";
 import { WIKIART_ID } from "./wikiArtApi";
 import WikiArtKeys from "./WikiArtKeys";
 

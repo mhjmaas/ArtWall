@@ -1,7 +1,7 @@
 import { useId } from "react";
 import EditField from "@/components/EditField";
-import type { Source } from "./sourceApi";
-import { useContact } from "./useContact";
+import type { Source } from "@/features/lookup/sources/api";
+import { useContact } from "@/features/lookup/sources/hooks/useContact";
 import { inWords } from "./words";
 
 /** Which sources receive the contact address, and what they get without it. */

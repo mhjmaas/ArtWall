@@ -7,14 +7,14 @@ import {
   WIKIPEDIA_ID,
   type Source,
   type SourceTextField,
-} from "./sourceApi";
+} from "@/features/lookup/sources/api";
 import { SIDE_BY_SIDE } from "./layout";
-import SourceLimits from "./SourceLimits";
-import SourceTester from "./SourceTester";
-import { WIKIART_ID } from "./wikiArtApi";
-import WikiArtKeys from "./WikiArtKeys";
+import SourceLimits from "@/features/lookup/sources/SourceLimits";
+import SourceTester from "@/features/lookup/sources/SourceTester";
+import { WIKIART_ID } from "@/features/lookup/sources/wikiArtApi";
+import WikiArtKeys from "@/features/lookup/sources/WikiArtKeys";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import type { SourceForm as SourceFormState } from "./useSources";
+import type { SourceForm as SourceFormState } from "@/features/lookup/sources/hooks/useSources";
 
 interface SourceFormProps {
   /** Ties the form to its Save button, which is not in it. */

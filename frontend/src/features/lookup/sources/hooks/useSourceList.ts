@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { reasonOf } from "@/lib/api";
-import { requestSources, switchSource, type Source } from "./sourceApi";
+import { requestSources, switchSource, type Source } from "@/features/lookup/sources/api";
 
 export interface SourceListState {
   /** In search order. Null until they are loaded. */

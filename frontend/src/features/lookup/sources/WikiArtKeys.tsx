@@ -2,8 +2,8 @@ import { useId, type ComponentProps } from "react";
 import ConnectionBox from "@/components/ConnectionBox";
 import EditField from "@/components/EditField";
 import { ExternalIcon } from "@/components/icons";
-import type { Source } from "./sourceApi";
-import { useWikiArtKeys, type WikiArtKeysState } from "./useWikiArtKeys";
+import type { Source } from "./api";
+import { useWikiArtKeys, type WikiArtKeysState } from "@/features/lookup/sources/hooks/useWikiArtKeys";
 import { KEYS_PAGE, type Codes } from "./wikiArtApi";
 
 type Words = Pick<

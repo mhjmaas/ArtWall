@@ -31,8 +31,8 @@
 @import "../features/edit/found-values.css";
 @import "../features/wall/menu.css";
 @import "../features/wall/menu-rows.css";
-@import "../features/lookup/sources.css";
-@import "../features/lookup/source-choices.css";
+@import "../features/lookup/sources/sources.css";
+@import "../features/lookup/sources/source-choices.css";
 @import "../features/setup/setup.css";
 @import "../features/first-setup/first-setup.css";
 @import "../features/folders/folders.css";

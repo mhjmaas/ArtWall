@@ -9,7 +9,7 @@ import { useProposing } from "@/features/lists/useProposing";
 import FrameStep from "@/features/frames/FrameStep";
 import type { Frames } from "@/hooks/useFrames";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
-import SourcesStep from "@/features/lookup/SourcesStep";
+import SourcesStep from "@/features/lookup/sources/SourcesStep";
 import ScanProgress from "@/features/first-setup/ScanProgress";
 import StepPanel from "@/features/first-setup/StepPanel";
 import type { Step } from "@/features/first-setup/api";

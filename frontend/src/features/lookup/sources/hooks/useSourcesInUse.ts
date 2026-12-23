@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { requestSources } from "./sourceApi";
-import { requestWebSearch } from "./web/api";
+import { requestSources } from "@/features/lookup/sources/api";
+import { requestWebSearch } from "@/features/lookup/web/api";
 
 export interface SourcesInUse {
   /** The names of the metadata sources that are on. */

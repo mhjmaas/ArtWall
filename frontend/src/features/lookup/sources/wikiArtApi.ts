@@ -2,7 +2,7 @@
 
 import { isRecord, requestValidated } from "@/lib/api";
 import { inPlainWords, isTold, type Told } from "@/lib/told";
-import { isSource, type Source } from "./sourceApi";
+import { isSource, type Source } from "./api";
 
 export const WIKIART_ID = "wikiart";
 /** Where WikiArt shows a user their keys, once they signed in. */

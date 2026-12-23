@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { fieldProblems, reasonOf } from "@/lib/api";
-import { requestContact, saveContact } from "./sourceApi";
+import { requestContact, saveContact } from "@/features/lookup/sources/api";
 
 export interface Contact {
   address: string;

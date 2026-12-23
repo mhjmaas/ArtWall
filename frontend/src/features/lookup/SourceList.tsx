@@ -1,8 +1,8 @@
 import ContactField from "./ContactField";
-import { WIKIPEDIA_ID, type Source } from "./sourceApi";
+import { WIKIPEDIA_ID, type Source } from "@/features/lookup/sources/api";
 import type { WebSearch } from "./web/api";
 import { webSearchNote } from "./web/words";
-import { WIKIART_ID } from "./wikiArtApi";
+import { WIKIART_ID } from "@/features/lookup/sources/wikiArtApi";
 
 /** What a user may want to know about a source before opening it. */
 function sourceNote(source: Source): string {

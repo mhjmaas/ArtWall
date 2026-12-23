@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { fieldProblems, reasonOf } from "@/lib/api";
-import type { Source } from "./sourceApi";
-import { checkCodes, removeCodes, type Codes } from "./wikiArtApi";
+import type { Source } from "@/features/lookup/sources/api";
+import { checkCodes, removeCodes, type Codes } from "@/features/lookup/sources/wikiArtApi";
 
 /** After this long without typing, both keys are complete. WikiArt lets Artwall
  * check only ten times an hour, so not after every letter. */

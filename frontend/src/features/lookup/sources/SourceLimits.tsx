@@ -4,8 +4,8 @@ import {
   AT_ONCE_CHOICES,
   defaultLimits,
   type SourceTextField,
-} from "./sourceApi";
-import type { SourceForm } from "./useSources";
+} from "./api";
+import type { SourceForm } from "@/features/lookup/sources/hooks/useSources";
 
 const PART = ["per_minute", "at_once", "per_hour", "header_name", "header_value"];
 

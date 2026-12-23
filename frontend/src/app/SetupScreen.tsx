@@ -11,7 +11,7 @@ import { useProposing } from "@/features/lists/useProposing";
 import {
   useSourcesInUse,
   type SourcesInUse,
-} from "@/features/lookup/useSourcesInUse";
+} from "@/features/lookup/sources/hooks/useSourcesInUse";
 import SetupPage from "@/features/setup/SetupPage";
 import StartOverPanel from "@/features/starting-over/StartOverPanel";
 import FramesPanel from "@/features/frames/FramesPanel";

@@ -3,7 +3,7 @@ import { useFolders } from "@/features/folders/useFolders";
 import ReadyStep from "@/features/first-setup/ReadyStep";
 import type { Step } from "@/features/first-setup/api";
 import { useLists } from "@/features/lists/useLists";
-import { useSourcesInUse } from "@/features/lookup/useSourcesInUse";
+import { useSourcesInUse } from "@/features/lookup/sources/hooks/useSourcesInUse";
 
 interface FirstSetupReadyProps {
   /** What the user calls the Frame, or null without one. */
