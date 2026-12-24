@@ -19,6 +19,12 @@ SNOW = {
     "image_id": "right",
 }
 STILL_SILENT = "Museum did not answer, so this work is worth curating again."
+"""What the notes tell the user."""
+SILENT_AGAIN = (
+    "Artwall asked Museum again, still without an answer. Artwall adds that to your"
+    " notes itself."
+)
+"""What the Curator hears."""
 
 
 def told_again(script: Script) -> dict[str, Any]:
@@ -41,16 +47,16 @@ def first_new(script: Script) -> str:
 def looking_at_it(artwork: str) -> Turn:
     def calls(script: Script) -> Calls:
         return [
-            ("look_at_picture", {"id": artwork}),
-            ("look_at_found_picture", {"reference": first_new(script)}),
+            ("look_at_picture", {"of": artwork}),
+            ("look_at_picture", {"of": first_new(script)}),
         ]
 
     return calls
 
 
-def saving_it(artwork: str) -> Turn:
+def saving_it() -> Turn:
     def calls(script: Script) -> Calls:
-        given = {"id": artwork, "verdict": "the same work", "notes": "The same."}
+        given = {"verdict": "the same work", "notes": "The same."}
         return [("save_details", {**given, "result": first_new(script), **CHOSEN})]
 
     return calls

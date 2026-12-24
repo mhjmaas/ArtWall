@@ -1,157 +1,111 @@
-"""The tools that go through the works of an artist, for a work whose file has a wrong
-title: listing them, and finding those whose pictures are closest to the user's."""
+"""The tool that goes through the works of an artist, for a work whose file has a wrong
+title: it lists them, or finds those whose pictures are closest to the user's."""
 
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
-from typing import Annotated
+from dataclasses import replace
 
-from pydantic import Field
 from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.curator.exceptions import WIKIART_LAST, RefusedError, ToolProblemError
+from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.situations import Situation
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import UNREADABLE, Page
 from artwall.curator.tools.compared import (
-    SECONDS_TO_DECIDE,
     Like,
-    how_close,
+    Users,
     passed_by,
     remember_compared,
     users_work,
 )
 from artwall.curator.tools.listing import Works, works_in
 from artwall.curator.tools.places import file_names_of
-from artwall.curator.tools.searching import result_for_model, switched_on, waiting
+from artwall.curator.tools.searching import FoundAnswer, Told
+from artwall.curator.tools.where import GivenWhere, looking
+from artwall.curator.tools.words import Artist
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Compared, compare
 from artwall.lookup.by_artist.likely import likely_first
-from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.picture import UnusablePictureError
 from artwall.lookup.source import Source
-from artwall.lookup.spent import SourceSpentError
 
 DOING = "list an artist’s works"
 PAGE_SIZE = 50
+ON_A_PAGE = ("source", "reference", "title", "artist", "year", "has_picture")
+"""What tells the works on a page apart, of which there is no room for the rest."""
 CLOSEST = 10
 COMPARE_SECONDS = 90.0
 """How long one call compares pictures. A task has several times as much."""
-Artist = Annotated[
-    str, Field(min_length=1, max_length=200, description="The artist’s full name.")
-]
-OTHERS_FIRST = "Ask the other sources first, with list_artist_works."
 TELL_SECONDS = 0.5
 """How often users see how many pictures it has compared, at most."""
-GO_ON = (
-    "There was no time to compare the rest. When one of these is clearly the same"
-    " work, save it now. Only when none is, ask again with the same artist and picture"
-    " to go on."
-)
-LOOK_NOW = (
-    "The first picture shows the same work, so the rest was not compared. Look at it"
-    " and at the user's picture, and save it now. Only when you see that it is another"
-    " work after all, ask again with the same artist and picture to go on."
-)
-SAVE_NOW = (
-    "The first picture shows the same work, so the rest was not compared. When it is by"
-    " the same artist, it is the same work, also when its title differs: save it now."
-    " Only when the artist is another, ask again to go on."
-)
-DECIDE = (
-    "This task has no time to compare the rest. Decide with those that were compared,"
-    " and say in the notes how many are left."
-)
-
-
-@dataclass(frozen=True)
-class ListAnswer(Answer):
-    """What the sources have of an artist, and which works those are."""
-
-    value: dict[str, object]
 
 
 async def list_artist_works(
-    ctx: RunContext[Workbench], artist: Artist, like: Like = None, page: Page = 1
+    ctx: RunContext[Workbench],
+    artist: Artist,
+    like: Like = None,
+    where: GivenWhere = None,
+    page: Page = 1,
 ) -> Answer:
-    """List the works of an artist that the sources have, 50 to a page.
+    """List the works of an artist, for a work that a search does not find.
 
-    With like, Artwall compares their pictures with that of the user's work, and
-    returns only the 10 closest, the closest first. One with same_picture shows the
-    same work. Any other can be another work, however close it is, so look at both
-    before you say that it is the same.
+    Artwall compares their pictures with that of the user's work, and returns the 10
+    closest: one with same_picture shows the same work. Any other can be another work,
+    however high its closeness. When some are left, ask again to go on with those.
+    Without a work to compare with, it returns all works, 50 to a page.
     """
-    in_use = await switched_on(ctx.deps)
-    if in_use.none:
-        raise ToolProblemError(DOING, "No source is switched on.")
-    answer = await listed_works(ctx, in_use.first, artist, like, page)
-    # Not before they answered, because a model may ask WikiArt in the same turn.
-    ctx.deps.listed_others.add(artist_key(artist))
-    return answer
-
-
-async def list_artist_works_in_wikiart(
-    ctx: RunContext[Workbench], artist: Artist, like: Like = None, page: Page = 1
-) -> Answer:
-    """List the works of an artist that WikiArt has, as list_artist_works does for
-    the other sources. Use it only when none of those has the same work."""
-    in_use = await switched_on(ctx.deps)
-    if in_use.wikiart is None:
-        raise ToolProblemError(DOING, "WikiArt is switched off.")
-    if in_use.first and artist_key(artist) not in ctx.deps.listed_others:
-        raise RefusedError(WIKIART_LAST, OTHERS_FIRST)
-    try:
-        return await listed_works(ctx, [in_use.wikiart], artist, like, page)
-    except SourceSpentError as spent:
-        raise waiting(ctx.deps, spent) from spent
+    workbench = ctx.deps
+    look = await looking(workbench, artist, where, DOING, by_artist=True)
+    users = await users_work(workbench, like, DOING)
+    return await listed_works(workbench, look.sources, look.words, users, page)
 
 
 async def listed_works(
-    ctx: RunContext[Workbench],
+    workbench: Workbench,
     sources: list[Source],
     artist: str,
-    like: str | None,
+    users: Users | None,
     page: int = 1,
-    seconds: float | None = None,
-) -> ListAnswer:
-    """List the works of an artist in these sources, as the tools do. With seconds, each
-    has to answer within those."""
+    most_seconds: float | None = None,
+) -> FoundAnswer:
+    """List the works of an artist in these sources, a page of them or those that are
+    closest to the user's work. With the most seconds that a source may take, each has
+    to answer within those, and within its share of the time that is left."""
     # Before asking the sources, which can take long.
-    ctx.deps.doing(f"Looking up the works by {artist}")
-    compared_with = await users_work(ctx, like, DOING)
-    artwork_id = compared_with[0].id if compared_with else None
-    listed = await works_in(ctx.deps, sources, artist, artwork_id, seconds)
+    workbench.doing(f"Looking up the works by {artist}")
+    artwork_id = users[0].id if users else None
+    listed = await works_in(workbench, sources, artist, artwork_id, most_seconds)
     works, steps = listed.works, listed.steps
-    if compared_with is None:
-        found = _on_page(ctx.deps, works, page)
-    else:
-        found, step = await _closest(ctx.deps, works, *compared_with, artist)
-        steps += [step] if works else []
-    return ListAnswer(
-        {"sources": listed.told, **found},
+    failed = frozenset(listed.failed)
+    if users is None:
+        value = {"sources": listed.told, **_on_page(workbench, works, page)}
+        return FoundAnswer(value, tuple(steps), failed=failed)
+    compared, closest = await _closest(workbench, works, *users, artist)
+    steps += [f"Compared the picture with {_number(compared)}"] if works else []
+    goes_on = workbench.seconds_to_spare() > COMPARE_SECONDS / 3
+    return FoundAnswer(
+        {
+            "sources": listed.told,
+            "works": [one.with_source for one in closest],
+            "pictures": _counted(compared, goes_on),
+        },
         tuple(steps),
-        failed=frozenset(listed.failed),
+        failed=failed,
+        situations=_situations(compared, goes_on),
+        results=tuple(closest),
     )
 
 
 def _on_page(workbench: Workbench, works: Works, page: int) -> dict[str, object]:
-    """Return a page of the works, with what tells them apart."""
+    """Return a page of the works."""
     start = (page - 1) * PAGE_SIZE
-    shown = works[start : start + PAGE_SIZE]
+    shown = _remembered(workbench, works[start : start + PAGE_SIZE])
     return {
         "works": [
-            {
-                "reference": reference,
-                "source": source.name,
-                "title": result.title,
-                "artist": result.artist,
-                "year": result.year,
-                "has_picture": result.picture is not None,
-            }
-            for reference, (source, result) in zip(
-                _remembered(workbench, shown), shown, strict=True
-            )
+            {name: told for name, told in one.with_source.items() if name in ON_A_PAGE}
+            for one in shown
         ],
         "page": page,
         "pages": -(-len(works) // PAGE_SIZE),
@@ -164,8 +118,8 @@ async def _closest(
     record: ArtworkRecord,
     picture: bytes,
     artist: str,
-) -> tuple[dict[str, object], str]:
-    """Return the works whose pictures are closest, and the step that it took.
+) -> tuple[Compared, list[Told]]:
+    """Return what came of comparing the works, and those whose pictures are closest.
 
     It starts with those whose titles are most like the user's, and stops when it
     recognizes the work, for the model to look at. When the model asks again, it goes
@@ -181,51 +135,44 @@ async def _closest(
 
     titles = (record.title, *file_names_of(record))
     works = likely_first(works, titles, artist, record.year)
-    seconds = min(COMPARE_SECONDS, workbench.seconds_left() - SECONDS_TO_DECIDE)
     try:
         compared = await compare(
             picture,
             works,
             workbench.library.courtesy,
-            seconds=max(0.0, seconds),
+            seconds=workbench.seconds_for(COMPARE_SECONDS),
             passed=passed_by(workbench, record),
             on_compared=tell,
         )
     except UnusablePictureError as error:
         raise ToolProblemError(DOING, UNREADABLE) from error
-    can_go_on = workbench.seconds_left() - SECONDS_TO_DECIDE > COMPARE_SECONDS / 3
     remember_compared(workbench, record, works, compared)
-    look = LOOK_NOW if workbench.sees_pictures else SAVE_NOW
-    what_next = look if compared.recognized else GO_ON if can_go_on else DECIDE
     closest = compared.closest[:CLOSEST]
-    shown = [works[close.number] for close in closest]
-    found: dict[str, object] = {
-        "works": [
-            {
-                "source": source.name,
-                **how_close(close),
-                **result_for_model(reference, result),
-            }
-            for close, reference, (source, result) in zip(
-                closest, _remembered(workbench, shown), shown, strict=True
-            )
-        ],
-        "pictures": _counted(compared, what_next),
-    }
-    return found, f"Compared the picture with {_number(compared)}"
+    shown = _remembered(workbench, [works[close.number] for close in closest])
+    return compared, [
+        replace(one, close=close) for one, close in zip(shown, closest, strict=True)
+    ]
 
 
-def _remembered(workbench: Workbench, works: Works) -> list[str]:
-    """Give each work a reference, which the task can save it by."""
-    references = [
-        workbench.library.recent.remember(source, [result])[0]
+def _remembered(workbench: Workbench, works: Works) -> list[Told]:
+    """Give each work a reference, by which the task knows it."""
+    told = [
+        Told(source, workbench.library.recent.remember(source, [result])[0], result)
         for source, result in works
     ]
-    workbench.references.update(references)
-    return references
+    workbench.references.update(one.reference for one in told)
+    return told
 
 
-def _counted(compared: Compared, what_next: str) -> dict[str, object]:
+def _situations(compared: Compared, goes_on: bool) -> tuple[Situation, ...]:
+    if compared.recognized:
+        return ("recognized",)
+    if not compared.left:
+        return ()
+    return ("works left",) if goes_on else ("no time left",)
+
+
+def _counted(compared: Compared, goes_on: bool) -> dict[str, object]:
     """Tell what was compared, and what was not, so that nothing goes unnoticed."""
     counted: dict[str, object] = {"compared": len(compared.closest)}
     if compared.without_picture:
@@ -233,7 +180,7 @@ def _counted(compared: Compared, what_next: str) -> dict[str, object]:
     if compared.unusable:
         counted["could_not_be_fetched_or_read"] = compared.unusable
     if compared.left:
-        counted |= {"left": compared.left, "next": what_next}
+        counted |= {"left": compared.left, "time_to_go_on": goes_on}
     return counted
 
 

@@ -23,14 +23,13 @@ from pathlib import Path
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.search_text import name_key
 from artwall.catalog.active_filters import NO_FILTERS
 from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
 from artwall.curator.connection import Limits
 from artwall.curator.curating.report import Tried, Way, report_page
-from artwall.curator.curating.task import MOST_TOGETHER, curating_task, grouped
+from artwall.curator.curating.task import curating_task
 from artwall.curator.curating.tool import Saved
 from artwall.curator.curator import Curator
 from artwall.curator.log import CuratorLog
@@ -52,35 +51,17 @@ from artwall.lookup.web.sites import website
 from artwall.thumbnails.store import ThumbnailStore
 
 WAYS: dict[str, Way] = {
-    "one+at-once": Way("One work per task, several steps at once", "one", True),
-    "one+step-by-step": Way("One work per task, one step at a time", "one", False),
-    "artist+at-once": Way(
-        "A few works by the same artist, several steps at once", "by-artist", True
-    ),
-    "artist+step-by-step": Way(
-        "A few works by the same artist, one step at a time", "by-artist", False
-    ),
+    "at-once": Way("Several steps at once", at_once=True),
+    "step-by-step": Way("One step at a time", at_once=False),
 }
 FOLDER = "curator_trials"
 
 
 def _chosen(catalog: Catalog, works: int, seed: int) -> list[ArtworkRecord]:
-    """Choose varied works of art at random, each with a few more by its artist,
-    so that both kinds of task have works to do. They are as the Curator knows them."""
-    art = catalog.curators_art.page(10_000_000, 0, NO_FILTERS).records
-    by_artist: dict[str, list[ArtworkRecord]] = {}
-    for record in art:
-        by_artist.setdefault(name_key(record.artist or ""), []).append(record)
-    order = list(art)
-    random.Random(seed).shuffle(order)
-    chosen: dict[str, ArtworkRecord] = {}
-    for record in order:
-        key = name_key(record.artist or "")
-        family = by_artist[key][: MOST_TOGETHER - 1] if key else []
-        for one in [record, *family]:
-            if len(chosen) < works:
-                chosen.setdefault(one.id, one)
-    return list(chosen.values())
+    """Choose works of art at random, as the Curator knows them."""
+    art = list(catalog.curators_art.page(10_000_000, 0, NO_FILTERS).records)
+    random.Random(seed).shuffle(art)
+    return art[:works]
 
 
 def _small_picture(library: Library, record: ArtworkRecord) -> bytes | None:
@@ -144,34 +125,16 @@ async def _tried(
 async def _try_way(
     curator: Curator, records: list[ArtworkRecord], way: Way, pictures: bool
 ) -> list[Tried]:
-    by_id = {record.id: record for record in records}
     tried: list[Tried] = []
-    for group in grouped(records, way.together):
-        saved: Saved = {}
-        wikiart = await run_in_threadpool(curator.library.wikiart_per_hour)
-        wikipedia = await run_in_threadpool(curator.library.uses_wikipedia)
-        web = await run_in_threadpool(curator.library.web.state)
-        lists = await run_in_threadpool(curator.library.catalog.lists.lists)
+    for record in records:
+        saved = Saved()
+        task = await curating_task(curator.library, record.id, saved)
         started = time.monotonic()
         outcome = await curator.run(
-            curating_task(
-                group,
-                saved,
-                lists=lists,
-                wikiart=wikiart is not None,
-                wikipedia=wikipedia,
-                web=web == "ready",
-            ),
-            ways=Ways(code=way.at_once, pictures=pictures),
-            keep_steps=False,
+            task, ways=Ways(code=way.at_once, pictures=pictures), keep_steps=False
         )
-        seconds = (time.monotonic() - started) / len(group)
-        for artwork_id in group:
-            tried.append(
-                await _tried(
-                    curator, by_id[artwork_id], saved.get(artwork_id), outcome, seconds
-                )
-            )
+        seconds = time.monotonic() - started
+        tried.append(await _tried(curator, record, saved.curation, outcome, seconds))
     return tried
 
 
@@ -207,9 +170,7 @@ def curator_from(settings: Settings) -> Curator:
     )
     library = Library(
         catalog,
-        ThumbnailStore(
-            settings.art_root, catalog.content_hashes, catalog.vouches_for
-        ),
+        ThumbnailStore(settings.art_root, catalog.content_hashes, catalog.vouches_for),
         SourceStore(settings.data_dir),
         courtesy,
         RecentResults(),

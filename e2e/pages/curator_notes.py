@@ -30,15 +30,15 @@ def saving(**details: Any) -> list[tuple[str, dict[str, Any]]]:
     return [
         (
             "save_details",
-            {"id": THIS_WORK, "verdict": "no clear match", "notes": "", **details},
+            {"verdict": "no clear match", "notes": "", **details},
         )
     ]
 
 
 # The museum calls the work otherwise than its file, so the pictures have to tell.
 LOOK = [
-    ("look_at_picture", {"id": THIS_WORK}),
-    ("look_at_found_picture", {"reference": FOUND.format(0)}),
+    ("look_at_picture", {"of": THIS_WORK}),
+    ("look_at_picture", {"of": FOUND.format(0)}),
 ]
 MATCH = [
     SEARCH,
@@ -69,8 +69,8 @@ NO_MATCH = [
     SEARCH,
     saving(
         considered=[
-            {"result": FOUND.format(0), "why": "Another room"},
-            {"result": FOUND.format(1), "why": "Other colours"},
+            f"{FOUND.format(0)}: Another room",
+            f"{FOUND.format(1)}: Other colours",
         ],
         notes="The file name only says Sunset One. No result is clearly yours.",
         tags=["evening"],

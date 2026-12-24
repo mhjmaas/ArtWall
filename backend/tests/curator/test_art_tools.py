@@ -161,7 +161,7 @@ def test_looking_at_a_picture_sends_a_small_copy(
     client: TestClient, curator: Curator
 ) -> None:
     signac = artwork_id(client, "Paul Signac - La Rochelle.jpg")
-    script = Script(turns=[[("look_at_picture", {"id": signac})]])
+    script = Script(turns=[[("look_at_picture", {"of": signac})]])
     task = Task(name="Seeing", goal="Look.", request="Go.", tools=("look_at_picture",))
 
     asyncio.run(run_task(task, script.model(), SEEING, curator.library))
@@ -194,13 +194,18 @@ def test_the_picture_of_other_pictures_is_never_sent(
     client: TestClient, curator: Curator
 ) -> None:
     cat = artwork_id(client, "Prompt - neon cat.png")
-    script = Script(turns=[[("look_at_picture", {"id": cat})]])
+    script = Script(turns=[[("look_at_picture", {"of": cat})]])
     task = Task(name="Seeing", goal="Look.", request="Go.", tools=("look_at_picture",))
 
     asyncio.run(run_task(task, script.model(), SEEING, curator.library))
 
     assert script.pictures == []
-    assert script.answers == [{"problem": "There is no work of art with this ID."}]
+    assert script.answers == [
+        {
+            "problem": "There is no work of art with this ID, and no result with it"
+            " either."
+        }
+    ]
 
 
 def test_a_picture_that_cannot_be_read_comes_back_as_a_problem(
@@ -208,7 +213,7 @@ def test_a_picture_that_cannot_be_read_comes_back_as_a_problem(
 ) -> None:
     welle = artwork_id(client, "Die Welle.jpg")
     (art_root / "Seascapes" / "Die Welle.jpg").write_bytes(b"no picture")
-    script = Script(turns=[[("look_at_picture", {"id": welle})]])
+    script = Script(turns=[[("look_at_picture", {"of": welle})]])
     task = Task(name="Seeing", goal="Look.", request="Go.", tools=("look_at_picture",))
 
     outcome = asyncio.run(run_task(task, script.model(), SEEING, curator.library))

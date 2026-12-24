@@ -19,9 +19,9 @@ from support.scripted_model import Script, Turn
 KEPT = "Kept. The details are saved once you are done."
 
 
-def without_tags(artwork: str, **details: Any) -> Turn:
+def without_tags(**details: Any) -> Turn:
     """A turn that saves a work without tags."""
-    return saving(artwork, **{"tags": None, **details})
+    return saving(**{"tags": None, **details})
 
 
 def asks_for_tags(answer: dict[str, Any]) -> bool:
@@ -47,7 +47,7 @@ def tagged_in_file(client: TestClient) -> str:
 def test_a_save_without_tags_is_kept_and_asks_once_for_those_that_fit(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_tags(signac), without_tags(signac, notes="None fit.")])
+    script = Script([without_tags(), without_tags(notes="None fit.")])
     scripts.append(script)
 
     curated(client, signac)
@@ -64,7 +64,7 @@ def test_a_save_without_tags_is_kept_and_asks_once_for_those_that_fit(
 def test_ending_the_task_without_tags_saves_the_work_as_it_is(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_tags(signac, style="Impressionism")])
+    script = Script([without_tags(style="Impressionism")])
     scripts.append(script)
 
     curated(client, signac)
@@ -77,7 +77,7 @@ def test_ending_the_task_without_tags_saves_the_work_as_it_is(
 def test_saving_again_with_tags_keeps_those(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_tags(signac), saving(signac, tags=["harbour", "boats"])])
+    script = Script([without_tags(), saving(tags=["harbour", "boats"])])
     scripts.append(script)
 
     curated(client, signac)
@@ -89,7 +89,7 @@ def test_saving_again_with_tags_keeps_those(
 def test_tags_from_the_file_do_not_count(
     client: TestClient, scripts: list[Script], tagged_in_file: str
 ) -> None:
-    script = Script([without_tags(tagged_in_file)])
+    script = Script([without_tags()])
     scripts.append(script)
 
     curated(client, tagged_in_file)
@@ -102,7 +102,7 @@ def test_a_tag_from_the_file_that_the_curator_chose_counts(
     client: TestClient, scripts: list[Script], tagged_in_file: str
 ) -> None:
     change(client, "tags", name="archive", curator_may_use=True)
-    script = Script([saving(tagged_in_file, tags=["archive"])])
+    script = Script([saving(tags=["archive"])])
     scripts.append(script)
 
     curated(client, tagged_in_file)
@@ -115,7 +115,7 @@ def test_a_tag_that_the_user_took_off_does_not_count(
 ) -> None:
     edit(client, signac, {"tags": ["harbour"]})
     edit(client, signac, {"tags": []})
-    script = Script([saving(signac, tags=["harbour"])])
+    script = Script([saving(tags=["harbour"])])
     scripts.append(script)
 
     curated(client, signac)
@@ -128,7 +128,7 @@ def test_it_asks_for_nothing_when_the_work_has_a_tag_of_the_user(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     edit(client, signac, {"tags": ["harbour"]})
-    script = Script([without_tags(signac)])
+    script = Script([without_tags()])
     scripts.append(script)
 
     curated(client, signac)
@@ -139,8 +139,8 @@ def test_it_asks_for_nothing_when_the_work_has_a_tag_of_the_user(
 def test_it_asks_for_nothing_when_the_work_keeps_the_tags_of_an_earlier_run(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_tags(signac)])
-    scripts.extend([Script([saving(signac, tags=["harbour"])]), script])
+    script = Script([without_tags()])
+    scripts.extend([Script([saving(tags=["harbour"])]), script])
     curated(client, signac)
 
     curated(client, signac)
@@ -152,7 +152,7 @@ def test_it_asks_for_nothing_when_the_work_keeps_the_tags_of_an_earlier_run(
 def test_it_asks_for_nothing_when_tags_were_not_asked_for(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_tags(signac)])
+    script = Script([without_tags()])
     scripts.append(script)
 
     curated(client, signac, chosen(["details", "style"], again=True))
@@ -165,7 +165,7 @@ def test_it_asks_for_nothing_when_the_curator_may_use_no_tags(
 ) -> None:
     for tag in lists(client)["tags"]:
         change(client, "tags", name=tag["name"], curator_may_use=False)
-    script = Script([without_tags(signac)])
+    script = Script([without_tags()])
     scripts.append(script)
 
     curated(client, signac)
@@ -176,7 +176,7 @@ def test_it_asks_for_nothing_when_the_curator_may_use_no_tags(
 def test_a_save_without_a_style_and_tags_is_asked_for_both_at_once(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_tags(signac, style=None, why_no_style=None)])
+    script = Script([without_tags(style=None, why_no_style=None)])
     scripts.append(script)
 
     curated(client, signac)

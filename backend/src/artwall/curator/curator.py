@@ -144,7 +144,7 @@ class Curator:
         it does now, and keeping the works of art that it sees in seen.
 
         It works with the model in the ways that its test found, unless told
-        others. Unless told not to, the steps are kept with the task's artworks.
+        others. Unless told not to, the steps are kept with the task's artwork.
         """
         stored = await self._tested(on_doing)
         if not stored.connection.complete:
@@ -177,21 +177,20 @@ class Curator:
         seconds: float,
         steps: bool,
     ) -> None:
-        """Keep the steps with the artworks, and the record in the log if it is on."""
-        titles = []
+        """Keep the steps with the artwork, and the record in the log if it is on."""
+        title = ""
         catalog = self.library.catalog
-        for artwork_id in task.artwork_ids:
+        if task.artwork_id is not None:
             # A work that waits starts over, so what it did before still counts.
             if steps and outcome.waits_until is None:
-                catalog.keep_curator_steps(artwork_id, outcome.steps)
-            artwork = catalog.find(artwork_id)
-            if artwork is not None:
-                titles.append(artwork.title)
+                catalog.keep_curator_steps(task.artwork_id, outcome.steps)
+            artwork = catalog.find(task.artwork_id)
+            title = artwork.title if artwork is not None else ""
         self.log.keep(
             LoggedTask(
                 id=uuid.uuid4().hex,
                 started_at=started_at,
-                title=", ".join(titles) or task.name,
+                title=title or task.name,
                 result=outcome.result,
                 seconds=round(seconds, 1),
                 entries=outcome.entries,

@@ -3,12 +3,14 @@ and what the label tells."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from artwall.curator.store import ModelStore
+from artwall.curator.trial import Line, TrialResult
 from support.curating import CHOSEN, curated, details, edit
 from support.fake_tavily import Tavily
 from support.giving_up import without_pictures
@@ -61,7 +63,6 @@ def test_a_confirmed_match_names_each_website_with_what_it_gave(
                 year=("1910", "art.salon", "painted it about 1910"),
             ),
             saving_named(
-                welle,
                 description="Waves roll to the shore. The sea is grey.",
             ),
         ]
@@ -198,7 +199,7 @@ def test_a_model_without_pictures_can_use_the_web(
             searching_web(welle),
             reading("artvee.com"),
             naming("artvee.com", title=("Die Welle", "artvee.com", TITLE)),
-            saving_named(welle),
+            saving_named(),
         ]
     )
     scripts.append(script)
@@ -212,7 +213,7 @@ def test_a_lead_itself_is_never_a_match(
 ) -> None:
     def save_lead(script: Script) -> Calls:
         given = {"verdict": "the same work", "result": lead(script, "artvee.com")}
-        return [("save_details", {"id": welle, "notes": "Found.", **CHOSEN, **given})]
+        return [("save_details", {"notes": "Found.", **CHOSEN, **given})]
 
     script = Script([SEARCH_SOURCES, searching_web(welle), save_lead])
     scripts.append(script)
@@ -237,10 +238,61 @@ def test_what_the_user_filled_in_stays(
                 title=FROM_ARTVEE,
                 artist=(ARTIST, "artvee.com", ARTIST),
             ),
-            saving_named(welle),
+            saving_named(),
         ]
     )
     scripts.append(script)
     curated(client, welle)
     found = details(client, welle)
     assert (found["title"], found["artist"]) == ("Mine", ARTIST)
+
+
+@pytest.mark.usefixtures("artvee")
+def test_an_artist_and_year_can_have_the_page_and_words_of_the_title(
+    client: TestClient, scripts: list[Script], welle: str
+) -> None:
+    def name(script: Script) -> Calls:
+        page = lead(script, "artvee.com")
+        given = {
+            "title": TITLE,
+            "title_page": page,
+            "title_quote": f"{ARTIST}, {TITLE}",
+            "artist": ARTIST,
+        }
+        return [("name_web_work", {"picture": page, **given})]
+
+    script = Script([SEARCH_SOURCES, searching_web(welle), reading("artvee.com"), name])
+    scripts.append(script)
+
+    curated(client, welle)
+
+    assert (named(script)["title"], named(script)["artist"]) == (TITLE, ARTIST)
+
+
+@pytest.mark.usefixtures("artvee")
+def test_a_program_can_name_a_work(
+    client: TestClient, scripts: list[Script], welle: str, model: ModelStore
+) -> None:
+    """None of its inputs is of a class that a program does not have."""
+    lines = tuple(
+        Line(one, passed=True) for one in ("answers", "tools", "pictures", "steps")
+    )
+    model.change(lambda one: replace(one, test=TrialResult(lines)))
+    program = (
+        f"await search_sources(words='{ARTIST}')\n"
+        f"found = await search_web(words='{ARTIST} Die Welle')\n"
+        "page = [one for one in found['leads'] if one['site'] == 'artvee.com'][0]\n"
+        "page = page['reference']\n"
+        "read = await read_web_page(reference=page)\n"
+        f"await name_web_work(picture=page, title='{TITLE}', title_page=page,"
+        f" title_quote='{TITLE}', year=1915, year_page=page,"
+        " year_quote='painted in 1915')"
+    )
+    script = Script([program])
+    scripts.append(script)
+
+    curated(client, welle)
+
+    assert script.retries == []
+    assert named(script)["confirmed"] is True
+    assert named(script)["year"] == 1915

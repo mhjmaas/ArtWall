@@ -35,26 +35,30 @@ async def works_in(
     sources: list[Source],
     artist: str,
     artwork_id: str | None = None,
-    seconds: float | None = None,
+    most_seconds: float | None = None,
 ) -> Listed:
     """Ask the sources one after the other, for a work of the user if given. One that
-    fails tells why, except that an hour that is spent ends it. With seconds, each has
-    to answer within those."""
+    fails tells why, except that an hour that is spent ends it. With the most seconds
+    that one may take, each has to answer within those, and within its share of the time
+    that is left."""
     told: list[dict[str, object]] = []
     steps: list[str] = []
     failed: list[str] = []
     works: Works = []
-    for source in sources:
+    for number, source in enumerate(sources):
         if not can_list(source):
             told.append({"source": source.name, "problem": CANNOT_LIST})
             continue
+        most = (
+            None
+            if most_seconds is None
+            else workbench.seconds_for(most_seconds, len(sources) - number)
+        )
+        request = Request(source.id, "works", artist)
+        asking = works_by(source, artist, workbench.library.courtesy)
         try:
             found = await workbench.unanswered.answer(
-                source,
-                Request(source.id, "works", artist),
-                artwork_id,
-                works_by(source, artist, workbench.library.courtesy),
-                seconds,
+                source, request, artwork_id, asking, most
             )
         except SourceSpentError:
             raise
@@ -79,5 +83,7 @@ async def works_in(
         works += [(source, result) for result in found.results]
         noun = "work" if count == 1 else "works"
         steps.append(f"Looked through {count} {noun} by {artist} in {source.name}")
+    for source in sources:
+        workbench.order.note_listed(source, artist)
     steps = steps or [f"Found no source that lists works by {artist}"]
     return Listed(told, steps, failed, works)

@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.curator.curating.advice import GIVE_UP, LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.artists import names_another_artist
 from artwall.curator.curating.texts import MAX_SOURCE_NAME
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
@@ -16,20 +17,15 @@ from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
 
-LOOK_FIRST = (
-    " Look at both pictures first, with look_at_picture and look_at_found_picture, and"
-    " save only then."
-)
+LOOK_FIRST = f" {LOOK_AT_BOTH} Save only then."
 OTHER_ARTIST = (
     "This result is by another artist than the file's. That can be the engraver or"
     " another name of the artist, but also somebody who made a copy or a work with the"
     " same title, and only the pictures tell."
 )
-NOT_RECOGNIZED = (
-    " You do not see pictures, and Artwall did not recognize the user's work in this"
-    " one. If it was not compared yet, search for it again with the ID of the work as"
-    " like. With same_picture it is accepted. Otherwise say “no clear match”, with this"
-    " result among those you considered."
+CANNOT_LOOK = (
+    f" {NOT_RECOGNIZED} If it was not compared yet, search for it again. With"
+    f" same_picture it is accepted. {GIVE_UP}"
 )
 NO_PICTURE = (
     " It has no picture to compare. Unless another result is the same work, say “no"
@@ -48,10 +44,6 @@ NOTES_NOT_COMPARED = (
 # How either of these two goes on.
 CURATOR_LOOKED = ". The Curator looked at both pictures and found it the same."
 CURATOR_DID_NOT_LOOK = ", and the Curator did not look at both pictures."
-OTHERS_NOT_CONFIRMED = (
-    "A picture confirmed this match, but not the details that stay from an earlier one."
-)
-STILL_NOT_CONFIRMED = "The match from before stays, and is still not confirmed."
 
 
 def is_recognized(workbench: Workbench, artwork_id: str, found: FoundResult) -> bool:
@@ -61,8 +53,9 @@ def is_recognized(workbench: Workbench, artwork_id: str, found: FoundResult) -> 
 
 
 def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResult]:
-    """Return the results in whose pictures Artwall recognized a work, in the order in
-    which they were found, each once although a task can find it more often."""
+    """Return the results in whose pictures Artwall recognized a work, the closest
+    first, each once although a task can find it more often."""
+    how_close = workbench.recognized
     found = [
         one
         for one in map(workbench.library.recent.get, workbench.references)
@@ -73,7 +66,14 @@ def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResul
         and not workbench.web.is_no_match(one.reference)
         and is_recognized(workbench, artwork_id, one)
     ]
-    found.sort(key=lambda one: (one.found_at, one.result.title or "", one.reference))
+    found.sort(
+        key=lambda one: (
+            -how_close[artwork_id, one.result.picture or ""],
+            one.found_at,
+            one.result.title or "",
+            one.reference,
+        )
+    )
     once: dict[tuple[str, str | None, str | None], FoundResult] = {}
     for one in found:
         once.setdefault((one.source.id, one.result.link, one.result.picture), one)
@@ -133,5 +133,5 @@ def check_artist(
     elif workbench.sees_pictures:
         what_to_do = LOOK_FIRST
     else:
-        what_to_do = NOT_RECOGNIZED
+        what_to_do = CANNOT_LOOK
     raise RefusedError(NOT_ACCEPTED, OTHER_ARTIST + what_to_do)

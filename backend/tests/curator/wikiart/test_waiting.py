@@ -34,7 +34,7 @@ def needing_wikiart() -> Script:
     return Script(
         [
             searching("Signac La Rochelle"),
-            [("search_wikiart", {"words": "Signac La Rochelle"})],
+            [("search_sources", {"where": "wikiart", "words": "Signac La Rochelle"})],
         ]
     )
 
@@ -98,7 +98,7 @@ def test_waiting_works_go_on_when_the_limit_is_raised(
     done = needing_wikiart()
     done.turns += [
         looking_at(signac),
-        saving(signac, verdict="the same work", result=0),
+        saving(verdict="the same work", result=0),
     ]
     scripts.append(done)
     allow(client, 400)
@@ -115,7 +115,7 @@ def test_waiting_works_go_on_when_wikiart_is_switched_off(
     start(client, signac)
     queue_until(client, lambda one: one["wikiart"] is not None)
 
-    scripts.append(Script([searching("Signac"), saving(signac)]))
+    scripts.append(Script([searching("Signac"), saving()]))
     client.put("/api/sources/wikiart/enabled", json={"enabled": False})
 
     status = queue_until(client, lambda one: one["counts"]["waiting"] == 0)

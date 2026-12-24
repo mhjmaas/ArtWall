@@ -50,9 +50,10 @@ class FakeModel:
     sees: bool = True
     writes_programs: bool = True
     delay: float = 0.0
-    # The tool calls of each turn of a task of the Curator, in place of what it would call by itself. A
-    # value FOUND.format(number) stands for the reference of a result that its
-    # searches found, and THIS_WORK for the ID of the artwork that it is asked about.
+    # The tool calls of each turn of a task of the Curator, in place of what it would
+    # call by itself. FOUND.format(number) in a text stands for the reference of a
+    # result that its searches found, and the value THIS_WORK for the ID of the artwork
+    # that it is asked about.
     script: list[list[tuple[str, dict[str, Any]]]] | None = None
     # The turn before which it waits until the gate opens, as a slow model does.
     hold_before: int | None = None
@@ -131,8 +132,8 @@ def _filled(
     def filled(value: Any) -> Any:
         if value == THIS_WORK and work:
             return work.group(1)
-        if isinstance(value, str) and (match := re.fullmatch(r"<found (\d+)>", value)):
-            return found[int(match.group(1))]
+        if isinstance(value, str):
+            return re.sub(r"<found (\d+)>", lambda one: found[int(one[1])], value)
         if isinstance(value, list):
             return [filled(one) for one in value]
         if isinstance(value, dict):

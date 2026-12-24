@@ -56,9 +56,10 @@ def test_curate_again_finds_the_same_work_and_tells_where_its_details_came_from(
         link = opened.get_by_role("link", name="Open on Museum")
         expect(link).to_have_attribute("href", "https://museum.example/works/28560")
         opened.get_by_text("What it did").click()
-        expect(opened.get_by_role("listitem").first).to_have_text(
-            "Searched Museum for “Sunset One”"
-        )
+        steps = opened.get_by_role("listitem")
+        expect(steps.first).to_have_text("Read the details of “Sunset One”")
+        searched = steps.filter(has_text="Searched Museum for “Sunset One”")
+        expect(searched.first).to_be_visible()
         expect(label_of(page)).to_contain_text("Vincent van Gogh")
 
 
@@ -121,7 +122,7 @@ def test_a_curated_work_that_leaves_the_filters_stays_open_with_its_neighbors(
 def test_a_task_that_fails_three_times_is_unable_to_match_and_says_why(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
-    wrong = [[("save_details", {"id": "<this work>", "verdict": "maybe"})]] * 5
+    wrong = [[("save_details", {"verdict": "maybe"})]] * 5
     with curator_at_work(browser, art_root, tmp_path / "data", museum, wrong) as (
         page,
         _,

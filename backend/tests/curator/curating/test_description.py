@@ -18,6 +18,7 @@ from support.curating import (
     details,
     edit,
     ended,
+    found,
     saving,
     searching,
     start,
@@ -43,14 +44,11 @@ def art_root(art_root: Path) -> Path:
     return art_root
 
 
-def describing(
-    artwork: str, *, words: str = "Signac La Rochelle", **details: Any
-) -> Script:
+def describing(*, words: str = "Signac La Rochelle", **details: Any) -> Script:
     return Script(
         [
             searching(words),
             saving(
-                artwork,
                 verdict="the same work",
                 result=0,
                 description_from=0,
@@ -63,7 +61,7 @@ def describing(
 def test_a_description_is_rewritten_from_the_sources_and_names_both(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    scripts.append(describing(signac, description=REWRITTEN))
+    scripts.append(describing(description=REWRITTEN))
 
     curated(client, signac)
 
@@ -80,21 +78,21 @@ def test_a_description_is_rewritten_from_the_sources_and_names_both(
     ("description", "problem"),
     [
         ("A harbour at La Rochelle.", f"It has 1 sentence. {SHORT}"),
-        ("One. Two. Three. Four. Five.", f"It has 5 sentences. {SHORT}"),
+        ("A harbour with boats", f"It has no whole sentence. {SHORT}"),
         (
             "A harbour. " + "Boats lie at the quay " * 30 + ".",
             f"It has 672 characters. {SHORT}",
         ),
     ],
 )
-def test_a_description_has_two_to_four_sentences(
+def test_a_description_has_at_least_two_sentences_that_fit(
     client: TestClient,
     scripts: list[Script],
     signac: str,
     description: str,
     problem: str,
 ) -> None:
-    script = describing(signac, description=description)
+    script = describing(description=description)
     scripts.append(script)
 
     curated(client, signac)
@@ -111,13 +109,12 @@ def test_without_a_description_from_a_source_there_is_none(
         [
             searching("Signac La Rochelle"),
             saving(
-                signac,
                 verdict="the same work",
                 result=1,
                 description=REWRITTEN,
                 description_from=1,
             ),
-            saving(signac, description=REWRITTEN),
+            saving(description=REWRITTEN),
         ]
     )
     scripts.append(script)
@@ -131,26 +128,12 @@ def test_without_a_description_from_a_source_there_is_none(
     assert details(client, signac)["description"] is None
 
 
-FROM_THE_FILE = (
-    "The description of this work is from its file, which is never rewritten."
-)
-FROM_THE_USER = "The user wrote or cleared the description of this work, so it stays."
-NOT_MISSING = "This work has a description, and you only fill in what is missing."
-SAVE_WITHOUT = (
-    " Save the details again without a description, with notes that do not mention one."
-)
-
-
-def describing_and_saving_again(artwork: str, words: str) -> Script:
-    """A model that saves a description with its notes, and then the same match
-    without one."""
-    script = describing(
-        artwork, words=words, description=REWRITTEN, notes="Rewrote it."
-    )
-    script.turns.append(
-        saving(artwork, verdict="the same work", result=0, notes="Found the year.")
-    )
-    return script
+def leaves_out_the_description(answer: dict[str, Any]) -> bool:
+    """Tell whether a save was kept without its description, and the Curator told."""
+    [changed] = answer["changed"]
+    assert "saved" in answer
+    assert "check_your_notes" in answer
+    return "description" in changed and "not saved" in changed
 
 
 def test_a_description_from_the_file_or_the_user_is_never_rewritten(
@@ -158,35 +141,35 @@ def test_a_description_from_the_file_or_the_user_is_never_rewritten(
 ) -> None:
     welle = artwork_id(client, "Die Welle.jpg")
     edit(client, signac, {"description": "Mine."})
-    from_file = describing_and_saving_again(welle, "Die Welle")
-    from_user = describing_and_saving_again(signac, "La Rochelle")
+    from_file = describing(words="Die Welle", description=REWRITTEN)
+    from_user = describing(words="La Rochelle", description=REWRITTEN)
     scripts.extend([from_user, from_file])
 
     curated(client, signac)
     museum.answers["/search"] = {"data": [{**LA_ROCHELLE, "title": "Die Welle"}]}
     curated(client, welle)
 
-    for script, why in ((from_file, FROM_THE_FILE), (from_user, FROM_THE_USER)):
-        assert script.answers[1] == {"problem": why + SAVE_WITHOUT}
+    for script in (from_file, from_user):
+        assert leaves_out_the_description(script.answers[1])
     kept = {welle: "A wave, as the file tells it.", signac: "Mine."}
     for artwork, description in kept.items():
         work = details(client, artwork)
         assert work["description"] == description
-        assert work["curators_notes"].startswith("Found the year.")
         assert (work["year"], work["curation_status"]) == (1912, "curated")
 
 
 def test_a_description_that_the_user_cleared_stays_empty(
-    client: TestClient, scripts: list[Script]
+    client: TestClient, scripts: list[Script], museum: Museum
 ) -> None:
+    museum.answers["/search"] = {"data": [{**LA_ROCHELLE, "title": "Die Welle"}]}
     welle = artwork_id(client, "Die Welle.jpg")
     edit(client, welle, {"description": None})
-    script = describing(welle, description=REWRITTEN)
+    script = describing(description=REWRITTEN)
     scripts.append(script)
 
     curated(client, welle)
 
-    assert script.answers[1] == {"problem": FROM_THE_USER + SAVE_WITHOUT}
+    assert leaves_out_the_description(script.answers[1])
     assert details(client, welle)["description"] is None
 
 
@@ -194,19 +177,19 @@ def test_a_description_of_the_curator_stays_when_only_what_is_missing_is_filled_
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     other = "Boats lie in the harbour. The sky is light."
-    refused = describing(signac, description=other)
+    left_out = describing(description=other)
     scripts.extend(
         [
-            describing(signac, description=REWRITTEN),
-            refused,
-            describing(signac, description=other),
+            describing(description=REWRITTEN),
+            left_out,
+            describing(description=other),
         ]
     )
     curated(client, signac)
 
     curated(client, signac, chosen(["details"], again=False))
 
-    assert refused.answers[1] == {"problem": NOT_MISSING + SAVE_WITHOUT}
+    assert leaves_out_the_description(left_out.answers[1])
     assert details(client, signac)["description"] == REWRITTEN
 
     curated(client, signac)
@@ -217,7 +200,7 @@ def test_a_description_of_the_curator_stays_when_only_what_is_missing_is_filled_
 def test_a_missing_description_is_filled_in_when_only_what_is_missing_is(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    scripts.append(describing(signac, description=REWRITTEN))
+    scripts.append(describing(description=REWRITTEN))
 
     curated(client, signac, chosen(["details"], again=False))
 
@@ -228,7 +211,7 @@ def test_a_description_that_the_user_writes_while_the_curator_is_busy_stays(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     # The Curator saved its own already, and the task is not done yet.
-    script = describing(signac, description=REWRITTEN)
+    script = describing(description=REWRITTEN)
     script.turns.append([("read_artwork", {"id": signac})])
     script.hold_before = 3
     scripts.append(script)
@@ -250,9 +233,8 @@ def test_a_description_comes_only_from_the_match(
     script = Script(
         [
             searching("Signac La Rochelle"),
-            saving(signac, description=REWRITTEN, description_from=0),
+            saving(description=REWRITTEN, description_from=0),
             saving(
-                signac,
                 verdict="the same work",
                 result=1,
                 description=REWRITTEN,
@@ -264,7 +246,10 @@ def test_a_description_comes_only_from_the_match(
 
     curated(client, signac)
 
-    assert [answer["problem"] for answer in script.answers[1:]] == [
-        "Rewrite a description only from the result that is the same work."
-    ] * 2
+    only_the_match = "Rewrite a description only from the result that is the same work."
+    without_match, of_another = (one["problem"] for one in script.answers[1:])
+    assert without_match == only_the_match
+    assert of_another.startswith(only_the_match)
+    # What helps is a text about the match.
+    assert f"find_description with {found(script, 1)}" in of_another
     assert details(client, signac)["description"] is None

@@ -73,7 +73,7 @@ def test_reading_the_art_is_told_in_plain_words(
         [("find_art", {"words": "rochelle"})],
         [("find_art", {"words": "nothing"})],
         [("find_art", {"folders": ["By Artist/Signac"]})],
-        [("read_artwork", {"id": signac}), ("look_at_picture", {"id": signac})],
+        [("read_artwork", {"id": signac}), ("look_at_picture", {"of": signac})],
         [("read_artwork", {"id": "sha256:none"})],
         tools=(
             "look_through_art_folders",
@@ -109,13 +109,13 @@ def test_searching_and_comparing_is_told_in_plain_words(
     program = (
         "found = await search_sources(words='Die Welle')\n"
         "results = found['sources'][1]['results']\n"
-        "await look_at_found_picture(reference=results[0]['reference'])"
+        "await look_at_picture(of=results[0]['reference'])"
     )
 
     steps = steps_of(
         curator,
         program,
-        tools=("search_sources", "look_at_found_picture"),
+        tools=("search_sources", "look_at_picture"),
         ways=Ways(code=True, pictures=True),
     )
 
@@ -135,7 +135,7 @@ def test_what_it_does_now_is_told_before_the_step_and_ends_with_the_tool(
     steps_of(
         curator,
         [("read_artwork", {"id": signac})],
-        [("look_at_picture", {"id": signac})],
+        [("look_at_picture", {"of": signac})],
         [("read_artwork", {"id": "sha256:none"})],
         [("find_art", {"words": "rochelle"})],
         tools=("read_artwork", "look_at_picture", "find_art"),

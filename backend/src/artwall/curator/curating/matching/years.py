@@ -24,9 +24,9 @@ def year_from_another(
     workbench: Workbench, artwork_id: str, match: FoundResult
 ) -> FoundResult | None:
     """Return the result that tells the year of a match without one: Artwall recognized
-    the work in it, and it has the artist and the title of the match. That is the first
-    with a link, because WikiArt tells its link only with the details. None when there
-    is none, or when such results name different years."""
+    the work in it, and it has the artist and the title of the match. That is the
+    closest with a link, because WikiArt tells its link only with the details. None when
+    there is none, or when such results name different years."""
     artist = match.result.artist
     titles = _titles(match)
     if match.result.year is not None or not artist:

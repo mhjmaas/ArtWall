@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from support.curating import curated, details, edit, saving
@@ -11,11 +12,7 @@ from support.curator_runs import artwork_id
 from support.list_requests import change, names
 from support.scripted_model import Script
 
-POINTILLISM = {
-    "list": "style",
-    "name": "Pointillism",
-    "what_belongs_here": "Painted in small dots of pure colour.",
-}
+POINTILLISM = "Pointillism: Painted in small dots of pure colour."
 
 
 def suggestions(client: TestClient) -> dict[str, Any]:
@@ -32,14 +29,11 @@ def suggesting(client: TestClient, scripts: list[Script], *files: str) -> list[s
         script = Script(
             [
                 saving(
-                    work,
                     style=None,
                     why_no_style="Its dots are none of these.",
                     tags=None,
-                    suggestions=[
-                        POINTILLISM,
-                        {"list": "tag", "name": "Dots", "what_belongs_here": "Dots."},
-                    ],
+                    new_styles=[POINTILLISM],
+                    new_tags=["Dots – Dots."],
                 )
             ]
         )
@@ -104,40 +98,63 @@ def test_a_dismissed_suggestion_is_not_made_again(
     assert suggestions(client)["styles"] == []
 
 
-def test_an_entry_that_the_lists_have_is_chosen_and_not_suggested(
-    client: TestClient, scripts: list[Script], signac: str
+@pytest.mark.parametrize(
+    ("may_use", "told"),
+    [(True, "You can choose it instead."), (False, "You may not use it.")],
+)
+def test_an_entry_that_the_lists_have_is_left_out_and_the_others_are_kept(
+    client: TestClient, scripts: list[Script], signac: str, may_use: bool, told: str
 ) -> None:
+    """The task does not tell the Curator of one that is switched off."""
+    change(client, "styles", name="Neo-Impressionism", curator_may_use=may_use)
     script = Script(
-        [
-            saving(
-                signac,
-                suggestions=[{**POINTILLISM, "name": "neo-impressionism"}],
-            )
-        ]
+        [saving(new_styles=["neo-impressionism: Small dots.", POINTILLISM])]
     )
     scripts.append(script)
 
     curated(client, signac)
 
-    assert script.answers[0]["problem"] == (
-        "Your styles have “Neo-Impressionism” already. Choose it instead."
-    )
+    assert "saved" in script.answers[0]
+    assert script.answers[0]["changed"] == [
+        (
+            "The styles have “Neo-Impressionism” already, so Artwall left out your"
+            f" suggestion of it. {told}"
+        )
+    ]
+    assert [one["name"] for one in suggestions(client)["styles"]] == ["Pointillism"]
 
 
-def test_an_entry_that_is_switched_off_is_not_to_be_chosen_nor_suggested(
+@pytest.mark.parametrize(
+    "text", ["Dots", ": Painted in dots.", "Dots:", "dots " * 30 + ": Dots.", ""]
+)
+def test_a_suggestion_that_cannot_be_read_is_left_out_and_the_others_are_kept(
+    client: TestClient, scripts: list[Script], signac: str, text: str
+) -> None:
+    script = Script([saving(new_tags=[text, "Waves: The sea in motion."])])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert script.retries == []
+    assert "saved" in script.answers[0]
+    [told] = script.answers[0]["changed"]
+    assert told.startswith("Artwall left out your suggestion “")
+    assert "Give each as “name: what belongs in it”" in told
+    [waves] = suggestions(client)["tags"]
+    assert (waves["name"], waves["description"]) == ("Waves", "The sea in motion.")
+
+
+def test_a_collection_is_suggested_as_well_and_no_more_than_five(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    """The task does not tell the Curator of it."""
-    change(client, "styles", name="Neo-Impressionism", curator_may_use=False)
-    suggesting_it = saving(
-        signac, suggestions=[{**POINTILLISM, "name": "Neo-Impressionism"}]
-    )
-    script = Script([suggesting_it])
+    new = [f"Theme {number}: Works of theme {number}." for number in range(7)]
+    script = Script([saving(new_collections=new)])
     scripts.append(script)
 
     curated(client, signac)
 
-    assert script.answers[0]["problem"] == (
-        "Your styles have “Neo-Impressionism” already. You may not use it, so leave it"
-        " out."
-    )
+    assert script.retries == []
+    assert script.answers[0]["changed"] == [
+        "Artwall read only the first 5 of your new collections."
+    ]
+    assert len(suggestions(client)["collections"]) == 5

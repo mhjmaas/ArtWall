@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Callable, Collection
+from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 
 from artwall.catalog.store import Catalog
 from artwall.curator.log import Entry
+from artwall.curator.situations import Advice, Situation
+from artwall.curator.source_order import SourceOrder, SwitchedOn
 from artwall.curator.unanswered import Unanswered
 from artwall.curator.web_task import WebTask
 from artwall.lookup.courtesy import Courtesy
@@ -18,6 +20,12 @@ from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID
 from artwall.lookup.store import SourceStore, UnreadableSourcesError
 from artwall.lookup.web.search import WebSearch
 from artwall.thumbnails.store import ThumbnailStore
+
+SECONDS_TO_DECIDE = 150.0
+"""What is left of a task for the model, to look at the closest and to save."""
+REQUESTS_TO_DECIDE = 6
+"""How many requests to the model are left for that. A task that runs out of them saves
+nothing, not even what it saved before."""
 
 
 @dataclass(frozen=True)
@@ -31,21 +39,21 @@ class Library:
     recent: RecentResults
     web: WebSearch
 
+    def in_use(self) -> SwitchedOn:
+        """Return the sources that are on, with WikiArt and Wikipedia by themselves.
+        Raises UnreadableSourcesError."""
+        on = {source.id: source for source in self.sources.list() if source.enabled}
+        wikiart, wikipedia = on.pop(WIKIART_ID, None), on.pop(WIKIPEDIA_ID, None)
+        return SwitchedOn(list(on.values()), wikiart, wikipedia)
+
     def wikiart_per_hour(self) -> int | None:
         """Return how often WikiArt can be asked in an hour, or None when it is
         off."""
         try:
-            wikiart = self.sources.get(WIKIART_ID)
+            wikiart = self.in_use().wikiart
         except UnreadableSourcesError:
             return None  # Searching the sources tells what is wrong.
-        return limits_of(wikiart).per_hour if wikiart.enabled else None
-
-    def uses_wikipedia(self) -> bool:
-        """Tell whether Wikipedia is on."""
-        try:
-            return self.sources.get(WIKIPEDIA_ID).enabled
-        except UnreadableSourcesError:
-            return False  # Searching the sources tells what is wrong.
+        return limits_of(wikiart).per_hour if wikiart else None
 
 
 @dataclass(frozen=True)
@@ -85,8 +93,10 @@ class Workbench:
     steps: list[str] = field(default_factory=list)
     # The full record of the task, for the Curator's log.
     entries: list[Entry] = field(default_factory=list)
-    # The works of art that the task is about, by ID, if it is about any.
-    artwork_ids: tuple[str, ...] = ()
+    # The work of art that the task is about, by ID, if it is about one.
+    artwork_id: str | None = None
+    # What the task tells its model to do in the situations that tools name.
+    advice: Advice | None = None
     # The references of the results that this task found.
     references: set[str] = field(default_factory=set)
     # The works of art that the task has seen, by ID, with their folders.
@@ -106,35 +116,18 @@ class Workbench:
     articles: dict[str, str] = field(default_factory=dict)
     # Those of WikiArt that may be about another work, until it saw their pictures.
     to_compare: set[str] = field(default_factory=set)
-    # The sources other than WikiArt and Wikipedia were searched, or there are none.
-    searched_others: bool = False
-    # What they were searched for to compare with a work, by its ID, with the words as
-    # title_search.words_key has them, and the works whose title Artwall searched itself.
-    compared_words: set[tuple[str, str]] = field(default_factory=set)
-    searched_titles: set[str] = field(default_factory=set)
-    # The names that the sources were searched for, as artworks.search_text.name_key has
-    # them, so that a spelling in another case is not searched again.
-    searched_names: set[str] = field(default_factory=set)
-    # Those among the words for which the search is over, in the same form.
-    done_comparing: set[tuple[str, str]] = field(default_factory=set)
-    # The works whose title it searched without its ending as well, and how many seconds
-    # both searches took for each work.
-    searched_shorter: set[str] = field(default_factory=set)
-    title_seconds: dict[str, float] = field(default_factory=dict)
+    # Which sources it asked, as far as that decides which it may ask next.
+    order: SourceOrder = field(default_factory=SourceOrder)
     # What sources did not answer for now.
     unanswered: Unanswered = field(default_factory=Unanswered)
-    # WikiArt was searched as well.
-    searched_wikiart: bool = False
-    # The artists, by key, whose works those sources were asked for.
-    listed_others: set[str] = field(default_factory=set)
     # When WikiArt can be asked again, once this task could not ask it. The task
     # ends then, because it is to start over.
     waits_until: float | None = None
-    # The results in whose pictures Artwall recognized a work of the user, by the ID of
-    # that work and the address of the picture. A comparison stops at one for the model
-    # to look, and goes on past it when it is asked again.
-    recognized: set[tuple[str, str]] = field(default_factory=set)
-    # Those whose details it compared with the work, recognized or not, in the same form.
+    # The pictures in which Artwall recognized a work of the user, by the ID of that
+    # work and the address of the picture, with how close they are. A comparison stops
+    # at one for the model to look, and goes on past it when it is asked again.
+    recognized: dict[tuple[str, str], float] = field(default_factory=dict)
+    # Those whose details it compared with the work, recognized or not, in that form.
     compared: set[tuple[str, str]] = field(default_factory=set)
     # What it found and read on the web.
     web: WebTask = field(default_factory=WebTask)
@@ -148,12 +141,35 @@ class Workbench:
         }
         self.showing.clear()
 
+    def next_in(self, situations: Sequence[Situation]) -> dict[str, str]:
+        """Return the task's advice for some situations, as an answer carries it, or
+        nothing without any."""
+        if self.advice is None or not situations:
+            return {}
+        return {"next": " ".join(self.advice[one] for one in situations)}
+
     def seconds_left(self) -> float:
         """Return how long the task still has."""
         return self.ends_at - time.monotonic()
 
+    def seconds_to_spare(self) -> float:
+        """Return how long the task still has beside what the model needs to decide."""
+        return max(0.0, self.seconds_left() - SECONDS_TO_DECIDE)
+
+    def seconds_for(self, most: float, to_ask: int = 1) -> float:
+        """Return how long the next of some requests to sources may take: at most its
+        share of the time to spare, so that a slow source leaves time for the others."""
+        return min(most, self.seconds_to_spare() / to_ask)
+
+    def can_decide(self, requests: int) -> bool:
+        """Tell whether the model, which was asked so many times, has room to look at
+        what it is told and to save again."""
+        has_requests = self.most_requests - requests >= REQUESTS_TO_DECIDE
+        return has_requests and self.seconds_to_spare() > 0
+
     def tool_starts(self) -> None:
-        """Note that a tool runs. A program can run several at the same time."""
+        """Note that a tool runs, or the gathering of a task, which does what several
+        tools do. A program can run several at the same time."""
         self._tools_running += 1
 
     def tool_ends(self) -> None:

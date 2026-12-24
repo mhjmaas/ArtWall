@@ -18,8 +18,13 @@ def test_the_log_has_no_key_and_no_session(
         Script(
             [
                 searching("Signac La Rochelle"),
-                [("search_wikiart", {"words": "Signac La Rochelle"})],
-                saving(signac),
+                [
+                    (
+                        "search_sources",
+                        {"where": "wikiart", "words": "Signac La Rochelle"},
+                    )
+                ],
+                saving(),
             ]
         )
     )

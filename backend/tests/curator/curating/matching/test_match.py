@@ -20,7 +20,6 @@ def test_with_a_match_the_title_artist_and_year_come_from_the_result(
             [
                 searching("Signac La Rochelle"),
                 saving(
-                    signac,
                     verdict="the same work",
                     result=0,
                     notes="The file name gives the artist and the title.",
@@ -55,7 +54,6 @@ def test_without_a_match_the_details_stay_and_the_candidates_are_kept(
             [
                 searching("Signac La Rochelle"),
                 saving(
-                    signac,
                     verdict="no clear match",
                     considered=[
                         (0, "Same place, other boats"),
@@ -105,8 +103,8 @@ def test_a_match_without_its_result_is_refused_and_the_earlier_save_stays(
     script = Script(
         [
             searching("Signac La Rochelle"),
-            saving(signac, verdict="the same work", result=0),
-            saving(signac, verdict="the same work", tags=["boats"]),
+            saving(verdict="the same work", result=0),
+            saving(verdict="the same work", tags=["boats"]),
         ]
     )
     scripts.append(script)

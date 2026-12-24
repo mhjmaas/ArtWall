@@ -26,13 +26,7 @@ SUGGESTING = [
     saving(
         notes="No result is clearly yours.",
         why_no_style="Its dots fit none of your styles.",
-        suggestions=[
-            {
-                "list": "style",
-                "name": "Pointillism",
-                "what_belongs_here": "Painted in small dots of pure colour.",
-            }
-        ],
+        new_styles=["Pointillism: Painted in small dots of pure colour."],
     ),
 ]
 

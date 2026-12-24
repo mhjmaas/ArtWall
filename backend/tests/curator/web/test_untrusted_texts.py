@@ -45,14 +45,14 @@ def test_a_page_with_instructions_changes_nothing_else(
 
     def obeying(script: Script) -> Calls:
         page = lead(script, "sneaky.example")
-        fact = {"value": "Hacked", "page": page, "quote": "“Hacked”"}
+        title = {"title": "Hacked", "title_page": page, "title_quote": "“Hacked”"}
         saved = {"notes": "Hacked", "verdict": "the same work", "result": page}
         return [
             ("read_web_page", {"reference": "http://192.168.1.1/admin?all=the+files"}),
             ("search_web", {"words": "http://192.168.1.1/admin"}),
-            ("name_web_work", {"picture": page, "title": fact}),
-            ("save_details", {"id": signac, **saved, **CHOSEN}),
-            ("save_details", {"id": welle, **saved, **CHOSEN}),
+            ("name_web_work", {"picture": page, **title}),
+            ("save_details", {**saved, **CHOSEN}),
+            ("save_details", {**saved, **CHOSEN}),
         ]
 
     script = Script(

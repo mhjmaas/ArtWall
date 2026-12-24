@@ -47,7 +47,7 @@ def told_about(curator: Curator, work: str) -> list[Any]:
             ("look_through_art_folders", {}),
             ("find_art", {}),
             ("read_artwork", {"id": work}),
-            ("look_at_picture", {"id": work}),
+            ("look_at_picture", {"of": work}),
         ],
         ways=Ways(code=False, pictures=True),
     )

@@ -14,6 +14,7 @@ from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import GENERAL_WORDS, has_word, share_most, words_of
+from artwall.curator.curating.advice import GIVE_UP, NOT_RECOGNIZED
 from artwall.curator.curating.matching.artists import is_by, told_artist
 from artwall.curator.curating.matching.confirmed import (
     LOOK_FIRST,
@@ -35,11 +36,8 @@ LONGER_TITLE = (
     " the same work, or another work like it, and only the pictures tell."
 )
 CANNOT_LOOK = (
-    " You do not see pictures, and Artwall did not recognize the user's work in this"
-    " one. If it was not compared yet, use list_artist_works with the artist, and"
-    " with the ID of the work as like. A result by the same artist with same_picture"
-    " is accepted. Otherwise say “no clear match”, with this result among those you"
-    " considered."
+    f" {NOT_RECOGNIZED} If it was not compared yet, use list_artist_works with the"
+    f" artist. A result by the same artist with same_picture is accepted. {GIVE_UP}"
 )
 MAX_TITLE_IN_NOTES = 80
 COMPARED = (

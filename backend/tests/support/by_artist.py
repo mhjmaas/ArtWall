@@ -18,6 +18,9 @@ RIGHT_TITLE = f"Snow {RIGHT}"
 SEARCHED_TITLE = "Winter Landscape"
 """The title in the name of the file, without the artist."""
 WRONG_TITLE = f"{ARTIST} - {SEARCHED_TITLE}"
+IBIS = "Scarlet Ibis"
+LONG_TITLE = f"{IBIS} from Birds of America"
+"""A title with an ending that the sources lack."""
 
 
 @cache
@@ -45,9 +48,9 @@ def give_sisleys(wikidata: Wikidata, count: int = 20) -> None:
     }
 
 
-def listing(artist: str = ARTIST, tool: str = "list_artist_works", **more: Any) -> Turn:
+def listing(artist: str = ARTIST, **more: Any) -> Turn:
     """A turn that lists the works of an artist."""
-    return [(tool, {"artist": artist, **more})]
+    return [("list_artist_works", {"artist": artist, **more})]
 
 
 def listed(script: Script, number: int = 0) -> str:
@@ -61,14 +64,14 @@ def looking(artwork: str, number: int = 0) -> Turn:
 
     def calls(script: Script) -> Calls:
         return [
-            ("look_at_picture", {"id": artwork}),
-            ("look_at_found_picture", {"reference": listed(script, number)}),
+            ("look_at_picture", {"of": artwork}),
+            ("look_at_picture", {"of": listed(script, number)}),
         ]
 
     return calls
 
 
-def saving_listed(artwork: str, number: int = 0, **details: Any) -> Turn:
+def saving_listed(number: int = 0, **details: Any) -> Turn:
     """A turn that saves a listed work as the same work."""
 
     def calls(script: Script) -> Calls:
@@ -76,7 +79,6 @@ def saving_listed(artwork: str, number: int = 0, **details: Any) -> Turn:
             (
                 "save_details",
                 {
-                    "id": artwork,
                     "verdict": "the same work",
                     "result": listed(script, number),
                     "notes": "The pictures are the same.",
@@ -89,27 +91,7 @@ def saving_listed(artwork: str, number: int = 0, **details: Any) -> Turn:
     return calls
 
 
-def looking_at_new(artwork: str, *, save: bool = False) -> Turn:
-    """A turn that looks at the user's picture and that of the first result that the
-    search for the title found, or saves that one as the same work."""
-
-    def calls(script: Script) -> Calls:
-        [found] = [
-            one["title_search"] for one in script.answers if "title_search" in one
-        ]
-        reference = found["sources"][0]["results"][0]["reference"]
-        if save:
-            given = {"id": artwork, "verdict": "the same work", "result": reference}
-            return [("save_details", {**given, "notes": "The same.", **CHOSEN})]
-        return [
-            ("look_at_picture", {"id": artwork}),
-            ("look_at_found_picture", {"reference": reference}),
-        ]
-
-    return calls
-
-
 def searching_like(artwork: str, words: str = SEARCHED_TITLE) -> Turn:
     """A turn that searches for a work, to compare pictures with. Without other words
-    it is the title of its file, so that Artwall does not search for that as well."""
+    it is the title of its file."""
     return [("search_sources", {"words": words, "like": artwork})]

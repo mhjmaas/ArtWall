@@ -1,26 +1,32 @@
 """Asking the Curator again before a work is saved: for a style and tags when it would
-end up without them, about a picture that Artwall recognized, and which artist of the
-user's art a match is by.
+end up without them, about a picture that Artwall recognized, to search the web first,
+and which artist of the user's art a match is by.
 
 What a work ends up with is what saving would make of it, by the rules of the catalog.
-Each is asked for once per work of a task, and all that is known at once, so that a task
-always comes to its end. Which artist it is, is asked once for each name of a work.
+Each is asked for once in a task, and all that is known at once, so that a task
+always comes to its end. Which artist it is, is asked once for each name.
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Literal
+
+from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
-from artwall.catalog.choices import Choices
-from artwall.catalog.curation import Curation, SwitchedOff, apply_curation, why_it_stays
+from artwall.catalog.curation import Curation, apply_curation, why_it_stays
 from artwall.catalog.lists.store import Lists
 from artwall.curator.curating.artist_names import WhichArtist
+from artwall.curator.curating.checking import Checked, Work
 from artwall.curator.curating.choosing import may_use
-from artwall.curator.curating.matching.overruled import about_overruled
+from artwall.curator.curating.given import Given
+from artwall.curator.curating.matching.overruled import about_overruled, overruled
+from artwall.curator.curating.texts import plain
+from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
 NO_STYLE = (
@@ -28,14 +34,14 @@ NO_STYLE = (
     " same, and with the closest style in the lists as style."
 )
 NO_STYLE_EITHER = (
-    " The work would also have no style. Give the closest style in the lists as style"
+    "The work would also have no style. Give the closest style in the lists as style"
     " when you save again."
 )
 HOW_TO_CHOOSE = (
     " A new style that you suggest only waits for the user, so choose the closest one as"
     " well. Only when not even that one fits, say why in why_no_style."
 )
-TAGS_AS_WELL = " Choose the tags that fit as well."
+TAGS_AS_WELL = "Choose the tags that fit as well."
 NO_TAGS = (
     "This work has no tags that say something about it, and nearly every work has at"
     " least one that fits: the subject, the place, the season or time of day, or the"
@@ -43,106 +49,133 @@ NO_TAGS = (
     " in the lists that fit, but none that the user removed. If none fits, leave it at"
     " this."
 )
-
 WEB_FIRST = (
     "You did not search the web yet, and it may have this work. Search it with"
-    " search_web, with the ID of the work as like, before you say “no clear match”. When"
-    " that finds nothing either, save the details again with everything else the same."
+    " search_web before you say “no clear match”. When that finds nothing either, save"
+    " the details again with everything else the same."
 )
 
 
 @dataclass(frozen=True)
-class Missing:
-    """What a work would end up without, although the Curator was to look at it."""
+class Unsettled:
+    """What is open about a work with the details that are to be saved."""
 
-    style: bool
-    tags: bool
+    gives_up: bool
+    """The Curator found no match, although it was to look for one."""
+    not_confirmed: bool
+    """The work would end up with a match that no picture confirmed."""
+    no_style: bool
+    """It would end up without a style, although the Curator was to look at it."""
+    why_no_style: str
+    """What the Curator said about that."""
+    no_tags: bool
+    """It would end up without tags that say something about it, although the Curator
+    was to look at them and has some to choose from."""
+    artist: WhichArtist
+    recognized: Sequence[FoundResult]
+    """The results in which Artwall recognized it, while the Curator found no match or
+    gave one that no picture confirmed."""
+    web: Literal["not searched", "spent", ""]
+    """When the work is given up: that the web can still be searched, or that it was not
+    because the searches of the month are used up."""
+    silent: Sequence[str]
+    """The sources that did not answer for a work that is given up, and the service that
+    searches the web."""
 
 
-def missing_after(
-    record: ArtworkRecord,
-    curation: Curation,
-    choices: Choices,
-    lists: Lists,
-    switched_off: SwitchedOff,
-) -> Missing:
-    """Return what the work would miss after saving, given as it is stored now."""
-    after = apply_curation(record, curation, choices, switched_off=switched_off)
+async def unsettled(
+    workbench: Workbench, work: Work, given: Given, details: Checked
+) -> Unsettled:
+    """Return what is open about a work, by the rules of saving."""
+    curation, choices, stored = details.curation, work.choices, work.stored
+    switched_off = await run_in_threadpool(workbench.library.catalog.lists.switched_off)
+    after = apply_curation(stored, curation, choices, switched_off=switched_off)
+    gives_up = work.is_looked_up and details.match is None
+    in_doubt = gives_up or (work.is_looked_up and curation.match_not_confirmed)
+    stays = why_it_stays(stored, "style", choices, curation.status) is not None
+    no_style = not after.style and not stays
+    silent = workbench.unanswered.silent(work.known.id) if gives_up else []
+    if gives_up and workbench.web.silent:
+        silent.append(workbench.web.silent)
+    return Unsettled(
+        gives_up=gives_up,
+        not_confirmed=after.match_not_confirmed,
+        no_style=no_style,
+        why_no_style=plain(given.why_no_style or "") if no_style else "",
+        no_tags="tags" in choices.parts and _lacks_tags(work, curation, after),
+        artist=details.artist,
+        recognized=overruled(workbench, work.known) if in_doubt else (),
+        web=await _web(workbench) if gives_up else "",
+        silent=silent,
+    )
+
+
+def _lacks_tags(work: Work, curation: Curation, after: ArtworkRecord) -> bool:
     # A tag from the file says nothing about the picture, unless the Curator chose it.
     chosen = {name_key(name) for name in curation.tags}
     says_something = any(
         name_key(name) in chosen or after.origins.tags.get(name, FILE) != FILE
         for name in after.tags
     )
-    removed = {name_key(name) for name in record.removed_tags}
-    return Missing(
-        style=not after.style
-        and why_it_stays(record, "style", choices, curation.status) is None,
-        tags="tags" in choices.parts
-        and not says_something
-        and not may_use(lists, "tag").keys() <= removed,
-    )
+    removed = {name_key(name) for name in work.stored.removed_tags}
+    return not says_something and not may_use(work.lists, "tag").keys() <= removed
+
+
+async def _web(workbench: Workbench) -> Literal["not searched", "spent", ""]:
+    web = workbench.web
+    state = await run_in_threadpool(workbench.library.web.state)
+    if state == "ready" and web.offered and not web.tried:
+        return "not searched"
+    return "spent" if state == "spent" and not web.searched else ""
 
 
 @dataclass
 class Questions:
-    """What the Curator was asked, by the works of a task that it was about."""
+    """What the Curator was asked about the work of its task."""
 
-    style: set[str] = field(default_factory=set)
-    tags: set[str] = field(default_factory=set)
-    overruled: set[str] = field(default_factory=set)
-    better_match: set[str] = field(default_factory=set)
-    web: set[str] = field(default_factory=set)
-    # With the name, because a second match can be by somebody else.
-    artists: set[tuple[str, str]] = field(default_factory=set)
+    _asked: set[tuple[str, str]] = field(default_factory=set)
 
-    def ask_before_saving(
-        self,
-        artwork_id: str,
-        missing: Missing,
-        lists: Lists,
-        overruled: Sequence[FoundResult],
-        *,
-        gives_up: bool,
-        sees_pictures: bool,
-        artist: WhichArtist,
-        web_is_left: bool = False,
+    def _is_new(self, question: str, name: str = "") -> bool:
+        """Tell whether something was not asked before, and note that it is now."""
+        key = (question, name)
+        is_new = key not in self._asked
+        self._asked.add(key)
+        return is_new
+
+    def before_saving(
+        self, about: Unsettled, lists: Lists, *, sees_pictures: bool
     ) -> dict[str, object]:
-        """Return what to ask before a work is saved, and note that it was asked: about
-        the results in which Artwall recognized it, although the Curator found no match
-        or gave one that no picture confirmed, to search the web when that is left,
-        which artist it is, and for a style. Nothing when none of that is new, or when
-        there are no styles to choose from."""
+        """Return what to ask before the work is saved, or nothing when none of it is
+        new."""
         told: dict[str, object] = {}
-        problem = ""
-        # A model can give another result first, and then give the work up.
-        asked = self.overruled if gives_up else self.better_match
-        if overruled and artwork_id not in asked:
-            asked.add(artwork_id)
-            told = about_overruled(
-                overruled, gives_up=gives_up, sees_pictures=sees_pictures
-            )
-            problem = str(told["problem"])
-        elif web_is_left and not overruled and artwork_id not in self.web:
-            self.web.add(artwork_id)
-            problem = WEB_FIRST
-        named = (artwork_id, name_key(artist.name))
-        if artist.is_open and named not in self.artists:
-            self.artists.add(named)
-            question = artist.question()
+        problems: list[str] = []
+        if about.recognized:
+            # A model can give another result first, and then give the work up.
+            if self._is_new("gives up" if about.gives_up else "better match"):
+                told = about_overruled(
+                    about.recognized,
+                    gives_up=about.gives_up,
+                    sees_pictures=sees_pictures,
+                )
+                problems.append(str(told["problem"]))
+        elif about.web == "not searched" and self._is_new("web"):
+            problems.append(WEB_FIRST)
+        # By the name, because a second match can be by somebody else.
+        if about.artist.is_open and self._is_new("artist", name_key(about.artist.name)):
+            question = about.artist.question()
             told |= question
-            problem = f"{problem} {question['problem']}".strip()
-        if missing.style and artwork_id not in self.style and may_use(lists, "style"):
-            self.style.add(artwork_id)
-            problem += (NO_STYLE_EITHER if problem else NO_STYLE) + HOW_TO_CHOOSE
-        if not problem:
-            return {}
-        return {**told, "problem": problem + (TAGS_AS_WELL if missing.tags else "")}
+            problems.append(str(question["problem"]))
+        no_reason = about.no_style and not about.why_no_style
+        if no_reason and may_use(lists, "style") and self._is_new("style"):
+            no_style = NO_STYLE_EITHER if problems else NO_STYLE
+            problems.append(no_style + HOW_TO_CHOOSE)
+        if problems and about.no_tags:
+            problems.append(TAGS_AS_WELL)
+        return {**told, "problem": " ".join(problems)} if problems else {}
 
-    def ask_for_tags(self, artwork_id: str, missing: Missing) -> dict[str, str]:
-        """Return what to ask about a work that was saved without tags, and note that
-        it was asked. Nothing when the work has some, or when it was asked before."""
-        if not missing.tags or artwork_id in self.tags:
+    def after_saving(self, about: Unsettled) -> dict[str, str]:
+        """Return what to ask about a work that was saved without tags, or nothing when
+        it has some or that was asked before."""
+        if not about.no_tags or not self._is_new("tags"):
             return {}
-        self.tags.add(artwork_id)
         return {"tags_missing": NO_TAGS}

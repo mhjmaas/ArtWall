@@ -26,7 +26,7 @@ from support.fake_source import Answer, Museum
 from support.file_name_requests import switch
 from support.files import make_image
 from support.paintings import as_file, brushwork
-from support.scripted_model import Script, Turn
+from support.scripted_model import Calls, Script
 
 SEARCH = searching("La Rochelle")
 OTHER_ARTIST = "This result is by another artist than the file's"
@@ -55,12 +55,12 @@ def found_by(museum: Museum, artist: str | None, **more: Any) -> None:
     }
 
 
-def matching(artwork: str) -> Script:
-    return Script([SEARCH, saving(artwork, verdict="the same work", result=0)])
+def matching() -> Script:
+    return Script([SEARCH, saving(verdict="the same work", result=0)])
 
 
 def is_refused(client: TestClient, scripts: list[Script], artwork: str) -> bool:
-    script = matching(artwork)
+    script = matching()
     scripts.append(script)
     curated(client, artwork)
     problem = script.answers[1].get("problem", "")
@@ -221,7 +221,7 @@ def test_a_model_that_looked_at_both_pictures_can_save_it(
     edit(client, signac, {"title": "La Rochelle", "artist": "Paul Signac"})
     museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(2)))
     found_by(museum, "Robert Havell")
-    match = saving(signac, verdict="the same work", result=0)
+    match = saving(verdict="the same work", result=0)
     script = Script([SEARCH, match, looking_at(signac), match])
     scripts.append(script)
 
@@ -236,10 +236,14 @@ def test_a_picture_that_artwall_recognized_is_enough(
 ) -> None:
     """Also for a model that sees no pictures."""
     edit(client, signac, {"title": "La Rochelle", "artist": "Paul Signac"})
-    museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(1)))
     found_by(museum, "Robert Havell")
-    match = saving(signac, verdict="the same work", result=0)
-    comparing: Turn = [("search_sources", {"words": "La Rochelle", "like": signac})]
+    match = saving(verdict="the same work", result=0)
+
+    def comparing(_: Script) -> Calls:
+        """Search again, once the museum has the picture."""
+        museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(1)))
+        return [("search_sources", {"words": "La Rochelle", "like": signac})]
+
     script = Script([SEARCH, match, comparing, match])
     scripts.append(script)
 
@@ -259,8 +263,8 @@ def test_without_a_picture_it_hears_that_it_is_no_clear_match(
     script = Script(
         [
             SEARCH,
-            saving(sunset, verdict="the same work", result=0),
-            saving(sunset, considered=[(0, "Nothing to compare it with")]),
+            saving(verdict="the same work", result=0),
+            saving(considered=[(0, "Nothing to compare it with")]),
         ]
     )
     scripts.append(script)
@@ -269,7 +273,7 @@ def test_without_a_picture_it_hears_that_it_is_no_clear_match(
 
     problem = script.answers[1]["problem"]
     assert "It has no picture to compare" in problem
-    assert "look_at_found_picture" not in problem
+    assert "look_at_picture" not in problem
     work = details(client, sunset)
     assert work["curation_status"] == "unable-to-match"
     assert [one["title"] for one in work["curator_candidates"]] == ["Sunset at Sea"]

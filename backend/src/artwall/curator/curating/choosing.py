@@ -3,9 +3,8 @@ checking the names that it chose or suggests."""
 
 from __future__ import annotations
 
-from typing import Annotated
-
-from pydantic import BaseModel, Field
+import re
+from collections.abc import Iterable
 
 from artwall.artworks.origins import Origin
 from artwall.artworks.search_text import name_key
@@ -13,49 +12,39 @@ from artwall.artworks.starter_lists import ListName
 from artwall.catalog.choices import Choices, Part
 from artwall.catalog.curation import CURATOR, Suggested
 from artwall.catalog.lists.store import Lists
-from artwall.curator.curating.texts import (
-    MAX_BELONGS,
-    WhatBelongs,
-    fitted,
-    listed,
-    plain,
-)
+from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.tools.lists import PLURALS
 from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
 
 MAX_NAME = 100
-# Told, and checked by hand: Pydantic would use up the tries of the tool for it.
-Name = Annotated[str, Field(json_schema_extra={"maxLength": MAX_NAME})]
-Names = Annotated[list[Name], Field(max_length=20)]
+MAX_BELONGS = 300
 # The parts of a work that are chosen from a list, in the order of the lists.
 LIST_OF: dict[Part, ListName] = {
     "style": "style",
     "tags": "tag",
     "collections": "collection",
 }
-_PLURALS: dict[ListName, str] = {
-    "style": "styles",
-    "tag": "tags",
-    "collection": "collections",
-}
-LONG_NAME = (
-    f"A name for the lists has at most {MAX_NAME} characters. Suggest a short one, or"
-    " leave it out."
+NO_SUCH_STYLE = (
+    "“{name}” is not in the styles that you may use. Choose the closest one that is, or"
+    " say in why_no_style why none fits. You can suggest a new one as well."
 )
-STYLE_NOT_NAMED = (
-    "A style comes from a source only when the result that is the same work names"
-    " one. Otherwise choose it yourself, without style_from."
+NOT_NEW = (
+    "The {names} have “{name}” already, so Artwall left out your suggestion of it."
 )
-
-
-class SuggestionInput(BaseModel):
-    """A new style, tag, or collection that would suit the work, which the lists
-    lack."""
-
-    list: ListName
-    name: Name
-    what_belongs_here: WhatBelongs
+YOU_CAN = " You can choose it instead."
+YOU_MAY_NOT = " You may not use it."
+UNREADABLE = (
+    "Artwall left out your suggestion “{text}”. Give each as “name: what belongs in"
+    f" it”, with a name of at most {MAX_NAME} characters."
+)
+OWN_STYLE = (
+    "The result that you gave as style_from is not the match, or names no style, so the"
+    " style counts as your own choice."
+)
+# Between a name and what belongs there. Models write a dash too.
+_BETWEEN = re.compile(r"\s*:\s*|\s+[-–—]\s+")
 
 
 def without_empty_lists(lists: Lists, choices: Choices) -> Choices:
@@ -73,7 +62,7 @@ def to_choose_from(lists: Lists, choices: Choices) -> dict[str, list[dict[str, s
     """Return the entries that the Curator may use, of the lists that the user asked
     it to choose from, as a task brings them."""
     return {
-        _PLURALS[list_name]: [
+        PLURALS[list_name]: [
             {"name": entry.name, "what_belongs_here": entry.description}
             for entry in lists[list_name]
             if entry.curator_may_use
@@ -92,67 +81,70 @@ def may_use(lists: Lists, list_name: ListName) -> dict[str, str]:
     }
 
 
-def usable(lists: Lists, list_name: ListName, names: list[str]) -> tuple[str, ...]:
-    """Return names as the user's list spells them, or refuse those that the
-    Curator may not use, all at once."""
+def the_style(lists: Lists, given: str) -> str:
+    """Return a style as the user's list spells it, or refuse one that the Curator may
+    not use: Artwall cannot tell which is the closest."""
+    style = may_use(lists, "style").get(name_key(given))
+    if style is None:
+        name = shortened(plain(given), MAX_NAME)
+        raise RefusedError(NOT_ACCEPTED, NO_SUCH_STYLE.format(name=name))
+    return style
+
+
+def usable(
+    lists: Lists, list_name: ListName, given: Iterable[str]
+) -> tuple[tuple[str, ...], list[str]]:
+    """Return names as the user's list spells them, without those that the Curator may
+    not use, and what to tell about those."""
     allowed = may_use(lists, list_name)
+    names = dict.fromkeys(given)
     unknown = [
         f"“{shortened(plain(name), MAX_NAME)}”"
         for name in names
         if name_key(name) not in allowed
     ]
+    left_out = []
     if unknown:
-        choose = (
-            "Choose the closest one that is, or say in why_no_style why none fits. You"
-            " can suggest a new one as well."
-            if list_name == "style"
-            else "Choose others, or suggest a new one."
+        are, them = ("is", "it") if len(unknown) == 1 else ("are", "them")
+        left_out.append(
+            f"{listed(unknown)} {are} not in the {PLURALS[list_name]} that you may use,"
+            f" so Artwall left {them} out."
         )
-        raise RefusedError(
-            NOT_ACCEPTED,
-            f"{listed(unknown)} {'is' if len(unknown) == 1 else 'are'} not in your"
-            f" {_PLURALS[list_name]} that you may use. {choose}",
-        )
-    return tuple(dict.fromkeys(allowed[name_key(name)] for name in names))
+    known = (allowed[name_key(name)] for name in names if name_key(name) in allowed)
+    return tuple(dict.fromkeys(known)), left_out
 
 
 def suggested(
-    lists: Lists, suggestions: list[SuggestionInput]
-) -> tuple[Suggested, ...]:
-    """Return new entries for the lists, or refuse one that they have."""
-    new = []
-    for one in suggestions:
-        name = plain(one.name)
-        if len(name) > MAX_NAME:
-            # A part of a name is another name.
-            raise RefusedError(NOT_ACCEPTED, LONG_NAME)
-        entries = {name_key(entry.name): entry for entry in lists[one.list]}
+    lists: Lists, list_name: ListName, given: Iterable[str]
+) -> tuple[list[Suggested], list[str]]:
+    """Return new entries for a list, each given as its name with what belongs there,
+    without those that the list has or that cannot be read, and what to tell about
+    those."""
+    entries = {name_key(entry.name): entry for entry in lists[list_name]}
+    new, left_out = [], []
+    for text in given:
+        name, *belongs = _BETWEEN.split(plain(text[:MAX_ACCEPTED]), maxsplit=1)
         entry = entries.get(name_key(name))
         if entry is not None:
             # The task does not tell of the entries that are switched off.
-            what_to_do = (
-                "Choose it instead."
-                if entry.curator_may_use
-                else "You may not use it, so leave it out."
-            )
-            raise RefusedError(
-                NOT_ACCEPTED,
-                f"Your {_PLURALS[one.list]} have “{entry.name}” already. {what_to_do}",
-            )
-        if name:
-            belongs = fitted(plain(one.what_belongs_here), MAX_BELONGS)
-            new.append(Suggested(one.list, name, belongs))
-    return tuple(new)
+            told = NOT_NEW.format(names=PLURALS[list_name], name=entry.name)
+            left_out.append(told + (YOU_CAN if entry.curator_may_use else YOU_MAY_NOT))
+        elif not name or len(name) > MAX_NAME or not any(belongs):
+            # A part of a name is another name.
+            left_out.append(UNREADABLE.format(text=shortened(plain(text), MAX_NAME)))
+        else:
+            new.append(Suggested(list_name, name, fitted(belongs[0], MAX_BELONGS)))
+    return new, left_out
 
 
 def style_origin(
-    style: str, style_from: str | None, reference: str | None, match: FoundResult | None
-) -> Origin:
-    """Return the origin of a style: the match, given with its reference, when it
-    names the style or one that the Curator mapped to it, or else the Curator."""
+    style: str, style_from: str | None, match: FoundResult | None
+) -> tuple[Origin, str]:
+    """Return the origin of a style: the match when it names the style, or one that the
+    Curator mapped to it, and else the Curator. With it comes what to tell when that is
+    not the result that the Curator gave."""
     named = match.result.style if match else None
-    if style_from and (style_from != reference or not named):
-        raise RefusedError(NOT_ACCEPTED, STYLE_NOT_NAMED)
-    if match and named and (style_from or name_key(named) == name_key(style)):
-        return match.origin
-    return CURATOR
+    is_mapped = match is not None and style_from == match.reference
+    if match and named and (is_mapped or name_key(named) == name_key(style)):
+        return match.origin, ""
+    return CURATOR, OWN_STYLE if style_from else ""

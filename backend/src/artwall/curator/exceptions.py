@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from artwall.curator.situations import Situation
+
 
 class NoModelError(Exception):
     """There is no model to run a task on."""
@@ -13,11 +15,14 @@ NO_MODEL = "Connect the Curator’s model first."
 
 class ToolProblemError(Exception):
     """What the model asked a tool for cannot be done. It is told why, and can try
-    something else."""
+    something else. A task can have advice for the situation, if one is given."""
 
-    def __init__(self, doing: str, message: str) -> None:
+    def __init__(
+        self, doing: str, message: str, situation: Situation | None = None
+    ) -> None:
         super().__init__(message)
         self.step = f"Could not {doing}: {message}"
+        self.situation = situation
 
 
 class RefusedError(ToolProblemError):
@@ -33,9 +38,6 @@ class RefusedError(ToolProblemError):
 # What users hear when the model asks for something that does not exist.
 NOT_THERE = "Asked for something that is not there, and tries another way"
 NOT_ACCEPTED = "The details did not pass Artwall’s check, so the Curator corrects them"
-WIKIART_LAST = "Wanted to ask WikiArt, which comes after the other sources"
-WIKIPEDIA_LAST = "Wanted to ask Wikipedia, which comes after the other sources"
-WEB_LAST = "Wanted to search the web, which comes after the sources"
 
 
 class NoArtworkError(LookupError):

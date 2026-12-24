@@ -12,26 +12,21 @@ from collections.abc import Sequence
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
-from artwall.curator.exceptions import (
-    WEB_LAST,
-    RefusedError,
-    ToolProblemError,
-)
+from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.situations import Situation
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import (
-    SECONDS_TO_DECIDE,
     Like,
     Users,
     how_close,
     users_work,
 )
-from artwall.curator.tools.searching import switched_on
-from artwall.curator.tools.sources import Words
 from artwall.curator.tools.web.pictures import (
     Group,
     compare_pictures,
     recognized_on,
 )
+from artwall.curator.tools.words import Words, usable
 from artwall.curator.web_task import SEARCHING, Lead
 from artwall.curator.workbench import Workbench
 from artwall.lookup.search import SourceResult
@@ -45,48 +40,35 @@ from artwall.lookup.web.found import Found, WebPage
 from artwall.lookup.web.sites import site_of, website
 
 MAX_LEADS = 10
-OTHERS_FIRST = "Search the other sources first, with search_sources."
-WIKIART_FIRST = "Search WikiArt first, with search_wikiart."
-LEADS = (
-    "A lead is no match yet. Read the pages that can tell what the work is, with"
-    " read_web_page, and then say what it is with name_web_work."
-)
-FIND_ITS_PAGE = (
-    "Artwall recognized the work in a picture of which it does not know the page. Search"
-    " again, with the words of its title, for a page that tells about it."
-)
-GO_ON = "Go on without the web."
 NO_TIME = "There was no time left to wait for an answer."
-NOTHING = "Nothing was found. Try other words, such as only the artist and the subject."
 
 
 async def search_web(
     ctx: RunContext[Workbench], words: Words, like: Like = None
 ) -> Answer:
-    """Search the web for a work that no source has. Use it only after the sources.
+    """Search the web for a work that no source has.
 
-    Each lead is a page or a picture, with a reference by which you can read it and look
-    at its picture. With like, Artwall compares their pictures with that of the user's
-    work: one with same_picture shows the same work.
+    Each lead is a page or a picture, and no match yet. It has a reference, by which
+    other tools know it. Artwall compares its picture with that of the user's work: one
+    with same_picture shows the same work.
     """
     workbench = ctx.deps
-    await _refuse_too_early(workbench)
-    users = await users_work(ctx, like, SEARCHING)
+    words = usable(words, SEARCHING)
+    workbench.order.check("web", await run_in_threadpool(workbench.library.in_use))
+    users = await users_work(workbench, like, SEARCHING)
     workbench.doing(f"Searching the web for “{words}”")
     web = workbench.web
     try:
         web.tried = True
-        async with asyncio.timeout(
-            max(0, workbench.seconds_left() - SECONDS_TO_DECIDE)
-        ):
+        async with asyncio.timeout(workbench.seconds_to_spare()):
             found = await workbench.library.web.search(words, web)
     except ServiceError as error:
         # It goes on without the web, and the notes name the service.
         web.silent = await run_in_threadpool(workbench.library.web.service_name)
-        raise ToolProblemError(SEARCHING, f"{error} {GO_ON}") from error
+        raise ToolProblemError(SEARCHING, str(error), "no web") from error
     except TimeoutError as error:
         # The task has no more time, which says nothing about the service.
-        raise ToolProblemError(SEARCHING, f"{NO_TIME} {GO_ON}") from error
+        raise ToolProblemError(SEARCHING, NO_TIME, "no web") from error
     except WebSearchError as error:
         if isinstance(error, SwitchedOffError | MonthSpentError):
             web.tried = web.searched
@@ -97,7 +79,6 @@ async def search_web(
     answer: dict[str, object] = {
         "leads": told,
         "searches_left": await run_in_threadpool(_searches_left, workbench),
-        "next": _next(leads, groups) if leads else NOTHING,
     }
     sites = [
         lead.site
@@ -107,17 +88,7 @@ async def search_web(
     steps = [f"Searched the web for “{words}”"]
     if sites:
         steps.append(recognized_on(list(dict.fromkeys(sites))))
-    return Answer(answer, tuple(steps))
-
-
-async def _refuse_too_early(workbench: Workbench) -> None:
-    in_use = await switched_on(workbench)
-    if in_use.none:
-        return
-    if not workbench.searched_others:
-        raise RefusedError(WEB_LAST, OTHERS_FIRST)
-    if in_use.wikiart is not None and not workbench.searched_wikiart:
-        raise RefusedError(WEB_LAST, WIKIART_FIRST)
+    return Answer(answer, tuple(steps), situations=(_situation(leads, groups),))
 
 
 async def _leads(
@@ -186,13 +157,15 @@ def _told(lead: Lead, group: Group) -> dict[str, object]:
     return told | how_close(group.best[1]) if group.best else told
 
 
-def _next(leads: Sequence[Lead], groups: Sequence[Group]) -> str:
+def _situation(leads: Sequence[Lead], groups: Sequence[Group]) -> Situation:
+    if not leads:
+        return "no leads"
     recognized = [
         lead for lead, group in zip(leads, groups, strict=True) if _shows_it(group)
     ]
     if recognized and all(lead.page is None for lead in recognized):
-        return FIND_ITS_PAGE
-    return LEADS
+        return "no page"
+    return "leads"
 
 
 def _searches_left(workbench: Workbench) -> int:

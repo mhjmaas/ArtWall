@@ -48,7 +48,7 @@ def curating(artwork: str) -> Task:
         goal="Read the artwork.",
         request=f"Read the artwork {artwork}.",
         tools=("read_artwork", "find_art"),
-        artwork_ids=(artwork,),
+        artwork_id=artwork,
     )
 
 

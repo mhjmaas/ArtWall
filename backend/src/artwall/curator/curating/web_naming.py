@@ -9,19 +9,20 @@ source, for which the same rules hold.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import Field, JsonValue
 from pydantic_ai import RunContext
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.edit import MAX_LENGTHS
+from artwall.curator.curating.advice import LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.confirmed import has_seen_both
 from artwall.curator.curating.matching.web_titles import is_proven
+from artwall.curator.curating.sources_of_title import search_named_title
+from artwall.curator.curating.texts import listed
 from artwall.curator.exceptions import NOT_ACCEPTED, NOT_THERE, RefusedError
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.references import (
@@ -31,7 +32,6 @@ from artwall.curator.tools.references import (
 )
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.web.reading import best_parts
-from artwall.curator.tools.web.sources_of_title import search_named_title
 from artwall.curator.web_task import Lead, Named
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import clean_line, parse_year, shortened
@@ -42,16 +42,20 @@ from artwall.lookup.web.words import has_all_words, says, words_in
 
 QUOTE_LENGTHS = range(3, 301)
 LOOK_FIRST = (
-    "Artwall did not recognize the user's work in this picture. Look at both pictures"
-    " first, with look_at_picture and look_at_found_picture, and name the work only when"
-    " it is the same."
+    f"Artwall did not recognize the user's work in this picture. {LOOK_AT_BOTH} Name"
+    " the work only when it is the same."
 )
-NOT_RECOGNIZED = (
-    "Artwall did not recognize the user's work in this picture, and you do not see"
-    " pictures, so it cannot be a match. Use a lead with same_picture, or search with"
-    " the ID of the work as like."
+CANNOT_LOOK = (
+    f"{NOT_RECOGNIZED} So it cannot be a match. Use a lead with same_picture, or search"
+    " again."
 )
 NO_PICTURE = "This lead has no picture that shows the work. Give one that has."
+NOT_THE_SAME_PICTURE = "it did not recognize the work in the picture itself"
+ONLY_ONE_SITE = (
+    "only {site} gives this title. Another website that shows the work and has the same"
+    " title would confirm it"
+)
+# After it said what a work is.
 SAVE_CONFIRMED = (
     "Save the details with save_details, with this reference as result. When the work"
     " needs a description, rewrite it from this text, with the same reference as"
@@ -67,29 +71,42 @@ SAVE_FROM_SOURCE = (
     " record tells more: its date, style, and tags."
 )
 SOURCES_NOT_SAME = "The sources have no result with this picture under that title. "
-NOT_THE_SAME_PICTURE = "it did not recognize the work in the picture itself"
-ONLY_ONE_SITE = (
-    "only {site} gives this title. Another website that shows the work and has the same"
-    " title would confirm it"
-)
 
 
-class WebFact(BaseModel):
-    """What a page says about the work."""
+TitlePage = Annotated[
+    Reference, Field(description="The reference of the page that says so.")
+]
+Page = Annotated[
+    Reference | None,
+    Field(description="The page that says so. Leave it out for that of the title."),
+]
+# The length is told, and checked by hand: Pydantic would use up the tries of the tool.
+_LENGTH: dict[str, JsonValue] = {"minLength": 3, "maxLength": 300}
+_LONG_ENOUGH = "3 to 300 characters"
+TitleQuote = Annotated[
+    str,
+    Field(
+        json_schema_extra=_LENGTH,
+        description=f"The exact words on that page that say so: {_LONG_ENOUGH}.",
+    ),
+]
+Quote = Annotated[
+    str | None,
+    Field(
+        json_schema_extra=_LENGTH,
+        description=f"The exact words there: {_LONG_ENOUGH}. Leave them out when they"
+        " are those of the title.",
+    ),
+]
+
+
+@dataclass(frozen=True)
+class _Given:
+    """What the Curator says that a page tells about the work."""
 
     value: str
-    page: Annotated[
-        Reference,
-        Field(description="The reference of a page that you read in this task."),
-    ]
-    quote: Annotated[
-        str,
-        # Told, and checked by hand: Pydantic would use up the tries of the tool.
-        Field(
-            json_schema_extra={"minLength": 3, "maxLength": 300},
-            description="The exact words on that page that say so.",
-        ),
-    ]
+    page: str
+    quote: str
 
 
 @dataclass(frozen=True)
@@ -107,9 +124,15 @@ class _Fact:
 async def name_web_work(
     ctx: RunContext[Workbench],
     picture: Reference,
-    title: WebFact,
-    artist: WebFact | None = None,
-    year: WebFact | None = None,
+    title: str,
+    title_page: TitlePage,
+    title_quote: TitleQuote,
+    artist: str | None = None,
+    artist_page: Page = None,
+    artist_quote: Quote = None,
+    year: str | int | None = None,
+    year_page: Page = None,
+    year_quote: Quote = None,
 ) -> Answer:
     """Say what the work in a picture from the web is, after you read about it. Give the
     lead that shows the work as picture, and for each value the page and its exact words
@@ -118,20 +141,30 @@ async def name_web_work(
     lead = workbench.web.leads.get(reference_in(workbench, picture))
     if lead is None:
         raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
-    given: dict[OriginField, WebFact | None] = {
-        "title": title,
-        "artist": artist,
-        "year": year,
-    }
+    given: dict[OriginField, _Given] = {"title": _Given(title, title_page, title_quote)}
+    if artist:
+        given["artist"] = _Given(
+            artist, artist_page or title_page, artist_quote or title_quote
+        )
+    if year:
+        given["year"] = _Given(
+            str(year), year_page or title_page, year_quote or title_quote
+        )
     facts, problems = _checked(workbench, given)
     if problems:
         raise RefusedError(NOT_ACCEPTED, " ".join(problems))
-    recognized = _recognized_in(workbench, lead)
+    artwork_id = workbench.artwork_id
+    recognized = (artwork_id, lead.picture) in workbench.recognized
     if not recognized:
         _refuse_unseen(workbench, lead)
     named = facts["title"]
-    records = await run_in_threadpool(_records, workbench, recognized)
-    proven = any(is_proven(workbench, one, named.value, named.page) for one in records)
+    find = workbench.library.catalog.curators_art.find
+    record = (
+        await run_in_threadpool(find, artwork_id) if artwork_id and recognized else None
+    )
+    proven = record is not None and is_proven(
+        workbench, record, named.value, named.page
+    )
     site = site_of(named.page.address)
     result = _result(lead, facts, described=proven)
     [reference] = workbench.library.recent.remember(
@@ -154,12 +187,11 @@ async def name_web_work(
     }
     steps: tuple[str, ...] = (_taken_from(facts),)
     # The sources hold the same work with a record of their own, which is searched for
-    # by its title, and compared with the picture of a work of the task.
-    works = recognized or list(workbench.artwork_ids)
-    found = await search_named_title(ctx, works[0], named.value) if works else None
+    # by its title, and compared with the picture of the work of the task.
+    found = await search_named_title(workbench, named.value)
     if found is not None:
-        value["sources_with_title"] = found.answer.value
-        steps += found.answer.steps
+        value["sources_with_title"] = found.value
+        steps += found.steps
         if found.recognized:
             value["next"] = SAVE_FROM_SOURCE
         else:
@@ -168,14 +200,12 @@ async def name_web_work(
 
 
 def _checked(
-    workbench: Workbench, given: dict[OriginField, WebFact | None]
+    workbench: Workbench, given: dict[OriginField, _Given]
 ) -> tuple[dict[OriginField, _Fact], list[str]]:
     """Return what the pages say, and what is wrong with the rest, all at once."""
     facts: dict[OriginField, _Fact] = {}
     problems = []
     for name, fact in given.items():
-        if fact is None:
-            continue
         page = _page_read(workbench, fact.page)
         value = clean_line(fact.value)
         problem = _problem(name, value, fact.quote, page)
@@ -200,7 +230,7 @@ def _problem(name: OriginField, value: str, quote: str, page: ReadPage | None) -
             " with read_web_page."
         )
     if len(quote.strip()) not in QUOTE_LENGTHS:
-        return f"The quote for the {name} has to have 3 to 300 characters."
+        return f"The quote for the {name} has to have {_LONG_ENOUGH}."
     if not _is_on(page, quote):
         return (
             f"The quote for the {name} is not on that page. Give the exact words, as"
@@ -223,34 +253,18 @@ def _is_on(page: ReadPage, quote: str) -> bool:
     return any(says(text, quote) for text in (page.text, page.title, *captions))
 
 
-def _recognized_in(workbench: Workbench, lead: Lead) -> list[str]:
-    """Return the works of the task that Artwall recognized in the picture."""
-    return [
-        artwork_id
-        for artwork_id in workbench.artwork_ids
-        if (artwork_id, lead.picture) in workbench.recognized
-    ]
-
-
 def _refuse_unseen(workbench: Workbench, lead: Lead) -> None:
     """Refuse a picture in which Artwall did not recognize the work, unless the Curator
     looked at both."""
     if lead.picture is None:
         raise RefusedError(NOT_ACCEPTED, NO_PICTURE)
+    artwork_id = workbench.artwork_id
     found = workbench.library.recent.get(lead.reference)
-    if found is not None and any(
-        has_seen_both(workbench, artwork_id, found)
-        for artwork_id in workbench.artwork_ids
-    ):
+    if artwork_id and found and has_seen_both(workbench, artwork_id, found):
         return
     raise RefusedError(
-        NOT_ACCEPTED, LOOK_FIRST if workbench.sees_pictures else NOT_RECOGNIZED
+        NOT_ACCEPTED, LOOK_FIRST if workbench.sees_pictures else CANNOT_LOOK
     )
-
-
-def _records(workbench: Workbench, artwork_ids: Iterable[str]) -> list[ArtworkRecord]:
-    find = workbench.library.catalog.curators_art.find
-    return [one for one in map(find, artwork_ids) if one is not None]
 
 
 def _result(
@@ -281,13 +295,5 @@ def _taken_from(facts: dict[OriginField, _Fact]) -> str:
     by_site: dict[str, list[str]] = {}
     for name, fact in facts.items():
         by_site.setdefault(site_of(fact.page.address), []).append(name)
-    first, *others = [
-        f"the {_and(names)} from {site}" for site, names in by_site.items()
-    ]
-    return f"Took {_and([first, *others])}"
-
-
-def _and(names: list[str]) -> str:
-    if len(names) < 3:
-        return " and ".join(names)
-    return f"{', '.join(names[:-1])}, and {names[-1]}"
+    taken = [f"the {listed(names)} from {site}" for site, names in by_site.items()]
+    return f"Took {listed(taken)}"

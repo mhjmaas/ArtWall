@@ -11,10 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.core.config import Settings
+from artwall.curator.curating.report import Way
 from artwall.curator.curating.trying import WAYS, main, try_curating
 from artwall.curator.store import ModelStore
-from support.client import rescan
-from support.copies import copy_to
 from support.curating import (
     LA_ROCHELLE_PICTURE,
     choosing_each,
@@ -23,8 +22,6 @@ from support.curating import (
 )
 from support.curator_runs import artwork_id, seeing
 from support.fake_source import Museum
-from support.file_name_requests import switch
-from support.files import make_image
 from support.lookup_requests import picture
 from support.scripted_model import Script
 
@@ -42,20 +39,20 @@ def test_the_curator_curates_works_into_a_report_and_changes_nothing(
         client.patch(f"/api/art/{quote(work, safe='')}", json={"artist": "Paul Signac"})
     works = [artwork_id(client, file) for file in (*ART, SNEAKY_FILE)]
     before = [details(client, work) for work in works]
-    one_way, by_artist = WAYS["one+step-by-step"], WAYS["artist+step-by-step"]
-    # Three tasks of one work, and then two: the Signacs, and Die Welle.
-    scripts.extend(matching_each("La Rochelle") for _ in range(5))
+    way, other_way = WAYS["step-by-step"], Way("Another way", at_once=False)
+    # A task for each work in each way.
+    scripts.extend(matching_each("La Rochelle") for _ in range(6))
 
     report = asyncio.run(
-        try_curating(client.app.state.curator, works=3, ways=[one_way, by_artist])
+        try_curating(client.app.state.curator, works=3, ways=[way, other_way])
     )
 
     assert [details(client, work) for work in works] == before
     assert report.parent == Path(client.app.state.settings.data_dir) / "curator_trials"
     page = report.read_text()
     assert page.startswith("<!DOCTYPE html>")
-    assert "One work per task, one step at a time" in page
-    assert "A few works by the same artist, one step at a time" in page
+    assert "One step at a time" in page
+    assert "Another way" in page
     assert page.count('class="work"') == 6
     assert page.count("data:image/jpeg;base64,") == 12
     assert "Paul Signac La Rochelle" in page
@@ -68,6 +65,18 @@ def test_the_curator_curates_works_into_a_report_and_changes_nothing(
     assert SNEAKY_FILE.removesuffix(".jpg") in page
 
 
+def test_it_tries_no_more_works_than_asked_for(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    scripts.extend(choosing_each() for _ in range(2))
+
+    ways = [WAYS["step-by-step"]]
+    report = asyncio.run(try_curating(client.app.state.curator, works=2, ways=ways))  # type: ignore[attr-defined]
+
+    assert scripts == []
+    assert report.read_text().count('class="work"') == 2
+
+
 def test_the_report_tells_which_matches_no_picture_confirmed(
     client: TestClient, scripts: list[Script]
 ) -> None:
@@ -76,32 +85,10 @@ def test_the_report_tells_which_matches_no_picture_confirmed(
         search, _, save = matching_each("La Rochelle").turns
         scripts.append(Script([search, save]))
 
-    ways = [WAYS["one+step-by-step"]]
+    ways = [WAYS["step-by-step"]]
     report = asyncio.run(try_curating(client.app.state.curator, works=3, ways=ways))  # type: ignore[attr-defined]
 
     assert report.read_text().count("Curated. Match not confirmed</td>") == 1
-
-
-def test_works_are_not_taken_together_by_an_artist_that_the_curator_may_not_know(
-    client: TestClient, scripts: list[Script], art_root: Path
-) -> None:
-    """The name of that artist is only in files outside the art folders."""
-    for number in range(2):
-        hidden = f"Downloads/Anna Secret - Beach {number}.png"
-        make_image(art_root / hidden, (240, 100 * number, 10))
-        copy_to(art_root, hidden, f"Seascapes/{number}.png")
-    rescan(client)
-    switch(client, True)
-    given = [choosing_each() for _ in range(5)]
-    scripts.extend(given)
-
-    way = WAYS["artist+step-by-step"]
-    asyncio.run(try_curating(client.app.state.curator, works=5, ways=[way]))  # type: ignore[attr-defined]
-
-    assert scripts == []
-    assert not any(
-        "works of art with the IDs" in str(one.first_request()) for one in given
-    )
 
 
 def test_the_command_needs_a_connected_model(
@@ -120,8 +107,6 @@ def test_the_command_needs_a_connected_model(
 
 def test_the_command_knows_its_ways(capsys: pytest.CaptureFixture[str]) -> None:
     with pytest.raises(SystemExit):
-        main(["--ways", "one+at-once,fast"])
+        main(["--ways", "at-once,fast"])
 
-    assert (
-        "Choose at least one work, and ways of one+at-once" in capsys.readouterr().err
-    )
+    assert "Choose at least one work, and ways of at-once" in capsys.readouterr().err

@@ -1,17 +1,20 @@
 """What a task of the Curator is: a goal, the tools it may use, and its limits.
 
 A new task, such as one in the user's own words, is a goal and a choice of tools,
-with at most a tool of its own, and needs no change to the engine.
+with at most a tool of its own, and needs no change to the engine. What Artwall can find
+out for it by itself, it gathers before the model is asked.
 """
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Literal
 
 from pydantic_ai import Tool
 
 from artwall.curator.log import Entry
+from artwall.curator.situations import Advice
 from artwall.curator.workbench import Workbench
 
 ToolName = Literal[
@@ -21,13 +24,8 @@ ToolName = Literal[
     "look_at_picture",
     "read_lists",
     "search_sources",
-    "search_wikiart",
-    "read_wikiart",
     "list_artist_works",
-    "list_artist_works_in_wikiart",
-    "look_at_found_picture",
-    "read_wikipedia",
-    "search_wikipedia",
+    "find_description",
     "search_web",
     "read_web_page",
 ]
@@ -40,13 +38,8 @@ PLAIN_NAMES: dict[str, str] = {
     "look_at_picture": "look at a picture",
     "read_lists": "read the lists",
     "search_sources": "search the sources",
-    "search_wikiart": "search WikiArt",
-    "read_wikiart": "look for a description in WikiArt",
     "list_artist_works": "list an artist’s works",
-    "list_artist_works_in_wikiart": "list an artist’s works in WikiArt",
-    "look_at_found_picture": "look at a found picture",
-    "read_wikipedia": "read about a work in Wikipedia",
-    "search_wikipedia": "search Wikipedia",
+    "find_description": "find a description",
     "search_web": "search the web",
     "read_web_page": "read a page of the web",
     "name_web_work": "tell what a work from the web is",
@@ -77,6 +70,28 @@ class TaskLimits:
 
 
 @dataclass(frozen=True)
+class Shown:
+    """A picture that goes to the model with the request."""
+
+    # Of what it is, in words for the model.
+    of: str
+    # A small JPEG copy, which is in the workbench's showing as well.
+    picture: bytes
+
+
+@dataclass(frozen=True)
+class Evidence:
+    """What Artwall gathered for a task, which the model gets after the request."""
+
+    text: str
+    pictures: tuple[Shown, ...] = ()
+
+
+# Raises NoArtworkError when the work that the task is about is not there any more.
+Gather = Callable[[Workbench], Awaitable[Evidence]]
+
+
+@dataclass(frozen=True)
 class Task:
     """A goal, the tools that the model may use for it, and its limits."""
 
@@ -91,13 +106,19 @@ class Task:
     # tools.answers.reported, so that it reports its steps as the others do.
     extra: tuple[Tool[Workbench], ...] = ()
     limits: TaskLimits = TaskLimits()
-    # The artworks it is about, which keep the steps of their latest task.
-    artwork_ids: tuple[str, ...] = ()
+    # What gathers its evidence before the model is asked, within its time.
+    gather: Gather | None = None
+    # What it tells the model to do in the situations that tools name. Without it, the
+    # tools answer with facts only.
+    advice: Advice | None = None
+    # The artwork it is about, if it is about one, which keeps the steps of its latest
+    # task.
+    artwork_id: str | None = None
 
 
 # The limit that stopped a task, and what else did.
 Limit = Literal["requests", "time"]
-Problem = Literal["misused tools", "unusable answers", "unreachable"]
+Problem = Literal["misused tools", "unusable answers", "unreachable", "gone"]
 
 
 @dataclass(frozen=True)
@@ -132,6 +153,8 @@ class TaskOutcome:
             return "Stopped: the model’s answers could not be used"
         if self.problem == "unreachable":
             return "Stopped: the model could not be reached"
+        if self.problem == "gone":
+            return "Stopped: the work is no longer among your art"
         return "Done"
 
 

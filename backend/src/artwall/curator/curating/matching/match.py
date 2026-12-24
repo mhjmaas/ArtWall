@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from pydantic_ai import RunContext
-
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.choices import Choices
@@ -20,8 +18,9 @@ from artwall.curator.curating.matching.web_titles import why_title_not_proven
 from artwall.curator.curating.matching.years import YEAR_FROM, year_from_another
 from artwall.curator.curating.staying import told_more
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.tools.details import with_details, with_details_if_quick
+from artwall.curator.tools.references import reference_in
 from artwall.curator.tools.searching import result_for_model
-from artwall.curator.tools.sources import with_details, with_more_details
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -43,13 +42,14 @@ class Match:
     """What the notes have to tell when Artwall did not recognize the work in it."""
     other_title: str = ""
     """What the notes have to tell about another title than the file's."""
+    year_from: str = ""
+    """Where a year came from that this result does not name."""
     late: dict[str, object] = field(default_factory=dict)
-    """What the model has to hear: what a source told only now, and where a year came
-    from that this result does not name."""
+    """What a source told only now, which the model did not see before it chose."""
 
 
 async def match_of(
-    ctx: RunContext[Workbench],
+    workbench: Workbench,
     record: ArtworkRecord,
     stored: ArtworkRecord,
     reference: str,
@@ -57,56 +57,53 @@ async def match_of(
 ) -> Match:
     """Return the match with this reference, or refuse it. The work is given as the
     Curator may know it, and as it is stored."""
-    if reference in ctx.deps.web.leads:
+    reference = reference_in(workbench, reference)
+    # What it read is about the match, whose source has the facts.
+    reference = workbench.articles.get(reference, reference)
+    if reference in workbench.web.leads:
         raise RefusedError(NOT_ACCEPTED, ONLY_A_LEAD)
-    before = found_in_task(ctx, reference)
+    before = found_in_task(workbench, reference)
     other_title = check_title(
-        ctx.deps,
+        workbench,
         record,
         before,
         replaces=why_it_stays(stored, "title", choices, "curated") is None,
     )
-    check_artist(ctx.deps, record, before)
-    found = await with_details(ctx, before)
+    check_artist(workbench, record, before)
+    found = await with_details(workbench, before)
     late: dict[str, object] = {}
     if found.result != before.result:
-        # The model chose it without having seen these.
         late = {
             "result": result_for_model(reference, found.result),
-            "more": told_more(stored, choices, "curated"),
+            "more": told_more(stored, choices),
         }
     not_confirmed = why_not_confirmed(
-        ctx.deps, record.id, (before, found)
-    ) or why_title_not_proven(ctx.deps, record, reference)
+        workbench, record.id, (before, found)
+    ) or why_title_not_proven(workbench, record, reference)
     fields = facts_of(found)
-    if (
-        "year" in fields
-        or stored.year
-        or why_it_stays(stored, "year", choices, "curated") is not None
-    ):
-        return Match(found, fields, not_confirmed, other_title, late)
-    late |= await _add_year(ctx, record.id, found, fields)
-    return Match(found, fields, not_confirmed, other_title, late)
+    year_from = ""
+    lacks_year = "year" not in fields and not stored.year
+    if lacks_year and why_it_stays(stored, "year", choices, "curated") is None:
+        year_from = await _add_year(workbench, record.id, found, fields, late)
+    return Match(found, fields, not_confirmed, other_title, year_from, late)
 
 
 async def _add_year(
-    ctx: RunContext[Workbench],
+    workbench: Workbench,
     artwork_id: str,
     match: FoundResult,
     fields: dict[OriginField, tuple[Value, Origin]],
-) -> dict[str, object]:
-    """Add the year of another result that is surely the same work, if there is one.
-    Return what the model has to hear about it."""
-    before = year_from_another(ctx.deps, artwork_id, match)
+    late: dict[str, object],
+) -> str:
+    """Add the year of another result that is surely the same work, if there is one,
+    and what its source told only now. Return what the model has to hear about it."""
+    before = year_from_another(workbench, artwork_id, match)
     if before is None or before.result.year is None:
-        return {}
+        return ""
     # Only for the link, so the match and the year do not wait for it.
-    other = await with_more_details(ctx, before)
+    other = await with_details_if_quick(workbench, before)
     fields["year"] = (before.result.year, other.origin)
-    told: dict[str, object] = {
-        "year": YEAR_FROM.format(year=before.result.year, source=other.source.name)
-    }
     if other.result != before.result:
-        # The source will not tell this again, when the model still chooses that one.
-        told["year_result"] = result_for_model(other.reference, other.result)
-    return told
+        # The model can still choose that one.
+        late["year_result"] = result_for_model(other.reference, other.result)
+    return YEAR_FROM.format(year=before.result.year, source=other.source.name)

@@ -70,14 +70,14 @@ def looking_at(artwork: str, number: int = 0) -> Turn:
 
     def calls(script: Script) -> Calls:
         return [
-            ("look_at_picture", {"id": artwork}),
-            ("look_at_found_picture", {"reference": found(script, number)}),
+            ("look_at_picture", {"of": artwork}),
+            ("look_at_picture", {"of": found(script, number)}),
         ]
 
     return calls
 
 
-def saving(artwork: str, **details: Any) -> Turn:
+def saving(**details: Any) -> Turn:
     """A turn that saves details, with what is chosen from the lists for every work
     unless the test gives something else. A result given by its number among those that
     were found is told by its reference, as the model has it."""
@@ -92,14 +92,12 @@ def saving(artwork: str, **details: Any) -> Turn:
         }
         if "considered" in given:
             given["considered"] = [
-                {"result": found(script, number), "why": why}
-                for number, why in given["considered"]
+                f"{found(script, number)}: {why}" for number, why in given["considered"]
             ]
         return [
             (
                 "save_details",
                 {
-                    "id": artwork,
                     "verdict": "no clear match",
                     "notes": "Nothing clear.",
                     **CHOSEN,
@@ -174,55 +172,24 @@ def edit(client: TestClient, artwork: str, changes: dict[str, Any]) -> None:
 
 
 def matching_each(words: str) -> Script:
-    """A model that searches once, and finds the first result the same work as each
-    work of its task, after looking at the pictures. So it has to see pictures, and
-    the museum to have one of La Rochelle."""
+    """A model that searches once, and finds the first result the same work as that of
+    its task, after looking at the pictures. So it has to see pictures, and the museum
+    to have one of La Rochelle."""
 
-    def works(script: Script) -> list[str]:
-        return re.findall(r"“(sha256:[^”]+)”", str(script.first_request()))
-
-    def look_at_each(script: Script) -> Calls:
+    def look(script: Script) -> Calls:
+        [work] = re.findall(r"“(sha256:[^”]+)”", str(script.first_request()))
         return [
-            ("look_at_found_picture", {"reference": found(script)}),
-            *(("look_at_picture", {"id": artwork}) for artwork in works(script)),
+            ("look_at_picture", {"of": found(script)}),
+            ("look_at_picture", {"of": work}),
         ]
 
-    def save_each(script: Script) -> Calls:
-        return [
-            (
-                "save_details",
-                {
-                    "id": artwork,
-                    "verdict": "the same work",
-                    "result": found(script),
-                    "notes": "The file name gives the title.",
-                    **CHOSEN,
-                },
-            )
-            for artwork in works(script)
-        ]
-
-    return Script([searching(words), look_at_each, save_each])
+    save = saving(
+        verdict="the same work", result=0, notes="The file name gives the title."
+    )
+    return Script([searching(words), look, save])
 
 
 def choosing_each(**chosen: Any) -> Script:
-    """A model that does not search, and saves what it chose for each work of its
-    task, without a match."""
-
-    def save_each(script: Script) -> Calls:
-        asked = str(script.first_request())
-        return [
-            (
-                "save_details",
-                {
-                    "id": artwork,
-                    "verdict": "no clear match",
-                    "notes": "Chosen from the lists.",
-                    **CHOSEN,
-                    **chosen,
-                },
-            )
-            for artwork in re.findall(r"“(sha256:[^”]+)”", asked)
-        ]
-
-    return Script([save_each])
+    """A model that does not search, and saves what it chose for the work of its task,
+    without a match."""
+    return Script([saving(**{"notes": "Chosen from the lists.", **chosen})])

@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from support.curating import curated, details, found, looking_at, saving, searching
+from support.evidence import evidence_of, tell_nothing
 from support.fake_source import Museum
 from support.fake_wikiart import PORT, WikiArt, painting
 from support.scripted_model import Script, Turn
@@ -13,7 +14,7 @@ from support.scripted_model import Script, Turn
 
 def asking_wikiart(words: str) -> Turn:
     """A turn that searches WikiArt."""
-    return [("search_wikiart", {"words": words})]
+    return [("search_sources", {"where": "wikiart", "words": words})]
 
 
 def test_a_work_that_only_wikiart_has_comes_from_there(
@@ -24,7 +25,7 @@ def test_a_work_that_only_wikiart_has_comes_from_there(
             searching("Signac La Rochelle"),
             asking_wikiart("Signac La Rochelle"),
             looking_at(signac),
-            saving(signac, verdict="the same work", result=0, notes="On WikiArt."),
+            saving(verdict="the same work", result=0, notes="On WikiArt."),
         ]
     )
     scripts.append(script)
@@ -33,7 +34,8 @@ def test_a_work_that_only_wikiart_has_comes_from_there(
 
     others, own, *_ = script.answers
     assert [one["source"] for one in others["sources"]] == ["Museum 1"]
-    assert "search_wikiart" in others["wikiart"]
+    assert others["not_searched"] == ["wikiart"]
+    assert "not_searched" in others["next"]
     [result] = own["sources"][0]["results"]
     assert (result["style"], result["artist"]) == ("Pointillism", "Paul Signac")
     work = details(client, signac)
@@ -49,26 +51,40 @@ def test_a_work_that_only_wikiart_has_comes_from_there(
 def test_wikiart_is_not_asked_before_the_other_sources(
     client: TestClient, scripts: list[Script], signac: str, wikiart: WikiArt
 ) -> None:
-    script = Script([asking_wikiart("Signac"), saving(signac)])
+    tell_nothing(client, signac)
+    script = Script([asking_wikiart("Signac"), saving()])
     scripts.append(script)
 
     curated(client, signac)
 
     assert script.answers[0] == {
-        "problem": "Search the other sources first, with search_sources."
+        "problem": "Use search_sources with “sources” as where first."
     }
     assert wikiart.asked == ["login"]
+
+
+def test_after_what_artwall_searched_it_can_be_asked_at_once(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    script = Script([asking_wikiart("Signac La Rochelle"), saving()])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert evidence_of(script)["not_searched"] == ["wikiart"]
+    assert len(script.answers[0]["sources"][0]["results"]) == 1
 
 
 def test_asking_all_at_once_does_not_get_around_that(
     client: TestClient, scripts: list[Script], signac: str, wikiart: WikiArt
 ) -> None:
     """A model may call several tools in one turn, which run side by side."""
+    tell_nothing(client, signac)
     both: Turn = [
-        ("search_wikiart", {"words": "Signac"}),
+        ("search_sources", {"where": "wikiart", "words": "Signac"}),
         ("search_sources", {"words": "Signac"}),
     ]
-    scripts.append(Script([list(reversed(both)), saving(signac)]))
+    scripts.append(Script([list(reversed(both)), saving()]))
 
     curated(client, signac)
 
@@ -84,29 +100,29 @@ def test_as_the_only_source_it_is_asked_at_once(
         if one["name"] == "Museum 1"
     ]
     client.put(f"/api/sources/{own['id']}/enabled", json={"enabled": False})
-    script = Script(
-        [searching("Signac"), asking_wikiart("Signac La Rochelle"), saving(signac)]
-    )
+    script = Script([searching("Signac La Rochelle"), saving()])
     scripts.append(script)
 
     curated(client, signac)
 
-    assert script.answers[0]["sources"] == []
-    assert "search_wikiart" in script.answers[0]["wikiart"]
-    assert len(script.answers[1]["sources"][0]["results"]) == 1
+    [own] = script.answers[0]["sources"]
+    assert (own["source"], len(own["results"])) == ("WikiArt", 1)
+    assert script.parameters["search_sources"]["properties"]["where"]["enum"] == [
+        "wikiart"
+    ]
 
 
 def test_without_wikiart_the_curator_does_not_hear_of_it(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     client.put("/api/sources/wikiart/enabled", json={"enabled": False})
-    script = Script([searching("Signac"), saving(signac)])
+    script = Script([searching("Signac"), saving()])
     scripts.append(script)
 
     curated(client, signac)
 
-    assert "search_wikiart" not in script.offered[0]
-    assert "wikiart" not in script.answers[0]
+    assert "wikiart" not in str(script.parameters).lower()
+    assert "wikiart" not in str(script.answers).lower()
     assert "WikiArt" not in str(script.instructions[0])
 
 
@@ -130,7 +146,7 @@ def test_choosing_a_result_without_details_gets_them(
             searching("Signac La Rochelle"),
             asking_wikiart("Signac La Rochelle"),
             looking_at(signac, 2),
-            saving(signac, verdict="the same work", result=2),
+            saving(verdict="the same work", result=2),
         ]
     )
     scripts.append(script)
@@ -141,7 +157,6 @@ def test_choosing_a_result_without_details_gets_them(
     # It hears what the source says about it, to save again with that.
     now_known = script.answers[-1]["result"]
     assert now_known["style"] == "Pointillism"
-    assert now_known["link"].endswith("boats-and-houses-1913")
     work = details(client, signac)
     assert work["title"] == "La Rochelle, Boats and Houses"
     assert work["origins"]["title"]["link"].endswith("boats-and-houses-1913")

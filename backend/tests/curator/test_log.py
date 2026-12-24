@@ -38,7 +38,7 @@ def reading(artwork: str) -> Task:
         goal="Read the artwork and describe it.",
         request=f"Read the artwork {artwork}.",
         tools=("read_artwork", "find_art"),
-        artwork_ids=(artwork,),
+        artwork_id=artwork,
     )
 
 
@@ -173,7 +173,7 @@ def test_a_program_and_its_pictures_are_logged_but_never_pictures_or_the_key(
 ) -> None:
     switch(client, True)
     signac = artwork_id(client, "Paul Signac - La Rochelle.jpg")
-    program = f"await look_at_picture(id={signac!r})"
+    program = f"await look_at_picture(of={signac!r})"
     script = Script(turns=[program])
     store = stored(tmp_path / "model", key=SECRET)
     lines = tuple(

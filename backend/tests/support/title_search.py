@@ -1,16 +1,11 @@
-"""Test helpers for the search that Artwall adds for the title of a work."""
+"""Test helpers for what Artwall searches the sources for by itself."""
 
 from __future__ import annotations
 
-from typing import Any
-
-from fastapi.testclient import TestClient
-
-from support.by_artist import searching_like
-from support.curating import curated, saving
+from support.by_artist import ARTIST
+from support.fake_source import Museum
 from support.fake_wikidata import Wikidata, item_id, name, text_value, work
 from support.paintings import as_file, brushwork
-from support.scripted_model import Script
 
 ENGRAVER = "Q88"
 
@@ -34,11 +29,13 @@ def searches(wikidata: Wikidata) -> list[str]:
     ]
 
 
-def answers_to(
-    client: TestClient, scripts: list[Script], artwork: str, *words: str
-) -> list[dict[str, Any]]:
-    """Search with these words, one after the other, and return the answers."""
-    script = Script([*(searching_like(artwork, one) for one in words), saving(artwork)])
-    scripts.append(script)
-    curated(client, artwork)
-    return script.answers[: len(words)]
+def searches_in(museum: Museum) -> list[str]:
+    """Return the words of the searches in a museum."""
+    return [one["query"]["q"][0] for one in museum.requests if one["path"] == "/search"]
+
+
+def find_by_name(wikidata: Wikidata) -> None:
+    """Have Wikidata find the works by the name of the artist as well."""
+    told = {"en": {"language": "en", "value": f"painting by {ARTIST}"}}
+    for one in wikidata.items.values():
+        one["descriptions"] = told

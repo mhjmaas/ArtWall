@@ -10,7 +10,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from artwall.curator.curator import Curator
-from artwall.curator.engine import run_task
+from artwall.curator.engine import PROGRAMS, run_task
 from artwall.curator.task import PLAIN, Task, TaskLimits, TaskOutcome, Ways
 from artwall.curator.tools.answers import Answer, reported
 from artwall.curator.workbench import Workbench
@@ -30,6 +30,19 @@ def test_the_model_is_offered_only_the_tools_of_its_task(curator: Curator) -> No
 
     assert script.offered == [["look_through_art_folders", "read_lists"]]
     assert outcome.output == "Done."
+
+
+def test_only_a_model_that_writes_programs_hears_how_to_begin_one(
+    curator: Curator,
+) -> None:
+    plain, programs = Script(), Script()
+    code = Ways(code=True, pictures=False)
+
+    asyncio.run(run_task(looking_around(), plain.model(), PLAIN, curator.library))
+    asyncio.run(run_task(looking_around(), programs.model(), code, curator.library))
+
+    assert PROGRAMS in str(programs.instructions[0])
+    assert "asyncio" not in str(plain.instructions[0])
 
 
 def looking_around(**changes: object) -> Task:

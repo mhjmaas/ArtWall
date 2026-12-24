@@ -9,10 +9,8 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Annotated
 
 from fastapi.concurrency import run_in_threadpool
-from pydantic import Field
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
@@ -25,19 +23,13 @@ from artwall.curator.workbench import Workbench
 ANOTHER = "a different artist"
 WHICH_ARTIST = (
     "The user's art has artists whose names are like “{name}”, which artists_like_it"
-    " lists with their number of works. Save the details again with everything else the"
-    " same. When one of them is the same person, only spelled in another way, give that"
-    " name as artist_as, exactly as it is listed. When none is, such as a relative or"
-    f" somebody else with a name like it, give “{ANOTHER}” as artist_as. Do so too when"
-    " a name with only_in_file_names is misspelled, because nobody checked those."
+    " lists with their number of works. Use what you know of them, such as when they"
+    " lived. Save the details again with everything else the same. When one of them is"
+    " the same person, only spelled in another way, give that name as artist_as,"
+    " exactly as it is listed. When none is, such as a relative or somebody else with a"
+    f" name like it, give “{ANOTHER}” as artist_as. Do so too when a name with"
+    " only_in_file_names is misspelled, because nobody checked those."
 )
-ArtistAs = Annotated[
-    str,
-    Field(
-        description="Only when Artwall asked which artist of the user's art it is: one"
-        f" of the names that it listed, or “{ANOTHER}”.",
-    ),
-]
 
 
 @dataclass(frozen=True)

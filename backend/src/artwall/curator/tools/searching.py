@@ -3,14 +3,16 @@ of a result."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field, replace
+from collections.abc import Sequence
+from dataclasses import dataclass
 
-from fastapi.concurrency import run_in_threadpool
-
-from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.compared import Users, compared_results, how_close
+from artwall.curator.tools.compared import (
+    ComparedResult,
+    Users,
+    compared_results,
+    how_close,
+)
 from artwall.curator.unanswered import OutOfTimeError, Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close
@@ -18,77 +20,81 @@ from artwall.lookup.client import SourceError
 from artwall.lookup.found_text import shortened
 from artwall.lookup.pace import Priority
 from artwall.lookup.search import SourceResult, search
-from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID, Source
+from artwall.lookup.source import Source
 from artwall.lookup.spent import SourceSpentError
 
-WAITS = "WikiArt was asked as often as it allows in an hour, so this work waits."
-SEARCHING_WIKIART = "search WikiArt"
 MAX_DESCRIPTION = 1_500
-"""How much of a description a model gets with each result. Some museums tell pages
-about a work, and ten of those would leave no room for the rest."""
-
-MOST_NEW = 3
-"""How many new results of each source the model gets of what it did not search itself."""
-
-
-@dataclass(frozen=True)
-class SwitchedOn:
-    """The sources that are on, by when they are asked."""
-
-    first: list[Source]
-    """Those that are searched first, in the user's order."""
-    wikiart: Source | None
-    wikipedia: Source | None
-
-    @property
-    def none(self) -> bool:
-        """Whether every source is off."""
-        return not self.first and self.wikiart is None and self.wikipedia is None
+"""How much of the description of a result a model gets. Some museums tell pages."""
+ENOUGH_TO_JUDGE = 300
+"""How much of it a model gets of one that may be another work. A search finds dozens,
+which stay in the conversation, and find_description tells the rest."""
 
 
-@dataclass(frozen=True)
-class SearchAnswer(Answer):
-    """What the sources answered, by source."""
-
-    value: dict[str, object]
-
-
-def result_for_model(reference: str, result: SourceResult) -> dict[str, object]:
-    return {
+def result_for_model(
+    reference: str, result: SourceResult, most: int = MAX_DESCRIPTION
+) -> dict[str, object]:
+    """Return what a model gets of a result, with the most characters of its
+    description, and without what the source does not tell. A model needs no link."""
+    description = result.description or ""
+    told = {
         "reference": reference,
         "title": result.title,
         "artist": result.artist,
         "year": result.year,
         "style": result.style,
-        "description": result.description
-        and shortened(result.description, MAX_DESCRIPTION),
+        "description": shortened(description, most),
+        "description_is_shortened": len(description) > most,
         "tags": list(result.tags),
-        "link": result.link,
         "has_picture": result.picture is not None,
     }
+    return {name: value for name, value in told.items() if value}
 
 
-def waiting(workbench: Workbench, spent: SourceSpentError) -> ToolProblemError:
-    """End the task, because its work waits for WikiArt."""
-    workbench.waits_until = spent.again_at
-    return ToolProblemError(SEARCHING_WIKIART, WAITS)
+@dataclass(frozen=True)
+class Told:
+    """A result that the model can name by its reference."""
+
+    source: Source
+    reference: str
+    result: SourceResult
+    close: Close | None = None
+    """How close its picture is to the user's, if they were compared."""
+
+    @property
+    def same(self) -> bool:
+        """Whether Artwall recognized the user's work in its picture."""
+        return self.close is not None and self.close.same
+
+    @property
+    def value(self) -> dict[str, object]:
+        """What the model gets of it: all, when it shows the user's work."""
+        most = MAX_DESCRIPTION if self.same else ENOUGH_TO_JUDGE
+        close = how_close(self.close) if self.close else {}
+        return {**result_for_model(self.reference, self.result, most), **close}
+
+    @property
+    def with_source(self) -> dict[str, object]:
+        """That with the source, for a list of results of several sources."""
+        return {"source": self.source.name, **self.value}
+
+    @property
+    def identity(self) -> tuple[object, ...]:
+        """What it has in common with the same result of another search."""
+        return identity_of(self.source, self.result)
 
 
-async def enabled_sources(workbench: Workbench) -> dict[str, Source]:
-    """Return the sources that are on, by their IDs, in the user's order."""
-    return {
-        source.id: source
-        for source in await run_in_threadpool(workbench.library.sources.list)
-        if source.enabled
-    }
+@dataclass(frozen=True)
+class FoundAnswer(Answer):
+    """What the sources have, with the results that the model gets of it. A page of a
+    list has none here, because those were compared with nothing."""
 
+    value: dict[str, object]
+    results: tuple[Told, ...] = ()
 
-async def switched_on(workbench: Workbench) -> SwitchedOn:
-    """Return the sources that are on, with WikiArt and Wikipedia by themselves."""
-    sources = await enabled_sources(workbench)
-    wikiart = sources.pop(WIKIART_ID, None)
-    wikipedia = sources.pop(WIKIPEDIA_ID, None)
-    return SwitchedOn(list(sources.values()), wikiart, wikipedia)
+    @property
+    def recognized(self) -> bool:
+        """Whether Artwall recognized the user's work in one of them."""
+        return any(one.same for one in self.results)
 
 
 @dataclass(frozen=True)
@@ -96,44 +102,9 @@ class Asked:
     """What came of searching one source."""
 
     source: Source
-    results: tuple[SourceResult, ...] = ()
-    close: dict[int, Close] = field(default_factory=dict)
-    """How close their pictures are to the user's, by their place in the results."""
+    results: Sequence[ComparedResult] = ()
     error: SourceError | None = None
     """Why it could not be searched."""
-
-    @property
-    def same(self) -> list[int]:
-        """The places of the results in whose pictures the work was recognized."""
-        return [number for number, one in self.close.items() if one.same]
-
-    @property
-    def recognized(self) -> bool:
-        """Whether the work was recognized in what it found."""
-        return bool(self.same)
-
-    def only(self, numbers: Sequence[int]) -> Asked:
-        """Return it with only the results at these places, in this order."""
-        return replace(
-            self,
-            results=tuple(self.results[number] for number in numbers),
-            close={
-                place: self.close[number]
-                for place, number in enumerate(numbers)
-                if number in self.close
-            },
-        )
-
-
-async def searched(
-    workbench: Workbench,
-    sources: list[Source],
-    words: str,
-    users: Users | None = None,
-) -> SearchAnswer:
-    """Search the sources, and return what the model gets of it."""
-    asked = await ask_each(workbench, sources, words, users)
-    return answer_of(workbench, asked, words)
 
 
 async def ask_each(
@@ -141,61 +112,60 @@ async def ask_each(
     sources: list[Source],
     words: str,
     users: Users | None = None,
-    seconds: Callable[[], float] | None = None,
-    *,
-    by_title: bool = False,
-    without_ending: bool = False,
+    most_seconds: float | None = None,
 ) -> list[Asked]:
     """Search the sources one after the other, and compare what they find with the
     user's work, if given. One that fails tells why, except that an hour that is spent
-    ends the search. With seconds, which is asked before each source, that one has to
-    answer within those. By title is for a search that Artwall adds itself, also without
-    the ending of the title."""
+    ends the search. With the most seconds that one may take, each has to answer within
+    those, and within its share of the time that is left."""
     asked = []
-    artwork_id = users[0].id if users else None
-    for source in sources:
-        request = Request(
-            source.id,
-            "search",
-            words,
-            by_title=by_title,
-            without_ending=without_ending,
+    for number, source in enumerate(sources):
+        most = (
+            None
+            if most_seconds is None
+            else workbench.seconds_for(most_seconds, len(sources) - number)
         )
-        most = seconds() if seconds else None
-        if most is not None and most <= 0:
-            workbench.unanswered.add(source, request, artwork_id)
-            asked.append(Asked(source, error=_no_time_for(source)))
-            continue
-        workbench.doing(f"Searching {source.name} for “{words}”")
         try:
-            results = await workbench.unanswered.answer(
-                source,
-                request,
-                artwork_id,
-                search(
-                    source, words, workbench.library.courtesy, priority=Priority.CURATOR
-                ),
-                most,
-            )
+            found = Asked(source, await _ask(workbench, source, words, users, most))
         except SourceSpentError:
             raise
         except SourceError as error:
-            asked.append(Asked(source, error=error))
-            continue
-        close = (
-            await compared_results(workbench, source, results, users) if users else {}
-        )
-        asked.append(Asked(source, tuple(results), close))
+            found = Asked(source, error=error)
+        workbench.order.note_searched(source, words)
+        asked.append(found)
     return asked
 
 
-def _no_time_for(source: Source) -> SourceError:
-    return OutOfTimeError(f"There was no time left to ask {source.name}.")
+async def _ask(
+    workbench: Workbench,
+    source: Source,
+    words: str,
+    users: Users | None,
+    most_seconds: float | None,
+) -> Sequence[ComparedResult]:
+    """Search one source, and compare what it finds. Raises SourceError."""
+    request = Request(source.id, "search", words)
+    artwork_id = users[0].id if users else None
+    if most_seconds is not None and most_seconds <= 0:
+        workbench.unanswered.add(source, request, artwork_id)
+        raise OutOfTimeError(f"There was no time left to ask {source.name}.")
+    workbench.doing(f"Searching {source.name} for “{words}”")
+    results = await workbench.unanswered.answer(
+        source,
+        request,
+        artwork_id,
+        search(source, words, workbench.library.courtesy, priority=Priority.CURATOR),
+        most_seconds,
+    )
+    if users is None:
+        return [(result, None) for result in results]
+    return await compared_results(workbench, source, results, users)
 
 
-def answer_of(workbench: Workbench, asked: list[Asked], words: str) -> SearchAnswer:
+def answer_of(workbench: Workbench, asked: list[Asked], words: str) -> FoundAnswer:
     """Return what the model gets of a search. It can name each result from now on."""
     answers: list[dict[str, object]] = []
+    results: list[Told] = []
     steps: list[str] = []
     failed: list[str] = []
     for one in asked:
@@ -205,59 +175,42 @@ def answer_of(workbench: Workbench, asked: list[Asked], words: str) -> SearchAns
             failed.append(f"Could not search {name}: {one.error}")
             steps.append(failed[-1])
             continue
-        references = workbench.library.recent.remember(one.source, one.results)
-        workbench.references.update(references)
-        told = list(map(result_for_model, references, one.results))
-        for number, close in one.close.items():
-            told[number] |= how_close(close)
-        steps.append(f"Searched {name} for “{words}”")
-        if one.recognized:
-            steps.append(f"Recognized the work in a picture from {name}")
-        answers.append({"source": name, "results": told})
-    return SearchAnswer({"sources": answers}, tuple(steps), failed=frozenset(failed))
-
-
-def only_new(workbench: Workbench, asked: list[Asked]) -> list[Asked]:
-    """Return what each source found that the task did not have yet, the closest first.
-    When the work was recognized, that is all there is to tell."""
-    if any(one.recognized for one in asked):
-        return [one.only(one.same) for one in asked if one.recognized]
-    known = _known(workbench)
-    chosen = []
-    for one in asked:
-        new = [
-            number
-            for number, result in enumerate(one.results)
-            if _identity(one.source, result) not in known
-        ]
-        # Those without a picture to compare come last, as the source has them.
-        new.sort(key=lambda n: -one.close[n].closeness if n in one.close else 1.0)
-        if new or one.error is not None:
-            chosen.append(one.only(new[:MOST_NEW]))
-    return chosen
-
-
-def without_known(workbench: Workbench, asked: list[Asked]) -> list[Asked]:
-    """Return what each source found, as it has it, without what the task has already.
-    A recognized work stays, because the task may not know yet that it is the same."""
-    known = _known(workbench)
-    return [
-        one.only(
-            [
-                number
-                for number, result in enumerate(one.results)
-                if number in one.same or _identity(one.source, result) not in known
-            ]
+        references = workbench.library.recent.remember(
+            one.source, [result for result, _ in one.results]
         )
-        for one in asked
-    ]
+        workbench.references.update(references)
+        told = [
+            Told(one.source, reference, result, close)
+            for reference, (result, close) in zip(references, one.results, strict=True)
+        ]
+        results += told
+        steps.append(f"Searched {name} for “{words}”")
+        if any(found.same for found in told):
+            steps.append(f"Recognized the work in a picture from {name}")
+        answers.append({"source": name, "results": [found.value for found in told]})
+    return FoundAnswer(
+        {"sources": answers},
+        tuple(steps),
+        failed=frozenset(failed),
+        results=tuple(results),
+    )
 
 
-def _known(workbench: Workbench) -> set[tuple[object, ...]]:
-    """Return which results the task has, whatever found them."""
-    results = map(workbench.library.recent.get, workbench.references)
-    return {_identity(one.source, one.result) for one in results if one is not None}
-
-
-def _identity(source: Source, result: SourceResult) -> tuple[object, ...]:
+def identity_of(source: Source, result: SourceResult) -> tuple[object, ...]:
+    """Return what a result has in common with the same one of another search."""
     return source.id, result.link, result.title, result.artist, result.year
+
+
+def closest_first(results: list[Told]) -> list[Told]:
+    """Return each result once, those that show the work first, and then those with the
+    closest pictures."""
+
+    def distance(one: Told) -> tuple[bool, float]:
+        if one.close is None:
+            return True, 1.0
+        return not one.close.same, -one.close.closeness
+
+    once: dict[tuple[object, ...], Told] = {}
+    for one in sorted(results, key=distance):
+        once.setdefault(one.identity, one)
+    return list(once.values())

@@ -4,12 +4,15 @@ the user when it could not be used."""
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import chosen
+from artwall.curator.curating.advice import ADVICE
+from artwall.curator.curating.goal import WEB as WEB_GOAL
 from support.curating import curated, details, saving
 from support.fake_tavily import Tavily
 from support.queue_requests import queue_status
@@ -28,12 +31,16 @@ def task_of(
     client: TestClient, scripts: list[Script], work: str, *parts: Any
 ) -> tuple[Any, ...]:
     """Curate a work without a match, and return all that the model got to know."""
-    script = Script([SEARCH_SOURCES, saving(work), saving(work)])
+    script = Script([SEARCH_SOURCES, saving(), saving()])
     scripts.append(script)
     curated(client, work, chosen(parts, again=False)) if parts else curated(
         client, work
     )
     asked = str([part.content for part in script.requests[0][0].parts])
+    # Without what is stored about the work, which the task before changed.
+    changed = r'"work": .+?"notes": (null|".*?")}, "may_change": \[.*?\]'
+    asked, left_out = re.subn(changed, "", asked)
+    assert left_out == 1
     return script.instructions[0], asked, script.parameters, script.answers
 
 
@@ -54,7 +61,8 @@ def test_while_it_is_off_the_curator_does_not_know_that_it_exists(
     assert rule in told
     assert "web" not in told.replace(rule, "").lower().replace("webp", "")
     # And the rest is as it is with web search on, but for what it adds.
-    assert with_it[0].startswith(never_set_up[0].split(" Before you save, also")[0])
+    assert WEB_GOAL in with_it[0]
+    assert with_it[0].replace(WEB_GOAL, "") == never_set_up[0]
     assert with_it[1] == never_set_up[1]
     assert {k: v for k, v in with_it[2].items() if k not in WEB_TOOLS} == (
         never_set_up[2]
@@ -82,9 +90,7 @@ def test_a_task_without_the_details_never_hears_of_it(
 def test_a_work_is_not_given_up_before_the_web_was_searched(
     client: TestClient, scripts: list[Script], welle: str
 ) -> None:
-    script = Script(
-        [SEARCH_SOURCES, saving(welle), searching_web(welle), saving(welle)]
-    )
+    script = Script([SEARCH_SOURCES, saving(), searching_web(welle), saving()])
     scripts.append(script)
     curated(client, welle)
     assert "did not search the web yet" in script.answers[1]["problem"]
@@ -94,7 +100,7 @@ def test_a_work_is_not_given_up_before_the_web_was_searched(
 def test_it_is_asked_only_once(
     client: TestClient, scripts: list[Script], welle: str
 ) -> None:
-    script = Script([SEARCH_SOURCES, saving(welle, style=None), saving(welle)])
+    script = Script([SEARCH_SOURCES, saving(style=None), saving()])
     scripts.append(script)
     curated(client, welle)
     # With all that is missing at once.
@@ -107,13 +113,13 @@ def test_a_work_without_a_search_because_they_are_used_up_says_so(
     client: TestClient, scripts: list[Script], welle: str, tavily: Tavily
 ) -> None:
     client.app.state.curator.library.web.count.nothing_left("tavily")  # type: ignore[attr-defined]
-    scripts.append(Script([SEARCH_SOURCES, saving(welle)]))
+    scripts.append(Script([SEARCH_SOURCES, saving()]))
     curated(client, welle)
     assert details(client, welle)["curators_notes"] == SPENT
 
     client.app.state.curator.library.web.count.try_again("tavily")  # type: ignore[attr-defined]
     tavily.status = 432
-    script = Script([SEARCH_SOURCES, searching_web(welle), saving(welle)])
+    script = Script([SEARCH_SOURCES, searching_web(welle), saving()])
     scripts.append(script)
     curated(client, welle)
     assert script.answers[1]["problem"].startswith("The web searches for this month")
@@ -129,10 +135,11 @@ def test_a_service_without_an_answer_is_named_in_the_notes(
     refuses: bool,
 ) -> None:
     tavily.refuses, tavily.status = refuses, 500
-    script = Script([SEARCH_SOURCES, searching_web(welle), saving(welle)])
+    script = Script([SEARCH_SOURCES, searching_web(welle), saving()])
     scripts.append(script)
     curated(client, welle)
-    assert "Go on without the web" in script.answers[1]["problem"]
+    assert script.answers[1]["next"] == ADVICE["no web"]
+    assert "without the web" not in str(details(client, welle)["curator_steps"])
     assert details(client, welle)["curators_notes"] == (
         "Nothing clear. Tavily did not answer, so this work is worth curating again."
     )

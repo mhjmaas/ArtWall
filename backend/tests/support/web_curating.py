@@ -55,8 +55,8 @@ def looking_at_lead(artwork: str, site: str) -> Turn:
 
     def calls(script: Script) -> Calls:
         return [
-            ("look_at_picture", {"id": artwork}),
-            ("look_at_found_picture", {"reference": lead(script, site)}),
+            ("look_at_picture", {"of": artwork}),
+            ("look_at_picture", {"of": lead(script, site)}),
         ]
 
     return calls
@@ -67,10 +67,10 @@ def naming(picture: str, **facts: tuple[str, str, str]) -> Turn:
     value, the website whose page says so, and the words there."""
 
     def calls(script: Script) -> Calls:
-        given = {
-            name: {"value": value, "page": lead(script, site), "quote": quote}
-            for name, (value, site, quote) in facts.items()
-        }
+        given: dict[str, str] = {}
+        for name, (value, site, quote) in facts.items():
+            page = lead(script, site)
+            given |= {name: value, f"{name}_page": page, f"{name}_quote": quote}
         return [("name_web_work", {"picture": lead(script, picture), **given})]
 
     return calls
@@ -83,12 +83,11 @@ def named(script: Script) -> dict[str, Any]:
     return found
 
 
-def saving_named(artwork: str, **more: Any) -> Turn:
+def saving_named(**more: Any) -> Turn:
     """A turn that saves the work as it was named."""
 
     def calls(script: Script) -> Calls:
         given = {
-            "id": artwork,
             "verdict": "the same work",
             "result": named(script)["reference"],
             "notes": "Found on the web.",

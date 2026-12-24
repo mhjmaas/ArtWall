@@ -85,7 +85,7 @@ def test_a_model_that_follows_a_source_text_gets_no_other_pictures(
 
 def test_the_model_has_no_tools_but_those_of_artwall(curator: Curator) -> None:
     script = Script()
-    every = READING.tools + ("read_lists", "look_at_picture", "look_at_found_picture")
+    every = READING.tools + ("read_lists", "look_at_picture")
 
     asyncio.run(
         run_task(
@@ -96,10 +96,4 @@ def test_the_model_has_no_tools_but_those_of_artwall(curator: Curator) -> None:
         )
     )
 
-    assert sorted(script.offered[0]) == sorted(
-        set(every)
-        - {
-            "look_at_picture",
-            "look_at_found_picture",
-        }
-    )
+    assert sorted(script.offered[0]) == sorted(set(every) - {"look_at_picture"})

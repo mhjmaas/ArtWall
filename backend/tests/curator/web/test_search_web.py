@@ -8,6 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from support.curating import curated, details, saving
+from support.evidence import tell_nothing
 from support.fake_source import Museum
 from support.fake_tavily import Tavily, tavily_page
 from support.fake_websites import Websites
@@ -61,7 +62,9 @@ def test_leads_tell_which_pages_show_the_work(
     assert first["title"] == "Karl Hagemeister – Artvee"
     assert (last["has_picture"], "closeness" in last) == (False, False)
     assert script.answers[3] == {"picture": "The Restless Sea", "source": "art.salon"}
-    assert steps(client, welle)[1:3] == [
+    taken = steps(client, welle)
+    searched = taken.index("Searched the web for “Hagemeister Die Welle”")
+    assert taken[searched : searched + 2] == [
         "Searched the web for “Hagemeister Die Welle”",
         "Recognized the work in pictures on artvee.com and art.salon",
     ]
@@ -84,8 +87,8 @@ def test_a_recognized_picture_without_a_page_asks_to_find_that(
     assert (found["can_read"], found["same_picture"]) == (False, True)
     assert "Search again" in script.answers[1]["next"]
     assert "without a page" in problem(script.answers[2])
-    assert steps(client, welle)[2] == (
-        "Recognized the work in a picture on mdl.artvee.com"
+    assert "Recognized the work in a picture on mdl.artvee.com" in (
+        steps(client, welle)
     )
 
 
@@ -119,14 +122,15 @@ def test_pictures_of_the_website_itself_are_left_out(
 def test_the_web_comes_after_the_sources(
     client: TestClient, scripts: list[Script], welle: str, tavily: Tavily
 ) -> None:
+    tell_nothing(client, welle)
     script = Script([searching_web(welle), SEARCH_SOURCES, searching_web(welle)])
     scripts.append(script)
     curated(client, welle)
-    assert "with search_sources" in problem(script.answers[0])
+    assert "Use search_sources first." == problem(script.answers[0])
     assert "leads" in script.answers[2]
     assert len(tavily.searches) == 1
-    assert steps(client, welle)[0] == (
-        "Wanted to search the web, which comes after the sources"
+    assert "Wanted to search the web, which comes after the sources" in (
+        steps(client, welle)
     )
 
 
@@ -172,7 +176,7 @@ def test_switching_it_off_counts_for_a_task_that_runs(
         client.app.state.curator.library.web.settings.switch(False)  # type: ignore[attr-defined]
         return [("search_web", {"words": "Welle"})]
 
-    script = Script([SEARCH_SOURCES, switched_off, saving(welle)])
+    script = Script([SEARCH_SOURCES, switched_off, saving()])
     scripts.append(script)
     curated(client, welle)
     assert problem(script.answers[1]) == "Web search was switched off."
@@ -203,5 +207,5 @@ def test_it_waits_for_wikiart_first(
     script = Script([SEARCH_SOURCES, searching_web(welle)])
     scripts.append(script)
     curated(client, welle)
-    assert "with search_wikiart" in problem(script.answers[1])
+    assert "“wikiart” as where" in problem(script.answers[1])
     assert client.get(WEB).json()["used_this_month"] == 0

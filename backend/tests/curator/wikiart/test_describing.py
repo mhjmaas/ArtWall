@@ -29,7 +29,7 @@ TOLD = "Signac shows the old harbour of La Rochelle in small dots of colour."
 
 def reading(script: Script) -> Calls:
     """A turn that looks for a description of the first result."""
-    return [("read_wikiart", {"reference": found(script)})]
+    return [("find_description", {"reference": found(script)})]
 
 
 def in_wikiart(number: int = 11, year: int = 1921, **given: Any) -> dict[str, Any]:
@@ -46,11 +46,11 @@ def bare_match(museum: Museum, client: TestClient, wikiart: WikiArt) -> None:
 
 
 def works(script: Script) -> list[dict[str, Any]]:
-    """Return what read_wikiart answered."""
+    """Return what find_description answered."""
     [answer] = [
-        one["works"]
+        one["texts"]
         for one in script.answers
-        if isinstance(one, dict) and "works" in one
+        if isinstance(one, dict) and "texts" in one
     ]
     return list(answer)
 
@@ -60,19 +60,18 @@ def looking_at_both(artwork: str) -> Turn:
 
     def calls(script: Script) -> Calls:
         return [
-            ("look_at_picture", {"id": artwork}),
-            ("look_at_found_picture", {"reference": works(script)[0]["reference"]}),
+            ("look_at_picture", {"of": artwork}),
+            ("look_at_picture", {"of": works(script)[0]["reference"]}),
         ]
 
     return calls
 
 
-def describing(artwork: str) -> Turn:
+def describing() -> Turn:
     """A turn that saves the museum's result, described from WikiArt."""
 
     def calls(script: Script) -> Calls:
         save = saving(
-            artwork,
             verdict="the same work",
             result=0,
             description=REWRITTEN,
@@ -87,14 +86,14 @@ def describing(artwork: str) -> Turn:
 def test_a_match_is_described_from_wikiart(
     client: TestClient, scripts: list[Script], signac: str, wikiart: WikiArt
 ) -> None:
-    script = Script([searching("Signac"), reading, describing(signac)])
+    script = Script([searching("Signac"), reading, describing()])
     scripts.append(script)
 
     assert curated(client, signac)["result"] == "curated"
 
     [one] = works(script)
-    assert one["description"] == TOLD
-    assert "look_first" not in one
+    assert one["text"] == TOLD
+    assert "may_be_another_work" not in one
     work = details(client, signac)
     assert work["description"] == REWRITTEN
     assert work["origins"]["description"] == {
@@ -115,9 +114,9 @@ def test_it_reads_about_a_result_whose_reference_has_text_around_it(
 ) -> None:
     def reading_about(script: Script) -> Calls:
         reference = f"{found(script)} — La Rochelle (1921)"
-        return [("read_wikiart", {"reference": reference})]
+        return [("find_description", {"reference": reference})]
 
-    scripts.append(Script([searching("Signac"), reading_about, describing(signac)]))
+    scripts.append(Script([searching("Signac"), reading_about, describing()]))
 
     curated(client, signac)
 
@@ -141,13 +140,13 @@ def test_what_may_be_another_work_needs_a_look(
     paintings: list[dict[str, Any]],
 ) -> None:
     wikiart.paintings = paintings
-    save = describing(signac)
+    save = describing()
     script = Script([searching("Signac"), reading, save, looking_at_both(signac), save])
     scripts.append(script)
 
     curated(client, signac)
 
-    assert works(script)[0]["look_first"] is True
+    assert works(script)[0]["may_be_another_work"] is True
     assert "can be another one" in script.answers[2]["problem"]
     assert "saved" in script.answers[-1]
     assert details(client, signac)["description"] == REWRITTEN
@@ -161,7 +160,7 @@ def test_a_work_by_another_artist_is_left_out(
             14, "La Rochelle", "Paul Signac Junior", 1921, description="Another one."
         )
     ]
-    script = Script([searching("Signac"), reading, saving(signac)])
+    script = Script([searching("Signac"), reading, saving()])
     scripts.append(script)
 
     curated(client, signac)
@@ -180,21 +179,23 @@ def test_without_room_in_the_hour_the_match_is_saved(
             searching("Signac"),
             reading,
             looking_at(signac),
-            saving(signac, verdict="the same work", result=0),
+            saving(verdict="the same work", result=0),
         ]
     )
     scripts.append(script)
 
     assert curated(client, signac)["result"] == "curated"
 
-    assert "Do not wait" in script.answers[1]["problem"]
+    [problem] = script.answers[1]["problems"]
+    assert "WikiArt was asked as often as it allows in an hour" in problem
+    assert works(script) == []
     assert details(client, signac)["title"] == "La Rochelle"
 
 
 def test_a_reference_that_was_not_found_is_refused(
     client: TestClient, scripts: list[Script], signac: str, wikiart: WikiArt
 ) -> None:
-    script = Script([[("read_wikiart", {"reference": "made-up"})], saving(signac)])
+    script = Script([[("find_description", {"reference": "made-up"})], saving()])
     scripts.append(script)
 
     curated(client, signac)
@@ -208,7 +209,7 @@ def test_a_reference_that_was_not_found_is_refused(
 def test_the_goal_tells_of_it_only_when_it_is_used(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    on, off, lists = (Script([saving(signac)]) for _ in range(3))
+    on, off, lists = (Script([saving()]) for _ in range(3))
     scripts.extend([on, off, lists])
 
     curated(client, signac)
@@ -217,11 +218,12 @@ def test_the_goal_tells_of_it_only_when_it_is_used(
     client.put("/api/sources/wikiart/enabled", json={"enabled": True})
     curated(client, signac, Choices(parts=frozenset({"style"})))
 
-    assert "read_wikiart" in str(on.instructions[0])
-    assert "read_wikiart" in on.offered[0]
+    assert "each other place that they offer as where" in str(on.instructions[0])
+    assert "wikiart" in str(on.parameters)
     for script in (off, lists):
+        assert "as where" not in str(script.instructions[0])
         assert "WikiArt" not in str(script.instructions[0])
-        assert "read_wikiart" not in script.offered[0]
+        assert "wikiart" not in str(script.parameters).lower()
 
 
 @pytest.mark.parametrize(
@@ -251,7 +253,7 @@ def test_a_source_that_tells_more_later_is_no_reason_to_save_what_stays(
     museum.answers["/search"] = {"data": []}
     if changes:
         edit(client, signac, changes)
-    save = saving(signac, verdict="the same work", result=0)
+    save = saving(verdict="the same work", result=0)
 
     def save_once_it_answers(script: Script) -> Calls:
         wikiart.broken.clear()
@@ -261,7 +263,7 @@ def test_a_source_that_tells_more_later_is_no_reason_to_save_what_stays(
     # Without the details of the work, the search finds only what it is.
     wikiart.paintings = [in_wikiart(styles=["Pointillism"])]
     wikiart.broken.add(DETAILS)
-    search = [("search_wikiart", {"words": "La Rochelle"})]
+    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
     script = Script([searching("Signac"), search, save_once_it_answers])
     scripts.append(script)
 
@@ -287,12 +289,12 @@ def test_a_style_that_a_source_tells_only_while_saving_comes_with_the_refusal(
 
     def save_once_it_answers(script: Script) -> Calls:
         wikiart.broken.clear()
-        save = saving(signac, **match, style=None)
+        save = saving(**match, style=None)
         assert callable(save)
         return save(script)
 
-    search = [("search_wikiart", {"words": "La Rochelle"})]
-    mapped = saving(signac, **match, style="Neo-Impressionism", style_from=0)
+    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
+    mapped = saving(**match, style="Neo-Impressionism", style_from=0)
     script = Script([searching("Signac"), search, save_once_it_answers, mapped])
     scripts.append(script)
 
@@ -321,11 +323,11 @@ def test_what_a_source_tells_only_while_saving_comes_with_a_refused_description(
 
     def save_once_it_answers(script: Script) -> Calls:
         wikiart.broken.clear()
-        save = saving(signac, verdict="the same work", result=0, **short)
+        save = saving(verdict="the same work", result=0, **short)
         assert callable(save)
         return save(script)
 
-    search = [("search_wikiart", {"words": "La Rochelle"})]
+    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
     script = Script([searching("Signac"), search, save_once_it_answers])
     scripts.append(script)
 
@@ -345,14 +347,13 @@ def test_what_a_source_tells_only_while_saving_comes_with_a_refused_description(
         {"tags": ["dots"]},
         {"collections": ["Ports"]},
         {
-            "suggestions": [
-                {"list": "tag", "name": "harbour", "what_belongs_here": "Harbours."}
-            ]
+            "description": "One sentence.",
+            "description_from": 0,
         },
     ],
-    ids=["style", "tags", "collections", "suggestions"],
+    ids=["style", "tags", "collections", "description"],
 )
-def test_names_are_checked_before_the_source_is_asked_for_its_details(
+def test_what_a_source_tells_late_comes_with_the_next_answer_whatever_that_is(
     client: TestClient,
     scripts: list[Script],
     signac: str,
@@ -360,7 +361,7 @@ def test_names_are_checked_before_the_source_is_asked_for_its_details(
     wikiart: WikiArt,
     wrong: dict[str, Any],
 ) -> None:
-    """So what the source tells late comes with the save that is kept."""
+    """The source does not tell it again, and it comes only once."""
     museum.answers["/search"] = {"data": []}
     wikiart.paintings = [in_wikiart(styles=["Pointillism"])]
     wikiart.broken.add(DETAILS)
@@ -368,17 +369,20 @@ def test_names_are_checked_before_the_source_is_asked_for_its_details(
 
     def save_once_it_answers(script: Script) -> Calls:
         wikiart.broken.clear()
-        save = saving(signac, **match, **wrong)
+        save = saving(**match, **wrong)
         assert callable(save)
         return save(script)
 
-    search = [("search_wikiart", {"words": "La Rochelle"})]
+    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
     script = Script(
-        [searching("Signac"), search, save_once_it_answers, saving(signac, **match)]
+        [searching("Signac"), search, save_once_it_answers, saving(**match)]
     )
     scripts.append(script)
 
     curated(client, signac)
 
-    assert "problem" in script.answers[2]
-    assert script.answers[3]["result"]["style"] == "Pointillism"
+    _, _, first, second = script.answers
+    assert "problem" in first or "changed" in first
+    assert first["result"]["style"] == "Pointillism"
+    assert "saved" in second
+    assert "result" not in second

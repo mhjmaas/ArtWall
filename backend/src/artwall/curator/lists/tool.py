@@ -20,6 +20,7 @@ from artwall.core.text import tidy_name
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.lists.coverage import Coverage, coverage_of
 from artwall.curator.tools.answers import Answer
+from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
 
 NOT_ACCEPTED = "The suggestion did not pass Artwall’s check, so the Curator corrects it"
@@ -82,7 +83,7 @@ def _sizes(lists: ProposedLists) -> str:
     """Tell how many entries each list has, as in "52 styles, 96 tags and 1
     collection"."""
     told = [
-        f"{len(lists[name])} {_PLURALS[name] if len(lists[name]) != 1 else name}"
+        f"{len(lists[name])} {PLURALS[name] if len(lists[name]) != 1 else name}"
         for name in LIST_NAMES
     ]
     return f"{told[0]}, {told[1]} and {told[2]}"
@@ -103,11 +104,6 @@ def _not_yet(coverage: Coverage) -> str:
 
 # At most this many entries of each list.
 MOST_ENTRIES: dict[ListName, int] = {"style": 60, "tag": 120, "collection": 30}
-_PLURALS: dict[ListName, str] = {
-    "style": "styles",
-    "tag": "tags",
-    "collection": "collections",
-}
 
 ACCEPTED = (
     "Thank you. The user will look through it and decide. You are done, unless you"
@@ -163,13 +159,13 @@ def _left_out(lists: ProposedLists) -> ProposedLists:
 def _check_sizes(given: dict[ListName, list[EntryInput]]) -> None:
     """Refuse a list that is longer than it may be."""
     over = [
-        f"{len(given[name])} {_PLURALS[name]}"
+        f"{len(given[name])} {PLURALS[name]}"
         for name in LIST_NAMES
         if len(given[name]) > MOST_ENTRIES[name]
     ]
     if over:
         most = ", ".join(
-            f"{MOST_ENTRIES[name]} {_PLURALS[name]}" for name in LIST_NAMES[:-1]
+            f"{MOST_ENTRIES[name]} {PLURALS[name]}" for name in LIST_NAMES[:-1]
         )
         raise RefusedError(
             NOT_ACCEPTED,

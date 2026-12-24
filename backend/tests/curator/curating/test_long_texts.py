@@ -20,7 +20,7 @@ WORDS = "harbour " * 200
 
 def notes_of(client: TestClient, scripts: list[Script], work: str, **given: Any) -> str:
     """Save once with these texts, and return the notes that the user gets."""
-    script = Script([saving(work, **given)])
+    script = Script([saving(**given)])
     scripts.append(script)
     curated(client, work)
     assert script.retries == []
@@ -104,7 +104,7 @@ def test_a_reason_that_is_too_long_is_shortened(
 def test_why_a_result_is_another_work_is_shortened(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([SEARCH, saving(signac, considered=[(0, SENTENCE * 10)])])
+    script = Script([SEARCH, saving(considered=[(0, SENTENCE * 10)])])
     scripts.append(script)
 
     curated(client, signac)
@@ -117,8 +117,7 @@ def test_why_a_result_is_another_work_is_shortened(
 def test_what_belongs_in_a_suggestion_is_shortened(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    new = {"list": "tag", "name": "Dots", "what_belongs_here": SENTENCE * 10}
-    script = Script([saving(signac, suggestions=[new])])
+    script = Script([saving(new_tags=[f"Dots: {SENTENCE * 10}"])])
     scripts.append(script)
 
     curated(client, signac)
@@ -132,21 +131,11 @@ def test_what_belongs_in_a_suggestion_is_shortened(
 @pytest.mark.parametrize(
     ("given", "told"),
     [
-        ({"tags": ["dots " * 30]}, "not in your tags that you may use"),
-        ({"style": "dots " * 30}, "not in your styles that you may use"),
-        (
-            {
-                "suggestions": [
-                    {"list": "tag", "name": "dots " * 30, "what_belongs_here": "Dots."}
-                ]
-            },
-            "A name for the lists has at most 100 characters",
-        ),
+        ({"style": "dots " * 30}, "not in the styles that you may use"),
         ({"notes": "word " * 3_000}, "at most 10,000 characters"),
         ({"why_not_the_same": "word " * 3_000}, "at most 10,000 characters"),
-        ({"considered": [(0, "word " * 3_000)]}, "at most 10,000 characters"),
     ],
-    ids=["tag", "style", "suggestion", "notes", "reason", "considered"],
+    ids=["style", "notes", "reason"],
 )
 def test_what_cannot_be_shortened_is_refused_in_plain_words(
     client: TestClient,
@@ -156,7 +145,7 @@ def test_what_cannot_be_shortened_is_refused_in_plain_words(
     told: str,
 ) -> None:
     """It never uses up the few tries that the tool has for calls it cannot read."""
-    script = Script([SEARCH, *[saving(signac, **given)] * 6, saving(signac)])
+    script = Script([SEARCH, *[saving(**given)] * 6, saving()])
     scripts.append(script)
 
     assert curated(client, signac)["result"] == "unable-to-match"
@@ -167,10 +156,31 @@ def test_what_cannot_be_shortened_is_refused_in_plain_words(
         assert len(answer["problem"]) < 600
 
 
-def describing(artwork: str, description: str) -> Turn:
+def test_what_is_much_too_long_beside_the_notes_does_not_cost_the_save(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    endless = "word " * 3_000
+    given = {
+        "tags": [endless, "harbour"],
+        "new_tags": [endless],
+        "considered": [(0, endless)],
+    }
+    script = Script([SEARCH, saving(**given)])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert script.retries == []
+    assert "saved" in script.answers[1]
+    assert len(str(script.answers[1])) < 1_500
+    work = details(client, signac)
+    assert work["tags"] == ["harbour"]
+    assert len(work["curator_candidates"][0]["why"]) <= 200
+
+
+def describing(description: str) -> Turn:
     def calls(script: Script) -> Calls:
         turn = saving(
-            artwork,
             verdict="the same work",
             result=0,
             description=description,
@@ -185,14 +195,14 @@ def describing(artwork: str, description: str) -> Turn:
 @pytest.mark.parametrize(
     ("description", "told"),
     [
-        (f"{SENTENCE}{WORDS.strip()}.", "It has 1,643 characters."),
+        (f"{SENTENCE}H{WORDS.strip()}.", "It has 1,644 characters."),
         (SENTENCE, "It has 1 sentence."),
-        ("Dots. " * 6, "It has 6 sentences."),
-        (SENTENCE * 100, "It has 4,299 characters and 100 sentences."),
+        ("Dots without an end", "It has no whole sentence."),
+        (f"{WORDS.strip()}.", "It has 1,600 characters and 1 sentence."),
         # Counting its sentences took seconds, in which nothing else could be done.
         ("." * 30_000 + "x", "It has 30,001 characters."),
     ],
-    ids=["length", "one sentence", "too many", "both", "endless"],
+    ids=["length", "one sentence", "no sentence", "both", "endless"],
 )
 def test_a_description_hears_what_is_wrong_with_it(
     client: TestClient,
@@ -201,7 +211,7 @@ def test_a_description_hears_what_is_wrong_with_it(
     description: str,
     told: str,
 ) -> None:
-    script = Script([SEARCH, *[describing(signac, description)] * 6])
+    script = Script([SEARCH, *[describing(description)] * 6])
     scripts.append(script)
 
     curated(client, signac)
@@ -215,18 +225,57 @@ def test_a_description_hears_what_is_wrong_with_it(
 def test_the_limits_of_a_description_are_told_before_the_first_save(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([saving(signac)])
+    script = Script([saving()])
     scripts.append(script)
 
     curated(client, signac)
 
+    # Code Mode shows a model only the description of an input itself.
     fields = script.parameters["save_details"]["properties"]
-    told = str(fields["description"])
-    assert "Two to four sentences, at most 500 characters" in told
-    assert "maxLength" not in told
-    # What it reads about the others stays the same.
-    assert fields["notes"]["maxLength"] == 600
-    assert "200" in str(fields["why_no_style"])
+    told = {name: about.get("description", "") for name, about in fields.items()}
+    assert "Two to four sentences, at most 500 characters" in told["description"]
+    assert "At most 600 characters" in told["notes"]
+    assert "at most 10" in told["considered"]
+    assert "maxLength" not in str(fields["description"])
+    assert [name for name, about in told.items() if not about] == ["verdict"]
+
+
+@pytest.mark.parametrize(
+    ("description", "kept", "sentences"),
+    [
+        (SENTENCE * 20, SENTENCE * 4, 4),
+        ("Dots. " * 6, "Dots. " * 4, 4),
+        (f"{SENTENCE * 2}H{WORDS.strip()}.", SENTENCE * 2, 2),
+        # No dot of the name ends a sentence.
+        (
+            f"By J. M. W. Turner. Made c. 1840. H{'harbour ' * 60}. More.",
+            "By J. M. W. Turner. Made c. 1840.",
+            2,
+        ),
+        (f"{SENTENCE * 3}Boats lie {WORDS}", SENTENCE * 3, 3),
+    ],
+    ids=["both", "too many", "a long one", "other dots", "no end"],
+)
+def test_a_description_that_is_too_long_is_cut_after_a_whole_sentence(
+    client: TestClient,
+    scripts: list[Script],
+    signac: str,
+    description: str,
+    kept: str,
+    sentences: int,
+) -> None:
+    script = Script([SEARCH, describing(description)])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert details(client, signac)["description"] == kept.strip()
+    assert script.answers[1]["changed"] == [
+        (
+            "Your description had more than 500 characters or four sentences, so"
+            f" Artwall kept only its first {sentences} sentences."
+        )
+    ]
 
 
 def test_many_dots_do_not_keep_everything_waiting(
@@ -235,7 +284,7 @@ def test_many_dots_do_not_keep_everything_waiting(
     dots = "." * 9_999 + "x"
     given = {"notes": dots, "style": None, "why_no_style": dots, "tags": None}
     considered = [(0, dots)] * 10
-    script = Script([SEARCH, saving(signac, **given, considered=considered)])
+    script = Script([SEARCH, saving(**given, considered=considered)])
     scripts.append(script)
     started = time.monotonic()
 

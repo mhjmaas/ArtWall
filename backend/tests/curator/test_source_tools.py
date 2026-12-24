@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from artwall.curator.curator import Curator
@@ -23,7 +24,7 @@ def run(curator: Curator, *turns: Turn, ways: Ways = PLAIN) -> Script:
         name="Searching",
         goal="Search.",
         request="Go.",
-        tools=("search_sources", "look_at_found_picture"),
+        tools=("search_sources", "list_artist_works", "look_at_picture"),
     )
     asyncio.run(run_task(task, script.model(), ways, curator.library))
     return script
@@ -51,7 +52,7 @@ def test_the_switched_on_sources_are_searched_in_their_order(
     result = answer["sources"][0]["results"][0]
     assert result["artist"] == "Vincent van Gogh"
     assert result["year"] == 1889
-    assert result["link"] == "https://museum.example/works/28560"
+    assert "link" not in result
     assert result["has_picture"] is True
     assert len(result["reference"]) > 10
 
@@ -81,7 +82,7 @@ def test_looking_at_a_found_picture_by_its_reference(
     program = (
         "found = await search_sources(words='the bedroom')\n"
         "reference = found['sources'][0]['results'][0]['reference']\n"
-        "await look_at_found_picture(reference=reference)"
+        "await look_at_picture(of=reference)"
     )
 
     script = run(curator, program, ways=Ways(code=True, pictures=True))
@@ -99,13 +100,14 @@ def test_a_reference_that_this_task_did_not_get_is_refused(
     first = run(curator, [("search_sources", {"words": "the bedroom"})])
     reference = first.answers[0]["sources"][0]["results"][0]["reference"]
 
-    second = run(
-        curator, [("look_at_found_picture", {"reference": reference})], ways=SEEING
-    )
+    second = run(curator, [("look_at_picture", {"of": reference})], ways=SEEING)
 
     assert second.pictures == []
     assert second.answers == [
-        {"problem": "There is no found result with this reference."}
+        {
+            "problem": "There is no work of art with this ID, and no result with it"
+            " either."
+        }
     ]
     assert PICTURE_PATH not in museum.paths
 
@@ -128,3 +130,36 @@ def test_without_a_switched_on_source_the_model_is_told_so(
     assert reported == [
         Step("Could not search the sources: No source is switched on.", failed=True)
     ]
+
+
+@pytest.mark.parametrize("tool", ["search_sources", "list_artist_works"])
+@pytest.mark.parametrize(
+    ("given", "used"),
+    [("Winter " * 40, ("Winter " * 28).strip()), (" ", None)],
+    ids=["too long", "empty"],
+)
+def test_the_limits_of_words_cost_the_model_no_try(
+    client: TestClient,
+    curator: Curator,
+    museum: Museum,
+    tool: str,
+    given: str,
+    used: str | None,
+) -> None:
+    only_sources(client, museum)
+    name = "words" if tool == "search_sources" else "artist"
+
+    script = run(curator, [(tool, {name: given})])
+
+    assert script.retries == []
+    [answer] = script.answers
+    if used is None:
+        assert answer == {"problem": "There are no words to look for."}
+    else:
+        assert "problem" not in answer
+    if tool == "search_sources":
+        asked = [one["query"]["q"] for one in museum.requests]
+        assert asked == ([[used]] if used else [])
+    limits = script.parameters[tool]["properties"][name]
+    assert "At most 200 characters" in limits["description"]
+    assert (limits["minLength"], limits["maxLength"]) == (1, 200)

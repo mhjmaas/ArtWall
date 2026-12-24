@@ -5,8 +5,16 @@ from __future__ import annotations
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
+from artwall.artworks.starter_lists import ListName
 from artwall.curator.tools.answers import Answer
 from artwall.curator.workbench import Workbench
+
+# What each list is called for the model and for users, by what an entry of it is.
+PLURALS: dict[ListName, str] = {
+    "style": "styles",
+    "tag": "tags",
+    "collection": "collections",
+}
 
 
 async def read_lists(ctx: RunContext[Workbench]) -> Answer:
@@ -15,7 +23,7 @@ async def read_lists(ctx: RunContext[Workbench]) -> Answer:
     ctx.deps.doing("Reading the lists")
     lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
     value = {
-        f"{list_name}s": [
+        PLURALS[list_name]: [
             {
                 "name": entry.name,
                 "what_belongs_here": entry.description,

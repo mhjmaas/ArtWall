@@ -2,18 +2,22 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from support.client import rescan
 from support.curating import curated, details
+from support.curator_runs import artwork_id
 from support.fake_tavily import Tavily, tavily_page
 from support.fake_websites import Websites, html, leading_to
 from support.paintings import as_file, brushwork
 from support.scripted_model import Calls, Script, Turn
 from support.web_curating import (
     ARTIST,
+    FILE,
     SEARCH_SOURCES,
     TITLE,
     looking_at_lead,
@@ -36,7 +40,7 @@ def problem(answer: object) -> str:
 
 
 def told(answer: dict[str, Any]) -> tuple[bool, str | None]:
-    return answer["confirmed"], answer["description"]
+    return answer["confirmed"], answer.get("description")
 
 
 @pytest.mark.usefixtures("salon")
@@ -50,7 +54,7 @@ def test_a_title_that_only_one_website_gives_is_not_confirmed(
             reading("art.salon"),
             looking_at_lead(welle, "art.salon"),
             naming("art.salon", title=SEA),
-            saving_named(welle),
+            saving_named(),
         ]
     )
     scripts.append(script)
@@ -74,7 +78,7 @@ def test_curating_again_does_not_confirm_a_title_by_itself(
         reading("art.salon"),
         looking_at_lead(welle, "art.salon"),
         naming("art.salon", title=SEA),
-        saving_named(welle),
+        saving_named(),
     ]
     for _ in range(2):
         scripts.append(Script(list(turns)))
@@ -177,7 +181,10 @@ def test_a_page_that_shows_other_works_proves_only_the_caption(
     }
     # Both are on the page, but only one is what it says about the user's work.
     about_the_page, about_the_picture = script.answers[-2:]
-    assert (about_the_page["confirmed"], about_the_page["description"]) == (False, None)
+    assert (about_the_page["confirmed"], about_the_page.get("description")) == (
+        False,
+        None,
+    )
     assert about_the_picture["confirmed"] is True
 
 
@@ -193,7 +200,7 @@ def test_a_picture_that_only_the_curator_finds_the_same_is_not_confirmed(
             naming("art.salon", title=SEA),
             looking_at_lead(welle, "art.salon"),
             naming("art.salon", title=SEA),
-            saving_named(welle),
+            saving_named(),
         ]
     )
     scripts.append(script)
@@ -250,7 +257,7 @@ def test_a_picture_that_is_recognized_later_proves_no_title(
             looking_at_lead(welle, "art.salon"),
             naming("art.salon", title=SEA),
             searching_web(welle),
-            saving_named(welle),
+            saving_named(),
         ]
     )
     scripts.append(script)
@@ -284,10 +291,37 @@ def test_what_is_found_after_naming_can_still_confirm_the_title(
             looking_at_lead(welle, "art.salon"),
             naming("art.salon", title=SEA),
             another_search,
-            saving_named(welle),
+            saving_named(),
         ]
     )
     scripts.append(script)
     curated(client, welle)
     assert named(script)["confirmed"] is False
     assert details(client, welle)["match_not_confirmed"] is False
+
+
+@pytest.mark.usefixtures("artvee")
+def test_a_recognized_picture_counts_after_a_scan_gave_the_work_another_id(
+    client: TestClient, scripts: list[Script], welle: str, art_root: Path
+) -> None:
+    """As when its file changes while it waits in the queue."""
+    brushwork(7).resize((800, 600)).save(art_root / "Seascapes" / FILE)
+    rescan(client)
+    now = artwork_id(client, FILE)
+    assert now != welle
+    script = Script(
+        [
+            SEARCH_SOURCES,
+            searching_web(None),
+            reading("artvee.com"),
+            naming("artvee.com", title=(TITLE, "artvee.com", f"{ARTIST}, {TITLE}")),
+            looking_at_lead(now, "artvee.com"),
+            saving_named(),
+        ]
+    )
+    scripts.append(script)
+
+    assert curated(client, welle)["result"] == "curated"
+
+    assert named(script)["confirmed"] is True
+    assert details(client, now)["match_not_confirmed"] is False

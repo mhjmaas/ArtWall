@@ -14,6 +14,9 @@ from artwall.lookup.source import Source
 from artwall.lookup.spent import SourceSpentError
 
 T = TypeVar("T")
+SECONDS_FOR_ANSWER = 120.0
+"""How long a source may take for one search or list that Artwall asks for by itself,
+which is enough for the list of an artist. A busy one can ask to wait for an hour."""
 
 
 class OutOfTimeError(SourceError):
@@ -32,11 +35,6 @@ class Request:
     what: Literal["search", "works"]
     words: str
     """The words, or the name of the artist."""
-    by_title: bool = False
-    """Whether Artwall searched for the title of a work itself."""
-    without_ending: bool = False
-    """Whether that was the title without its ending, which the model hears of only when
-    the work is recognized."""
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -51,7 +49,7 @@ class _Unanswered:
     """The name of the source."""
     works: set[str | None] = field(default_factory=set)
     """The works, by ID, that it was asked for. None when the request named no work, so
-    that it can be about each work of the task."""
+    that it can be about any work."""
     asked_again: bool = False
 
 
@@ -61,16 +59,12 @@ class Unanswered:
     def __init__(self) -> None:
         self._requests: dict[tuple[str, str, str], _Unanswered] = {}
         self.one_at_a_time = asyncio.Lock()
-        """For asking again, because a model can save several works in one turn."""
+        """For asking again, because a model can save more than once in a turn."""
 
     def add(self, source: Source, request: Request, artwork_id: str | None) -> None:
         """Note that a source did not answer. One that was asked again stays so."""
         new = _Unanswered(request, source.name)
-        noted = self._requests.setdefault(request.key, new)
-        noted.works.add(artwork_id)
-        if not request.by_title:
-            # The model searched for it as well, so it is to get all of the answer.
-            noted.request = request
+        self._requests.setdefault(request.key, new).works.add(artwork_id)
 
     def remove(self, request: Request) -> None:
         """Note that a request is done: it was answered or refused, or its source is
@@ -80,6 +74,10 @@ class Unanswered:
     def to_ask_again(self, artwork_id: str) -> list[Request]:
         """Return the requests for a work that were not asked again yet."""
         return [one.request for one in self._about(artwork_id) if not one.asked_again]
+
+    def silent_for_now(self, artwork_id: str) -> set[str]:
+        """Return the IDs of the sources that did not answer something for a work."""
+        return {one.request.source_id for one in self._about(artwork_id)}
 
     def is_open(self, request: Request) -> bool:
         """Tell whether a request still has no answer."""

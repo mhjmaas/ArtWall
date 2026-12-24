@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.curator.curating.advice import ADVICE
 from support.curating import curated, details
 from support.fake_tavily import Tavily, tavily_page
 from support.fake_websites import Site, Websites, html
@@ -119,7 +120,8 @@ def test_a_website_that_refuses_is_not_asked_again(
 
     refused, again, read = script.answers[2:]
     assert "lets Artwall read nothing" in problem(refused)
-    assert problem(again) == problem(refused)
+    assert again == refused
+    assert refused["next"] == ADVICE["page not read"]
     assert read["text"].endswith("The sea")
     assert websites.asked == [first, open_page]
 
@@ -137,12 +139,14 @@ def test_a_reference_of_another_task_is_refused(
         [
             [("read_web_page", {"reference": stolen})],
             [("read_web_page", {"reference": SALON})],
-            [("look_at_found_picture", {"reference": stolen})],
+            [("look_at_picture", {"of": stolen})],
         ]
     )
     scripts.append(second)
     curated(client, welle)
-    assert all("no found result" in problem(one) for one in second.answers)
+    *pages, picture = map(problem, second.answers)
+    assert all("no found result" in one for one in pages)
+    assert "no result with it" in picture
 
 
 def test_several_pages_of_a_site_that_refuses_are_asked_for_once(
@@ -181,7 +185,7 @@ def test_a_work_that_is_first_recognized_on_the_page_is_a_step(
     script = Script([SEARCH_SOURCES, searching_web(welle), reading("blog.example")])
     scripts.append(script)
     curated(client, welle)
-    assert steps(client, welle)[2:4] == [
+    assert steps(client, welle)[-2:] == [
         "Read a page on blog.example",
         "Recognized the work in a picture on blog.example",
     ]

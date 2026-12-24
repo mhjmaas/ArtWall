@@ -4,6 +4,7 @@ model, what it wrote, and the tools that it called. Pictures are only mentioned.
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 
 from pydantic_ai.messages import (
     BinaryContent,
@@ -11,6 +12,7 @@ from pydantic_ai.messages import (
     ModelResponse,
     TextPart,
     ToolCallPart,
+    UserContent,
     UserPromptPart,
     is_retry,
 )
@@ -28,8 +30,14 @@ def plain_name(tool_name: str) -> str:
     return PLAIN_NAMES.get(tool_name, tool_name.replace("_", " "))
 
 
-def given(instructions: str, request: str, tool_names: list[str]) -> Entry:
+def given(
+    instructions: str, request: str | Sequence[UserContent], tool_names: list[str]
+) -> Entry:
     """The task as the model got it."""
+    if not isinstance(request, str):
+        request = "\n\n".join(
+            one if isinstance(one, str) else PICTURE_SENT for one in request
+        )
     tools = ", ".join(map(plain_name, tool_names)) or "none"
     return Entry(
         "Artwall gave the task", None, f"{instructions}\n\n{request}\n\nTools: {tools}"

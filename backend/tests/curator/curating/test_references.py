@@ -28,11 +28,11 @@ SEARCH = searching("Signac La Rochelle")
 NOT_FOUND = "There is no result with this reference in this task."
 
 
-def saving_as(artwork: str, reference: Callable[[Script], str], **more: Any) -> Turn:
+def saving_as(reference: Callable[[Script], str], **more: Any) -> Turn:
     """A turn that saves a match with what this makes of the references."""
 
     def calls(script: Script) -> Calls:
-        given = {"id": artwork, "verdict": "the same work", "notes": "Found it."}
+        given = {"verdict": "the same work", "notes": "Found it."}
         return [
             ("save_details", {**given, "result": reference(script), **CHOSEN, **more})
         ]
@@ -54,9 +54,7 @@ def saving_as(artwork: str, reference: Callable[[Script], str], **more: Any) -> 
 def test_a_reference_with_other_text_around_it_is_accepted(
     client: TestClient, scripts: list[Script], signac: str, written: str
 ) -> None:
-    script = Script(
-        [SEARCH, saving_as(signac, lambda script: written.format(found(script)))]
-    )
+    script = Script([SEARCH, saving_as(lambda script: written.format(found(script)))])
     scripts.append(script)
 
     curated(client, signac)
@@ -82,7 +80,7 @@ def test_text_without_exactly_one_reference_is_refused(
     signac: str,
     written: Callable[[Script], str],
 ) -> None:
-    script = Script([SEARCH, saving_as(signac, written)])
+    script = Script([SEARCH, saving_as(written)])
     scripts.append(script)
 
     curated(client, signac)
@@ -100,7 +98,6 @@ def test_every_reference_of_a_save_can_have_text_around_it(
 ) -> None:
     def all_of_them(script: Script) -> Calls:
         turn = saving_as(
-            signac,
             with_title,
             description="A harbour in dots. Boats lie at the quay.",
             description_from=with_title(script),
@@ -123,8 +120,8 @@ def test_a_considered_result_can_have_text_around_its_reference(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     def considering(script: Script) -> Calls:
-        one = {"result": with_title(script, 1), "why": "Seen from the sea"}
-        turn = saving(signac)
+        one = f"{with_title(script, 1)}: Seen from the sea"
+        turn = saving()
         assert callable(turn)
         [(tool, given)] = turn(script)
         return [(tool, {**given, "considered": [one]})]
@@ -144,9 +141,9 @@ def test_a_picture_can_be_looked_at_with_text_around_its_reference(
     museum.answers[LA_ROCHELLE_PICTURE] = Answer(as_file(brushwork(1)))
 
     def looking(script: Script) -> Calls:
-        return [("look_at_found_picture", {"reference": with_title(script)})]
+        return [("look_at_picture", {"of": with_title(script)})]
 
-    script = Script([SEARCH, looking, saving(signac)])
+    script = Script([SEARCH, looking, saving()])
     scripts.append(script)
 
     curated(client, signac)

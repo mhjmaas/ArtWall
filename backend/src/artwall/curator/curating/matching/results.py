@@ -3,15 +3,14 @@ that it considered."""
 
 from __future__ import annotations
 
-from pydantic import BaseModel
-from pydantic_ai import RunContext
+from collections.abc import Iterable
 
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import Candidate
 from artwall.catalog.curation import Value
-from artwall.curator.curating.texts import MAX_REASON, WhyAnother, fitted, plain
+from artwall.curator.curating.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
-from artwall.curator.tools.references import Reference, result_of
+from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -19,18 +18,15 @@ NOT_FOUND = (
     "There is no result with this reference in this task. A match must be a result"
     " that a source returned in this task."
 )
+LEFT_OUT = (
+    "{number} of the results that you considered {names} no reference of this task, so"
+    " Artwall left {them} out. Give each as “reference: why it is another work”."
+)
 
 
-class Considered(BaseModel):
-    """A result that the Curator considered, and why it is not the same work."""
-
-    result: Reference
-    why: WhyAnother
-
-
-def found_in_task(ctx: RunContext[Workbench], reference: str | None) -> FoundResult:
+def found_in_task(workbench: Workbench, reference: str) -> FoundResult:
     """Return a result that this task found, or refuse."""
-    found = result_of(ctx.deps, reference) if reference else None
+    found = result_of(workbench, reference)
     if found is None:
         raise RefusedError(NOT_ACCEPTED, NOT_FOUND)
     return found
@@ -51,7 +47,30 @@ def facts_of(found: FoundResult) -> dict[OriginField, tuple[Value, Origin]]:
     }
 
 
-def candidate(found: FoundResult, why: str) -> Candidate:
+def considered_in(
+    workbench: Workbench, given: Iterable[str]
+) -> tuple[tuple[Candidate, ...], str]:
+    """Return the results that the Curator considered, each given as its reference with
+    why it is another work, without those that name none, and what to tell about
+    those."""
+    results, unread = [], 0
+    for text in given:
+        # The reason can name another result.
+        found = result_of(workbench, text.partition(":")[0]) or result_of(
+            workbench, text
+        )
+        if found is None:
+            unread += 1
+            continue
+        why = plain(text[:MAX_ACCEPTED].partition(found.reference)[2])
+        results.append(candidate(found, fitted(why.lstrip(" :–—-])"), MAX_REASON)))
+    if not unread:
+        return tuple(results), ""
+    names, them = ("names", "it") if unread == 1 else ("name", "them")
+    return tuple(results), LEFT_OUT.format(number=unread, names=names, them=them)
+
+
+def candidate(found: FoundResult, why: str = "") -> Candidate:
     """Return a result as the catalog keeps it, with why it is not the same work."""
     result = found.result
     return Candidate(
@@ -65,7 +84,7 @@ def candidate(found: FoundResult, why: str) -> Candidate:
         tags=result.tags,
         picture=result.picture,
         link=result.link,
-        why=fitted(plain(why), MAX_REASON),
+        why=why,
         details_id=result.details_id,
         picture_not_shared=result.picture_not_shared,
     )

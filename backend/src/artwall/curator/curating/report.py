@@ -16,16 +16,13 @@ from pathlib import PurePosixPath
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.curation import Curation
-from artwall.curator.curating.task import Together
 
 
 @dataclass(frozen=True)
 class Way:
-    """A way of working: one work per task or a few by the same artist, with
-    several steps at once or one at a time."""
+    """A way of working: with several steps at once, or one at a time."""
 
     name: str
-    together: Together
     at_once: bool
 
 

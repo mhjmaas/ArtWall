@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from artwall.artworks.record import ArtworkRecord
 from artwall.curator.curating.matching.artists import is_by
 from artwall.curator.curating.matching.confirmed import recognized_results
+from artwall.curator.curating.matching.titles import has_same_title
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -23,8 +24,8 @@ RECOGNIZED = (
     " of the whole work, so another format or missing edges do not make it another work."
 )
 LOOK_AGAIN = (
-    " Look at both pictures with that in mind, and save the details with that result as"
-    " result."
+    " Compare both pictures once more with that in mind, and look only at one that you"
+    " did not see yet. Then save the details with that result as result."
 )
 SAVE_IT = " Save the details with that result as result."
 ONLY_WHEN = (
@@ -41,12 +42,20 @@ BETTER_MATCH = (
 
 def overruled(workbench: Workbench, record: ArtworkRecord) -> list[FoundResult]:
     """Return the results by the artist of the user's work in whose pictures Artwall
-    recognized it, in the order in which they were found."""
-    return [
+    recognized it, the likeliest first: those with the title of the user's work, and of
+    those the closest. A version or a copy can be recognized too."""
+
+    def has_another_title(found: FoundResult) -> bool:
+        result = found.result
+        titles = [title for title in (result.title, *result.names) if title]
+        return not has_same_title(record, titles, result.artist)
+
+    by_artist = [
         one
         for one in recognized_results(workbench, record.id)
         if is_by(record, one.result.artist)
     ]
+    return sorted(by_artist, key=has_another_title)
 
 
 def about_overruled(

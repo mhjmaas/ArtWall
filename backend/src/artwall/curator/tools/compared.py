@@ -7,7 +7,6 @@ from collections.abc import Sequence
 from typing import Annotated
 
 from pydantic import Field
-from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.curator.exceptions import ToolProblemError
@@ -21,21 +20,33 @@ from artwall.lookup.source import Source
 DOING = "compare pictures"
 SEARCH_SECONDS = 20.0
 """How long the pictures of what one source found are compared, at most."""
-SECONDS_TO_DECIDE = 150.0
-"""What is left of the task for the model, to look at the closest and to save."""
 Like = Annotated[
     ArtworkId | None,
-    Field(description="The ID of a work of art of the user, to compare pictures with."),
+    Field(
+        description="The ID of the user's work to compare pictures with. Leave it out"
+        " for the work of this task."
+    ),
 ]
 Users = tuple[ArtworkRecord, bytes]
 """A work of the user, with its picture."""
+ComparedResult = tuple[SourceResult, Close | None]
+"""A result with how close its picture is to the user's, if they were compared."""
 
 
 async def users_work(
-    ctx: RunContext[Workbench], like: str | None, doing: str = DOING
+    workbench: Workbench, like: str | None, doing: str = DOING
 ) -> Users | None:
-    """Return the user's work to compare with, if there is one, or refuse."""
-    return None if like is None else await picture_of(ctx, like, doing)
+    """Return the user's work to compare with: the one that is given, or else that of
+    the task, if it has one. Only one that is given is refused when it has no picture,
+    because a search can do without."""
+    if like:
+        return await picture_of(workbench, like, doing)
+    if workbench.artwork_id is None:
+        return None
+    try:
+        return await picture_of(workbench, workbench.artwork_id, doing)
+    except ToolProblemError:
+        return None
 
 
 def how_close(close: Close) -> dict[str, object]:
@@ -68,16 +79,16 @@ def remember_compared(
         pair = (record.id, works[close.number][1].picture or "")
         workbench.compared.add(pair)
         if close.same:
-            workbench.recognized.add(pair)
+            workbench.recognized[pair] = close.closeness
 
 
 async def compared_results(
     workbench: Workbench, source: Source, results: Sequence[SourceResult], users: Users
-) -> dict[int, Close]:
-    """Compare the pictures of what a source found with the user's. Return how close
-    they are, by their place among the results, without those that could not be had."""
+) -> list[ComparedResult]:
+    """Compare the pictures of what a source found with the user's. Return each result
+    with how close it is, or with nothing when its picture could not be had."""
     if not any(result.picture for result in results):
-        return {}
+        return [(result, None) for result in results]
     record, picture = users
     workbench.doing(f"Comparing your picture with what {source.name} found")
     works = [(source, result) for result in results]
@@ -90,4 +101,7 @@ async def compared_results(
     except UnusablePictureError as error:
         raise ToolProblemError(DOING, UNREADABLE) from error
     remember_compared(workbench, record, works, compared)
-    return {close.number: close for close in compared.closest}
+    close_by_number = {close.number: close for close in compared.closest}
+    return [
+        (result, close_by_number.get(number)) for number, result in enumerate(results)
+    ]

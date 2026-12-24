@@ -1,6 +1,6 @@
 # The Curator's agent runs on Pydantic AI, with Code Mode when the model can
 
-> **Status:** Accepted, for ticket #62.
+> **Status:** Accepted, for ticket #62. Since 2026-12-24, Artwall gathers what it can find out by itself before it asks the model, and the model gets that with its request ([ADR 8](0008-artwall-gathers-before-the-curator-judges.md)). Since then, every input of the tools that curate is a text, a number, or a list of texts, because a program in Code Mode cannot make an object. The limits of an input are in its description, because Code Mode shows the model nothing else about it.
 
 Every task of the Curator is a short run of one agent on [Pydantic AI](https://pydantic.dev/docs/ai/overview/), with the model that the user connected (#56) through the OpenAI chat completions format. A task is a goal, a choice of the tools that Artwall gives it, at most one tool of its own, and limits: a number of model requests and a time, 30 and 10 minutes to start with (40 requests since #71). Every task starts with a fresh conversation, so nothing of one artwork reaches the next apart from what the catalog keeps. The model decides how to reach the goal; the tools keep it within the rules, because they only read art, check what they get, limit what they return, and give a problem back as a short explanation.
 

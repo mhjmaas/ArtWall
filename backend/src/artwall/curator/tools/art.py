@@ -14,7 +14,7 @@ from artwall.artworks.record import ArtworkRecord, CurationStatus
 from artwall.catalog.active_filters import ActiveFilters
 from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
+from artwall.curator.tools.pictures import UNREADABLE_ERRORS
 from artwall.curator.tools.places import art_folders_of, named, places_of
 from artwall.curator.workbench import Library, Workbench
 from artwall.wall.pages import origins_payload
@@ -24,16 +24,17 @@ FOLDER_PAGE_SIZE = 200
 Page = Annotated[int, Field(ge=1, le=10_000)]
 NO_ART = "There is no work of art with this ID."
 FINDING = "Looking through your art"
+LOOKING = "look at a picture"
 UNREADABLE = "The picture could not be read."
 Words = Annotated[str, Field(max_length=200)]
 Names = Annotated[list[Words], Field(max_length=20)]
 ArtworkId = Annotated[str, Field(max_length=2_000)]
 
 
-def _saw(ctx: RunContext[Workbench], records: Iterable[ArtworkRecord]) -> None:
+def saw(workbench: Workbench, records: Iterable[ArtworkRecord]) -> None:
     """Keep that the task has seen these works, for a task that has to see most."""
     for record in records:
-        ctx.deps.seen[record.id] = art_folders_of(record)
+        workbench.seen[record.id] = art_folders_of(record)
 
 
 def _works(count: int) -> str:
@@ -98,7 +99,7 @@ async def find_art(
         (page - 1) * PAGE_SIZE,
         filters,
     )
-    _saw(ctx, found.records)
+    saw(ctx.deps, found.records)
     value = {
         "works": [
             {
@@ -118,10 +119,9 @@ async def find_art(
     return Answer(value, (step,))
 
 
-async def _art(ctx: RunContext[Workbench], artwork_id: str) -> ArtworkRecord:
-    record = await run_in_threadpool(
-        ctx.deps.library.catalog.curators_art.find, artwork_id
-    )
+async def _art(workbench: Workbench, artwork_id: str) -> ArtworkRecord:
+    find = workbench.library.catalog.curators_art.find
+    record = await run_in_threadpool(find, artwork_id)
     if record is None:
         raise RefusedError(NOT_THERE, NO_ART)
     return record
@@ -137,12 +137,12 @@ def _thumbnail(library: Library, artwork_id: str) -> bytes:
 
 
 async def picture_of(
-    ctx: RunContext[Workbench], artwork_id: str, doing: str
+    workbench: Workbench, artwork_id: str, doing: str = LOOKING
 ) -> tuple[ArtworkRecord, bytes]:
     """Return a work of art with its picture, or refuse."""
-    record = await _art(ctx, artwork_id)
+    record = await _art(workbench, artwork_id)
     try:
-        picture = await run_in_threadpool(_thumbnail, ctx.deps.library, record.id)
+        picture = await run_in_threadpool(_thumbnail, workbench.library, record.id)
     except UNREADABLE_ERRORS as error:
         raise ToolProblemError(doing, UNREADABLE) from error
     return record, picture
@@ -151,9 +151,14 @@ async def picture_of(
 async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
     """Return everything stored about a work of art: its details, where each came
     from, what the user removed, its status, the Curator's notes, and its file."""
-    ctx.deps.doing("Reading the file name and details")
-    record = await _art(ctx, id)
-    _saw(ctx, [record])
+    return await read_work(ctx.deps, id)
+
+
+async def read_work(workbench: Workbench, artwork_id: str) -> Answer:
+    """Read a work of art, as the tool does."""
+    workbench.doing("Reading the file name and details")
+    record = await _art(workbench, artwork_id)
+    saw(workbench, [record])
     value = {
         "id": record.id,
         **places_of(record),
@@ -171,20 +176,3 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
         "notes": record.curators_notes,
     }
     return Answer(value, (f"Read the details of {named(record)}",))
-
-
-async def look_at_picture(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
-    """Look at a small copy of the picture of a work of art."""
-    ctx.deps.doing("Looking at your picture")
-    record, thumbnail = await picture_of(ctx, id, "look at a picture")
-    _saw(ctx, [record])
-    try:
-        picture = await run_in_threadpool(small_copy, thumbnail)
-    except UNREADABLE_ERRORS as error:
-        raise ToolProblemError("look at a picture", UNREADABLE) from error
-    ctx.deps.showing[record.id] = picture
-    return Answer(
-        {"picture": places_of(record).get("file", record.id)},
-        (f"Looked at the picture of {named(record)}",),
-        picture,
-    )

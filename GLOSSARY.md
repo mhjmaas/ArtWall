@@ -160,6 +160,14 @@ _Avoid_: LLM, provider, endpoint (in the interface)
 One short run of the Curator with a goal, the tools it may use, and limits on its model requests and time. Each starts with a fresh conversation. Its tools report steps in plain words, and the steps of the latest task on an artwork are kept with it.
 _Avoid_: job, agent run (in the interface)
 
+**Evidence**:
+What Artwall finds out for a task by itself, before the Curator is asked: for a work of art what is stored about it, what a save can change, its picture, and what the sources have that can be the same work. The Curator gets it with its request, and judges.
+_Avoid_: context, prefetch
+
+**Advice**:
+What a task tells the Curator to do in a situation that a tool names, such as that Artwall recognized the work. The tools themselves only tell facts, so that every task can use them.
+_Avoid_: hint, prompt
+
 **Curator's queue**:
 The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work that needs WikiArt for a match after that was asked as often as it allows in an hour stays in the queue until it can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)

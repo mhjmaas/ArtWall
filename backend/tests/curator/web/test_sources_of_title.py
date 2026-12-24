@@ -3,14 +3,18 @@ says what they have, so that a museum's record can be saved instead of the page.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.curator.curating import sources_of_title
 from artwall.curator.curating.web_naming import SAVE_FROM_SOURCE, SOURCES_NOT_SAME
+from support.asking_again import then
 from support.curating import CHOSEN, curated, details
-from support.fake_source import NOTHING, Answer, ByWords, Museum
+from support.fake_source import NOTHING, Answer, ByWords, Museum, busy_for
+from support.lookup_requests import add_museum
 from support.paintings import as_file, brushwork
 from support.scripted_model import Calls, Script
 from support.web_curating import (
@@ -21,6 +25,7 @@ from support.web_curating import (
     named,
     naming,
     reading,
+    saving_named,
     searching_web,
 )
 
@@ -46,14 +51,14 @@ def looking_at_the_source(artwork: str) -> Any:
     def calls(script: Script) -> Calls:
         source = named(script)["sources_with_title"]["sources"][0]["results"][0]
         return [
-            ("look_at_picture", {"id": artwork}),
-            ("look_at_found_picture", {"reference": source["reference"]}),
+            ("look_at_picture", {"of": artwork}),
+            ("look_at_picture", {"of": source["reference"]}),
         ]
 
     return calls
 
 
-def saving_the_source(artwork: str) -> Any:
+def saving_the_source() -> Any:
     """A turn that saves the result of the sources that Artwall reported."""
 
     def calls(script: Script) -> Calls:
@@ -61,7 +66,6 @@ def saving_the_source(artwork: str) -> Any:
         [source] = found["sources"]
         reference = source["results"][0]["reference"]
         given = {
-            "id": artwork,
             "verdict": "the same work",
             "result": reference,
             "notes": "Found in the museum.",
@@ -90,7 +94,7 @@ def test_the_title_of_a_named_work_is_searched_in_the_sources(
             looking_at_lead(welle, "artvee.com"),
             naming("artvee.com", title=FROM_ARTVEE),
             looking_at_the_source(welle),
-            saving_the_source(welle),
+            saving_the_source(),
         ]
     )
     scripts.append(script)
@@ -168,3 +172,60 @@ def test_a_title_the_sources_were_already_asked_for_is_not_asked_again(
         if request["query"].get("q") == [TITLE.lower()]
     ]
     assert len(asked) == 1
+
+
+@pytest.mark.usefixtures("artvee")
+def test_only_a_source_that_was_not_searched_for_the_title_is_asked(
+    client: TestClient, scripts: list[Script], welle: str, museum: Museum
+) -> None:
+    """One that is new, or that did not answer while Artwall gathered."""
+    museum.answers["/search"] = NOTHING
+
+    another = add_museum(client, museum, name="Another museum", per_minute=6_000)
+    client.put(f"/api/sources/{another}/enabled", json={"enabled": False})
+    sources = client.app.state.curator.library.sources  # type: ignore[attr-defined]
+
+    def switch_on() -> None:
+        sources.change(another, lambda one: replace(one, enabled=True))
+
+    script = Script(
+        [
+            [("search_sources", {"words": TITLE})],
+            searching_web(welle),
+            reading("artvee.com"),
+            then(switch_on, naming("artvee.com", title=FROM_ARTVEE)),
+        ]
+    )
+    scripts.append(script)
+    curated(client, welle)
+
+    found = named(script)["sources_with_title"]
+    assert [one["source"] for one in found["sources"]] == ["Another museum"]
+
+
+@pytest.mark.usefixtures("artvee")
+def test_a_source_that_asks_to_wait_does_not_lose_the_match(
+    client: TestClient,
+    scripts: list[Script],
+    welle: str,
+    museum: Museum,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(sources_of_title, "SECONDS_FOR_ANSWER", 0.3, raising=False)
+    museum.answers["/search"] = ByWords({TITLE: busy_for(300)}, Answer(NOTHING))
+    script = Script(
+        [
+            SEARCH_SOURCES,
+            searching_web(welle),
+            reading("artvee.com"),
+            looking_at_lead(welle, "artvee.com"),
+            naming("artvee.com", title=FROM_ARTVEE),
+            saving_named(),
+        ]
+    )
+    scripts.append(script)
+
+    assert curated(client, welle)["result"] == "curated"
+
+    [silent] = named(script)["sources_with_title"]["sources"]
+    assert silent["problem"] == "Museum 1 took too long to answer."

@@ -83,7 +83,7 @@ This curates about 100 varied works with your own model without changing the cat
 uv run --project backend python -m artwall.curator.curating.trying --works 100
 ```
 
-`--ways` compares how works go into tasks: `one+at-once`, `one+step-by-step`, `artist+at-once`, and `artist+step-by-step`.
+`--ways` compares ways of working: `at-once`, with several steps at once, and `step-by-step`. Without it, the report has both.
 
 ## Build
 

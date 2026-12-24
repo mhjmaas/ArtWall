@@ -7,6 +7,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from artwall.curator.exceptions import NOT_THERE, RefusedError
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
 
@@ -29,6 +30,14 @@ def result_of(workbench: Workbench, text: str) -> FoundResult | None:
     if reference not in workbench.references:
         return None
     return workbench.library.recent.get(reference)
+
+
+def result_in_task(workbench: Workbench, text: str) -> FoundResult:
+    """Return the result of this task that a text names, or refuse."""
+    found = result_of(workbench, text)
+    if found is None:
+        raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
+    return found
 
 
 def _apart(reference: str, text: str) -> bool:

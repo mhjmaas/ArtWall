@@ -9,46 +9,36 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import Choices, chosen
-from artwall.curator.curating.task import curating_task
-from artwall.curator.curating.tool import Saved
 from support.curating import curated, details, edit, saving, searching
-from support.curator_runs import artwork_id
 from support.fake_source import Museum
 from support.list_requests import change, lists
 from support.scripted_model import Script, Turn
 
 WITHOUT = {"style": None, "why_no_style": None}
-SUGGESTED = [
-    {
-        "list": "style",
-        "name": "Pointillism",
-        "what_belongs_here": "Painted in small dots of pure colour.",
-    }
-]
+SUGGESTED = ["Pointillism: Painted in small dots of pure colour."]
 
 
-def without_style(artwork: str, **details: Any) -> Turn:
+def without_style(**details: Any) -> Turn:
     """A turn that saves a work without a style, and without saying why."""
-    return saving(artwork, **{**WITHOUT, **details})
+    return saving(**{**WITHOUT, **details})
 
 
 def refused(answer: dict[str, Any]) -> bool:
     return "This work would have no style." in answer.get("problem", "")
 
 
-@pytest.mark.parametrize("suggestions", [None, SUGGESTED], ids=["nothing", "a new one"])
+@pytest.mark.parametrize("new_styles", [None, SUGGESTED], ids=["nothing", "a new one"])
 def test_the_first_save_without_a_style_is_refused_and_one_with_a_reason_accepted(
     client: TestClient,
     scripts: list[Script],
     signac: str,
-    suggestions: list[dict[str, str]] | None,
+    new_styles: list[str] | None,
 ) -> None:
     script = Script(
         [
-            without_style(signac, suggestions=suggestions),
+            without_style(new_styles=new_styles),
             without_style(
-                signac,
-                suggestions=suggestions,
+                new_styles=new_styles,
                 notes="Nothing clear.",
                 why_no_style="It is a page of a\nletter.",
             ),
@@ -81,8 +71,8 @@ def test_a_match_without_a_style_is_refused_as_well_and_keeps_the_match(
     script = Script(
         [
             searching("Signac La Rochelle"),
-            without_style(signac, **match),
-            without_style(signac, **match, style="Neo-Impressionism"),
+            without_style(**match),
+            without_style(**match, style="Neo-Impressionism"),
         ]
     )
     scripts.append(script)
@@ -93,13 +83,14 @@ def test_a_match_without_a_style_is_refused_as_well_and_keeps_the_match(
     work = details(client, signac)
     assert (work["style"], work["title"]) == ("Neo-Impressionism", "La Rochelle")
     assert work["origins"]["style"] == {"type": "curator"}
-    assert museum.paths == ["/search"]
+    searched = [one["query"]["q"] for one in museum.requests if "q" in one["query"]]
+    assert searched.count(["Signac La Rochelle"]) == 1
 
 
 def test_it_is_refused_only_once_so_that_the_task_can_end(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_style(signac), without_style(signac, why_no_style=" ")])
+    script = Script([without_style(), without_style(why_no_style=" ")])
     scripts.append(script)
 
     curated(client, signac)
@@ -115,7 +106,7 @@ def test_the_reason_stays_in_notes_that_are_too_long(
 ) -> None:
     reason = "Nothing in the lists is close."
     long = {"notes": "Looked at it. " * 42, "why_no_style": reason}
-    scripts.append(Script([without_style(signac, **long)]))
+    scripts.append(Script([without_style(**long)]))
 
     curated(client, signac)
 
@@ -129,8 +120,8 @@ def test_a_refused_save_keeps_the_one_before_it(
 ) -> None:
     script = Script(
         [
-            saving(signac, style="Impressionism", notes="Light and colour."),
-            without_style(signac, notes="On second thought."),
+            saving(style="Impressionism", notes="Light and colour."),
+            without_style(notes="On second thought."),
         ]
     )
     scripts.append(script)
@@ -163,7 +154,7 @@ def test_nothing_is_refused_when_the_style_stays_as_it_is(
 ) -> None:
     if before:
         edit(client, signac, before)
-    script = Script([without_style(signac)])
+    script = Script([without_style()])
     scripts.append(script)
 
     curated(client, signac, choices)
@@ -177,7 +168,7 @@ def test_nothing_is_refused_when_the_user_cleared_the_style(
 ) -> None:
     edit(client, signac, {"style": "Cubism"})
     edit(client, signac, {"style": None})
-    script = Script([without_style(signac)])
+    script = Script([without_style()])
     scripts.append(script)
 
     curated(client, signac)
@@ -188,8 +179,8 @@ def test_nothing_is_refused_when_the_user_cleared_the_style(
 def test_nothing_is_refused_when_the_work_keeps_the_style_of_an_earlier_run(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    script = Script([without_style(signac)])
-    scripts.extend([Script([saving(signac, style="Impressionism")]), script])
+    script = Script([without_style()])
+    scripts.extend([Script([saving(style="Impressionism")]), script])
     curated(client, signac)
 
     curated(client, signac)
@@ -203,28 +194,9 @@ def test_nothing_is_refused_when_the_curator_may_use_no_styles(
 ) -> None:
     for style in lists(client)["styles"]:
         change(client, "styles", name=style["name"], curator_may_use=False)
-    script = Script([without_style(signac)])
+    script = Script([without_style()])
     scripts.append(script)
 
     curated(client, signac)
 
     assert "saved" in script.answers[0]
-
-
-def test_each_work_of_a_task_is_refused_once(
-    client: TestClient, scripts: list[Script], signac: str
-) -> None:
-    """A task can hold a few works by one artist, which the trial tries out."""
-    other = artwork_id(client, "Die Welle.jpg")
-    script = Script([without_style(one) for one in (signac, other, signac, other)])
-    scripts.append(script)
-    curator = client.app.state.curator  # type: ignore[attr-defined]
-    saved: Saved = {}
-    task = curating_task(
-        (signac, other), saved, lists=curator.library.catalog.lists.lists()
-    )
-
-    client.portal.call(curator.run, task)  # type: ignore[attr-defined]
-
-    assert [refused(answer) for answer in script.answers] == [True, True, False, False]
-    assert set(saved) == {signac, other}
