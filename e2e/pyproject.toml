@@ -1,6 +1,6 @@
 [project]
 name = "artwall-e2e"
-version = "0.3.0"
+version = "0.3.1"
 description = "Browser tests that run Artwall's built frontend against a real server"
 requires-python = ">=3.11"
 license = "LicenseRef-MIT-Commons-Clause"

@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.3.1
+
+New:
+
+- While you type an artist in the edit form, Artwall also suggests artists of your art
+  whose names are spelled in another way: "Asselyn" finds "Jan Asselijn".
+
+Changed:
+
+- The label grows into the panel with the mats when you choose one, and back when the
+  panel closes, as it does for the edit form.
+
+Fixed:
+
+- The Curator keeps one name for an artist that sources spell in different ways, so that
+  Jan Asselijn, Jan Asselyn, and Jan ASSELIJN do not become three artists. Names that your
+  art has twice already stay as they are.
+- In Home Assistant, Artwall fits the screen in Safari on an iPad. The ledge was partly
+  below it.
+
 ## 0.3.0
 
 New:
