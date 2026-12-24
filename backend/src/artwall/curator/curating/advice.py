@@ -14,10 +14,6 @@ NOT_RECOGNIZED = (
     " one."
 )
 GIVE_UP = "Otherwise say “no clear match”, with this result among those you considered."
-USE_TEXT = (
-    "When the result is the same work, rewrite the description from a text, with the"
-    " reference of that text as description_from. The result itself stays the match."
-)
 ADVICE: Advice = {
     "recognized": (
         "The result with same_picture shows the user's work. If you can see pictures,"
@@ -68,10 +64,10 @@ ADVICE: Advice = {
         "This task has no time to compare the rest. Decide with those that were"
         " compared, and say in the notes how many are left."
     ),
-    "described": USE_TEXT,
-    "perhaps described": (
-        f"{USE_TEXT} Before you use one with may_be_another_work, look at its picture"
-        " and at the user's: use it only when it is the same work."
+    "described": (
+        "When the result is the same work, rewrite the description from a text, with"
+        " the reference of that text as description_from. The result itself stays the"
+        " match."
     ),
     "not described": "Nothing describes this work, so leave the description out.",
     "not described yet": (

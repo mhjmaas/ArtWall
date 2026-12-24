@@ -2,8 +2,24 @@
 
 ## Unreleased
 
+Changed:
+
+- Artwall looks a work up in your sources before it asks the Curator, which starts from
+  what was found. So the Curator asks its model less often for each work.
+- When the Curator chooses a tag or a collection that is not in your lists, Artwall leaves
+  it out and saves the rest, and it shortens a description that is too long after a whole
+  sentence, instead of having the Curator try again.
+- Once WikiArt was asked as often as it allows in an hour, the Curator goes on without it.
+  Only a work that still needs WikiArt then, mostly because it has no confirmed match,
+  waits until WikiArt can be asked again.
+- The Curator no longer asks WikiArt for a description of a work that another source has.
+  That took many requests and hardly ever found one.
+- The Curator's log keeps the last 100 tasks instead of 50.
+
 Fixed:
 
+- When WikiArt itself says that its limit is reached, Artwall understands that, and tries
+  again after 15 minutes.
 - In Home Assistant on an iPhone or an iPad, Artwall reaches the bottom of the screen. An
   empty dark bar was below the ledge.
 

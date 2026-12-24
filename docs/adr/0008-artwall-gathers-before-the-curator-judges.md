@@ -1,6 +1,6 @@
 # Artwall gathers before the Curator judges
 
-> **Status:** Accepted, on 2026-12-24.
+> **Status:** Accepted, on 2026-12-24. Since later that day, WikiArt is not asked any more for a description of a work that another source found. In three runs over 101 works, that took 38 to 52 lookups a run, of up to three requests each, and gave at most one description a run. Such a work is described by what Wikipedia or else the result itself tells.
 
 What Artwall can find out about a work by fixed rules, it finds out before the Curator's model is asked. The model gets that as evidence with its request, decides, and goes on by itself only where judgment is needed.
 
@@ -20,7 +20,7 @@ A task can have something that gathers its evidence. The engine runs it within t
 2. a search of the sources for the artist and title, then for the title alone, and then for the title without its ending, comparing pictures
 3. the works of the artist in those sources, compared with the picture
 
-It stops as soon as Artwall recognizes the work in a result by its artist. Then the model gets only the recognized results, the likeliest first, the pictures of the first three, and what Wikipedia or else WikiArt tells about the first when the work needs a description. Otherwise it gets all that was found, the closest first.
+It stops as soon as Artwall recognizes the work in a result by its artist. Then the model gets only the recognized results, the likeliest first, the pictures of the first three, and what Wikipedia or else the result itself tells about the first when the work needs a description. Otherwise it gets all that was found, the closest first.
 
 - WikiArt, Wikipedia, and the web are left to the Curator while a work is not recognized. WikiArt answers only so often in an hour, and the other two need judgment.
 - What fails is part of the evidence, and never ends the task. A silent source is left alone while Artwall gathers, and asked for all of it before the work is given up.

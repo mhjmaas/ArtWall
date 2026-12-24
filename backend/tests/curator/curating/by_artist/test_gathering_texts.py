@@ -1,5 +1,5 @@
 """Once Artwall recognized a work, it reads what there is to describe it by before the
-Curator is asked: in Wikipedia, and else in WikiArt."""
+Curator is asked."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ from artwall.lookup.client import SourceRefusesError
 from support.by_artist import ARTIST, RIGHT, RIGHT_TITLE, give_sisleys
 from support.curating import CHOSEN, curated, details, edit, saving
 from support.evidence import evidence_of
-from support.fake_wikiart import LOGIN, SEARCH, WikiArt, painting
+from support.fake_wikiart import WikiArt, painting
 from support.fake_wikidata import Wikidata, in_wikipedia, open_wikidata, wikipedia_at
 from support.scripted_model import Calls, Script
 from support.wikiart_requests import give_keys
@@ -111,72 +111,28 @@ def test_the_article_is_there_to_describe_the_match_by_at_once(
 
 
 @pytest.mark.usefixtures("no_article")
-def test_without_an_article_wikiart_is_asked(
+def test_with_nothing_to_find_it_hears_to_leave_the_description_out(
     client: TestClient, scripts: list[Script], winter: str, wikiart: WikiArt
 ) -> None:
+    """WikiArt is not asked for one, although it has the work."""
     give_keys(client)
     wikiart.paintings = [painting(1, RIGHT_TITLE, ARTIST, 1878, description=TOLD)]
 
-    text = give_up(client, scripts, winter)["to_describe_it"]
-
-    [work] = text["texts"]
-    assert (work["source"], work["text"]) == ("WikiArt", TOLD)
-    steps = details(client, winter)["curator_steps"]
-    nothing = steps.index(f"Found nothing more about “{RIGHT_TITLE}” in Wikipedia")
-    assert steps[nothing + 1] == (
-        f"Looked for a description of “{RIGHT_TITLE}” in WikiArt"
-    )
-
-
-def test_wikiart_is_not_asked_when_an_article_tells_enough(
-    client: TestClient, scripts: list[Script], winter: str, wikiart: WikiArt
-) -> None:
-    give_keys(client)
-
-    give_up(client, scripts, winter)
-
-    assert wikiart.asked_for(SEARCH) == []
-
-
-@pytest.mark.usefixtures("no_article")
-def test_with_nothing_to_find_it_hears_to_leave_the_description_out(
-    client: TestClient, scripts: list[Script], winter: str
-) -> None:
     evidence = give_up(client, scripts, winter)
 
     assert evidence["to_describe_it"]["texts"] == []
     assert ADVICE["not described"] in evidence["next"]
+    assert wikiart.asked == ["login"]  # For the keys.
 
 
-@pytest.mark.usefixtures("no_article")
-def test_wikiarts_spent_hour_is_told_and_the_work_does_not_wait(
-    client: TestClient, scripts: list[Script], winter: str, wikiart: WikiArt
-) -> None:
-    give_keys(client)
-    wikiart.limit_reached = True
-    script = Script([saving(), saving()])
-    scripts.append(script)
-
-    assert curated(client, winter)["result"] == "unable-to-match"
-
-    [problem] = described(script)["problems"]
-    assert "WikiArt was asked as often as it allows in an hour" in problem
-    # Asking again within the task tells no more.
-    assert ADVICE["not described"] in evidence_of(script)["next"]
-    assert len(wikiart.asked_for(SEARCH)) == 1
-
-
-@pytest.mark.usefixtures("no_article")
-def test_a_place_that_fails_is_only_told_and_can_be_asked_once_more(
-    client: TestClient, scripts: list[Script], winter: str, wikiart: WikiArt
+def test_a_wikipedia_that_fails_is_only_told_and_can_be_asked_once_more(
+    client: TestClient, scripts: list[Script], winter: str, wikidata: Wikidata
 ) -> None:
     """Nothing says yet that nothing describes the work."""
-    give_keys(client)
-    wikiart.paintings = [painting(1, RIGHT_TITLE, ARTIST, 1878, description=TOLD)]
-    wikiart.broken = {SEARCH, LOGIN}
+    wikidata.wikipedia_broken = True
 
     def ask_again(script: Script) -> Calls:
-        wikiart.broken.clear()
+        wikidata.wikipedia_broken = False
         reference = described(script)["about_result"]
         return [("find_description", {"reference": reference})]
 
@@ -186,13 +142,13 @@ def test_a_place_that_fails_is_only_told_and_can_be_asked_once_more(
 
     text = described(script)
     [problem] = text["problems"]
-    assert problem.startswith("Could not look for a description in WikiArt: ")
+    assert problem.startswith("Could not read about this work in Wikipedia: ")
     assert text["texts"] == []
     what_next = evidence_of(script)["next"]
     assert ADVICE["not described yet"] in what_next
     assert "find_description" in what_next
     assert evidence_of(script)["recognized"][0]["title"] == RIGHT_TITLE
-    assert [one["text"] for one in script.answers[0]["texts"]] == [TOLD]
+    assert [one["title"] for one in script.answers[0]["texts"]] == [TITLE]
 
 
 def test_a_description_that_stays_needs_no_text(
@@ -213,33 +169,18 @@ def test_when_only_the_missing_is_filled_in_a_description_needs_none(
     assert "to_describe_it" not in give_up(client, scripts, winter, only_missing)
 
 
-@pytest.mark.usefixtures("no_article")
-def test_a_place_that_refuses_is_not_worth_asking_again(
+def test_a_wikipedia_that_refuses_is_not_worth_asking_again(
     client: TestClient,
     scripts: list[Script],
     winter: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    async def refuse(*_: object, **__: object) -> None:
-        raise SourceRefusesError("search_address", "WikiArt lets Artwall have nothing.")
+    async def refuse(*_: object) -> None:
+        raise SourceRefusesError("address", "Wikipedia lets Artwall have nothing.")
 
-    give_keys(client)
-    monkeypatch.setattr(describing, "search", refuse)
+    monkeypatch.setattr(describing, "article_about", refuse)
 
     evidence = give_up(client, scripts, winter)
 
     assert "lets Artwall have nothing" in str(evidence["to_describe_it"]["problems"])
     assert ADVICE["not described"] in evidence["next"]
-
-
-@pytest.mark.usefixtures("no_article")
-def test_a_text_that_may_be_about_another_work_is_looked_at_before_saving(
-    client: TestClient, scripts: list[Script], winter: str, wikiart: WikiArt
-) -> None:
-    give_keys(client)
-    wikiart.paintings = [painting(1, "Snow Road", ARTIST, 1879, description=TOLD)]
-    wikiart.paintings[0]["title"] = f"{RIGHT_TITLE} Road"
-
-    evidence = give_up(client, scripts, winter)
-
-    assert ADVICE["perhaps described"] in evidence["next"]

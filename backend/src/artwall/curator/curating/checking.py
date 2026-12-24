@@ -166,9 +166,7 @@ class _Checking:
         return (names or [])[:most]
 
     def _description(self) -> tuple[Value, Origin]:
-        text, origin, cut = described(
-            self.workbench, self.work.known.id, self.given, self.match
-        )
+        text, origin, cut = described(self.workbench, self.given, self.match)
         self._tell(cut)
         return text, origin
 

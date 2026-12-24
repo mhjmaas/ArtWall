@@ -5,9 +5,12 @@ from __future__ import annotations
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import Choices
+from artwall.curator.tools import describing
+from artwall.lookup.client import SourceError
 from support.curating import (
     LA_ROCHELLE,
     curated,
@@ -19,8 +22,6 @@ from support.curating import (
 )
 from support.evidence import tell_nothing
 from support.fake_source import Museum
-from support.fake_wikiart import SEARCH as WIKIART_SEARCH
-from support.fake_wikiart import WikiArt, painting
 from support.fake_wikidata import Wikidata
 from support.scripted_model import Calls, Script, Turn
 from support.wikiart_requests import give_keys
@@ -154,36 +155,10 @@ def test_a_result_without_an_article_is_told(
     assert "leave the description out" in script.answers[1]["next"]
 
 
-def test_without_an_article_wikiart_comes_next(
-    client: TestClient,
-    scripts: list[Script],
-    signac: str,
-    wikidata: Wikidata,
-    wikiart: WikiArt,
+def test_a_result_without_an_article_is_described_by_its_own_text(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
 ) -> None:
-    give_keys(client)
-    wikidata.articles.clear()
-    wikiart.paintings = [
-        painting(1, "La Rochelle", "Paul Signac", 1912, description=REWRITTEN)
-    ]
-    script = Script([searching("Signac La Rochelle"), reading(), saving()])
-    scripts.append(script)
-
-    curated(client, signac)
-
-    [text] = texts(script)
-    assert (text["source"], text["text"]) == ("WikiArt", REWRITTEN)
-
-
-def test_a_result_that_tells_enough_itself_is_not_looked_for_in_wikiart(
-    client: TestClient,
-    scripts: list[Script],
-    signac: str,
-    museum: Museum,
-    wikiart: WikiArt,
-) -> None:
-    """Its own text comes whole, because a search shortens it."""
-    give_keys(client)
+    """That comes whole, because a search shortens it."""
     whole = "Boats lie at the quay under a light sky. " * 20
     museum.answers["/search"] = {
         "data": [{**LA_ROCHELLE, "title": "Quay", "short_description": whole}]
@@ -198,28 +173,30 @@ def test_a_result_that_tells_enough_itself_is_not_looked_for_in_wikiart(
     assert len(shown["description"]) <= 300
     [text] = texts(script)
     assert (text["reference"], text["text"]) == (shown["reference"], whole.strip())
-    assert wikiart.asked_for(WIKIART_SEARCH) == []
 
 
-def test_wikiarts_spent_hour_does_not_end_the_task(
+def test_its_own_text_is_offered_also_while_wikipedia_does_not_answer(
     client: TestClient,
     scripts: list[Script],
     signac: str,
-    wikidata: Wikidata,
-    wikiart: WikiArt,
+    museum: Museum,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    give_keys(client)
-    wikiart.limit_reached = True
-    wikidata.articles.clear()
-    script = Script([searching("Signac La Rochelle"), reading(), saving()])
+    async def silent(*_: object) -> None:
+        raise SourceError("address", "It did not answer.", temporary=True)
+
+    monkeypatch.setattr(describing, "item_of", silent)
+    own = "Boats lie at the quay under a light sky."
+    museum.answers["/search"] = {"data": [{**LA_ROCHELLE, "short_description": own}]}
+    script = Script([searching("Signac La Rochelle"), reading(1), saving()])
     scripts.append(script)
 
     curated(client, signac)
 
-    [problem] = script.answers[1]["problems"]
-    assert "as often as it allows in an hour" in problem
-    assert "saved" in script.answers[2] or "problem" in script.answers[2]
-    assert len(wikiart.asked_for(WIKIART_SEARCH)) == 1
+    answer = script.answers[1]
+    assert [text["text"] for text in answer["texts"]] == [own]
+    assert "It did not answer." in answer["problems"][0]
+    assert "rewrite the description from a text" in answer["next"]
 
 
 def test_a_reference_that_was_not_found_is_refused(

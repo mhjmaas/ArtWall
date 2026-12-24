@@ -25,10 +25,9 @@ Situation = Literal[
     "works left",
     "no time left",
     "works and sources left",
-    # The texts that were found are about the result, or some may not be. There is none,
-    # or none yet, because not every place could be asked.
+    # There is a text to describe the result by, or none, or none yet, because Wikipedia
+    # did not answer for now.
     "described",
-    "perhaps described",
     "not described",
     "not described yet",
     # On the web: there are leads, the work is only in pictures without a page, or

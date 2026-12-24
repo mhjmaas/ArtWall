@@ -103,11 +103,9 @@ class Workbench:
     ends_at: float = math.inf
     # How many requests to the model it may take.
     most_requests: float = math.inf
-    # The articles of Wikipedia and the descriptions of WikiArt that it read, by their
-    # references, with the reference of the result that each is about.
+    # The articles of Wikipedia that it read, by their references, with the reference of
+    # the result that each is about.
     articles: dict[str, str] = field(default_factory=dict)
-    # Those of WikiArt that may be about another work, until it saw their pictures.
-    to_compare: set[str] = field(default_factory=set)
     # Which sources it asked, as far as that decides which it may ask next.
     order: SourceOrder = field(default_factory=SourceOrder)
     # What sources did not answer for now.

@@ -4,7 +4,6 @@ to."""
 from __future__ import annotations
 
 from artwall.artworks.origins import Origin
-from artwall.curator.curating.advice import LOOK_AT_BOTH
 from artwall.curator.curating.given import MAX_DESCRIPTION, Given
 from artwall.curator.curating.matching.match import Match
 from artwall.curator.curating.matching.results import found_in_task
@@ -20,10 +19,6 @@ CUT = (
     " Artwall kept only its first {kept} sentences."
 )
 FROM_WHERE = "Say which result the description is rewritten from."
-COMPARE_FIRST = (
-    f"This work of WikiArt can be another one. {LOOK_AT_BOTH} Use its description only"
-    " when it is the same work."
-)
 NOT_THE_MATCH = "Rewrite a description only from the result that is the same work."
 FIND_ONE = (
     " Use find_description with {reference}, the result that you save, and rewrite the"
@@ -33,7 +28,7 @@ NOTHING_TO_REWRITE = "This result has no description. Write one only from a sour
 
 
 def described(
-    workbench: Workbench, artwork_id: str, given: Given, match: Match | None
+    workbench: Workbench, given: Given, match: Match | None
 ) -> tuple[str, Origin, str]:
     """Return a description that the Curator rewrote from the match, with an origin that
     names both, or refuse it: another result is another work. A text about the match is
@@ -48,9 +43,6 @@ def described(
     if workbench.articles.get(text_from, text_from) != reference:
         what_helps = FIND_ONE.format(reference=reference)
         raise RefusedError(NOT_ACCEPTED, NOT_THE_MATCH + what_helps)
-    compared = {artwork_id, text_from} <= workbench.looked_at
-    if text_from in workbench.to_compare and not compared:
-        raise RefusedError(NOT_ACCEPTED, COMPARE_FIRST)
     found = found_in_task(workbench, text_from)
     if not found.result.description:
         raise RefusedError(NOT_ACCEPTED, NOTHING_TO_REWRITE)
