@@ -1,11 +1,16 @@
-/** Saving what a user changed about an artwork. */
+/** Saving what a user changed about an artwork, and what the form suggests. */
 
 import {
   requestArtwork,
   type CompleteArtwork,
   type DetailChanges,
 } from "@/lib/completeArtwork";
-import { requestResponse } from "@/lib/api";
+import {
+  isRecord,
+  isStringArray,
+  requestResponse,
+  requestValidated,
+} from "@/lib/api";
 import type { FoundReferences } from "./foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 
@@ -30,4 +35,22 @@ export async function addStyle(name: string): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
   });
+}
+
+function isAlikeArtists(value: unknown): value is { artists: string[] } {
+  return isRecord(value) && isStringArray(value.artists);
+}
+
+/** Find the artists whose names are like what is typed, but without its words. */
+export async function requestAlikeArtists(
+  typed: string,
+  signal: AbortSignal,
+): Promise<string[]> {
+  const query = new URLSearchParams({ q: typed });
+  const { artists } = await requestValidated(
+    `/api/artists/like?${query.toString()}`,
+    { signal },
+    isAlikeArtists,
+  );
+  return artists;
 }

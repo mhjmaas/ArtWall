@@ -11,6 +11,7 @@ import { nameKey, searchable, tidyName, wordFinder } from "@/lib/searchText";
 
 // More than fit, and few enough to draw for every letter that is typed.
 const MAX_FOUND = 50;
+const NONE: string[] = [];
 
 /** Find names by the rule of the search, those that start with the words first. */
 function findNames(names: string[], query: string): string[] {
@@ -37,6 +38,8 @@ interface SuggestFieldProps extends Pick<
   onChange: (value: string) => void;
   /** The names to suggest, in order. */
   names: string[];
+  /** Names that are only like what was typed, to suggest after those that have it. */
+  alike?: string[];
   /** A name was chosen from the list. Otherwise it is the new value. */
   onChoose?: (name: string) => void;
   /** Only names from the list will do, so a press shows all of them. */
@@ -53,6 +56,7 @@ export default function SuggestField({
   value,
   onChange,
   names,
+  alike = NONE,
   onChoose = onChange,
   closed = false,
   addLabel,
@@ -65,7 +69,8 @@ export default function SuggestField({
   const listRef = useRef<HTMLUListElement>(null);
   // "all" was asked for without typing, whatever is in the field.
   const [shown, setShown] = useState<"none" | "found" | "all">("none");
-  const [active, setActive] = useState(-1);
+  // By its name, because more names can arrive while one is active.
+  const [activeName, setActiveName] = useState<string | null>(null);
 
   const options = useMemo(() => {
     if (shown === "none") {
@@ -73,7 +78,10 @@ export default function SuggestField({
     }
     const typed = shown === "all" ? "" : tidyName(value);
     const found = findNames(names, typed);
-    const listed = closed ? found : found.slice(0, MAX_FOUND);
+    const first = closed ? found : found.slice(0, MAX_FOUND);
+    // Those for the letters before stay until the next ones arrive.
+    const others = shown === "all" ? NONE : alike;
+    const listed = [...new Set([...first, ...others])];
     const exact = names.some((name) => nameKey(name) === nameKey(typed));
     if (listed.length === 1 && listed[0] === typed && !addLabel) {
       return [];
@@ -84,8 +92,9 @@ export default function SuggestField({
         ? [{ name: typed, label: addLabel(typed) }]
         : []),
     ];
-  }, [shown, names, value, closed, addLabel]);
+  }, [shown, names, alike, value, closed, addLabel]);
   const open = options.length > 0;
+  const active = options.findIndex(({ name }) => name === activeName);
 
   useLayoutEffect(() => {
     // The list may start below what can be seen of the form.
@@ -96,12 +105,14 @@ export default function SuggestField({
 
   const close = () => {
     setShown("none");
-    setActive(-1);
+    setActiveName(null);
   };
   const showAll = () => {
     if (!readOnly) {
       setShown("all");
-      setActive(names.findIndex((name) => nameKey(name) === nameKey(value)));
+      setActiveName(
+        names.find((name) => nameKey(name) === nameKey(value)) ?? null,
+      );
     }
   };
   const choose = (name: string) => {
@@ -114,7 +125,7 @@ export default function SuggestField({
     } else {
       const last = options.length - 1;
       const next = active + by;
-      setActive(next > last ? 0 : next < 0 ? last : next);
+      setActiveName(options[next > last ? 0 : next < 0 ? last : next].name);
     }
   };
   const handleKey = (event: KeyboardEvent) => {
@@ -161,7 +172,7 @@ export default function SuggestField({
           setShown(
             event.target.value.trim() ? "found" : closed ? "all" : "none",
           );
-          setActive(-1);
+          setActiveName(null);
         }}
         onFocus={({ currentTarget }) => {
           if (closed) {

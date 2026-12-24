@@ -23,9 +23,14 @@ from artwall.lookup.search import SourceResult
 def names_another_artist(record: ArtworkRecord, result: SourceResult) -> bool:
     """Tell whether a result is by another artist than the user's work. When nothing
     tells who made the work, nothing is another artist, and neither is a result without
-    one. What stands in the place of the artist in the name of a file can be a title, so
+    one. A result that gave the work its artist before is by that artist, although the
+    art can spell the name in another way. What stands in the place of the artist in the name of a file can be a title, so
     it tells nothing when that is the title of the result."""
-    if not result.artist or is_by(record, result.artist):
+    if (
+        not result.artist
+        or is_by(record, result.artist)
+        or _gave_the_artist(record, result)
+    ):
         return False
     if told_artist(record):
         return True
@@ -35,6 +40,11 @@ def names_another_artist(record: ArtworkRecord, result: SourceResult) -> bool:
         for named in _named(record)
         if not is_nobody(named.artist)
     )
+
+
+def _gave_the_artist(record: ArtworkRecord, result: SourceResult) -> bool:
+    origin = record.origins.fields.get("artist")
+    return origin is not None and origin.link is not None and origin.link == result.link
 
 
 def is_by(record: ArtworkRecord, artist: str | None) -> bool:

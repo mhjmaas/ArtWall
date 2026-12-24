@@ -6,6 +6,7 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
+import ArtistField from "./ArtistField";
 import type { ChosenResult } from "./chosenResult";
 import type { SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
@@ -178,7 +179,7 @@ export default function EditForm({
         <div className="edit-row edit-row-year">
           <EditField label="Artist" {...aboutFound("artist")}>
             {(control) => (
-              <SuggestField
+              <ArtistField
                 {...control}
                 className="edit-input"
                 placeholder="Unknown"

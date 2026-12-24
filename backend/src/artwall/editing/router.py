@@ -1,11 +1,12 @@
-"""The HTTP route that saves what a user changed about an artwork."""
+"""The HTTP routes of the edit form: saving what a user changed about an artwork, and
+the artists to choose from while typing one."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Annotated, Any, get_args
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
@@ -129,8 +130,16 @@ def create_edit_router(
     on_saved: Callable[[], None],
     recent: RecentResults,
 ) -> APIRouter:
-    """Build the route that saves details, with the app's artwork serializer."""
+    """Build the routes of the edit form, with the app's artwork serializer."""
     router = APIRouter()
+
+    @router.get("/api/artists/like")
+    def artists_like(
+        q: Annotated[str, Query(max_length=MAX_LENGTHS["artist"])],
+    ) -> dict[str, list[str]]:
+        """List the artists whose names are like what was typed, but without its
+        words, the most alike first."""
+        return {"artists": catalog.artists_like(q)}
 
     @router.patch("/api/art/{artwork_id:path}")
     def save_details(

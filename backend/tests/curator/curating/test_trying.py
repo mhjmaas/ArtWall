@@ -39,7 +39,7 @@ def test_the_curator_curates_works_into_a_report_and_changes_nothing(
     seeing(ModelStore(client.app.state.settings.data_dir))  # type: ignore[attr-defined]
     for file in (ART[0], SNEAKY_FILE):
         work = artwork_id(client, file)
-        client.patch(f"/api/art/{quote(work, safe='')}", json={"artist": "Signac"})
+        client.patch(f"/api/art/{quote(work, safe='')}", json={"artist": "Paul Signac"})
     works = [artwork_id(client, file) for file in (*ART, SNEAKY_FILE)]
     before = [details(client, work) for work in works]
     one_way, by_artist = WAYS["one+step-by-step"], WAYS["artist+step-by-step"]

@@ -1,9 +1,10 @@
 """Asking the Curator again before a work is saved: for a style and tags when it would
-end up without them, and about a picture that Artwall recognized.
+end up without them, about a picture that Artwall recognized, and which artist of the
+user's art a match is by.
 
 What a work ends up with is what saving would make of it, by the rules of the catalog.
 Each is asked for once per work of a task, and all that is known at once, so that a task
-always comes to its end.
+always comes to its end. Which artist it is, is asked once for each name of a work.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from artwall.artworks.search_text import name_key
 from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Curation, SwitchedOff, apply_curation, why_it_stays
 from artwall.catalog.lists.store import Lists
+from artwall.curator.curating.artist_names import WhichArtist
 from artwall.curator.curating.choosing import may_use
 from artwall.curator.curating.matching.overruled import about_overruled
 from artwall.lookup.recent_results import FoundResult
@@ -91,6 +93,8 @@ class Questions:
     overruled: set[str] = field(default_factory=set)
     better_match: set[str] = field(default_factory=set)
     web: set[str] = field(default_factory=set)
+    # With the name, because a second match can be by somebody else.
+    artists: set[tuple[str, str]] = field(default_factory=set)
 
     def ask_before_saving(
         self,
@@ -101,13 +105,14 @@ class Questions:
         *,
         gives_up: bool,
         sees_pictures: bool,
+        artist: WhichArtist,
         web_is_left: bool = False,
     ) -> dict[str, object]:
         """Return what to ask before a work is saved, and note that it was asked: about
         the results in which Artwall recognized it, although the Curator found no match
-        or gave one that no picture confirmed, to search the web when that is left, and
-        for a style. Nothing when none of that is new, or when there are no styles to
-        choose from."""
+        or gave one that no picture confirmed, to search the web when that is left,
+        which artist it is, and for a style. Nothing when none of that is new, or when
+        there are no styles to choose from."""
         told: dict[str, object] = {}
         problem = ""
         # A model can give another result first, and then give the work up.
@@ -121,6 +126,12 @@ class Questions:
         elif web_is_left and not overruled and artwork_id not in self.web:
             self.web.add(artwork_id)
             problem = WEB_FIRST
+        named = (artwork_id, name_key(artist.name))
+        if artist.is_open and named not in self.artists:
+            self.artists.add(named)
+            question = artist.question()
+            told |= question
+            problem = f"{problem} {question['problem']}".strip()
         if missing.style and artwork_id not in self.style and may_use(lists, "style"):
             self.style.add(artwork_id)
             problem += (NO_STYLE_EITHER if problem else NO_STYLE) + HOW_TO_CHOOSE

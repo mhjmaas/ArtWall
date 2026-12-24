@@ -19,6 +19,7 @@ from artwall.catalog.curation import (
     Curation,
     apply_curation,
 )
+from artwall.curator.curating.artist_names import ArtistAs, which_artist
 from artwall.curator.curating.choosing import (
     Name,
     Names,
@@ -146,6 +147,7 @@ def save_details_tool(
         verdict: Verdict,
         notes: Notes,
         result: Reference | None = None,
+        artist_as: ArtistAs | None = None,
         considered: Annotated[list[Considered], Field(max_length=MAX_CONSIDERED)]
         | None = None,
         description: Description | None = None,
@@ -213,6 +215,9 @@ def save_details_tool(
                 (refused.step,),
                 failed=frozenset({refused.step}),
             )
+        artist = await which_artist(ctx.deps, stored, match, choices, artist_as)
+        if artist.chosen:
+            fields["artist"] = (artist.chosen, fields["artist"][1])
         curation = Curation(
             status=status,
             notes=plain(notes),
@@ -251,6 +256,7 @@ def save_details_tool(
             gives_up=gives_up,
             sees_pictures=ctx.deps.sees_pictures,
             web_is_left=web_is_left,
+            artist=artist,
         )
         if ask:
             # With what the sources told only now, which they will not tell again.

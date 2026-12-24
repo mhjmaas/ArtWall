@@ -13,6 +13,7 @@ from artwall.art_root.scanner import ImageFile
 from artwall.art_root.stored_records import StoredRecords, is_settled
 from artwall.artworks.record import ArtworkRecord, without_path
 from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
+from artwall.catalog.artists import read_alike_artists, with_known_artist
 from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.codec import detail_from_row, record_from_row, update_row
 from artwall.catalog.curation import Curation, apply_curation
@@ -115,6 +116,7 @@ class Catalog:
         self._sections = SnapshotCache(folder_sections)
         self._grouped = GroupedWalls(self.saved_searches)
         self._filter_options = FilterOptionsReader(self.saved_searches)
+        self._alike_artists = SnapshotCache(read_alike_artists)
 
     def connect(self) -> AbstractContextManager[sqlite3.Connection]:
         """Open a transactional connection to the catalog database."""
@@ -250,6 +252,14 @@ class Catalog:
         with self.connect() as connection:
             connection.execute("BEGIN")
             return self._filter_options.read(connection)
+
+    def artists_like(self, typed: str) -> list[str]:
+        """Return the artists whose names are like what somebody typed so far."""
+        self.initialize()
+        with self.connect() as connection:
+            connection.execute("BEGIN")
+            artists = self._alike_artists.read(connection)
+        return artists.like_typed(typed)
 
     def sections(
         self, filters: ActiveFilters = NO_FILTERS, grouping: Grouping = "folder"
@@ -429,9 +439,10 @@ class Catalog:
             if row is None:
                 return None
             earlier = earlier_status(connection, row["id"])
+            before = detail_from_row(row)
             record = apply_curation(
-                detail_from_row(row),
-                curation,
+                before,
+                with_known_artist(connection, curation, before, choices),
                 choices,
                 earlier=earlier,
                 switched_off=switched_off(connection),

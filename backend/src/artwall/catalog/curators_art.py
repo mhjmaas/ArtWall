@@ -20,6 +20,7 @@ from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import search_paths
 from artwall.catalog.active_filters import ActiveFilters, filter_condition
+from artwall.catalog.artists import KnownArtists, read_known_artists
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.conditions import Condition, all_of, any_of
 from artwall.catalog.files.folders import parent_of
@@ -97,6 +98,13 @@ class CuratorsArt:
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
             return _folders(connection)
+
+    def artists(self, without: str) -> KnownArtists:
+        """Return the artists of the art but for one work, as they are now: works that
+        were just saved count before there is a snapshot with them."""
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            return read_known_artists(connection, without)
 
 
 def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:

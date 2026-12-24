@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from difflib import get_close_matches
+from dataclasses import dataclass
+from difflib import SequenceMatcher, get_close_matches
 
 from artwall.artworks.search_text import searchable
 
@@ -27,20 +28,39 @@ GENERAL_WORDS = frozenset(
 )
 _APOSTROPHES = ("'", "’")
 _WORDS_OF_NAMES = re.compile(r"([^\W\d_]+)([.'’]?)")
-_ALIKE = 0.85
-"""How alike two spellings of a word are, as difflib counts it."""
-_LONG_WORD = 5
-"""From how many letters a word can be spelled a little different. In shorter ones,
-such as VII and VIII, each letter counts."""
 
 
-def has_word(words: set[str], word: str) -> bool:
+@dataclass(frozen=True)
+class Likeness:
+    """How alike two spellings of a word have to be."""
+
+    least: float
+    """The least part of their letters that they share in the same order, as difflib
+    counts it."""
+    shortest: int
+    """From how many letters a word can be spelled different at all. In shorter ones,
+    such as VII and VIII, each letter counts."""
+
+
+STRICT = Likeness(0.85, 5)
+"""For what nobody looks at again, such as whether a result is by the same artist."""
+LOOSE = Likeness(0.75, 4)
+"""For names that a user or the Curator chooses from. It finds Asselyn for Asselijn."""
+
+
+def has_word(words: set[str], word: str, likeness: Likeness = STRICT) -> bool:
     """Tell whether a word is among others, also when it is spelled a little
     different, as in many file names."""
-    if len(word) < _LONG_WORD:
+    if len(word) < likeness.shortest:
         return word in words
-    long = [one for one in words if len(one) >= _LONG_WORD]
-    return bool(get_close_matches(word, long, 1, _ALIKE))
+    long = [one for one in words if len(one) >= likeness.shortest]
+    return bool(get_close_matches(word, long, 1, likeness.least))
+
+
+def alikeness(one: str, other: str) -> float:
+    """Return how much of their letters two texts share in the same order, from 0 to
+    1."""
+    return SequenceMatcher(None, one, other).ratio()
 
 
 def share_most(ours: set[str], theirs: set[str]) -> bool:
