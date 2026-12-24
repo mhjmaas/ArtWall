@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- In Home Assistant on an iPhone or an iPad, Artwall reaches the bottom of the screen. An
+  empty dark bar was below the ledge.
+
 ## 0.3.1
 
 New:

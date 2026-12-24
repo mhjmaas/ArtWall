@@ -62,10 +62,7 @@ export function whenAddressIsKnown(render: () => void): void {
     told.set(outsidePath(), Date.now());
     tellAddress();
   });
-  house.postMessage(
-    { type: "home-assistant/subscribe-properties" },
-    window.location.origin,
-  );
+  askForProperties();
   window.setTimeout(start, ANSWER_MS);
 }
 
@@ -122,20 +119,37 @@ function follow(path: string): void {
   window.location.replace(withPrefix("/"));
 }
 
+/** Have Home Assistant tell now, and whenever something changes, what it knows. */
+export function askForProperties(): void {
+  house?.postMessage(
+    // homeAssistantInsets.ts keeps clear of the edges of the screen.
+    { type: "home-assistant/subscribe-properties", handleSafeArea: true },
+    window.location.origin,
+  );
+}
+
+/** What Home Assistant tells the frame, when this message is from there. */
+export function propertiesFrom(
+  event: MessageEvent,
+): Record<string, unknown> | null {
+  const message: unknown = event.data;
+  return house !== null &&
+    event.source === house &&
+    event.origin === window.location.origin &&
+    isRecord(message) &&
+    message.type === "home-assistant/properties"
+    ? message
+    : null;
+}
+
 function routeFrom(
   event: MessageEvent,
 ): { prefix: string; path: string } | null {
-  const message: unknown = event.data;
-  if (
-    event.source !== house ||
-    event.origin !== window.location.origin ||
-    !isRecord(message) ||
-    message.type !== "home-assistant/properties" ||
-    !isRecord(message.route)
-  ) {
+  const route = propertiesFrom(event)?.route;
+  if (!isRecord(route)) {
     return null;
   }
-  const { prefix, path } = message.route;
+  const { prefix, path } = route;
   return typeof prefix === "string" && typeof path === "string"
     ? { prefix, path: path === "/" ? "" : path }
     : null;

@@ -11,6 +11,9 @@ It does what Home Assistant did on 2026-12-21, as far as an app notices:
 - The page tells the frame its address, and changes it when the frame asks
   (`src/panels/app/ha-panel-app.ts` of the frontend).
 - The page is `100vh` high, and so is the frame in it (`src/html/index.html.template`).
+- It keeps the frame clear of the edges of the screen, unless the frame says that it does
+  so itself. A header is above the frame where the sidebar has no room
+  (`src/panels/app/ha-panel-app.ts`).
 """
 
 from __future__ import annotations
@@ -52,19 +55,45 @@ _PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, viewport-fit=cover">
 <title>Home Assistant</title>
 <style>
-  html { height: 100vh; } body { margin: 0; display: flex; height: 100%; }
-  nav { width: 200px; } main { flex: 1; } @media (width < 870px) { nav { width: 0; overflow: hidden } }
-  iframe { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 0; }
+  html {
+    height: 100vh; background: #111; color: #e1e1e1;
+    --top: var(--app-safe-area-inset-top, env(safe-area-inset-top, 0px));
+    --right: var(--app-safe-area-inset-right, env(safe-area-inset-right, 0px));
+    --bottom: var(--app-safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+    --left: var(--app-safe-area-inset-left, env(safe-area-inset-left, 0px));
+  }
+  body { margin: 0; display: flex; height: 100%; }
+  nav { box-sizing: border-box; width: calc(200px + var(--left)); padding: var(--top) 0 0 var(--left); }
+  main { flex: 1; min-width: 0; --beside: 0px; }
+  header { display: none; }
+  iframe {
+    display: block; box-sizing: border-box; width: 100%; height: 100%; border: 0;
+    background: #111; padding: var(--top) var(--right) var(--bottom) var(--beside);
+  }
+  iframe.handle-safe-area { padding: 0; }
+  @media (width <= 870px) {
+    nav { width: 0; padding: 0; overflow: hidden; }
+    main { --beside: var(--left); }
+    header {
+      display: block; box-sizing: border-box; height: calc(40px + var(--top));
+      padding: calc(10px + var(--top)) 16px 0;
+    }
+    header + iframe { padding-top: 0; height: calc(100% - 40px - var(--top)); }
+  }
 </style>
 <nav><a href="/lovelace">Overview</a> <a href="PANEL">Artwall</a></nav>
-<main></main>
+<main><header>Artwall</header></main>
 <script>
   const main = document.querySelector("main");
   let frame = null, subscribed = false, shown = null;
+  const inset = (name) => getComputedStyle(main).getPropertyValue(name).trim();
   const send = () => frame.contentWindow.postMessage({
-    type: "home-assistant/properties", narrow: false,
+    type: "home-assistant/properties", narrow: innerWidth <= 870,
     route: { prefix: "PANEL", path: location.pathname.slice("PANEL".length) },
-    safeAreaInsets: { top: "", right: "", bottom: "", left: "" },
+    safeAreaInsets: {
+      top: inset("--top"), right: inset("--right"),
+      bottom: inset("--bottom"), left: inset("--beside"),
+    },
   }, "*");
   const update = () => {
     const before = shown;
@@ -79,10 +108,15 @@ _PAGE = """<!doctype html>
     } else if (subscribed) setTimeout(send);
   };
   addEventListener("popstate", update);
+  addEventListener("resize", () => { if (subscribed) send(); });
   addEventListener("message", (event) => {
     if (event.source !== frame?.contentWindow) return;
-    const { type, path, options } = event.data;
-    if (type === "home-assistant/subscribe-properties") { subscribed = true; send(); }
+    const { type, path, options, handleSafeArea } = event.data;
+    if (type === "home-assistant/subscribe-properties") {
+      subscribed = true;
+      frame.classList.toggle("handle-safe-area", !!handleSafeArea);
+      send();
+    }
     if (type === "home-assistant/navigate") {
       history[options?.replace ? "replaceState" : "pushState"](null, "", path);
       update();

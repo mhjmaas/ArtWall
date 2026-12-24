@@ -83,7 +83,7 @@
     list-style: none;
     /* It opens above the ledge, which stays over the end of the page. */
     scroll-margin-block-end: calc(
-      var(--ledge-height) + env(safe-area-inset-bottom) + 12px
+      var(--ledge-height) + var(--safe-bottom) + 12px
     );
     overscroll-behavior: contain;
     scrollbar-color: var(--surface-soft) transparent;

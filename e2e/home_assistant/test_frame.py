@@ -196,6 +196,64 @@ def test_home_assistant_is_as_high_as_the_screen_only_while_artwall_is_open(
         assert page.evaluate(height) == "100dvh"
 
 
+# What an iPhone in Home Assistant's app has at the edges of its screen. The browser of
+# the tests has none, so Home Assistant is told, as its Android app does.
+EDGES = """
+    for (const [side, room] of [["top", 62], ["right", 9], ["bottom", 34], ["left", 7]])
+        document.documentElement.style.setProperty(
+            `--app-safe-area-inset-${side}`, `${room}px`);
+    dispatchEvent(new Event("resize"));
+"""
+
+
+@pytest.mark.parametrize(
+    ("screen", "above", "left"),
+    # On a desktop the sidebar is at the left, and no header keeps the top clear.
+    [(DESKTOP, "62px", "0px"), (PHONE, "0px", "7px")],
+    ids=["desktop", "phone"],
+)
+def test_the_ledge_reaches_the_bottom_of_the_screen(
+    browser: Browser,
+    art: Path,
+    tmp_path: Path,
+    screen: dict[str, int],
+    above: str,
+    left: str,
+) -> None:
+    """Home Assistant left an empty bar below it, for the bar of an iPhone or an iPad,
+    while the ledge has room for that itself."""
+    with opened_panel(browser, art, tmp_path / "data", screen) as (page, _):
+        expect_titles(page, 5)
+        page.evaluate(EDGES)
+        frame = page.locator("iframe")
+        expect(frame).to_have_css("padding-top", above)
+        expect(frame).to_have_css("padding-bottom", "0px")
+        ledge = page.frame_locator("iframe").locator(".wall-ledge")
+        expect(ledge).to_have_css("padding-bottom", "34px")
+        box = ledge.bounding_box()
+        assert box is not None
+        assert box["y"] + box["height"] == screen["height"]
+        side = "getComputedStyle(document.documentElement).getPropertyValue('{}')"
+        assert inside(page).evaluate(side.format("--safe-top")) == "0px"
+        assert inside(page).evaluate(side.format("--safe-right")) == "9px"
+        assert inside(page).evaluate(side.format("--safe-left")) == left
+
+
+def test_the_ledge_follows_edges_that_are_known_late(
+    browser: Browser, art: Path, tmp_path: Path
+) -> None:
+    """Safari knows them only after Home Assistant has told that there are none, and
+    then the window does not change its size."""
+    with opened_panel(browser, art, tmp_path / "data", PHONE) as (page, _):
+        expect_titles(page, 5)
+        ledge = page.frame_locator("iframe").locator(".wall-ledge")
+        expect(ledge).to_have_css("padding-bottom", "0px")
+        page.context.new_cdp_session(page).send(
+            "Emulation.setSafeAreaInsetsOverride", {"insets": {"bottom": 34}}
+        )
+        expect(ledge).to_have_css("padding-bottom", "34px")
+
+
 # Notes each zoom, also those of pages that are loaded later.
 COUNT_ZOOMS = """
     const zoom = document.startViewTransition.bind(document);

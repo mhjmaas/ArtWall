@@ -180,7 +180,7 @@ Nothing is smaller than 15px.
 
 ## Layout
 
-The wall fills the window above the ledge and moves sideways as one surface on every screen. It never scrolls up or down. Its height uses `dvh`, and the ledge keeps clear of safe areas.
+The wall fills the window above the ledge and moves sideways as one surface on every screen. It never scrolls up or down. Its height uses `dvh`, and the ledge keeps clear of safe areas with `--safe-bottom` and the like, never with `env()` itself, which counts wrongly in Home Assistant.
 
 A picture's place on the wall is 16:9, the shape of the Frame. An artwork in another shape hangs whole and centered in its place, in a frame of its own shape. Art on the wall is never cropped.
 

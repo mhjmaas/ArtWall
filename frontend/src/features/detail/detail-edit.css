@@ -60,7 +60,7 @@
      because it could not be pressed until the move is over. */
   :root[data-edit]::view-transition {
     clip-path: inset(
-      0 0 calc(var(--ledge-height) + env(safe-area-inset-bottom)) 0
+      0 0 calc(var(--ledge-height) + var(--safe-bottom)) 0
     );
   }
 

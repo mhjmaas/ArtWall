@@ -7,8 +7,8 @@
     gap: 20px;
     width: min(100%, 1260px);
     margin-inline: auto;
-    padding: 24px max(12px, env(safe-area-inset-left)) 32px
-      max(12px, env(safe-area-inset-right));
+    padding: 24px max(12px, var(--safe-left)) 32px
+      max(12px, var(--safe-right));
   }
 
   .queue-progress {

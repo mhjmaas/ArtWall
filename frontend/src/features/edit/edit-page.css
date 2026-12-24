@@ -33,7 +33,7 @@
   .question-dialog {
     position: fixed;
     inset: auto 12px
-      calc(var(--ledge-height) + env(safe-area-inset-bottom) + 12px);
+      calc(var(--ledge-height) + var(--safe-bottom) + 12px);
     width: min(23rem, 100% - 24px);
     max-width: none;
     margin: 0 auto;
@@ -97,8 +97,8 @@
 
   @media (width < 40rem) {
     .detail-main:has(> .detail-side > :is(.edit-form, .lookup-panel)) {
-      padding-inline: max(14px, env(safe-area-inset-left))
-        max(14px, env(safe-area-inset-right));
+      padding-inline: max(14px, var(--safe-left))
+        max(14px, var(--safe-right));
     }
   }
 

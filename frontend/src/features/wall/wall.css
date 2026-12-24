@@ -63,9 +63,9 @@
     gap: 8px;
     box-sizing: content-box;
     height: calc(var(--ledge-height) - 5px);
-    padding-inline: max(12px, env(safe-area-inset-left))
-      max(12px, env(safe-area-inset-right));
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-inline: max(12px, var(--safe-left))
+      max(12px, var(--safe-right));
+    padding-bottom: var(--safe-bottom);
   }
 
   /* Phones and tablets have no room for it. The media query at the end brings it
@@ -246,7 +246,7 @@
   .wall-notice {
     position: absolute;
     bottom: 8px;
-    left: max(12px, env(safe-area-inset-left));
+    left: max(12px, var(--safe-left));
     display: flex;
     align-items: center;
     gap: 20px;
@@ -287,8 +287,8 @@
 
     .wall-ledge {
       gap: 20px;
-      padding-inline: max(24px, env(safe-area-inset-left))
-        max(24px, env(safe-area-inset-right));
+      padding-inline: max(24px, var(--safe-left))
+        max(24px, var(--safe-right));
     }
 
     .wall-tools {

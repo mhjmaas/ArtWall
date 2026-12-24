@@ -54,7 +54,7 @@
   @media (width >= 64rem) and (height >= 40rem) {
     .cards-ledge > .logo-off-corner {
       position: absolute;
-      left: max(24px, env(safe-area-inset-left));
+      left: max(24px, var(--safe-left));
     }
   }
 

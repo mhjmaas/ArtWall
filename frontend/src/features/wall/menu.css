@@ -4,7 +4,7 @@
 @layer components {
   .wall-menu {
     position: absolute;
-    right: max(12px, env(safe-area-inset-right));
+    right: max(12px, var(--safe-right));
     bottom: calc(100% + 12px);
     display: flex;
     flex-direction: column;
@@ -12,12 +12,12 @@
     overflow-y: auto;
     width: 340px;
     max-width: calc(
-      100% - max(12px, env(safe-area-inset-left)) -
-        max(12px, env(safe-area-inset-right))
+      100% - max(12px, var(--safe-left)) -
+        max(12px, var(--safe-right))
     );
     max-height: calc(
-      100dvh - var(--ledge-height) - env(safe-area-inset-bottom) -
-        env(safe-area-inset-top) - 24px
+      100dvh - var(--ledge-height) - var(--safe-bottom) -
+        var(--safe-top) - 24px
     );
     padding: 18px 22px 20px;
     outline: none;
@@ -221,7 +221,7 @@
 
   @media (width >= 40rem) {
     .wall-menu {
-      right: max(24px, env(safe-area-inset-right));
+      right: max(24px, var(--safe-right));
     }
 
     /* The ledge's buttons stand 8px further to the side there. */

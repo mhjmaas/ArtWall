@@ -6,7 +6,7 @@
 @layer components {
   :root:has(.setup-page) {
     scroll-padding-bottom: calc(
-      var(--ledge-height) + env(safe-area-inset-bottom) + 12px
+      var(--ledge-height) + var(--safe-bottom) + 12px
     );
   }
 
@@ -24,8 +24,8 @@
     width: 100%;
     max-width: calc(var(--cards-width) + 80px);
     margin-inline: auto;
-    padding: 16px max(14px, env(safe-area-inset-right)) 24px
-      max(14px, env(safe-area-inset-left));
+    padding: 16px max(14px, var(--safe-right)) 24px
+      max(14px, var(--safe-left));
   }
 
   .setup-nav,
@@ -199,8 +199,8 @@
 
   @media (width >= 40rem) {
     .setup-main {
-      padding: 24px max(24px, env(safe-area-inset-right)) 24px
-        max(24px, env(safe-area-inset-left));
+      padding: 24px max(24px, var(--safe-right)) 24px
+        max(24px, var(--safe-left));
     }
 
     .setup-nav,
@@ -235,7 +235,7 @@
   @media (width >= 64rem) {
     .setup-page {
       --wall-height: calc(
-        100dvh - var(--ledge-height) - env(safe-area-inset-bottom)
+        100dvh - var(--ledge-height) - var(--safe-bottom)
       );
       /* Above and below the cards. */
       --setup-space: max(24px, (var(--wall-height) - 800px) / 2);
@@ -248,8 +248,8 @@
         fit-content(calc(var(--wall-height) - 2 * var(--setup-space)))
         / 350px minmax(0, 1fr);
       gap: 26px;
-      padding: var(--setup-space) max(40px, env(safe-area-inset-right))
-        var(--setup-space) max(40px, env(safe-area-inset-left));
+      padding: var(--setup-space) max(40px, var(--safe-right))
+        var(--setup-space) max(40px, var(--safe-left));
     }
 
     .setup-nav {

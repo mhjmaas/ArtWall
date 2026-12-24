@@ -20,8 +20,8 @@
     width: 100%;
     max-width: calc(var(--cards-width) + 80px);
     margin-inline: auto;
-    padding: 20px max(14px, env(safe-area-inset-right)) 24px
-      max(14px, env(safe-area-inset-left));
+    padding: 20px max(14px, var(--safe-right)) 24px
+      max(14px, var(--safe-left));
   }
 
   .first-setup-say h1 {
@@ -208,8 +208,8 @@
       grid-template-columns: 350px minmax(0, 1fr);
       align-items: center;
       gap: 44px;
-      padding: 24px max(40px, env(safe-area-inset-right)) 24px
-        max(40px, env(safe-area-inset-left));
+      padding: 24px max(40px, var(--safe-right)) 24px
+        max(40px, var(--safe-left));
     }
 
     /* It grows and shrinks with every step of the Curator, so its top stays where

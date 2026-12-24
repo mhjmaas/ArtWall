@@ -27,7 +27,7 @@
   /* In a page that scrolls as a whole, it stays above the ledge. */
   .card-foot-above-ledge {
     bottom: calc(
-      var(--ledge-height) + env(safe-area-inset-bottom) +
+      var(--ledge-height) + var(--safe-bottom) +
         var(--keyboard-height, 0px)
     );
   }
@@ -60,7 +60,7 @@
     .wall-ledge.cards-ledge {
       padding-inline: max(
         40px,
-        env(safe-area-inset-left),
+        var(--safe-left),
         (100% - var(--cards-width)) / 2
       );
     }
@@ -69,7 +69,7 @@
     .wall-ledge.cards-ledge:has(> .logo-off-corner) {
       padding-inline-start: max(
         104px,
-        env(safe-area-inset-left) + 80px,
+        var(--safe-left) + 80px,
         (100% - var(--cards-width)) / 2
       );
     }
