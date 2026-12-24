@@ -223,7 +223,7 @@ wheels = [
 
 [[package]]
 name = "artwall"
-version = "0.3.1"
+version = "0.4.0"
 source = { editable = "../backend" }
 dependencies = [
     { name = "aiohttp" },
@@ -266,7 +266,7 @@ provides-extras = ["test"]
 
 [[package]]
 name = "artwall-e2e"
-version = "0.3.1"
+version = "0.4.0"
 source = { virtual = "." }
 dependencies = [
     { name = "aiohttp" },

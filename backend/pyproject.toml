@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "artwall"
-version = "0.3.1"
+version = "0.4.0"
 description = "A local-first artwork gallery"
 requires-python = ">=3.11"
 # Artwall, and the code in sending/samsung/ that talks to the TV.
