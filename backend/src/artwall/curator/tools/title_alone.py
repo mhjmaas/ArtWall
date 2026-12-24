@@ -10,9 +10,9 @@ from itertools import groupby
 from artwall.art_root.file_names import read_file_names
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
+from artwall.artworks.words import GENERAL_WORDS, words_of
 from artwall.curator.tools.searching import MOST_NEW
 from artwall.curator.unanswered import Request
-from artwall.curator.words import GENERAL_WORDS, words_of
 from artwall.lookup.found_text import shortened
 from artwall.lookup.source import Source
 

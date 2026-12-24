@@ -13,6 +13,7 @@ from collections.abc import Sequence
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
+from artwall.artworks.words import GENERAL_WORDS, has_word, share_most, words_of
 from artwall.curator.curating.matching.artists import is_by, told_artist
 from artwall.curator.curating.matching.confirmed import (
     LOOK_FIRST,
@@ -21,7 +22,6 @@ from artwall.curator.curating.matching.confirmed import (
 )
 from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.places import file_names_of
-from artwall.curator.words import GENERAL_WORDS, has_word, share_most, words_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult
