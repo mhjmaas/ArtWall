@@ -20,6 +20,8 @@ The query of a request, with what a user searches for and filters on, travels pa
 
 Home Assistant shows an app in a frame, and the browser shows the address of the page around it. `lib/navigation/homeAssistantFrame.ts` has that page show where Artwall is, so that reloads and shared links work. Home Assistant passes on only the path, so the filters are a part of it there. It uses the messages `home-assistant/subscribe-properties` and `home-assistant/navigate`, which are in Home Assistant's source and not in its documentation. If they stop working, Artwall still opens, at the wall.
 
+The page around it is `100vh` high, which in Safari on an iPad is more than the screen shows while the toolbar is there. So `lib/homeAssistantHeight.ts` sets the height of that page to `100dvh` while Artwall is open, and takes that away when the frame goes. This works because Home Assistant serves both from one address.
+
 Leaving through the sidebar removes the frame without a question. So unsaved edits are kept in the browser, and offered when the form opens again (`features/edit/drafts.ts`).
 
 ## Considered options

@@ -175,6 +175,27 @@ def test_every_page_fits_beside_the_sidebar(
         assert inside(page).evaluate(fits)
 
 
+def test_home_assistant_is_as_high_as_the_screen_only_while_artwall_is_open(
+    browser: Browser, art: Path, tmp_path: Path
+) -> None:
+    """In Safari on an iPad, `100vh` is higher than the screen. The browser of the tests
+    has no toolbar that makes them differ, so this looks at the height that is set."""
+    height = "document.documentElement.style.height"
+    with opened_panel(browser, art, tmp_path / "data") as (page, _):
+        expect_titles(page, 5)
+        assert page.evaluate(height) == "100dvh"
+        inside(page).evaluate("location.reload()")
+        expect_titles(page, 5)
+        page.wait_for_function(f"{height} === '100dvh'")
+
+        page.get_by_role("link", name="Overview").click()
+        expect(page.locator("iframe")).to_have_count(0)
+        page.wait_for_function(f"{height} === ''")
+        page.get_by_role("link", name="Artwall").click()
+        expect_titles(page, 5)
+        assert page.evaluate(height) == "100dvh"
+
+
 # Notes each zoom, also those of pages that are loaded later.
 COUNT_ZOOMS = """
     const zoom = document.startViewTransition.bind(document);

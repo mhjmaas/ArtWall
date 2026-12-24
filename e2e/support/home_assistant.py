@@ -10,6 +10,7 @@ It does what Home Assistant did on 2026-12-21, as far as an app notices:
   (`homeassistant/components/http/security_filter.py`).
 - The page tells the frame its address, and changes it when the frame asks
   (`src/panels/app/ha-panel-app.ts` of the frontend).
+- The page is `100vh` high, and so is the frame in it (`src/html/index.html.template`).
 """
 
 from __future__ import annotations
@@ -51,7 +52,7 @@ _PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width, viewport-fit=cover">
 <title>Home Assistant</title>
 <style>
-  body { margin: 0; display: flex; height: 100vh; }
+  html { height: 100vh; } body { margin: 0; display: flex; height: 100%; }
   nav { width: 200px; } main { flex: 1; } @media (width < 870px) { nav { width: 0; overflow: hidden } }
   iframe { display: block; box-sizing: border-box; width: 100%; height: 100%; border: 0; }
 </style>
