@@ -1,0 +1,42 @@
+/* Choosing a mat has the frame take the shape of the Frame's screen, while the label
+   grows into the panel. The artwork keeps its own shape, so it glides apart from the
+   frame around it, and so does the shade along its edge. The rest is as in
+   detail-edit.css. */
+
+@layer components {
+  /* The one of the two pictures that is there to see. */
+  :root[data-edit^="send"]
+    .detail-picture:not([data-picture="loaded"])
+    .picture-preview,
+  :root[data-edit^="send"]
+    .detail-picture[data-picture="loaded"]
+    .picture-opening
+    > img:not(.picture-preview) {
+    view-transition-name: edit-picture;
+  }
+
+  :root[data-edit^="send"] .detail-picture .picture-opening::after {
+    view-transition-name: edit-picture-shade;
+  }
+
+  /* The picture covers this until the frame is wider than it. Without a mat that is
+     black, also before the screen is there to measure. */
+  :root[data-edit^="send"]
+    .detail-picture[data-picture="loaded"]
+    .picture-opening:not([data-screen]) {
+    background: var(--screen-color, #000);
+  }
+
+  /* Both shapes of the frame fill the one that it has on the way. */
+  :root[data-edit^="send"]::view-transition-old(edit-artwork),
+  :root[data-edit^="send"]::view-transition-new(edit-artwork) {
+    height: 100%;
+    object-fit: fill;
+  }
+
+  /* In front of the frame, and behind the red dot that comes after them. */
+  :root[data-edit]::view-transition-group(edit-picture),
+  :root[data-edit]::view-transition-group(edit-picture-shade) {
+    z-index: 1;
+  }
+}

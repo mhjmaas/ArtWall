@@ -4,8 +4,8 @@
    is room. The buttons under it move down with its foot as they fade out. Closing
    the form does all of it the other way round. The ledge changes at once and keeps
    working. editMove.ts sets data-edit for as long as the move lasts, and measures how
-   far things go. The lookup moves by the same rules, with its own in
-   detail-lookup.css. */
+   far things go. The panel with the mats and the lookup move by the same rules, with
+   their own in detail-send.css and detail-lookup.css. */
 
 @layer components {
   :root[data-edit] {
@@ -39,9 +39,11 @@
 
   /* One card only, because a name that is there twice stops the whole move. The
      lookup is the card where it takes the form's place. */
-  :root:is([data-edit="open"], [data-edit="close"])
+  :root[data-edit]:not([data-edit^="lookup"])
     .detail-side
-    > :is(.detail-label, .edit-form, .lookup-panel):not(.edit-form + .lookup-panel) {
+    > :is(.detail-label, .edit-form, .send-panel, .lookup-panel):not(
+      .edit-form + .lookup-panel
+    ) {
     view-transition-name: edit-card;
   }
 
@@ -130,13 +132,17 @@
   }
 
   /* They go as far as the foot of the card and as fast, so it never reaches them. */
-  :root[data-edit="open"]::view-transition-old(edit-actions) {
+  :root:is([data-edit="open"], [data-edit="send-open"])::view-transition-old(
+      edit-actions
+    ) {
     animation:
       edit-actions-away var(--duration-edit) var(--ease-glide) both,
       edit-fade-out calc(var(--duration-edit) * 0.6) ease-in both;
   }
 
-  :root[data-edit="close"]::view-transition-new(edit-actions) {
+  :root:is([data-edit="close"], [data-edit="send-close"])::view-transition-new(
+      edit-actions
+    ) {
     animation:
       edit-actions-back var(--duration-edit) var(--ease-glide) both,
       edit-fade-in calc(var(--duration-edit) * 0.6) ease-out

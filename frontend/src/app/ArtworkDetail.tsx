@@ -13,7 +13,7 @@ import OriginalProblem from "@/features/detail/OriginalProblem";
 import { wallPath } from "@/lib/navigation/routing";
 import StartSending from "@/features/sending/StartSending";
 import SendPanel, { SendLedge } from "@/features/sending/SendPanel";
-import { moveForLookup } from "@/features/detail/editMove";
+import { moveForLookup, moveForSending } from "@/features/detail/editMove";
 import { useArtwork } from "@/features/detail/useArtwork";
 import { useBehindSettings } from "@/features/detail/useBehindSettings";
 import { useDetailMoves } from "@/features/detail/useDetailMoves";
@@ -104,7 +104,19 @@ export default function ArtworkDetail({
   // A text that comes with the page, as after a trip along the wall, is not announced.
   const [settled, setSettled] = useState(false);
   useEffect(() => setSettled(true), []);
-  const sending = useSending(artworkId, frames);
+  const sending = useSending({
+    artworkId,
+    frames,
+    editing: editingOpen,
+    move: (open, change) => {
+      // Nobody would see it move behind Settings.
+      if (covered) {
+        change();
+      } else {
+        moveForSending(open, change);
+      }
+    },
+  });
   const { position, gap, hungBeside, neighbors, isFirst, isLast, move, swipe } =
     useDetailMoves({
       artworkId,

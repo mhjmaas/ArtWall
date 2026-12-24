@@ -147,7 +147,7 @@ def test_send_goes_on_when_the_panel_or_the_artwork_is_left(
         expect(screen).to_have_css("background-color", "rgb(39, 53, 74)")
 
         button(page, "Send again").click()
-        assert page.get_by_text("Now on the").count() == 0
+        expect(page.get_by_text("Now on the")).to_have_count(0)
         button(page, "Send now").click()
         wait_until_held(page, held, 2)
         button(page, "Next artwork").click()

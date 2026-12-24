@@ -1,18 +1,28 @@
 import { flushSync } from "react-dom";
 import { canMove, startMove } from "./pageMove";
 
-// How far things go, for detail-edit.css and detail-lookup.css.
-const DISTANCES = [
+// How far things go, for detail-edit.css and detail-lookup.css, and for detail-send.css
+// the color around the artwork on the Frame's screen.
+const MEASURES = [
   "--previous-in-view",
   "--next-in-view",
   "--lookup-in-view",
   "--card-moves-across",
   "--card-grows-down",
+  "--screen-color",
 ] as const;
+
+type Direction =
+  | "open"
+  | "close"
+  | "send-open"
+  | "send-close"
+  | "lookup-open"
+  | "lookup-close";
 
 /** Change the page with a move, and measure it before and after for how far to go. */
 function makeRoom(
-  direction: "open" | "close" | "lookup-open" | "lookup-close",
+  direction: Direction,
   change: () => void,
   measureBefore: () => void,
   measureAfter: () => void,
@@ -26,7 +36,7 @@ function makeRoom(
     flushSync(change);
     measureAfter();
   };
-  startMove("edit", direction, changeAndMeasure, forgetDistances);
+  startMove("edit", direction, changeAndMeasure, forgetMeasures);
 }
 
 /**
@@ -35,6 +45,23 @@ function makeRoom(
  * takes no clicks until it is there. The ledge and the keyboard work at once.
  */
 export function moveForEditing(open: boolean, change: () => void): void {
+  growCard(open, open ? "open" : "close", change);
+}
+
+/**
+ * Grow the label into the panel with the mats, while the artwork's frame takes the
+ * shape of the Frame's screen and the ones around it make room, and all of it back.
+ */
+export function moveForSending(open: boolean, change: () => void): void {
+  growCard(open, open ? "send-open" : "send-close", change);
+}
+
+/** Change the label into the form or the panel that takes its place, or back. */
+function growCard(
+  open: boolean,
+  direction: Direction,
+  change: () => void,
+): void {
   let label: DOMRect | undefined;
   let form: DOMRect | undefined;
   const measureLabel = () => {
@@ -43,12 +70,13 @@ export function moveForEditing(open: boolean, change: () => void): void {
   };
   const measureForm = () => {
     setLookupDistance();
+    setScreenColor();
     form = cardPlace();
   };
   const [before, after] = open
     ? [measureLabel, measureForm]
     : [measureForm, measureLabel];
-  makeRoom(open ? "open" : "close", change, before, () => {
+  makeRoom(direction, change, before, () => {
     after();
     setCardDistances(label, form);
   });
@@ -67,12 +95,16 @@ export function moveForLookup(open: boolean, change: () => void): void {
   }
 }
 
-function setDistance(name: (typeof DISTANCES)[number], pixels: number) {
-  document.documentElement.style.setProperty(name, `${pixels}px`);
+function setMeasure(name: (typeof MEASURES)[number], value: string) {
+  document.documentElement.style.setProperty(name, value);
 }
 
-function forgetDistances() {
-  for (const name of DISTANCES) {
+function setDistance(name: (typeof MEASURES)[number], pixels: number) {
+  setMeasure(name, `${pixels}px`);
+}
+
+function forgetMeasures() {
+  for (const name of MEASURES) {
     document.documentElement.style.removeProperty(name);
   }
 }
@@ -97,10 +129,21 @@ function setLookupDistance() {
   setDistance("--lookup-in-view", width - (lookup?.left ?? width));
 }
 
-/** Where the card is that detail-edit.css names: the label, the form in its place,
- * or the lookup in the form's. */
+/** Set the color of the mat, or the black without one, for the frame that has no
+ * screen before or after the move. */
+function setScreenColor() {
+  const screen = document.querySelector(".detail-picture [data-screen]");
+  if (screen) {
+    setMeasure("--screen-color", getComputedStyle(screen).backgroundColor);
+  }
+}
+
+/** Where the card is that detail-edit.css names: the label, the form or the panel with
+ * the mats in its place, or the lookup in the form's. */
 function cardPlace(): DOMRect | undefined {
-  return placeOf(".detail-side > :is(.detail-label, .edit-form, .lookup-panel)");
+  return placeOf(
+    ".detail-side > :is(.detail-label, .edit-form, .send-panel, .lookup-panel)",
+  );
 }
 
 /** Set how far the foot of the card moves, for the buttons under it. */
