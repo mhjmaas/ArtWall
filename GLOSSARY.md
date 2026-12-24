@@ -173,7 +173,7 @@ An entry that a later proposal of the lists offers because the lists lack it, on
 _Avoid_: recommendation
 
 **Curator's log**:
-The full record of the 50 latest tasks, which a user can switch on in Settings to find out why the Curator did something: what was sent to the model, what it wrote, and the tools it called. It stays on the computer, and switching it off removes it.
+The full record of the 100 latest tasks, which a user can switch on in Settings to find out why the Curator did something: what was sent to the model, what it wrote, and the tools it called. It stays on the computer, and switching it off removes it.
 _Avoid_: trace, debug log
 
 **Curator's notes**:

@@ -163,7 +163,7 @@ export default function SetupScreen({
         {
           id: "log",
           name: "Curator’s log",
-          note: log ? (log.on ? "On, the last 50 tasks" : "Off") : "",
+          note: log ? (log.on ? "On, the last 100 tasks" : "Off") : "",
           title: "Curator’s log",
           hint: "Everything the Curator and its model said and did, step by step. It stays on this computer.",
           content: <LogPanel state={curatorLog} />,

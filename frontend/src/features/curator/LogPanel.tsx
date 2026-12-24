@@ -46,7 +46,7 @@ export default function LogPanel({ state }: { state: CuratorLogState }) {
     <div>
       <div className="switch-row">
         <span>
-          <span>Keep a detailed log of the last 50 tasks</span>
+          <span>Keep a detailed log of the last 100 tasks</span>
           <small id={noteId}>
             {log.on
               ? "Switching it off removes what it kept."

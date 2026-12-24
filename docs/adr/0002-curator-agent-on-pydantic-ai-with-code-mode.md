@@ -6,7 +6,7 @@ Every task of the Curator is a short run of one agent on [Pydantic AI](https://p
 
 When the model passed "It can do several steps at once" in its test, the tools are offered through [Pydantic AI Code Mode](https://pydantic.dev/docs/ai/harness/code-mode/): the model writes one small program that calls several tools, which runs in the Monty sandbox without files, network, environment, or clock, with a time and tool call limit per program. Otherwise the model calls the tools one at a time. Pictures are offered only when "Show it the pictures" is on and the model passed "It can see pictures". A model that was never tested, such as one prefilled from `.env`, is tested before its first task.
 
-Each tool reports its steps in plain words, which are kept with the artwork (#57 shows them), will be the progress of the queue (#58), and, when the user switches the Curator's log on, are part of the full record of the 50 latest tasks in `DATA_DIR`.
+Each tool reports its steps in plain words, which are kept with the artwork (#57 shows them), will be the progress of the queue (#58), and, when the user switches the Curator's log on, are part of the full record of the 100 latest tasks in `DATA_DIR`.
 
 ## Why
 

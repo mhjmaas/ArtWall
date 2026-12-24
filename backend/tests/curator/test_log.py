@@ -1,4 +1,4 @@
-"""The Curator's log: off by default, and when on, a full record of the 50 latest
+"""The Curator's log: off by default, and when on, a full record of the 100 latest
 tasks, in the data directory only."""
 
 from __future__ import annotations
@@ -98,19 +98,19 @@ def test_switched_on_it_lists_each_task_with_its_time_artwork_and_result(
     assert latest["id"] != earlier["id"]
 
 
-def test_only_the_50_latest_tasks_are_kept(
+def test_only_the_100_latest_tasks_are_kept(
     client: TestClient, curator: Curator, tmp_path: Path
 ) -> None:
     switch(client, True)
-    scripts = [Script(last_words=f"Task {number}") for number in range(53)]
+    scripts = [Script(last_words=f"Task {number}") for number in range(103)]
     runner = working(curator, tmp_path, *scripts)
 
-    for number in range(53):
+    for number in range(103):
         task = Task(name=f"Task {number}", goal="Wait.", request="Go.", tools=())
         asyncio.run(runner.run(task))
 
     titles = [task["title"] for task in the_log(client)["tasks"]]
-    assert titles == [f"Task {number}" for number in range(52, 2, -1)]
+    assert titles == [f"Task {number}" for number in range(102, 2, -1)]
 
 
 def test_switching_it_off_removes_the_record(

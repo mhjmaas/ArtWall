@@ -51,7 +51,7 @@ def test_the_log_is_off_until_it_is_switched_on(
         expect(
             page.get_by_text("Switching it off removes what it kept.")
         ).to_be_visible()
-        expect(part_button(page, PANEL)).to_contain_text("On, the last 50 tasks")
+        expect(part_button(page, PANEL)).to_contain_text("On, the last 100 tasks")
         expect(page.get_by_text("No tasks yet.")).to_be_visible()
         page.reload()
         open_part(page, PANEL)

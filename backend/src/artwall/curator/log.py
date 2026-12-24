@@ -17,7 +17,7 @@ from pathlib import Path
 from pydantic import TypeAdapter, ValidationError
 
 # The tasks that it keeps. Older ones are removed.
-KEPT_TASKS = 50
+KEPT_TASKS = 100
 
 
 @dataclass(frozen=True)
@@ -72,7 +72,7 @@ class CuratorLog:
                 task.unlink(missing_ok=True)
 
     def keep(self, task: LoggedTask) -> None:
-        """Keep the record of a task, and remove the oldest past the latest 50.
+        """Keep the record of a task, and remove the oldest past the latest 100.
 
         Nothing is kept while the log is off.
         """
