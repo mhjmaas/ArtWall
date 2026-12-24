@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Page, Response, expect
 
 from pages.edit_form import button, question, text
 from pages.setup import title, way_up
@@ -236,6 +236,12 @@ def test_going_back_to_tavily_does_not_store_the_address(
         assert web_settings(page)["has_key"] is True
 
 
+def limits_saved(answer: Response) -> bool:
+    """Not the answer to one that is refused, which is asked again when its field is
+    left after Enter."""
+    return answer.url.endswith("/api/web-search/limits") and answer.ok
+
+
 def test_the_limits_are_saved_by_leaving_them(
     browser: Browser, art_root: Path, tmp_path: Path, tavily: Tavily
 ) -> None:
@@ -257,12 +263,12 @@ def test_the_limits_are_saved_by_leaving_them(
         expect(page.get_by_text("Enter a whole number from 1 to 10.")).to_be_visible()
         expect(per_work).to_have_value("11")
         per_month.fill("")
-        with page.expect_response("**/api/web-search/limits"):
+        with page.expect_response(limits_saved):
             per_month.press("Tab")
         stored = web_settings(page)
         assert (stored["per_work"], stored["per_month"]) == (3, None)
         per_work.fill("5")
-        with page.expect_response("**/api/web-search/limits"):
+        with page.expect_response(limits_saved):
             per_work.press("Tab")
         expect(web_box(page)).to_contain_text("the Curator may search 5 times for it.")
         expect(page.get_by_role("button", name=re.compile("^Save"))).to_have_count(0)
