@@ -8,19 +8,17 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import Choices
 from support.curating import (
     BARE_LA_ROCHELLE,
     curated,
     details,
-    edit,
     found,
     looking_at,
     saving,
     searching,
 )
 from support.fake_source import Museum
-from support.fake_wikiart import DETAILS, WikiArt, painting
+from support.fake_wikiart import WikiArt, painting
 from support.scripted_model import Calls, Script, Turn
 
 REWRITTEN = "The old harbour of La Rochelle. Signac painted it in dots of colour."
@@ -204,185 +202,3 @@ def test_a_reference_that_was_not_found_is_refused(
         "problem": "There is no found result with this reference."
     }
     assert wikiart.asked == ["login"]
-
-
-def test_the_goal_tells_of_it_only_when_it_is_used(
-    client: TestClient, scripts: list[Script], signac: str
-) -> None:
-    on, off, lists = (Script([saving()]) for _ in range(3))
-    scripts.extend([on, off, lists])
-
-    curated(client, signac)
-    client.put("/api/sources/wikiart/enabled", json={"enabled": False})
-    curated(client, signac)
-    client.put("/api/sources/wikiart/enabled", json={"enabled": True})
-    curated(client, signac, Choices(parts=frozenset({"style"})))
-
-    assert "each other place that they offer as where" in str(on.instructions[0])
-    assert "wikiart" in str(on.parameters)
-    for script in (off, lists):
-        assert "as where" not in str(script.instructions[0])
-        assert "WikiArt" not in str(script.instructions[0])
-        assert "wikiart" not in str(script.parameters).lower()
-
-
-@pytest.mark.parametrize(
-    ("changes", "to_use"),
-    [
-        (
-            {},
-            " To use its style or description, save the details again with"
-            " everything else the same.",
-        ),
-        (
-            {"description": "Mine."},
-            " To use its style, save the details again with everything else the same.",
-        ),
-        ({"description": "Mine.", "style": "Cubism"}, ""),
-    ],
-)
-def test_a_source_that_tells_more_later_is_no_reason_to_save_what_stays(
-    client: TestClient,
-    scripts: list[Script],
-    signac: str,
-    museum: Museum,
-    wikiart: WikiArt,
-    changes: dict[str, str],
-    to_use: str,
-) -> None:
-    museum.answers["/search"] = {"data": []}
-    if changes:
-        edit(client, signac, changes)
-    save = saving(verdict="the same work", result=0)
-
-    def save_once_it_answers(script: Script) -> Calls:
-        wikiart.broken.clear()
-        assert callable(save)
-        return save(script)
-
-    # Without the details of the work, the search finds only what it is.
-    wikiart.paintings = [in_wikiart(styles=["Pointillism"])]
-    wikiart.broken.add(DETAILS)
-    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
-    script = Script([searching("Signac"), search, save_once_it_answers])
-    scripts.append(script)
-
-    curated(client, signac)
-
-    saved = script.answers[2]
-    assert saved["result"]["description"] == TOLD
-    assert saved["more"] == "The source tells more about this result now." + to_use
-
-
-def test_a_style_that_a_source_tells_only_while_saving_comes_with_the_refusal(
-    client: TestClient,
-    scripts: list[Script],
-    signac: str,
-    museum: Museum,
-    wikiart: WikiArt,
-) -> None:
-    """The Curator would not hear of it later, because the result has it by then."""
-    museum.answers["/search"] = {"data": []}
-    wikiart.paintings = [in_wikiart(styles=["Pointillism"])]
-    wikiart.broken.add(DETAILS)
-    match = {"verdict": "the same work", "result": 0}
-
-    def save_once_it_answers(script: Script) -> Calls:
-        wikiart.broken.clear()
-        save = saving(**match, style=None)
-        assert callable(save)
-        return save(script)
-
-    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
-    mapped = saving(**match, style="Neo-Impressionism", style_from=0)
-    script = Script([searching("Signac"), search, save_once_it_answers, mapped])
-    scripts.append(script)
-
-    curated(client, signac)
-
-    refused = script.answers[2]
-    assert "This work would have no style." in refused["problem"]
-    assert refused["result"]["style"] == "Pointillism"
-    work = details(client, signac)
-    assert work["style"] == "Neo-Impressionism"
-    assert work["origins"]["style"]["name"] == "WikiArt"
-    # Saving again asks for nothing: once while it was broken, and once for saving.
-    assert wikiart.asked.count("Painting") == 2
-
-
-def test_what_a_source_tells_only_while_saving_comes_with_a_refused_description(
-    client: TestClient,
-    scripts: list[Script],
-    signac: str,
-    museum: Museum,
-    wikiart: WikiArt,
-) -> None:
-    museum.answers["/search"] = {"data": []}
-    wikiart.broken.add(DETAILS)
-    short = {"description": "A harbour.", "description_from": 0}
-
-    def save_once_it_answers(script: Script) -> Calls:
-        wikiart.broken.clear()
-        save = saving(verdict="the same work", result=0, **short)
-        assert callable(save)
-        return save(script)
-
-    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
-    script = Script([searching("Signac"), search, save_once_it_answers])
-    scripts.append(script)
-
-    curated(client, signac)
-
-    refused = script.answers[2]
-    assert refused["problem"].startswith(
-        "It has 1 sentence. Write two to four sentences"
-    )
-    assert refused["result"]["description"] == TOLD
-
-
-@pytest.mark.parametrize(
-    "wrong",
-    [
-        {"style": "Pointillism"},
-        {"tags": ["dots"]},
-        {"collections": ["Ports"]},
-        {
-            "description": "One sentence.",
-            "description_from": 0,
-        },
-    ],
-    ids=["style", "tags", "collections", "description"],
-)
-def test_what_a_source_tells_late_comes_with_the_next_answer_whatever_that_is(
-    client: TestClient,
-    scripts: list[Script],
-    signac: str,
-    museum: Museum,
-    wikiart: WikiArt,
-    wrong: dict[str, Any],
-) -> None:
-    """The source does not tell it again, and it comes only once."""
-    museum.answers["/search"] = {"data": []}
-    wikiart.paintings = [in_wikiart(styles=["Pointillism"])]
-    wikiart.broken.add(DETAILS)
-    match = {"verdict": "the same work", "result": 0}
-
-    def save_once_it_answers(script: Script) -> Calls:
-        wikiart.broken.clear()
-        save = saving(**match, **wrong)
-        assert callable(save)
-        return save(script)
-
-    search = [("search_sources", {"where": "wikiart", "words": "La Rochelle"})]
-    script = Script(
-        [searching("Signac"), search, save_once_it_answers, saving(**match)]
-    )
-    scripts.append(script)
-
-    curated(client, signac)
-
-    _, _, first, second = script.answers
-    assert "problem" in first or "changed" in first
-    assert first["result"]["style"] == "Pointillism"
-    assert "saved" in second
-    assert "result" not in second

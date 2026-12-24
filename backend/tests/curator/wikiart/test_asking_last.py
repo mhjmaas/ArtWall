@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from artwall.catalog.choices import Choices
 from support.curating import curated, details, found, looking_at, saving, searching
 from support.evidence import evidence_of, tell_nothing
 from support.fake_source import Museum
@@ -124,6 +125,26 @@ def test_without_wikiart_the_curator_does_not_hear_of_it(
     assert "wikiart" not in str(script.parameters).lower()
     assert "wikiart" not in str(script.answers).lower()
     assert "WikiArt" not in str(script.instructions[0])
+
+
+def test_the_goal_tells_to_ask_it_only_when_that_can_be_done(
+    client: TestClient, scripts: list[Script], signac: str
+) -> None:
+    on, off, lists = (Script([saving()]) for _ in range(3))
+    scripts.extend([on, off, lists])
+
+    curated(client, signac)
+    client.put("/api/sources/wikiart/enabled", json={"enabled": False})
+    curated(client, signac)
+    client.put("/api/sources/wikiart/enabled", json={"enabled": True})
+    curated(client, signac, Choices(parts=frozenset({"style"})))
+
+    assert "each other place that they offer as where" in str(on.instructions[0])
+    assert "wikiart" in str(on.parameters)
+    for script in (off, lists):
+        assert "as where" not in str(script.instructions[0])
+        assert "WikiArt" not in str(script.instructions[0])
+        assert "wikiart" not in str(script.parameters).lower()
 
 
 def test_choosing_a_result_without_details_gets_them(
