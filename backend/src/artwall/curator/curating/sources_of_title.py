@@ -24,7 +24,7 @@ async def search_named_title(workbench: Workbench, title: str) -> FoundAnswer | 
     search or to compare with, or no time left for the model to decide."""
     if not name_key(title):
         return None
-    in_use = await run_in_threadpool(workbench.library.in_use)
+    in_use = await run_in_threadpool(workbench.in_use)
     order = workbench.order
     left = [one for one in in_use.first if not order.was_searched_for(one, title)]
     if not left or not workbench.seconds_to_spare():

@@ -9,14 +9,7 @@ from fastapi.testclient import TestClient
 
 from support.fake_wikiart import WikiArt
 from support.lookup_requests import listed
-from support.wikiart_requests import ask_wikiart, give_keys
-
-
-def allow(client: TestClient, per_hour: object) -> None:
-    """Set how often WikiArt can be asked in an hour."""
-    limits = {"per_minute": 6_000, "at_once": 1, "per_hour": per_hour}
-    response = client.put("/api/sources/wikiart", json=limits)
-    assert response.status_code == 200, response.text
+from support.wikiart_requests import allow, ask_wikiart, give_keys
 
 
 def test_only_wikiart_has_a_limit_for_the_hour(client: TestClient) -> None:

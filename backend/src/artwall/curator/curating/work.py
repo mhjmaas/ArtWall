@@ -38,8 +38,6 @@ class WorkResult:
     result: Result
     message: str
     failure: Failure | None = None
-    waits_until: float | None = None
-    """When WikiArt can be asked again, in seconds since 1970."""
 
 
 def _failure_of(outcome: TaskOutcome) -> Failure:
@@ -76,11 +74,10 @@ async def curate_work(
         return await _gone(curator, work.artwork_id)
     if outcome.problem == "unreachable":
         return WorkResult("lost", f"The model does not answer. {NOTHING_CHANGED}")
-    if outcome.waits_until is not None:
+    if outcome.waits:
         return WorkResult(
             "waits",
-            "This work waits until WikiArt can be asked again, within the hour.",
-            waits_until=outcome.waits_until,
+            "This work waits until WikiArt can be asked again.",
         )
     if outcome.result != "Done":
         return WorkResult(

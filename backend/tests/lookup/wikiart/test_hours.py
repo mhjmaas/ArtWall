@@ -126,3 +126,90 @@ def test_a_restart_goes_on_counting(tmp_path: Path) -> None:
 def test_a_damaged_count_starts_again(tmp_path: Path, content: str) -> None:
     (tmp_path / "wikiart_hour.json").write_text(content)
     ask(HourlyCount(tmp_path, Clock()), 1, 5, Priority.BY_HAND)
+
+
+def test_when_wikiart_says_that_its_limit_is_reached_nobody_asks_for_15_minutes(
+    tmp_path: Path,
+) -> None:
+    clock = Clock()
+    count = HourlyCount(tmp_path, clock)
+    count.request(400, Priority.BY_HAND)
+
+    assert count.limit_reached() == clock.now + 900
+
+    clock.now += 899
+    for ask_again in (
+        lambda: count.request(400, Priority.BY_HAND),
+        lambda: count.request(400, Priority.CURATOR),
+        lambda: count.sign_in(400),
+    ):
+        with pytest.raises(HourSpentError) as spent:
+            ask_again()
+        assert spent.value.again_at == clock.now + 1
+    clock.now += 1
+    count.request(400, Priority.CURATOR)
+
+
+def test_a_restart_keeps_what_wikiart_said(tmp_path: Path) -> None:
+    clock = Clock()
+    HourlyCount(tmp_path, clock).limit_reached()
+    clock.now += 60
+    again = HourlyCount(tmp_path, clock)
+    assert again.spent_until(400, signed_in=False) == clock.now + 840
+    clock.now += 840
+    # Artwall has to find out, also after a restart.
+    assert again.spent_until(400, signed_in=False) is None
+    assert HourlyCount(tmp_path, clock).is_to_be_tried
+    again.answered()
+    assert not again.is_to_be_tried
+    assert not HourlyCount(tmp_path, clock).is_to_be_tried
+
+
+def test_a_clock_that_was_set_back_does_not_make_it_wait_longer(
+    tmp_path: Path,
+) -> None:
+    clock = Clock()
+    count = HourlyCount(tmp_path, clock)
+    count.limit_reached()
+    clock.now -= 86_400
+    assert count.spent_until(400, signed_in=True) is None
+
+
+def test_a_sign_in_that_met_the_limit_is_none_of_the_ten(tmp_path: Path) -> None:
+    clock = Clock()
+    count = HourlyCount(tmp_path, clock)
+    for _ in range(12):
+        count.sign_in(400)
+        count.limit_reached(signing_in=True)
+        clock.now += 900 / 4
+        count.answered()
+    count.sign_in(400)
+
+
+def test_until_when_the_curator_cannot_ask_is_known_without_asking(
+    tmp_path: Path,
+) -> None:
+    clock = Clock()
+    count = HourlyCount(tmp_path, clock)
+    for _ in range(10):
+        count.sign_in(400)
+    # Without a session it would have to sign in.
+    assert count.spent_until(400, signed_in=False) == clock.now + 3600
+    assert count.spent_until(400, signed_in=True) is None
+    ask(count, 350, 400, Priority.CURATOR)
+    until = count.spent_until(400, signed_in=True)
+    with pytest.raises(HourSpentError) as spent:
+        ask(count, 1, 400, Priority.CURATOR)
+    assert until == spent.value.again_at
+    # A user can still ask, and a higher limit has room at once.
+    ask(count, 1, 400, Priority.BY_HAND)
+    assert count.spent_until(1_000, signed_in=True) is None
+
+
+def test_a_count_of_an_older_artwall_is_read(tmp_path: Path) -> None:
+    clock = Clock()
+    stored = f'{{"requests": [{clock.now - 1}], "sign_ins": []}}'
+    (tmp_path / "wikiart_hour.json").write_text(stored)
+    count = HourlyCount(tmp_path, clock)
+    assert not count.is_to_be_tried
+    assert count.spent_until(1, signed_in=True) == clock.now + 3599

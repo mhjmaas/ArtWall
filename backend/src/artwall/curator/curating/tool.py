@@ -28,9 +28,11 @@ from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.answers import Answer, refusal
 from artwall.curator.tools.places import named
 from artwall.curator.workbench import Workbench
+from artwall.lookup.spent import SourceSpentError
 
 NO_WORK = "This work is no longer among the user's art, so there is nothing to save."
 KEPT = "Kept. The details are saved once you are done."
+WAITS = "Saved nothing yet: {work} waits until WikiArt can be asked again"
 CHECK_YOUR_NOTES = (
     "Artwall did what “changed” tells. Only when your notes say something else, save"
     " the details again with everything else the same, and notes that are right."
@@ -42,6 +44,17 @@ class Saved:
     """What the tool accepted for the work of its task, saved once that ends."""
 
     curation: Curation | None = None
+
+    def needs_wikiart(self, is_looked_up: bool) -> bool:
+        """Tell whether a work needs WikiArt after a task that could not ask it: it was
+        looked up, without a match that Artwall confirmed."""
+        found = self.curation
+        is_confirmed = (
+            found is not None
+            and found.status == "curated"
+            and not found.match_not_confirmed
+        )
+        return is_looked_up and not is_confirmed
 
 
 @dataclass
@@ -62,6 +75,11 @@ class _Saving:
             answer = await self._save(ctx, given)
         except RefusedError as refused:
             answer = refusal(refused)
+        except SourceSpentError:
+            # The match is WikiArt's, which has to tell the rest of it.
+            self.saved.curation = None
+            ctx.deps.is_over = True
+            raise
         late, self.late = self.late, {}
         assert isinstance(answer.value, dict)  # Every answer here is one.
         return replace(answer, value={**answer.value, **late})
@@ -97,6 +115,12 @@ class _Saving:
             )
         notes = notes_of(work, given, details, about)
         self.saved.curation = replace(details.curation, notes=notes)
+        if workbench.without_wikiart and self.saved.needs_wikiart(work.is_looked_up):
+            workbench.is_over = True
+            step = WAITS.format(work=named(work.known))
+            return Answer(
+                {"waits": step}, (*again.steps, step), failed=frozenset(again.failed)
+            )
         if changed:
             changed["check_your_notes"] = CHECK_YOUR_NOTES
         asked = self.questions.after_saving(about)

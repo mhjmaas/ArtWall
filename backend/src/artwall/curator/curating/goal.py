@@ -51,9 +51,9 @@ SEARCH_ON = (
 )
 ELSEWHERE = " Then do the same in each other place that they offer as where."
 WEB = (
-    " When the sources have nothing, use search_web. The title of a web page is often"
-    " not that of the work, so read the pages and say what the work is with"
-    " name_web_work."
+    " When the sources have nothing, use search_web, first for the artist and the"
+    " title. The title of a web page is often not that of the work, so read the pages"
+    " and say what the work is with name_web_work."
 )
 DESCRIBE = (
     "Artwall takes the title, artist, year, and link from the result that you save."

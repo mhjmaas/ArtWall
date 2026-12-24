@@ -14,10 +14,9 @@ from artwall.curator.source_order import SourceOrder, SwitchedOn
 from artwall.curator.unanswered import Unanswered
 from artwall.curator.web_task import WebTask
 from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.etiquette import limits_of
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID
-from artwall.lookup.store import SourceStore, UnreadableSourcesError
+from artwall.lookup.store import SourceStore
 from artwall.lookup.web.search import WebSearch
 from artwall.thumbnails.store import ThumbnailStore
 
@@ -39,21 +38,14 @@ class Library:
     recent: RecentResults
     web: WebSearch
 
-    def in_use(self) -> SwitchedOn:
-        """Return the sources that are on, with WikiArt and Wikipedia by themselves.
-        Raises UnreadableSourcesError."""
+    def in_use(self, *, without_wikiart: bool = False) -> SwitchedOn:
+        """Return the sources that are on, with WikiArt and Wikipedia by themselves, or
+        without WikiArt while its hour is spent. Raises UnreadableSourcesError."""
         on = {source.id: source for source in self.sources.list() if source.enabled}
         wikiart, wikipedia = on.pop(WIKIART_ID, None), on.pop(WIKIPEDIA_ID, None)
+        if without_wikiart:
+            wikiart = None
         return SwitchedOn(list(on.values()), wikiart, wikipedia)
-
-    def wikiart_per_hour(self) -> int | None:
-        """Return how often WikiArt can be asked in an hour, or None when it is
-        off."""
-        try:
-            wikiart = self.in_use().wikiart
-        except UnreadableSourcesError:
-            return None  # Searching the sources tells what is wrong.
-        return limits_of(wikiart).per_hour if wikiart else None
 
 
 @dataclass(frozen=True)
@@ -120,9 +112,10 @@ class Workbench:
     order: SourceOrder = field(default_factory=SourceOrder)
     # What sources did not answer for now.
     unanswered: Unanswered = field(default_factory=Unanswered)
-    # When WikiArt can be asked again, once this task could not ask it. The task
-    # ends then, because it is to start over.
-    waits_until: float | None = None
+    # Its hour is spent, so the task goes on as if WikiArt were off.
+    without_wikiart: bool = False
+    # Nothing more can come of it, so the model is not asked again.
+    is_over: bool = False
     # The pictures in which Artwall recognized a work of the user, by the ID of that
     # work and the address of the picture, with how close they are. A comparison stops
     # at one for the model to look, and goes on past it when it is asked again.
@@ -132,6 +125,10 @@ class Workbench:
     # What it found and read on the web.
     web: WebTask = field(default_factory=WebTask)
     _tools_running: int = 0
+
+    def in_use(self) -> SwitchedOn:
+        """Return the sources that the task can ask. Raises UnreadableSourcesError."""
+        return self.library.in_use(without_wikiart=self.without_wikiart)
 
     def pictures_arrive(self, pictures: Collection[bytes]) -> None:
         """Note which pictures the model gets with its next request. Until then it

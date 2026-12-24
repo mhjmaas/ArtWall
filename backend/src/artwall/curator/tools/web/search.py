@@ -54,12 +54,13 @@ async def search_web(
     """
     workbench = ctx.deps
     words = usable(words, SEARCHING)
-    workbench.order.check("web", await run_in_threadpool(workbench.library.in_use))
+    workbench.order.check("web", await run_in_threadpool(workbench.in_use))
     users = await users_work(workbench, like, SEARCHING)
     workbench.doing(f"Searching the web for “{words}”")
     web = workbench.web
     try:
         web.tried = True
+        web.note_words(words)
         async with asyncio.timeout(workbench.seconds_to_spare()):
             found = await workbench.library.web.search(words, web)
     except ServiceError as error:
@@ -88,7 +89,12 @@ async def search_web(
     steps = [f"Searched the web for “{words}”"]
     if sites:
         steps.append(recognized_on(list(dict.fromkeys(sites))))
-    return Answer(answer, tuple(steps), situations=(_situation(leads, groups),))
+    situation = _situation(leads, groups)
+    recognized = any(one == workbench.artwork_id for one, _ in workbench.recognized)
+    if web.words_with_artist and not recognized and answer["searches_left"]:
+        situation = "web without artist"
+        answer |= {"artist": web.artist, "words_with_artist": web.words_with_artist}
+    return Answer(answer, tuple(steps), situations=(situation,))
 
 
 async def _leads(

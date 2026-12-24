@@ -29,6 +29,7 @@ from artwall.curator.router import (
 from artwall.curator.settings import environment_connection
 from artwall.curator.store import ModelStore
 from artwall.curator.trial import try_model
+from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
 from artwall.editing.router import create_edit_router
 from artwall.file_names.router import create_file_name_router
@@ -139,7 +140,7 @@ def create_app(
         connected=curator.connected,
         at_once=curator.at_once,
         on_changed=follow_edit,
-        wikiart_per_hour=curator.library.wikiart_per_hour,
+        wikiart=WikiArtHour(curator.library),
         web_spent_until=web.spent_until,
     )
 

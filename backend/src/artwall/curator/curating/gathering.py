@@ -141,15 +141,22 @@ class _Gathering:
     async def look_up(self, *, describe: bool) -> None:
         """Look for the work in the sources, until it is recognized in a result by its
         artist, and find a text to describe it by if it is to have one."""
-        in_use = await run_in_threadpool(self.workbench.library.in_use)
+        workbench = self.workbench
+        searches, artist = searches_for(self.record), artist_of(self.record)
+        if searches and artist:
+            workbench.web.artist = artist
+            workbench.web.words_with_artist = searches[0]
+        in_use = await run_in_threadpool(workbench.in_use)
         if not in_use.by_where:
-            self.problems.append(NONE_ON)
+            if not workbench.without_wikiart:
+                self.problems.append(NONE_ON)
+            elif not workbench.web.offered:
+                workbench.is_over = True  # There is nowhere else to look.
             return
-        for words in searches_for(self.record) if in_use.first else ():
+        for words in searches if in_use.first else ():
             await self._done(self._search(in_use.first, words))
             if self._recognized_in():
                 break
-        artist = artist_of(self.record)
         # Without its picture, the works of an artist tell nothing about this one.
         if artist and self.users and in_use.first and not self._recognized_in():
             await self._done(self._list_works(in_use.first, artist, self.users))

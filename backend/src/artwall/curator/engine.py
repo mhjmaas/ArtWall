@@ -28,6 +28,7 @@ from artwall.curator.record import (
     written,
 )
 from artwall.curator.task import Limit, Problem, Task, TaskOutcome, Ways
+from artwall.curator.tools.answers import SPENT
 from artwall.curator.tools.registry import PICTURE_TOOLS, TOOLS
 from artwall.curator.workbench import Library, OnDoing, OnStep, Step, Workbench
 
@@ -82,6 +83,7 @@ async def run_task(
     workbench = Workbench(library, on_step, on_doing, sees_pictures=ways.pictures)
     workbench.artwork_id = task.artwork_id
     workbench.advice = task.advice
+    workbench.without_wikiart = task.without_wikiart
     workbench.web.offered = "search_web" in task.tools
     if seen is not None:
         workbench.seen = seen
@@ -108,14 +110,18 @@ async def run_task(
         found = TaskOutcome(
             output, task.limits, tuple(workbench.steps), stopped, problem
         )
-        if workbench.waits_until is not None:
-            found = replace(found, waits_until=workbench.waits_until)
+        # Without WikiArt it may fail for that, so it is no try. A model that does not
+        # answer, or a work that is gone, says nothing about WikiArt.
+        if workbench.without_wikiart and problem not in ("unreachable", "gone"):
+            found = replace(found, waits=task.needs_wikiart())
         if found.result != "Done":
             workbench.entries.append(why_stopped(found.result))
         return replace(found, entries=tuple(workbench.entries))
 
     if ways.without_pictures and PICTURE_TOOLS.intersection(task.tools):
         workbench.report(Step(ways.without_pictures))
+    if task.without_wikiart:
+        workbench.report(Step(f"Goes on without WikiArt: {SPENT}"))
     workbench.ends_at = time.monotonic() + task.limits.seconds
     workbench.most_requests = task.limits.requests
     limit = asyncio.timeout(task.limits.seconds)
@@ -181,8 +187,8 @@ async def _converse(
         usage_limits=UsageLimits(request_limit=task.limits.requests),
     ) as run:
         async for node in run:
-            if workbench.waits_until is not None:
-                return ""  # Its work starts over once WikiArt can be asked.
+            if workbench.is_over:
+                return ""
             if Agent.is_model_request_node(node):
                 workbench.pictures_arrive(pictures_in(node.request))
                 workbench.entries.extend(asked_again(node.request))

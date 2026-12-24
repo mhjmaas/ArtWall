@@ -56,7 +56,7 @@ async def texts_about(workbench: Workbench, reference: str) -> Answer:
     given = result_in_task(workbench, reference).reference
     # A text that was found before stands for its result.
     before = result_in_task(workbench, workbench.articles.get(given, given))
-    in_use = await run_in_threadpool(workbench.library.in_use)
+    in_use = await run_in_threadpool(workbench.in_use)
     # A result of WikiArt has its text, and the link to its page, only with its details.
     about = await with_details_if_quick(workbench, before)
     texts = _Texts(workbench, about)

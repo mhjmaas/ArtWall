@@ -21,6 +21,7 @@ from artwall.curator.curating.tool import Saved, save_details_tool
 from artwall.curator.curating.web_naming import name_web_work
 from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
+from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
 from artwall.lookup.store import UnreadableSourcesError
 
@@ -64,10 +65,10 @@ SOURCE_TOOLS: tuple[ToolName, ...] = (
 WEB_TOOLS: tuple[ToolName, ...] = ("search_web", "read_web_page")
 
 
-def _asks_elsewhere(library: Library) -> bool:
-    """Tell whether WikiArt or Wikipedia is on."""
+def _asks_elsewhere(library: Library, without_wikiart: bool) -> bool:
+    """Tell whether WikiArt or Wikipedia can be asked."""
     try:
-        return bool(library.in_use().choices())
+        return bool(library.in_use(without_wikiart=without_wikiart).choices())
     except UnreadableSourcesError:
         return False  # Searching the sources tells what is wrong.
 
@@ -83,7 +84,11 @@ async def curating_task(
     lists = await run_in_threadpool(library.catalog.lists.lists)
     asked = without_empty_lists(lists, choices)
     details = "details" in asked.parts
-    elsewhere = details and await run_in_threadpool(_asks_elsewhere, library)
+    spent_until = await run_in_threadpool(WikiArtHour(library).spent_until)
+    without_wikiart = details and spent_until is not None
+    elsewhere = details and await run_in_threadpool(
+        _asks_elsewhere, library, without_wikiart
+    )
     chosen = [part for part in LIST_OF if part in asked.parts]
     tools = ALWAYS_OFFERED
     if details:
@@ -108,6 +113,8 @@ async def curating_task(
         ),
         limits=LIMITS,
         gather=partial(gathered, artwork_id=artwork_id, choices=asked),
+        without_wikiart=without_wikiart,
+        needs_wikiart=partial(saved.needs_wikiart, details),
         artwork_id=artwork_id,
         advice=ADVICE,
     )

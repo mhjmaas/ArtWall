@@ -169,11 +169,11 @@ def test_a_work_by_another_artist_is_left_out(
 
 
 def test_without_room_in_the_hour_the_match_is_saved(
-    client: TestClient, scripts: list[Script], signac: str
+    client: TestClient, scripts: list[Script], signac: str, wikiart: WikiArt
 ) -> None:
-    """The work does not wait, as one without a match does."""
-    limits = {"per_minute": 6_000, "per_hour": 1}  # Checking the keys took it.
-    assert client.put("/api/sources/wikiart", json=limits).status_code == 200
+    """The work does not wait for a description, also when its match is not
+    confirmed."""
+    wikiart.limit_reached = True
     script = Script(
         [
             searching("Signac"),

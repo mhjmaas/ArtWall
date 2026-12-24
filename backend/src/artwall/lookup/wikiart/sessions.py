@@ -36,6 +36,11 @@ class Sessions:
         self._asking: set[asyncio.Task[str]] = set()
         """Those that ask for the session now, also for users who have left."""
 
+    @property
+    def signed_in(self) -> bool:
+        """Whether there is a session, so that nobody has to sign in."""
+        return self._session is not None
+
     async def get(self, codes: Codes, sign_in: SignIn) -> str:
         """Return the session of the keys, and sign in only when there is none.
 

@@ -139,5 +139,8 @@ def test_the_spent_hour_of_wikiart_does_not_end_a_task_about_no_work(
     )
 
     first, spent, again = script.answers
-    assert spent == {"problem": "WikiArt was asked as often as it allows in an hour."}
+    assert spent == {
+        "problem": "WikiArt was asked as often as it allows in an hour. Go on without"
+        " it."
+    }
     assert again["sources"][1]["source"] == first["sources"][1]["source"]

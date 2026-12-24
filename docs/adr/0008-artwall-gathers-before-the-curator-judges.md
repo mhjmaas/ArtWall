@@ -25,6 +25,7 @@ It stops as soon as Artwall recognizes the work in a result by its artist. Then 
 - WikiArt, Wikipedia, and the web are left to the Curator while a work is not recognized. WikiArt answers only so often in an hour, and the other two need judgment.
 - What fails is part of the evidence, and never ends the task. A silent source is left alone while Artwall gathers, and asked for all of it before the work is given up.
 - A picture that comes with the evidence counts as looked at, as one from a tool does.
+- While the hour of WikiArt is spent, a task goes on as if it were off. Only a match that Artwall confirmed counts then. Otherwise the work waits and is curated again, so that the limit loses no match. In a second run on 2026-12-24, 18 of 101 works stopped at WikiArt and started over, and 13 of them were then found elsewhere.
 - The evidence is the last part of the request, because a model server can keep the start of a request for the next work.
 
 Nothing changes about what confirms a match and what may be saved. The Curator still says which result is the same work, and Artwall checks it.

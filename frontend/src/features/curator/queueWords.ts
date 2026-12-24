@@ -105,7 +105,7 @@ export function wikiArtWait(
   const others = state === "working" && counts.waiting > wikiart.works;
   return {
     who: `${works(wikiart.works)} ${wikiart.works === 1 ? "waits" : "wait"} for WikiArt.`,
-    why: `It answers ${count(wikiart.per_hour)} times an hour, and goes on at ${time}.${others ? " The Curator does other works meanwhile." : ""}`,
+    why: `It answers ${count(wikiart.per_hour)} times an hour, and Artwall tries again at ${time}.${others ? " The Curator does other works meanwhile." : ""}`,
   };
 }
 

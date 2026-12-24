@@ -36,6 +36,9 @@ Situation = Literal[
     "leads",
     "no page",
     "no leads",
+    # The same, but Artwall recognized the work in nothing, and no search had the name
+    # of its artist, which it knows.
+    "web without artist",
     # The web could not be searched, or a page could not be read.
     "no web",
     "page not read",

@@ -153,8 +153,7 @@ def test_wikiarts_spent_hour_is_told_and_the_work_does_not_wait(
     client: TestClient, scripts: list[Script], winter: str, wikiart: WikiArt
 ) -> None:
     give_keys(client)
-    limits = {"per_minute": 6_000, "per_hour": 1}  # Only for the keys.
-    assert client.put("/api/sources/wikiart", json=limits).status_code == 200
+    wikiart.limit_reached = True
     script = Script([saving(), saving()])
     scripts.append(script)
 
@@ -164,7 +163,7 @@ def test_wikiarts_spent_hour_is_told_and_the_work_does_not_wait(
     assert "WikiArt was asked as often as it allows in an hour" in problem
     # Asking again within the task tells no more.
     assert ADVICE["not described"] in evidence_of(script)["next"]
-    assert wikiart.asked_for(SEARCH) == []
+    assert len(wikiart.asked_for(SEARCH)) == 1
 
 
 @pytest.mark.usefixtures("no_article")

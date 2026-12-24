@@ -9,6 +9,7 @@ from urllib.parse import urlencode
 from artwall.lookup.client import (
     MAX_ANSWER_BYTES,
     TEMPORARY_STATUSES,
+    Answered,
     SourceBusyError,
     SourceClient,
     SourceError,
@@ -28,6 +29,9 @@ UNREACHABLE = "WikiArt could not be reached. Try again later."
 BLOCKED = "WikiArt refused to answer. Try again later."
 
 SIGN_IN = "sign-in"
+PICTURE = "picture"
+LIMIT_REACHED = "free api limit exceeded"
+"""How WikiArt says so, with error 500 to every request, also to sign in."""
 
 
 class WikiArtClient(SourceClient):
@@ -52,6 +56,24 @@ class WikiArtClient(SourceClient):
         """Sign in with keys, to know whether they work. Raises KeysRefusedError, or
         SourceError when WikiArt does not tell."""
         await self._courtesy.sessions.check(codes, self._sign_in)
+
+    async def try_again(self) -> None:
+        """Find out whether WikiArt answers again since it said that its limit is
+        reached, with one small request. While it does not answer at all, nobody knows.
+        What else is wrong with it, those that ask for something hear."""
+        hours, codes = self._courtesy.hours, self._source.codes
+        try:
+            if codes is not None:
+                await self.check(codes)
+        except SourceSpentError:
+            return
+        except KeysRefusedError:
+            pass
+        except SourceError as error:
+            if error.temporary:
+                await asyncio.to_thread(hours.limit_reached)
+                return
+        await asyncio.to_thread(hours.answered)
 
     async def _load_json(self, address: str, label: str) -> bytes:
         sessions = self._courtesy.sessions
@@ -110,21 +132,29 @@ class WikiArtClient(SourceClient):
                 raise
             except SourceError as error:
                 raise _not_signed_in(temporary=error.temporary) from None
-        try:
-            answer = json.loads(answered.body)
-        except (ValueError, RecursionError):
-            answer = None
-        answer = answer if isinstance(answer, dict) else {}
-        session = answer.get("SessionKey")
+        session = _read(answered).get("SessionKey")
         if answered.status == 200 and isinstance(session, str) and session:
             return session
-        problem = answer.get("Exception")
-        told = problem.get("Message") if isinstance(problem, dict) else None
         # WikiArt answers with error 500 to wrong keys as well as to its own faults.
-        if str(told).startswith("Invalid Api/Secret"):
+        if _problem(answered).startswith("Invalid Api/Secret"):
             raise KeysRefusedError
         # Another status, such as that of a firewall, is a refusal.
         raise _not_signed_in(temporary=answered.status in TEMPORARY_STATUSES)
+
+    async def _answered(
+        self, address: str, label: str, media_type: str, max_bytes: int
+    ) -> Answered:
+        answered = await super()._answered(address, label, media_type, max_bytes)
+        if label == PICTURE:
+            return answered  # From another server.
+        hours = self._courtesy.hours
+        if _problem(answered).casefold().startswith(LIMIT_REACHED):
+            again_at = await asyncio.to_thread(
+                hours.limit_reached, signing_in=label == SIGN_IN
+            )
+            raise SourceSpentError(self._source.name, again_at)
+        await asyncio.to_thread(hours.answered)
+        return answered
 
     async def _count(self, label: str) -> None:
         hours, source = self._courtesy.hours, self._source
@@ -133,7 +163,7 @@ class WikiArtClient(SourceClient):
         try:
             if label == SIGN_IN:
                 await asyncio.to_thread(hours.sign_in, per_hour)
-            elif label != "picture":
+            elif label != PICTURE:
                 # Pictures come from other servers, which only have a pace.
                 await asyncio.to_thread(hours.request, per_hour, self._priority)
         except HourSpentError as spent:
@@ -143,6 +173,23 @@ class WikiArtClient(SourceClient):
     def _keep_out(self, session: str | None) -> None:
         codes = self._source.codes
         self._key = StoredKey(*((codes.access, codes.secret) if codes else ()), session)
+
+
+def _read(answered: Answered) -> dict[str, object]:
+    """Return the object in an answer, or an empty one when it has none."""
+    try:
+        answer = json.loads(answered.body)
+    except (ValueError, RecursionError):
+        return {}
+    return answer if isinstance(answer, dict) else {}
+
+
+def _problem(answered: Answered) -> str:
+    """Return what WikiArt says is wrong, or nothing when it answers."""
+    if answered.status == 200:
+        return ""
+    problem = _read(answered).get("Exception")
+    return str(problem.get("Message")) if isinstance(problem, dict) else ""
 
 
 def _not_signed_in(*, temporary: bool) -> SourceError:

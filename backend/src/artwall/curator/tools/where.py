@@ -13,6 +13,7 @@ from pydantic_ai import RunContext, ToolDefinition
 
 from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
 from artwall.curator.source_order import SwitchedOn, Where
+from artwall.curator.tools.answers import going_on_without_wikiart
 from artwall.curator.tools.words import usable
 from artwall.curator.workbench import Workbench
 from artwall.lookup.source import Source
@@ -50,7 +51,10 @@ async def looking(
 ) -> Looking:
     """Return what a tool looks for and where, by what the model gave it: words, or an
     artist whose works to list. Refuses when nothing is on, and when it is too early."""
-    in_use = await run_in_threadpool(workbench.library.in_use)
+    in_use = await run_in_threadpool(workbench.in_use)
+    if workbench.without_wikiart and (where == "wikiart" or not in_use.by_where):
+        # A program can ask for it again before the model hears of it.
+        raise going_on_without_wikiart(workbench)
     if not in_use.by_where:
         raise ToolProblemError(doing, NONE_ON)
     words = usable(words, doing)
@@ -84,7 +88,7 @@ def offering(
         ctx: RunContext[Workbench], tool: ToolDefinition
     ) -> ToolDefinition:
         try:
-            in_use = await run_in_threadpool(ctx.deps.library.in_use)
+            in_use = await run_in_threadpool(ctx.deps.in_use)
             choices = in_use.choices(among)
         except UnreadableSourcesError:
             choices = []  # Searching the sources tells what is wrong.

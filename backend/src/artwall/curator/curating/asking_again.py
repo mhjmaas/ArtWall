@@ -23,6 +23,7 @@ from artwall.curator.tools.searching import Asked, answer_of, ask_each, identity
 from artwall.curator.unanswered import SECONDS_FOR_ANSWER, Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.source import Source
+from artwall.lookup.spent import SourceSpentError
 
 ROOM = MAX_ANSWER_CHARACTERS - 5_000
 """For what the sources have, beside what the answer to a save tells otherwise."""
@@ -87,7 +88,7 @@ async def _ask_all(
 ) -> AskedAgain:
     workbench, unanswered = ctx.deps, ctx.deps.unanswered
     asked = AskedAgain()
-    sources = (await run_in_threadpool(workbench.library.in_use)).by_id
+    sources = (await run_in_threadpool(workbench.in_use)).by_id
     without_new: list[str] = []
     with_new: set[str] = set()
     silent_for: set[tuple[str, str]] = set()
@@ -101,7 +102,13 @@ async def _ask_all(
             continue
         if (source.id, request.what) in silent_for:
             continue
-        answer, recognized = await _ask_one(workbench, source, request, users, seconds)
+        try:
+            answer, recognized = await _ask_one(
+                workbench, source, request, users, seconds
+            )
+        except SourceSpentError:
+            workbench.without_wikiart = True
+            continue
         asked.steps += answer.steps
         asked.failed |= answer.failed
         if answer.value:

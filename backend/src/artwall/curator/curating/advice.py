@@ -88,6 +88,13 @@ ADVICE: Advice = {
         " words of its title, for a page that tells about it."
     ),
     "no leads": "Try other words, such as only the artist and the subject.",
+    "web without artist": (
+        "No search of the web had the name that is given here as artist, and Artwall"
+        " recognized the user's work in none of the pictures. Unless one of these pages"
+        " tells about this very work, or you searched for the artist by another name"
+        " already, search the web for words_with_artist next. Leave the artist out only"
+        " when you know by now that somebody else made the work."
+    ),
     "no web": "Go on without the web.",
     "page not read": "Read a page of another website.",
 }

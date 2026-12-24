@@ -24,7 +24,11 @@ from artwall.curator.curating.artist_names import WhichArtist
 from artwall.curator.curating.checking import Checked, Work
 from artwall.curator.curating.choosing import may_use
 from artwall.curator.curating.given import Given
-from artwall.curator.curating.matching.overruled import about_overruled, overruled
+from artwall.curator.curating.matching.overruled import (
+    about_another_picture,
+    about_overruled,
+    overruled,
+)
 from artwall.curator.curating.texts import plain
 from artwall.curator.workbench import Workbench
 from artwall.lookup.recent_results import FoundResult
@@ -75,6 +79,9 @@ class Unsettled:
     recognized: Sequence[FoundResult]
     """The results in which Artwall recognized it, while the Curator found no match or
     gave one that no picture confirmed."""
+    in_another_picture: str
+    """What to ask when Artwall recognized it in another picture than that of the match,
+    although it compared that too."""
     web: Literal["not searched", "spent", ""]
     """When the work is given up: that the web can still be searched, or that it was not
     because the searches of the month are used up."""
@@ -105,6 +112,7 @@ async def unsettled(
         no_tags="tags" in choices.parts and _lacks_tags(work, curation, after),
         artist=details.artist,
         recognized=overruled(workbench, work.known) if in_doubt else (),
+        in_another_picture=about_another_picture(workbench, work.known, details.match),
         web=await _web(workbench) if gives_up else "",
         silent=silent,
     )
@@ -160,6 +168,8 @@ class Questions:
                 problems.append(str(told["problem"]))
         elif about.web == "not searched" and self._is_new("web"):
             problems.append(WEB_FIRST)
+        elif about.in_another_picture and self._is_new("another picture"):
+            problems.append(about.in_another_picture)
         # By the name, because a second match can be by somebody else.
         if about.artist.is_open and self._is_new("artist", name_key(about.artist.name)):
             question = about.artist.question()

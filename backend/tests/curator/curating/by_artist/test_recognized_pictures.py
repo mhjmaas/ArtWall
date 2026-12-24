@@ -53,7 +53,7 @@ def test_a_recognized_picture_is_not_overruled_without_a_second_thought(
     assert "often a crop of the whole work" in refused["problem"]
     # The evidence can have shown them already.
     assert "Look at both pictures" not in refused["problem"]
-    assert "Compare both pictures once more" in refused["problem"]
+    assert "Compare the pictures once more" in refused["problem"]
     assert refused["recognized"] == [
         {
             "reference": listed(script),

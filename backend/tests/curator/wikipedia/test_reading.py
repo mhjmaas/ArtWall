@@ -209,8 +209,7 @@ def test_wikiarts_spent_hour_does_not_end_the_task(
     wikiart: WikiArt,
 ) -> None:
     give_keys(client)
-    limits = {"per_minute": 6_000, "per_hour": 1}  # Checking the keys took it.
-    assert client.put("/api/sources/wikiart", json=limits).status_code == 200
+    wikiart.limit_reached = True
     wikidata.articles.clear()
     script = Script([searching("Signac La Rochelle"), reading(), saving()])
     scripts.append(script)
@@ -220,7 +219,7 @@ def test_wikiarts_spent_hour_does_not_end_the_task(
     [problem] = script.answers[1]["problems"]
     assert "as often as it allows in an hour" in problem
     assert "saved" in script.answers[2] or "problem" in script.answers[2]
-    assert wikiart.asked_for(WIKIART_SEARCH) == []
+    assert len(wikiart.asked_for(WIKIART_SEARCH)) == 1
 
 
 def test_a_reference_that_was_not_found_is_refused(

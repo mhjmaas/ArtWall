@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 
+from artwall.artworks.words import has_word, words_of
 from artwall.curator.exceptions import ToolProblemError
 from artwall.lookup.web.found import ReadPage, WebPage
 
@@ -46,6 +47,11 @@ class WebTask:
 
     offered: bool = False
     """Whether the task has the tools."""
+    artist: str = ""
+    """The artist of the work, when the task knows who that is."""
+    words_with_artist: str = ""
+    """The words that find the work by its artist and title, until a search had the name
+    of the artist."""
     tried: bool = False
     """Whether it searched, or tried to."""
     searched: bool = False
@@ -66,6 +72,12 @@ class WebTask:
     """The works that it named, by their references."""
     turns: dict[str, asyncio.Lock] = field(default_factory=dict)
     """For reading the pages of a website one after the other, by its name."""
+
+    def note_words(self, words: str) -> None:
+        """Note what it searches for. A part of the artist's name is enough."""
+        searched_for = words_of(words)
+        if any(has_word(searched_for, name) for name in words_of(self.artist)):
+            self.words_with_artist = ""
 
     def take(self, per_work: int) -> None:
         """Take one of the searches for the work. Raises ToolProblemError."""

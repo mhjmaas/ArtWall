@@ -94,6 +94,8 @@ class WikiArt:
     """Accepts no keys any more."""
     gives_dead_sessions: bool = False
     """Signs in, and refuses the new session as well."""
+    limit_reached: bool = False
+    """Answers everything, also signing in, as once its limit is reached."""
     blocks_all: bool = False
     """Answers as a firewall does, before WikiArt itself."""
     pictures: dict[str, bytes] = field(default_factory=dict)
@@ -116,6 +118,9 @@ class WikiArt:
             return 403, {}
         if self.busy:
             return 429, {}
+        if self.limit_reached:
+            message = "Free API limit exceeded"
+            return 500, {"Exception": {"Message": message}, "Status": 500}
         if path in self.broken:
             return 500, {"Exception": {"Message": "Object reference not set."}}
         if path == LOGIN:

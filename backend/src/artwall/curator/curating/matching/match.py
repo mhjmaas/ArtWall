@@ -10,6 +10,7 @@ from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Value, why_it_stays
 from artwall.curator.curating.matching.confirmed import (
     check_artist,
+    was_not_recognized,
     why_not_confirmed,
 )
 from artwall.curator.curating.matching.results import facts_of, found_in_task
@@ -40,6 +41,8 @@ class Match:
     """The title, artist, and year that it gives the work."""
     not_confirmed: str = ""
     """What the notes have to tell when Artwall did not recognize the work in it."""
+    was_not_recognized: bool = False
+    """Whether Artwall compared its picture with the work, and did not recognize it."""
     other_title: str = ""
     """What the notes have to tell about another title than the file's."""
     year_from: str = ""
@@ -85,7 +88,15 @@ async def match_of(
     lacks_year = "year" not in fields and not stored.year
     if lacks_year and why_it_stays(stored, "year", choices, "curated") is None:
         year_from = await _add_year(workbench, record.id, found, fields, late)
-    return Match(found, fields, not_confirmed, other_title, year_from, late)
+    return Match(
+        found,
+        fields,
+        not_confirmed=not_confirmed,
+        was_not_recognized=was_not_recognized(workbench, record.id, (before, found)),
+        other_title=other_title,
+        year_from=year_from,
+        late=late,
+    )
 
 
 async def _add_year(

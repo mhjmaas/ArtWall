@@ -14,7 +14,7 @@ from typing import Any, Concatenate, ParamSpec
 
 from pydantic_ai import BinaryContent, RunContext, ToolReturn
 
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import RefusedError, ToolProblemError
 from artwall.curator.record import answered
 from artwall.curator.situations import Situation
 from artwall.curator.workbench import Step, Workbench
@@ -26,7 +26,7 @@ P = ParamSpec("P")
 MAX_ANSWER_CHARACTERS = 40_000
 TOO_LONG = "The answer was too long. Ask for less at a time."
 SPENT = "WikiArt was asked as often as it allows in an hour."
-SEARCHING_WIKIART = "search WikiArt"
+GO_ON = "Go on without it."
 
 
 @dataclass(frozen=True)
@@ -50,13 +50,11 @@ def problem(message: str) -> dict[str, str]:
     return {"problem": message}
 
 
-def _waiting(workbench: Workbench, spent: SourceSpentError) -> ToolProblemError:
-    """End a task about a work, because that waits for WikiArt. Another task hears it,
-    and goes on."""
-    if workbench.artwork_id is None:
-        return ToolProblemError(SEARCHING_WIKIART, SPENT)
-    workbench.waits_until = spent.again_at
-    return ToolProblemError(SEARCHING_WIKIART, f"{SPENT} So this work waits.")
+def going_on_without_wikiart(workbench: Workbench) -> RefusedError:
+    """Let a task go on as if WikiArt were off from now on, because its hour is spent,
+    and return what to raise for that."""
+    workbench.without_wikiart = True
+    return RefusedError(f"Could not search WikiArt: {SPENT}", f"{SPENT} {GO_ON}")
 
 
 def refusal(refused: ToolProblemError) -> Answer:
@@ -81,8 +79,8 @@ async def carried_out(
     workbench.tool_starts()
     try:
         answer = await doing
-    except SourceSpentError as spent:
-        answer = refusal(_waiting(workbench, spent))
+    except SourceSpentError:
+        answer = refusal(going_on_without_wikiart(workbench))
     except ToolProblemError as refused:
         answer = refusal(refused)
     finally:

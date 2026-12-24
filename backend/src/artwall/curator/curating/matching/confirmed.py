@@ -52,9 +52,9 @@ def is_recognized(workbench: Workbench, artwork_id: str, found: FoundResult) -> 
     return (artwork_id, found.result.picture) in workbench.recognized
 
 
-def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResult]:
-    """Return the results in whose pictures Artwall recognized a work, the closest
-    first, each once although a task can find it more often."""
+def recognized_in(workbench: Workbench, artwork_id: str) -> list[FoundResult]:
+    """Return the results, and the leads from the web, in whose pictures Artwall
+    recognized a work, the closest first."""
     how_close = workbench.recognized
     found = [
         one
@@ -62,8 +62,6 @@ def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResul
         if one is not None
         # An article about a result has the picture of that result.
         and one.reference not in workbench.articles
-        # A picture on the web tells that the work is there, but not what it is called.
-        and not workbench.web.is_no_match(one.reference)
         and is_recognized(workbench, artwork_id, one)
     ]
     found.sort(
@@ -74,9 +72,17 @@ def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResul
             one.reference,
         )
     )
+    return found
+
+
+def recognized_results(workbench: Workbench, artwork_id: str) -> list[FoundResult]:
+    """Return those of them that can be a match, each once although a task can find it
+    more often. A picture on the web tells that the work is there, but not what it is
+    called."""
     once: dict[tuple[str, str | None, str | None], FoundResult] = {}
-    for one in found:
-        once.setdefault((one.source.id, one.result.link, one.result.picture), one)
+    for one in recognized_in(workbench, artwork_id):
+        if not workbench.web.is_no_match(one.reference):
+            once.setdefault((one.source.id, one.result.link, one.result.picture), one)
     return list(once.values())
 
 
@@ -95,6 +101,17 @@ def has_seen_both(workbench: Workbench, artwork_id: str, found: FoundResult) -> 
     )
 
 
+def was_not_recognized(
+    workbench: Workbench, artwork_id: str, match: Sequence[FoundResult]
+) -> bool:
+    """Tell whether Artwall compared the work with the picture of a match, given as for
+    why_not_confirmed, and did not recognize it."""
+    pictures = {(artwork_id, one.result.picture) for one in match if one.result.picture}
+    return pictures.isdisjoint(workbench.recognized) and not pictures.isdisjoint(
+        workbench.compared
+    )
+
+
 def why_not_confirmed(
     workbench: Workbench, artwork_id: str, match: Sequence[FoundResult]
 ) -> str:
@@ -103,14 +120,13 @@ def why_not_confirmed(
     can come with another address of the picture that was compared."""
     if any(is_recognized(workbench, artwork_id, one) for one in match):
         return ""
-    pictures = {(artwork_id, one.result.picture) for one in match if one.result.picture}
-    if not pictures:
+    if not any(one.result.picture for one in match):
         why = GAVE_NO_PICTURE
     else:
         why = (
-            NOTES_NOT_COMPARED
-            if pictures.isdisjoint(workbench.compared)
-            else NOTES_NOT_RECOGNIZED
+            NOTES_NOT_RECOGNIZED
+            if was_not_recognized(workbench, artwork_id, match)
+            else NOTES_NOT_COMPARED
         )
         looked = any(has_seen_both(workbench, artwork_id, one) for one in match)
         why += CURATOR_LOOKED if looked else CURATOR_DID_NOT_LOOK

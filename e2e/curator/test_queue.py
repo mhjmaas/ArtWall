@@ -206,6 +206,6 @@ def test_works_that_wait_for_wikiart_are_told_with_the_time(
         page.goto("/curator", wait_until="domcontentloaded")
 
         expect(progress(page)).to_contain_text(
-            "2 works wait for WikiArt. It answers 400 times an hour, and goes on at"
-            " 15:40. The Curator does other works meanwhile."
+            "2 works wait for WikiArt. It answers 400 times an hour, and Artwall tries"
+            " again at 15:40. The Curator does other works meanwhile."
         )

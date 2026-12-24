@@ -25,3 +25,10 @@ def give_keys(
 def ask_wikiart(client: TestClient, words: str) -> list[dict[str, Any]]:
     """Search WikiArt, and return its results."""
     return look_up(client, "wikiart", words)
+
+
+def allow(client: TestClient, per_hour: object) -> None:
+    """Set how often WikiArt can be asked in an hour. Checking the keys takes one."""
+    limits = {"per_minute": 6_000, "at_once": 1, "per_hour": per_hour}
+    response = client.put("/api/sources/wikiart", json=limits)
+    assert response.status_code == 200, response.text

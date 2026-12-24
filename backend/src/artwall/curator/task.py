@@ -111,6 +111,11 @@ class Task:
     # What it tells the model to do in the situations that tools name. Without it, the
     # tools answer with facts only.
     advice: Advice | None = None
+    # WikiArt's hour is spent already, so that it goes on without it from the start.
+    without_wikiart: bool = False
+    # Tells whether it needs WikiArt after all, once it is done without it. Then it
+    # waits until WikiArt can be asked, and starts over.
+    needs_wikiart: Callable[[], bool] = lambda: False
     # The artwork it is about, if it is about one, which keeps the steps of its latest
     # task.
     artwork_id: str | None = None
@@ -133,15 +138,15 @@ class TaskOutcome:
     stopped: Limit | None = None
     # What else stopped it.
     problem: Problem | None = None
-    # When WikiArt can be asked again, if it ended because WikiArt could not.
-    waits_until: float | None = None
+    # It needs WikiArt, whose hour is spent, so nothing of it counts.
+    waits: bool = False
     # The full record, for the Curator's log.
     entries: tuple[Entry, ...] = ()
 
     @property
     def result(self) -> str:
         """What came of it, in plain words."""
-        if self.waits_until is not None:
+        if self.waits:
             return "Waits until WikiArt can be asked again"
         if self.stopped == "requests":
             return f"Stopped after {self.limits.requests} requests to the model"
