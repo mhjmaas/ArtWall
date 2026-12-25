@@ -1,4 +1,11 @@
-import { useId, useState, type ReactNode, type Ref } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import type { Artwork } from "@/lib/api";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import FileDetails from "./FileDetails";
@@ -38,6 +45,23 @@ export default function ArtworkLabel({
 }: ArtworkLabelProps) {
   const [fileOpen, setFileOpen] = useState(false);
   const fileDetailsId = useId();
+  const fileDetailsRef = useRef<HTMLDivElement>(null);
+  // They open at the label's foot, which is often the end of what is in view. They
+  // have no height yet then, so what is in view follows them until they have it all.
+  useEffect(() => {
+    const details = fileDetailsRef.current;
+    if (!fileOpen || !details) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      details.scrollIntoView({ block: "nearest" });
+      if (details.clientHeight >= details.scrollHeight) {
+        observer.disconnect();
+      }
+    });
+    observer.observe(details);
+    return () => observer.disconnect();
+  }, [fileOpen]);
   const { artist } = artwork;
   const collections = distinct(artwork.collections);
   const tags = distinctTags(artwork.tags);
@@ -163,8 +187,15 @@ export default function ArtworkLabel({
           {artist ? "Edit" : "Add details"}
         </button>
       </div>
-      <div id={fileDetailsId} hidden={!fileOpen}>
-        {fileOpen && <FileDetails artwork={artwork} />}
+      <div
+        id={fileDetailsId}
+        className="expandable"
+        data-open={fileOpen || undefined}
+        aria-hidden={!fileOpen}
+      >
+        <div ref={fileDetailsRef} className="scroll-mb-2.5">
+          <FileDetails artwork={artwork} />
+        </div>
       </div>
     </section>
   );

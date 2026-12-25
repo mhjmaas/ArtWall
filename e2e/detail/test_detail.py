@@ -76,7 +76,7 @@ def test_file_details_open_on_request(
     """The keyboard opens and closes the facts about the file."""
     with opened_artwork(browser, art_root, tmp_path / "data") as page:
         label = label_of(page)
-        assert label.get_by_text("Sunset_One.jpg").count() == 0
+        expect(label.get_by_text("Sunset_One.jpg")).to_be_hidden()
 
         page.keyboard.press("Tab")
         expect(page.get_by_role("link", name="Back to wall")).to_be_focused()
@@ -98,7 +98,30 @@ def test_file_details_open_on_request(
         assert values[4]
 
         page.keyboard.press("Enter")
-        assert label.get_by_role("term").count() == 0
+        expect(label.get_by_role("term")).to_have_count(0)
+
+
+@pytest.mark.parametrize("motion", ["no-preference", "reduce"])
+@pytest.mark.parametrize(
+    "screen", [{"width": 1440, "height": 645}, {"width": 390, "height": 600}]
+)
+def test_file_details_come_into_view_as_they_open(
+    browser: Browser, art_root: Path, tmp_path: Path, screen: dict[str, int], motion: str
+) -> None:
+    """A long label scrolls by itself beside the artwork, and the page below it."""
+    describe_sunset(art_root, title="Sunset One", description="A quiet harbor. " * 40)
+    with opened_artwork(
+        browser, art_root, tmp_path / "data", viewport=screen, reduced_motion=motion
+    ) as page:
+        label = label_of(page)
+        label.get_by_role("button", name="File details").click()
+
+        last = label.get_by_role("definition").last
+        expect(last).to_be_in_viewport(ratio=1)
+        ledge = page.locator(".ledge").bounding_box()
+        box = last.bounding_box()
+        assert ledge and box
+        assert box["y"] + box["height"] <= ledge["y"]
 
 
 def test_collection_opens_the_wall_filtered_to_it_alone(

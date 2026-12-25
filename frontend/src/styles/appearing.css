@@ -1,6 +1,13 @@
 /* Words that come up by themselves fade in, so that they do not startle: what an empty
    wall says, notices, and what a search found nothing for. */
 
+/* Registered, so that it can have a transition. */
+@property --words-shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+
 @layer components {
   .appears {
     animation: appear var(--duration-lift) ease-out backwards;
@@ -30,5 +37,40 @@
     from {
       opacity: 0;
     }
+  }
+
+  /* A section that opens and closes: its height glides via grid rows, and its words
+     fade. The outer element is the grid; the inner one clips what overflows.
+
+     Safari draws what has a transition of its opacity by itself, and draws it a few
+     pixels off while the height around it changes. So the transition is of a number that
+     the opacity follows, and the words stay drawn with the rest of the page. A
+     `will-change` would bring the same jitter back. */
+  .expandable {
+    --words-shown: 0;
+
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: var(--words-shown);
+    transition:
+      grid-template-rows var(--duration-part) var(--ease-settle),
+      --words-shown var(--duration-ink) ease-out;
+  }
+
+  .expandable[data-open] {
+    --words-shown: 1;
+
+    grid-template-rows: 1fr;
+  }
+
+  .expandable > div {
+    overflow: hidden;
+    visibility: hidden;
+    transition: visibility 0s var(--duration-part);
+  }
+
+  .expandable[data-open] > div {
+    visibility: visible;
+    transition: visibility 0s;
   }
 }

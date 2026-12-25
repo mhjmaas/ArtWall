@@ -193,7 +193,15 @@ export default function CuratorNotes(props: CuratorNotesProps) {
           )}
         </div>
       </div>
-      {open && <NotesBody {...props} id={notesId} artwork={artwork} />}
+      <div
+        className="expandable"
+        data-open={open || undefined}
+        aria-hidden={!open}
+      >
+        <div>
+          <NotesBody {...props} id={notesId} artwork={artwork} />
+        </div>
+      </div>
     </>
   );
 }

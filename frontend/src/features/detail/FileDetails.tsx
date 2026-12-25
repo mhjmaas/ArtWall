@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Artwork } from "@/lib/api";
 import { displayedSize } from "@/lib/artworkShape";
 import type { CompleteArtwork, Place } from "@/lib/completeArtwork";
@@ -58,10 +58,6 @@ export default function FileDetails({
 }: {
   artwork: Artwork | CompleteArtwork;
 }) {
-  const listRef = useRef<HTMLDListElement>(null);
-  // They open at the label's foot, which is often the end of what is in view.
-  useEffect(() => listRef.current?.scrollIntoView({ block: "nearest" }), []);
-
   // The places of copies are not on the wall, and arrive a little later.
   const places = "places" in artwork ? artwork.places : [];
   const where: [string, ReactNode][] =
@@ -82,10 +78,7 @@ export default function FileDetails({
   ];
 
   return (
-    <dl
-      ref={listRef}
-      className="mb-2.5 mt-0 grid scroll-mb-5 grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[0.9375rem] leading-[1.35]"
-    >
+    <dl className="mb-2.5 mt-0 grid grid-cols-[92px_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-[0.9375rem] leading-[1.35]">
       {rows.map(([term, value]) => (
         <div key={term} className="contents">
           <dt className="text-(--surface-soft)">{term}</dt>
