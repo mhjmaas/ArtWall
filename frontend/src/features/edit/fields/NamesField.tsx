@@ -1,7 +1,7 @@
 import { useMemo, useRef, type ReactNode } from "react";
 import EditField from "@/components/EditField";
 import type { ShownOrigin } from "@/components/EditField";
-import { withName, withoutName } from "./editRules";
+import { withName, withoutName } from "@/features/edit/editRules";
 import { nameKey } from "@/lib/searchText";
 import SuggestField from "./SuggestField";
 

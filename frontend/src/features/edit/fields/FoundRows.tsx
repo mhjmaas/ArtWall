@@ -1,5 +1,5 @@
 import { useRef, type MouseEvent } from "react";
-import type { Fill, Proposal } from "./foundValues";
+import type { Fill, Proposal } from "@/features/edit/foundValues";
 import { CheckIcon } from "@/components/icons";
 import { pressAway } from "@/lib/pressAway";
 

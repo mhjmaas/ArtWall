@@ -6,22 +6,22 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import ArtistField from "./ArtistField";
+import ArtistField from "@/features/edit/fields/ArtistField";
 import type { ChosenResult } from "./chosenResult";
 import type { SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
 import { fieldOrigin, namesOrigin, withName } from "./editRules";
 import EditNotes from "./EditNotes";
-import ElsewhereRow from "./ElsewhereRow";
+import ElsewhereRow from "@/features/edit/fields/ElsewhereRow";
 import FillBox from "./FillBox";
-import FoundRows from "./FoundRows";
-import FoundTags from "./FoundTags";
+import FoundRows from "@/features/edit/fields/FoundRows";
+import FoundTags from "@/features/edit/fields/FoundTags";
 import type { FoundField } from "./foundValues";
 import { SearchIcon } from "@/components/icons";
 import { nameKey } from "@/lib/searchText";
-import KindField, { storedKind } from "./KindField";
-import NamesField from "./NamesField";
-import SuggestField from "./SuggestField";
+import KindField, { storedKind } from "@/features/edit/fields/KindField";
+import NamesField from "@/features/edit/fields/NamesField";
+import SuggestField from "@/features/edit/fields/SuggestField";
 import type { EditForm as EditFormState } from "./useEditing";
 
 const addTag = (name: string) => `Add tag “${name}”`;

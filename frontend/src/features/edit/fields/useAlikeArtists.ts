@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { requestAlikeArtists } from "./api";
+import { requestAlikeArtists } from "@/features/edit/api";
 
 // Long enough to skip the letters in between, and too short to notice.
 const PAUSE_MS = 150;
