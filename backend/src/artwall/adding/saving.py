@@ -10,7 +10,9 @@ from collections.abc import Callable, Collection, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
+from artwall.adding.details import before_the_form, checked_changes
 from artwall.adding.exceptions import (
     PictureGoneError,
     art_folder_empty,
@@ -23,12 +25,13 @@ from artwall.adding.exceptions import (
 )
 from artwall.adding.folders import FolderToChoose, folder_on_disk, folders_to_choose
 from artwall.adding.limits import DISK_FULL
-from artwall.adding.names import FileName, TakenNames, cleaned_name, first_free
+from artwall.adding.names import FileName, TakenNames, first_free, name_of_work
 from artwall.adding.waiting import PicturesToAdd, StoredPicture
 from artwall.adding.writing import FileBeingAdded, take_away_unfinished
-from artwall.art_root.new_picture import NewPicture
+from artwall.art_root.new_picture import NewPicture, ToldDetails
 from artwall.art_root.scanner import ImageFile, file_sha256, find_images
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
+from artwall.catalog.edit import FIRST_YEAR, LAST_YEAR, ArtworkEdit, with_changes
 from artwall.catalog.files.adding import (
     AlreadyThereError,
     ArtAdder,
@@ -36,6 +39,7 @@ from artwall.catalog.files.adding import (
     KnownAsMissingError,
 )
 from artwall.catalog.store import Catalog
+from artwall.lookup.recent_results import RecentResults
 from artwall.scanning.lifecycle import ScanManager
 
 _SHUT = (errno.EACCES, errno.EPERM, errno.EROFS)
@@ -56,6 +60,37 @@ class SavedPicture:
     work: ArtworkRecord
     already: bool
     """It was there before, so nothing was added."""
+
+
+@dataclass(frozen=True)
+class TypedName:
+    """What the form has now of what names the file. None is as the picture came."""
+
+    title: str | None = None
+    artist: str | None = None
+    year: str | None = None
+
+    def name_of(self, stored: StoredPicture) -> FileName:
+        """Return the name for a picture. A year that is not right is left out."""
+        told: ToldDetails = stored.told
+        year = told.year
+        if self.year is not None:
+            typed = self.year.strip()
+            known = typed.isascii() and typed.isdigit() and len(typed) <= 4
+            year = int(typed) if known else 0
+        return name_of_work(
+            told.artist if self.artist is None else self.artist,
+            told.title if self.title is None else self.title,
+            year if year and FIRST_YEAR <= year <= LAST_YEAR else None,
+            stored.name,
+            stored.facts.format,
+        )
+
+
+def _name_after(stored: StoredPicture, work: ArtworkRecord) -> FileName:
+    return name_of_work(
+        work.artist, work.title, work.year, stored.name, stored.facts.format
+    )
 
 
 class _FileToAdd:
@@ -84,8 +119,8 @@ class _FileToAdd:
             number = first_free(self._name, taken, number + 1)
             yield self._name.numbered(number)
 
-    def described_as(self, name: str, reads_names: bool) -> ArtworkRecord:
-        return self._picture.at(self._file.as_found(name), reads_names)
+    def described_as(self, name: str) -> ArtworkRecord:
+        return self._picture.at(self._file.as_found(name))
 
     def give_name(self, name: str) -> ImageFile:
         return self._file.give_name(name)
@@ -100,6 +135,7 @@ class Saving:
         catalog: Catalog,
         pictures: PicturesToAdd,
         scan_manager: ScanManager,
+        recent: RecentResults,
         on_saved: Callable[[], None],
     ) -> None:
         self._art_root = art_root.resolve()
@@ -107,6 +143,7 @@ class Saving:
         self._adder = ArtAdder(catalog.data_dir)
         self._pictures = pictures
         self._scan_manager = scan_manager
+        self._recent = recent
         self._on_saved = on_saved
 
     def start(self) -> None:
@@ -117,11 +154,11 @@ class Saving:
         """Return the folders to choose from. It can take long on a network share."""
         return folders_to_choose(self._art_root, self._catalog.folder_marks)
 
-    def name_in(self, id_: str, folder: str | None) -> NameToGet:
+    def name_in(self, id_: str, folder: str | None, typed: TypedName) -> NameToGet:
         """Return the name that a picture would get in a folder now, or in any without
         one. Raises PictureGoneError and SavingProblemError."""
         stored = self._pictures.about(id_)
-        name = cleaned_name(stored.name, stored.facts.format)
+        name = typed.name_of(stored)
         if folder is None:
             return NameToGet(name.numbered(1), numbered=False)
         with _problems_with(folder):
@@ -131,18 +168,25 @@ class Saving:
         number = first_free(name, taken)
         return NameToGet(name.numbered(number), numbered=number > 1)
 
-    def save(self, id_: str, folder: str, kind: ArtworkKind | None) -> SavedPicture:
-        """Add a picture to a folder, or return the work that it is already.
+    def save(
+        self, id_: str, folder: str, kind: ArtworkKind | None, details: dict[str, Any]
+    ) -> SavedPicture:
+        """Add a picture to a folder with the details that the user changed, or return
+        the work that it is already.
 
-        Raises PictureGoneError and SavingProblemError, and then nothing changed."""
+        Raises PictureGoneError, SavingProblemError, and HTTPException for a field that
+        is not right, and then nothing changed."""
         with self._pictures.being_saved(id_) as (original, stored):
             if stored.saved_as is not None:
                 work = self._catalog.find(stored.saved_as)
                 if work is None:
                     raise PictureGoneError(id_)
                 return SavedPicture(work, already=True)
+            edit = checked_changes(
+                self._catalog, self._recent, stored.told, details, kind
+            )
             try:
-                work = self._add(original, stored, folder, kind)
+                work = self._add(original, stored, folder, edit)
                 already = False
             except AlreadyThereError as error:
                 found = self._catalog.find(error.artwork_id)
@@ -159,7 +203,7 @@ class Saving:
         original: Path,
         stored: StoredPicture,
         folder: str,
-        kind: ArtworkKind | None,
+        edit: ArtworkEdit,
     ) -> ArtworkRecord:
         try:
             sha256 = file_sha256(original)
@@ -172,16 +216,16 @@ class Saving:
             file = FileBeingAdded(self._art_root, place, self._catalog.data_dir)
             to_add = _FileToAdd(
                 file,
-                NewPicture(original, sha256, self._art_root),
+                NewPicture(original, sha256, stored.told),
                 place,
                 folder,
-                cleaned_name(stored.name, stored.facts.format),
+                _name_after(stored, with_changes(before_the_form(stored.told), edit)),
             )
             try:
                 with _problems_with_own_disk():
                     file.note()
                 file.write(original)
-                work = self._scan_manager.add(lambda: self._adder.add(to_add, kind))
+                work = self._scan_manager.add(lambda: self._adder.add(to_add, edit))
             except BaseException:
                 file.undo()
                 raise

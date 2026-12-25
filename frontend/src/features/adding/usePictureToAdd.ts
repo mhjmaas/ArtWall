@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { ReceivedPicture } from "./api";
 import {
   startPicture,
   type PictureTask,
@@ -11,9 +12,9 @@ export interface ChosenPicture {
   /** Take a file in the place of the one before it. */
   choose: (file: File) => void;
   tryAgain: () => void;
-  /** Wait until all of it arrived, and return what the server calls it. From then on
+  /** Wait until all of it arrived, and return what the server knows. From then on
    * it stays there when the page is left, because the server is about to save it. */
-  startSaving: () => Promise<string>;
+  startSaving: () => Promise<ReceivedPicture>;
   /** It was not saved, so leaving lets go of it again. */
   stopSaving: () => void;
   /** The picture itself tells what is wrong, such as that it did not arrive. */
@@ -54,12 +55,12 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
       if (problemRef.current) {
         task.tryAgain();
       }
-      const id = await task.arrival();
+      const received = await task.arrival();
       if (taskRef.current !== task) {
         throw new Error("The page was left");
       }
       savingRef.current = true;
-      return id;
+      return received;
     },
     stopSaving: () => {
       savingRef.current = false;

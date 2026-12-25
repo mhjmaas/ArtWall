@@ -17,6 +17,8 @@ interface AddingPageProps {
   picture: PictureToAdd;
   /** How the favorite Frame shows a work that does not fit it. */
   screen: ScreenView;
+  /** Settings is open over the page, which waits as it is. */
+  covered: boolean;
   wallHref: string;
   onChoose: (file: File) => void;
   onTryAgain: () => void;
@@ -29,6 +31,7 @@ interface AddingPageProps {
 export default function AddingPage({
   picture,
   screen,
+  covered,
   wallHref,
   onChoose,
   onTryAgain,
@@ -39,7 +42,7 @@ export default function AddingPage({
   const beside = useMediaQuery(BESIDE);
   const picker = useFilePicker(onChoose);
   const { file, shown, problem } = picture;
-  usePageKeys({ Escape: onClose });
+  usePageKeys(covered ? {} : { Escape: onClose });
   useEffect(() => {
     // What chose the file is gone, or about to go.
     mainRef.current?.focus({ preventScroll: true });

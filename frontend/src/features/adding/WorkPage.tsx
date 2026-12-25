@@ -4,50 +4,86 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type RefObject,
 } from "react";
 import CardFoot from "@/components/CardFoot";
 import FramedPicture, { pictureRatio } from "@/components/FramedPicture";
+import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePageKeys } from "@/lib/keyboard";
 import AddingLedge from "./AddingLedge";
 import FileDestination from "./FileDestination";
 import FolderPicker from "@/features/adding/folders/FolderPicker";
-import KindOfPicture from "./KindOfPicture";
 import type { PictureToAdd } from "./pictureToAdd";
-import type { FolderToChoose } from "./savingApi";
+import type { FolderToChoose, TypedName } from "./savingApi";
 import { BESIDE, BLACK_FINISH } from "./steps";
 import type { NewWork } from "./useNewWork";
+
+/** What the page has for the form with the details, which is not its own. */
+export interface FormSlots {
+  kindRef: RefObject<HTMLSelectElement | null>;
+  /** Where the file goes, in smaller windows. */
+  end: ReactNode;
+  foot: ReactNode;
+}
 
 interface WorkPageProps {
   picture: PictureToAdd;
   work: NewWork;
-  hasCurator: boolean;
+  /** What the file is named after. */
+  typed: TypedName;
+  saving: boolean;
+  /** Ties the button that adds the picture to the form. */
+  formId: string;
+  /** The form with the details. Null while the lookup has its place. */
+  form: ((slots: FormSlots) => ReactNode) | null;
+  /** The lookup, while it is open. */
+  lookup: { panel: ReactNode; close: () => void } | null;
+  /** Another page is open over this one, which waits as it is. */
+  covered: boolean;
   wallHref: string;
   /** Back to the picture. */
   onBack: () => void;
   onClose: () => void;
+  /** Null when Escape would lose what the user filled in. */
+  onEscape: (() => void) | null;
 }
 
 /** The second step of adding a picture: what it is, and where it goes. */
 export default function WorkPage({
   picture,
   work,
-  hasCurator,
+  typed,
+  saving,
+  formId,
+  form,
+  lookup,
+  covered,
   wallHref,
   onBack,
   onClose,
+  onEscape,
 }: WorkPageProps) {
   const beside = useMediaQuery(BESIDE);
   // The folder that is chosen in the list, while that takes the place of the form.
   const [picking, setPicking] = useState<{
     chosen: FolderToChoose | null;
   } | null>(null);
-  const [from, setFrom] = useState<"right" | "left">("right");
+  // Where the form comes from. Beside or after the lookup, it has a move of its own.
+  const [from, setFrom] = useState<"right" | "left" | undefined>("right");
+  const isLookingUp = lookup !== null;
+  useEffect(() => {
+    if (isLookingUp) {
+      setFrom(undefined);
+    }
+  }, [isLookingUp]);
+  const windowRef = useRef<HTMLDivElement>(null);
+  const keyboardSpace = useKeyboardSpace(!beside, windowRef);
   const mainRef = useRef<HTMLElement>(null);
   const folderRef = useRef<HTMLButtonElement>(null);
   const kindRef = useRef<HTMLSelectElement>(null);
   const { shown, problem: notSent } = picture;
-  const { folder, missing, problem, saving, stops } = work;
+  const { folder, missing, problem, stops } = work;
 
   useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
   useLayoutEffect(() => {
@@ -62,7 +98,8 @@ export default function WorkPage({
     }
     wrong?.focus();
     // With the words under it.
-    wrong?.parentElement?.scrollIntoView({ block: "nearest" });
+    const about = wrong?.closest(".edit-kind") ?? wrong?.parentElement;
+    about?.scrollIntoView({ block: "nearest" });
   }, [stops]);
 
   const wasPickingRef = useRef(false);
@@ -76,11 +113,15 @@ export default function WorkPage({
     setFrom("left");
     setPicking(null);
   };
-  usePageKeys({ Escape: picking ? stopPicking : onClose });
+  const escape = picking ? stopPicking : (lookup?.close ?? onEscape);
+  usePageKeys(covered || !escape ? {} : { Escape: escape });
 
   const failed = problem !== null || notSent !== null;
+  // Each has a key, because the ledge shows one in the place of another. A press on what
+  // is the same button to React would also do what that becomes, and keep the focus.
   const back = (
     <button
+      key="back"
       type="button"
       className="button"
       aria-disabled={saving}
@@ -95,11 +136,12 @@ export default function WorkPage({
   );
   const add = (
     <button
-      type="button"
+      key="add"
+      type="submit"
+      form={formId}
       className="button button-filled"
       aria-disabled={saving}
       aria-busy={saving}
-      onClick={work.save}
     >
       {saving ? "Saving…" : failed ? "Try again" : "Add picture"}
     </button>
@@ -110,12 +152,13 @@ export default function WorkPage({
     </p>
   );
   const cancel = (
-    <button type="button" className="button" onClick={stopPicking}>
+    <button key="cancel" type="button" className="button" onClick={stopPicking}>
       {beside ? "Cancel" : "Back"}
     </button>
   );
   const use = (
     <button
+      key="use"
       type="button"
       className="button button-filled"
       aria-disabled={!picking?.chosen}
@@ -129,6 +172,16 @@ export default function WorkPage({
       Use this folder
     </button>
   );
+  const toForm = lookup && (
+    <button
+      key="to-form"
+      type="button"
+      className="button"
+      onClick={lookup.close}
+    >
+      Back
+    </button>
+  );
   const step = <p className="adding-step">Step 2 of 2</p>;
   const footOf = (parts: ReactNode) => beside && <CardFoot>{parts}</CardFoot>;
 
@@ -136,6 +189,8 @@ export default function WorkPage({
     <FileDestination
       picture={picture}
       work={work}
+      typed={typed}
+      saving={saving}
       folderRef={folderRef}
       picking={picking !== null}
       onPick={() => setPicking({ chosen: folder })}
@@ -143,19 +198,21 @@ export default function WorkPage({
     />
   );
   return (
-    <div className="wall-surface adding-page">
+    <div className="wall-surface adding-page" style={keyboardSpace}>
+      <div ref={windowRef} className="invisible fixed inset-y-0" />
       <AddingLedge
         wall={beside ? { href: wallHref, onOpen: onClose } : null}
-        back={picking ? cancel : back}
-        wayOn={picking ? use : add}
+        back={picking ? cancel : form ? back : toForm}
+        wayOn={picking ? use : form && add}
       >
-        {beside ? step : !picking && (notAdded || step)}
+        {beside ? step : !picking && ((form && notAdded) || step)}
       </AddingLedge>
       <main
         ref={mainRef}
         className="adding-work outline-none"
         tabIndex={-1}
         aria-busy={saving}
+        data-from={from}
       >
         <div className="adding-side" style={pictureRatio(shape(shown))}>
           <div className="adding-hung">
@@ -193,25 +250,21 @@ export default function WorkPage({
             )}
           />
         ) : (
-          <section
-            className="adding-card adding-details label-card"
-            aria-label="Details"
-            data-from={from}
-          >
-            <h1>Details</h1>
-            <KindOfPicture ref={kindRef} work={work} hasCurator={hasCurator} />
-            {!beside && (
+          form?.({
+            kindRef,
+            end: !beside && (
               <div className="adding-destination">{destination}</div>
-            )}
-            {footOf(
+            ),
+            foot: footOf(
               <>
                 {notAdded}
                 {back}
                 {add}
               </>,
-            )}
-          </section>
+            ),
+          })
         )}
+        {lookup?.panel}
       </main>
     </div>
   );

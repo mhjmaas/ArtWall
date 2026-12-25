@@ -125,7 +125,7 @@ def go_on(page: Shown) -> None:
 
 def details(page: Shown) -> Locator:
     """Return the form of the second step."""
-    return page.get_by_role("region", name="Details")
+    return page.get_by_role("region", name="Details", exact=True)
 
 
 def folder_button(page: Shown) -> Locator:
@@ -160,6 +160,19 @@ def choose_folder(page: Shown, *path: str) -> None:
         folder_row(page, name).click()
     page.get_by_role("button", name="Use this folder").click()
     details(page).wait_for()
+
+
+def told_picture(title: str, artist: str, tags: str) -> FilePayload:
+    """Return a photo of 2024 that has details in it."""
+    exif = Image.Exif()
+    exif[270], exif[315], exif[306] = title, artist, "2024:05:06 07:08:09"
+    exif[40094] = tags.encode("utf-16-le")
+    return picture(1200, 900, "JPEG", "IMG_4130.jpg", exif=exif)
+
+
+def saved_as(page: Shown) -> Locator:
+    """Return the name that the file will get."""
+    return page.locator(".file-to-be")
 
 
 def add_button(page: Shown) -> Locator:

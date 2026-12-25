@@ -65,7 +65,12 @@ from support.files import hang_pictures
         ),
         # As Wikimedia Commons names its downloads.
         ("Gustav_Klimt_-_The_Kiss.jpg", "The Kiss", "Gustav Klimt", None),
+        # The number that Artwall gives a name that was taken.
+        ("Gustav Klimt - The Kiss (1908) (2).jpg", "The Kiss", "Gustav Klimt", 1908),
         # Numbers that are no year stay in the title.
+        ("Paul Klee - Garden (2).jpg", "Garden (2)", "Paul Klee", None),
+        ("Paul Klee - Garden (1920) (1922).jpg", "Garden (1920)", "Paul Klee", 1922),
+        ("Paul Klee - Garden (9999) (2).jpg", "Garden (9999) (2)", "Paul Klee", None),
         ("Paul Klee - Garden (1920-1922).jpg", "Garden (1920-1922)", "Paul Klee", None),
         ("Paul Klee - Garden (9999).jpg", "Garden (9999)", "Paul Klee", None),
     ],
@@ -89,6 +94,7 @@ def test_the_first_scan_reads_names_when_many_pictures_are_named_so(
     ("name", "title"),
     [
         ("Garden in Spring.jpg", "Garden in Spring"),
+        ("Harbor (2).jpg", "Harbor (2)"),
         ("Marc-Franz-The-Tiger.jpg", "Marc Franz The Tiger"),
         ("01 - Sunrise.jpg", "01 Sunrise"),
         ("2019-08-12 - Beach.jpg", "2019 08 12 Beach"),

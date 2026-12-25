@@ -208,10 +208,15 @@ def change_name(
     )
 
 
-def following_lists(
-    connection: sqlite3.Connection,
-) -> Callable[[ArtworkRecord], ArtworkRecord]:
-    """Return what gives a newly scanned artwork the names of the lists.
+def tags_following_lists(
+    connection: sqlite3.Connection, tags: Sequence[str]
+) -> tuple[str, ...]:
+    """Return tags from a file as a newly scanned artwork gets them."""
+    return _renamed(tags, {}, _following(connection)["tag"])[0]
+
+
+def _following(connection: sqlite3.Connection) -> dict[ListName, Rename]:
+    """Return what becomes of a tag and of a collection from a file.
 
     A name that a user renamed or combined gets the new one, a removed one is left
     out, and the others are spelled as the lists do.
@@ -231,9 +236,18 @@ def following_lists(
     def as_listed(listed: dict[str, str | None]) -> Rename:
         return lambda name: listed.get(name_key(name), tidy_name(name))
 
+    return {list_name: as_listed(listed) for list_name, listed in names.items()}
+
+
+def following_lists(
+    connection: sqlite3.Connection,
+) -> Callable[[ArtworkRecord], ArtworkRecord]:
+    """Return what gives a newly scanned artwork the names of the lists."""
+    renames = _following(connection)
+
     def follow(record: ArtworkRecord) -> ArtworkRecord:
-        for list_name, listed in names.items():
-            record = renamed_record(record, list_name, as_listed(listed))
+        for list_name, rename in renames.items():
+            record = renamed_record(record, list_name, rename)
         return record
 
     return follow

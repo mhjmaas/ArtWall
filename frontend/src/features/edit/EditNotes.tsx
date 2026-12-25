@@ -2,7 +2,7 @@ import type { DetailsForm } from "./useDetailsForm";
 
 interface EditNotesProps {
   form: DetailsForm;
-  note: string;
+  note: string | null;
 }
 
 /** What there is to know below the fields. */
@@ -17,7 +17,7 @@ export default function EditNotes({ form, note }: EditNotesProps) {
           </button>
         </p>
       )}
-      <p className="edit-note">{note}</p>
+      {note && <p className="edit-note">{note}</p>}
     </>
   );
 }

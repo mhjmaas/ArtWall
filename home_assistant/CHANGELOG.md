@@ -5,14 +5,17 @@
 Added:
 
 - Add a picture from Artwall itself, with the plus beside **Random work**. Choose a folder,
-  and it hangs on the wall at once. Your file is saved as it is, and never takes the place
-  of another one.
+  fill in what you know or look it up, and it hangs on the wall at once. Your file is saved
+  as it is, named after the artist and the title, and never takes the place of another one.
 
 Changed:
 
 - A work that does not have the shape of the TV starts with a mat when you send it: the one
   it has on that Frame, or else the last one that you sent there, or else Shadowbox in
   Polar. You can still choose another, or none.
+
+- A number after the year in a file name, as in `Gustav Klimt - The Kiss (1908) (2).jpg`,
+  no longer keeps Artwall from reading the year.
 
 Fixed:
 

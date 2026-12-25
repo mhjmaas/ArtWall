@@ -7,7 +7,8 @@ import unicodedata
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.adding.names import cleaned_name
+from artwall.adding.names import cleaned_name, name_of_work
+from artwall.art_root.file_names import read_file_name
 from artwall.core.config import Settings
 from support.files import make_image
 from support.pictures_to_add import name_for, picture, saved, sent
@@ -54,6 +55,75 @@ def test_a_long_name_is_cut_between_letters(letter: str, number: int) -> None:
     assert whole.endswith(end)
     assert 255 - len(letter.encode()) < len(whole.encode()) <= 255
     assert whole.removesuffix(end).replace(letter, "") == ""
+
+
+@pytest.mark.parametrize(
+    ("title", "in_name"),
+    [
+        ("Nocturne: Blue", "Nocturne - Blue"),
+        ("Sun/Moon", "Sun-Moon"),
+        ("Who Is It?", "Who Is It"),
+        ("...And After", "And After"),
+        ("And After...", "And After"),
+        ("CON", "CON"),
+    ],
+)
+def test_a_work_gives_its_file_a_name(title: str, in_name: str) -> None:
+    named = name_of_work("..Anna Vos.", title, 1931, "IMG_1.JPG", "JPEG")
+    assert named.numbered(1) == f"Anna Vos - {in_name} (1931).JPG"
+    named = name_of_work("Anna Vos", title, None, "IMG_1.png", "JPEG")
+    assert named.numbered(2) == f"Anna Vos - {in_name} (2).jpg"
+
+
+@pytest.mark.parametrize(
+    ("artist", "title", "year"),
+    [
+        ("Anna Vos", "Hill", 31),
+        ("Anna Vos", "Hill", 1931),
+        ("Gustav Klimt", "The Kiss", 1908),
+    ],
+)
+@pytest.mark.parametrize("number", [1, 2])
+def test_the_reader_of_file_names_reads_a_name_back(
+    artist: str, title: str, year: int, number: int
+) -> None:
+    named = name_of_work(artist, title, year, "a.jpg", "JPEG").numbered(number)
+    told = read_file_name(named)
+    assert told is not None
+    assert (told.artist, told.title, told.year) == (artist, title, year)
+
+
+def test_a_name_that_windows_reserves_is_avoided_in_an_artist_too() -> None:
+    named = name_of_work("Con. Smith", "Hill", 1931, "a.jpg", "JPEG")
+    assert named.numbered(1) == "_Con. Smith - Hill (1931).jpg"
+
+
+@pytest.mark.parametrize(
+    ("artist", "title"),
+    [(None, "Dusk"), ("Anna Vos", None), ("Anna Vos", "???"), ("...", "Dusk")],
+)
+def test_without_an_artist_or_a_title_the_file_keeps_its_name(
+    artist: str | None, title: str | None
+) -> None:
+    named = name_of_work(artist, title, 1931, "IMG: 1.jpg", "JPEG")
+    assert named.numbered(1) == "IMG - 1.jpg"
+
+
+@pytest.mark.parametrize("letter", ["a", "é", "界", "🌊", "g̈"])
+def test_a_long_title_is_cut_and_the_year_stays(letter: str) -> None:
+    named = name_of_work("Anna Vos", letter * 400, 1931, "IMG_1.jpeg", "JPEG")
+    whole = named.numbered(2)
+    end = " (1931) (2).jpeg"
+    assert whole.endswith(end)
+    assert 255 - len(letter.encode()) < len(whole.encode()) <= 255
+    title = whole.removeprefix("Anna Vos - ").removesuffix(end)
+    assert title and title.replace(letter, "") == ""
+
+
+def test_an_endless_artist_leaves_room_for_the_title() -> None:
+    whole = name_of_work("界" * 200, "Dusk", 1931, "a.jpg", "JPEG").numbered(1)
+    assert whole.endswith("界 - Dusk (1931).jpg")
+    assert len(whole.encode()) <= 255
 
 
 def test_the_server_tells_the_name_before_saving(

@@ -133,7 +133,7 @@ Emptying the catalog on a user's request, so that Artwall scans the art and open
 _Avoid_: reset, wipe, factory reset
 
 **Curation status**:
-How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status.
+How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status. Filling in details while adding art only counts as checking when the artist, year, style, and description are all there.
 _Avoid_: state, progress
 
 **Origin**:
@@ -153,7 +153,7 @@ A page or a picture that a web search found. It is never a match by itself, beca
 _Avoid_: hit, search result, candidate
 
 **Lookup**:
-Searching the sources for the details of the artwork in the edit form, for the user to pick a result and to choose which of its values to use.
+Searching the sources for the details of the artwork in the edit form, or of a picture to add, for the user to pick a result and to choose which of its values to use.
 _Avoid_: match, import, autofill
 
 **Curator's model**:

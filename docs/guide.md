@@ -36,9 +36,13 @@ A link to the wall or to an artwork holds the search and filters, so whoever ope
 
 First you see the picture as a Frame would show it. It is saved exactly as it is, and that includes the date and location in a phone photo.
 
-Then choose a folder that has artwork. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone. When nobody marked the folder, Artwall asks what the picture is. The file keeps its name, without characters that some drives refuse, and never takes the place of another file: when the name is taken, it gets a number.
+Then choose a folder that has artwork. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone. When nobody marked the folder, Artwall asks what the picture is.
 
-Nothing is in your art folder until you press **Add picture**. From then on it is a work like all others: the Curator looks at it if it is art, before the rest of its queue, and you can send it to your Frame.
+Fill in what you know, or nothing. The form is the one of **Edit details**, and starts with what your picture tells: its title, artist, and keywords, and what its file name tells when Artwall [reads file names](#reading-file-names). The date of a photo is never taken for the year of the work. **Look it up** works here too. A work without a title is called after its file.
+
+**Saved as** shows the name that the file will get. With an artist and a title, that is `Anna Vos - Lighthouse at Sunset (1931).jpg`. Otherwise the file keeps its name. Characters that some drives refuse are left out of the name, and stay in the title. The file never takes the place of another one: when the name is taken, it gets a number. The name does not change when you edit the details later.
+
+Nothing is in your art folder until you press **Add picture**. From then on it is a work like all others: the Curator looks at it if it is art, before the rest of its queue, and you can send it to your Frame. It fills in what is missing and leaves alone what you filled in, cleared, or took from a source. When you filled in the artist, year, style, and description, the work is **Checked by you**, and the Curator does not look at it.
 
 The very same file is never added twice. When it is on the wall already, Artwall shows you that work.
 
@@ -70,7 +74,7 @@ A work in several folders is an AI image when one of them is marked so, and othe
 
 ## Reading file names
 
-Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
+Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too, and so does a number after the year, as in `Gustav Klimt - The Kiss (1908) (2).jpg`. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
 
 Switch it on or off with **Read the artist, title and year from file names**, under **Folders** in Settings.
 

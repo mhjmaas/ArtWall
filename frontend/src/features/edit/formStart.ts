@@ -5,7 +5,9 @@ import type {
   DetailChanges,
   Kind,
   NameField,
+  Origin,
   Origins,
+  ToldDetails,
 } from "@/lib/completeArtwork";
 
 /** A value for every field. */
@@ -40,7 +42,8 @@ export interface Draft {
 
 /** Start from what is stored about an artwork. */
 export function startOf(artwork: CompleteArtwork): FormStart {
-  const { title, artist, year, style, description, tags, collections } = artwork;
+  const { title, artist, year, style, description, tags, collections } =
+    artwork;
   return {
     values: {
       title,
@@ -59,6 +62,44 @@ export function startOf(artwork: CompleteArtwork): FormStart {
       collections: artwork.removed_collections,
     },
     titleMayBeEmpty: false,
+  };
+}
+
+const NOTHING: ToldDetails = {
+  title: null,
+  artist: null,
+  year: null,
+  tags: [],
+};
+
+/** Start from what the file of a picture to add tells, which is not known at first. */
+export function startOfFile(told: ToldDetails | null): FormStart {
+  const { title, artist, year, tags } = told ?? NOTHING;
+  const originOf = (value: unknown): Origin | null =>
+    value === null ? null : { type: "file" };
+  return {
+    values: {
+      title: title ?? "",
+      artist,
+      year,
+      style: null,
+      kind: null,
+      description: null,
+      tags,
+      collections: [],
+    },
+    origins: {
+      title: originOf(title),
+      artist: originOf(artist),
+      year: originOf(year),
+      style: null,
+      kind: null,
+      description: null,
+      tags: Object.fromEntries(tags.map((name) => [name, { type: "file" }])),
+      collections: {},
+    },
+    removed: { tags: [], collections: [] },
+    titleMayBeEmpty: true,
   };
 }
 

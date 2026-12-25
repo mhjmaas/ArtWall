@@ -11,6 +11,10 @@ from itertools import count
 # What every drive and network share takes, in UTF-8.
 MAX_NAME_BYTES = 255
 _NOTHING_LEFT = "Picture"
+# In bytes. A title is cut off first, and an artist only where no title would be left.
+_MOST_OF_AN_ARTIST = 120
+_LEFT_FOR_THE_REST = 30
+"""For a dash, a year, a number, and an ending."""
 # The endings of each format, with the usual one first.
 _ENDINGS = {
     "BMP": ("bmp",),
@@ -43,12 +47,17 @@ class FileName:
     stem: str
     ending: str
     """With its dot."""
+    start: str = ""
+    """What stands before a stem that is cut when the name is too long."""
+    year: str = ""
+    """What always stays after it."""
 
     def numbered(self, number: int) -> str:
         """Return the whole name. The first one has no number."""
-        end = f"{'' if number == 1 else f' ({number})'}{self.ending}"
-        room = MAX_NAME_BYTES - len(end.encode())
-        return _cut(self.stem, room) + end
+        counted = "" if number == 1 else f" ({number})"
+        end = f"{self.year}{counted}{self.ending}"
+        room = MAX_NAME_BYTES - len(self.start.encode()) - len(end.encode())
+        return self.start + _cut(self.stem, room) + end
 
 
 @dataclass(frozen=True)
@@ -78,13 +87,47 @@ class TakenNames:
 
 def cleaned_name(name: str, format_: str) -> FileName:
     """Clean the name that a picture had, and give it the ending of what it is."""
+    stem, ending = _stem_and_ending(name, format_)
+    stem = _cleaned(stem) or _NOTHING_LEFT
+    return FileName(f"_{stem}" if _RESERVED.fullmatch(stem) else stem, ending)
+
+
+def name_of_work(
+    artist: str | None, title: str | None, year: int | None, name: str, format_: str
+) -> FileName:
+    """Name a file as "Artist - Title (Year)", which the reader of file names reads
+    back, so a year has four digits. Without an artist or a title, it keeps the name
+    that it had."""
+    by, called = _cleaned(artist or ""), _cleaned(title or "")
+    if not by or not called:
+        return cleaned_name(name, format_)
+    if _RESERVED.fullmatch(f"{by} - {called}"):
+        by = f"_{by}"
+    room = MAX_NAME_BYTES - _LEFT_FOR_THE_REST - len(called.encode())
+    return FileName(
+        stem=called,
+        ending=_stem_and_ending(name, format_)[1],
+        start=f"{_cut(by, max(_MOST_OF_AN_ARTIST, room))} - ",
+        year="" if year is None else f" ({year:04})",
+    )
+
+
+def name_on_device(name: str, format_: str) -> str:
+    """Return the name that a picture had, with the ending of what it is, for the reader
+    of file names. It is not cleaned, because a cleaned colon looks like the dash after
+    an artist."""
+    stem, ending = _stem_and_ending(name, format_)
+    return stem.replace("/", "-") + ending
+
+
+def _stem_and_ending(name: str, format_: str) -> tuple[str, str]:
     stem, ending = _parts(name.strip())
     if ending.casefold() not in _OF_PICTURES:
         stem, ending = name, ""
     endings = _ENDINGS[format_]
     if ending.casefold() not in endings:
         ending = endings[0]
-    return FileName(_cleaned(stem), f".{ending}")
+    return stem, f".{ending}"
 
 
 def first_free(name: FileName, taken: TakenNames, first: int = 1) -> int:
@@ -113,10 +156,7 @@ def _cleaned(text: str) -> str:
     text = re.sub(r":\s+", " - ", text)
     text = re.sub(r"[:/\\|]", "-", text)
     text = re.sub(r'[*?"<>]', "", text)
-    text = " ".join(text.split()).strip(". ")
-    if not text:
-        return _NOTHING_LEFT
-    return f"_{text}" if _RESERVED.fullmatch(text) else text
+    return " ".join(text.split()).strip(". ")
 
 
 def _cut(text: str, room: int) -> str:

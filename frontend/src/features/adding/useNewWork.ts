@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RequestError } from "@/lib/api";
-import type { Kind } from "@/lib/completeArtwork";
+import type { Kind, ToldDetails } from "@/lib/completeArtwork";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { thumbnailCache } from "@/lib/thumbnailCache";
 import type { PictureToAdd } from "./pictureToAdd";
@@ -8,6 +8,7 @@ import {
   savePicture,
   savingProblemOf,
   type AddedPicture,
+  type ChangedDetails,
   type FolderToChoose,
   type SavingProblem,
 } from "./savingApi";
@@ -34,18 +35,21 @@ export interface NewWork {
   /** Null until one is chosen. */
   folder: FolderToChoose | null;
   chooseFolder: (folder: FolderToChoose) => void;
-  /** What the user said that it is. Null: as its folder. */
-  ownKind: Kind | null;
-  chooseKind: (kind: Kind | null) => void;
   /** Nobody marked the folder, and the user has not said what the picture is. */
   asksKind: boolean;
   /** What is missing, once the user tried to save without it. */
   missing: Missing | null;
   problem: SavingProblem | null;
-  saving: boolean;
   /** Counts how often saving was held up, so that the page shows by what. */
   stops: number;
-  save: () => void;
+  /** Tell whether something is missing, and have the page show it. */
+  isHeldUp: () => boolean;
+  /** Add the picture, with the details that belong to what it told. */
+  save: (
+    detailsFor: (told: ToldDetails) => ChangedDetails,
+  ) => Promise<AddedPicture>;
+  /** Have the page show why it was not saved. */
+  failed: (error: unknown) => void;
 }
 
 interface NewWorkOptions {
@@ -53,7 +57,10 @@ interface NewWorkOptions {
   chosen: ChosenPicture;
   /** The one folder that the wall is filtered to, if it is exactly one. */
   wallFolder: string | null;
-  onAdded: (added: AddedPicture) => void;
+  /** What the user said that it is. Null: as its folder. */
+  ownKind: Kind | null;
+  /** It is being saved, so nothing can be changed. */
+  saving: boolean;
 }
 
 const lastFolder = (stored: string | null) => stored;
@@ -68,28 +75,26 @@ async function awaitThumbnail({ artwork }: AddedPicture): Promise<void> {
   await Promise.race([hold.entry.catch(() => undefined), waited]);
 }
 
-/** Where the picture goes and what it is, and saving it there. */
+/** Where the picture goes, and saving it there. */
 export function useNewWork({
   picture,
   chosen,
   wallFolder,
-  onAdded,
+  ownKind,
+  saving,
 }: NewWorkOptions): NewWork {
   const list = useFoldersToChoose(picture.shown !== null);
-  const [usedLast, keepUsed] = useStoredChoice(
-    "artwall-added-to",
-    lastFolder,
-  );
+  const [usedLast, keepUsed] = useStoredChoice("artwall-added-to", lastFolder);
   // Undefined until the user chooses, because what it starts with has to be there.
   const [picked, pick] = useState<FolderToChoose>();
-  const [ownKind, setOwnKind] = useState<Kind | null>(null);
   const [tried, setTried] = useState(false);
   // Of the file that was to be saved, and not of one that was chosen since.
   const [found, setFound] = useState<FoundProblem | null>(null);
-  const problem = found?.file === picture.file ? found.problem : null;
+  const isAnswered = found?.problem.about === "kind" && ownKind !== null;
+  const problem =
+    found?.file === picture.file && !isAnswered ? found.problem : null;
   const setProblem = (next: SavingProblem | null) =>
     setFound(next && { file: picture.file, problem: next });
-  const [saving, setSaving] = useState(false);
   const [stops, setStops] = useState(0);
   // What comes of a save is only for the page that waits for it.
   const openRef = useRef(true);
@@ -111,10 +116,13 @@ export function useNewWork({
     setStops((count) => count + 1);
   };
 
-  const send = async (target: FolderToChoose): Promise<AddedPicture> => {
+  const send: NewWork["save"] = async (detailsFor) => {
+    if (!folder) {
+      throw new Error("No folder is chosen");
+    }
     const saveIt = async () => {
-      const id = await chosen.startSaving();
-      return savePicture(id, target.path, ownKind);
+      const { id, details } = await chosen.startSaving();
+      return savePicture(id, folder.path, detailsFor(details));
     };
     let saved;
     try {
@@ -129,49 +137,7 @@ export function useNewWork({
       chosen.tryAgain();
       saved = await saveIt();
     }
-    return { ...saved, folder: target.path };
-  };
-
-  const save = async () => {
-    if (saving) {
-      return;
-    }
-    if (!folder || missing) {
-      setTried(true);
-      stop(null);
-      return;
-    }
-    // It stays the chosen one, whatever the list says later.
-    pick(folder);
-    setProblem(null);
-    setSaving(true);
-    try {
-      const added = await send(folder);
-      if (!added.already) {
-        keepUsed(folder.path);
-      }
-      await awaitThumbnail(added);
-      if (openRef.current) {
-        onAdded(added);
-      }
-    } catch (error: unknown) {
-      if (!openRef.current) {
-        return;
-      }
-      chosen.stopSaving();
-      setSaving(false);
-      const reason = savingProblemOf(error);
-      // What became of the file while it was sent, the picture tells itself.
-      stop(chosen.hasProblem() ? null : reason);
-      if (reason.about !== "file") {
-        // It may be gone, or have lost its mark.
-        list.reload();
-      }
-      if (reason.about === "kind") {
-        pick({ ...folder, mark: null, kind: null });
-        setTried(true);
-      }
-    }
+    return { ...saved, folder: folder.path };
   };
 
   return {
@@ -188,18 +154,49 @@ export function useNewWork({
         setProblem(problem?.about === "file" ? problem : null);
       }
     },
-    ownKind,
-    chooseKind: (kind) => {
-      if (!saving) {
-        setOwnKind(kind);
-        setProblem(problem?.about === "kind" ? null : problem);
-      }
-    },
     asksKind,
     missing: tried ? missing : null,
     problem,
-    saving,
     stops,
-    save: () => void save(),
+    isHeldUp: () => {
+      if (missing) {
+        setTried(true);
+        stop(null);
+      }
+      return missing !== null;
+    },
+    save: async (detailsFor) => {
+      if (folder) {
+        // It stays the chosen one, whatever the list says later.
+        pick(folder);
+      }
+      setProblem(null);
+      try {
+        const added = await send(detailsFor);
+        if (!added.already) {
+          keepUsed(added.folder);
+        }
+        await awaitThumbnail(added);
+        return added;
+      } catch (error: unknown) {
+        if (openRef.current) {
+          chosen.stopSaving();
+        }
+        throw error;
+      }
+    },
+    failed: (error) => {
+      const reason = savingProblemOf(error);
+      // What became of the file while it was sent, the picture tells itself.
+      stop(chosen.hasProblem() ? null : reason);
+      if (reason.about !== "file") {
+        // It may be gone, or have lost its mark.
+        list.reload();
+      }
+      if (reason.about === "kind" && folder) {
+        pick({ ...folder, mark: null, kind: null });
+        setTried(true);
+      }
+    },
   };
 }

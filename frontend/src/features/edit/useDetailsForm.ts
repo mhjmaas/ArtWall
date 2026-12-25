@@ -10,6 +10,7 @@ import {
   changeSession,
   knownNames,
   newSession,
+  withStart,
   type Resumed,
   type Session,
 } from "./editSession";
@@ -70,11 +71,16 @@ interface DetailsFormOptions<Saved> {
   snapshot: number | null;
   /** Whether there is something to save when nothing was changed. */
   savesUnchanged: boolean;
-  save: (details: DetailsToSave) => Promise<Saved>;
+  save: (
+    details: DetailsToSave,
+    /** The same for a start that only became known since. */
+    from: (start: FormStart) => DetailsToSave,
+  ) => Promise<Saved>;
   /** Saved, also when the user has left the form meanwhile. Then it is not open. */
   onSaved: (saved: Saved, stillOpen: boolean) => void;
-  /** Say why it was not saved, unless the fields tell it. */
-  problemOf: (error: unknown) => string;
+  /** Say why it was not saved, unless the fields tell it. Null when something else on
+   * the page does. */
+  problemOf: (error: unknown) => string | null;
 }
 
 export interface DetailsFormState {
@@ -84,6 +90,8 @@ export interface DetailsFormState {
   /** Counts how often saving was held up by a field that is not right. */
   stops: number;
   begin: (start: FormStart) => void;
+  /** Go on from another start, and keep what the user filled in. */
+  follow: (start: FormStart) => void;
   /** Go on with what was in the form before. */
   resume: (resumed: Resumed) => void;
 }
@@ -136,11 +144,16 @@ export function useDetailsForm<Saved>({
   const revise = (change: (values: FormValues) => FormValues) =>
     setSession((latest) => latest && changeSession(latest, change));
 
+  const detailsOf = (from: Session): DetailsToSave => {
+    const { changes, values } = reviewDraft(from.start, from, known);
+    return { changes, values, found: foundReferences(from.fills, changes) };
+  };
+
   const save = async () => {
     if (!session || !review || session.saving) {
       return;
     }
-    const { changes, values, changed, problems } = review;
+    const { changed, problems } = review;
     if (changed.size === 0 && !savesUnchanged) {
       return;
     }
@@ -153,8 +166,9 @@ export function useDetailsForm<Saved>({
     attemptRef.current = attempt;
     update({ tried: true, saving: true, error: null, refused: {} });
     try {
-      const found = foundReferences(session.fills, changes);
-      const saved = await saveIt({ changes, values, found });
+      const saved = await saveIt(detailsOf(session), (start) =>
+        detailsOf(withStart(session, start)),
+      );
       onSaved(saved, attemptRef.current === attempt);
     } catch (error: unknown) {
       if (attemptRef.current === attempt) {
@@ -232,6 +246,8 @@ export function useDetailsForm<Saved>({
     session,
     stops,
     begin: (start) => setSession(newSession(start)),
+    follow: (start) =>
+      setSession((latest) => latest && withStart(latest, start)),
     resume: update,
   };
 }

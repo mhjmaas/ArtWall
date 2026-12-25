@@ -21,6 +21,8 @@ interface EditFieldProps {
   /** Where the value came from. */
   origin: ShownOrigin | null;
   problem: string | undefined;
+  /** There is a problem that is told somewhere else. */
+  invalid?: boolean;
   /** What explains the field, somewhere else on the page. */
   noteId?: string;
   /** The label names a group of controls, and not a single one. */
@@ -35,6 +37,7 @@ export default function EditField({
   label,
   origin,
   problem,
+  invalid = false,
   noteId,
   group = false,
   found,
@@ -79,7 +82,7 @@ export default function EditField({
       {children({
         id,
         "aria-describedby": described.join(" ") || undefined,
-        "aria-invalid": problem !== undefined,
+        "aria-invalid": invalid || problem !== undefined,
       })}
       {found}
       {problem && (

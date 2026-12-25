@@ -40,8 +40,17 @@ Only Safari shows a TIFF. The page finds out by trying, and not by which browser
 
 `WorkPage` hangs the picture in a black frame of its own shape, as it will on the wall. `adding-work.css` has the sizes.
 
-- **Side by side**, from 1200px wide and 640px high: the card "Details" is 440px wide, 34px beside the picture, where the edit form hangs too. 30px under the picture, a label of its own has the folder and the name of the file: beside each other when the picture is at least 540px wide, and else below each other, 320 to 440px wide. "Back" and "Add picture" are at the foot of the card.
-- **Stacked**, in smaller windows: the picture is 300px wide, or 168px on phones, above the card. The folder and the name are at its end, after a line, and the buttons are on the ledge. When the folder has no mark, "Choose the kind" under it leads back up to that field.
+- **Side by side**, from 1200px wide and 640px high: the card "Details" is 440px wide, 34px beside the picture, where the edit form hangs too. With the lookup open it is 400px wide, and the lookup 344px, 34px beside it. 30px under the picture, a label of its own has the folder and the name of the file: beside each other when the picture is at least 540px wide, and else below each other, 320 to 440px wide. "Back" and "Add picture" are at the foot of the card.
+- **Stacked**, in smaller windows: the picture is 300px wide, or 168px on phones, above the card. The lookup takes the place of the card. The folder and the name are at the end of the card, after a line, and the buttons are on the ledge. When the folder has no mark, "Choose the kind" under it leads back up to that field.
+
+### The details
+
+The form is that of "Edit details" (`DetailsCard`), with the same fields, origins, and [lookup](artwork.md), and nothing has to be filled in. An empty title reads "No title yet", and an empty artist and year "Unknown".
+
+- It starts empty, and with what the picture tells once that has arrived, as "Your file". That never replaces what the user typed meanwhile.
+- "Back" keeps the details, the folder, and the kind.
+- "Sources" in the lookup opens Settings over the page, which waits as it is.
+- Escape closes the lookup or the list of folders first. It only leaves the page while nothing was filled in.
 
 ### The folder
 
@@ -56,6 +65,8 @@ Only Safari shows a TIFF. The page finds out by trying, and not by which browser
 
 ### The kind
 
+What there is to say about it stands under the row with the style, in the whole width of the form.
+
 | The folder | The field | Under it |
 | --- | --- | --- |
 | Has or follows a mark | "Art, as its folder" | "It is not art, so the Curator leaves it alone." for the other kinds, when the Curator has a model |
@@ -63,11 +74,11 @@ Only Safari shows a TIFF. The page finds out by trying, and not by which browser
 
 ### Saved as
 
-The name that the file will get, as the server tells it, and "Your own file, unchanged, with 4,032 × 3,024 pixels." When it gets a number: "Another picture in this folder has this name, so this one gets a number."
+The name that the file will get, as the server tells it while the user types, and "Your own file, unchanged, with 4,032 × 3,024 pixels." When it gets a number: "Another picture in this folder has this name, so this one gets a number."
 
 ### Adding it
 
-"Add picture" always works. With something missing it goes there, one at a time: the field gets the focus and a border of 3px, with "Choose a folder first." or "Choose what this picture is. Nobody marked its folder yet." in bold under it.
+"Add picture" always works. A field that is not right goes first, with the words of the edit form. With something missing it goes there, one at a time: the field gets the focus and a border of 3px, with "Choose a folder first." or "Choose what this picture is. Nobody marked its folder yet." in bold under it.
 
 Then it reads "Saving…", the fields have pale borders, and nothing can be changed. Leaving is possible, and the work hangs all the same.
 

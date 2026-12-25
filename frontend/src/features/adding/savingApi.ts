@@ -1,15 +1,11 @@
 /** The folders to choose from, the name that a picture gets there, and saving it. */
 
-import {
-  isCount,
-  isRecord,
-  RequestError,
-  requestValidated,
-} from "@/lib/api";
+import { isCount, isRecord, RequestError, requestValidated } from "@/lib/api";
 import {
   isCompleteArtwork,
   isKind,
   type CompleteArtwork,
+  type DetailChanges,
   type Kind,
 } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
@@ -73,16 +69,31 @@ function isNameToGet(value: unknown): value is NameToGet {
   );
 }
 
+/** What the name of the file is made of, as it was typed. */
+export interface TypedName {
+  title: string;
+  artist: string;
+  year: string;
+}
+
+/** As much as the server reads. A title or a name that long is not right anyway. */
+const MOST_LETTERS = 500;
+
 /** Ask what a picture would be called in a folder, or without one, in any. */
 export function requestName(
   id: string,
   folder: string | null,
+  typed: TypedName,
   signal: AbortSignal,
 ): Promise<NameToGet> {
-  const where =
-    folder === null ? "" : `?folder=${folder ? toAddress(folder) : ""}`;
+  const told = Object.entries({ ...typed, ...(folder !== null && { folder }) })
+    .map(([name, text]) => {
+      const most = name === "folder" ? text : text.slice(0, MOST_LETTERS);
+      return `${name}=${most ? toAddress(most) : ""}`;
+    })
+    .join("&");
   return requestValidated(
-    `${ADDRESS}/${id}/name${where}`,
+    `${ADDRESS}/${id}/name?${told}`,
     { signal },
     isNameToGet,
   );
@@ -105,20 +116,34 @@ function isSavedPicture(value: unknown): value is SavedPicture {
   );
 }
 
-/** Add a picture to a folder. With null, what it is follows the folder. */
+/** The details that the user changed, with the results that they came from. */
+export interface ChangedDetails {
+  changes: DetailChanges;
+  found: object;
+}
+
+/** A browser refuses more than 64 KiB for a page that is left. */
+const MOST_KEPT_ALIVE = 60_000;
+
+/** Add a picture to a folder. Without a kind, what it is follows the folder. */
 export function savePicture(
   id: string,
   folder: string,
-  kind: Kind | null,
+  { changes: { kind = null, ...details }, found }: ChangedDetails,
 ): Promise<SavedPicture> {
+  const body = JSON.stringify({
+    folder,
+    kind,
+    details: { ...details, found },
+  });
   return requestValidated(
     `${ADDRESS}/${id}/save`,
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ folder, kind }),
+      body,
       // It goes on when the page is left meanwhile.
-      keepalive: true,
+      keepalive: new Blob([body]).size <= MOST_KEPT_ALIVE,
     },
     isSavedPicture,
   );
@@ -178,4 +203,3 @@ export function addedWords({ already, waits, folder }: AddedPicture): string {
   const where = folder ? `“${folderName(folder)}”` : "your art folder";
   return `Added to ${where}.${waits ? " The Curator looks at it soon." : ""}`;
 }
-

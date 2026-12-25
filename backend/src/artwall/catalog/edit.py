@@ -88,7 +88,16 @@ class _Names:
 
 
 def apply_edit(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
-    """Return the artwork as a user left it, which makes it checked by them.
+    """Return the artwork as a user left it, which makes it checked by them."""
+    return replace(
+        with_changes(record, edit),
+        curation_status="checked-by-you",
+        match_not_confirmed=False,
+    )
+
+
+def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
+    """Return the artwork with what a user changed, and the origins of that.
 
     A value that is the same as before keeps its origin.
     """
@@ -126,8 +135,6 @@ def apply_edit(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
         removed_tags=tags.removed,
         collections=collections.names,
         removed_collections=collections.removed,
-        curation_status="checked-by-you",
-        match_not_confirmed=False,
         origins=Origins(
             fields=fields,
             tags=tags.origins,

@@ -11,6 +11,7 @@ import type { ChosenResult } from "./chosenResult";
 import DetailsFields from "./DetailsFields";
 import EditNotes from "./EditNotes";
 import FillBox from "./FillBox";
+import type { KindTold } from "@/lib/completeArtwork";
 import type { FolderKind } from "./folderKind";
 import type { DetailsForm } from "./useDetailsForm";
 
@@ -19,9 +20,11 @@ interface DetailsCardProps {
   id: string;
   heading: string;
   /** What saving does, below the fields. */
-  note: string;
+  note: string | null;
   form: DetailsForm;
   folderKind: FolderKind;
+  kindTold?: KindTold;
+  kindRef?: Ref<HTMLSelectElement>;
   /** Counts how often saving was held up by a field that is not right. */
   stops: number;
   /** The result that was picked from the lookup. */
@@ -32,6 +35,8 @@ interface DetailsCardProps {
   resultsBeside: boolean;
   onEscape: () => void;
   lookupButtonRef: Ref<HTMLButtonElement>;
+  /** What more there is to fill in, after the fields. */
+  end?: ReactNode;
   /** Stays in view at the foot of the card, with the buttons and what they say. */
   foot: ReactNode;
   ref?: Ref<HTMLElement>;
@@ -44,6 +49,8 @@ export default function DetailsCard({
   note,
   form,
   folderKind,
+  kindTold,
+  kindRef,
   stops,
   chosen,
   lookupOpen,
@@ -51,6 +58,7 @@ export default function DetailsCard({
   resultsBeside,
   onEscape,
   lookupButtonRef,
+  end,
   foot,
   ref,
 }: DetailsCardProps) {
@@ -109,9 +117,16 @@ export default function DetailsCard({
           form.save();
         }}
       >
-        <DetailsFields form={form} folderKind={folderKind} chosen={chosen} />
+        <DetailsFields
+          form={form}
+          folderKind={folderKind}
+          kindTold={kindTold}
+          kindRef={kindRef}
+          chosen={chosen}
+        />
       </form>
       <EditNotes form={form} note={note} />
+      {end}
       {foot}
     </section>
   );

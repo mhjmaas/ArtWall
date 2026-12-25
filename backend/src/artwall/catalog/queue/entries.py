@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from artwall.artworks.record import CurationStatus
-from artwall.catalog.choices import EVERYTHING, Choices, from_words
+from artwall.catalog.choices import EVERYTHING, FIRST_LOOK, Choices, from_words
 from artwall.catalog.curation import without_a_match
 
 Place = Literal["first", "chosen", "rest"]
@@ -18,6 +18,12 @@ Place = Literal["first", "chosen", "rest"]
 # then those that a user chose, then the rest in the order of the wall.
 FIRST, CHOSEN, REST = 0, 1, 2
 PLACES: dict[Place, int] = {"first": FIRST, "chosen": CHOSEN, "rest": REST}
+# A work has a value that came from a source. The Curator left none on a work that it did
+# not curate, so there a user took it from a lookup.
+_HAS_FOUND = (
+    "EXISTS (SELECT 1 FROM json_each(origins, '$.fields')"
+    " WHERE json_extract(value, '$.type') = 'source')"
+)
 # How often a work is tried before the Curator gives up on it.
 MOST_TRIES = 3
 
@@ -35,9 +41,10 @@ class Queued:
 
 def _combined(stored: str | None, new: Choices | None) -> str | None:
     """Combine what to look at: None, for everything, wins."""
-    if stored is None or new is None or new == EVERYTHING:
+    if stored is None or new is None:
         return None
-    return json.dumps(sorted({*json.loads(stored), *new.as_words()}))
+    both = from_words(json.loads(stored)).combined_with(new)
+    return None if both == EVERYTHING else json.dumps(both.as_words())
 
 
 def add(
@@ -49,7 +56,8 @@ def add(
     """Queue works of art, all at once, and return how many are now waiting.
 
     A work that waits already is not added twice: it moves up to the place, and
-    its choices are combined. Works that are no art are left out.
+    its choices are combined. Works that are no art are left out. Without choices, all
+    of it is looked at, and only in the first place does a user ask for that again.
     """
     rank = PLACES[place]
     # The rest goes in the order of the wall alone.
@@ -62,11 +70,15 @@ def add(
     count = 0
     for artwork_id in artwork_ids:
         art = connection.execute(
-            "SELECT curation_status FROM artworks WHERE id = ? AND kind = 'art'",
+            f"SELECT curation_status, {_HAS_FOUND} AS has_found FROM artworks"
+            " WHERE id = ? AND kind = 'art'",
             (artwork_id,),
         ).fetchone()
         if art is None:
             continue
+        wanted = choices
+        if choices is None and place != "first" and art["has_found"]:
+            wanted = FIRST_LOOK
         stored = connection.execute(
             "SELECT place, added, choices FROM curator_queue WHERE artwork_id = ?",
             (artwork_id,),
@@ -75,7 +87,7 @@ def add(
             connection.execute(
                 "INSERT INTO curator_queue"
                 " (artwork_id, place, added, choices, earlier) VALUES (?, ?, ?, ?, ?)",
-                (artwork_id, rank, added, _combined("[]", choices), art[0]),
+                (artwork_id, rank, added, _combined("[]", wanted), art[0]),
             )
         else:
             moves = rank < stored["place"] or place == "first"
@@ -86,7 +98,7 @@ def add(
                 (
                     rank if moves else stored["place"],
                     added if moves else stored["added"],
-                    _combined(stored["choices"], choices),
+                    _combined(stored["choices"], wanted),
                     place == "first",
                     artwork_id,
                 ),
@@ -102,16 +114,22 @@ def add(
 def add_not_curated(connection: sqlite3.Connection) -> int:
     """Queue all art that is not curated, as the rest. Such art that waits already
     is curated in full."""
-    connection.execute(
-        "UPDATE curator_queue SET choices = NULL WHERE earlier = 'not-curated'"
-    )
+    for artwork_id, choices, has_found in connection.execute(
+        f"SELECT artwork_id, choices, {_HAS_FOUND} FROM curator_queue"
+        " JOIN artworks ON id = artwork_id"
+        " WHERE earlier = 'not-curated' AND choices IS NOT NULL"
+    ).fetchall():
+        connection.execute(
+            "UPDATE curator_queue SET choices = ? WHERE artwork_id = ?",
+            (_combined(choices, FIRST_LOOK if has_found else None), artwork_id),
+        )
     cursor = connection.execute(
-        """
-        INSERT OR IGNORE INTO curator_queue (artwork_id, place, added)
-        SELECT id, ?, 0 FROM artworks
+        f"""
+        INSERT OR IGNORE INTO curator_queue (artwork_id, place, added, choices)
+        SELECT id, ?, 0, CASE WHEN {_HAS_FOUND} THEN ? END FROM artworks
         WHERE kind = 'art' AND curation_status = 'not-curated'
         """,
-        (REST,),
+        (REST, json.dumps(FIRST_LOOK.as_words())),
     )
     connection.execute(
         "UPDATE artworks SET curation_status = 'waiting'"

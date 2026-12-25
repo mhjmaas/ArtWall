@@ -9,7 +9,6 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
 
 from artwall.app import create_app
 from artwall.core.config import Settings
@@ -19,6 +18,7 @@ from support.files import file_snapshot
 from support.list_requests import add, rename
 from support.pictures_to_add import (
     ADDRESS,
+    described,
     folders,
     hidden_files,
     picture,
@@ -81,18 +81,6 @@ def everything(client: TestClient) -> dict[str, Any]:
         ],
         "counts": [status[name] for name in ("count", "missing", "missing_copies")],
     }
-
-
-def described(title: str | None, artist: str | None) -> bytes:
-    """Return a photo with details, taken in 2024."""
-    exif = Image.Exif()
-    if title:
-        exif[270] = title
-    if artist:
-        exif[315] = artist
-    exif[40094] = "Sea;Boats".encode("utf-16-le")
-    exif[306] = "2024:05:06 07:08:09"
-    return picture(exif=exif)
 
 
 @pytest.mark.parametrize("folder", ["", "Albums", "Albums/Nested"])

@@ -4,7 +4,7 @@ import type { Problems, SingleField } from "@/lib/completeArtwork";
 import { inOrder } from "@/lib/sortOrder";
 import type { KnownNames } from "./editRules";
 import { draftOf, type Draft, type FormStart } from "./formStart";
-import { NO_FILLS, type FormValues } from "./foundValues";
+import { NO_FILLS, type Fill, type FormValues } from "./foundValues";
 import { nameKey } from "@/lib/searchText";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
 import { UNKNOWN_ARTIST } from "@/lib/wallState";
@@ -27,10 +27,7 @@ export interface Session extends FormValues {
 }
 
 /** What goes into the form to go on with what was in it before. */
-export type Resumed = Pick<
-  Session,
-  "draft" | "fills" | "before" | "elsewhere"
->;
+export type Resumed = Pick<Session, "draft" | "fills" | "before" | "elsewhere">;
 
 export function newSession(start: FormStart): Session {
   return {
@@ -76,6 +73,56 @@ export function changeSession(
     Object.entries(session.refused).filter(([field]) => !changed.has(field)),
   );
   return { ...session, draft, fills, refused, error: null };
+}
+
+/** Put another start under what a found value replaced, when that was the start. */
+function movedFill(fill: Fill, from: string, to: string): Fill {
+  const { before } = fill;
+  return {
+    ...fill,
+    before: before.fill
+      ? { ...before, fill: movedFill(before.fill, from, to) }
+      : { ...before, text: before.text === from ? to : before.text },
+  };
+}
+
+/** Go on from another start, which became known since the form opened. It never
+ * replaces what the user filled in. */
+export function withStart(session: Session, start: FormStart): Session {
+  const from = draftOf(session.start);
+  const to = draftOf(start);
+  const { fills } = session;
+  const draft = { ...session.draft };
+  const fields = { ...fills.fields };
+  for (const field of [
+    "title",
+    "artist",
+    "year",
+    "style",
+    "description",
+  ] as const) {
+    const fill = fields[field];
+    if (fill) {
+      fields[field] = movedFill(fill, from[field], to[field]);
+    } else if (draft[field] === from[field]) {
+      draft[field] = to[field];
+    }
+  }
+  for (const field of ["tags", "collections"] as const) {
+    const before = new Set(from[field].map(nameKey));
+    const left = new Set(draft[field].map(nameKey));
+    const kept = to[field].filter((name) => {
+      const key = nameKey(name);
+      return left.has(key) || !before.has(key);
+    });
+    const there = new Set(kept.map(nameKey));
+    const added = draft[field].filter((name) => {
+      const key = nameKey(name);
+      return !before.has(key) && !there.has(key);
+    });
+    draft[field] = [...kept, ...added];
+  }
+  return { ...session, start, draft, fills: { ...fills, fields } };
 }
 
 /** The names that a user may choose from, by how often they are used. */

@@ -14,14 +14,20 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Protocol
 
-from artwall.art_root.file_names import with_named_details
+from artwall.art_root.file_names import title_fallback
+from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
-from artwall.artworks.origins import USER, Origins
-from artwall.artworks.record import ArtworkKind, ArtworkRecord, make_artwork_id
+from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import search_paths
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.conditions import Condition, file_is_inside
+from artwall.catalog.edit import (
+    ArtworkEdit,
+    add_to_lists,
+    spelled_as_listed,
+    with_changes,
+)
 from artwall.catalog.file_names import is_reading
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.table import StoredFile, add_files
@@ -31,7 +37,7 @@ from artwall.catalog.folder_marks import (
     mark_of,
     read_marks,
 )
-from artwall.catalog.lists.changes import following_lists
+from artwall.catalog.lists.changes import tags_following_lists
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
@@ -68,8 +74,9 @@ class NewFile(Protocol):
         """Return names that are free in the folder, one after the other, beside those
         that the catalog knows there."""
 
-    def described_as(self, name: str, reads_names: bool) -> ArtworkRecord:
-        """Return the new work that a scan would make of it under this name."""
+    def described_as(self, name: str) -> ArtworkRecord:
+        """Return the new work that it is under this name, with what the user saw first
+        in the form. Its title is empty when nothing told it."""
 
     def give_name(self, name: str) -> ImageFile:
         """Give it this name, and return it as it is then. Raises FileExistsError when
@@ -103,9 +110,18 @@ class ArtAdder:
         with connect_database(self.data_dir, self.db_path) as connection:
             return _known_names(connection, folder)
 
-    def add(self, file: NewFile, kind: ArtworkKind | None) -> ArtworkRecord:
-        """Add a new work with everything that belongs to it, and give its file its
-        name last. With None, its kind follows its folder.
+    def told_by(self, picture: Path, name: str) -> ToldDetails:
+        """Return the details that a picture and its name tell, as a scan would read
+        them now."""
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            told = read_told_details(picture, name, bool(is_reading(connection)))
+            return replace(told, tags=tags_following_lists(connection, told.tags))
+
+    def add(self, file: NewFile, edit: ArtworkEdit) -> ArtworkRecord:
+        """Add a new work with everything that belongs to it, and what the user changed
+        in the form, and give its file its name last. Without a kind in the edit, that
+        follows its folder.
 
         Raises AlreadyThereError, KnownAsMissingError, KindNotChosenError, and what
         giving the name raises. Then the catalog is as it was, and the caller takes the
@@ -117,7 +133,7 @@ class ArtAdder:
             _check_new(connection, file.sha256)
             for name in file.free_names(_known_names(connection, file.folder)):
                 connection.execute("SAVEPOINT under_this_name")
-                work = _hang(connection, file, name, kind)
+                work = _hang(connection, file, name, edit)
                 try:
                     named = file.give_name(name)
                 except FileExistsError:
@@ -154,24 +170,20 @@ def _known_names(connection: sqlite3.Connection, folder: str) -> set[str]:
 
 
 def _hang(
-    connection: sqlite3.Connection, file: NewFile, name: str, kind: ArtworkKind | None
+    connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
 ) -> str:
     """Add the work with its file under this name, and return its Artwork ID."""
-    reads_names = bool(is_reading(connection))
-    work = file.described_as(name, reads_names)
-    if reads_names:
-        work = with_named_details(work, [work.relative_path])
-    work = following_lists(connection)(work)
     mark = mark_of(file.folder, read_marks(connection))
-    if kind is None and mark is None:
+    if edit.changes.get("kind") is None and mark is None:
         raise KindNotChosenError
     folder_kind = mark or UNMARKED_ROOT
     work = replace(
-        work,
-        folder_kind=folder_kind,
-        kind=kind or folder_kind,
-        origins=Origins(fields={} if kind is None else {"kind": USER}),
+        file.described_as(name), folder_kind=folder_kind, kind=folder_kind
     )
+    work = with_changes(work, spelled_as_listed(connection, work, edit))
+    work = _called_after_file(work)
+    if _is_all_filled_in(work):
+        work = replace(work, curation_status="checked-by-you")
     rank = _make_room(connection, work.relative_path)
     _insert(connection, work, rank)
     add_files(
@@ -193,10 +205,12 @@ def _hang(
     )
     _take_missing_copies(connection, work)
     for tag in work.tags:
-        add_entry(connection, "tag", tag, from_files=True)
+        if tag not in work.origins.tags:
+            add_entry(connection, "tag", tag, from_files=True)
+    add_to_lists(connection, work)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
-    if was_started(connection):
+    if work.curation_status != "checked-by-you" and was_started(connection):
         add_to_queue(connection, [work.id], "chosen", None)
     # The time of the last scan stays, because scans trust older files by it.
     connection.execute(
@@ -204,6 +218,31 @@ def _hang(
     )
     advance_snapshot(connection)
     return work.id
+
+
+def _called_after_file(work: ArtworkRecord) -> ArtworkRecord:
+    """Give a work without a title the name of its file, as a scan does, and forget that
+    a name told what the user changed since."""
+    names_read = {
+        field: path
+        for field, path in work.names_read.items()
+        if field not in work.origins.fields
+    }
+    if work.title:
+        return replace(work, names_read=names_read)
+    if "title" not in work.origins.fields:
+        names_read["title"] = work.relative_path
+    return replace(
+        work,
+        title=title_fallback(work.relative_path),
+        title_from_name=True,
+        names_read=names_read,
+    )
+
+
+def _is_all_filled_in(work: ArtworkRecord) -> bool:
+    """Tell whether the Curator would have nothing to find, wherever it came from."""
+    return bool(work.artist and work.year and work.style and work.description)
 
 
 def _make_room(connection: sqlite3.Connection, relative_path: str) -> int:

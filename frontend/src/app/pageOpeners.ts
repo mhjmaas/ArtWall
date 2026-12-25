@@ -1,17 +1,29 @@
 import {
+  pushEntry,
   replaceEntry,
+  wasOpenedFromAdding,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
 import { WALL, type View } from "@/lib/navigation/navigationView";
 import {
   addingPath,
   curatorPath,
+  currentLocation,
   firstSetupPath,
   setupPath,
 } from "@/lib/navigation/routing";
 import { SETUP_START } from "@/lib/navigation/setupPlace";
 import type { FilterState } from "@/lib/wallState";
 import type { useArtworkEntry } from "./useArtworkEntry";
+
+/** Between a picture that is being added and Settings over it, the one or the other
+ * shows, and the picture stays. Null when the browser went anywhere else. */
+export function stillAddingAfter(view: View): View | null {
+  const { adding, setup } = currentLocation();
+  return view.adding && (adding || (setup && wasOpenedFromAdding()))
+    ? { ...view, setup }
+    : null;
+}
 
 interface PageOpenersOptions {
   artworkEntry: ReturnType<typeof useArtworkEntry>;
@@ -86,6 +98,14 @@ export function pageOpeners({
     }
   };
 
+  /** Open a part of Settings over the picture that is being added, which waits as it
+   * is with its details. */
+  const openSetupFromAdding = (part: string) => {
+    const place = { part, level: null };
+    pushEntry({ openedFromAdding: true }, setupPath(filters, place));
+    setView({ ...view, setup: place });
+  };
+
   return {
     openSetup,
     openCurator,
@@ -95,5 +115,6 @@ export function pageOpeners({
     openCuratorFromFirstSetup,
     openSetupFromCurator,
     openSetupFromArtwork,
+    openSetupFromAdding,
   };
 }

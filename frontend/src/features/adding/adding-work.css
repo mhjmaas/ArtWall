@@ -47,23 +47,37 @@
   }
 
   /* Above the evening light that falls around the frame. */
-  .adding-card {
+  .adding-work > :is(.edit-form, .lookup-panel, .folder-picker) {
     position: relative;
     z-index: 1;
     box-sizing: border-box;
     flex: none;
     width: 100%;
     max-width: 45rem;
+  }
+
+  .adding-card {
     padding: 18px 20px 20px;
+  }
+
+  /* The folders come from the right, and the form from where the user was. */
+  .adding-card[data-from],
+  .adding-work[data-from] > .edit-form {
     animation: card-words-come var(--duration-lift) var(--ease-settle);
   }
 
-  .adding-card[data-from="right"] {
+  .adding-card[data-from="right"],
+  .adding-work[data-from="right"] > .edit-form {
     --card-way: 44px 0;
   }
 
-  .adding-card[data-from="left"] {
+  .adding-work[data-from="left"] > .edit-form {
     --card-way: -44px 0;
+  }
+
+  /* What the kind says, such as "AI image, as its folder", is there in full. */
+  .adding-work .edit-row-kind {
+    grid-template-columns: minmax(130px, 1fr) minmax(0, max-content);
   }
 
   .adding-card h1 {
@@ -82,7 +96,7 @@
     gap: 14px;
   }
 
-  .adding-details > .adding-destination {
+  .edit-form > .adding-destination {
     margin-top: 18px;
     padding-top: 12px;
     border-top: 1px solid var(--color-label-line);
@@ -195,13 +209,14 @@
   @media (width >= 75rem) and (height >= 40rem) {
     .adding-work {
       --card-top: max(20px, (var(--wall-height) - 742px) / 2);
-      --picture-max-width: calc(100cqi - 2 * 76px - 34px - 440px);
+      --form-width: 440px;
+      --picture-max-width: calc(100cqi - 2 * 76px - 34px - var(--form-width));
       /* The label under it needs the rest, with a problem on it too. */
       --picture-max-height: calc(var(--wall-height) - 340px);
 
       display: grid;
       flex: 1 1 0;
-      grid-template: minmax(0, 1fr) / auto 440px;
+      grid-template: minmax(0, 1fr) / auto var(--form-width);
       align-items: start;
       justify-content: center;
       gap: 0 34px;
@@ -215,13 +230,19 @@
       align-items: flex-start;
       gap: 30px;
       align-self: center;
+      /* Room for the label, which would else hang over the form. */
+      width: max(var(--picture-width), 320px);
+    }
+
+    .adding-hung {
+      width: var(--picture-width);
     }
 
     .adding-side > .adding-destination {
       position: relative;
       z-index: 1;
       box-sizing: border-box;
-      width: clamp(320px, 100cqi, 440px);
+      width: min(100cqi, 440px);
       padding: 14px 20px 15px;
     }
 
@@ -234,17 +255,14 @@
       }
     }
 
-    .adding-card {
-      display: flex;
-      flex-direction: column;
+    .adding-work > :is(.edit-form, .lookup-panel, .folder-picker) {
       max-height: calc(100% - 2 * var(--card-top));
       margin-top: var(--card-top);
     }
 
-    .adding-details {
-      overflow-y: auto;
-      scrollbar-color: var(--surface-soft) transparent;
-      scrollbar-width: thin;
+    .adding-card {
+      display: flex;
+      flex-direction: column;
     }
 
     .folder-picker {

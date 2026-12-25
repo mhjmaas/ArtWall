@@ -5,6 +5,7 @@ import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import { artworkBehindSetup } from "@/lib/navigation/historyEntry";
 import {
+  addingPath,
   curatorPath,
   detailPath,
   firstSetupPath,
@@ -79,7 +80,8 @@ export default function App() {
   });
 
   // The setup opens by itself once, on the first visit to the wall.
-  const atWall = !detail && !setup && !curator && !firstSetup && !adding && !trip;
+  const atWall =
+    !detail && !setup && !curator && !firstSetup && !adding && !trip;
   useEffect(() => {
     if (neverOpened && atWall) {
       navigation.startFirstSetup();
@@ -99,7 +101,9 @@ export default function App() {
       frames={frames}
       back={
         artworkId === null
-          ? { label: "Back to the wall", href: wallPath(filters) }
+          ? adding
+            ? { label: "Back to your picture", href: addingPath(filters) }
+            : { label: "Back to the wall", href: wallPath(filters) }
           : {
               // After a reload, the form is not there any more.
               label: navigation.view.editing
@@ -115,7 +119,8 @@ export default function App() {
       onClose={navigation.closePage}
     />
   );
-  if (setupPage && !detail) {
+  const addsPicture = adding && toAdd.picture;
+  if (setupPage && !detail && !addsPicture) {
     return setupPage;
   }
 
@@ -157,23 +162,30 @@ export default function App() {
     );
   }
 
-  if (adding && toAdd.picture) {
+  if (addsPicture) {
     return (
-      <AddingScreen
-        picture={toAdd.picture}
-        chosen={toAdd}
-        frames={frames}
-        filters={filters}
-        onAdded={(picture) => {
-          setAdded({
-            artwork: picture.artwork,
-            words: addedWords(picture),
-            from: placeOfPicture(),
-          });
-          navigation.openAdded(picture.artwork.id);
-        }}
-        onClose={navigation.closePage}
-      />
+      <>
+        <AddingScreen
+          picture={addsPicture}
+          chosen={toAdd}
+          frames={frames}
+          filters={filters}
+          snapshot={state.snapshot}
+          covered={setup !== null}
+          sourcesHref={setupPath(filters, { part: SOURCES_PART, level: null })}
+          onOpenSources={() => navigation.openSetupFromAdding(SOURCES_PART)}
+          onAdded={(picture) => {
+            setAdded({
+              artwork: picture.artwork,
+              words: addedWords(picture),
+              from: placeOfPicture(),
+            });
+            navigation.openAdded(picture.artwork.id);
+          }}
+          onClose={navigation.closePage}
+        />
+        {setupPage}
+      </>
     );
   }
 

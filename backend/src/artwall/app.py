@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from artwall.adding.router import create_adding_router
 from artwall.adding.saving import Saving
 from artwall.adding.waiting import PicturesToAdd
+from artwall.catalog.files.adding import ArtAdder
 from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
@@ -147,9 +148,16 @@ def create_app(
         web_spent_until=web.spent_until,
     )
 
-    pictures_to_add = PicturesToAdd(settings.data_dir)
+    pictures_to_add = PicturesToAdd(
+        settings.data_dir, ArtAdder(settings.data_dir).told_by
+    )
     saving = Saving(
-        settings.art_root, catalog, pictures_to_add, scan_manager, follow_edit
+        settings.art_root,
+        catalog,
+        pictures_to_add,
+        scan_manager,
+        recent,
+        follow_edit,
     )
 
     household = Household(

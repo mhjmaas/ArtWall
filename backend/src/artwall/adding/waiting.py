@@ -14,9 +14,9 @@ import secrets
 import shutil
 import threading
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 from fastapi.concurrency import run_in_threadpool
@@ -29,7 +29,9 @@ from artwall.adding.exceptions import (
     too_large,
 )
 from artwall.adding.limits import DISK_FULL, MAX_BYTES, MIN_FREE_BYTES
+from artwall.adding.names import name_on_device
 from artwall.adding.reading import PictureFacts, make_preview, read_picture
+from artwall.art_root.new_picture import ToldDetails
 
 logger = logging.getLogger(__name__)
 
@@ -51,6 +53,9 @@ class StoredPicture:
     name: str
     """What the file was called on the user's device."""
     facts: PictureFacts
+    told: ToldDetails = field(default_factory=ToldDetails)
+    """What the form starts with. It stays the same, because what the user changed is
+    compared with it."""
     saved_as: str | None = None
     """The Artwork ID that it got. Its file is in the art root then, and this answer is
     kept for as long as the picture would have been, for who did not hear it."""
@@ -80,8 +85,12 @@ def free_bytes(folder: Path) -> int:
 class PicturesToAdd:
     """Receives pictures, and keeps each until a day after it was last used."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(
+        self, data_dir: Path, told_by: Callable[[Path, str], ToldDetails]
+    ) -> None:
+        """Take also what reads the details that a picture and its name tell."""
         self._root = data_dir / _FOLDER
+        self._told_by = told_by
         # Reading one can take 500 MB of memory.
         self._reading = threading.Lock()
         # Keeps one that is being used from being removed as too old.
@@ -230,7 +239,9 @@ class PicturesToAdd:
 
     def _keep(self, folder: Path, id_: str, name: str) -> PictureToAdd:
         with self._reading:
-            stored = StoredPicture(name, read_picture(folder / _ORIGINAL))
+            facts = read_picture(folder / _ORIGINAL)
+        told = self._told_by(folder / _ORIGINAL, name_on_device(name, facts.format))
+        stored = StoredPicture(name, facts, told)
         about = folder / _ABOUT
         with _room_for_it():
             about.write_bytes(_STORED.dump_json(stored))

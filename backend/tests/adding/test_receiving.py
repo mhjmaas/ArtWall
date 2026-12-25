@@ -35,6 +35,7 @@ def test_a_picture_waits_outside_the_art_root(
         "turned": False,
         "has_date": False,
         "has_place": False,
+        "details": {"title": None, "artist": None, "year": None, "tags": []},
     }
     # Byte for byte.
     assert content in [path.read_bytes() for path in waiting_files(settings)]

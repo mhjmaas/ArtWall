@@ -1,0 +1,38 @@
+/* Looking up a picture that is added: the lookup beside the form where there is room,
+   and else in its place. */
+
+@layer components {
+  /* The lookup comes in and goes as beside an artwork (detail-lookup.css). */
+  :root[data-edit^="lookup"] {
+    .adding-hung > .framed-picture {
+      view-transition-name: edit-artwork;
+    }
+
+    .adding-side > .adding-destination {
+      view-transition-name: adding-destination;
+    }
+
+    .adding-work > :is(.edit-form, .folder-picker) {
+      view-transition-name: edit-form;
+    }
+
+    .adding-work > .lookup-panel {
+      view-transition-name: edit-lookup;
+    }
+  }
+
+  @media (width >= 75rem) and (height >= 40rem) {
+    /* The label under the picture stays at least 320px wide. */
+    .adding-work:has(> .lookup-panel) {
+      --form-width: 400px;
+      --lookup-width: 344px;
+      --edge: clamp(28px, 20vw - 212px, 76px);
+      --picture-max-width: calc(
+        100cqi - 2 * var(--edge) - 2 * 34px - var(--form-width) -
+          var(--lookup-width)
+      );
+
+      grid-template-columns: auto var(--form-width) var(--lookup-width);
+    }
+  }
+}

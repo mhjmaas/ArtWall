@@ -1,28 +1,45 @@
 import { useEffect, useState } from "react";
-import { requestName, type NameToGet } from "./savingApi";
+import { requestName, type NameToGet, type TypedName } from "./savingApi";
 
-/** Ask the server what the picture would be called in a folder. Null until it told,
- * and when it cannot tell: saving it says why. */
+const WHILE_TYPING_MS = 250;
+
+/** Ask the server what the picture would be called in a folder, with what is typed in
+ * the form. Null until it told, and when it cannot tell: saving it says why. */
 export function useNameToGet(
   id: string | null,
   folder: string | null,
+  { title, artist, year }: TypedName,
 ): NameToGet | null {
   const [found, setFound] = useState<{
     id: string;
     folder: string | null;
     name: NameToGet;
   } | null>(null);
+  const isFirst = found?.id !== id || found.folder !== folder;
   useEffect(() => {
     if (id === null) {
       return;
     }
     const controller = new AbortController();
-    requestName(id, folder, controller.signal).then(
-      (name) => setFound({ id, folder, name }),
-      () => undefined,
-    );
-    return () => controller.abort();
-  }, [id, folder]);
-  // Not the one of the folder before.
-  return found?.id === id && found.folder === folder ? found.name : null;
+    const ask = () =>
+      void requestName(
+        id,
+        folder,
+        { title, artist, year },
+        controller.signal,
+      ).then(
+        (name) => setFound({ id, folder, name }),
+        () => undefined,
+      );
+    const timer = window.setTimeout(ask, isFirst ? 0 : WHILE_TYPING_MS);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [id, folder, title, artist, year]);
+  if (found === null || found.id !== id) {
+    return null;
+  }
+  // Whether it is taken is only known of the folder that was asked about.
+  return isFirst ? { ...found.name, numbered: false } : found.name;
 }

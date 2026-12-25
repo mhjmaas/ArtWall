@@ -103,6 +103,23 @@ export interface DetailChanges {
   collections?: string[];
 }
 
+/** What a picture to add and the name of its file tell about the work. */
+export interface ToldDetails {
+  title: string | null;
+  artist: string | null;
+  year: number | null;
+  tags: string[];
+}
+
+/** What a picture to add says about its kind, below the field. */
+export interface KindTold {
+  words: string | null;
+  /** The words tell what is wrong. */
+  wrong: boolean;
+  /** Nothing else tells the kind, so the user has to. */
+  needed: boolean;
+}
+
 function isOrigin(value: unknown): value is Origin {
   return (
     isRecord(value) &&

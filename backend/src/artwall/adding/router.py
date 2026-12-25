@@ -18,7 +18,7 @@ from artwall.adding.exceptions import (
     SavingProblemError,
     SavingProblemKind,
 )
-from artwall.adding.saving import Saving
+from artwall.adding.saving import Saving, TypedName
 from artwall.adding.schemas import (
     FoldersToChooseOut,
     NameToGetOut,
@@ -123,11 +123,14 @@ def create_adding_router(
     def name(
         picture_id: str,
         folder: Annotated[Addressed | None, Query(max_length=4096)] = None,
+        title: Annotated[Addressed | None, Query(max_length=4096)] = None,
+        artist: Annotated[Addressed | None, Query(max_length=4096)] = None,
+        year: Annotated[Addressed | None, Query(max_length=100)] = None,
     ) -> NameToGetOut:
-        """Tell the name that a picture would get in a folder, or without one, what is
-        left of its own name."""
+        """Tell the name that a picture would get in a folder, or in any without one,
+        with these details. One that is left out is as the picture came."""
         try:
-            found = saving.name_in(picture_id, folder)
+            found = saving.name_in(picture_id, folder, TypedName(title, artist, year))
         except PictureGoneError as error:
             raise _gone() from error
         except SavingProblemError as problem:
@@ -138,7 +141,9 @@ def create_adding_router(
     def save(picture_id: str, wanted: SaveInput) -> SavedPictureOut:
         """Add a picture to a folder, or return the work that it is already."""
         try:
-            saved = saving.save(picture_id, wanted.folder, wanted.kind)
+            saved = saving.save(
+                picture_id, wanted.folder, wanted.kind, wanted.details
+            )
         except PictureGoneError as error:
             raise _gone() from error
         except SavingProblemError as problem:

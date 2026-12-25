@@ -34,6 +34,18 @@ def text(page: Page, name: str) -> Locator:
     return page.get_by_role("textbox", name=name, exact=True)
 
 
+def origins(page: Page) -> Locator:
+    """Return the words of every field that tell where its value came from."""
+    return page.locator(".edit-origin")
+
+
+def origin(page: Page, field: str) -> str | None:
+    """Return where the form says that a value came from, if it does."""
+    shown = page.locator(".edit-field", has_text=field).first
+    names = shown.locator(origins(page)).all_inner_texts()
+    return names[0].replace("From:", "").strip() if names else None
+
+
 def form(page: Page) -> Locator:
     """Return the form with its heading."""
     return page.get_by_role("region", name="Edit details")

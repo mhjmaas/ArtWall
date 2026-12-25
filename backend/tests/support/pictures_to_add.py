@@ -95,25 +95,52 @@ def waiting_files(settings: Settings) -> list[Path]:
     return sorted(path for path in root.rglob("*") if path.is_file())
 
 
+def described(
+    title: str | None, artist: str | None = None, tags: str = "Sea;Boats"
+) -> bytes:
+    """Return a photo with details, taken in 2024."""
+    exif = Image.Exif()
+    if title:
+        exif[270] = title
+    if artist:
+        exif[315] = artist
+    exif[40094] = tags.encode("utf-16-le")
+    exif[306] = "2024:05:06 07:08:09"
+    return picture(exif=exif)
+
+
 def save(
-    client: TestClient, id: str, folder: str = "Albums", kind: str | None = "art"
+    client: TestClient,
+    id: str,
+    folder: str = "Albums",
+    kind: str | None = "art",
+    **details: Any,
 ) -> httpx.Response:
-    """Ask to add a picture to a folder."""
-    return client.post(f"{ADDRESS}/{id}/save", json={"folder": folder, "kind": kind})
+    """Ask to add a picture to a folder, with the details that the user changed."""
+    wanted = {"folder": folder, "kind": kind, "details": details}
+    return client.post(f"{ADDRESS}/{id}/save", json=wanted)
 
 
 def saved(
-    client: TestClient, id: str, folder: str = "Albums", kind: str | None = "art"
+    client: TestClient,
+    id: str,
+    folder: str = "Albums",
+    kind: str | None = "art",
+    **details: Any,
 ) -> Any:
     """Add a picture to a folder, and return the answer with its work."""
-    answer = save(client, id, folder, kind)
+    answer = save(client, id, folder, kind, **details)
     assert answer.status_code == 200, answer.text
     return answer.json()
 
 
-def name_for(client: TestClient, id: str, folder: str | None = "Albums") -> Any:
-    """Return the name that a picture would get in a folder, or in any."""
+def name_for(
+    client: TestClient, id: str, folder: str | None = "Albums", **typed: str
+) -> Any:
+    """Return the name that a picture would get in a folder, or in any, with what is
+    typed in the form."""
     params = {} if folder is None else {"folder": folder and to_address(folder)}
+    params |= {field: text and to_address(text) for field, text in typed.items()}
     answer = client.get(f"{ADDRESS}/{id}/name", params=params)
     assert answer.status_code == 200, answer.text
     return answer.json()

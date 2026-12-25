@@ -2,6 +2,7 @@ import { useId, type Ref } from "react";
 import { folderLabel } from "@/features/adding/folders/folderTree";
 import type { PictureToAdd } from "./pictureToAdd";
 import type { NewWork } from "./useNewWork";
+import type { TypedName } from "./savingApi";
 import { useNameToGet } from "./useNameToGet";
 
 const count = (pixels: number) => pixels.toLocaleString("en");
@@ -9,6 +10,9 @@ const count = (pixels: number) => pixels.toLocaleString("en");
 interface FileDestinationProps {
   picture: PictureToAdd;
   work: NewWork;
+  /** What the file is named after. */
+  typed: TypedName;
+  saving: boolean;
   folderRef: Ref<HTMLButtonElement>;
   picking: boolean;
   onPick: () => void;
@@ -20,14 +24,16 @@ interface FileDestinationProps {
 export default function FileDestination({
   picture,
   work,
+  typed,
+  saving,
   folderRef,
   picking,
   onPick,
   onAskKind,
 }: FileDestinationProps) {
   const id = useId();
-  const { folder, problem, missing, saving, asksKind } = work;
-  const name = useNameToGet(picture.id, folder?.path ?? null);
+  const { folder, problem, missing, asksKind } = work;
+  const name = useNameToGet(picture.id, folder?.path ?? null, typed);
   const loading = work.list.folders === null && work.list.error === null;
   const wrong =
     missing === "folder"

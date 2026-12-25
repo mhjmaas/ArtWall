@@ -106,6 +106,11 @@
     padding-inline: 10.5px;
   }
 
+  /* The arrow keeps its room. */
+  .select-field[aria-invalid="true"] {
+    padding-inline-end: 32.5px;
+  }
+
   textarea.edit-input {
     resize: vertical;
     font-size: 1rem;
@@ -115,6 +120,14 @@
     margin: 4px 0 0;
     font-size: 0.9375rem;
     font-weight: 700;
+    line-height: 1.35;
+  }
+
+  /* About the field above it, in the whole width of the form. */
+  .edit-told {
+    margin: 4px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
     line-height: 1.35;
   }
 

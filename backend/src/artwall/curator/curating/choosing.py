@@ -55,7 +55,7 @@ def without_empty_lists(lists: Lists, choices: Choices) -> Choices:
         for part in choices.parts
         if part not in LIST_OF or may_use(lists, LIST_OF[part])
     )
-    return Choices(parts, choices.again & parts)
+    return choices.only(parts)
 
 
 def to_choose_from(lists: Lists, choices: Choices) -> dict[str, list[dict[str, str]]]:

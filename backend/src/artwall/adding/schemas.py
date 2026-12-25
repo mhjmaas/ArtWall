@@ -11,6 +11,15 @@ from artwall.adding.waiting import PictureToAdd
 from artwall.artworks.record import ArtworkKind
 
 
+class ToldDetailsOut(BaseModel):
+    """What a picture and its name tell about the work."""
+
+    title: str | None
+    artist: str | None
+    year: int | None
+    tags: tuple[str, ...]
+
+
 class PictureToAddOut(BaseModel):
     """A picture that Artwall received. Its size is as it is seen, upright."""
 
@@ -23,11 +32,13 @@ class PictureToAddOut(BaseModel):
     turned: bool
     has_date: bool
     has_place: bool
+    details: ToldDetailsOut
+    """What the form starts with."""
 
     @classmethod
     def of(cls, picture: PictureToAdd) -> PictureToAddOut:
         """Tell what is known about a picture."""
-        facts = picture.stored.facts
+        facts, told = picture.stored.facts, picture.stored.told
         return cls(
             id=picture.id,
             name=picture.stored.name,
@@ -38,6 +49,9 @@ class PictureToAddOut(BaseModel):
             turned=facts.turned,
             has_date=facts.has_date,
             has_place=facts.has_place,
+            details=ToldDetailsOut(
+                title=told.title, artist=told.artist, year=told.year, tags=told.tags
+            ),
         )
 
 
@@ -55,13 +69,15 @@ class NameToGetOut(BaseModel):
 
 
 class SaveInput(BaseModel):
-    """Where a picture goes, and what it is when its folder does not tell or when the
-    user said otherwise."""
+    """Where a picture goes, what it is when its folder does not tell or when the user
+    said otherwise, and its details."""
 
     model_config = ConfigDict(extra="forbid")
 
     folder: str
     kind: ArtworkKind | None = None
+    details: dict[str, Any] = {}
+    """Those that the user changed, as for an edit, where they are checked too."""
 
 
 class SavedPictureOut(BaseModel):

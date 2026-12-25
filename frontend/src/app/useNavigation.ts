@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RandomChoice } from "@/lib/api";
 import {
-  artworkBehindSetup,
   isMoveHeld,
   pushEntry,
   replaceAddress,
@@ -11,6 +10,7 @@ import {
   savedAnchor,
   savedPair,
   setupDepth,
+  setupIsOverAPage,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
 import {
@@ -26,7 +26,7 @@ import {
   isWallWith,
   wallPath,
 } from "@/lib/navigation/routing";
-import { pageOpeners } from "./pageOpeners";
+import { pageOpeners, stillAddingAfter } from "./pageOpeners";
 import { useArtworkEntry } from "./useArtworkEntry";
 import { useDetailCheck } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
@@ -90,6 +90,11 @@ export function useNavigation() {
     wallEntry.cancel();
     goingBackRef.current = false;
     setupEntries.arrived();
+    const stillAdding = stillAddingAfter(view);
+    if (stillAdding) {
+      setView(stillAdding);
+      return;
+    }
     leaveEmptyAdding();
     const location = currentLocation();
     const shown = view.detail?.artworkId ? artworkEntry.shown() : null;
@@ -390,7 +395,7 @@ export function useNavigation() {
     if (goingBackRef.current || setupEntries.isGoingBack()) {
       return;
     }
-    if (wasOpenedFromWall() || artworkBehindSetup() !== null) {
+    if (wasOpenedFromWall() || setupIsOverAPage()) {
       goingBackRef.current = true;
       // Out of Settings at once, from however deep in it.
       window.history.go(-1 - setupDepth());

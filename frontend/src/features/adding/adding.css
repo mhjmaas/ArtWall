@@ -17,6 +17,8 @@
     bottom: 0;
     order: 1;
     flex: none;
+    /* An on-screen keyboard moves it up. */
+    translate: 0 calc(-1 * var(--keyboard-height, 0px));
   }
 
   /* The step stays in the middle, whatever is at its sides. */

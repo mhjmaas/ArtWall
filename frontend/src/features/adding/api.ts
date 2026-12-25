@@ -1,9 +1,13 @@
 import {
   isFiniteNumber,
+  isNullableNumber,
+  isNullableString,
   isRecord,
+  isStringArray,
   RequestError,
   requestResponse,
 } from "@/lib/api";
+import type { ToldDetails } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 import { requestAddress } from "@/lib/navigation/prefix";
 
@@ -12,6 +16,7 @@ export const ADDRESS = "/api/pictures-to-add";
 /** What the server knows about a picture that it received. */
 export interface ReceivedPicture {
   id: string;
+  details: ToldDetails;
   format: string;
   /** A mark says how it stands upright. */
   turned: boolean;
@@ -20,10 +25,21 @@ export interface ReceivedPicture {
   height: number;
 }
 
+function isToldDetails(value: unknown): value is ToldDetails {
+  return (
+    isRecord(value) &&
+    isNullableString(value.title) &&
+    isNullableString(value.artist) &&
+    isNullableNumber(value.year) &&
+    isStringArray(value.tags)
+  );
+}
+
 function isReceivedPicture(value: unknown): value is ReceivedPicture {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
+    isToldDetails(value.details) &&
     typeof value.format === "string" &&
     typeof value.turned === "boolean" &&
     isFiniteNumber(value.width) &&
