@@ -49,7 +49,7 @@ ArtWall is the product name. The approved visual direction is "A wall, a ledge, 
 - `GLOSSARY.md` — existing ArtWall vocabulary.
 - `docs/adr/0001-content-hash-artwork-identity.md` — existing artwork identity decision.
 - `frontend/` contains the React/TypeScript source; `backend/artwall/static/` contains the Vite-built assets served by FastAPI.
-- `DESIGN.md` — approved visual tokens, layout, and component guidance.
+- `DESIGN.md` — approved visual tokens and rules, with the details of each part in `docs/design/`.
 
 ## Product Principles
 
