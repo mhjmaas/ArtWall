@@ -43,8 +43,15 @@ MAX_RENDERING = max(1, (os.cpu_count() or 1) - 1)
 
 Found = TypeVar("Found")
 
-# What Pillow and the file system raise for a picture that cannot be read.
-READING_ERRORS = (OSError, EOFError, ValueError, SyntaxError)
+# What Pillow and the file system raise for a picture that cannot be read. The last is
+# for one of so many pixels that Pillow refuses it, and is no kind of the others.
+READING_ERRORS = (
+    OSError,
+    EOFError,
+    ValueError,
+    SyntaxError,
+    Image.DecompressionBombError,
+)
 
 
 class ArtworkSourceNotFoundError(FileNotFoundError):
@@ -142,7 +149,7 @@ class ThumbnailStore:
             with Image.open(BytesIO(content)) as image:
                 image.load()
                 return image.format == "WEBP"
-        except (OSError, EOFError, ValueError, SyntaxError):
+        except READING_ERRORS:
             return False
 
     @staticmethod

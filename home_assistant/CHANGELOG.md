@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- One picture of more than about 179 million pixels no longer keeps Artwall from finding
+  any art. It hangs without a thumbnail, because Artwall cannot open it.
+
 ## 0.4.0
 
 Changed:

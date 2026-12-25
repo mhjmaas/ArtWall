@@ -18,6 +18,11 @@ def make_image(path: Path, color: tuple[int, int, int]) -> None:
     Image.new("RGB", (32, 24), color).save(path)
 
 
+def make_huge_picture(path: Path) -> None:
+    """Save a picture with more pixels than Pillow agrees to open, in a small file."""
+    Image.new("1", (15000, 13000)).save(path)
+
+
 def make_detailed_jpeg() -> bytes:
     """Return a JPEG that is long enough to be cut off in the middle."""
     content = BytesIO()

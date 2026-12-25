@@ -14,7 +14,12 @@ from artwall.thumbnails import store as thumbnails
 from artwall.thumbnails.files import ThumbnailFiles
 from artwall.thumbnails.store import ThumbnailStore
 from support.client import rescan
-from support.files import cache_files, make_image, thumbnail_folder
+from support.files import (
+    cache_files,
+    make_huge_picture,
+    make_image,
+    thumbnail_folder,
+)
 
 
 def test_missing_and_corrupt_cache_entries_regenerate(
@@ -103,6 +108,23 @@ def test_wrong_format_cache_entry_is_regenerated(
         assert image.format == "WEBP"
     with Image.open(cached) as image:
         assert image.format == "WEBP"
+
+
+def test_cache_entry_too_large_to_open_is_regenerated(
+    client: TestClient, settings: Settings, tmp_path: Path
+) -> None:
+    """As when damage to a cache file changed the size that it tells."""
+    item = rescan(client)["items"][0]
+    first = client.get(item["thumbnail_url"])
+    (cached,) = cache_files(settings)
+    make_huge_picture(tmp_path / "huge.png")
+    cached.write_bytes((tmp_path / "huge.png").read_bytes())
+
+    response = client.get(item["thumbnail_url"])
+
+    assert response.status_code == 200
+    assert response.content == first.content
+    assert cached.read_bytes() == first.content
 
 
 def test_header_valid_corrupt_webp_cache_entry_is_regenerated(

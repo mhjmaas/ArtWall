@@ -24,6 +24,16 @@ IPTC_OBJECT_NAME = (2, 5)
 IPTC_BY_LINE = (2, 80)
 IPTC_DATE_CREATED = (2, 55)
 IPTC_KEYWORDS = (2, 25)
+# What Pillow and the file system raise for a picture that cannot be read. The last is
+# for one of so many pixels that Pillow refuses it, and is no kind of the others.
+READING_ERRORS = (
+    OSError,
+    ValueError,
+    SyntaxError,
+    IndexError,
+    KeyError,
+    Image.DecompressionBombError,
+)
 
 
 @dataclass(frozen=True)
@@ -146,7 +156,7 @@ def read_image_metadata(path: Path) -> ImageMetadata:
                 year=year,
                 tags=tags,
             )
-    except (OSError, ValueError, SyntaxError, IndexError, KeyError) as error:
+    except READING_ERRORS as error:
         logger.warning("Could not read image metadata from %s: %s", path, error)
         return ImageMetadata()
 

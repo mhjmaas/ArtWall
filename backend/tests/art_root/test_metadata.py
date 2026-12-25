@@ -12,7 +12,7 @@ from PIL import Image, TiffImagePlugin
 from artwall.art_root import unfinished
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan, wait_for_art
-from support.files import make_image
+from support.files import make_huge_picture, make_image
 
 
 def test_sidecar_scalars_override_exif_and_are_shared_by_stem(
@@ -261,3 +261,22 @@ def test_unreadable_image_metadata_is_reported_and_image_remains_cataloged(
     )
     assert item["title"] == "Broken"
     assert "Broken.jpg" in caplog.text
+
+
+def test_a_picture_too_large_to_open_is_reported_and_keeps_no_art_away(
+    client: TestClient, art_root: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Pillow refuses it with an error of its own, which must not end the scan."""
+    make_huge_picture(art_root / "Albums" / "Huge.png")
+    make_image(art_root / "Albums" / "New.png", (20, 40, 60))
+
+    with caplog.at_level(logging.WARNING):
+        page = rescan(client)
+
+    items = {item["relative_path"]: item for item in page["items"]}
+    assert page["total"] == 5
+    assert "Albums/New.png" in items
+    huge = items["Albums/Huge.png"]
+    assert huge["title"] == "Huge"
+    assert (huge["width"], huge["height"]) == (None, None)
+    assert "Huge.png" in caplog.text

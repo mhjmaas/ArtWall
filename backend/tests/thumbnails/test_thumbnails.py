@@ -10,7 +10,12 @@ from artwall.core.config import Settings
 from support.client import rescan
 from support.copies import copy_to
 from support.edit_requests import SUNSET
-from support.files import cache_files, make_image, thumbnail_folder
+from support.files import (
+    cache_files,
+    make_huge_picture,
+    make_image,
+    thumbnail_folder,
+)
 
 
 def test_thumbnail_uses_current_source_bytes_without_a_rescan(
@@ -121,6 +126,22 @@ def test_thumbnail_never_enlarges_a_small_original(client: TestClient) -> None:
     item = client.get("/api/art").json()["items"][0]
     with Image.open(BytesIO(client.get(item["thumbnail_url"]).content)) as image:
         assert image.size == (32, 24)
+
+
+def test_a_picture_too_large_to_open_has_no_thumbnail(
+    client: TestClient, art_root: Path, settings: Settings
+) -> None:
+    """The original can still be asked for."""
+    make_huge_picture(art_root / "Huge.png")
+    items = rescan(client)["items"]
+    huge = next(item for item in items if item["relative_path"] == "Huge.png")
+
+    response = client.get(huge["thumbnail_url"])
+
+    assert response.status_code == 422
+    assert response.json() == {"detail": "Thumbnail could not be generated"}
+    assert cache_files(settings) == []
+    assert client.get(huge["original_url"]).status_code == 200
 
 
 def test_metadata_only_changes_do_not_invalidate_image_cache(
