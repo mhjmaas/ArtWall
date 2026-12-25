@@ -10,6 +10,8 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from artwall.adding.router import create_adding_router
+from artwall.adding.waiting import PicturesToAdd
 from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
@@ -144,6 +146,8 @@ def create_app(
         web_spent_until=web.spent_until,
     )
 
+    pictures_to_add = PicturesToAdd(settings.data_dir)
+
     household = Household(
         settings.data_dir,
         Art(
@@ -162,6 +166,7 @@ def create_app(
         thumbnails.files.start()
         filter_options_task.start()
         scan_manager.start()
+        pictures_to_add.start()
         await queue.start()
         try:
             yield
@@ -169,6 +174,7 @@ def create_app(
             await household.close()
             await proposing.close()
             await queue.close()
+            pictures_to_add.close()
             scan_manager.close()
             filter_options_task.close()
             thumbnails.files.close()
@@ -185,6 +191,7 @@ def create_app(
     app.include_router(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
     )
+    app.include_router(create_adding_router(pictures_to_add))
     app.include_router(create_saved_search_router(catalog.saved_searches))
     app.include_router(
         create_folder_mark_router(catalog.folder_marks, settings.art_root, follow_edit)

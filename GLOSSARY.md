@@ -100,6 +100,10 @@ _Avoid_: movement, genre
 The styles, tags, and collections that a user sorts their art into, each entry with a sentence about what belongs there and whether the Curator may use it. Artwall starts with the starter lists of styles and tags. Saved searches and folders are not in them.
 _Avoid_: vocabulary, taxonomy, categories
 
+**Picture to add**:
+A picture that a user chose to add and has not saved yet. It waits with Artwall, outside the art root, until it is saved or cancelled, or until a day after it was last used. It is no artwork yet.
+_Avoid_: upload, pending artwork
+
 **Kind**:
 What a picture is: Art, AI image, or Other. It is what the marks of its folders say, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Of different marks, AI images wins over Other, and both win over Art. A picture that moves out of an AI images or Other folder does not become Art by that. Only art is ever sent to a model.
 _Avoid_: type, category

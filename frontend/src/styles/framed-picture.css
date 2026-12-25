@@ -1,6 +1,13 @@
 /* A framed picture hangs whole and centered in its place. The place sets the
    available box; the frame takes the shape of the picture inside it. */
 
+/* Registered, so that the artwork makes room for another mat in one movement. */
+@property --mat-width {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 0%;
+}
+
 @layer components {
   /* The middle of the frame within the light behind it, which reaches further up than
      down. The light grows and shrinks around it, as the frame does. */
@@ -157,5 +164,36 @@
     font-size: 0.9375rem;
     line-height: 1.2;
     text-align: center;
+  }
+
+  /* The Frame's screen, with the whole artwork in the middle of its mat. */
+  .picture-opening[data-screen] {
+    background: var(--mat-color, #000);
+    transition:
+      --mat-width var(--duration-mat) var(--ease-settle),
+      background-color var(--duration-mat);
+  }
+
+  .picture-opening[data-screen] img,
+  .picture-opening[data-screen]::after {
+    inset: 0;
+    width: calc(
+      (100% - 2 * var(--mat-width)) *
+        min(1, var(--artwork-ratio) / var(--picture-ratio))
+    );
+    height: calc(
+      (100% - 2 * var(--mat-width)) *
+        min(1, var(--picture-ratio) / var(--artwork-ratio))
+    );
+    margin: auto;
+  }
+
+  /* The cut edge of the mat, around the artwork. */
+  .picture-opening[data-screen="mat"]::after {
+    box-shadow:
+      inset 2px 3px 5px rgb(0 0 0 / 0.42),
+      inset 0 0 1px rgb(0 0 0 / 0.6),
+      0 0 0 2px rgb(255 255 255 / 0.75),
+      0 0 0 3px rgb(0 0 0 / 0.14);
   }
 }

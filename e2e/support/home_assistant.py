@@ -8,6 +8,9 @@ It does what Home Assistant did on 2026-12-21, as far as an app notices:
   (`homeassistant/components/hassio/ingress.py`, `supervisor/api/ingress.py`).
 - Both refuse addresses that look like an attack
   (`homeassistant/components/http/security_filter.py`).
+- The Supervisor reads a request whole and refuses more than 16 MiB, except for a `POST`
+  to an app with `ingress_stream`. That one it passes on as a stream, in chunks, as Core
+  does with every request (`supervisor/api/ingress.py`).
 - The page tells the frame its address, and changes it when the frame asks
   (`src/panels/app/ha-panel-app.ts` of the frontend).
 - The page is `100vh` high, and so is the frame in it (`src/html/index.html.template`).
@@ -28,7 +31,8 @@ from pathlib import Path
 from typing import Any, TypeVar
 from urllib.parse import quote, unquote
 
-from aiohttp import ClientSession, ClientTimeout, web
+import yaml
+from aiohttp import ClientSession, ClientTimeout, StreamReader, web
 from yarl import URL
 
 from support.server import NOWHERE, running_server
@@ -38,6 +42,9 @@ T = TypeVar("T")
 TOKEN = "Tk3-n_x9"
 PREFIX = f"/api/hassio_ingress/{TOKEN}"
 PANEL = "/1a2b3c4d_artwall"
+
+_CONFIG = Path(__file__).parents[2] / "home_assistant" / "config.yaml"
+_MOST_AT_ONCE = 16 * 1024 * 1024
 
 _ATTACKS = re.compile(
     r"proc/self/environ|<.*script.*>|(\.\.//?)+|[a-zA-Z0-9_]=/([a-z0-9_.]//?)+"
@@ -131,6 +138,12 @@ _PAGE = """<!doctype html>
 </script>""".replace("PANEL", PANEL).replace("INGRESS", PREFIX)
 
 
+def app_streams() -> bool:
+    """Tell whether Artwall's configuration has the Supervisor stream to it."""
+    config = yaml.safe_load(_CONFIG.read_text(encoding="utf-8"))
+    return config.get("ingress_stream") is True
+
+
 def _fully_decoded(text: str) -> str:
     while (decoded := unquote(text)) != text:
         text = decoded
@@ -153,8 +166,9 @@ async def _refuse_attacks(
 class _Gateway:
     """Core and the Supervisor, which both pass a request on."""
 
-    def __init__(self, artwall: str) -> None:
+    def __init__(self, artwall: str, streams: bool) -> None:
         self._artwall = artwall
+        self._streams = streams
         self.own = ""
         self.session: ClientSession | None = None
 
@@ -163,15 +177,23 @@ class _Gateway:
         url = URL(self.own).join(URL(f"/ingress/{TOKEN}/{path}"))
         if not url.path.startswith(f"/ingress/{TOKEN}/"):
             raise web.HTTPBadRequest
-        return await self._pass_on(request, url, {"X-Ingress-Path": PREFIX})
+        body = request.content if request.method not in ("GET", "HEAD") else None
+        return await self._pass_on(request, url, {"X-Ingress-Path": PREFIX}, body)
 
     async def supervisor(self, request: web.Request) -> web.StreamResponse:
+        streamed = self._streams and request.method == "POST"
+        # Refuses more than the application takes at once, with status 413.
+        body = request.content if streamed else await request.read()
         return await self._pass_on(
-            request, f"{self._artwall}/{request.match_info['path']}", {}
+            request, f"{self._artwall}/{request.match_info['path']}", {}, body
         )
 
     async def _pass_on(
-        self, request: web.Request, url: URL | str, added: dict[str, str]
+        self,
+        request: web.Request,
+        url: URL | str,
+        added: dict[str, str],
+        body: StreamReader | bytes | None,
     ) -> web.StreamResponse:
         assert self.session is not None
         left_out = {"content-length", "transfer-encoding", "accept-encoding"}
@@ -185,7 +207,7 @@ class _Gateway:
             url,
             headers=headers | added,
             params=request.query,
-            data=await request.read(),
+            data=body,
             allow_redirects=False,
         ) as answer:
             kept = {
@@ -210,7 +232,9 @@ async def _page(_: web.Request) -> web.Response:
 
 
 async def _start(gateway: _Gateway) -> web.AppRunner:
-    app = web.Application(middlewares=[_refuse_attacks])
+    app = web.Application(
+        middlewares=[_refuse_attacks], client_max_size=_MOST_AT_ONCE
+    )
     app.router.add_route("*", f"{PREFIX}/{{path:.*}}", gateway.core)
     app.router.add_route("*", f"/ingress/{TOKEN}/{{path:.*}}", gateway.supervisor)
     app.router.add_get("/lovelace", _page)
@@ -274,7 +298,7 @@ def home_assistant(
     with running_server(
         art_root, data_dir, wikidata, environment=behind, **options
     ) as artwall:
-        gateway = _Gateway(artwall)
+        gateway = _Gateway(artwall, app_streams())
         runner = wait_for(_start(gateway))
         try:
             yield HomeAssistant(gateway.own, artwall)

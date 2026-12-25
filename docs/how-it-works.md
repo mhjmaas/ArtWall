@@ -17,6 +17,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `DATA_DIR/contact.json` | The contact address for sources that ask for one |
 | `DATA_DIR/first_setup.json` | How far the first-time setup is |
 | `DATA_DIR/source-answers` | Answers of sources, which can be fetched again |
+| `DATA_DIR/pictures-to-add` | Pictures that a user chose to add and has not saved. Each goes a day after it was last used |
 | `DATA_DIR/curator_log` | The Curator's log, when it is on |
 
 Only the user who runs Artwall can read the files with settings. Keys are never sent back to the browser or logged. [ADR 5](adr/0005-updates-keep-the-users-data.md) tells how an update treats all this, and [ADR 3](adr/0003-thumbnails-in-the-art-root.md) why the thumbnails are with the art.
@@ -64,6 +65,16 @@ The details of new art come from its sidecar file, then from the picture itself,
 
 The marks of folders follow a folder that was renamed or moved, when all its files are found in one other folder that has no mark of its own, also when copies of them are elsewhere. The marks of a folder also stay as long as files of it are missing, or when they still count for a file that moved. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark. A new copy of a work that is there never carries the mark of a missing one.
 
+## Pictures to add
+
+A picture that a user chooses in the app is sent at once, and waits in `DATA_DIR/pictures-to-add` until it is saved or cancelled (`adding/`). Nothing of it is in the art root.
+
+- **It arrives as the body of one `POST`**, which is written to the disk in parts and never held in memory as a whole. Home Assistant passes on more than 16 MiB only as such a stream, and only with `ingress_stream` in the app's configuration.
+- **Limits:** 200 MB, counted while it arrives because a proxy may not tell the size, and 170 megapixels. At least 500 MB have to stay free on that disk. When there is no room, the rest of the file is still read, because a browser may miss an answer that comes while it sends.
+- **The content tells the format**, and not the name. The whole picture is read once, so that a damaged one is refused right away, and one at a time, because that can take 500 MB of memory.
+- **Each has a folder** with a name that cannot be guessed, readable only for the user who runs Artwall. It holds the file byte for byte, and `about.json`. While a file arrives, the name of its folder starts with a dot. Such folders go when the request ends, and at startup.
+- **It goes** when the user leaves the page or chooses another picture, and otherwise a day after it was last used. Artwall looks at startup and every hour. What cannot be read goes too, because it is no setting.
+
 ## The wall and thumbnails
 
 The wall asks for artwork in batches of 48 around what is visible. Only nearby artwork is in the page, and four thumbnails load at a time.
@@ -76,7 +87,7 @@ Together they are about 220KB for each artwork, so 80,000 artworks take about 18
 
 ## Addresses
 
-`/` is the wall and `/artwork/<id>` is one artwork. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
+`/` is the wall, `/artwork/<id>` is one artwork, and `/add` is adding a picture, which leads to the wall unless one was just chosen. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
 
 Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. On the way to a random work the wall shows for a moment, but the address is already that of the work, so Back stops there and stays on the wall. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place. [ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
 

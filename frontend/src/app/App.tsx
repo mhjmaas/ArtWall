@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import AddingScreen from "./AddingScreen";
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
@@ -13,6 +14,7 @@ import {
 import { SOURCES_PART } from "@/lib/navigation/setupPlace";
 import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
+import { usePictureToAdd } from "@/features/adding/usePictureToAdd";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
@@ -35,6 +37,7 @@ export default function App() {
     setup,
     curator,
     firstSetup,
+    adding,
     moved,
     chosen,
     trip,
@@ -48,6 +51,7 @@ export default function App() {
   const [curatingAgain, setCuratingAgain] = useState<CurateScope | null>(null);
   const lights = useLights();
   const frames = useFrames();
+  const toAdd = usePictureToAdd(adding);
   const random = useRandomWork({
     filters,
     state,
@@ -63,7 +67,7 @@ export default function App() {
   });
 
   // The setup opens by itself once, on the first visit to the wall.
-  const atWall = !detail && !setup && !curator && !firstSetup && !trip;
+  const atWall = !detail && !setup && !curator && !firstSetup && !adding && !trip;
   useEffect(() => {
     if (neverOpened && atWall) {
       navigation.startFirstSetup();
@@ -141,6 +145,19 @@ export default function App() {
     );
   }
 
+  if (adding && toAdd.picture) {
+    return (
+      <AddingScreen
+        picture={toAdd.picture}
+        frames={frames}
+        wallHref={wallPath(filters)}
+        onChoose={toAdd.choose}
+        onTryAgain={toAdd.tryAgain}
+        onClose={navigation.closePage}
+      />
+    );
+  }
+
   if (!detail) {
     return (
       <ArtworkWall
@@ -183,6 +200,10 @@ export default function App() {
           name: "Settings",
           href: setupPath(filters),
           onOpen: navigation.openSetup,
+        }}
+        onAddPicture={(file) => {
+          toAdd.choose(file);
+          navigation.openAdding();
         }}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}

@@ -42,6 +42,9 @@ export interface ScreenView {
   color: string | null;
 }
 
+/** Without a mat, where the TV leaves the rest black. */
+export const BARE_SCREEN: ScreenView = { matWidth: 0, color: null };
+
 interface ScreenStyle extends CSSProperties {
   "--artwork-ratio": number;
   "--mat-width": string;

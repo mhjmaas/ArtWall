@@ -28,8 +28,8 @@ export function useWallReturn(
   // Opening waits a frame for the zoom, and a second press would open it twice.
   const openingRef = useRef(false);
   const wallSeenRef = useRef(false);
-  const { detail, setup, curator, firstSetup } = view;
-  const onWall = !detail && !setup && !curator && !firstSetup;
+  const { detail, setup, curator, firstSetup, adding } = view;
+  const onWall = !detail && !setup && !curator && !firstSetup && !adding;
   const wallShows = onWall && wall.batches.size > 0;
   useEffect(() => {
     if (wallShows) {

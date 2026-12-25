@@ -4,6 +4,7 @@ import {
 } from "@/lib/navigation/historyEntry";
 import { WALL, type View } from "@/lib/navigation/navigationView";
 import {
+  addingPath,
   curatorPath,
   firstSetupPath,
   setupPath,
@@ -23,7 +24,7 @@ interface PageOpenersOptions {
 
 /**
  * The ways to the pages that are neither the wall nor an artwork: Settings, the
- * Curator's page, and the first-time setup.
+ * Curator's page, the first-time setup, and adding a picture.
  */
 export function pageOpeners({
   artworkEntry,
@@ -38,6 +39,8 @@ export function pageOpeners({
 
   const openFirstSetup = () =>
     openPage(firstSetupPath(filters), { firstSetup: true });
+
+  const openAdding = () => openPage(addingPath(filters), { adding: true });
 
   /** Open the first-time setup in the place of the wall, as on a first visit. */
   const startFirstSetup = () => {
@@ -76,6 +79,7 @@ export function pageOpeners({
     openSetup,
     openCurator,
     openFirstSetup,
+    openAdding,
     startFirstSetup,
     openCuratorFromFirstSetup,
     openSetupFromCurator,

@@ -109,6 +109,7 @@ This page has what holds everywhere. The details of each part are in [`docs/desi
 | [The ledge and the menu](docs/design/ledge-and-menu.md) | The ledge and its map, the foot of a card, and the menu |
 | [Finding art](docs/design/finding-art.md) | The filter drawer, its options, and the filter tokens |
 | [One artwork](docs/design/artwork.md) | An artwork's page and label, the edit form, and looking details up |
+| [Adding art](docs/design/adding-art.md) | Where it starts, the picture on the Frame, and what is refused |
 | [Sending and Frames](docs/design/sending.md) | The send button, mats, several Frames, and connecting them |
 | [Settings](docs/design/settings.md) | The page, its parts, and the metadata sources |
 | [The Curator at work](docs/design/curator.md) | What it shows while it works, and trying the first works |

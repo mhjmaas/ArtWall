@@ -15,6 +15,8 @@ stage: experimental
 # In the sidebar, for everybody in the household and behind Home Assistant's login.
 ingress: true
 ingress_port: 8080
+# Without this, Home Assistant refuses a picture to add of more than 16 MiB.
+ingress_stream: true
 panel_title: Artwall
 panel_icon: mdi:image-frame
 panel_admin: false
@@ -42,8 +44,10 @@ schema:
   direct_port: bool
 
 # Artwall stops for the backup, so that its catalog is copied whole. What it can ask
-# the museums again is left out.
+# the museums again is left out, and so are pictures that nobody saved yet.
 backup: cold
 backup_exclude:
   - source-answers
   - source-answers/*
+  - pictures-to-add
+  - pictures-to-add/*

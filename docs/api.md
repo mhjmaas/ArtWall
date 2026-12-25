@@ -2,7 +2,7 @@
 
 The interface uses this API, and so can other programs. It has no login of its own. It changes with the interface and without notice, so it is not made for programs that cannot follow.
 
-An Artwork ID, or the name of a saved search, a style, a tag, or a collection, can go into an address as it is, percent-encoded. The interface writes it as `~` with its UTF-8 bytes in base64url, because some proxies change an address on the way ([ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md)).
+An Artwork ID, or the name of a saved search, a style, a tag, a collection, or a file to add, can go into an address as it is, percent-encoded. The interface writes it as `~` with its UTF-8 bytes in base64url, because some proxies change an address on the way ([ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md)).
 
 ## Scanning
 
@@ -86,6 +86,13 @@ An Artwork ID, or the name of a saved search, a style, a tag, or a collection, c
 - `GET /api/curator/model` returns the Curator's model: `address`, `model`, `has_key`, `show_pictures`, `at_once`, whether it is `connected`, its last `test`, and whether the user chose to `use_anyway`. `PUT` accepts the `address`, `model`, `show_pictures`, `at_once`, and a `key`, which stays when it is left out and is removed with `null`; a key does not go along to another server. `DELETE` removes the model with its key.
 - `POST /api/curator/model/names` accepts `{"address": "…"}`, connects to it with the key that is stored for it, and returns the `names` of its models and the `problem`: `null`, or the `part` that is wrong (`address`, `key`, or `null`), a `message`, and `advice`, which may be empty. Without a problem and without names, it is a model server that does not list its models. `POST /api/curator/model/test` tests the stored model and returns whether it is `ready`, a `summary`, the setting that was wrong as `problem` (`address`, `key`, `model`, or `null`), and the `lines` `answers`, `tools`, `long`, `pictures`, and `steps`, each with a `name`, whether it `passed`, and a `note`. `POST /api/curator/model/use-anyway` uses a model that missed a needed line.
 - `GET /api/curator/log` returns whether the Curator's log is `on` and its `tasks`, the latest first, each with an `id`, `started_at`, `title`, `result`, and `seconds`. `PUT` accepts `{"on": false}` or `true`; switching it off removes what it kept. `GET /api/curator/log/{id}` returns one task with its `entries`, each with `who`, `seconds`, and `text`.
+
+## Adding a picture
+
+- `POST /api/pictures-to-add?name=<name of the file>` receives a picture, with the file itself as the body, and keeps it outside the art root until a day after it was last used. It returns status 201 with the `id`, the `name`, the `format` that its content has (`BMP`, `GIF`, `JPEG`, `PNG`, `TIFF`, or `WEBP`), the `width` and `height` as it is seen, upright, whether it `moves`, whether it is stored another way than it is seen (`turned`), and whether the date (`has_date`) and the place (`has_place`) of a photo are in it.
+- What is refused has a `detail` with a `kind`, and a `title`, an `advice`, and a `note` for the user, which can be empty. The kinds are `format` (status 415), `damaged` (422), `too-large` (413, more than 200 MB), `too-many-pixels` (413, more than 170 megapixels), and `disk-full` (507, less than 500 MB would stay free). An answer without a `kind` is not a refusal by Artwall, but for example by a proxy.
+- `GET /api/pictures-to-add/{id}/preview` returns it as a JPEG of at most 4096 pixels on its longest side, upright and in sRGB, or status 404 when it is gone. This counts as using it.
+- `DELETE /api/pictures-to-add/{id}` removes it at once (status 204), also when it is gone already.
 
 ## Frames and sending
 

@@ -78,6 +78,8 @@ interface ArtworkWallProps {
   /** The way back to the first-time setup, until it is finished. */
   finishLink: PageLink | null;
   settingsLink: PageLink;
+  /** A picture to add was chosen. */
+  onAddPicture: (file: File) => void;
   onShow: (start: number, end: number) => void;
   onFiltersChange: ChangeFilters;
   onSavedSearchesChange: () => void;
@@ -110,6 +112,7 @@ export default function ArtworkWall({
   curatorLink,
   finishLink,
   settingsLink,
+  onAddPicture,
   onShow,
   onFiltersChange,
   onSavedSearchesChange,
@@ -260,6 +263,7 @@ export default function ArtworkWall({
           onFiltersChange={changeFilters}
           onHome={() => scroll.moveTo(0)}
           onStep={stepTo}
+          onAddPicture={onAddPicture}
         />
         {curatingAgain && (
           <CurateAgainPanel

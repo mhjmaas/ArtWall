@@ -36,9 +36,10 @@ def create_shell_router() -> APIRouter:
     @router.get("/setup/{place:path}", include_in_schema=False)
     @router.get("/curator", include_in_schema=False)
     @router.get("/first-setup", include_in_schema=False)
+    @router.get("/add", include_in_schema=False)
     def index(request: Request) -> HTMLResponse:
         """Serve the app shell for the wall, Settings with its parts and sources, the
-        Curator, and the first-time setup."""
+        Curator, the first-time setup, and adding a picture."""
         return _page(request)
 
     return router

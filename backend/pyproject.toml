@@ -81,6 +81,8 @@ layers = [
   # Above editing and lookup, because the Curator is to look details up and save
   # them as an edit does.
   "artwall.curator",
+  # Above sending, because a preview is made as the picture for a Frame is.
+  "artwall.adding",
   "artwall.editing",
   "artwall.lookup | artwall.wall | artwall.saved_searches | artwall.folder_marks | artwall.file_names | artwall.lists | artwall.sending | artwall.shell",
   "artwall.scanning | artwall.thumbnails",

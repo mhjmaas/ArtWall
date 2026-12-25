@@ -13,6 +13,7 @@ import type { FilterState } from "@/lib/wallState";
 const DETAIL_PREFIX = "/artwork/";
 const CURATOR_PATH = "/curator";
 const FIRST_SETUP_PATH = "/first-setup";
+const ADDING_PATH = "/add";
 const INVALID_DETAIL_MESSAGE = "This artwork detail URL is invalid.";
 
 export interface DetailLocation {
@@ -29,6 +30,8 @@ export interface AppLocation {
   curator: boolean;
   /** The first-time setup is open. */
   firstSetup: boolean;
+  /** A picture is being added. */
+  adding: boolean;
   filters: FilterState;
 }
 
@@ -61,6 +64,11 @@ export function firstSetupPath(filters: FilterState): string {
   return withPrefix(`${FIRST_SETUP_PATH}${filterSearch(filters)}`);
 }
 
+/** The address of adding a picture, with the filters of the wall behind it. */
+export function addingPath(filters: FilterState): string {
+  return withPrefix(`${ADDING_PATH}${filterSearch(filters)}`);
+}
+
 /** A page that the menu leads to, with its own address. */
 export interface PageLink {
   name: string;
@@ -77,6 +85,7 @@ export function currentLocation(): AppLocation {
     setup: setupPlaceAt(pathname),
     curator: pathname === CURATOR_PATH,
     firstSetup: pathname === FIRST_SETUP_PATH,
+    adding: pathname === ADDING_PATH,
     filters: filtersFromParameters(new URLSearchParams(search)),
   };
 }

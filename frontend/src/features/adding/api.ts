@@ -1,0 +1,131 @@
+import {
+  isFiniteNumber,
+  isRecord,
+  RequestError,
+  requestResponse,
+} from "@/lib/api";
+import { toAddress } from "@/lib/navigation/addressText";
+import { requestAddress } from "@/lib/navigation/prefix";
+
+const ADDRESS = "/api/pictures-to-add";
+
+/** What the server knows about a picture that it received. */
+export interface ReceivedPicture {
+  id: string;
+  format: string;
+  /** A mark says how it stands upright. */
+  turned: boolean;
+  /** As it is seen, upright. */
+  width: number;
+  height: number;
+}
+
+function isReceivedPicture(value: unknown): value is ReceivedPicture {
+  return (
+    isRecord(value) &&
+    typeof value.id === "string" &&
+    typeof value.format === "string" &&
+    typeof value.turned === "boolean" &&
+    isFiniteNumber(value.width) &&
+    value.width > 0 &&
+    isFiniteNumber(value.height) &&
+    value.height > 0
+  );
+}
+
+/** Get a picture as every browser shows it. */
+export async function requestPreview(id: string): Promise<Blob> {
+  const response = await requestResponse(`${ADDRESS}/${id}/preview`);
+  return response.blob();
+}
+
+/** Remove a picture from the server. One that stays by accident goes after a day. */
+export function dropPicture(id: string): void {
+  // The page may go away at the same time.
+  requestResponse(`${ADDRESS}/${id}`, {
+    method: "DELETE",
+    keepalive: true,
+  }).catch(() => undefined);
+}
+
+function parsed(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    // Something between here and Artwall may answer with a page of its own.
+    return null;
+  }
+}
+
+/** A browser tells how much is sent only every 100ms or so. */
+const TOLD_LATE_MS = 250;
+
+export interface PictureSending {
+  /** Fails with a RequestError, or with another error when no answer came. */
+  received: Promise<ReceivedPicture>;
+  /** Stop, and have nothing stay on the server. */
+  drop: () => void;
+}
+
+/**
+ * Send a file as the body of one request, which Home Assistant passes on as a stream.
+ * Only XMLHttpRequest tells how much of it is sent, as a share from 0 to 1.
+ */
+export function sendPicture(
+  file: File,
+  onSent: (share: number) => void,
+): PictureSending {
+  const request = new XMLHttpRequest();
+  let allSent = false;
+  let dropped = false;
+  const dropReceived = () =>
+    void received.then(
+      ({ id }) => dropPicture(id),
+      () => undefined,
+    );
+  const received = new Promise<ReceivedPicture>((resolve, reject) => {
+    request.open(
+      "POST",
+      requestAddress(`${ADDRESS}?name=${toAddress(file.name)}`),
+    );
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = ({ loaded, total }) =>
+      onSent(total > 0 ? loaded / total : 0);
+    request.upload.onload = () => {
+      allSent = true;
+      onSent(1);
+      if (dropped) {
+        dropReceived();
+      }
+    };
+    request.onerror = () => reject(new Error("No answer"));
+    request.onload = () => {
+      const answer = parsed(request.responseText);
+      if (request.status < 200 || request.status >= 300) {
+        const detail = isRecord(answer) ? answer.detail : null;
+        reject(new RequestError(request.status, detail));
+      } else if (isReceivedPicture(answer)) {
+        resolve(answer);
+      } else {
+        reject(new Error("Invalid API response"));
+      }
+    };
+    request.send(file);
+  });
+  return {
+    received,
+    drop: () => {
+      dropped = true;
+      if (allSent) {
+        // The server keeps it by now, or is about to, and tells its ID.
+        dropReceived();
+        return;
+      }
+      window.setTimeout(() => {
+        if (!allSent) {
+          request.abort();
+        }
+      }, TOLD_LATE_MS);
+    },
+  };
+}

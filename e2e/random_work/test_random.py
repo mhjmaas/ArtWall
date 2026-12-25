@@ -318,8 +318,14 @@ def test_random_is_last_on_the_detail_ledge(
     """It stands at the right end, clear of the arrows in the middle."""
     with numbered_wall(browser, tmp_path, 12, viewport=screen) as page:
         tools = page.locator(".wall-tools").get_by_role("button")
-        names = [tools.nth(index).get_attribute("aria-label") for index in range(4)]
-        assert names == ["Step closer", "Step back", "Random work", "Menu"]
+        names = [tools.nth(index).get_attribute("aria-label") for index in range(5)]
+        assert names == [
+            "Step closer",
+            "Step back",
+            "Random work",
+            "Add a picture",
+            "Menu",
+        ]
         random_button(page).click()
         page.locator(".detail-label").wait_for()
         box = random_button(page).bounding_box()

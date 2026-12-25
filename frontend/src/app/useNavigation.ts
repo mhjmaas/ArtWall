@@ -8,6 +8,7 @@ import {
   replaceArtwork,
   replaceArtworkBehindSetup,
   replaceEntry,
+  savedAnchor,
   savedPair,
   setupDepth,
   wasOpenedFromWall,
@@ -46,17 +47,17 @@ import {
 
 /** Whether an address is that of the wall with these filters. */
 function isWallWith(filters: FilterState, location: AppLocation): boolean {
-  const { detail, setup, curator, firstSetup } = location;
-  const onPage = detail || setup || curator || firstSetup;
+  const { detail, setup, curator, firstSetup, adding } = location;
+  const onPage = detail || setup || curator || firstSetup || adding;
   return !onPage && wallPath(location.filters) === wallPath(filters);
 }
 
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
  * The wall's entry holds the filters and the anchor. A detail page is one entry
- * after it, whichever artworks it goes on to, and so are Settings and the Curator's
- * page, which Settings can take the place of. Settings has an entry for each level
- * that the user goes deeper in it.
+ * after it, whichever artworks it goes on to, and so are adding a picture, Settings,
+ * and the Curator's page, which Settings can take the place of. Settings has an entry
+ * for each level that the user goes deeper in it.
  * Filters that cover the wall are one entry after it too, so that Back closes them.
  * The wall keeps what was chosen.
  */
@@ -96,6 +97,7 @@ export function useNavigation() {
     wallEntry.cancel();
     goingBackRef.current = false;
     setupEntries.arrived();
+    leaveEmptyAdding();
     const location = currentLocation();
     const shown = view.detail?.artworkId ? artworkEntry.shown() : null;
     if (shown && view.detail?.artworkId) {
@@ -157,6 +159,16 @@ export function useNavigation() {
       finding: covering || staysOpen,
     });
   };
+  /** Have the address of adding a picture lead to the wall. The page is only there with
+   * a picture that was just chosen, and leaving it lets go of that. */
+  const leaveEmptyAdding = () => {
+    const location = currentLocation();
+    if (location.adding) {
+      replaceEntry({ anchor: savedAnchor() }, wallPath(location.filters));
+    }
+  };
+  useEffect(leaveEmptyAdding, []);
+
   const followHistoryRef = useRef(followHistory);
   followHistoryRef.current = followHistory;
   const wallReturnRef = useRef(wallReturn);

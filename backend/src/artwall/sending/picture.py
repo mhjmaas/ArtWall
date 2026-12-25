@@ -36,8 +36,8 @@ def ready_picture(
         # Much faster for large JPEGs. The TV never needs more than its screen has,
         # and a picture on its side has to be as large both ways.
         opened.draft("RGB", (max(screen), max(screen)))
-        image = _in_common_colors(ImageOps.exif_transpose(opened))
-    image = _on_ground(image, mat_color or _BLACK)
+        image = in_common_colors(ImageOps.exif_transpose(opened))
+    image = on_ground(image, mat_color or _BLACK)
     if mat_color is None:
         image = ImageOps.pad(image, screen, Image.Resampling.LANCZOS, color=_BLACK)
     else:
@@ -45,7 +45,7 @@ def ready_picture(
     return ReadyPicture(_as_jpeg(image), image.width, image.height)
 
 
-def _in_common_colors(image: Image.Image) -> Image.Image:
+def in_common_colors(image: Image.Image) -> Image.Image:
     """Return the picture in sRGB, because a TV does not read color profiles."""
     profile = image.info.get("icc_profile")
     if not profile or image.mode not in ("RGB", "RGBA", "CMYK", "L"):
@@ -64,8 +64,11 @@ def _in_common_colors(image: Image.Image) -> Image.Image:
     return converted or image
 
 
-def _on_ground(image: Image.Image, color: str) -> Image.Image:
+def on_ground(image: Image.Image, color: str) -> Image.Image:
     """Return the picture without transparency, on what would show through it."""
+    if image.mode.startswith("I;16"):
+        # Converting it would cut off all but the darkest grays.
+        image = image.convert("I").point(lambda gray: gray / 256).convert("L")
     if "A" not in image.getbands() and "transparency" not in image.info:
         return image.convert("RGB")
     image = image.convert("RGBA")
