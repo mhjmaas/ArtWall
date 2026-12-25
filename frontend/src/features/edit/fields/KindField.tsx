@@ -1,9 +1,10 @@
-import { KINDS, type CompleteArtwork, type Kind } from "@/lib/completeArtwork";
+import { KINDS, type Kind } from "@/lib/completeArtwork";
+import type { FolderKind } from "@/features/edit/folderKind";
 import EditField, { type ShownOrigin } from "@/components/EditField";
 import type { ReactNode } from "react";
 
 interface KindFieldProps {
-  original: CompleteArtwork;
+  folderKind: FolderKind;
   /** Empty: as its folder. */
   value: Kind | "";
   about: {
@@ -15,47 +16,41 @@ interface KindFieldProps {
   onChange: (kind: Kind | "") => void;
 }
 
-function kindName(kind: Kind): string {
-  return KINDS.find(({ id }) => id === kind)?.name ?? kind;
-}
-
-function folderKind(artwork: CompleteArtwork): string {
-  return `${kindName(artwork.folder_kind)}, as its folder`;
-}
-
-/** Say which kind is stored, as the field shows it. */
-export function storedKind(artwork: CompleteArtwork): string {
-  return artwork.origins.kind ? kindName(artwork.kind) : folderKind(artwork);
-}
-
-/** Chooses what the artwork is, or lets it follow its folder. */
+/** Chooses what the picture is, or lets it follow its folder. */
 export default function KindField({
-  original,
+  folderKind,
   value,
   about,
   saving,
   onChange,
 }: KindFieldProps) {
+  const isOwn = value !== "" && !folderKind.decides;
   return (
-    <EditField label="Kind" {...about} origin={value ? about.origin : null}>
-      {(control) => (
-        <select
-          {...control}
-          className="edit-input select-field"
-          value={value}
-          aria-disabled={saving}
-          onChange={({ target }) =>
-            onChange(KINDS.find(({ id }) => id === target.value)?.id ?? "")
-          }
-        >
-          <option value="">{folderKind(original)}</option>
-          {KINDS.map((kind) => (
-            <option key={kind.id} value={kind.id}>
-              {kind.name}
-            </option>
-          ))}
-        </select>
-      )}
+    <EditField label="Kind" {...about} origin={isOwn ? about.origin : null}>
+      {(control) =>
+        folderKind.decides ? (
+          <output {...control} className="edit-input">
+            {folderKind.text}
+          </output>
+        ) : (
+          <select
+            {...control}
+            className="edit-input select-field"
+            value={value}
+            aria-disabled={saving}
+            onChange={({ target }) =>
+              onChange(KINDS.find(({ id }) => id === target.value)?.id ?? "")
+            }
+          >
+            <option value="">{folderKind.text}</option>
+            {KINDS.map((kind) => (
+              <option key={kind.id} value={kind.id}>
+                {kind.name}
+              </option>
+            ))}
+          </select>
+        )
+      }
     </EditField>
   );
 }

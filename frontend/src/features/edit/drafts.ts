@@ -9,7 +9,9 @@ import {
   type CompleteArtwork,
   type SingleField,
 } from "@/lib/completeArtwork";
-import { draftOf, withName, withoutName, type Draft } from "./editRules";
+import { withName, withoutName } from "./editRules";
+import type { ChangedElsewhere, Resumed } from "./editSession";
+import { draftOf, startOf, type Draft } from "./formStart";
 import { NO_FILLS, type Fill, type FormValues } from "./foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 import { nameKey } from "@/lib/searchText";
@@ -25,16 +27,6 @@ export interface StoredDraft extends FormValues {
   paths: string[];
   savedAt: number;
   /** What the user started from, to tell what they changed. */
-  before: Draft;
-}
-
-/** What somebody else changed, in a field that the draft changes too. */
-export type ChangedElsewhere = Partial<Record<SingleField, string>>;
-
-/** What goes into the form to go on with a draft. */
-export interface ResumedDraft extends FormValues {
-  elsewhere: ChangedElsewhere;
-  /** What the user started from, also after going on more than once. */
   before: Draft;
 }
 
@@ -121,8 +113,8 @@ export function forgetDraft({ id }: CompleteArtwork): void {
 export function resumeDraft(
   artwork: CompleteArtwork,
   { before, draft, fills }: StoredDraft,
-): ResumedDraft {
-  const now = draftOf(artwork);
+): Resumed {
+  const now = draftOf(startOf(artwork));
   const elsewhere: ChangedElsewhere = {};
   const startedFrom: Draft = { ...now };
   const resumed: Draft = {

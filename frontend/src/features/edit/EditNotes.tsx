@@ -1,7 +1,12 @@
-import type { EditForm } from "./useEditing";
+import type { DetailsForm } from "./useDetailsForm";
+
+interface EditNotesProps {
+  form: DetailsForm;
+  note: string;
+}
 
 /** What there is to know below the fields. */
-export default function EditNotes({ form }: { form: EditForm }) {
+export default function EditNotes({ form, note }: EditNotesProps) {
   return (
     <>
       {form.namesError && (
@@ -12,9 +17,7 @@ export default function EditNotes({ form }: { form: EditForm }) {
           </button>
         </p>
       )}
-      <p className="edit-note">
-        Saved in Artwall only. Your picture file never changes.
-      </p>
+      <p className="edit-note">{note}</p>
     </>
   );
 }

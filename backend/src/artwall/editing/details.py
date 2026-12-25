@@ -1,0 +1,54 @@
+"""The checks of the details that a user filled in, for an artwork or for a
+picture to add."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.edit import ArtworkEdit, EditedFields
+from artwall.catalog.store import Catalog
+from artwall.core.form_input import refused_field, validated
+from artwall.editing.schemas import DetailsInput, Terms
+from artwall.lookup.found_values import FoundValues
+from artwall.lookup.recent_results import RecentResults
+
+
+def checked_details(
+    catalog: Catalog,
+    recent: RecentResults,
+    payload: dict[str, Any],
+    *,
+    stored: ArtworkRecord | None = None,
+    title_may_be_empty: bool = False,
+) -> ArtworkEdit:
+    """Check the details, telling what is wrong with each field.
+
+    With a stored artwork, what it has already may stay as it is. There can be nothing
+    in what this returns, which is for the caller to judge.
+    """
+    details = validated(
+        DetailsInput, payload, context=Terms(stored, title_may_be_empty)
+    )
+    changes: EditedFields = details.model_dump(exclude_unset=True, exclude={"found"})
+    found = FoundValues(details.found, recent)
+    if details.style and (stored is None or details.style != stored.style):
+        changes["style"] = _accepted_style(catalog, found, details)
+    return ArtworkEdit(changes, found.origins(changes))
+
+
+def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput) -> str:
+    """Spell a style as the list does. Only one from a source can be a new one."""
+    style = details.style or ""
+    listed = catalog.lists.spelling("style", style)
+    if listed is not None:
+        return listed
+    if found.has("style", style):
+        return style
+    if details.found.style and found.result_for("style") is None:
+        raise refused_field(
+            "style",
+            "This style was found too long ago. Look it up again, or choose one from "
+            "the list.",
+        )
+    raise refused_field("style", "Choose a style from the list, or none.")

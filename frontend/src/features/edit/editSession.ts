@@ -1,21 +1,19 @@
-/** One time that the form with an artwork's details is open. */
+/** One time that the form with details is open. */
 
-import { errorMessage, RequestError } from "@/lib/api";
-import type { CompleteArtwork, Problems } from "@/lib/completeArtwork";
+import type { Problems, SingleField } from "@/lib/completeArtwork";
 import { inOrder } from "@/lib/sortOrder";
-import type { ChangedElsewhere } from "./drafts";
-import { draftOf, type Draft, type KnownNames } from "./editRules";
+import type { KnownNames } from "./editRules";
+import { draftOf, type Draft, type FormStart } from "./formStart";
 import { NO_FILLS, type FormValues } from "./foundValues";
 import { nameKey } from "@/lib/searchText";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
 import { UNKNOWN_ARTIST } from "@/lib/wallState";
 
-export const GONE =
-  "This artwork is no longer in your art folder, so its details cannot be saved.";
+/** What somebody else changed, in a field that the user changed too. */
+export type ChangedElsewhere = Partial<Record<SingleField, string>>;
 
 export interface Session extends FormValues {
-  /** The artwork as it was when the form opened. */
-  original: CompleteArtwork;
+  start: FormStart;
   /** What the user started from, which is older when it goes on with a draft. */
   before: Draft;
   /** What was changed elsewhere since the draft that it goes on with. */
@@ -28,11 +26,17 @@ export interface Session extends FormValues {
   error: string | null;
 }
 
-export function newSession(original: CompleteArtwork): Session {
+/** What goes into the form to go on with what was in it before. */
+export type Resumed = Pick<
+  Session,
+  "draft" | "fills" | "before" | "elsewhere"
+>;
+
+export function newSession(start: FormStart): Session {
   return {
-    original,
-    before: draftOf(original),
-    draft: draftOf(original),
+    start,
+    before: draftOf(start),
+    draft: draftOf(start),
     fills: NO_FILLS,
     elsewhere: {},
     tried: false,
@@ -90,16 +94,4 @@ export function knownNames({ options }: LoadedOptions): KnownNames {
     tags: options?.tag_choices ?? [],
     collections: options?.collection_choices ?? [],
   };
-}
-
-export function saveProblem(error: unknown, refused: Problems): string | null {
-  if (Object.keys(refused).length > 0) {
-    return null;
-  }
-  if (error instanceof RequestError && error.status === 404) {
-    return GONE;
-  }
-  const reason =
-    error instanceof RequestError ? error.reason : errorMessage(error);
-  return `The details could not be saved. Try again. ${reason ?? errorMessage(error)}`;
 }

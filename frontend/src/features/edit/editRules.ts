@@ -1,21 +1,17 @@
-/** The form for an artwork's details: what it starts with, and what may be saved. */
+/** What may be saved of the form, and what differs from what it started with. */
 
 import type {
-  CompleteArtwork,
   DetailChanges,
   DetailField,
-  Kind,
-  Origin,
   Problems,
-  SingleField,
 } from "@/lib/completeArtwork";
-import type { ShownOrigin } from "@/components/EditField";
-import type { Fills, FormValues } from "./foundValues";
 import { nameKey, tidyName } from "@/lib/searchText";
+import type { DetailValues, FormStart } from "./formStart";
+import type { FormValues } from "./foundValues";
 
 const FIRST_YEAR = 1;
 const LAST_YEAR = 2100;
-// In characters, as the server has them in edit_api.py.
+// In characters, as the server has them in catalog/edit.py.
 const MAX_LENGTHS = {
   title: 500,
   artist: 200,
@@ -23,22 +19,6 @@ const MAX_LENGTHS = {
   tags: 100,
   collections: 100,
 } as const;
-
-/** What is in the form, as it was typed. */
-export interface Draft {
-  title: string;
-  artist: string;
-  year: string;
-  style: string;
-  /** Empty: as its folder. */
-  kind: Kind | "";
-  description: string;
-  tags: string[];
-  collections: string[];
-  /** Typed, and not yet added to the tags or the collections. */
-  newTag: string;
-  newCollection: string;
-}
 
 /** Existing names to choose from, the most used ones first. */
 export interface KnownNames {
@@ -48,31 +28,13 @@ export interface KnownNames {
   collections: string[];
 }
 
-/** The fields that differ from what is stored, in the order of the form. */
 export interface Review {
+  /** The fields that differ from the start, in the order of the form. */
   changes: DetailChanges;
+  /** Every field, also those that were left as they came. */
+  values: DetailValues;
   changed: ReadonlySet<DetailField>;
   problems: Problems;
-}
-
-export function draftOf(artwork: CompleteArtwork): Draft {
-  return {
-    title: artwork.title,
-    artist: artwork.artist ?? "",
-    year: artwork.year === null ? "" : String(artwork.year),
-    style: artwork.style ?? "",
-    kind: ownKind(artwork),
-    description: artwork.description ?? "",
-    tags: artwork.tags,
-    collections: artwork.collections,
-    newTag: "",
-    newCollection: "",
-  };
-}
-
-/** The kind that a user chose for an artwork, or "" when it follows its folder. */
-function ownKind(artwork: CompleteArtwork): Kind | "" {
-  return artwork.origins.kind ? artwork.kind : "";
 }
 
 /** Find the existing spelling of a name. */
@@ -118,9 +80,9 @@ function sameNames(left: string[], right: string[]): boolean {
   );
 }
 
-/** Compare the form with what was stored when it opened. */
+/** Compare the form with what it started with. */
 export function reviewDraft(
-  original: CompleteArtwork,
+  { values: original, titleMayBeEmpty }: FormStart,
   { draft, fills }: FormValues,
   known: KnownNames,
 ): Review {
@@ -140,7 +102,7 @@ export function reviewDraft(
   if (title !== tidyName(original.title)) {
     changes.title = title;
     checkLength("title", title);
-    if (!title) {
+    if (!title && !titleMayBeEmpty) {
       problems.title = "Enter a title.";
     }
   }
@@ -165,7 +127,7 @@ export function reviewDraft(
       problems.style = "Choose a style from the list, or none.";
     }
   }
-  if (draft.kind !== ownKind(original)) {
+  if (draft.kind !== (original.kind ?? "")) {
     changes.kind = draft.kind || null;
   }
   const description = tidyLines(draft.description);
@@ -195,55 +157,8 @@ export function reviewDraft(
   }
   return {
     changes,
+    values: { ...original, ...changes },
     changed: new Set(Object.keys(changes) as DetailField[]),
     problems,
   };
-}
-
-const USER = "You";
-
-function originName(origin: Origin): string {
-  switch (origin.type) {
-    case "file":
-      return "Your file";
-    case "user":
-      return USER;
-    case "curator":
-      return "Curator";
-    case "source":
-      return origin.name ?? "Another source";
-  }
-}
-
-/** Tell where the value in a field came from. Null when nobody filled it in. */
-export function fieldOrigin(
-  original: CompleteArtwork,
-  field: SingleField,
-  changed: boolean,
-): ShownOrigin | null {
-  const origin = original.origins[field];
-  return changed
-    ? { name: USER }
-    : origin && { name: originName(origin), link: origin.link };
-}
-
-/** Name where the tags or the collections came from, each origin once. */
-export function namesOrigin(
-  original: CompleteArtwork,
-  field: "tags" | "collections",
-  names: string[],
-  found: Fills["tags"] = new Map(),
-): ShownOrigin | null {
-  const origins = original.origins[field];
-  if (names.length > 0) {
-    const from = names.map((name) =>
-      origins[name]
-        ? originName(origins[name])
-        : (found.get(nameKey(name))?.source ?? USER),
-    );
-    return { name: [...new Set(from)].join(", ") };
-  }
-  const cleared =
-    original[field].length > 0 || original[`removed_${field}`].length > 0;
-  return cleared ? { name: USER } : null;
 }
