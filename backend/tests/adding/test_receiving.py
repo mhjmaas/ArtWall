@@ -73,6 +73,25 @@ def test_a_picture_stands_upright(
     ]
 
 
+@pytest.mark.parametrize(
+    ("orientation", "size"),
+    [(1, (60, 40)), (3, (60, 40)), (6, (40, 60)), (8, (40, 60))],
+)
+def test_a_tiff_with_its_mark_only_in_xmp_is_told_as_it_is_seen(
+    client: TestClient, orientation: int, size: tuple[int, int]
+) -> None:
+    """Pillow turns a TIFF by itself, but not for this mark."""
+    xmp = f'''<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF
+        xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description
+        xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="{orientation}"/>
+        </rdf:RDF></x:xmpmeta>'''
+    content = BytesIO()
+    Image.new("RGB", (60, 40)).save(content, "TIFF", tiffinfo={700: xmp.encode()})
+    told = sent(client, content.getvalue(), "Scan.tif")
+    assert (told["width"], told["height"]) == size
+    assert preview(client, told["id"]).size == size
+
+
 def test_a_preview_of_16_bits_keeps_its_grays(client: TestClient) -> None:
     row = b"".join(gray.to_bytes(2, "little") * 30 for gray in (5000, 32768, 60000))
     grays = Image.frombytes("I;16", (90, 30), row * 30)

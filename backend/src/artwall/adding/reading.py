@@ -131,8 +131,11 @@ def _facts(image: Image.Image, format_: str) -> PictureFacts:
     exif = image.getexif()
     orientation = exif.get(ExifTags.Base.Orientation, 1)
     width, height = image.size
-    # Pillow gives the size of a TIFF as it is seen already.
-    if format_ != "TIFF" and orientation in (5, 6, 7, 8):
+    # Pillow gives the size of a TIFF as it is seen already, when the mark is one of the
+    # TIFF's own, and not only in its XMP.
+    own_marks = getattr(image, "tag_v2", {}) if format_ == "TIFF" else {}
+    turned_already = ExifTags.Base.Orientation in own_marks
+    if orientation in (5, 6, 7, 8) and not turned_already:
         width, height = height, width
     details = exif.get_ifd(ExifTags.IFD.Exif)
     place = exif.get_ifd(ExifTags.IFD.GPSInfo)
