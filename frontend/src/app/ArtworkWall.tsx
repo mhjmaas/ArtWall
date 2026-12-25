@@ -258,7 +258,8 @@ export default function ArtworkWall({
             )
           }
           onFiltersChange={changeFilters}
-          onHome={() => scroll.moveTo(0)}
+          // Back to the start of the wall, gliding along as a trip to a work does.
+          onHome={() => void glideRef.current?.glideToX(0)}
           onStep={stepTo}
         />
         {curatingAgain && (

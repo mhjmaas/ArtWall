@@ -11,7 +11,7 @@ import HangingLabel from "./HangingLabel";
 import HungArtwork from "./HungArtwork";
 import PaintedLogo from "./PaintedLogo";
 import SectionHeading from "./SectionHeading";
-import type { Passing } from "@/features/wall/hooks/useWallGlide";
+import type { Passing } from "@/features/wall/hooks/useGlideAlong";
 import { frameOf, motionsOf } from "@/features/wall/lib/hangMotion";
 import { onDetour } from "@/features/wall/lib/glidePlan";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
