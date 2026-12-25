@@ -135,7 +135,7 @@ The **Curator's notes** on an artwork's label tell what it did and why. **Curate
 
 Artwall works with Samsung The Frame TVs from 2020 or later, on the same network. Under **Your Frames** in Settings, enter the address that the TV shows in its network settings, press **Connect**, and choose Allow with the remote.
 
-**Send to Frame** on an artwork then shows the mats of your TV around it. The artwork is sent whole and never cropped. A red dot marks what is on a Frame now.
+**Send to Frame** on an artwork then shows the mats of your TV around it. A work that does not have the shape of the TV starts with a mat, which is the last one that you sent to that Frame. You can choose another, or none. The artwork is sent whole and never cropped. A red dot marks what is on a Frame now.
 
 With several Frames, the one with the star is where sending goes. Use the arrow beside the send button to choose another.
 

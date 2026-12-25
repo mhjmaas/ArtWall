@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Changed:
+
+- A work that does not have the shape of the TV starts with a mat when you send it: the one
+  it has on that Frame, or else the last one that you sent there, or else Shadowbox in
+  Polar. You can still choose another, or none.
+
 Fixed:
 
 - One picture of more than about 179 million pixels no longer keeps Artwall from finding

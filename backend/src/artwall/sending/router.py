@@ -48,10 +48,18 @@ def create_sending_router(
         return practice if frame is None else sender_for(frame)
 
     @router.get("/api/sender")
-    async def sender_description(frame: str | None = None) -> dict[str, Any]:
-        """Tell which mats a Frame has, or a sample of them without one."""
+    async def sender_description(
+        frame: str | None = None, artwork: Addressed | None = None
+    ) -> dict[str, Any]:
+        """Tell which mats a Frame has, or a sample of them without one, and the mat
+        that an artwork starts with on it."""
         with frame_problems():
-            return asdict(await chosen(frame).describe())
+            record = None
+            if artwork is not None:
+                record = await run_in_threadpool(catalog.get, artwork)
+                if record is None:
+                    raise HTTPException(status_code=404, detail="Artwork not found")
+            return asdict(await chosen(frame).describe(record))
 
     @router.post("/api/art/{artwork_id:path}/send")
     async def send_artwork(artwork_id: Addressed, payload: SendInput) -> dict[str, Any]:

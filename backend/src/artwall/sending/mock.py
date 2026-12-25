@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.sending.frames.starting_mat import starts_bare
 from artwall.sending.sender import (
+    Mat,
     MatColor,
     MatType,
     SenderDescription,
@@ -15,12 +18,14 @@ from artwall.sending.sender import (
 
 logger = logging.getLogger(__name__)
 
+# With the widths that these mats have on a connected Frame, so that a preview does
+# not change once there is one.
 SAMPLE = SenderDescription(
     practice=True,
     mat_types=(
-        MatType("modernthin", "Thin", 2.6),
-        MatType("shadowbox", "Shadowbox", 6),
-        MatType("modernwide", "Wide", 10.5),
+        MatType("modernthin", "Thin", 5.0),
+        MatType("shadowbox", "Shadowbox", 11.0),
+        MatType("modernwide", "Wide", 14.0),
     ),
     mat_colors=(
         MatColor("polar", "Polar", "#eeeeea"),
@@ -33,15 +38,18 @@ SAMPLE = SenderDescription(
         MatColor("black", "Black", "#1d1d1c"),
     ),
     default_mat_type="shadowbox",
+    mats_status="listed",
+    start_mat=Mat(type="shadowbox", color="polar"),
 )
 
 
 class MockSender:
     """Logs what it is asked to send, and contacts no TV."""
 
-    async def describe(self) -> SenderDescription:
-        """Offer a small sample of mats."""
-        return SAMPLE
+    async def describe(self, artwork: ArtworkRecord | None = None) -> SenderDescription:
+        """Offer a small sample of mats, and the one that a work starts with."""
+        bare = artwork is not None and starts_bare(artwork)
+        return replace(SAMPLE, start_mat=None) if bare else SAMPLE
 
     async def send(self, artwork: ArtworkRecord, options: SendOptions) -> SendResult:
         """Log the request and say that it was practice."""

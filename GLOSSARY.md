@@ -221,7 +221,7 @@ The one Frame that sending goes to, marked with a star, because the heart is for
 _Avoid_: default, primary, selected Frame
 
 **Mat**:
-The border that the Frame shows around a whole artwork, as a type and a color. Which ones exist differs per TV, so the sender tells. An artwork can also be sent without one.
+The border that the Frame shows around a whole artwork, as a type and a color. Which ones exist differs per TV, so the sender tells. An artwork can also be sent without one. A work that does not fit 16:9 starts with one: the mat it has on that Frame, or else the last one sent to it. A work that fits starts without.
 _Avoid_: matte, passe-partout, border
 
 **Sender**:

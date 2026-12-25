@@ -34,31 +34,35 @@ def box_of(locator: Locator) -> FloatRect:
 def test_mat_is_shown_around_the_whole_artwork_and_sent(
     browser: Browser, tmp_path: Path, tv: FakeFrame
 ) -> None:
-    """What the page shows is what is sent, and the result names the Frame."""
+    """What the page shows is what is sent, and the result names the Frame.
+
+    A tall work that does not fit 16:9 starts with Shadowbox in Polar.
+    """
     with tall_artwork(browser, tmp_path, tv) as page:
         open_panel(page)
         title = "Send to the Living Room Frame"
         expect(page.get_by_role("heading", level=1)).to_have_text(title)
         expect(page.get_by_role("region", name=title)).to_be_focused()
         assert label_of(page).count() == 0
-        expect(swatch(page, "None")).to_be_checked()
-        assert page.get_by_role("group", name="Color").locator(":checked").count() == 0
+        # A tall work starts with Shadowbox in Polar, not with "None".
+        expect(swatch(page, "Shadowbox")).to_be_checked()
+        expect(swatch(page, "Polar")).to_be_checked()
 
-        # Without a mat the TV leaves the rest of its screen black.
+        # The mat is around the whole artwork.
         frame, picture = page.locator(FRAME), page.get_by_role("img", name="Tall")
-        expect(frame).to_have_css("background-color", "rgb(0, 0, 0)")
-        screen, bare = box_of(frame), box_of(picture)
+        expect(frame).to_have_css("background-color", "rgb(232, 230, 231)")
+        screen, matted = box_of(frame), box_of(picture)
         assert screen["width"] / screen["height"] == pytest.approx(16 / 9, abs=0.01)
-        assert bare["height"] == pytest.approx(screen["height"], abs=1)
-        assert bare["width"] / bare["height"] == pytest.approx(3 / 4, abs=0.01)
+        assert matted["height"] == pytest.approx(screen["height"] * 0.78, abs=1)
+        assert matted["width"] / matted["height"] == pytest.approx(3 / 4, abs=0.01)
+        middle = screen["x"] + screen["width"] / 2
+        assert matted["x"] + matted["width"] / 2 == pytest.approx(middle, abs=1)
 
         swatch(page, "Navy").check()
-        expect(swatch(page, "Shadowbox")).to_be_checked()
         expect(frame).to_have_css("background-color", "rgb(39, 53, 74)")
         matted = box_of(picture)
         assert matted["height"] == pytest.approx(screen["height"] * 0.78, abs=1)
         assert matted["width"] / matted["height"] == pytest.approx(3 / 4, abs=0.01)
-        middle = screen["x"] + screen["width"] / 2
         assert matted["x"] + matted["width"] / 2 == pytest.approx(middle, abs=1)
 
         with page.expect_request("**/send") as sent:
@@ -91,7 +95,9 @@ def test_cancel_restores_the_artwork(
         assert box_of(page.get_by_role("img", name="Tall")) == before
         expect(button(page, "Send to Frame")).to_be_focused()
         open_panel(page)
-        expect(swatch(page, "None")).to_be_checked()
+        # A tall work starts with Shadowbox in Polar again.
+        expect(swatch(page, "Shadowbox")).to_be_checked()
+        expect(swatch(page, "Polar")).to_be_checked()
 
 
 @pytest.mark.parametrize("motion", ["no-preference", "reduce"])
@@ -175,12 +181,15 @@ def test_keys_stay_with_the_panel_while_it_is_open(
         wait_for_detail(page, "Piece 000")
         button(page, "Send to Frame").focus()
         page.keyboard.press("Enter")
-        swatch(page, "None").wait_for()
+        swatch(page, "Shadowbox").wait_for()
+        # A work that does not fit starts with Shadowbox in Polar.
+        expect(swatch(page, "Shadowbox")).to_be_checked()
+        expect(swatch(page, "Polar")).to_be_checked()
         page.keyboard.press("ArrowRight")
         page.keyboard.press("Tab")
-        expect(swatch(page, "None")).to_be_focused()
+        expect(swatch(page, "Shadowbox")).to_be_focused()
         page.keyboard.press("ArrowRight")
-        expect(swatch(page, "Thin")).to_be_checked()
+        expect(swatch(page, "Wide")).to_be_checked()
         page.keyboard.press("Tab")
         expect(swatch(page, "Polar")).to_be_focused()
         page.keyboard.press("ArrowRight")

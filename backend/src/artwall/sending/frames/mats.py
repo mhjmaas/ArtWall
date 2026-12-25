@@ -9,7 +9,13 @@ from typing import Any
 from artwall.sending.frames.records import Mats
 from artwall.sending.samsung.protocol import TVRefused
 from artwall.sending.samsung.tv import FrameTV
-from artwall.sending.sender import Mat, MatColor, MatType, SenderDescription
+from artwall.sending.sender import (
+    Mat,
+    MatColor,
+    MatsStatus,
+    MatType,
+    SenderDescription,
+)
 
 NONE = "none"
 
@@ -49,7 +55,10 @@ _COLOR_NAMES = {
     "skyblue": "Sky blue",
 }
 _UNKNOWN_COLOR = "#8a8a88"
-_DEFAULT_TYPE = "shadowbox"
+
+# The mat that a work starts with when nothing else is known.
+DEFAULT_MAT_TYPE = "shadowbox"
+DEFAULT_MAT_COLOR = "polar"
 
 
 def mat_id(mat: Mat | None) -> str:
@@ -58,15 +67,26 @@ def mat_id(mat: Mat | None) -> str:
 
 
 def described(mats: Mats | None) -> SenderDescription:
-    """Tell what can be chosen for a Frame. Without a list, that is no mat at all."""
-    mats = mats or Mats()
+    """Tell what can be chosen for a Frame. Without a list, that is no mat at all.
+
+    `mats_status` tells whether the TV listed its mats: 'unknown' when they have
+    not been asked for yet, 'none' when the TV listed none (or only one of the
+    two lists, so that nothing can be offered), 'listed' when it listed some.
+    """
+    if mats is None:
+        status: MatsStatus = "unknown"
+        mats = Mats()
+    else:
+        # Nothing is offered unless both a type and a color are listed.
+        status = "listed" if (mats.types and mats.colors) else "none"
     offered = mats.types if mats.colors else ()
-    default = next((one.id for one in offered if one.id == _DEFAULT_TYPE), None)
+    default = next((one.id for one in offered if one.id == DEFAULT_MAT_TYPE), None)
     return SenderDescription(
         practice=False,
         mat_types=offered,
         mat_colors=mats.colors if offered else (),
         default_mat_type=default or (offered[0].id if offered else None),
+        mats_status=status,
     )
 
 

@@ -29,6 +29,12 @@ export interface Sender {
   mat_colors: MatColor[];
   /** The mat that a color is shown on before a type is chosen. */
   default_mat_type: string | null;
+  /** Whether the TV listed its mats: "listed", "none", or "unknown". */
+  mats_status: "listed" | "none" | "unknown";
+  /** The mat that a work starts with. Null when there is none. */
+  start_mat: Mat;
+  /** The last mat sent to this Frame, with any work, for a pick while there is none. */
+  remembered_mat: Mat;
 }
 
 /** The IDs of the chosen type and color. Null is no mat. */
@@ -61,6 +67,15 @@ function isMatColor(value: unknown): value is MatColor {
   );
 }
 
+function isMat(value: unknown): value is Mat {
+  return (
+    value === null ||
+    (isRecord(value) &&
+      typeof value.type === "string" &&
+      typeof value.color === "string")
+  );
+}
+
 function isSender(value: unknown): value is Sender {
   return (
     isRecord(value) &&
@@ -68,7 +83,12 @@ function isSender(value: unknown): value is Sender {
     value.mat_types.every(isMatType) &&
     Array.isArray(value.mat_colors) &&
     value.mat_colors.every(isMatColor) &&
-    isNullableString(value.default_mat_type)
+    isNullableString(value.default_mat_type) &&
+    (value.mats_status === "listed" ||
+      value.mats_status === "none" ||
+      value.mats_status === "unknown") &&
+    isMat(value.start_mat) &&
+    isMat(value.remembered_mat)
   );
 }
 
@@ -81,13 +101,18 @@ export function senderReason(error: unknown): string {
   return (error instanceof RequestError && error.reason) || errorMessage(error);
 }
 
-/** The mats of a Frame, or a sample of them without one. */
+/** The mats of a Frame, or a sample of them without one. When an artwork is given,
+ * the answer includes the mat that it starts with on that Frame. */
 export function requestSender(
   frameId: string | null,
+  artworkId?: string,
   options?: RequestInit,
 ): Promise<Sender> {
-  const frame = frameId ? `?${new URLSearchParams({ frame: frameId })}` : "";
-  return requestValidated(`/api/sender${frame}`, options, isSender);
+  const params = new URLSearchParams();
+  if (frameId) params.set("frame", frameId);
+  if (artworkId) params.set("artwork", toAddress(artworkId));
+  const query = params.toString() ? `?${params}` : "";
+  return requestValidated(`/api/sender${query}`, options, isSender);
 }
 
 export function sendArtwork(
