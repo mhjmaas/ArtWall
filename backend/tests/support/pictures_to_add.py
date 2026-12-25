@@ -93,3 +93,44 @@ def waiting_files(settings: Settings) -> list[Path]:
     """Return every file that Artwall keeps of pictures to add."""
     root = settings.data_dir / "pictures-to-add"
     return sorted(path for path in root.rglob("*") if path.is_file())
+
+
+def save(
+    client: TestClient, id: str, folder: str = "Albums", kind: str | None = "art"
+) -> httpx.Response:
+    """Ask to add a picture to a folder."""
+    return client.post(f"{ADDRESS}/{id}/save", json={"folder": folder, "kind": kind})
+
+
+def saved(
+    client: TestClient, id: str, folder: str = "Albums", kind: str | None = "art"
+) -> Any:
+    """Add a picture to a folder, and return the answer with its work."""
+    answer = save(client, id, folder, kind)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def name_for(client: TestClient, id: str, folder: str | None = "Albums") -> Any:
+    """Return the name that a picture would get in a folder, or in any."""
+    params = {} if folder is None else {"folder": folder and to_address(folder)}
+    answer = client.get(f"{ADDRESS}/{id}/name", params=params)
+    assert answer.status_code == 200, answer.text
+    return answer.json()
+
+
+def folders(client: TestClient) -> dict[str, dict[str, Any]]:
+    """Return the folders to choose from, by their path."""
+    answer = client.get(f"{ADDRESS}/folders")
+    assert answer.status_code == 200, answer.text
+    return {one["path"]: one for one in answer.json()["folders"]}
+
+
+def hidden_files(root: Path) -> list[Path]:
+    """Return what adding left in the art root, if anything."""
+    return [
+        path
+        for path in root.rglob("*")
+        if path.is_file()
+        and (path.name.startswith(".artwall-") or path.stat().st_size == 0)
+    ]

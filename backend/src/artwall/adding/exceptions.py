@@ -84,3 +84,105 @@ def disk_full() -> PictureRefusedError:
         "Make room on the disk where Artwall keeps its catalog, and try again.",
         "Artwall takes no picture when less than 500 MB would stay free.",
     )
+
+
+class SavingProblemKind(StrEnum):
+    """Tells the interface what a problem with saving is about."""
+
+    FOLDER_REFUSED = "folder-refused"
+    FOLDER_GONE = "folder-gone"
+    FOLDER_SHUT = "folder-shut"
+    FOLDER_FULL = "folder-full"
+    ART_FOLDER_EMPTY = "art-folder-empty"
+    KIND_MISSING = "kind-missing"
+    MISSING_WORK = "missing-work"
+    OWN_DISK_FULL = "own-disk-full"
+
+
+class SavingProblemError(Exception):
+    """The picture was not added, and nothing changed. The words are for the user."""
+
+    def __init__(self, kind: SavingProblemKind, message: str) -> None:
+        super().__init__(message)
+        self.kind = kind
+
+
+# How the art root is called in a sentence.
+_ART_FOLDER = "your art folder"
+
+
+def _called(folder: str) -> str:
+    name = folder.rpartition("/")[2]
+    return f"“{name}”" if name else _ART_FOLDER
+
+
+def folder_refused() -> SavingProblemError:
+    """Refuse a folder that is outside the art root, or that scans skip."""
+    return SavingProblemError(
+        SavingProblemKind.FOLDER_REFUSED,
+        "Art in this folder would never hang on the wall. Choose another folder.",
+    )
+
+
+def folder_gone(folder: str) -> SavingProblemError:
+    """Tell that a folder is not there, which nobody makes again."""
+    if not folder:
+        return art_folder_empty()
+    return SavingProblemError(
+        SavingProblemKind.FOLDER_GONE,
+        f"{_called(folder)} is not there now. Its drive may not be connected. Choose"
+        " another folder, or try again.",
+    )
+
+
+def folder_shut(folder: str) -> SavingProblemError:
+    """Tell that Artwall may not write in a folder."""
+    return SavingProblemError(
+        SavingProblemKind.FOLDER_SHUT,
+        f"Artwall cannot write in {_called(folder)}. Choose another folder, or allow it"
+        " and try again.",
+    )
+
+
+def folder_full(folder: str) -> SavingProblemError:
+    """Tell that the disk of a folder has no room."""
+    return SavingProblemError(
+        SavingProblemKind.FOLDER_FULL,
+        f"The disk with {_called(folder)} is full. Make room on it and try again, or"
+        " choose a folder on another disk.",
+    )
+
+
+def art_folder_empty() -> SavingProblemError:
+    """Refuse to add to an art root that lost all of its art."""
+    return SavingProblemError(
+        SavingProblemKind.ART_FOLDER_EMPTY,
+        "Your art folder is empty now, so its drive may not be connected. Check that,"
+        " and try again.",
+    )
+
+
+def kind_missing() -> SavingProblemError:
+    """Ask for the kind, which no folder tells."""
+    return SavingProblemError(
+        SavingProblemKind.KIND_MISSING,
+        "Choose what this picture is. Nobody marked its folder yet.",
+    )
+
+
+def known_as_missing() -> SavingProblemError:
+    """Refuse the file of a missing work."""
+    return SavingProblemError(
+        SavingProblemKind.MISSING_WORK,
+        "Artwall knows this picture as a missing work. Copy the file into your art"
+        " folder to bring it back.",
+    )
+
+
+def own_disk_full() -> SavingProblemError:
+    """Tell that the disk of the catalog has no room."""
+    return SavingProblemError(
+        SavingProblemKind.OWN_DISK_FULL,
+        "Artwall’s own disk is almost full. Make room on the disk where Artwall keeps"
+        " its catalog, and try again.",
+    )

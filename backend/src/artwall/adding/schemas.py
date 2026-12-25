@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Any
 
+from pydantic import BaseModel, ConfigDict
+
+from artwall.adding.folders import FolderToChoose
 from artwall.adding.waiting import PictureToAdd
+from artwall.artworks.record import ArtworkKind
 
 
 class PictureToAddOut(BaseModel):
@@ -35,3 +39,35 @@ class PictureToAddOut(BaseModel):
             has_date=facts.has_date,
             has_place=facts.has_place,
         )
+
+
+class FoldersToChooseOut(BaseModel):
+    """The folders that a picture can go in, with the art root first."""
+
+    folders: list[FolderToChoose]
+
+
+class NameToGetOut(BaseModel):
+    """What a picture would be called in a folder now."""
+
+    name: str
+    numbered: bool
+
+
+class SaveInput(BaseModel):
+    """Where a picture goes, and what it is when its folder does not tell or when the
+    user said otherwise."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    folder: str
+    kind: ArtworkKind | None = None
+
+
+class SavedPictureOut(BaseModel):
+    """The work that a picture became."""
+
+    artwork: dict[str, Any]
+    already: bool
+    waits: bool
+    """It waits for the Curator."""

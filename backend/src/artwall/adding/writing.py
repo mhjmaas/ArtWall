@@ -1,0 +1,209 @@
+"""Writing a new file in the art root, so that all of it is there or nothing.
+
+It is written under a hidden name, which scans skip, and gets its real name at the last
+moment, in a way that never replaces another file. What is being written is noted in the
+data directory, so that Artwall can take it away after a power cut without looking
+through the art root.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import secrets
+import shutil
+from collections.abc import Callable
+from contextlib import suppress
+from pathlib import Path
+
+from artwall.art_root.scanner import ImageFile, normalized_relative_path
+
+logger = logging.getLogger(__name__)
+
+_NOTES = "files-being-added"
+_HIDDEN = ".artwall-adding-"
+_COPIED_AT_ONCE = 1024 * 1024
+
+
+class FileBeingAdded:
+    """One file on its way into a folder of the art root."""
+
+    def __init__(self, art_root: Path, folder: Path, data_dir: Path) -> None:
+        self._art_root = art_root
+        self._folder = folder
+        id_ = secrets.token_hex(16)
+        self._hidden = folder / f"{_HIDDEN}{id_}"
+        self._note = data_dir / _NOTES / f"{id_}.json"
+        # Once it has its real name.
+        self._named: tuple[Path, ImageFile | None] | None = None
+
+    def note(self) -> None:
+        """Keep what is about to be written. It has to be known before that."""
+        self._keep_note()
+
+    def write(self, original: Path) -> None:
+        """Copy a file under the hidden name, until it is on the disk."""
+        with original.open("rb") as source:
+            # The rights that any new file has there.
+            copy = os.open(self._hidden, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+            with os.fdopen(copy, "wb") as target:
+                shutil.copyfileobj(source, target, _COPIED_AT_ONCE)
+                target.flush()
+                os.fsync(target.fileno())
+
+    def as_found(self, name: str) -> ImageFile:
+        """Return the file as a scan would find it under a name."""
+        path = self._folder / name
+        there = path if self._named else self._hidden
+        stat = there.stat()
+        relative_path = normalized_relative_path(path, self._art_root)
+        return ImageFile(relative_path, stat.st_size, stat.st_mtime)
+
+    def give_name(self, name: str) -> ImageFile:
+        """Give the file its real name, and return it as it is then. Raises
+        FileExistsError when anything has that name."""
+        path = self._folder / name
+        self._keep_note(linked=path)
+        try:
+            link(self._hidden, path)
+        except FileExistsError:
+            # A network share can answer this after it did what was asked.
+            if not _are_one(self._hidden, path):
+                raise
+        except OSError:
+            # Not every drive has links.
+            self._take_reserved(path)
+        self._named = path, None
+        self._hidden.unlink(missing_ok=True)
+        found = self.as_found(name)
+        self._named = path, found
+        _sync_folder(self._folder)
+        return found
+
+    def finish(self) -> None:
+        """Forget the note, because the catalog has the file."""
+        self._forget_note()
+
+    def undo(self) -> None:
+        """Take the file away again, whichever name it has."""
+        # First, because the next start knows it by the hidden one.
+        gone = self._named is None or _remove(self._named[0], self._is_ours)
+        gone = _remove(self._hidden) and gone
+        if gone:
+            self._forget_note()
+
+    def _is_ours(self, path: Path) -> bool:
+        """Tell whether the file with the real name is still the one that got it."""
+        found = self._named and self._named[1]
+        return found is None or self.as_found(path.name) == found
+
+    def _take_reserved(self, path: Path) -> None:
+        self._keep_note(reserved=path)
+        try:
+            os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666))
+        except OSError:
+            self._keep_note()
+            raise
+        try:
+            rename(self._hidden, path)
+        except OSError:
+            path.unlink(missing_ok=True)
+            raise
+
+    def _keep_note(
+        self, *, linked: Path | None = None, reserved: Path | None = None
+    ) -> None:
+        """Keep the names that it has or is about to get in the art root."""
+        paths = {"hidden": self._hidden, "linked": linked, "reserved": reserved}
+        told = {
+            name: path and str(path.relative_to(self._art_root))
+            for name, path in paths.items()
+        }
+        self._note.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        new = self._note.with_suffix(".new")
+        with new.open("w", encoding="ascii") as file:
+            json.dump(told, file)
+            file.flush()
+            os.fsync(file.fileno())
+        new.replace(self._note)
+
+    def _forget_note(self) -> None:
+        try:
+            self._note.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("A note could not be removed", exc_info=True)
+
+
+def link(hidden: Path, path: Path) -> None:
+    """Give a file a second name. Tests let it fail."""
+    os.link(hidden, path)
+
+
+def rename(hidden: Path, path: Path) -> None:
+    """Give a file the name of an empty one. Tests let it fail."""
+    os.replace(hidden, path)
+
+
+def _remove(path: Path, may_go: Callable[[Path], bool] = lambda path: True) -> bool:
+    """Remove a file if it is there and may go. Return False when the disk refuses."""
+    try:
+        if may_go(path):
+            path.unlink(missing_ok=True)
+    except FileNotFoundError:
+        pass
+    except OSError:
+        logger.warning("A file could not be taken away again", exc_info=True)
+        return False
+    return True
+
+
+def _are_one(hidden: Path, path: Path) -> bool:
+    try:
+        return path.samefile(hidden)
+    except OSError:
+        return False
+
+
+def _sync_folder(folder: Path) -> None:
+    """Have the new name on the disk too, where the drive can."""
+    with suppress(OSError):
+        opened = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(opened)
+        finally:
+            os.close(opened)
+
+
+def take_away_unfinished(art_root: Path, data_dir: Path) -> None:
+    """Remove the files that were being added when Artwall ended."""
+    for note in (data_dir / _NOTES).glob("*"):
+        try:
+            if note.suffix == ".json" and not _take_away(art_root, note):
+                continue
+            note.unlink(missing_ok=True)
+        except OSError:
+            logger.warning("An unfinished file could not be removed", exc_info=True)
+
+
+def _take_away(art_root: Path, note: Path) -> bool:
+    """Remove what a note tells of, or return False while its folder is not there."""
+    try:
+        told = json.loads(note.read_text(encoding="ascii"))
+        hidden = art_root / told["hidden"]
+        linked = told["linked"] and art_root / told["linked"]
+        reserved = told["reserved"] and art_root / told["reserved"]
+    except (ValueError, KeyError, TypeError):
+        return True  # Damaged, and it is written whole, so this is no note of ours.
+    if not hidden.parent.is_dir():
+        return False
+    # The hidden name goes before the catalog has the work, so with both names it is
+    # a file that was never added.
+    if linked and _are_one(hidden, linked):
+        linked.unlink()
+    if hidden.name.startswith(_HIDDEN):
+        hidden.unlink(missing_ok=True)
+    # With anything in it, it is the picture, or somebody else's file.
+    if reserved and reserved.is_file() and reserved.stat().st_size == 0:
+        reserved.unlink()
+    return True

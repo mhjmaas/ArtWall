@@ -14,7 +14,11 @@ from artwall.art_root.file_names import (
     read_file_names,
     title_fallback,
 )
-from artwall.art_root.metadata import read_image_metadata, read_sidecar_metadata
+from artwall.art_root.metadata import (
+    ImageMetadata,
+    read_image_metadata,
+    read_sidecar_metadata,
+)
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.wall_order import wall_key
@@ -90,7 +94,8 @@ def _report_unreadable(error: OSError) -> None:
     logger.warning("Skipping a folder that cannot be read: %s", error)
 
 
-def _iter_image_paths(directory: Path) -> Iterator[Path]:
+def _walk(directory: Path) -> Iterator[tuple[Path, list[str]]]:
+    """Go through the folders that hold art, each with the names of its files."""
     for current, dirnames, filenames in os.walk(directory, onerror=_report_unreadable):
         folder = Path(current)
         dirnames[:] = [
@@ -98,7 +103,19 @@ def _iter_image_paths(directory: Path) -> Iterator[Path]:
             for name in sorted(dirnames)
             if not is_skipped_directory(name) and not (folder / name).is_symlink()
         ]
+        yield folder, filenames
+
+
+def _iter_image_paths(directory: Path) -> Iterator[Path]:
+    for folder, filenames in _walk(directory):
         yield from filter(_is_image, (folder / name for name in sorted(filenames)))
+
+
+def find_folders(art_root: Path) -> Iterator[str]:
+    """Find the folders in the art root that scans look into, by their paths in it."""
+    for folder, _ in _walk(art_root):
+        if folder != art_root:
+            yield normalized_relative_path(folder, art_root)
 
 
 def find_images(path: Path, art_root: Path) -> Iterator[ImageFile]:
@@ -146,12 +163,19 @@ def _read_record(
         logger.warning("Leaving out a file that cannot be read: %s", error)
         admission.refused(path, file)
         return None
-    metadata = read_image_metadata(path)
-    record = ArtworkRecord(
+    record = record_from(file, sha256, read_image_metadata(path))
+    return record if admission is None or admission.admits(path, record) else None
+
+
+def record_from(
+    file: ImageFile, sha256: str, metadata: ImageMetadata
+) -> ArtworkRecord:
+    """Return the record of a file that was read, with what its picture tells."""
+    return ArtworkRecord(
         id=make_artwork_id(sha256),
         sha256=sha256,
-        relative_path=relative_path,
-        title=metadata.title or title_fallback(relative_path),
+        relative_path=file.relative_path,
+        title=metadata.title or title_fallback(file.relative_path),
         artist=metadata.artist,
         year=metadata.year,
         tags=metadata.tags,
@@ -161,10 +185,9 @@ def _read_record(
         height=metadata.height,
         orientation=metadata.orientation,
         format=metadata.format,
-        file_size=stat.st_size,
-        modified_at=stat.st_mtime,
+        file_size=file.size,
+        modified_at=file.modified_at,
     )
-    return record if admission is None or admission.admits(path, record) else None
 
 
 T = TypeVar("T")
@@ -174,7 +197,7 @@ def _first(values: Iterable[T | None]) -> T | None:
     return next((value for value in values if value is not None), None)
 
 
-def _described(
+def described(
     copies: Sequence[ArtworkRecord], root: Path, reads_names: bool
 ) -> ArtworkRecord:
     """Return new artwork with what its files tell, which are in the order of the wall.
@@ -261,18 +284,18 @@ def scan_art_root(
     for record, previous_id in zip(records, previous_ids, strict=True):
         if previous_id is None:
             new.setdefault(record.id, []).append(record)
-    described = {
-        artwork_id: _described(copies, root, names_too)
+    new_art = {
+        artwork_id: described(copies, root, names_too)
         for artwork_id, copies in new.items()
     }
     return [
         replace(
-            described[record.id],
+            new_art[record.id],
             relative_path=record.relative_path,
             file_size=record.file_size,
             modified_at=record.modified_at,
         )
-        if record.id in described
+        if record.id in new_art
         else record
         for record in records
     ]

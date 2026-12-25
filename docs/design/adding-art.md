@@ -28,9 +28,56 @@ The Frame has the same place and size for every picture, and the label only grow
 
 Only Safari shows a TIFF. The page finds out by trying, and not by which browser it is. A picture that is stored on its side, in another format than JPEG, waits for the preview as well, because not every browser turns it. The Frame is empty then, in `picture-loading`, and the label says "Sending your picture, 62%" above a 6px bar, and "This browser cannot show a TIFF, so Artwall makes a preview of it first." The preview then takes its place.
 
+### On to the second step
+
+"Next" is the main button, pale until there is a picture to see. "Back" returns to it, and keeps what was chosen in both steps.
+
 ### Leaving
 
 "Cancel", "Wall", Escape, and Back lead to the wall as it was, and let go of the picture. Without one, such as after a reload, the address leads to the wall.
+
+## Step 2, what it is and where it goes
+
+`WorkPage` hangs the picture in a black frame of its own shape, as it will on the wall. `adding-work.css` has the sizes.
+
+- **Side by side**, from 1200px wide and 640px high: the card "Details" is 440px wide, 34px beside the picture, where the edit form hangs too. 30px under the picture, a label of its own has the folder and the name of the file: beside each other when the picture is at least 540px wide, and else below each other, 320 to 440px wide. "Back" and "Add picture" are at the foot of the card.
+- **Stacked**, in smaller windows: the picture is 300px wide, or 168px on phones, above the card. The folder and the name are at its end, after a line, and the buttons are on the ledge. When the folder has no mark, "Choose the kind" under it leads back up to that field.
+
+### The folder
+
+**Folder** is a button that looks like a select, with the path as in "By Style / Expressionism", "Your art folder itself" for the art root, or "Choose a folder" in the soft color. It starts with the one folder that the wall is filtered to, else the last one that this device saved a picture in, if it is still there.
+
+`FolderPicker` takes the place of the card on every screen, while the picture and its label stay. The focus goes to "Find a folder", but not on a touch screen, and on the way back to the button.
+
+- **A row** is at least 48px high, with the name, the number of works, and at its end the mark: where a folder has one of its own, and on the chosen one, which is filled with ink, what it has or follows. "No mark" when there is none. Folders inside another start 34px further.
+- **Pressing** a folder chooses it, and opens it when it has folders inside. The arrow in front only opens and closes it. The up and down arrow keys move through the rows, and from the first one back to the search.
+- **"Find a folder"** looks in all names, and shows under each where it is. "No folder is called “…”." when there is none.
+- **"Use this folder"** takes it. "Cancel", which is "Back" on the ledge, and Escape change nothing.
+
+### The kind
+
+| The folder | The field | Under it |
+| --- | --- | --- |
+| Has or follows a mark | "Art, as its folder" | "It is not art, so the Curator leaves it alone." for the other kinds, when the Curator has a model |
+| No mark on it or around it | "Choose one" | "Nobody marked this folder yet, so say what this picture is.", and after choosing "This is for this picture alone. The folder stays without a mark." |
+
+### Saved as
+
+The name that the file will get, as the server tells it, and "Your own file, unchanged, with 4,032 × 3,024 pixels." When it gets a number: "Another picture in this folder has this name, so this one gets a number."
+
+### Adding it
+
+"Add picture" always works. With something missing it goes there, one at a time: the field gets the focus and a border of 3px, with "Choose a folder first." or "Choose what this picture is. Nobody marked its folder yet." in bold under it.
+
+Then it reads "Saving…", the fields have pale borders, and nothing can be changed. Leaving is possible, and the work hangs all the same.
+
+**A problem** stands in bold by what it is about, the folder or the file. Everything stays, the foot or the ledge says "Not added yet.", and the button reads "Try again". Another folder takes a problem with the folder away. When the answer got lost, it says "No answer yet.", because the work may hang already.
+
+## Where it ends
+
+At the page of the work, in the place of the page for adding. Under the label stands "Added to “Top 10”. The Curator looks at it soon.", the second sentence only when it waits for the Curator, and "Added to your art folder." for the art root. For the very same file it is "It was added already." The link "Add another" under it chooses the next picture. Both are there until the user goes on to another work.
+
+"Wall" leads to where the work hangs. When the search or the filters leave it out, the wall is as it was.
 
 ## What is refused
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from io import BytesIO
@@ -114,3 +115,61 @@ def received(data: Path) -> list[Path]:
     found = (data / "pictures-to-add").glob("*/original")
     # What starts with a dot is still arriving.
     return [path for path in found if not path.parent.name.startswith(".")]
+
+
+def go_on(page: Shown) -> None:
+    """Go from the picture to the folder and the kind."""
+    page.get_by_role("button", name="Next").click()
+    details(page).wait_for()
+
+
+def details(page: Shown) -> Locator:
+    """Return the form of the second step."""
+    return page.get_by_role("region", name="Details")
+
+
+def folder_button(page: Shown) -> Locator:
+    """Return the button with the folder that the picture goes in."""
+    return page.get_by_role("button", name=re.compile("^Folder "))
+
+
+def folder_list(page: Shown) -> Locator:
+    """Return the card with the folders to choose from."""
+    return page.get_by_role("region", name="Choose a folder")
+
+
+def folder_row(page: Shown, name: str) -> Locator:
+    """Return a folder in the list."""
+    return folder_list(page).get_by_role("button", name=re.compile(f"^{name}"))
+
+
+def names_in_list(page: Shown) -> list[str]:
+    """Return the names of the folders that the list shows."""
+    names: list[str] = (
+        folder_list(page)
+        .locator(".folder-choice b")
+        .evaluate_all("(all) => all.map((one) => one.firstChild.textContent)")
+    )
+    return names
+
+
+def choose_folder(page: Shown, *path: str) -> None:
+    """Choose a folder in the list, opening those around it."""
+    folder_button(page).click()
+    for name in path:
+        folder_row(page, name).click()
+    page.get_by_role("button", name="Use this folder").click()
+    details(page).wait_for()
+
+
+def add_button(page: Shown) -> Locator:
+    """Return the button that adds the picture."""
+    return page.get_by_role("button", name=re.compile("Add picture|Try again|Saving"))
+
+
+def mark(page: Page, folder: str, kind: str) -> None:
+    """Mark what a folder holds, as in Settings."""
+    answer = page.request.put(
+        "/api/folders/mark", data={"folder": folder, "kind": kind}
+    )
+    assert answer.ok

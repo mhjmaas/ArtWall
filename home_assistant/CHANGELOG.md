@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+Added:
+
+- Add a picture from Artwall itself, with the plus beside **Random work**. Choose a folder,
+  and it hangs on the wall at once. Your file is saved as it is, and never takes the place
+  of another one.
+
 Changed:
 
 - A work that does not have the shape of the TV starts with a mat when you send it: the one

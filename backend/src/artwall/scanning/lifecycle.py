@@ -51,12 +51,14 @@ class ScanManager:
         )
         self._on_published = on_published
         self._condition = threading.Condition()
-        # Held while a scan publishes and while the catalog is emptied, or loses its
-        # missing works, so that a scan that began before never publishes after. Taken
-        # before the condition.
+        # Held while a scan publishes and while the catalog is emptied, loses its missing
+        # works, or gets a new one, so that a scan that began before never publishes
+        # without knowing. Taken before the condition.
         self._publishing = threading.Lock()
-        # Goes up when either of them happens.
+        # Goes up when the catalog is emptied or loses its missing works.
         self._times_emptied = 0
+        # The works that were added since the last scan began.
+        self._added: list[ArtworkRecord] = []
         self._feed = StatusFeed()
         self._sent: dict[str, Any] | None = None
         self._pending: ScanExecution | None = None
@@ -154,6 +156,17 @@ class ScanManager:
         with self._publishing:
             self.catalog.remove_missing(told)
             self._times_emptied += 1
+
+    def add(self, add: Callable[[], ArtworkRecord]) -> ArtworkRecord:
+        """Let a new work into the catalog beside the scans, and return it.
+
+        A scan that goes on takes it along when it publishes.
+        """
+        with self._publishing:
+            work = add()
+            with self._condition:
+                self._added.append(work)
+        return work
 
     def wait_for_execution(
         self, execution: ScanExecution, timeout: float | None = None
@@ -288,6 +301,7 @@ class ScanManager:
                 if self._stop:
                     return None
                 changed = self._take_changes()
+            self._wait_for_added()
             # After a failure, any change may be what makes the next scan work.
             differs = files_differ(self._known_files, changed, self._art_root)
             with self._condition:
@@ -341,6 +355,7 @@ class ScanManager:
             execution.status = "scanning"
             execution.scanned = 0
             times_emptied = self._times_emptied
+            self._added.clear()
             self._send_locked()
         self._watch()
         try:
@@ -353,6 +368,8 @@ class ScanManager:
             if self._stop:
                 return True
             changed = self._take_changes()
+        self._wait_for_added()
+        records = self._with_added(records)
         if files_differ(
             lambda: KnownFiles.of_records(records).with_read(
                 self._reader.unfinished.files()
@@ -364,7 +381,7 @@ class ScanManager:
         with self._publishing:
             if self._times_emptied != times_emptied:
                 return self._put_off(execution)
-            self.catalog.replace_all(records)
+            self.catalog.replace_all(self._with_added(records))
             self._reader.forget_reported()
             self._on_published()
             commit = self.catalog.last_commit()
@@ -374,6 +391,25 @@ class ScanManager:
                     return self._put_off(execution)
                 self._finish(execution, None)
         return True
+
+    def _wait_for_added(self) -> None:
+        """Wait for a work that is being added. A change that was just taken can be its
+        file, and nobody knows that file until it is done."""
+        with self._publishing:
+            pass
+
+    def _with_added(self, records: Sequence[ArtworkRecord]) -> list[ArtworkRecord]:
+        """Return what a scan found, with the works that were added while it read."""
+        with self._condition:
+            added = {work.relative_path: work for work in self._added}
+        for path in added:
+            # Read before all of it was there, on a drive where a name comes first.
+            self._reader.unfinished.forget(path)
+        found = {record.relative_path for record in records}
+        return [
+            *records,
+            *(work for path, work in added.items() if path not in found),
+        ]
 
     def _put_off(self, execution: ScanExecution) -> bool:
         with self._condition:

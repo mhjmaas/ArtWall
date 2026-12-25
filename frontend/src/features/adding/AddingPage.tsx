@@ -4,17 +4,14 @@ import FramedPicture, {
   BARE_SCREEN,
   type ScreenView,
 } from "@/components/FramedPicture";
-import { ChevronIcon } from "@/components/icons";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { fitsFrame } from "@/lib/artworkShape";
 import { usePageKeys } from "@/lib/keyboard";
-import { followInPage } from "@/lib/navigation/routing";
+import AddingLedge from "./AddingLedge";
 import PictureLabel from "./PictureLabel";
 import type { PictureToAdd } from "./pictureToAdd";
+import { BESIDE, BLACK_FINISH } from "./steps";
 import { useFilePicker } from "./useFilePicker";
-
-/** A Frame is black, whatever hangs in it. The finish follows a hash. */
-const BLACK_FINISH = "00000000";
 
 interface AddingPageProps {
   picture: PictureToAdd;
@@ -23,6 +20,8 @@ interface AddingPageProps {
   wallHref: string;
   onChoose: (file: File) => void;
   onTryAgain: () => void;
+  /** On to the folder and the rest. */
+  onNext: () => void;
   onClose: () => void;
 }
 
@@ -33,11 +32,11 @@ export default function AddingPage({
   wallHref,
   onChoose,
   onTryAgain,
+  onNext,
   onClose,
 }: AddingPageProps) {
   const mainRef = useRef<HTMLElement>(null);
-  // As in adding.css. The label hangs beside the Frame then.
-  const beside = useMediaQuery("(width >= 75rem) and (height >= 40rem)");
+  const beside = useMediaQuery(BESIDE);
   const picker = useFilePicker(onChoose);
   const { file, shown, problem } = picture;
   usePageKeys({ Escape: onClose });
@@ -51,7 +50,7 @@ export default function AddingPage({
       Cancel
     </button>
   );
-  const wayOn = problem && (
+  const again = problem && (
     <button
       type="button"
       className="button button-filled"
@@ -68,29 +67,30 @@ export default function AddingPage({
       {problem.aboutFile ? "Choose another" : "Try again"}
     </button>
   );
+  const wayOn = again ?? (
+    <button
+      type="button"
+      className="button button-filled"
+      aria-disabled={!shown}
+      onClick={() => {
+        if (shown) {
+          onNext();
+        }
+      }}
+    >
+      Next
+    </button>
+  );
 
-  // As on the wall, the ledge comes first in the page and only looks last.
   return (
     <div className="wall-surface adding-page">
-      <header className="adding-header">
-        <div className="wall-ledge adding-ledge ledge">
-          {beside ? (
-            <a
-              href={wallHref}
-              className="button"
-              aria-label="Back to wall"
-              onClick={followInPage(onClose)}
-            >
-              <ChevronIcon back />
-              Wall
-            </a>
-          ) : (
-            cancel
-          )}
-          <p className="adding-step">Step 1 of 2</p>
-          {!beside && wayOn}
-        </div>
-      </header>
+      <AddingLedge
+        wall={beside ? { href: wallHref, onOpen: onClose } : null}
+        back={cancel}
+        wayOn={wayOn}
+      >
+        <p className="adding-step">Step 1 of 2</p>
+      </AddingLedge>
       <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>
         <div
           className="adding-frame"

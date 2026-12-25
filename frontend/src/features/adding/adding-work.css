@@ -1,0 +1,254 @@
+/* The second step of adding a picture: what it is and where it goes, beside the picture
+   in a frame of its own shape. In smaller windows the form hangs below it, with where it
+   goes at its end, and the page scrolls. */
+
+@layer components {
+  /* What the page scrolls to must not stop behind the ledge. */
+  :root:has(.adding-page) {
+    scroll-padding-block: 16px
+      calc(var(--ledge-height) + var(--safe-bottom) + 16px);
+  }
+
+  .adding-work {
+    --picture-max-width: 168px;
+    --picture-max-height: 400px;
+
+    position: relative;
+    container-type: inline-size;
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 20px max(14px, var(--safe-right)) 20px max(14px, var(--safe-left));
+  }
+
+  /* As wide as the picture, which --picture-width works out once (detail.css). */
+  .adding-side {
+    --picture-width: min(
+      var(--picture-max-width),
+      var(--picture-max-height) * var(--picture-ratio)
+    );
+    --wall-frame-width: clamp(4px, var(--picture-width) * 0.0095, 11px);
+
+    container-type: inline-size;
+    flex: none;
+    width: var(--picture-width);
+  }
+
+  /* The place has the picture's own shape, with the frame around it. */
+  .adding-hung {
+    position: relative;
+    width: 100%;
+    height: calc(
+      (var(--picture-width) - 2 * var(--wall-frame-width)) /
+        var(--picture-ratio) + 2 * var(--wall-frame-width)
+    );
+  }
+
+  /* Above the evening light that falls around the frame. */
+  .adding-card {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    flex: none;
+    width: 100%;
+    max-width: 45rem;
+    padding: 18px 20px 20px;
+    animation: card-words-come var(--duration-lift) var(--ease-settle);
+  }
+
+  .adding-card[data-from="right"] {
+    --card-way: 44px 0;
+  }
+
+  .adding-card[data-from="left"] {
+    --card-way: -44px 0;
+  }
+
+  .adding-card h1 {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    margin: 0;
+    font-size: 1.6875rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
+  }
+
+  .adding-destination {
+    display: grid;
+    gap: 14px;
+  }
+
+  .adding-details > .adding-destination {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .adding-destination h2 {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .file-to-be {
+    display: block;
+    margin-top: 2px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .adding-say {
+    margin: 5px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .adding-say[data-wrong] {
+    color: var(--surface-ink);
+    font-weight: 700;
+  }
+
+  .folder-button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .folder-button span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .folder-button svg {
+    flex: none;
+  }
+
+  .folder-button[data-none] span {
+    color: var(--surface-soft);
+    font-weight: 500;
+  }
+
+  .folder-button[data-wrong] {
+    padding-inline: 10.5px;
+    border-color: var(--surface-ink);
+    border-width: 3px;
+  }
+
+  /* While it is saved, nothing can be changed. */
+  .adding-work[aria-busy="true"] .edit-input {
+    border-color: var(--color-label-line);
+    background-color: transparent;
+    color: var(--surface-ink);
+    cursor: default;
+    opacity: 1;
+  }
+
+  .adding-not-added {
+    margin: 0;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .card-foot .adding-not-added {
+    flex: 1;
+  }
+
+  .adding-ledge > .adding-not-added {
+    grid-column: 2;
+    text-align: end;
+  }
+
+  @media (width >= 40rem) {
+    .adding-work {
+      --picture-max-width: 300px;
+
+      padding-block: 40px;
+    }
+
+    .adding-card {
+      padding: 20px 26px;
+    }
+  }
+
+  @media (width >= 40rem) and (height < 40rem) {
+    .adding-work {
+      --picture-max-width: 168px;
+
+      padding-block: 20px;
+    }
+  }
+
+  /* Side by side. The page does not scroll, and a list that is too long does. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .adding-work {
+      --card-top: max(20px, (var(--wall-height) - 742px) / 2);
+      --picture-max-width: calc(100cqi - 2 * 76px - 34px - 440px);
+      /* The label under it needs the rest, with a problem on it too. */
+      --picture-max-height: calc(var(--wall-height) - 340px);
+
+      display: grid;
+      flex: 1 1 0;
+      grid-template: minmax(0, 1fr) / auto 440px;
+      align-items: start;
+      justify-content: center;
+      gap: 0 34px;
+      min-height: 0;
+      padding: 0 var(--safe-right) 0 var(--safe-left);
+    }
+
+    .adding-side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 30px;
+      align-self: center;
+    }
+
+    .adding-side > .adding-destination {
+      position: relative;
+      z-index: 1;
+      box-sizing: border-box;
+      width: clamp(320px, 100cqi, 440px);
+      padding: 14px 20px 15px;
+    }
+
+    /* Beside each other, where the picture is wide enough for both. */
+    @container (width >= 540px) {
+      .adding-side > .adding-destination {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 28px;
+        width: 100cqi;
+      }
+    }
+
+    .adding-card {
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100% - 2 * var(--card-top));
+      margin-top: var(--card-top);
+    }
+
+    .adding-details {
+      overflow-y: auto;
+      scrollbar-color: var(--surface-soft) transparent;
+      scrollbar-width: thin;
+    }
+
+    .folder-picker {
+      height: calc(100% - 2 * var(--card-top));
+    }
+  }
+}

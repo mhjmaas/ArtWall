@@ -7,7 +7,7 @@ import {
 import { toAddress } from "@/lib/navigation/addressText";
 import { requestAddress } from "@/lib/navigation/prefix";
 
-const ADDRESS = "/api/pictures-to-add";
+export const ADDRESS = "/api/pictures-to-add";
 
 /** What the server knows about a picture that it received. */
 export interface ReceivedPicture {

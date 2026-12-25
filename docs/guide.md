@@ -30,6 +30,18 @@ When only some of your art disappears, such as a folder that you moved away, it 
 
 A link to the wall or to an artwork holds the search and filters, so whoever opens it sees the same works, grouped as on their own device.
 
+## Adding a picture
+
+**Add a picture**, the plus on the ledge, hangs a picture from your device on the wall. It takes one picture at a time, as BMP, GIF, JPEG, PNG, TIFF, or WebP, of 200 MB at most. For many pictures, copy them into your art folder.
+
+First you see the picture as a Frame would show it. It is saved exactly as it is, and that includes the date and location in a phone photo.
+
+Then choose a folder that has artwork. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone. When nobody marked the folder, Artwall asks what the picture is. The file keeps its name, without characters that some drives refuse, and never takes the place of another file: when the name is taken, it gets a number.
+
+Nothing is in your art folder until you press **Add picture**. From then on it is a work like all others: the Curator looks at it if it is art, before the rest of its queue, and you can send it to your Frame.
+
+The very same file is never added twice. When it is on the wall already, Artwall shows you that work.
+
 ## Searching and filtering
 
 Type in the search field, or open **Filters**, to choose collections, folders, artists, styles, years, and tags. **Kind and status** tells art from AI images, and what the Curator did, with **Match not confirmed** for the works that are worth a look of your own. Capitals and accents do not matter: "etretat" finds "Étretat".
@@ -163,8 +175,8 @@ docker run --detach --name artwall --init --restart unless-stopped \
 ```
 
 - **A proxy** in front of Artwall has to serve it at an address of its own, such as `artwall.example.org`, and not below a path of another site.
-- **The user** owns the files that Artwall writes. It has to be able to read your art and to write to the data folder.
-- **Read-only art** works too: add `,readonly` after the art folder, or `read_only: true` in the Compose file. Artwall then makes its small pictures anew each time, which is slower.
+- **The user** owns the files that Artwall writes. It has to be able to read your art and to write to the data folder. To add pictures from Artwall, it also has to be able to write to your art folder.
+- **Read-only art** works too: add `,readonly` after the art folder, or `read_only: true` in the Compose file. Artwall then makes its small pictures anew each time, which is slower, and you cannot add pictures from Artwall.
 - **A model on the same computer** is not at `localhost`, because in the container that is Artwall itself. Use the computer's IP address.
 - **A TV that is off** may not wake up, because the signal for that does not leave Docker's own network. Turn the TV on first.
 - **A backup** is a copy of the data folder. Stop Artwall while you make it.

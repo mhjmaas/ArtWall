@@ -9,7 +9,19 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
-from pages.adding import choose, file, hung, label, picture, plus, received
+from pages.adding import (
+    add_button,
+    choose,
+    file,
+    folder_button,
+    folder_row,
+    go_on,
+    hung,
+    label,
+    picture,
+    plus,
+    received,
+)
 from pages.home_assistant import expect_titles, inside, opened_panel
 from support import home_assistant
 from support.files import make_image
@@ -74,3 +86,24 @@ def test_a_tiff_gets_its_preview_through_the_gateway(
         frame = inside(page)
         choose(page, plus(frame), picture(800, 600, "TIFF", NAME))
         expect(hung(frame)).to_be_visible()
+
+
+def test_a_picture_is_added_through_the_gateway(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    make_image(art_root / "Concat (new)" / "Bay.png", (40, 20, 30))
+    chosen = picture(800, 600, "JPEG", NAME)
+    with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
+        expect_titles(page, 2)
+        frame = inside(page)
+        choose(page, plus(frame), chosen)
+        go_on(frame)
+        folder_button(frame).click()
+        folder_row(frame, "Concat").click()
+        frame.get_by_role("button", name="Use this folder").click()
+        frame.get_by_label("Kind").select_option("Art")
+        add_button(frame).click()
+        expect(frame.get_by_text("Added to “Concat (new)”.")).to_be_visible()
+        assert (art_root / "Concat (new)" / NAME).read_bytes() == chosen["buffer"]
+        frame.get_by_role("link", name="Back to wall").click()
+        expect_titles(page, 3)

@@ -1,8 +1,10 @@
-"""HTTP routes for the pictures to add: receiving one, its preview, and dropping it."""
+"""HTTP routes for the pictures to add: receiving one, its preview, dropping it, the
+folders to choose from, its name there, and saving it."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from collections.abc import Callable
+from typing import Annotated, Any
 
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -13,9 +15,19 @@ from artwall.adding.exceptions import (
     PictureGoneError,
     PictureRefusedError,
     RefusalKind,
+    SavingProblemError,
+    SavingProblemKind,
 )
-from artwall.adding.schemas import PictureToAddOut
+from artwall.adding.saving import Saving
+from artwall.adding.schemas import (
+    FoldersToChooseOut,
+    NameToGetOut,
+    PictureToAddOut,
+    SavedPictureOut,
+    SaveInput,
+)
 from artwall.adding.waiting import PicturesToAdd
+from artwall.artworks.record import ArtworkRecord
 from artwall.core.addresses import Addressed
 
 _STATUS = {
@@ -25,6 +37,13 @@ _STATUS = {
     RefusalKind.TOO_MANY_PIXELS: 413,
     RefusalKind.DISK_FULL: 507,
 }
+# Every other problem is one with what is there now.
+_PROBLEM_STATUS = {
+    SavingProblemKind.FOLDER_REFUSED: 422,
+    SavingProblemKind.KIND_MISSING: 422,
+    SavingProblemKind.FOLDER_FULL: 507,
+    SavingProblemKind.OWN_DISK_FULL: 507,
+}
 
 
 def _told_size(request: Request) -> int | None:
@@ -33,8 +52,23 @@ def _told_size(request: Request) -> int | None:
     return int(told) if told.isascii() and told.isdigit() else None
 
 
-def create_adding_router(pictures: PicturesToAdd) -> APIRouter:
-    """Build the routes about the pictures to add."""
+def _gone() -> HTTPException:
+    return HTTPException(404, "This picture is not there any more")
+
+
+def _problem(problem: SavingProblemError) -> HTTPException:
+    return HTTPException(
+        status_code=_PROBLEM_STATUS.get(problem.kind, 409),
+        detail={"kind": problem.kind, "message": str(problem)},
+    )
+
+
+def create_adding_router(
+    pictures: PicturesToAdd,
+    saving: Saving,
+    serialize: Callable[[ArtworkRecord], dict[str, Any]],
+) -> APIRouter:
+    """Build the routes about the pictures to add, with the app's artwork serializer."""
     router = APIRouter(prefix="/api/pictures-to-add", tags=["adding"])
 
     @router.post("", status_code=201)
@@ -70,7 +104,7 @@ def create_adding_router(pictures: PicturesToAdd) -> APIRouter:
         try:
             content = pictures.preview(picture_id)
         except PictureGoneError as error:
-            raise HTTPException(404, "This picture is not there any more") from error
+            raise _gone() from error
         return Response(
             content, media_type="image/jpeg", headers={"Cache-Control": "no-cache"}
         )
@@ -79,5 +113,40 @@ def create_adding_router(pictures: PicturesToAdd) -> APIRouter:
     def drop(picture_id: str) -> None:
         """Remove a picture. One that is gone already is no error."""
         pictures.drop(picture_id)
+
+    @router.get("/folders")
+    def folders() -> FoldersToChooseOut:
+        """List the folders on the disk, which can take long on a network share."""
+        return FoldersToChooseOut(folders=saving.folders())
+
+    @router.get("/{picture_id}/name")
+    def name(
+        picture_id: str,
+        folder: Annotated[Addressed | None, Query(max_length=4096)] = None,
+    ) -> NameToGetOut:
+        """Tell the name that a picture would get in a folder, or without one, what is
+        left of its own name."""
+        try:
+            found = saving.name_in(picture_id, folder)
+        except PictureGoneError as error:
+            raise _gone() from error
+        except SavingProblemError as problem:
+            raise _problem(problem) from problem
+        return NameToGetOut(name=found.name, numbered=found.numbered)
+
+    @router.post("/{picture_id}/save")
+    def save(picture_id: str, wanted: SaveInput) -> SavedPictureOut:
+        """Add a picture to a folder, or return the work that it is already."""
+        try:
+            saved = saving.save(picture_id, wanted.folder, wanted.kind)
+        except PictureGoneError as error:
+            raise _gone() from error
+        except SavingProblemError as problem:
+            raise _problem(problem) from problem
+        return SavedPictureOut(
+            artwork=serialize(saved.work),
+            already=saved.already,
+            waits=saved.work.curation_status == "waiting",
+        )
 
     return router

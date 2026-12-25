@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Artwork, RandomChoice } from "@/lib/api";
+import AddAnother from "@/features/adding/AddAnother";
 import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
@@ -14,6 +15,7 @@ import { wallPath } from "@/lib/navigation/routing";
 import StartSending from "@/features/sending/StartSending";
 import SendPanel, { SendLedge } from "@/features/sending/SendPanel";
 import { moveForLookup, moveForSending } from "@/features/detail/editMove";
+import { useArrival } from "@/features/detail/useArrival";
 import { useArtwork } from "@/features/detail/useArtwork";
 import { useBehindSettings } from "@/features/detail/useBehindSettings";
 import { useDetailMoves } from "@/features/detail/useDetailMoves";
@@ -36,6 +38,15 @@ import type { SectionId } from "@/lib/wallGroups";
 import { placeLabel } from "@/lib/wallPlaces";
 import type { FilterState, WallState } from "@/lib/wallState";
 
+/** A work that a picture just became. */
+export interface AddedWork {
+  artwork: CompleteArtwork;
+  /** Where it was added, for the page to say. */
+  words: string;
+  /** Where the picture hung while it was added. */
+  from: DOMRect | null;
+}
+
 interface ArtworkDetailProps {
   artworkId: string;
   /** The section it was opened in, where it can hang in several. */
@@ -44,6 +55,9 @@ interface ArtworkDetailProps {
   moved: boolean;
   /** What is known about it when it was chosen at random. */
   chosen: RandomChoice | null;
+  /** The user just added it, and did not go on from here yet. */
+  added: AddedWork | null;
+  onAddPicture: (file: File) => void;
   random: RandomWork;
   state: WallState;
   filters: FilterState;
@@ -79,6 +93,8 @@ export default function ArtworkDetail({
   section,
   moved,
   chosen,
+  added,
+  onAddPicture,
   random,
   state,
   filters,
@@ -130,9 +146,10 @@ export default function ArtworkDetail({
       onMove,
       onShow,
     });
+  useArrival(mainRef, added?.from ?? null);
   const { artwork, error, replace } = useArtwork(
     artworkId,
-    hungBeside(0) ?? chosen?.artwork,
+    added?.artwork ?? hungBeside(0) ?? chosen?.artwork,
     state.snapshot,
   );
   const changeEditing = useEditMove({
@@ -182,13 +199,17 @@ export default function ArtworkDetail({
     swipe(direction === "left" ? "next" : "previous"),
   );
 
-  const note = sending.open
-    ? null
-    : (editing.savedMessage ?? sending.sentMessage ?? sending.failedMessage);
+  const news =
+    editing.savedMessage ?? sending.sentMessage ?? sending.failedMessage;
+  // After the page is there, so that it is announced.
+  const addedNote = news || !settled ? null : (added?.words ?? null);
+  const note = sending.open ? null : (news ?? addedNote);
   const noteRef = useRef<HTMLParagraphElement>(null);
+  const addAnotherRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (note) {
-      noteRef.current?.scrollIntoView({ block: "nearest" });
+      const end = addAnotherRef.current ?? noteRef.current;
+      end?.scrollIntoView({ block: "nearest" });
     }
   }, [note]);
   const startSending = () => {
@@ -361,6 +382,9 @@ export default function ArtworkDetail({
         <p ref={noteRef} role="status" className="detail-sent">
           {form ? null : note}
         </p>
+        {!form && note && note === addedNote && (
+          <AddAnother ref={addAnotherRef} onChoose={onAddPicture} />
+        )}
         {!sending.open && !form && (
           <div className="detail-actions">
             <StartSending

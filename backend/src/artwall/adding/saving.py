@@ -1,0 +1,242 @@
+"""Saving a picture to add: its file in the art root and its work in the catalog, both
+or neither."""
+
+from __future__ import annotations
+
+import errno
+import os
+import sqlite3
+from collections.abc import Callable, Collection, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+
+from artwall.adding.exceptions import (
+    PictureGoneError,
+    art_folder_empty,
+    folder_full,
+    folder_gone,
+    folder_shut,
+    kind_missing,
+    known_as_missing,
+    own_disk_full,
+)
+from artwall.adding.folders import FolderToChoose, folder_on_disk, folders_to_choose
+from artwall.adding.limits import DISK_FULL
+from artwall.adding.names import FileName, TakenNames, cleaned_name, first_free
+from artwall.adding.waiting import PicturesToAdd, StoredPicture
+from artwall.adding.writing import FileBeingAdded, take_away_unfinished
+from artwall.art_root.new_picture import NewPicture
+from artwall.art_root.scanner import ImageFile, file_sha256, find_images
+from artwall.artworks.record import ArtworkKind, ArtworkRecord
+from artwall.catalog.files.adding import (
+    AlreadyThereError,
+    ArtAdder,
+    KindNotChosenError,
+    KnownAsMissingError,
+)
+from artwall.catalog.store import Catalog
+from artwall.scanning.lifecycle import ScanManager
+
+_SHUT = (errno.EACCES, errno.EPERM, errno.EROFS)
+
+
+@dataclass(frozen=True)
+class NameToGet:
+    """What a picture would be called in a folder, as far as is known now."""
+
+    name: str
+    numbered: bool
+
+
+@dataclass(frozen=True)
+class SavedPicture:
+    """The work that a picture became."""
+
+    work: ArtworkRecord
+    already: bool
+    """It was there before, so nothing was added."""
+
+
+class _FileToAdd:
+    """The file as the catalog asks about it while it adds the work."""
+
+    def __init__(
+        self,
+        file: FileBeingAdded,
+        picture: NewPicture,
+        place: Path,
+        folder: str,
+        name: FileName,
+    ) -> None:
+        self._file = file
+        self._picture = picture
+        self._place = place
+        self._name = name
+        self.sha256 = picture.sha256
+        self.folder = folder
+
+    def free_names(self, known: Collection[str]) -> Iterator[str]:
+        number = 0
+        while True:
+            # Looked at again, because another program takes names at the same time.
+            taken = _taken_names(self._place, known)
+            number = first_free(self._name, taken, number + 1)
+            yield self._name.numbered(number)
+
+    def described_as(self, name: str, reads_names: bool) -> ArtworkRecord:
+        return self._picture.at(self._file.as_found(name), reads_names)
+
+    def give_name(self, name: str) -> ImageFile:
+        return self._file.give_name(name)
+
+
+class Saving:
+    """Adds pictures to the art root and the catalog, one at a time."""
+
+    def __init__(
+        self,
+        art_root: Path,
+        catalog: Catalog,
+        pictures: PicturesToAdd,
+        scan_manager: ScanManager,
+        on_saved: Callable[[], None],
+    ) -> None:
+        self._art_root = art_root.resolve()
+        self._catalog = catalog
+        self._adder = ArtAdder(catalog.data_dir)
+        self._pictures = pictures
+        self._scan_manager = scan_manager
+        self._on_saved = on_saved
+
+    def start(self) -> None:
+        """Take away what a crash left in the art root."""
+        take_away_unfinished(self._art_root, self._catalog.data_dir)
+
+    def folders(self) -> list[FolderToChoose]:
+        """Return the folders to choose from. It can take long on a network share."""
+        return folders_to_choose(self._art_root, self._catalog.folder_marks)
+
+    def name_in(self, id_: str, folder: str | None) -> NameToGet:
+        """Return the name that a picture would get in a folder now, or in any without
+        one. Raises PictureGoneError and SavingProblemError."""
+        stored = self._pictures.about(id_)
+        name = cleaned_name(stored.name, stored.facts.format)
+        if folder is None:
+            return NameToGet(name.numbered(1), numbered=False)
+        with _problems_with(folder):
+            taken = _taken_names(
+                folder_on_disk(self._art_root, folder), self._adder.known_names(folder)
+            )
+        number = first_free(name, taken)
+        return NameToGet(name.numbered(number), numbered=number > 1)
+
+    def save(self, id_: str, folder: str, kind: ArtworkKind | None) -> SavedPicture:
+        """Add a picture to a folder, or return the work that it is already.
+
+        Raises PictureGoneError and SavingProblemError, and then nothing changed."""
+        with self._pictures.being_saved(id_) as (original, stored):
+            if stored.saved_as is not None:
+                work = self._catalog.find(stored.saved_as)
+                if work is None:
+                    raise PictureGoneError(id_)
+                return SavedPicture(work, already=True)
+            try:
+                work = self._add(original, stored, folder, kind)
+                already = False
+            except AlreadyThereError as error:
+                found = self._catalog.find(error.artwork_id)
+                if found is None:  # Starting over emptied the catalog just now.
+                    raise PictureGoneError(id_) from error
+                work, already = found, True
+            self._pictures.keep_answer(id_, work.id)
+        if not already:
+            self._on_saved()
+        return SavedPicture(work, already)
+
+    def _add(
+        self,
+        original: Path,
+        stored: StoredPicture,
+        folder: str,
+        kind: ArtworkKind | None,
+    ) -> ArtworkRecord:
+        try:
+            sha256 = file_sha256(original)
+        except FileNotFoundError as error:
+            raise PictureGoneError(original.parent.name) from error
+        with _problems_with(folder):
+            self._adder.check_new(sha256)
+            place = folder_on_disk(self._art_root, folder)
+            self._check_art_is_there()
+            file = FileBeingAdded(self._art_root, place, self._catalog.data_dir)
+            to_add = _FileToAdd(
+                file,
+                NewPicture(original, sha256, self._art_root),
+                place,
+                folder,
+                cleaned_name(stored.name, stored.facts.format),
+            )
+            try:
+                with _problems_with_own_disk():
+                    file.note()
+                file.write(original)
+                work = self._scan_manager.add(lambda: self._adder.add(to_add, kind))
+            except BaseException:
+                file.undo()
+                raise
+            file.finish()
+            return work
+
+    def _check_art_is_there(self) -> None:
+        """Refuse when all art is gone: its drive is probably away. The next scan would
+        find the new picture alone, and make every other work missing."""
+        if not self._adder.has_art():
+            return
+        try:
+            found = next(find_images(self._art_root, self._art_root), None)
+        except OSError as error:
+            raise art_folder_empty() from error
+        if found is None:
+            raise art_folder_empty()
+
+
+def _taken_names(place: Path, known: Collection[str]) -> TakenNames:
+    files, folders = set(known), set()
+    with os.scandir(place) as entries:
+        for entry in entries:
+            (folders if entry.is_dir(follow_symlinks=False) else files).add(entry.name)
+    return TakenNames.of(files, folders)
+
+
+@contextmanager
+def _problems_with(folder: str) -> Iterator[None]:
+    """Tell what went wrong with a folder in words for the user."""
+    try:
+        yield
+    except KindNotChosenError as error:
+        raise kind_missing() from error
+    except KnownAsMissingError as error:
+        raise known_as_missing() from error
+    except sqlite3.OperationalError as error:
+        if error.sqlite_errorcode == sqlite3.SQLITE_FULL:
+            raise own_disk_full() from error
+        raise
+    except OSError as error:
+        if error.errno in DISK_FULL:
+            raise folder_full(folder) from error
+        if error.errno in _SHUT:
+            raise folder_shut(folder) from error
+        # Not there, or not reachable, which drives and network shares tell in many
+        # ways.
+        raise folder_gone(folder) from error
+
+
+@contextmanager
+def _problems_with_own_disk() -> Iterator[None]:
+    try:
+        yield
+    except OSError as error:
+        if error.errno in DISK_FULL:
+            raise own_disk_full() from error
+        raise

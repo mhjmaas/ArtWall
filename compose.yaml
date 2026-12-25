@@ -12,8 +12,10 @@ services:
     # The owner of the files that Artwall writes. `id -u` and `id -g` tell yours.
     user: "1000:1000"
     volumes:
-      # Your art. Artwall only adds the folder .artwall-data, with small pictures.
-      # With `read_only: true` it adds nothing, and makes them anew each time.
+      # Your art. Artwall never changes your files. It only adds the folder
+      # .artwall-data, with small pictures, and the pictures that you add yourself.
+      # With `read_only: true` you cannot add any, and it makes the small ones anew
+      # each time.
       - type: bind
         source: /path/to/your/art
         target: /art

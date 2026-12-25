@@ -14,7 +14,8 @@
 | On a disk of the machine that runs Home Assistant | Add the disk |
 
 Artwall never changes your art. It only adds a folder `.artwall-data` next to it, with
-small copies of the pictures, so that the wall opens fast.
+small copies of the pictures, so that the wall opens fast. Pictures that you add in Artwall
+are saved in your art folder too.
 
 If Artwall says that your art folder is not there, check the name on the
 **Configuration** tab. Capitals count.
@@ -90,7 +91,8 @@ Give the computer or NAS a fixed IP address in your router, or Home Assistant lo
 when the address changes.
 
 Let the share allow writing, so that Artwall can keep its small copies of the
-pictures. Without it Artwall still works, but it makes them again each time.
+pictures, and save the pictures that you add in it. Without it Artwall still works, but
+it makes the small copies again each time, and you cannot add pictures.
 
 New art on a share shows up on the wall after about five minutes.
 
@@ -103,7 +105,8 @@ Home Assistant 2026.11 or newer.
    ext4, and never formats it.
 2. Go to **Settings > System > Storage**, and choose **Add storage**.
 3. Choose **Local disk** as its type and **Media** as its usage, choose the disk, and
-   give it a name, such as `art`. Leave **Read-only** off, for the small copies.
+   give it a name, such as `art`. Leave **Read-only** off, for the small copies and
+   for the pictures that you add in Artwall.
 4. Choose **Connect**.
 5. Set **Art folder** to `/media/` followed by that name, such as `/media/art`, and
    restart Artwall.

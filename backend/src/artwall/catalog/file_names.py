@@ -55,7 +55,7 @@ class NamesToRead:
         self._paths: dict[str, list[str]] = {}
         for record in records:
             self._paths.setdefault(record.id, []).append(record.relative_path)
-        decided = _is_reading(connection)
+        decided = is_reading(connection)
         self._decides = decided is None and len(records) > 0
         self.reading = are_a_habit(self._paths.values()) if decided is None else decided
 
@@ -72,7 +72,7 @@ class NamesToRead:
             _set_reading(self._connection, False)
 
 
-def _is_reading(connection: sqlite3.Connection) -> bool | None:
+def is_reading(connection: sqlite3.Connection) -> bool | None:
     """Tell whether file names are read, or None while nothing decided that."""
     row = connection.execute("SELECT reading FROM file_names").fetchone()
     return None if row is None else bool(row["reading"])
@@ -162,7 +162,7 @@ def _summary(connection: sqlite3.Connection) -> FileNames:
             named[artwork_id] = path
     example = next(iter(named.values()), None)
     return FileNames(
-        read=bool(_is_reading(connection)),
+        read=bool(is_reading(connection)),
         pictures=pictures,
         named=len(named),
         example=None if example is None else PurePosixPath(example).name,

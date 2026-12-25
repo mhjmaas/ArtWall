@@ -11,6 +11,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from artwall.adding.router import create_adding_router
+from artwall.adding.saving import Saving
 from artwall.adding.waiting import PicturesToAdd
 from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
@@ -147,6 +148,9 @@ def create_app(
     )
 
     pictures_to_add = PicturesToAdd(settings.data_dir)
+    saving = Saving(
+        settings.art_root, catalog, pictures_to_add, scan_manager, follow_edit
+    )
 
     household = Household(
         settings.data_dir,
@@ -163,6 +167,8 @@ def create_app(
     async def lifespan(_: FastAPI):
         # First, because everything else writes to the data directory.
         prepare_data(settings.data_dir)
+        # Before a scan finds what a crash left.
+        saving.start()
         thumbnails.files.start()
         filter_options_task.start()
         scan_manager.start()
@@ -191,7 +197,9 @@ def create_app(
     app.include_router(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
     )
-    app.include_router(create_adding_router(pictures_to_add))
+    app.include_router(
+        create_adding_router(pictures_to_add, saving, public_artwork_detail)
+    )
     app.include_router(create_saved_search_router(catalog.saved_searches))
     app.include_router(
         create_folder_mark_router(catalog.folder_marks, settings.art_root, follow_edit)

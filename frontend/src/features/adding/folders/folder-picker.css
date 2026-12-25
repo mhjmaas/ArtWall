@@ -1,0 +1,143 @@
+/* The list of folders to choose from while a picture is added. */
+
+@layer components {
+  .folder-picker .search-field {
+    flex: none;
+    margin-top: 12px;
+  }
+
+  .folder-list-problem {
+    margin-top: 14px;
+    font-weight: 600;
+  }
+
+  .folder-list-problem p {
+    margin: 0 0 12px;
+  }
+
+  .folder-nothing:empty {
+    margin: 0;
+  }
+
+  .folder-choices {
+    margin: 12px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .folder-choices li {
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .folder-line {
+    display: flex;
+    align-items: stretch;
+    min-height: 48px;
+  }
+
+  .folder-twist {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    margin-inline-start: -10px;
+    cursor: pointer;
+  }
+
+  .folder-twist svg {
+    transition: rotate var(--duration-quick);
+  }
+
+  .folder-twist[aria-expanded="true"] svg {
+    rotate: 90deg;
+  }
+
+  .folder-no-twist {
+    flex: none;
+    width: 34px;
+  }
+
+  .folder-choice {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 7px 10px 8px;
+    font-size: 1.0625rem;
+    line-height: 1.25;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .folder-choice b {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .folder-choice small {
+    display: block;
+    font-weight: 500;
+  }
+
+  .folder-choice :is(small, .folder-works, .folder-kind) {
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .folder-works {
+    flex: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .folder-kind {
+    flex: none;
+  }
+
+  .folder-choice[aria-pressed="true"] {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .folder-choice[aria-pressed="true"] :is(small, .folder-works, .folder-kind) {
+    color: color-mix(in srgb, var(--surface-fill-ink) 82%, var(--surface-ink));
+  }
+
+  .folder-line :is(.folder-choice, .folder-twist):focus-visible {
+    outline-offset: -3px;
+  }
+
+  .folder-choice[aria-pressed="true"]:focus-visible {
+    outline-color: var(--surface-fill-ink);
+    outline-offset: -5px;
+  }
+
+  @media (hover: hover) {
+    .folder-choice:hover:not([aria-pressed="true"]),
+    .folder-twist:hover {
+      background: color-mix(in srgb, var(--surface-ink) 10%, var(--surface));
+    }
+  }
+
+  /* Side by side, only the list scrolls. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .folder-picker {
+      overflow: hidden;
+    }
+
+    .folder-choices {
+      flex: 1;
+      min-height: 0;
+      margin-inline: -8px;
+      padding-inline: 8px;
+      overflow: hidden auto;
+      scrollbar-color: var(--surface-soft) transparent;
+      scrollbar-width: thin;
+    }
+
+    .folder-picker > .card-foot {
+      flex: none;
+      margin-top: auto;
+    }
+  }
+}

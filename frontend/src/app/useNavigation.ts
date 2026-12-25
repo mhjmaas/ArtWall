@@ -22,8 +22,8 @@ import {
 } from "@/lib/navigation/navigationView";
 import {
   currentLocation,
-  type AppLocation,
   detailPath,
+  isWallWith,
   wallPath,
 } from "@/lib/navigation/routing";
 import { pageOpeners } from "./pageOpeners";
@@ -44,13 +44,6 @@ import {
   type ChangeFilters,
   type FilterState,
 } from "@/lib/wallState";
-
-/** Whether an address is that of the wall with these filters. */
-function isWallWith(filters: FilterState, location: AppLocation): boolean {
-  const { detail, setup, curator, firstSetup, adding } = location;
-  const onPage = detail || setup || curator || firstSetup || adding;
-  return !onPage && wallPath(location.filters) === wallPath(filters);
-}
 
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
@@ -321,6 +314,17 @@ export function useNavigation() {
     setView({ ...WALL, detail: { artworkId, error: null } });
   };
 
+  /** Open the work that a picture became, in the place of adding it. */
+  const openAdded = (artworkId: string) => {
+    replaceEntry(
+      { openedFromWall: wasOpenedFromWall() },
+      detailPath(artworkId, filters),
+    );
+    // It stays open when the search or the filters leave it out.
+    editedRef.current = artworkId;
+    showDetail(artworkId, true, null, undefined);
+  };
+
   /** Go on to another artwork in place of the current one. */
   const goOnTo = (
     artworkId: string,
@@ -484,6 +488,7 @@ export function useNavigation() {
     closePage,
     setupWays: setupEntries.ways,
     openDetailFromCurator,
+    openAdded,
     openWall,
     loadAnew,
   };

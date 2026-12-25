@@ -236,6 +236,12 @@ def copy_entries(
     )
 
 
+def was_started(connection: sqlite3.Connection) -> bool:
+    """Tell whether the Curator's first run was started."""
+    row = connection.execute("SELECT started FROM curator_run").fetchone()
+    return bool(row["started"])
+
+
 def follow_scan(
     connection: sqlite3.Connection,
     new_ids: Sequence[str],
@@ -251,8 +257,7 @@ def follow_scan(
         "UPDATE curator_queue SET artwork_id = ?, tries = 0 WHERE artwork_id = ?",
         [(new_id, previous_id) for previous_id, new_id in goes_on.items()],
     )
-    started = connection.execute("SELECT started FROM curator_run").fetchone()[0]
-    if started:
+    if was_started(connection):
         back = [one for one in returned if _has_status(connection, one, "not-curated")]
         changed = [
             one

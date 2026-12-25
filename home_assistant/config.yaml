@@ -32,7 +32,7 @@ ports:
   8098/tcp: null
 
 map:
-  # Writable only for the small pictures in .artwall-data.
+  # Writable for the small pictures in .artwall-data, and for the art that users add.
   - type: media
     read_only: false
 

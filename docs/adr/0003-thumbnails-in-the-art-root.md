@@ -14,3 +14,6 @@ Thumbnails are the only large data, up to 36GB, and Artwall can make them again.
 - Artwall never creates the art root itself, because an empty folder in place of a missing drive would look like an empty library.
 - Without permission to write, thumbnails are made each time they are shown.
 - Art that users add through Artwall belongs in a visible folder of the art root, not in `.artwall-data`, which scans skip and users may remove.
+- Art that a user adds is a new file with a name that was free. Artwall never writes to it again.
+- The user chooses the folder.
+- Artwall puts added art in the catalog itself, together with its details, and does not wait for a scan. The file gets its name last, so a save that fails leaves nothing behind. While the catalog has art and the art root has none, Artwall adds nothing, because the drive may not be connected.

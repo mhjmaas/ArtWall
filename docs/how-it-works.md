@@ -6,7 +6,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 
 | Where | What |
 | --- | --- |
-| `ART_ROOT` | Your art. Artwall never changes, moves, or deletes it |
+| `ART_ROOT` | Your art. Artwall never changes, moves, or deletes it, and only adds the pictures that a user adds |
 | `ART_ROOT/.artwall-data/thumbnails` | Small copies of the pictures. Remove them whenever you like |
 | `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, the Curator's queue, and what is known about missing works |
 | `DATA_DIR/sources.json` | The sources and their keys |
@@ -18,6 +18,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `DATA_DIR/first_setup.json` | How far the first-time setup is |
 | `DATA_DIR/source-answers` | Answers of sources, which can be fetched again |
 | `DATA_DIR/pictures-to-add` | Pictures that a user chose to add and has not saved. Each goes a day after it was last used |
+| `DATA_DIR/files-being-added` | Notes about files that are being written in the art root, to take them away after a crash |
 | `DATA_DIR/curator_log` | The Curator's log, when it is on |
 
 Only the user who runs Artwall can read the files with settings. Keys are never sent back to the browser or logged. [ADR 5](adr/0005-updates-keep-the-users-data.md) tells how an update treats all this, and [ADR 3](adr/0003-thumbnails-in-the-art-root.md) why the thumbnails are with the art.
@@ -73,7 +74,23 @@ A picture that a user chooses in the app is sent at once, and waits in `DATA_DIR
 - **Limits:** 200 MB, counted while it arrives because a proxy may not tell the size, and 170 megapixels. At least 500 MB have to stay free on that disk. When there is no room, the rest of the file is still read, because a browser may miss an answer that comes while it sends.
 - **The content tells the format**, and not the name. The whole picture is read once, so that a damaged one is refused right away, and one at a time, because that can take 500 MB of memory.
 - **Each has a folder** with a name that cannot be guessed, readable only for the user who runs Artwall. It holds the file byte for byte, and `about.json`. While a file arrives, the name of its folder starts with a dot. Such folders go when the request ends, and at startup.
-- **It goes** when the user leaves the page or chooses another picture, and otherwise a day after it was last used. Artwall looks at startup and every hour. What cannot be read goes too, because it is no setting.
+- **It goes** when the user leaves the page or chooses another picture, and otherwise a day after it was last used. Artwall looks at startup and every hour. What cannot be read goes too, because it is no setting. Once it is saved, only `about.json` stays that long, with the work that it became, so that saving it again leads to that work.
+
+### Into the art root and the catalog
+
+Saving puts the file in the art root and the work in the catalog, both or neither (`adding/saving.py`). It does not wait for a scan.
+
+1. What is not valid is refused: a folder that is not there, or that scans skip, and a kind that nobody told. So is every picture while the catalog has art and the art root has no picture at all, because its drive is probably away.
+2. A note in `DATA_DIR/files-being-added` tells what is about to be written.
+3. The file is written in the chosen folder under a hidden name, `.artwall-adding-` with an ID, until it is on the disk.
+4. In one transaction, the catalog gets the work with its place, its rank on the wall, its kind, new names in the lists, and its place in the Curator's queue (`catalog/files/adding.py`). Just before that is committed, the file gets its real name.
+
+- **The real name never replaces a file.** It is a hard link to the hidden one, which then goes. On a drive without links, the name is reserved by creating an empty file that must not be there yet, and the hidden one is renamed over that. When another program took the name in the last moment, the next number is tried.
+- **When anything fails**, the file goes, whichever name it has, and the catalog is as it was. After a crash, the next start removes what the note tells of. A note stays while its folder is not there, and while the disk refuses to remove the file. When the power fails between the real name and the commit, the next scan finds the picture as new art.
+- **The name** is the one that the file had, without what some drives refuse, and with the ending of what it really is (`adding/names.py`). It is taken when any file in the folder has it before its ending, whatever the case or the form of its accents, so also when a sidecar has it.
+- **The catalog is then as a scan of the same files would leave it**, apart from what the user chose and the date of a photo, which is not taken for the year. Whether file names are read is still decided by the first scan that finds art, which then fills in what those of added art tell too. Only what one work needs is changed: with 80,000 works that takes about a quarter of a second, and publishing a scan about seven.
+- **Beside a scan:** adding waits while a scan publishes, while the catalog is emptied, and while missing works are removed. A scan that is reading goes on, and takes the new work along before it compares its files with what the watcher reported. Adding is no scan: the time of the last one stays, and none follows, because the catalog knows the file with its size and time.
+- **The very same file** is not added again. The answer is then the work that is there. The file of a missing work is refused.
 
 ## The wall and thumbnails
 
@@ -191,7 +208,7 @@ Artwall checks what the model wants to save, whatever the model says (`curator/c
 
 ### Its queue
 
-The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose, then the rest in the order of the wall. **Works at the same time** says how many run at once.
+The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose or added, then the rest in the order of the wall. **Works at the same time** says how many run at once.
 
 - **The model does not answer:** the queue waits, and tries again every minute.
 - **A task fails:** it is tried three times. Then the work is "Unable to match", with the reason in its notes. When the picture of a work without a match changes, the work waits again, because the Curator may have seen a damaged one.

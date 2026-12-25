@@ -7,7 +7,6 @@ starts with a dot, so that what arrived only in part is known as that after a cr
 
 from __future__ import annotations
 
-import errno
 import logging
 import os
 import re
@@ -16,8 +15,8 @@ import shutil
 import threading
 import time
 from collections.abc import AsyncIterator, Iterator
-from contextlib import contextmanager
-from dataclasses import dataclass
+from contextlib import contextmanager, suppress
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from fastapi.concurrency import run_in_threadpool
@@ -29,7 +28,7 @@ from artwall.adding.exceptions import (
     disk_full,
     too_large,
 )
-from artwall.adding.limits import MAX_BYTES, MIN_FREE_BYTES
+from artwall.adding.limits import DISK_FULL, MAX_BYTES, MIN_FREE_BYTES
 from artwall.adding.reading import PictureFacts, make_preview, read_picture
 
 logger = logging.getLogger(__name__)
@@ -43,7 +42,6 @@ _ABOUT = "about.json"
 _ID = re.compile(r"[0-9a-f]{32}")
 # Requests come in small parts. Each write takes a turn on another thread.
 _WRITTEN_AT_ONCE = 1024 * 1024
-_FULL = (errno.ENOSPC, errno.EDQUOT)
 
 
 @dataclass(frozen=True)
@@ -53,6 +51,9 @@ class StoredPicture:
     name: str
     """What the file was called on the user's device."""
     facts: PictureFacts
+    saved_as: str | None = None
+    """The Artwork ID that it got. Its file is in the art root then, and this answer is
+    kept for as long as the picture would have been, for who did not hear it."""
 
 
 @dataclass(frozen=True)
@@ -85,6 +86,10 @@ class PicturesToAdd:
         self._reading = threading.Lock()
         # Keeps one that is being used from being removed as too old.
         self._using = threading.Lock()
+        self._saving = threading.Lock()
+        # Keeps one that is being saved from being dropped.
+        self._dropping = threading.Lock()
+        self._being_saved: str | None = None
         self._closing = threading.Event()
         self._cleaner = threading.Thread(
             target=self._clean_now_and_then, name="artwall-pictures-to-add", daemon=True
@@ -131,10 +136,58 @@ class PicturesToAdd:
         except FileNotFoundError as error:  # Dropped meanwhile.
             raise PictureGoneError(id_) from error
 
+    def about(self, id_: str) -> StoredPicture:
+        """Return what is known about a picture. Raises PictureGoneError."""
+        return self._read(self._use(id_))
+
+    @contextmanager
+    def being_saved(self, id_: str) -> Iterator[tuple[Path, StoredPicture]]:
+        """Hand out the file of a picture and what is known about it, one at a time.
+        It is not dropped meanwhile. Raises PictureGoneError."""
+        with self._saving:
+            with self._dropping:
+                self._being_saved = id_
+            try:
+                folder = self._use(id_)
+                yield folder / _ORIGINAL, self._read(folder)
+            finally:
+                with self._dropping:
+                    self._being_saved = None
+
+    def keep_answer(self, id_: str, artwork_id: str) -> None:
+        """Keep which work a picture became, in place of its file. Only the one who
+        saves it calls this."""
+        folder = self._root / id_
+        try:
+            answer = replace(self._read(folder), saved_as=artwork_id)
+            new = folder / f"{_ABOUT}.new"
+            new.write_bytes(_STORED.dump_json(answer))
+            _mark_used(new)
+            new.replace(folder / _ABOUT)
+            (folder / _ORIGINAL).unlink()
+        except (OSError, PictureGoneError):
+            # The work hangs. Saving again finds it by its content.
+            logger.warning("The answer about a picture is not kept", exc_info=True)
+
     def drop(self, id_: str) -> None:
-        """Remove a picture, if it is still there."""
-        if _ID.fullmatch(id_):
-            self._remove(self._root / id_)
+        """Remove a picture, if it is still there and does not become a work."""
+        if not _ID.fullmatch(id_):
+            return
+        folder = self._root / id_
+        with self._dropping:
+            if self._being_saved == id_:
+                return
+            with suppress(PictureGoneError):
+                if self._read(folder).saved_as is not None:
+                    return
+            self._remove(folder)
+
+    @staticmethod
+    def _read(folder: Path) -> StoredPicture:
+        try:
+            return _STORED.validate_json((folder / _ABOUT).read_bytes())
+        except (OSError, ValidationError) as error:
+            raise PictureGoneError(folder.name) from error
 
     async def _write(
         self, parts: AsyncIterator[bytes], folder: Path, told_size: int
@@ -258,6 +311,6 @@ def _room_for_it() -> Iterator[None]:
     try:
         yield
     except OSError as error:
-        if error.errno in _FULL:
+        if error.errno in DISK_FULL:
             raise disk_full() from error
         raise

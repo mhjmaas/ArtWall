@@ -34,6 +34,10 @@ The browser moves the plaster and the art by itself, so that they go on evenly w
 
 Opening the form makes room for it in 550ms: the artworks at both sides go off the screen while the one in the middle glides to its place beside the form. The label grows into the form as one card: its words fade out first, the fields fade in once there is room, and the buttons under it move down with its foot as they fade out. The ledge stays in front, changes at once, and can be pressed meanwhile. Closing the form does all of it the other way round.
 
+## Adding a picture
+
+The cards of the second step come 44px from the right in 350ms, and so does the list of folders. The form comes back from the left. Once the picture is added, it glides from beside the form to its place on the page of the work in 550ms, while its label comes 44px from the right. The page waits for the picture of the work first, for at most 1.5 seconds.
+
 ## The panel with the mats
 
 The label grows into the panel with the mats, and back, in the same way and time. The artworks at both sides stay there and make room, while the frame takes the shape of the Frame's screen and the artwork glides within it in its own shape. The panel waits up to 250ms for its mats, so that it grows to its full height at once.

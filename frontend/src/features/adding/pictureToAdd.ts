@@ -16,6 +16,8 @@ export interface ShownPicture {
 
 export interface PictureToAdd {
   file: File;
+  /** What the server calls it. Null until all of it arrived. */
+  id: string | null;
   /** Null until the browser can show it, or when Artwall does not take it. */
   shown: ShownPicture | null;
   /** The browser cannot show the file itself, so it waits for the server's preview. */
@@ -27,10 +29,12 @@ export interface PictureToAdd {
 }
 
 export interface PictureTask {
+  /** What the server calls it, once all of it arrived there. */
+  arrival: () => Promise<string>;
   /** Send it again after a problem that is not about the file. */
   tryAgain: () => void;
-  /** Stop, and have nothing stay, here or on the server. */
-  drop: () => void;
+  /** Stop, and have nothing stay here, nor on the server unless that saves it now. */
+  drop: (isBeingSaved: boolean) => void;
 }
 
 /** Load a picture, which fails when the browser cannot show it. */
@@ -54,6 +58,7 @@ export function startPicture(
 ): PictureTask {
   let latest: PictureToAdd = {
     file,
+    id: null,
     shown: null,
     needsPreview: false,
     isTiff: false,
@@ -82,6 +87,7 @@ export function startPicture(
     sending = attempt;
     try {
       const { id, format, turned, width, height } = await attempt.received;
+      change({ id });
       // Every browser turns a JPEG upright, but Chromium for one no WebP.
       let shown = turned && format !== "JPEG" ? null : await own;
       if (!shown && !dropped) {
@@ -122,15 +128,23 @@ export function startPicture(
   }
 
   return {
+    arrival: async () => {
+      if (!sending) {
+        throw new Error("The picture is not sent");
+      }
+      return (await sending.received).id;
+    },
     tryAgain: () => {
       // It may have arrived, and only its preview did not.
       sending?.drop();
-      change({ problem: null, sent: 0 });
+      change({ problem: null, id: null, sent: 0 });
       void send();
     },
-    drop: () => {
+    drop: (isBeingSaved) => {
       dropped = true;
-      sending?.drop();
+      if (!isBeingSaved) {
+        sending?.drop();
+      }
       addresses.forEach((address) => URL.revokeObjectURL(address));
     },
   };

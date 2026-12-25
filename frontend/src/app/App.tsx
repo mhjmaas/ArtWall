@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import AddingScreen from "./AddingScreen";
-import ArtworkDetail from "./ArtworkDetail";
+import ArtworkDetail, { type AddedWork } from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import { artworkBehindSetup } from "@/lib/navigation/historyEntry";
@@ -14,6 +14,8 @@ import {
 import { SOURCES_PART } from "@/lib/navigation/setupPlace";
 import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
+import { addedWords } from "@/features/adding/savingApi";
+import { placeOfPicture } from "@/features/adding/steps";
 import { usePictureToAdd } from "@/features/adding/usePictureToAdd";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
@@ -52,6 +54,16 @@ export default function App() {
   const lights = useLights();
   const frames = useFrames();
   const toAdd = usePictureToAdd(adding);
+  // The work that the last picture became, until the user goes on from its page.
+  const [added, setAdded] = useState<AddedWork | null>(null);
+  const shownId = detail?.artworkId;
+  useEffect(() => {
+    setAdded((latest) => (latest?.artwork.id === shownId ? latest : null));
+  }, [shownId]);
+  const addPicture = (file: File) => {
+    toAdd.choose(file);
+    navigation.openAdding();
+  };
   const random = useRandomWork({
     filters,
     state,
@@ -149,10 +161,17 @@ export default function App() {
     return (
       <AddingScreen
         picture={toAdd.picture}
+        chosen={toAdd}
         frames={frames}
-        wallHref={wallPath(filters)}
-        onChoose={toAdd.choose}
-        onTryAgain={toAdd.tryAgain}
+        filters={filters}
+        onAdded={(picture) => {
+          setAdded({
+            artwork: picture.artwork,
+            words: addedWords(picture),
+            from: placeOfPicture(),
+          });
+          navigation.openAdded(picture.artwork.id);
+        }}
         onClose={navigation.closePage}
       />
     );
@@ -201,10 +220,7 @@ export default function App() {
           href: setupPath(filters),
           onOpen: navigation.openSetup,
         }}
-        onAddPicture={(file) => {
-          toAdd.choose(file);
-          navigation.openAdding();
-        }}
+        onAddPicture={addPicture}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}
         onSavedSearchesChange={wall.savedSearchesChanged}
@@ -238,6 +254,8 @@ export default function App() {
         section={detail.section}
         moved={moved}
         chosen={chosen}
+        added={added?.artwork.id === detail.artworkId ? added : null}
+        onAddPicture={addPicture}
         random={random}
         state={state}
         filters={filters}

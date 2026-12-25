@@ -40,7 +40,18 @@ export function pageOpeners({
   const openFirstSetup = () =>
     openPage(firstSetupPath(filters), { firstSetup: true });
 
-  const openAdding = () => openPage(addingPath(filters), { adding: true });
+  /** Add a picture, also in the place of the work that the last one became. */
+  const openAdding = () => {
+    if (view.detail) {
+      replaceEntry(
+        { openedFromWall: wasOpenedFromWall() },
+        addingPath(filters),
+      );
+      setView({ ...WALL, adding: true });
+    } else {
+      openPage(addingPath(filters), { adding: true });
+    }
+  };
 
   /** Open the first-time setup in the place of the wall, as on a first visit. */
   const startFirstSetup = () => {

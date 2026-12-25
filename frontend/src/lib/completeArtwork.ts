@@ -150,7 +150,7 @@ function isPlace(value: unknown): value is Place {
   );
 }
 
-function isCompleteArtwork(value: unknown): value is CompleteArtwork {
+export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (
     isRecord(value) &&
     isStatus(value.curation_status) &&

@@ -5,11 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 
 from artwall.artworks.record import ArtworkKind
+from artwall.catalog.files.folders import count_folders
 from artwall.catalog.folder_marks import (
     FolderKinds,
     apply_folder_marks,
     folder_kinds,
     has_folder,
+    read_marks,
     set_mark,
 )
 from artwall.catalog.queue.entries import tidy
@@ -35,6 +37,14 @@ class FolderMarkStore:
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN")
             return folder_kinds(connection)
+
+    def marked_folders(self) -> tuple[dict[str, int], dict[str, ArtworkKind]]:
+        """Return how many artworks each folder holds, and the mark of every folder
+        that has one."""
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute("BEGIN")
+            return dict(count_folders(connection)), read_marks(connection)
 
     def mark(self, folder: str, kind: ArtworkKind | None) -> FolderKinds:
         """Mark what a folder holds, or let it follow the one around it with None.

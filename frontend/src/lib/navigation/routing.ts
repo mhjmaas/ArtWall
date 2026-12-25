@@ -39,6 +39,13 @@ export function wallPath(filters: FilterState): string {
   return withPrefix(`/${filterSearch(filters)}`);
 }
 
+/** Whether an address is that of the wall with these filters. */
+export function isWallWith(filters: FilterState, location: AppLocation): boolean {
+  const { detail, setup, curator, firstSetup, adding } = location;
+  const onPage = detail || setup || curator || firstSetup || adding;
+  return !onPage && wallPath(location.filters) === wallPath(filters);
+}
+
 /** The address of an artwork among the artworks that match the filters. */
 export function detailPath(artworkId: string, filters: FilterState): string {
   return withPrefix(
