@@ -6,6 +6,13 @@ It runs in your own home, in Home Assistant or in Docker, and needs no account.
 
 ![The start of the wall, with Artwall's logo painted on it, framed landscapes beside the name of their folder, and below them the search, the filters, and a map](docs/images/wall.jpg)
 
+Artwall is free. If you enjoy it, you can support its development:
+
+<p align="center">
+  <a href="https://ko-fi.com/mhjmaas"><img src="docs/images/support/ko-fi.svg" height="44" alt="Support on Ko-fi"></a>
+  <a href="https://paypal.me/mhjmaas"><img src="docs/images/support/paypal.svg" height="44" alt="Donate on PayPal"></a>
+</p>
+
 ## What you get
 
 - **A wall, not a file list.** Your art hangs framed, also with tens of thousands of works: folder by folder, or by artist, style, year, tag, or collection. A map takes you anywhere, and **Random work** surprises you.
@@ -18,9 +25,6 @@ It runs in your own home, in Home Assistant or in Docker, and needs no account.
 [Using Artwall](docs/guide.md) shows all of it.
 
 ## Install
-
-> [!WARNING]
-> Artwall is new and not ready for everyday use yet. It still needs testing, so expect bugs, and keep a backup of its data. If something goes wrong, please [open an issue](https://github.com/mhjmaas/ArtWall/issues).
 
 ### Home Assistant
 

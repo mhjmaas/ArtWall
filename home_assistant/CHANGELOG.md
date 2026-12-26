@@ -48,6 +48,7 @@ Changed:
   own choice again goes back to it.
 - An AI image or another picture without an artist no longer says **Artist unknown** on its
   page.
+- Artwall is no longer marked as experimental in Home Assistant.
 
 - A number after the year in a file name, as in `Gustav Klimt - The Kiss (1908) (2).jpg`,
   no longer keeps Artwall from reading the year.
