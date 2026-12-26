@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+Added:
+
+- Delete a whole work from **File details**, after a confirmation. Every present image and matching sidecar goes, also when the same picture is in several folders. Pictures already sent to Frame TVs stay on the TVs.
+- Confirmation dialogs now glide in and out with their dark backdrop, including **Start over**. Deleting a work uses the wall's zoom-out transition.
+
 ## 0.5.0
 
 Added:
