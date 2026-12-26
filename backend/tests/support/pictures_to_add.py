@@ -14,6 +14,7 @@ from PIL import Image
 
 from artwall.core.addresses import to_address
 from artwall.core.config import Settings
+from support.client import rescan
 
 ADDRESS = "/api/pictures-to-add"
 
@@ -228,3 +229,23 @@ def take_art_away(client: TestClient, settings: Settings) -> None:
     for folder in settings.art_root.iterdir():
         if folder.is_dir() and not folder.name.startswith("."):
             shutil.rmtree(folder)
+
+
+def lose(client: TestClient, art_root: Path, *paths: str) -> bytes:
+    """Delete files of one work, so that a scan finds them missing. Return their
+    content."""
+    content = b""
+    for path in paths:
+        content = (art_root / path).read_bytes()
+        (art_root / path).unlink()
+    rescan(client)
+    return content
+
+
+def delete_unnoticed(client: TestClient, art_root: Path, path: str) -> bytes:
+    """Delete a file without a scan that follows, and return its content."""
+    # The watcher holds on to the manager's own way to be told.
+    client.app.state.scan_manager._changes.note = lambda *_, **__: None  # type: ignore[attr-defined]
+    content = (art_root / path).read_bytes()
+    (art_root / path).unlink()
+    return content

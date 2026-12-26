@@ -59,9 +59,11 @@ def art_root(tmp_path: Path) -> Path:
     return root
 
 
-def start(page: Page, window: dict[str, int] | None = None) -> None:
+def start(
+    page: Page, window: dict[str, int] | None = None, *, width: int = 800
+) -> None:
     """Choose a picture, and go on to where it goes."""
-    add(page, picture(800, 600))
+    add(page, picture(width, 600))
     if window:
         page.set_viewport_size(window)
     go_on(page)
@@ -300,7 +302,7 @@ def test_an_empty_folder(browser: Browser, art_root: Path, tmp_path: Path) -> No
         assert marks["By Artist/Anna Vos"] == "other"
         # It is the last one used, and has artwork now.
         page.goto("/")
-        start(page)
+        start(page, width=900)
         expect(folder_button(page)).to_have_text("By Artist / Anna Vos")
         expect(holds(page)).to_have_count(0)
         expect(page.get_by_label("Kind")).to_contain_text("Other, as its folder")

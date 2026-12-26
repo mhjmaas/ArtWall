@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { fitsFrame } from "@/lib/artworkShape";
 import CropControls from "@/features/adding/crop/CropControls";
 import KeepChoice from "@/features/adding/crop/KeepChoice";
+import KnownNote, { type OpenWork } from "@/features/adding/known/KnownNote";
+import { hangs } from "@/features/adding/known/known";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd, ShownPicture } from "./pictureToAdd";
 import { TRYING_AGAIN, type PictureProblem } from "./problems";
@@ -46,9 +48,12 @@ function Waiting({ picture }: { picture: PictureToAdd }) {
 function WholePicture({
   shown,
   offersMats,
+  isThere,
 }: {
   shown: ShownPicture;
   offersMats: boolean;
+  /** It is on the wall already, so it will not start with anything. */
+  isThere: boolean;
 }) {
   const { width, height } = shown;
   let words = "Nothing is cut off. On the Frame it starts with a mat around it.";
@@ -60,7 +65,7 @@ function WholePicture({
   }
   return (
     <>
-      <p>{words}</p>
+      {!isThere && <p>{words}</p>}
       {width < SHARP.width && height < SHARP.height && (
         <SoftNote what="It" size={shown} />
       )}
@@ -73,6 +78,8 @@ interface PictureLabelProps {
   cropping: Cropping;
   /** The favorite Frame has mats, as far as is known. */
   offersMats: boolean;
+  /** The way to the work that is there already. */
+  way: OpenWork | null;
   /** What finishes the step, where that is not on the ledge. */
   foot: ReactNode;
 }
@@ -82,9 +89,10 @@ export default function PictureLabel({
   picture,
   cropping,
   offersMats,
+  way,
   foot,
 }: PictureLabelProps) {
-  const { shown, problem, needsPreview } = picture;
+  const { shown, problem, needsPreview, known } = picture;
   return (
     <section className="adding-label label-card" aria-label="Your picture">
       {problem ? (
@@ -98,8 +106,18 @@ export default function PictureLabel({
             <p role="status">{TRYING_AGAIN}</p>
           )}
           {shown && !cropping.isOn && (
-            <WholePicture shown={shown} offersMats={offersMats} />
+            <WholePicture
+              shown={shown}
+              offersMats={offersMats}
+              isThere={hangs(known)}
+            />
           )}
+          <KnownNote
+            known={known}
+            isCropped={cropping.isOn}
+            // The main button leads there while the picture is whole.
+            way={cropping.isOn ? way : null}
+          />
           {shown && cropping.isOn && (
             <CropControls cropping={cropping} moves={picture.moves} />
           )}

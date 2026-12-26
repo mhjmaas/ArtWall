@@ -15,14 +15,14 @@ from artwall.adding.exceptions import (
     folder_shut,
     holds_missing,
     kind_missing,
-    known_as_missing,
+    known_otherwise,
     own_disk_full,
 )
 from artwall.adding.limits import DISK_FULL, NOT_ALLOWED
 from artwall.catalog.files.adding import (
     HoldsNotChosenError,
     KindNotChosenError,
-    KnownAsMissingError,
+    KnownOtherwiseError,
 )
 
 logger = logging.getLogger(__name__)
@@ -64,8 +64,8 @@ def problems_with(folder: str) -> Iterator[None]:
         raise kind_missing() from error
     except HoldsNotChosenError as error:
         raise holds_missing() from error
-    except KnownAsMissingError as error:
-        raise known_as_missing() from error
+    except KnownOtherwiseError as error:
+        raise known_otherwise() from error
     except sqlite3.OperationalError as error:
         if error.sqlite_errorcode == sqlite3.SQLITE_FULL:
             raise own_disk_full() from error

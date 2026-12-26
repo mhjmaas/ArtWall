@@ -31,7 +31,7 @@ from artwall.adding.schemas import (
     SavedPictureOut,
     SaveInput,
 )
-from artwall.adding.waiting import PicturesToAdd
+from artwall.adding.waiting import PicturesToAdd, PictureToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.addresses import Addressed
 
@@ -83,6 +83,9 @@ def create_adding_router(
     """Build the routes about the pictures to add, with the app's artwork serializer."""
     router = APIRouter(prefix="/api/pictures-to-add", tags=["adding"])
 
+    def told(picture: PictureToAdd) -> PictureToAddOut:
+        return PictureToAddOut.of(picture, saving.known(picture.stored), serialize)
+
     @router.post("", status_code=201)
     async def receive(
         request: Request, name: Annotated[Addressed, Query(max_length=4096)]
@@ -109,7 +112,7 @@ def create_adding_router(
         if await request.is_disconnected():
             # The page was left before it heard the ID, so nobody could drop it.
             await run_in_threadpool(pictures.drop, picture.id)
-        return PictureToAddOut.of(picture)
+        return await run_in_threadpool(told, picture)
 
     @router.get("/{picture_id}/preview")
     def preview(picture_id: str) -> Response:
@@ -160,7 +163,7 @@ def create_adding_router(
     def waiting(picture_id: str) -> PictureToAddOut:
         """Tell again what was told when the picture arrived. It counts as using it."""
         try:
-            return PictureToAddOut.of(pictures.waiting(picture_id))
+            return told(pictures.waiting(picture_id))
         except PictureGoneError as error:
             raise _gone() from error
 
@@ -189,13 +192,17 @@ def create_adding_router(
     @router.post("/{picture_id}/save")
     def save(picture_id: str, wanted: SaveInput) -> SavedPictureOut:
         """Add a picture to a folder, or return the work that it is already."""
+        details = {**wanted.details}
+        details.pop("kind", None)
+        if "kind" in wanted.model_fields_set:
+            details["kind"] = wanted.kind
         try:
             saved = saving.save(
                 picture_id,
                 Destination(wanted.folder, wanted.new_folder, wanted.holds),
-                wanted.kind,
-                wanted.details,
+                details,
                 wanted.crop and wanted.crop.as_crop(),
+                returns=wanted.returns,
             )
         except PictureGoneError as error:
             raise _gone() from error
@@ -204,6 +211,7 @@ def create_adding_router(
         return SavedPictureOut(
             artwork=serialize(saved.work),
             already=saved.already,
+            returned=saved.returned,
             waits=saved.work.curation_status == "waiting",
         )
 

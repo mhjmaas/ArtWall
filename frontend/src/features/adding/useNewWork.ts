@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { Kind, ToldDetails } from "@/lib/completeArtwork";
+import type { Kind } from "@/lib/completeArtwork";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { parentOf } from "@/lib/wallSections";
 import { thumbnailCache } from "@/lib/thumbnailCache";
@@ -9,6 +9,12 @@ import {
   forgetKept,
   type KeptPicture,
 } from "@/features/adding/leaving/keptPicture";
+import {
+  earlierKind,
+  returningWork,
+  type ReturningWork,
+} from "@/features/adding/known/known";
+import type { ReceivedPicture } from "./api";
 import type { PictureToAdd } from "./pictureToAdd";
 import type { PictureProblem } from "./problems";
 import {
@@ -59,6 +65,10 @@ export interface NewWork extends Omit<WaitingSave, "untilArrived"> {
   heldKind: Kind | null;
   /** Say what it holds. Saying it again takes that back. */
   sayHolds: (kind: Kind) => void;
+  /** The missing work that comes back with the picture. */
+  returning: ReturningWork | null;
+  /** The kind that it keeps from an earlier folder. Null when the new one decides. */
+  earlierKind: Kind | null;
   /** Nobody marked the folder, and the user has not said what the picture is. */
   asksKind: boolean;
   /** What is missing, once the user tried to save without it. */
@@ -70,9 +80,9 @@ export interface NewWork extends Omit<WaitingSave, "untilArrived"> {
   stops: number;
   /** Tell whether something is missing, and have the page show it. */
   isHeldUp: () => boolean;
-  /** Add the picture, with the details that belong to what it told. */
+  /** Add the picture, with the details that belong to what is known of it. */
   save: (
-    detailsFor: (told: ToldDetails) => ChangedDetails,
+    detailsFor: (received: ReceivedPicture) => ChangedDetails,
   ) => Promise<AddedPicture>;
   /** Have the page show why it was not saved. */
   failed: (error: unknown) => void;
@@ -173,18 +183,29 @@ export function useNewWork({
   const before = kept?.folder;
   // A new one is not on the disk yet, but the folder that it goes in has to be.
   const canBeMade = before?.isNew && there(parentOf(before.path));
+  const returning = returningWork(picture.known, crop !== null);
+  const wasIn = returning?.was_in;
   const started = before
     ? // One that is gone is left empty.
       (there(before.path) ?? (canBeMade ? before : null))
-    : (there(wallFolder) ?? there(usedLast));
+    : ((wasIn?.is_there ? there(wasIn.folder) : undefined) ??
+      there(wallFolder) ?? there(usedLast));
   const folder = picked ?? started ?? null;
   const asksHolds = folder !== null && isNewOrEmpty(folder);
   const heldKind = asksHolds ? (holds ?? folder.kind) : null;
+  const earlier =
+    returning && folder && earlierKind(returning, folder, asksHolds ? holds : null);
+  const isKindKnown =
+    returning !== null && (ownKind !== null || earlier !== null);
   const asksKind =
-    folder !== null && !asksHolds && folder.kind === null && ownKind === null;
+    folder !== null &&
+    !asksHolds &&
+    folder.kind === null &&
+    ownKind === null &&
+    !isKindKnown;
   const missing: Missing | null = !folder
     ? "folder"
-    : asksHolds && !heldKind
+    : asksHolds && !heldKind && !isKindKnown
       ? "holds"
       : asksKind
         ? "kind"
@@ -204,8 +225,15 @@ export function useNewWork({
       if (crop && !picture.shown?.isPreview && received.needs_preview) {
         throw new TurnedSinceError();
       }
-      const details = detailsFor(received.details);
-      const saved = await savePicture(received.id, folder, holds, details, crop);
+      const saved = await savePicture(
+        received.id,
+        folder,
+        holds,
+        detailsFor(received),
+        crop,
+        // As the page showed it. What only the answer tells, the user sees first.
+        returning !== null,
+      );
       // Also when the page was left meanwhile.
       forgetKept(received.id);
       return saved;
@@ -261,6 +289,8 @@ export function useNewWork({
         setHolds(kind === holds || kind === folder?.mark ? null : kind);
       }
     },
+    returning,
+    earlierKind: earlier,
     asksKind,
     missing: tried ? missing : null,
     problem,
@@ -303,6 +333,11 @@ export function useNewWork({
       }
       // What became of the file while it was sent, the picture tells itself.
       stop(notSent ? null : reason);
+      if (refusedKind(error) === "known-otherwise") {
+        // The form then follows, for the user to look at. Without an answer, trying
+        // again tells the same.
+        chosen.lookAgain().catch(() => undefined);
+      }
       if (reason.about !== "file") {
         // It may be gone, or have lost its mark.
         list.reload();

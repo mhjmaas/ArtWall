@@ -35,6 +35,8 @@ interface DetailsCardProps {
   resultsBeside: boolean;
   onEscape: () => void;
   lookupButtonRef: Ref<HTMLButtonElement>;
+  /** What there is to know before the fields. */
+  first?: ReactNode;
   /** What more there is to fill in, after the fields. */
   end?: ReactNode;
   /** Stays in view at the foot of the card, with the buttons and what they say. */
@@ -58,6 +60,7 @@ export default function DetailsCard({
   resultsBeside,
   onEscape,
   lookupButtonRef,
+  first,
   end,
   foot,
   ref,
@@ -107,6 +110,7 @@ export default function DetailsCard({
           {lookupOpen ? "Close lookup" : chosen ? "Look again" : "Look it up"}
         </button>
       </div>
+      {first}
       {chosen && !resultsBeside && <FillBox chosen={chosen} />}
       <form
         ref={formRef}

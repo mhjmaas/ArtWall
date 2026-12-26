@@ -186,6 +186,7 @@ export default function App() {
             });
             navigation.openAdded(picture.artwork.id);
           }}
+          onOpenWork={navigation.openAdded}
           onUncover={navigation.uncover}
           onClose={navigation.closePage}
         />

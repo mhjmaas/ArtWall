@@ -156,6 +156,8 @@ export interface SavedPicture {
   artwork: CompleteArtwork;
   /** It was there before, so nothing was added. */
   already: boolean;
+  /** It was missing, and is back. */
+  returned: boolean;
   /** It waits for the Curator. */
   waits: boolean;
 }
@@ -165,6 +167,7 @@ function isSavedPicture(value: unknown): value is SavedPicture {
     isRecord(value) &&
     isCompleteArtwork(value.artwork) &&
     typeof value.already === "boolean" &&
+    typeof value.returned === "boolean" &&
     typeof value.waits === "boolean"
   );
 }
@@ -179,20 +182,25 @@ export interface ChangedDetails {
 const MOST_KEPT_ALIVE = 60_000;
 
 /** Add a picture to a folder, whole without a crop. Without a kind, what it is follows
- * the folder. A new or empty one is marked with what the user said that it holds. */
+ * the folder. A new or empty one is marked with what the user said that it holds. A work
+ * that returns keeps the kind that it had, unless the user changed that. */
 export function savePicture(
   id: string,
   folder: FolderToChoose,
   holds: Kind | null,
-  { changes: { kind = null, ...details }, found }: ChangedDetails,
+  { changes: { kind, ...details }, found }: ChangedDetails,
   crop: CropParts | null,
+  returns: boolean,
 ): Promise<SavedPicture> {
   const body = JSON.stringify({
     ...(folder.isNew
       ? { folder: parentOf(folder.path), new_folder: folderName(folder.path) }
       : { folder: folder.path }),
-    ...(isNewOrEmpty(folder) ? { holds } : { kind }),
+    ...(isNewOrEmpty(folder) && { holds }),
+    // Undefined is left out.
+    ...((returns || !isNewOrEmpty(folder)) && { kind }),
     crop,
+    returns,
     details: { ...details, found },
   });
   return requestValidated(
@@ -219,7 +227,7 @@ export interface SavingProblem {
 const ABOUT: Partial<Record<string, SavingProblem["about"]>> = {
   "kind-missing": "kind",
   "holds-missing": "holds",
-  "missing-work": "file",
+  "known-otherwise": "file",
   "own-disk-full": "file",
   "crop-refused": "file",
 };
@@ -269,6 +277,7 @@ export interface AddedPicture extends SavedPicture {
 /** What the page of the work says about it. */
 export function addedWords({
   already,
+  returned,
   afterLostAnswer,
   waits,
   folder,
@@ -279,5 +288,6 @@ export function addedWords({
       : "It was added already.";
   }
   const where = folder ? `“${folderName(folder)}”` : "your art folder";
-  return `Added to ${where}.${waits ? " The Curator looks at it soon." : ""}`;
+  const hangs = returned ? `It is back, in ${where}.` : `Added to ${where}.`;
+  return `${hangs}${waits ? " The Curator looks at it soon." : ""}`;
 }

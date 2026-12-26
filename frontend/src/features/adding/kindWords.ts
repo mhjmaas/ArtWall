@@ -3,7 +3,16 @@ import type { NewWork } from "./useNewWork";
 
 /** What there is to say about the kind, and nothing when the folder says it all. */
 export function kindWords(
-  { folder, asksHolds, heldKind, asksKind, missing, problem }: NewWork,
+  {
+    folder,
+    asksHolds,
+    heldKind,
+    returning,
+    earlierKind,
+    asksKind,
+    missing,
+    problem,
+  }: NewWork,
   ownKind: Kind | null,
   /** The Curator has a model. */
   hasCurator: boolean,
@@ -19,7 +28,12 @@ export function kindWords(
         ? "It is not art, so the Curator leaves it alone."
         : null,
     );
-  if (asksHolds) {
+  if (earlierKind && !ownKind) {
+    const what = earlierKind === "ai-image" ? "An AI image" : "Not art";
+    const left = hasCurator ? " The Curator leaves it alone." : "";
+    return about(`${what}, because of the folder it was in before.${left}`);
+  }
+  if (asksHolds && !(returning && ownKind)) {
     // The question under the folder says the rest.
     return aboutKind(heldKind);
   }

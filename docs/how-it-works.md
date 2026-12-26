@@ -128,7 +128,20 @@ Saving puts the file in the art root and the work in the catalog, both or neithe
 - **The name** is `Artist - Title (Year)` when there are an artist and a title, and otherwise the one that the file had. The artist and the title are each cleaned of what some drives refuse, and the ending is that of what the file really is (`adding/names.py`). A name of more than 255 bytes is cut off in the title, and keeps the year, which always has four digits, the number, and the ending. The reader of file names skips a number after the year, so it reads such a name back. It is taken when any file in the folder has it before its ending, whatever the case or the form of its accents, so also when a sidecar has it.
 - **The catalog is then as a scan of the same files would leave it**, apart from what the user filled in and the date of a photo, which is not taken for the year. Whether file names are read is still decided by the first scan that finds art, which then fills in what those of added art tell too. Only what one work needs is changed: with 80,000 works that takes about a quarter of a second, and publishing a scan about seven.
 - **Beside a scan:** adding waits while a scan publishes, while the catalog is emptied, and while missing works are removed. A scan that is reading goes on, and takes the new work along before it compares its files with what the watcher reported. Adding is no scan: the time of the last one stays, and none follows, because the catalog knows the file with its size and time.
-- **The very same file** is not added again. The answer is then the work that is there. The file of a missing work is refused.
+- **The very same file** is not added again. The answer is then the work that is there, also when a scan or somebody else added it since the user chose the file.
+
+### The file of a missing work
+
+The hash of a picture is known once all of it has arrived, so the answer to sending it tells which work it is the very same file of (`adding/known.py`). Only the present Artwork ID counts: a work that went on with other content is another picture. A work on the wall counts as missing here when none of its files can be opened, because they were just deleted or their drive is away.
+
+Saving looks again, in the transaction that brings the work back (`catalog/files/returning.py`).
+
+- **It compares the catalog with what a scan would find**, with the code of a scan: everything as it was, and this one file more. So its earlier places, its kind, the marks of folders, and links with earlier IDs follow the same rules. With 80,000 works that takes under a second.
+- **Three things differ from a scan.** What the user changed in the form wins. When nobody marked the new folder, Artwall asks what the picture is instead of taking over that it was art. And the chosen folder never takes over the mark of an earlier folder that is gone, because the form told what it is marked as. That mark stays with the earlier folder, and still counts for the work.
+- **The form starts with what is stored**, and the page only sends what the user changed from that. It also says whether it started that way. When the work went missing or was removed since, or when the user pressed "Add picture" before the answer came, nothing is saved: the page asks again, the form follows, and the user looks at it before trying again.
+- **Curation status:** the work gets the one that it had, and is Checked by you only when the user changed something and the artist, year, style, and description are all filled in. Art that is not curated goes in the queue like added art.
+- **A crop** is a work of its own, and the missing one stays missing. The very same crop can have been added before and be missing now. Then it comes back too, with what the user changed added to what is stored.
+- **The field that the user is in never moves** when the answer comes late (`features/adding/known/useSteadyField.ts`). The page scrolls along with what appears above it, and makes room at the end where it cannot scroll that far.
 
 ## The wall and thumbnails
 

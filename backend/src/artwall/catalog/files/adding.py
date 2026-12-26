@@ -8,7 +8,6 @@ large library again takes seconds.
 from __future__ import annotations
 
 import sqlite3
-from bisect import bisect
 from collections.abc import Collection, Iterator
 from dataclasses import replace
 from pathlib import Path
@@ -17,10 +16,7 @@ from typing import Protocol
 from artwall.art_root.file_names import title_fallback
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
-from artwall.artworks.record import ArtworkKind, ArtworkRecord, make_artwork_id
-from artwall.artworks.search_text import search_paths
-from artwall.artworks.wall_order import wall_key
-from artwall.catalog.codec import row_from_record
+from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.catalog.conditions import Condition, file_is_inside
 from artwall.catalog.edit import (
     ArtworkEdit,
@@ -30,7 +26,9 @@ from artwall.catalog.edit import (
 )
 from artwall.catalog.file_names import is_reading
 from artwall.catalog.files.folders import parent_of
-from artwall.catalog.files.table import StoredFile, add_files
+from artwall.catalog.files.hanging import hang
+from artwall.catalog.files.returning import KnownWork, bring_back, find_known
+from artwall.catalog.files.table import read_places
 from artwall.catalog.folder_marks import (
     UNMARKED_ROOT,
     apply_folder_marks,
@@ -40,7 +38,7 @@ from artwall.catalog.folder_marks import (
     set_mark,
 )
 from artwall.catalog.lists.changes import tags_following_lists
-from artwall.catalog.lists.entries import add_entry
+from artwall.catalog.lists.entries import add_entry, add_names_of_artworks
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
 from artwall.catalog.queue.entries import tidy, was_started
@@ -57,8 +55,9 @@ class AlreadyThereError(Exception):
         self.artwork_id = artwork_id
 
 
-class KnownAsMissingError(Exception):
-    """A missing work is this very file."""
+class KnownOtherwiseError(Exception):
+    """The work of this file went missing, or a missing one is gone, since the user
+    filled in the form."""
 
 
 class KindNotChosenError(Exception):
@@ -94,8 +93,9 @@ class NewFile(Protocol):
 class ArtAdder:
     """Adds works to the SQLite database of the catalog."""
 
-    def __init__(self, data_dir: Path) -> None:
+    def __init__(self, data_dir: Path, art_root: Path) -> None:
         self.data_dir = data_dir
+        self.art_root = art_root
         self.db_path = data_dir / "catalog.sqlite3"
 
     def has_art(self) -> bool:
@@ -105,18 +105,19 @@ class ArtAdder:
             row = connection.execute("SELECT 1 FROM artworks LIMIT 1").fetchone()
             return row is not None
 
-    def check_new(self, sha256: str) -> None:
-        """Raise AlreadyThereError or KnownAsMissingError for a file that the catalog
-        has a work of."""
+    def known(self, sha256: str) -> KnownWork | None:
+        """Return the work that a file with this content is of, if there is one."""
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
-            _check_new(connection, sha256)
+            connection.execute("BEGIN")
+            return find_known(connection, self.art_root, sha256)
 
-    def known_names(self, folder: str) -> set[str]:
-        """Return the names of the files that the catalog knows in a folder."""
+    def known_names(self, folder: str, returning: KnownWork | None) -> set[str]:
+        """Return the names of the files that the catalog knows in a folder, but not of
+        the missing work that is to return there."""
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
-            return _known_names(connection, folder)
+            return _known_names(connection, folder, returning)
 
     def told_by(self, picture: Path, name: str) -> ToldDetails:
         """Return the details that a picture and its name tell, as a scan would read
@@ -127,24 +128,35 @@ class ArtAdder:
             return replace(told, tags=tags_following_lists(connection, told.tags))
 
     def add(
-        self, file: NewFile, edit: ArtworkEdit, holds: ArtworkKind | None = None
+        self,
+        file: NewFile,
+        edit: ArtworkEdit,
+        holds: ArtworkKind | None = None,
+        *,
+        returns: bool = False,
     ) -> ArtworkRecord:
-        """Add a new work with everything that belongs to it, and what the user changed
-        in the form, and give its file its name last. Without a kind in the edit, that
-        follows its folder. What a new or empty folder holds marks it.
+        """Add a new work with everything that belongs to it, or bring a missing one
+        back, with what the user changed in the form, and give its file its name last.
+        Without a kind in the edit, that follows its folder. What a new or empty folder
+        holds marks it.
 
-        Raises AlreadyThereError, KnownAsMissingError, KindNotChosenError,
-        HoldsNotChosenError, and what giving the name raises. Then the catalog is as it
-        was, and the caller takes the file away.
+        Raises AlreadyThereError, KnownOtherwiseError unless a work is missing as the
+        caller says, KindNotChosenError, HoldsNotChosenError, and what giving the name
+        raises. Then the catalog is as it was, and the caller takes the file away.
         """
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
-            _check_new(connection, file.sha256)
-            edit = _with_folder_marked(connection, file, edit, holds)
-            for name in file.free_names(_known_names(connection, file.folder)):
+            returning = find_known(connection, self.art_root, file.sha256)
+            if returning and not returning.is_missing:
+                raise AlreadyThereError(returning.work.id)
+            if returns != (returning is not None):
+                raise KnownOtherwiseError
+            edit = _with_folder_marked(connection, file, edit, holds, returning)
+            known = _known_names(connection, file.folder, returning)
+            for name in file.free_names(known):
                 connection.execute("SAVEPOINT under_this_name")
-                work = _hang(connection, file, name, edit)
+                work = _hang(connection, file, name, edit, returning)
                 try:
                     named = file.give_name(name)
                 except FileExistsError:
@@ -156,18 +168,9 @@ class ArtAdder:
         raise FileExistsError(f"No name is free in {file.folder}")
 
 
-def _check_new(connection: sqlite3.Connection, sha256: str) -> None:
-    artwork_id = make_artwork_id(sha256)
-    for table, error in (
-        ("artworks", AlreadyThereError(artwork_id)),
-        ("missing_artworks", KnownAsMissingError()),
-    ):
-        row = connection.execute(f"SELECT 1 FROM {table} WHERE id = ?", (artwork_id,))
-        if row.fetchone() is not None:
-            raise error
-
-
-def _known_names(connection: sqlite3.Connection, folder: str) -> set[str]:
+def _known_names(
+    connection: sqlite3.Connection, folder: str, returning: KnownWork | None
+) -> set[str]:
     # A file that was just deleted is still a work until the next scan.
     inside = (
         file_is_inside([folder])
@@ -175,7 +178,9 @@ def _known_names(connection: sqlite3.Connection, folder: str) -> set[str]:
         else Condition("missing = 0 AND instr(relative_path, '/') = 0")
     )
     paths = connection.execute(
-        f"SELECT relative_path FROM artwork_files WHERE {inside.sql}", inside.values
+        f"SELECT relative_path FROM artwork_files WHERE {inside.sql}"
+        " AND artwork_id IS NOT ?",
+        (*inside.values, returning and returning.work.id),
     )
     return {path.rpartition("/")[2] for (path,) in paths if parent_of(path) == folder}
 
@@ -185,13 +190,16 @@ def _with_folder_marked(
     file: NewFile,
     edit: ArtworkEdit,
     holds: ArtworkKind | None,
+    returning: KnownWork | None,
 ) -> ArtworkEdit:
     """Mark a new or empty folder with what the user said that it holds, and return the
     edit. When it has artwork by now, its mark stays, and what the user said is the kind
     of this work alone. The art root is never marked by one picture."""
     marks = read_marks(connection)
     mark = mark_of(file.folder, marks)
-    has_kind = edit.changes.get("kind") is not None
+    has_kind = edit.changes.get("kind") is not None or (
+        returning is not None and _brings_kind(returning, edit)
+    )
     is_empty = file.folder_is_new or not has_folder(connection, file.folder)
     if is_empty:
         if holds is None and mark is None and not has_kind:
@@ -206,48 +214,28 @@ def _with_folder_marked(
     return edit
 
 
+def _brings_kind(returning: KnownWork, edit: ArtworkEdit) -> bool:
+    """Tell whether a missing work has a kind whatever its new folder says: one that the
+    user chose for it once and leaves, or one of an earlier folder."""
+    own = "kind" in returning.work.origins.fields and "kind" not in edit.changes
+    return own or returning.earlier_kind is not None
+
+
 def _hang(
-    connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
+    connection: sqlite3.Connection,
+    file: NewFile,
+    name: str,
+    edit: ArtworkEdit,
+    returning: KnownWork | None,
 ) -> str:
     """Add the work with its file under this name, and return its Artwork ID."""
-    mark = mark_of(file.folder, read_marks(connection))
-    if edit.changes.get("kind") is None and mark is None:
-        raise KindNotChosenError
-    folder_kind = mark or UNMARKED_ROOT
-    work = replace(
-        file.described_as(name), folder_kind=folder_kind, kind=folder_kind
-    )
-    work = with_changes(work, spelled_as_listed(connection, work, edit))
-    work = _called_after_file(work)
-    if _is_all_filled_in(work):
-        work = replace(work, curation_status="checked-by-you")
-    rank = _make_room(connection, work.relative_path)
-    _insert(connection, work, rank)
-    add_files(
-        connection,
-        [
-            StoredFile(
-                artwork_id=work.id,
-                relative_path=work.relative_path,
-                sha256=work.sha256,
-                file_size=work.file_size,
-                modified_at=work.modified_at,
-                missing=False,
-                mark=mark,
-            )
-        ],
-    )
-    connection.execute(
-        "UPDATE artwork_files SET file_order = ? WHERE artwork_id = ?", (rank, work.id)
-    )
-    _take_missing_copies(connection, work)
-    for tag in work.tags:
-        if tag not in work.origins.tags:
-            add_entry(connection, "tag", tag, from_files=True)
-    add_to_lists(connection, work)
+    if returning is None:
+        work = _hang_new(connection, file, name, edit)
+    else:
+        work = _hang_again(connection, file, name, edit)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
-    if work.curation_status != "checked-by-you" and was_started(connection):
+    if work.curation_status == "not-curated" and was_started(connection):
         add_to_queue(connection, [work.id], "chosen", None)
     # The time of the last scan stays, because scans trust older files by it.
     connection.execute(
@@ -255,6 +243,58 @@ def _hang(
     )
     advance_snapshot(connection)
     return work.id
+
+
+def _hang_new(
+    connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
+) -> ArtworkRecord:
+    mark = mark_of(file.folder, read_marks(connection))
+    if edit.changes.get("kind") is None and mark is None:
+        raise KindNotChosenError
+    folder_kind = mark or UNMARKED_ROOT
+    work = replace(file.described_as(name), folder_kind=folder_kind, kind=folder_kind)
+    work = _finished(with_changes(work, spelled_as_listed(connection, work, edit)))
+    hang(connection, work, mark)
+    _take_missing_copies(connection, work)
+    for tag in work.tags:
+        if tag not in work.origins.tags:
+            add_entry(connection, "tag", tag, from_files=True)
+    add_to_lists(connection, work)
+    return work
+
+
+def _hang_again(
+    connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
+) -> ArtworkRecord:
+    is_changed = False
+
+    def change(before: ArtworkRecord) -> ArtworkRecord:
+        nonlocal is_changed
+        work = with_changes(before, spelled_as_listed(connection, before, edit))
+        is_changed = work != before
+        return _finished(work) if is_changed else before
+
+    work = bring_back(connection, file.described_as(name), change)
+    marks = {place.mark for place in read_places(connection, [work.id])[work.id]}
+    if (
+        "kind" not in work.origins.fields
+        and mark_of(file.folder, read_marks(connection)) is None
+        and marks <= {None, "art"}
+    ):
+        raise KindNotChosenError
+    add_names_of_artworks(connection)
+    if is_changed:
+        add_to_lists(connection, work)
+    tidy(connection)
+    return work
+
+
+def _finished(work: ArtworkRecord) -> ArtworkRecord:
+    """Return a work as it is saved after the user filled in the form."""
+    work = _called_after_file(work)
+    if not _is_all_filled_in(work):
+        return work
+    return replace(work, curation_status="checked-by-you", match_not_confirmed=False)
 
 
 def _called_after_file(work: ArtworkRecord) -> ArtworkRecord:
@@ -280,42 +320,6 @@ def _called_after_file(work: ArtworkRecord) -> ArtworkRecord:
 def _is_all_filled_in(work: ArtworkRecord) -> bool:
     """Tell whether the Curator would have nothing to find, wherever it came from."""
     return bool(work.artist and work.year and work.style and work.description)
-
-
-def _make_room(connection: sqlite3.Connection, relative_path: str) -> int:
-    """Let the works after a new file hang one place further, and return its rank."""
-    paths = [
-        path
-        for (path,) in connection.execute(
-            "SELECT relative_path FROM artwork_files WHERE missing = 0"
-            " ORDER BY file_order"
-        )
-    ]
-    rank = bisect(paths, wall_key(relative_path), key=wall_key)
-    connection.execute(
-        "UPDATE artwork_files SET file_order = file_order + 1"
-        " WHERE missing = 0 AND file_order >= ?",
-        (rank,),
-    )
-    connection.execute(
-        "UPDATE artworks SET catalog_order = catalog_order + 1"
-        " WHERE catalog_order >= ?",
-        (rank,),
-    )
-    return rank
-
-
-def _insert(connection: sqlite3.Connection, work: ArtworkRecord, rank: int) -> None:
-    values = {
-        **row_from_record(work),
-        "catalog_order": rank,
-        "search_paths": search_paths([work.relative_path]),
-    }
-    connection.execute(
-        f"INSERT INTO artworks ({', '.join(values)})"
-        f" VALUES ({', '.join(f':{column}' for column in values)})",
-        values,
-    )
 
 
 def _take_missing_copies(connection: sqlite3.Connection, work: ArtworkRecord) -> None:

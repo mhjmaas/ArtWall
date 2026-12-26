@@ -314,7 +314,7 @@ export function useNavigation() {
     setView({ ...WALL, detail: { artworkId, error: null } });
   };
 
-  /** Open the work that a picture became, in the place of adding it. */
+  /** Open the work that a picture became or was already, in the place of adding it. */
   const openAdded = (artworkId: string) => {
     replaceEntry(
       { openedFromWall: wasOpenedFromWall() },

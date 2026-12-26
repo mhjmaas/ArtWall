@@ -55,6 +55,8 @@ export interface ChosenPicture {
   tryAgain: () => void;
   /** The server does not have it any more. It is sent again if the page has the file. */
   lost: () => void;
+  /** What is known about it is not as it was, so ask again. */
+  lookAgain: () => Promise<void>;
   /** Wait until all of it arrived, and return what the server knows. From then on
    * it stays there when the page is left, because the server is about to save it. Fails
    * at once when the signal says that nobody waits any more. After it arrived, it also
@@ -200,6 +202,7 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
     letGo: () => put("goes"),
     tryAgain: () => taskRef.current?.tryAgain(),
     lost: () => taskRef.current?.lost(),
+    lookAgain: async () => taskRef.current?.lookAgain(),
     startSaving: async (signal, untilFree) => {
       const task = taskRef.current;
       if (!task) {

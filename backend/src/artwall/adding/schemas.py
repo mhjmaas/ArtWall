@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
 from artwall.adding.cropping import Crop
 from artwall.adding.folders import FolderToChoose
+from artwall.adding.known import EarlierFolder, KnownPicture
 from artwall.adding.waiting import PictureToAdd
-from artwall.artworks.record import ArtworkKind
+from artwall.artworks.record import ArtworkKind, ArtworkRecord
 
 
 class ToldDetailsOut(BaseModel):
@@ -19,6 +21,14 @@ class ToldDetailsOut(BaseModel):
     artist: str | None
     year: int | None
     tags: tuple[str, ...]
+
+
+class KnownPictureOut(BaseModel):
+    """The work that is the very same file."""
+
+    artwork: dict[str, Any]
+    was_in: EarlierFolder | None
+    """Where it was when it is missing, or null while it hangs."""
 
 
 class PictureToAddOut(BaseModel):
@@ -35,10 +45,17 @@ class PictureToAddOut(BaseModel):
     has_place: bool
     needs_preview: bool
     details: ToldDetailsOut
-    """What the form starts with."""
+    """What the form starts with, unless a missing work comes back."""
+    known: KnownPictureOut | None
+    """Null for a picture that is new."""
 
     @classmethod
-    def of(cls, picture: PictureToAdd) -> PictureToAddOut:
+    def of(
+        cls,
+        picture: PictureToAdd,
+        known: KnownPicture | None,
+        serialize: Callable[[ArtworkRecord], dict[str, Any]],
+    ) -> PictureToAddOut:
         """Tell what is known about a picture."""
         facts, told = picture.stored.facts, picture.stored.told
         return cls(
@@ -55,6 +72,8 @@ class PictureToAddOut(BaseModel):
             details=ToldDetailsOut(
                 title=told.title, artist=told.artist, year=told.year, tags=told.tags
             ),
+            known=known
+            and KnownPictureOut(artwork=serialize(known.work), was_in=known.was_in),
         )
 
 
@@ -105,7 +124,8 @@ class CropInput(BaseModel):
 
 class SaveInput(BaseModel):
     """Where a picture goes, what it is when its folder does not tell or when the user
-    said otherwise, how it is cropped, and its details."""
+    said otherwise, whether a work comes back with it, how it is cropped, and
+    its details."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -116,6 +136,11 @@ class SaveInput(BaseModel):
     """What a new or empty folder holds, which marks it. With None it follows its own
     mark, or the folder around it."""
     kind: ArtworkKind | None = None
+    """Null follows the folder. Left out, a work that comes back keeps a kind that the
+    user chose for it."""
+    returns: bool | None = None
+    """The form started with the details of a missing work. When that is not as it is
+    now, nothing is saved. Null does not ask for that."""
     crop: CropInput | None = None
     """Without one, the picture is kept whole."""
     details: dict[str, Any] = {}
@@ -127,5 +152,7 @@ class SavedPictureOut(BaseModel):
 
     artwork: dict[str, Any]
     already: bool
+    returned: bool
+    """It was missing, and is back."""
     waits: bool
     """It waits for the Curator."""

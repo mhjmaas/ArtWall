@@ -3,6 +3,7 @@ import DetailsCard from "@/features/edit/DetailsCard";
 import type { ChosenResult } from "@/features/edit/chosenResult";
 import {
   AS_ITS_FOLDER,
+  asBefore,
   asItsFolder,
   CHOOSE_ONE,
   type FolderKind,
@@ -10,15 +11,29 @@ import {
 import { searchWords } from "@/features/edit/foundValues";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
 import type { NewWork } from "@/features/adding/useNewWork";
+import KnownNote, {
+  type OpenWork,
+} from "@/features/adding/known/KnownNote";
+import type { KnownPicture } from "@/features/adding/known/known";
+import { useSteadyField } from "@/features/adding/known/useSteadyField";
 import type { FormSlots } from "@/features/adding/WorkPage";
 import type { KindTold } from "@/lib/completeArtwork";
 import type { Lookup } from "@/features/lookup/useLookup";
 
-function kindOf({ folder, asksHolds, heldKind }: NewWork): FolderKind {
+function kindOf({
+  folder,
+  asksHolds,
+  heldKind,
+  returning,
+  earlierKind,
+}: NewWork): FolderKind {
+  if (earlierKind) {
+    return asBefore(earlierKind);
+  }
   if (asksHolds) {
     return heldKind
-      ? asItsFolder(heldKind, true)
-      : { ...AS_ITS_FOLDER, decides: true };
+      ? asItsFolder(heldKind, !returning)
+      : { ...AS_ITS_FOLDER, decides: !returning };
   }
   if (!folder) {
     return AS_ITS_FOLDER;
@@ -32,6 +47,10 @@ interface AddingDetailsProps {
   stops: number;
   work: NewWork;
   kindTold: KindTold;
+  known: KnownPicture | null;
+  isCropped: boolean;
+  /** The way to the work that is there already. */
+  way: OpenWork | null;
   chosen: ChosenResult | null;
   lookup: Lookup;
   lookupButtonRef: Ref<HTMLButtonElement>;
@@ -47,17 +66,23 @@ export default function AddingDetails({
   stops,
   work,
   kindTold,
+  known,
+  isCropped,
+  way,
   chosen,
   lookup,
   lookupButtonRef,
   slots,
   onEscape,
 }: AddingDetailsProps): ReactNode {
+  // The answer can come while the user types, and the form follows it.
+  useSteadyField(known, form.start);
   return (
     <DetailsCard
       id={id}
       heading="Details"
       note={null}
+      first={<KnownNote known={known} isCropped={isCropped} way={way} />}
       form={form}
       folderKind={kindOf(work)}
       kindTold={kindTold}

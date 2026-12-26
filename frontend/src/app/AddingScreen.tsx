@@ -3,6 +3,8 @@ import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import AddingPage from "@/features/adding/AddingPage";
 import { useCrop } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
+import { hangs, returningWork } from "@/features/adding/known/known";
+import type { OpenWork } from "@/features/adding/known/KnownNote";
 import { kindWords } from "@/features/adding/kindWords";
 import type { AddedPicture } from "@/features/adding/savingApi";
 import GoOnQuestion from "@/features/adding/leaving/GoOnQuestion";
@@ -21,7 +23,12 @@ import { moveForLookup } from "@/features/detail/editMove";
 import { chosenResult } from "@/features/edit/chosenResult";
 import { readForm, resumedFrom, writtenForm } from "@/features/edit/drafts";
 import FillBox from "@/features/edit/FillBox";
-import { draftOf, startOfFile } from "@/features/edit/formStart";
+import {
+  draftOf,
+  startOfFile,
+  startOfReturning,
+  type FormStart,
+} from "@/features/edit/formStart";
 import { useDetailsForm } from "@/features/edit/useDetailsForm";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import { useLookup } from "@/features/lookup/useLookup";
@@ -30,7 +37,7 @@ import { useSender } from "@/features/sending/useSender";
 import { UNKNOWN_WIDTH } from "@/features/sending/useSending";
 import type { Frames } from "@/hooks/useFrames";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
-import { wallPath } from "@/lib/navigation/routing";
+import { detailPath, wallPath } from "@/lib/navigation/routing";
 import type { FilterState } from "@/lib/wallState";
 import AddingDetails from "./AddingDetails";
 
@@ -51,6 +58,18 @@ function startingScreen(sender: Sender | null): ScreenView {
     : BARE_SCREEN;
 }
 
+/** What the form starts with: what is stored of a missing work that comes back, or else
+ * what the file tells. */
+function startOfPicture(
+  { details, known }: Pick<PictureToAdd, "details" | "known">,
+  isCropped: boolean,
+): FormStart {
+  const returning = returningWork(known, isCropped);
+  return returning
+    ? startOfReturning(returning.artwork)
+    : startOfFile(details);
+}
+
 interface AddingScreenProps {
   picture: PictureToAdd;
   chosen: ChosenPicture;
@@ -65,6 +84,8 @@ interface AddingScreenProps {
   sourcesHref: string;
   onOpenSources: () => void;
   onAdded: (added: AddedPicture) => void;
+  /** Open a work that is there already. */
+  onOpenWork: (artworkId: string) => void;
   /** Come back into view from behind Settings. */
   onUncover: () => void;
   onClose: () => void;
@@ -83,6 +104,7 @@ export default function AddingScreen({
   sourcesHref,
   onOpenSources,
   onAdded,
+  onOpenWork,
   onUncover,
   onClose,
 }: AddingScreenProps) {
@@ -99,8 +121,9 @@ export default function AddingScreen({
       snapshot,
       savesUnchanged: true,
       save: (_, from) =>
-        work.save((told) => {
-          const { changes, found } = from(startOfFile(told));
+        work.save((received) => {
+          const start = startOfPicture(received, isCropped);
+          const { changes, found } = from(start);
           return { changes, found };
         }),
       onSaved: (added, stillOpen) => {
@@ -117,6 +140,8 @@ export default function AddingScreen({
   const saving = form?.saving ?? false;
   const { kept } = chosen;
   const cropping = useCrop(picture, kept?.crop ?? null);
+  // Known before the picture shows.
+  const isCropped = cropping.toKeep.isOn;
   const work = useNewWork({
     picture,
     crop: cropping.parts,
@@ -128,7 +153,7 @@ export default function AddingScreen({
   });
   // Before it is drawn, so that the right step shows from the start.
   useLayoutEffect(() => {
-    const start = startOfFile(picture.details);
+    const start = startOfPicture(picture, isCropped);
     begin(start);
     const before = readForm(kept?.form);
     if (before) {
@@ -136,7 +161,10 @@ export default function AddingScreen({
     }
   }, []);
   // It can arrive while the user fills in the form already.
-  useEffect(() => follow(startOfFile(picture.details)), [picture.details]);
+  useEffect(
+    () => follow(startOfPicture(picture, isCropped)),
+    [picture.details, picture.known, isCropped],
+  );
 
   const [onWork, setOnWork] = useState(kept?.atWork ?? false);
   // Artwall may only refuse the file once the user went on.
@@ -170,6 +198,15 @@ export default function AddingScreen({
   ) : (
     leaving.question && <LeaveAddingQuestion {...leaving.question} />
   );
+  const { known } = picture;
+  const way: OpenWork | null =
+    hangs(known)
+      ? {
+          href: detailPath(known.artwork.id, filters),
+          open: () =>
+            leaving.requestInstead(() => onOpenWork(known.artwork.id)),
+        }
+      : null;
   const lookup = useLookup(atWork, covered, (open, change) => {
     // Nobody would see it move behind Settings.
     if (covered) {
@@ -212,6 +249,7 @@ export default function AddingScreen({
                 }
           }
           onTryAgain={chosen.tryAgain}
+          way={way}
           onNext={() => setOnWork(true)}
           onClose={leaving.request}
           question={question}
@@ -253,6 +291,9 @@ export default function AddingScreen({
                   stops={stops}
                   work={work}
                   kindTold={kindWords(work, ownKind, model?.connected ?? false)}
+                  known={known}
+                  isCropped={isCropped}
+                  way={saving ? null : way}
                   chosen={result}
                   lookup={lookup}
                   lookupButtonRef={focus.sideButtonRef}

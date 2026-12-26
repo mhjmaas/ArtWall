@@ -78,13 +78,14 @@ class Matches:
 class _Scan:
     """The files of a scan, in the order of the wall."""
 
-    def __init__(self, scanned: Iterable[ArtworkRecord]) -> None:
-        # The artwork at each path, and the paths of each artwork.
+    def __init__(self, scanned: Iterable[tuple[str, str]]) -> None:
+        """Take the path of each file, with the artwork that is there."""
         self.at: dict[str, str] = {}
+        # The paths of each artwork.
         self.paths: dict[str, list[str]] = {}
-        for record in scanned:
-            self.at[record.relative_path] = record.id
-            self.paths.setdefault(record.id, []).append(record.relative_path)
+        for path, artwork_id in scanned:
+            self.at[path] = artwork_id
+            self.paths.setdefault(artwork_id, []).append(path)
 
     def is_there(self, file: StoredFile) -> bool:
         """Tell whether a file still has the content of its artwork."""
@@ -109,10 +110,28 @@ def match_files(
 ) -> Matches:
     """Compare the files of a scan, in the order of the wall, with those of the
     catalog."""
-    scan = _Scan(scanned)
+    scan = _Scan((record.relative_path, record.id) for record in scanned)
+    return _match(connection, scan, read_files(connection))
+
+
+def match_returned(connection: sqlite3.Connection, returned: ArtworkRecord) -> Matches:
+    """Compare the catalog with what a scan would find once a work without any file that
+    can be opened has this one, and everything else is as it was."""
+    files = read_files(connection)
+    others = [
+        (file.relative_path, file.artwork_id)
+        for file in files
+        if not file.missing and file.artwork_id != returned.id
+    ]
+    scan = _Scan([*others, (returned.relative_path, returned.id)])
+    return _match(connection, scan, files)
+
+
+def _match(
+    connection: sqlite3.Connection, scan: _Scan, files: list[StoredFile]
+) -> Matches:
     present = _ids(connection, "artworks")
     were_missing = _ids(connection, "missing_artworks")
-    files = read_files(connection)
     gone: defaultdict[str, list[StoredFile]] = defaultdict(list)
     for file in files:
         if not file.missing and not scan.is_there(file):

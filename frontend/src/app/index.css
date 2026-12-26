@@ -38,6 +38,7 @@
 @import "../features/adding/adding-lookup.css";
 @import "../features/adding/folders/folder-picker.css";
 @import "../features/adding/folders/folder-holds.css";
+@import "../features/adding/known/known.css";
 @import "../features/edit/fields/suggest.css";
 @import "../features/lookup/lookup.css";
 @import "../features/edit/found-values.css";

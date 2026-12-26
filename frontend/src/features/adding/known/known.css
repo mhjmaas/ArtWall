@@ -1,0 +1,94 @@
+/* What Artwall says of a picture that it had before, on the label and above the form. */
+
+@layer components {
+  .known-status:empty {
+    display: none;
+  }
+
+  .known-note {
+    padding: 12px 14px 13px;
+    background: var(--color-note);
+    line-height: 1.35;
+  }
+
+  .edit-form > .known-status {
+    margin-top: 14px;
+  }
+
+  .known-note h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .known-note p {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+  }
+
+  .known-work {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 13px;
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid
+      color-mix(in srgb, var(--surface-ink) 18%, var(--color-note));
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .known-picture {
+    overflow: hidden;
+    height: 52px;
+    background: var(--color-label-line);
+  }
+
+  .known-picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .known-work :is(b, small) {
+    display: block;
+  }
+
+  .known-work b {
+    font-size: 1.0625rem;
+  }
+
+  .known-work small {
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+
+  .known-work > .text-link {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-bottom: -9px;
+  }
+
+  /* What comes in late never moves the field that the user is in (useSteadyField.ts),
+     and not twice where the browser does the same. */
+  .adding-work,
+  :root:has(.adding-work) {
+    overflow-anchor: none;
+  }
+
+  .adding-work {
+    margin-block-end: var(--steady-room, 0);
+  }
+
+  @media (width >= 75rem) and (height >= 40rem) {
+    .adding-work {
+      margin-block-end: 0;
+    }
+
+    .adding-work > .edit-form > form {
+      padding-block-end: var(--steady-room, 0);
+    }
+  }
+}

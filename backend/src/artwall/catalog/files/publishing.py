@@ -65,11 +65,17 @@ def publish_scan(
     note_commit(connection)
     names.follow_scan()
     follow_moved_folders(connection, matches)
+    follow_places(connection, matches)
+    add_names_of_artworks(connection)
+    _follow_ids(connection, first, matches)
+
+
+def follow_places(connection: sqlite3.Connection, matches: Matches) -> None:
+    """Keep the places that files left while their marks still count, forget the others,
+    and give the works their kinds."""
     keep_places_that_count(connection, matches)
     forget_places_left(connection, matches.returned_elsewhere)
     apply_folder_marks(connection)
-    add_names_of_artworks(connection)
-    _follow_ids(connection, first, matches)
 
 
 def _present(records: Sequence[ArtworkRecord]) -> list[StoredFile]:
@@ -96,8 +102,6 @@ def _follow_ids(
     copy_entries(connection, matches.copied)
     copy_suggestions(connection, matches.copied)
     new = [one for one in first if matches.previous(one) is None]
-    follow_scan(
-        connection, new, matches.goes_on, matches.copied, matches.returned
-    )
+    follow_scan(connection, new, matches.goes_on, matches.copied, matches.returned)
     remember_former_ids(connection, matches.goes_on)
     follow_new_ids(connection)

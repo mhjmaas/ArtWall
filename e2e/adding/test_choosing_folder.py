@@ -189,10 +189,10 @@ def test_it_starts_with_the_folder_of_the_wall_or_the_last_one(
 ) -> None:
     with wall_to_add_to(browser, art_root, tmp_path) as page:
 
-        def starts_with(path: str, folder: str) -> None:
+        def starts_with(path: str, folder: str, width: int = 800) -> None:
             page.goto(path)
             wait_for_artwork(page)
-            add(page, picture(800, 600))
+            add(page, picture(width, 600))
             go_on(page)
             expect(folder_button(page)).to_have_text(folder)
 
@@ -203,9 +203,10 @@ def test_it_starts_with_the_folder_of_the_wall_or_the_last_one(
         # Two folders are not one.
         two = "/?folder=Top+10&folder=AI+images"
         to_the_wall = page.get_by_role("link", name="Back to wall")
-        starts_with(two, "By Style / Rococo")
+        # Another picture, because the first one hangs already.
+        starts_with(two, "By Style / Rococo", 900)
         to_the_wall.click()
-        starts_with("/?folder=Top+10", "Top 10")
+        starts_with("/?folder=Top+10", "Top 10", 900)
         to_the_wall.click()
         shutil.rmtree(art_root / "By Style" / "Rococo")
-        starts_with("/", "Choose a folder")
+        starts_with("/", "Choose a folder", 900)

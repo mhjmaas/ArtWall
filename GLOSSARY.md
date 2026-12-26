@@ -33,7 +33,7 @@ A place whose file is gone while the artwork has another one. It counts for noth
 _Avoid_: deleted copy, broken link
 
 **Missing work**:
-An artwork without any file left, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when a file with the same content returns, anywhere. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once and together with the missing copies.
+An artwork without any file left, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when a file with the same content returns, anywhere. Adding that file from the app brings it back too. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once and together with the missing copies.
 _Avoid_: deleted, orphaned, absent, archived
 
 **Active result set**:

@@ -149,7 +149,7 @@ def create_app(
         web_spent_until=web.spent_until,
     )
 
-    adder = ArtAdder(settings.data_dir)
+    adder = ArtAdder(settings.data_dir, settings.art_root.resolve())
     pictures_to_add = PicturesToAdd(
         settings.data_dir,
         adder.told_by,

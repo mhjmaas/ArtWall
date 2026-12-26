@@ -118,7 +118,7 @@ class SavingProblemKind(StrEnum):
     ART_FOLDER_EMPTY = "art-folder-empty"
     KIND_MISSING = "kind-missing"
     HOLDS_MISSING = "holds-missing"
-    MISSING_WORK = "missing-work"
+    KNOWN_OTHERWISE = "known-otherwise"
     OWN_DISK_FULL = "own-disk-full"
     CROP_REFUSED = "crop-refused"
 
@@ -226,12 +226,12 @@ def crop_refused() -> SavingProblemError:
     )
 
 
-def known_as_missing() -> SavingProblemError:
-    """Refuse the file of a missing work."""
+def known_otherwise() -> SavingProblemError:
+    """Tell that the form started with other details than it would now."""
     return SavingProblemError(
-        SavingProblemKind.MISSING_WORK,
-        "Artwall knows this picture as a missing work. Copy the file into your art"
-        " folder to bring it back.",
+        SavingProblemKind.KNOWN_OTHERWISE,
+        "What Artwall knows about this picture changed just now. Look at the details,"
+        " and try again.",
     )
 
 

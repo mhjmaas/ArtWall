@@ -1,5 +1,6 @@
 import {
   dropPicture,
+  requestPicture,
   requestPreview,
   type ReceivedPicture,
 } from "@/features/adding/api";
@@ -36,6 +37,7 @@ export function resumePicture(
   const dropping = new AbortController();
   const { signal } = dropping;
   let address: string | null = null;
+  let told = received;
 
   const change = (changes: Partial<PictureToAdd>) => {
     if (!signal.aborted) {
@@ -70,7 +72,7 @@ export function resumePicture(
       if (latest.problem?.about === "file") {
         throw new Error("The picture is gone");
       }
-      return received;
+      return told;
     },
     tryAgain: () => {
       change({ problem: null });
@@ -79,6 +81,10 @@ export function resumePicture(
       }
     },
     lost: () => change({ problem: SENT_AWAY, shown: null }),
+    lookAgain: async () => {
+      told = await requestPicture(received.id);
+      change(arrivedFacts(told));
+    },
     drop: (staysThere) => {
       dropping.abort();
       if (!staysThere) {

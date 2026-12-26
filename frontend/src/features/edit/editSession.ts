@@ -108,6 +108,9 @@ export function withStart(session: Session, start: FormStart): Session {
       draft[field] = to[field];
     }
   }
+  if (draft.kind === from.kind) {
+    draft.kind = to.kind;
+  }
   for (const field of ["tags", "collections"] as const) {
     const before = new Set(from[field].map(nameKey));
     const left = new Set(draft[field].map(nameKey));

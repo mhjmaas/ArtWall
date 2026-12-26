@@ -20,6 +20,9 @@ Added:
 - Leaving a picture halfway asks before your crop or what you filled in is lost. When the
   page goes away by itself, as with Home Assistant's sidebar, the next **Add a picture** on
   the same device offers to go on with it, for a day.
+- A picture that is on your wall already is never added twice: Artwall shows you the work, and
+  you can add a crop of it. The file of a missing work brings that work back, with its
+  details, favorite, and notes, and it does not become art because of its new folder.
 
 Changed:
 

@@ -1,4 +1,5 @@
 import {
+  requestPicture,
   requestPreview,
   sendPicture,
   type PictureSending,
@@ -6,6 +7,7 @@ import {
 } from "./api";
 import type { ToldDetails } from "@/lib/completeArtwork";
 import { earlyFormat } from "./fileFormat";
+import type { KnownPicture } from "@/features/adding/known/known";
 import { patiently } from "@/features/adding/sending/patience";
 import { refusedKind } from "@/features/adding/sending/refusals";
 import {
@@ -32,6 +34,8 @@ export interface PictureToAdd {
   id: string | null;
   /** What it tells about the work. Null until all of it arrived. */
   details: ToldDetails | null;
+  /** The work that is the very same file. Null too while nobody told yet. */
+  known: KnownPicture | null;
   /** The rest is known by then too. It is an animation. */
   moves: boolean;
   /** It tells when and where the photo was taken. */
@@ -59,6 +63,8 @@ export interface PictureTask {
   tryAgain: () => void;
   /** The server does not have it any more, so send it again if the file is here. */
   lost: () => void;
+  /** Ask again what the server knows about it. */
+  lookAgain: () => Promise<void>;
   /** Stop, and have nothing stay here, nor on the server unless told otherwise. */
   drop: (staysThere: boolean) => void;
 }
@@ -68,6 +74,7 @@ export function arrivedFacts(received: ReceivedPicture) {
   return {
     id: received.id,
     details: received.details,
+    known: received.known,
     moves: received.moves,
     hasDate: received.has_date,
     hasPlace: received.has_place,
@@ -104,6 +111,7 @@ export function startPicture(
     chosenAt: Date.now(),
     id: null,
     details: null,
+    known: null,
     moves: false,
     hasDate: false,
     hasPlace: false,
@@ -245,6 +253,17 @@ export function startPicture(
     },
     tryAgain: sendAgain,
     lost: sendAgain,
+    lookAgain: async () => {
+      const { signal } = turn;
+      if (latest.id === null) {
+        return;
+      }
+      const received = await requestPicture(latest.id);
+      if (!signal.aborted) {
+        arrival = Promise.resolve(received);
+        change(arrivedFacts(received));
+      }
+    },
     drop: (staysThere) => {
       dropping.abort();
       turn.abort();

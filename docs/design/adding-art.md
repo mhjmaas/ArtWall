@@ -82,6 +82,21 @@ Only Safari shows a TIFF. The page finds out by trying, and not by which browser
 
 "Next" is the main button, pale until there is a picture to see. "Back" returns to it, and keeps what was chosen in both steps.
 
+### A picture that Artwall had before
+
+`KnownNote` stands under the choice, on `note` and as a status, so that it is read out. It comes when all of the picture has arrived. The parts are in `features/adding/known/`.
+
+| The very same file | Words | What can be done |
+| --- | --- | --- |
+| Hangs, and is kept whole | **This picture is on your wall already** Artwall does not add it twice. You can add a crop of it. | "Open the work" takes the place of "Next". What is said of the mat is left out |
+| Hangs, and is cropped | **This picture is on your wall already** The crop hangs beside it, as a work of its own. | "Next", and "Open it" at the work |
+| Is of a missing work, and is kept whole | **Artwall knows this picture** It was missing. Adding it brings the work back, with everything known about it. And when it is so: Its folder, “Mauritshuis”, is not there now. | "Next" |
+| Is of a missing work, and is cropped | Nothing | "Next" |
+
+A work that hangs is shown under a thin line, with its picture at 92 × 52px, cut to fit, its title, the artist and year, and the folder. "Open the work" and "Open it" lead to its page, and ask first when a crop or details would be lost.
+
+In the second step the same stands above the first field. It can come while the user types there. The field that the user is in then stays where it is, and the page or the card scrolls along.
+
 ### Leaving
 
 "Cancel", "Wall", Escape, and Back lead to the wall as it was, and let go of the picture. They do so at once when nothing was changed, and in the second step too. What only came from the picture is no change, and neither is the folder.
@@ -114,13 +129,14 @@ While the server is asked for the picture, and when it is gone by the time of th
 The form is that of "Edit details" (`DetailsCard`), with the same fields, origins, and [lookup](artwork.md), and nothing has to be filled in. An empty title reads "No title yet", and an empty artist and year "Unknown".
 
 - It starts empty, and with what the picture tells once that has arrived, as "Your file". That never replaces what the user typed meanwhile.
+- For a missing work that comes back, it starts with what is stored instead, with its own origins, and that is no change either. A crop starts with what the picture tells.
 - "Back" keeps the details, the folder, and the kind.
 - "Sources" in the lookup opens Settings over the page, which waits as it is.
 - Escape closes the lookup or the list of folders first. Then it leaves the page, and does nothing while the picture is saved.
 
 ### The folder
 
-**Folder** is a button that looks like a select, with the path as in "By Style / Expressionism", "Your art folder itself" for the art root, or "Choose a folder" in the soft color. It starts with the one folder that the wall is filtered to, else the last one that this device saved a picture in, if it is still there.
+**Folder** is a button that looks like a select, with the path as in "By Style / Expressionism", "Your art folder itself" for the art root, or "Choose a folder" in the soft color. It starts with the folder where a missing work was, if that is still there, else the one folder that the wall is filtered to, else the last one that this device saved a picture in, if it is still there.
 
 `FolderPicker` takes the place of the card on every screen, while the picture and its label stay. The focus goes to "Find a folder", but not on a touch screen, and on the way back to the button.
 
@@ -147,7 +163,7 @@ The last two are in bold with a border of 3px, and "Use this folder" is pale. Th
 
 ### What a new or empty folder holds
 
-Under such a folder stands "A new folder. It is made when you add the picture." or "This folder is empty.", and then "What does this folder hold?" (`FolderHolds`) with the three choices of Settings (`MarkChoice`, shared), as wide as the label and 44px high. The field Kind only shows the answer, as in "Art, as its folder". The art root is no such folder.
+Under such a folder stands "A new folder. It is made when you add the picture." or "This folder is empty.", and then "What does this folder hold?" (`FolderHolds`) with the three choices of Settings (`MarkChoice`, shared), as wide as the label and 44px high. The field Kind only shows the answer, as in "Art, as its folder". For a missing work that comes back it stays a choice, because the work can have a kind of its own. The art root is no such folder.
 
 | The folder | What is chosen | Under it |
 | --- | --- | --- |
@@ -165,6 +181,7 @@ What there is to say about it stands under the row with the style, in the whole 
 | The folder | The field | Under it |
 | --- | --- | --- |
 | Has or follows a mark | "Art, as its folder" | "It is not art, so the Curator leaves it alone." for the other kinds, when the Curator has a model |
+| Any, for a missing work from a folder of AI images or Other, when that wins over the mark | "AI image" or "Other" | "An AI image, because of the folder it was in before. The Curator leaves it alone.", or "Not art, because of …". The second sentence only when the Curator has a model |
 | No mark on it or around it | "Choose one" | "Nobody marked this folder yet, so say what this picture is.", and after choosing "This is for this picture alone. The folder stays without a mark." |
 
 ### Saved as
@@ -193,7 +210,7 @@ A problem stands in bold by what it is about, and everything in the form stays. 
 | About | Where | What |
 | --- | --- | --- |
 | The folder | Under "Folder", which has a border of 3px | It cannot be written to, is gone, its disk is full, or the whole art folder is empty |
-| The file | Under "Saved as" | It did not arrive, something in between refused its size, the answer got lost, or Artwall's own disk is full |
+| The file | Under "Saved as" | What Artwall knows about it changed since, it did not arrive, something in between refused its size, the answer got lost, or Artwall's own disk is full |
 
 - Another folder takes a problem with the folder away, and leaves one with the file. A folder that is gone is not in the list any more.
 - When the answer to saving got lost, the foot says "No answer yet.", because the work may hang already.
@@ -201,7 +218,7 @@ A problem stands in bold by what it is about, and everything in the form stays. 
 
 ## Where it ends
 
-At the page of the work, in the place of the page for adding. Under the label stands "Added to “Top 10”. The Curator looks at it soon.", the second sentence only when it waits for the Curator, and "Added to your art folder." for the art root. For the very same file it is "It was added already.", and after an answer that got lost "It was added already, just before the connection dropped." The link "Add another" under it chooses the next picture. Both are there until the user goes on to another work.
+At the page of the work, in the place of the page for adding. Under the label stands "Added to “Top 10”. The Curator looks at it soon.", the second sentence only when it waits for the Curator, and "Added to your art folder." for the art root. For a missing work it is "It is back, in “Top 10”." For the very same file it is "It was added already.", and after an answer that got lost "It was added already, just before the connection dropped." The link "Add another" under it chooses the next picture. Both are there until the user goes on to another work.
 
 "Wall" leads to where the work hangs. When the search or the filters leave it out, the wall is as it was.
 

@@ -25,6 +25,12 @@ export function asItsFolder(kind: Kind, decides = false): FolderKind {
   return { text: `${kindName(kind)}, as its folder`, decides };
 }
 
+/** An earlier folder says more than the one that a picture goes to. */
+export const asBefore = (kind: Kind): FolderKind => ({
+  text: kindName(kind),
+  decides: false,
+});
+
 /** Say which kind it is, as the field shows it. */
 export function kindText(own: Kind | null, folder: FolderKind): string {
   return own ? kindName(own) : folder.text;

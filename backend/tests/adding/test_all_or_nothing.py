@@ -17,7 +17,15 @@ from artwall.core.config import Settings
 from support.client import ClientFactory
 from support.failing_disks import STEPS, Break, marked, no_links, state
 from support.files import make_image
-from support.pictures_to_add import hidden_files, picture, put, save, saved, sent
+from support.pictures_to_add import (
+    hidden_files,
+    lose,
+    picture,
+    put,
+    save,
+    saved,
+    sent,
+)
 
 step = pytest.mark.parametrize("fail", STEPS.values(), ids=STEPS)
 NEW: dict[str, Any] = {"folder": "", "new_folder": "Klee", "holds": "ai-image"}
@@ -292,3 +300,21 @@ def test_somebody_elses_empty_file_stays_after_a_crash(
 
 def _power_off(self: FileBeingAdded, path: Path) -> None:
     raise OSError(errno.EIO, "The power is off")
+
+
+@step
+def test_a_missing_work_stays_missing_when_bringing_it_back_fails(
+    client: TestClient,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    fail: Break,
+) -> None:
+    content = lose(client, settings.art_root, "Albums/Dawn.jpg")
+    before = state(client, settings)
+    id = sent(client, content)["id"]
+    with monkeypatch.context() as patch:
+        fail(patch, OSError(errno.ENOSPC, "Full"))
+        assert put(client, id, **NEW).status_code == 507
+    assert state(client, settings) == before
+    assert client.get("/api/scan/status").json()["missing"] == 1
+    assert put(client, id, **NEW).json()["returned"] is True

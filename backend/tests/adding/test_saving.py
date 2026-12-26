@@ -5,13 +5,13 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
+from support.catalog_state import everything
 from support.client import ClientFactory, rescan, wait_for_initial_scan
 from support.file_name_requests import hang_paintings
 from support.files import file_snapshot
@@ -22,7 +22,6 @@ from support.pictures_to_add import (
     folders,
     hidden_files,
     picture,
-    save,
     saved,
     sent,
     waiting_files,
@@ -55,32 +54,6 @@ def test_a_picture_hangs_with_its_file_as_it_was(
     assert after["snapshot"] == before["snapshot"] + 1
     assert hidden_files(settings.art_root) == []
     assert [path.name for path in waiting_files(settings)] == ["about.json"]
-
-
-def everything(client: TestClient) -> dict[str, Any]:
-    """Return all that the API tells about the catalog, but not when it changed."""
-    wall = client.get("/api/art", params={"limit": 100}).json()
-    sections = client.get("/api/art/sections").json()
-    status = client.get("/api/scan/status").json()
-    options = client.get("/api/art/options").json()
-    options.pop("snapshot")
-    return {
-        "works": [client.get(f"/api/art/{one['id']}").json() for one in wall["items"]],
-        "total": wall["total"],
-        "sections": sections["sections"],
-        "options": options,
-        "folders": client.get("/api/folders").json(),
-        "lists": client.get("/api/lists").json(),
-        "names": client.get("/api/file-names").json(),
-        "found": [
-            [
-                one["id"]
-                for one in client.get("/api/art", params={"q": q}).json()["items"]
-            ]
-            for q in ("harbor", "albums", "monet")
-        ],
-        "counts": [status[name] for name in ("count", "missing", "missing_copies")],
-    }
 
 
 @pytest.mark.parametrize("folder", ["", "Albums", "Albums/Nested"])
@@ -193,23 +166,6 @@ def test_the_very_same_file_leads_to_the_work_that_is_there(
     assert answer["already"] is True
     assert answer["artwork"]["relative_path"] == "Albums/Dawn.jpg"
     assert not (settings.art_root / "Albums/Nested/Other.jpg").exists()
-
-
-def test_the_file_of_a_missing_work_is_refused(
-    client: TestClient, settings: Settings
-) -> None:
-    dawn = settings.art_root / "Albums/Dawn.jpg"
-    content = dawn.read_bytes()
-    dawn.unlink()
-    rescan(client)
-    answer = save(client, sent(client, content)["id"])
-    assert answer.status_code == 409
-    assert answer.json()["detail"] == {
-        "kind": "missing-work",
-        "message": "Artwall knows this picture as a missing work. Copy the file into"
-        " your art folder to bring it back.",
-    }
-    assert client.get("/api/scan/status").json()["missing"] == 1
 
 
 def test_a_copy_that_was_missing_belongs_to_the_picture_with_its_content(

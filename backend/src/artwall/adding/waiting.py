@@ -35,6 +35,7 @@ from artwall.adding.limits import DISK_FULL, MAX_BYTES, MIN_FREE_BYTES
 from artwall.adding.names import name_on_device
 from artwall.adding.reading import PictureFacts, make_preview, read_picture
 from artwall.art_root.new_picture import ToldDetails
+from artwall.art_root.scanner import file_sha256
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +58,8 @@ class StoredPicture:
     name: str
     """What the file was called on the user's device."""
     facts: PictureFacts
+    sha256: str
+    """Its Artwork ID, if it is kept whole, comes from this."""
     told: ToldDetails = field(default_factory=ToldDetails)
     """What the form starts with. It stays the same, because what the user changed is
     compared with it."""
@@ -298,7 +301,7 @@ class PicturesToAdd:
         with self._reading:
             facts = read_picture(folder / _ORIGINAL)
         told = self._told_by(folder / _ORIGINAL, name_on_device(name, facts.format))
-        stored = StoredPicture(name, facts, told)
+        stored = StoredPicture(name, facts, file_sha256(folder / _ORIGINAL), told)
         about = folder / _ABOUT
         with _room_for_it():
             about.write_bytes(_STORED.dump_json(stored))

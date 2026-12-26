@@ -72,6 +72,12 @@ const NOTHING: ToldDetails = {
   tags: [],
 };
 
+/** Start from what is stored about a missing work, whose file is added again. */
+export const startOfReturning = (artwork: CompleteArtwork): FormStart => ({
+  ...startOf(artwork),
+  titleMayBeEmpty: true,
+});
+
 /** Start from what the file of a picture to add tells, which is not known at first. */
 export function startOfFile(told: ToldDetails | null): FormStart {
   const { title, artist, year, tags } = told ?? NOTHING;

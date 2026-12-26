@@ -189,13 +189,18 @@ def test_the_wall_stays_as_it_was_when_the_search_leaves_it_out(
 def test_the_very_same_file_leads_to_its_work(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
+    """Also when the user went on before Artwall told that it hangs."""
     same = file((art_root / "Albums/Dawn.jpg").read_bytes(), "Other.jpg")
+    held: list[Route] = []
     with wall_to_add_to(browser, art_root, tmp_path) as page:
+        page.route("**/api/pictures-to-add?*", held.append)
         add(page, same)
         go_on(page)
         choose_folder(page, "Albums")
         page.get_by_label("Kind").select_option("Art")
         add_button(page).click()
+        wait_until(page, lambda: len(held) == 1, "the page to send the picture")
+        held[0].continue_()
         expect(page.get_by_text("It was added already.")).to_be_visible()
         expect(label_of(page).get_by_role("heading", level=1)).to_have_text("Dawn")
 

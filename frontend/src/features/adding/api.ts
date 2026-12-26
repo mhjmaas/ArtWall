@@ -9,6 +9,7 @@ import {
   requestValidated,
 } from "@/lib/api";
 import type { ToldDetails } from "@/lib/completeArtwork";
+import { isKnownPicture, type KnownPicture } from "@/features/adding/known/known";
 import { toAddress } from "@/lib/navigation/addressText";
 import { requestAddress } from "@/lib/navigation/prefix";
 
@@ -20,6 +21,8 @@ export interface ReceivedPicture {
   /** What the file was called on the user's device. */
   name: string;
   details: ToldDetails;
+  /** The work that is the very same file. Null for a new picture. */
+  known: KnownPicture | null;
   /** Browsers may show it on its side. */
   needs_preview: boolean;
   /** It is an animation. */
@@ -48,6 +51,7 @@ function isReceivedPicture(value: unknown): value is ReceivedPicture {
     typeof value.id === "string" &&
     typeof value.name === "string" &&
     isToldDetails(value.details) &&
+    (value.known === null || isKnownPicture(value.known)) &&
     typeof value.needs_preview === "boolean" &&
     typeof value.moves === "boolean" &&
     typeof value.has_date === "boolean" &&

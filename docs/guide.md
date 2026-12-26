@@ -57,7 +57,10 @@ Fill in what you know, or nothing. The form is the one of **Edit details**, and 
 
 Nothing is in your art folder until you press **Add picture**. From then on it is a work like all others: the Curator looks at it if it is art, before the rest of its queue, and you can send it to your Frame. It fills in what is missing and leaves alone what you filled in, cleared, or took from a source. When you filled in the artist, year, style, and description, the work is **Checked by you**, and the Curator does not look at it.
 
-The very same file is never added twice. When it is on the wall already, Artwall shows you that work. A crop of it is a work of its own, and hangs beside it.
+The very same file is never added twice, and a work that was missing comes back with everything that Artwall knew about it. Artwall tells you right after you chose the file, whatever it is called:
+
+- **It is on your wall already.** Artwall shows you that work, and you can open it. A crop of it is a work of its own, and hangs beside it.
+- **Its work was missing.** The form starts with the details and the folder that the work had, and you can change them. Its favorite and the Curator's notes come back too. An AI image stays one, also in a folder with art, unless you say something else. A crop of it is a new work, and the other one stays missing.
 
 **Wall**, **Cancel**, and Back leave without adding the picture. When you cropped it or filled something in, Artwall asks first, because that is not kept. When the page goes away by itself, such as when you press something else in Home Assistant's sidebar, what you did stays, once the picture has arrived in Artwall: the next **Add a picture** on the same device asks whether you want to **go on with it**. Artwall keeps it for a day after you last used it.
 
