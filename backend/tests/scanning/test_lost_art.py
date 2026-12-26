@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
-from support.client import ClientFactory, wait_for_scan_status
+from support.client import ClientFactory, finish_setup, wait_for_scan_status
 from support.files import make_image
 
 REASON = "No art was found in your art folder, so the last catalog is kept."
@@ -39,6 +39,7 @@ def test_unmounted_art_root_keeps_the_catalog_until_the_art_returns(
     client: TestClient, art_root: Path
 ) -> None:
     """What a user stored outlives an empty folder where the art was."""
+    finish_setup(client)
     curated = _curate(client)
     before = client.get("/api/art").json()
     away = art_root.with_name("away")
@@ -64,6 +65,7 @@ def test_art_that_leaves_and_returns_in_the_same_folder(
     client: TestClient, art_root: Path
 ) -> None:
     """The watcher notices both, without a manual rescan."""
+    finish_setup(client)
     curated = _curate(client)
     away = art_root.with_name("away")
     (art_root / "Albums").rename(away)
@@ -80,6 +82,7 @@ def test_start_without_the_art_keeps_the_catalog(
 ) -> None:
     """The startup scan has the same safeguard."""
     with client_factory() as client:
+        finish_setup(client)
         curated = _curate(client)
     away = art_root.with_name("away")
     art_root.rename(away)

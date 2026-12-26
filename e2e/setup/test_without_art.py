@@ -228,6 +228,23 @@ def test_copied_art_turns_the_step_into_the_folders(page: Page, art_root: Path) 
     expect(page.get_by_role("button", name="Add another picture")).to_have_count(0)
 
 
+def test_copied_art_that_goes_again_leads_back_to_the_empty_step(
+    page: Page, art_root: Path
+) -> None:
+    make_image(art_root / "Copied" / "Boats.jpg", (10, 60, 120))
+    expect(marked(page, "Copied")).to_be_visible()
+
+    shutil.rmtree(art_root / "Copied")
+
+    expect_empty_step(page)
+    expect(ways(page)).to_be_visible()
+    page.reload(wait_until="domcontentloaded")
+    expect_empty_step(page)
+    # A picture can be added then, although others are missing.
+    add_first(page)
+    expect(heading(page)).to_have_text("Your first picture hangs")
+
+
 def test_art_that_is_copied_after_the_first_picture_shows_too(
     page: Page, art_root: Path
 ) -> None:

@@ -40,6 +40,7 @@ class ScanManager:
         catalog: Catalog,
         scanner: Callable[[], Sequence[ArtworkRecord]] | None = None,
         on_published: Callable[[], None] = lambda: None,
+        may_lose_all: Callable[[], bool] = lambda: False,
     ) -> None:
         self.catalog = catalog
         self._art_root = settings.art_root.resolve()
@@ -50,6 +51,8 @@ class ScanManager:
             )
         )
         self._on_published = on_published
+        # Whether an art root without any art is believed when the catalog has some.
+        self._may_lose_all = may_lose_all
         self._condition = threading.Condition()
         # Held while a scan publishes and while the catalog is emptied, loses its missing
         # works, or gets a new one, so that a scan that began before never publishes
@@ -381,7 +384,7 @@ class ScanManager:
         with self._publishing:
             if self._times_emptied != times_emptied:
                 return self._put_off(execution)
-            self.catalog.replace_all(self._with_added(records))
+            self.catalog.replace_all(self._with_added(records), self._may_lose_all)
             self._reader.forget_reported()
             self._on_published()
             commit = self.catalog.last_commit()

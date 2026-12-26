@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.wall_order import wall_key
@@ -32,12 +32,19 @@ from artwall.catalog.snapshot import (
 
 
 def publish_scan(
-    connection: sqlite3.Connection, scanned: Sequence[ArtworkRecord]
+    connection: sqlite3.Connection,
+    scanned: Sequence[ArtworkRecord],
+    may_lose_all: Callable[[], bool],
 ) -> None:
     """Make the files of a scan the catalog, in the caller's transaction.
 
-    Raises NoArtFoundError for no files at all when there was art."""
-    if not scanned and connection.execute("SELECT 1 FROM artworks").fetchone():
+    Raises NoArtFoundError for no files at all when there was art, unless that may all
+    go missing."""
+    if (
+        not scanned
+        and connection.execute("SELECT 1 FROM artworks").fetchone()
+        and not may_lose_all()
+    ):
         raise NoArtFoundError
     records = sorted(scanned, key=lambda record: wall_key(record.relative_path))
     matches = match_files(connection, records)

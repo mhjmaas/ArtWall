@@ -111,7 +111,15 @@ def create_app(
         queue.notice()
         print_maker.request()
 
-    scan_manager = ScanManager(settings, catalog, on_published=prepare_snapshot)
+    setup = SetupStore(settings.data_dir)
+    scan_manager = ScanManager(
+        settings,
+        catalog,
+        on_published=prepare_snapshot,
+        # There is hardly anything to keep a wall for yet, and that step tells the user
+        # to check the drive.
+        may_lose_all=setup.is_at_start,
+    )
 
     def follow_edit() -> None:
         """Tell open windows about an edit, and prepare the next filter options."""
@@ -162,8 +170,6 @@ def create_app(
         wikiart=WikiArtHour(curator.library),
         web_spent_until=web.spent_until,
     )
-
-    setup = SetupStore(settings.data_dir)
 
     def follow_added(work: ArtworkRecord) -> None:
         """Follow a picture that was added, which the first-time setup tells about."""

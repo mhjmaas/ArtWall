@@ -33,7 +33,7 @@ Artwall scans when it starts, when files change, and on **Rescan art**. A change
 - **Unfinished files** are left out by every scan (`art_root/unfinished.py`): new or changed files of the last hour whose picture is not all there, that change while they are read, or that cannot be opened yet. When the catalog knows the file, the artwork stays as it was. Artwall looks at them every second, and scans once they have stopped changing. One that stays the same for 10 minutes is damaged, and hangs as it is, unless it still cannot be opened.
 - **A picture of more than about 179 million pixels** is too large for Artwall to open (`READING_ERRORS` in `art_root/metadata.py`). It is in the catalog all the same, with the details that its sidecar and its file name tell, but without its size and without a thumbnail. The log names the file.
 - **Network shares** do not report what other computers change. So Artwall lists the art folder every 5 minutes and compares paths, sizes, and times, without opening pictures.
-- **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
+- **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some, except at the first step of the first-time setup. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
 
 An artwork that was renamed or changed keeps its details, and links to it still work. [ADR 1](adr/0001-content-hash-artwork-identity.md) tells how.
 
@@ -59,7 +59,7 @@ A work without any file left is missing. It leaves the wall and everything that 
 - **Meanwhile** a missing work follows what happens to the lists, the Curator's suggestions, and the switch for file names. It leaves the Curator's queue.
 - **Only a user removes missing works and copies**, in the menu. The request tells how many of both the user was warned about, and nothing is removed when either number has changed.
 
-A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall.
+A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall. Only while the first-time setup is at its first step (`SetupStore.is_at_start`), such a scan counts: all works go missing, and the step says that the art folder is empty and to check the drive. An art root that is not there fails then too.
 
 ### Details of new art
 

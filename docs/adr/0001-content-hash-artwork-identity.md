@@ -36,7 +36,7 @@ Ticket #61 has the catalog keep an artwork whose file is gone, until the file re
 - **It is in a table of its own**, `missing_artworks`, with the columns of `artworks`. A mark on the artworks themselves would need a condition in every query of the wall, the filters, the options, the Curator, and the thumbnails, and one that is forgotten shows art that is not there.
 - **It only returns for the same content**, at any path, unlike an artwork that is there, which keeps its details when its only file changes.
 - **An Artwork ID is either there or missing**, never both. An artwork with one file left is there, and its gone files are missing copies, which only `artwork_files` tells.
-- **A scan that finds no art at all still fails**, as before. Otherwise a drive that is not connected would leave an empty wall.
+- **A scan that finds no art at all still fails**, as before. Otherwise a drive that is not connected would leave an empty wall. The exception is the first step of the first-time setup. There a user who takes the art out again expects to start from nothing, that step says to check the drive, and the works are only missing, so they return with everything.
 
 ## Considered options
 

@@ -17,6 +17,12 @@ BETWEEN_LOOKS = 0.005
 and more than a thousand tests wait for one."""
 
 
+def finish_setup(client: TestClient) -> None:
+    """Finish the first-time setup, after which an art root without any art no longer
+    counts as empty."""
+    assert client.post("/api/first-setup/finish").status_code == 200
+
+
 def rescan(client: TestClient) -> dict[str, Any]:
     """Run a manual scan and return the first batch of what it published."""
     assert client.post("/api/rescan").status_code == 200

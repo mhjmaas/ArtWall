@@ -10,7 +10,7 @@ Adding has no step of its own there. The setup keeps its six, and starting over 
 
 | Step 1 | Question | Label |
 | --- | --- | --- |
-| The first scan is done, and nothing is there or missing | "Your art folder is empty" | "Start with your first picture" (`FirstPicture`) |
+| A scan is done, and no art is there, also when it was there before | "Your art folder is empty" | "Start with your first picture" (`FirstPicture`) |
 | The only picture was added in Artwall | "Your first picture hangs" | The folders to mark, with the link "Add another picture" under them |
 | Any other art | "Which folders hold art?" | The folders to mark |
 

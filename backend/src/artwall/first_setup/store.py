@@ -47,6 +47,12 @@ class SetupStore:
         except FileNotFoundError:
             return SetupProgress()
 
+    def is_at_start(self) -> bool:
+        """Tell whether the user is still at the first step, which tells what art was
+        found. Its address opens it without keeping a step."""
+        progress = self.get()
+        return not progress.finished and progress.step in (None, "folders")
+
     def go_to(self, step: Step) -> SetupProgress:
         """Keep the step that the user is at, to go on there later."""
         return self._change(lambda progress: replace(progress, step=step))

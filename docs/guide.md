@@ -24,7 +24,7 @@ The same picture in several folders is one work. It hangs in the first of those 
 
 New, changed, and deleted pictures show up by themselves, a few seconds after you are done copying. For art on a network share that takes about five minutes. **Rescan art** in the menu, the arrow beside the number of works, reads every picture again, which also finds damaged files and changes that left no trace in the file's date. A picture that is only half copied waits until the rest is there, and a new one that is damaged shows up after about ten minutes. Over a network that can take a while.
 
-A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected.
+A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected. Only the first step of the first-time setup says that [your art folder is empty](#starting-without-any-art) then.
 
 When only some of your art disappears, such as a folder that you moved away, it leaves the wall and the menu says how many works are missing. Artwall keeps what it knows about them, and they get it all back when they return, also under another name. A work that is also in another folder stays on the wall, and the menu tells how many such copies are missing. **Remove for good** in the menu makes Artwall forget the missing works and copies, for everybody who uses it. That cannot be undone, so it asks first.
 
@@ -70,7 +70,7 @@ Artwall only names a work that it recognizes for sure, so it can miss one, such 
 
 ### Starting without any art
 
-When your art folder is empty, the first step of the first-time setup says so, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away.
+When your art folder is empty, the first step of the first-time setup says so, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away. When you take all art out of the folder again during this step, it starts from the beginning.
 
 **Skip for now** goes on without any. The last step offers **Add a picture** once more. If you connected a model, the Curator starts by itself with the first work of art that you add.
 

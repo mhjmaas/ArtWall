@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from support.client import ClientFactory, rescan
+from support.client import ClientFactory, finish_setup, rescan
 from support.copies import missing
 from support.edit_requests import BLUE_RAY, SUNSET, detail, save
 from support.files import describe_sunset, file_snapshot, make_image
@@ -170,6 +170,7 @@ def test_an_art_root_that_goes_after_some_of_its_art_loses_nothing(
     client: TestClient, art_root: Path
 ) -> None:
     """The scan that finds no art at all leaves the wall and what is missing."""
+    finish_setup(client)
     blue = favorite(client, BLUE_RAY)
     sunset = favorite(client, SUNSET)
     lent_out, away = art_root.with_name("lent.png"), art_root.with_name("away")

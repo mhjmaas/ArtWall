@@ -11,7 +11,7 @@ export interface FirstScan {
   found: number;
   /** The pictures in the catalog. */
   count: number;
-  /** A scan went well and found nothing, and nothing is missing either. */
+  /** A scan went well, and no art is there. Some may be missing. */
   isEmpty: boolean;
   /** Goes up with every change of the catalog. */
   snapshot: number | null;
@@ -52,8 +52,7 @@ export function useFirstScan(): FirstScan | null {
           isEmpty:
             status.committed_at !== null &&
             !hasFailed &&
-            status.count === 0 &&
-            status.missing === 0,
+            status.count === 0,
           snapshot: status.snapshot,
         });
       };
