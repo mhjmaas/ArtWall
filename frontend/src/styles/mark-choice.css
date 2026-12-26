@@ -1,0 +1,55 @@
+/* The choice of what a folder holds, of components/MarkChoice.tsx. On phones, it is as
+   wide as what it is in, and high enough for a finger. */
+
+@layer components {
+  .mark-choice {
+    display: flex;
+    flex: none;
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .mark-choice button {
+    height: 38px;
+    padding: 0 13px 1px;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-quick),
+      color var(--duration-quick);
+  }
+
+  .mark-choice button + button {
+    border-inline-start: 1px solid
+      color-mix(in srgb, var(--surface-ink) 50%, var(--surface));
+  }
+
+  /* A folder that follows the one around it shows that one's mark, but lighter. */
+  .mark-choice button[aria-pressed="true"] {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .mark-choice button[data-followed] {
+    background: var(--color-label-line);
+    color: var(--surface-ink);
+  }
+
+  .mark-choice button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  @media (hover: hover) {
+    .mark-choice button:hover:not([aria-pressed="true"]) {
+      background: color-mix(in srgb, var(--surface-ink) 10%, var(--surface));
+    }
+  }
+
+  @media (width < 40rem) {
+    .mark-choice button {
+      flex: 1;
+      height: 44px;
+      text-align: center;
+    }
+  }
+}

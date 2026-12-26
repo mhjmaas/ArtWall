@@ -16,8 +16,9 @@ import FileDestination from "./FileDestination";
 import { croppedStyle } from "@/features/adding/crop/pictureStyle";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import FolderPicker from "@/features/adding/folders/FolderPicker";
+import { usePickingFolder } from "@/features/adding/folders/usePickingFolder";
 import type { PictureToAdd } from "./pictureToAdd";
-import type { FolderToChoose, TypedName } from "./savingApi";
+import type { TypedName } from "./savingApi";
 import { BESIDE, BLACK_FINISH } from "./steps";
 import type { NewWork } from "./useNewWork";
 
@@ -69,10 +70,6 @@ export default function WorkPage({
   onEscape,
 }: WorkPageProps) {
   const beside = useMediaQuery(BESIDE);
-  // The folder that is chosen in the list, while that takes the place of the form.
-  const [picking, setPicking] = useState<{
-    chosen: FolderToChoose | null;
-  } | null>(null);
   // Where the form comes from. Beside or after the lookup, it has a move of its own.
   const [from, setFrom] = useState<"right" | "left" | undefined>("right");
   const isLookingUp = lookup !== null;
@@ -85,7 +82,9 @@ export default function WorkPage({
   const keyboardSpace = useKeyboardSpace(!beside, windowRef);
   const mainRef = useRef<HTMLElement>(null);
   const folderRef = useRef<HTMLButtonElement>(null);
+  const holdsRef = useRef<HTMLDivElement>(null);
   const kindRef = useRef<HTMLSelectElement>(null);
+  const picking = usePickingFolder(work.chooseFolder, () => setFrom("left"));
   const { shown, problem: notSent } = picture;
   const { folder, missing, problem, stops } = work;
   const { isOn: isCropped, size, crop, saved } = cropping;
@@ -102,29 +101,27 @@ export default function WorkPage({
       return;
     }
     let wrong: HTMLElement | null = null;
-    if (missing === "kind" || problem?.about === "kind") {
+    if (missing === "holds") {
+      wrong = holdsRef.current?.querySelector("button") ?? null;
+    } else if (missing === "kind" || problem?.about === "kind") {
       wrong = kindRef.current;
     } else if (missing === "folder" || problem?.about === "folder") {
       wrong = folderRef.current;
     }
     wrong?.focus();
     // With the words under it.
-    const about = wrong?.closest(".edit-kind") ?? wrong?.parentElement;
+    const about = wrong?.closest(".edit-kind, .folder-holds") ?? wrong?.parentElement;
     about?.scrollIntoView({ block: "nearest" });
   }, [stops]);
 
   const wasPickingRef = useRef(false);
   useLayoutEffect(() => {
-    if (wasPickingRef.current && !picking) {
+    if (wasPickingRef.current && !picking.isOpen) {
       folderRef.current?.focus();
     }
-    wasPickingRef.current = picking !== null;
-  }, [picking]);
-  const stopPicking = () => {
-    setFrom("left");
-    setPicking(null);
-  };
-  const escape = picking ? stopPicking : (lookup?.close ?? onEscape);
+    wasPickingRef.current = picking.isOpen;
+  }, [picking.isOpen]);
+  const escape = picking.isOpen ? picking.close : (lookup?.close ?? onEscape);
   usePageKeys(covered || !escape ? {} : { Escape: escape });
 
   const failed = problem !== null || notSent !== null;
@@ -163,7 +160,7 @@ export default function WorkPage({
     </p>
   );
   const cancel = (
-    <button key="cancel" type="button" className="button" onClick={stopPicking}>
+    <button key="cancel" type="button" className="button" onClick={picking.close}>
       {beside ? "Cancel" : "Back"}
     </button>
   );
@@ -172,13 +169,8 @@ export default function WorkPage({
       key="use"
       type="button"
       className="button button-filled"
-      aria-disabled={!picking?.chosen}
-      onClick={() => {
-        if (picking?.chosen) {
-          work.chooseFolder(picking.chosen);
-          stopPicking();
-        }
-      }}
+      aria-disabled={!picking.canUse}
+      onClick={picking.use}
     >
       Use this folder
     </button>
@@ -204,8 +196,9 @@ export default function WorkPage({
       typed={typed}
       saving={saving}
       folderRef={folderRef}
-      picking={picking !== null}
-      onPick={() => setPicking({ chosen: folder })}
+      holdsRef={holdsRef}
+      picking={picking.isOpen}
+      onPick={() => picking.open(folder)}
       onAskKind={beside ? null : () => kindRef.current?.focus()}
     />
   );
@@ -214,10 +207,10 @@ export default function WorkPage({
       <div ref={windowRef} className="invisible fixed inset-y-0" />
       <AddingLedge
         wall={beside ? { href: wallHref, onOpen: onClose } : null}
-        back={picking ? cancel : form ? back : toForm}
-        wayOn={picking ? use : form && add}
+        back={picking.isOpen ? cancel : form ? back : toForm}
+        wayOn={picking.isOpen ? use : form && add}
       >
-        {beside ? step : !picking && ((form && notAdded) || step)}
+        {beside ? step : !picking.isOpen && ((form && notAdded) || step)}
       </AddingLedge>
       <main
         ref={mainRef}
@@ -253,12 +246,11 @@ export default function WorkPage({
             </section>
           )}
         </div>
-        {picking ? (
+        {picking.isOpen ? (
           <FolderPicker
             list={work.list}
-            chosen={picking.chosen}
-            onChoose={(chosen) => setPicking({ chosen })}
-            onCancel={stopPicking}
+            picking={picking}
+            keyboardHeight={keyboardSpace?.["--keyboard-height"]}
             foot={footOf(
               <>
                 {cancel}

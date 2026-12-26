@@ -1,4 +1,5 @@
-"""Writing a new file in the art root, so that all of it is there or nothing.
+"""Writing a new file in the art root, so that all of it is there or nothing, with the
+folder that is made for it.
 
 It is written under a hidden name, which scans skip, and gets its real name at the last
 moment, in a way that never replaces another file. What is being written is noted in the
@@ -8,6 +9,7 @@ through the art root.
 
 from __future__ import annotations
 
+import errno
 import json
 import logging
 import os
@@ -24,14 +26,19 @@ logger = logging.getLogger(__name__)
 _NOTES = "files-being-added"
 _HIDDEN = ".artwall-adding-"
 _COPIED_AT_ONCE = 1024 * 1024
+_NOT_EMPTY = (errno.ENOTEMPTY, errno.EEXIST)
 
 
 class FileBeingAdded:
-    """One file on its way into a folder of the art root."""
+    """One file on its way into a folder of the art root, which can be a new one."""
 
-    def __init__(self, art_root: Path, folder: Path, data_dir: Path) -> None:
+    def __init__(
+        self, art_root: Path, folder: Path, data_dir: Path, *, is_new: bool = False
+    ) -> None:
         self._art_root = art_root
         self._folder = folder
+        self._folder_is_new = is_new
+        self._made_folder = False
         id_ = secrets.token_hex(16)
         self._hidden = folder / f"{_HIDDEN}{id_}"
         self._note = data_dir / _NOTES / f"{id_}.json"
@@ -41,6 +48,14 @@ class FileBeingAdded:
     def note(self) -> None:
         """Keep what is about to be written. It has to be known before that."""
         self._keep_note()
+
+    def make_folder(self) -> None:
+        """Make the folder if it is a new one. Raises FileExistsError when somebody else
+        just made it."""
+        if self._folder_is_new:
+            self._folder.mkdir()
+            self._made_folder = True
+            _sync_folder(self._folder.parent)
 
     def write(self, original: Path) -> None:
         """Copy a file under the hidden name, until it is on the disk."""
@@ -86,11 +101,17 @@ class FileBeingAdded:
         self._forget_note()
 
     def undo(self) -> None:
-        """Take the file away again, whichever name it has."""
+        """Take the file away again, whichever name it has, and the folder that was made
+        for it."""
+        # When the drive dropped out, nothing can be taken away before it is back.
+        never_made = self._folder_is_new and not self._made_folder
+        reachable = never_made or self._folder.is_dir()
         # First, because the next start knows it by the hidden one.
         gone = self._named is None or _remove(self._named[0], self._is_ours)
         gone = _remove(self._hidden) and gone
-        if gone:
+        if self._made_folder:
+            gone = _remove_empty(self._folder) and gone
+        if gone and reachable:
             self._forget_note()
 
     def _is_ours(self, path: Path) -> bool:
@@ -114,8 +135,14 @@ class FileBeingAdded:
     def _keep_note(
         self, *, linked: Path | None = None, reserved: Path | None = None
     ) -> None:
-        """Keep the names that it has or is about to get in the art root."""
-        paths = {"hidden": self._hidden, "linked": linked, "reserved": reserved}
+        """Keep the names that it has or is about to get in the art root, and the folder
+        that is made for it."""
+        paths = {
+            "hidden": self._hidden,
+            "linked": linked,
+            "reserved": reserved,
+            "new_folder": self._folder if self._folder_is_new else None,
+        }
         told = {
             name: path and str(path.relative_to(self._art_root))
             for name, path in paths.items()
@@ -158,6 +185,20 @@ def _remove(path: Path, may_go: Callable[[Path], bool] = lambda path: True) -> b
     return True
 
 
+def _remove_empty(folder: Path) -> bool:
+    """Remove a folder, unless something was put in it meanwhile. Return False when the
+    disk refuses."""
+    try:
+        folder.rmdir()
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        if error.errno not in _NOT_EMPTY:
+            logger.warning("A folder could not be taken away again", exc_info=True)
+            return False
+    return True
+
+
 def _are_one(hidden: Path, path: Path) -> bool:
     try:
         return path.samefile(hidden)
@@ -176,7 +217,8 @@ def _sync_folder(folder: Path) -> None:
 
 
 def take_away_unfinished(art_root: Path, data_dir: Path) -> None:
-    """Remove the files that were being added when Artwall ended."""
+    """Remove the files that were being added when Artwall ended, and the folders that
+    were made for them."""
     for note in (data_dir / _NOTES).glob("*"):
         try:
             if note.suffix == ".json" and not _take_away(art_root, note):
@@ -193,10 +235,14 @@ def _take_away(art_root: Path, note: Path) -> bool:
         hidden = art_root / told["hidden"]
         linked = told["linked"] and art_root / told["linked"]
         reserved = told["reserved"] and art_root / told["reserved"]
+        # An older Artwall made no folders.
+        new = told.get("new_folder") and art_root / told["new_folder"]
     except (ValueError, KeyError, TypeError):
         return True  # Damaged, and it is written whole, so this is no note of ours.
     if not hidden.parent.is_dir():
-        return False
+        # Its drive is away. But where something else is around a new one, that was not
+        # made yet, or somebody removed it, and may make another one by that name.
+        return bool(new) and new.parent.is_dir() and any(new.parent.iterdir())
     # The hidden name goes before the catalog has the work, so with both names it is
     # a file that was never added.
     if linked and _are_one(hidden, linked):
@@ -206,4 +252,4 @@ def _take_away(art_root: Path, note: Path) -> bool:
     # With anything in it, it is the picture, or somebody else's file.
     if reserved and reserved.is_file() and reserved.stat().st_size == 0:
         reserved.unlink()
-    return True
+    return not new or _remove_empty(new)

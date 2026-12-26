@@ -10,20 +10,19 @@ from fastapi.testclient import TestClient
 from artwall.artworks.origins import USER
 from artwall.core.config import Settings
 from support.files import file_snapshot, make_image
-from support.pictures_to_add import folders, name_for, picture, save, saved, sent
+from support.pictures_to_add import (
+    folders,
+    mark,
+    marks,
+    name_for,
+    picture,
+    save,
+    saved,
+    sent,
+)
 
 
-def mark(client: TestClient, folder: str, kind: str | None) -> None:
-    answer = client.put("/api/folders/mark", json={"folder": folder, "kind": kind})
-    assert answer.status_code == 200
-
-
-def marks(client: TestClient) -> dict[str, str | None]:
-    listed = client.get("/api/folders").json()["folders"]
-    return {one["path"]: one["mark"] for one in listed}
-
-
-def test_the_folders_with_artwork_that_are_on_the_disk(
+def test_every_folder_that_is_on_the_disk(
     client: TestClient, settings: Settings
 ) -> None:
     art_root = settings.art_root
@@ -32,12 +31,18 @@ def test_the_folders_with_artwork_that_are_on_the_disk(
     make_image(art_root / "Zoo 9" / "Nine.jpg", (9, 8, 8))
     client.post("/api/rescan")
     (art_root / "Empty").mkdir()
+    (art_root / "Shelf" / "Low").mkdir(parents=True)
+    make_image(art_root / "Shelf" / "High" / "Up.jpg", (9, 7, 7))
+    client.post("/api/rescan")
     (art_root / "Albums" / "thumbs").mkdir()
     (art_root / "Linked").symlink_to(art_root / "Albums")
     shutil.rmtree(art_root / "Away")
     mark(client, "Albums", "art")
     found = folders(client)
-    assert list(found) == ["", "Albums", "Albums/Nested", "Zoo 9", "Zoo 10"]
+    assert list(found) == (
+        ["", "Albums", "Albums/Nested", "Empty"]
+        + ["Shelf", "Shelf/High", "Shelf/Low", "Zoo 9", "Zoo 10"]
+    )
     assert found[""] == {"path": "", "count": None, "mark": None, "kind": None}
     assert found["Albums"] == {
         "path": "Albums",
@@ -48,6 +53,9 @@ def test_the_folders_with_artwork_that_are_on_the_disk(
     assert found["Albums/Nested"]["mark"] is None
     assert found["Albums/Nested"]["kind"] == "art"
     assert found["Zoo 9"]["kind"] is None
+    # One with artwork in its folders alone is not empty.
+    counts = {path: one["count"] for path, one in found.items()}
+    assert (counts["Empty"], counts["Shelf"], counts["Shelf/Low"]) == (0, 1, 0)
 
 
 def test_the_kind_follows_a_marked_folder(client: TestClient) -> None:

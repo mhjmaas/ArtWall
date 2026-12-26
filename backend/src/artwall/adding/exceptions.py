@@ -90,11 +90,13 @@ class SavingProblemKind(StrEnum):
     """Tells the interface what a problem with saving is about."""
 
     FOLDER_REFUSED = "folder-refused"
+    FOLDER_NAME_REFUSED = "folder-name-refused"
     FOLDER_GONE = "folder-gone"
     FOLDER_SHUT = "folder-shut"
     FOLDER_FULL = "folder-full"
     ART_FOLDER_EMPTY = "art-folder-empty"
     KIND_MISSING = "kind-missing"
+    HOLDS_MISSING = "holds-missing"
     MISSING_WORK = "missing-work"
     OWN_DISK_FULL = "own-disk-full"
     CROP_REFUSED = "crop-refused"
@@ -122,6 +124,23 @@ def folder_refused() -> SavingProblemError:
     return SavingProblemError(
         SavingProblemKind.FOLDER_REFUSED,
         "Art in this folder would never hang on the wall. Choose another folder.",
+    )
+
+
+def folder_name_skipped() -> SavingProblemError:
+    """Refuse the name for a new folder that scans would not look into."""
+    return SavingProblemError(
+        SavingProblemKind.FOLDER_NAME_REFUSED,
+        "Artwall skips folders with this name, so the picture would never hang. Choose"
+        " another name.",
+    )
+
+
+def folder_name_unusable() -> SavingProblemError:
+    """Refuse a name that no folder can get there."""
+    return SavingProblemError(
+        SavingProblemKind.FOLDER_NAME_REFUSED,
+        "A folder cannot be called this. Use letters or numbers.",
     )
 
 
@@ -168,6 +187,13 @@ def kind_missing() -> SavingProblemError:
     return SavingProblemError(
         SavingProblemKind.KIND_MISSING,
         "Choose what this picture is. Nobody marked its folder yet.",
+    )
+
+
+def holds_missing() -> SavingProblemError:
+    """Ask what a new or empty folder holds, which no folder around it tells."""
+    return SavingProblemError(
+        SavingProblemKind.HOLDS_MISSING, "Choose what this folder holds."
     )
 
 

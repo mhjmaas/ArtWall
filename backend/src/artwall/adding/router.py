@@ -1,5 +1,5 @@
 """HTTP routes for the pictures to add: receiving one, its preview, dropping it, the
-folders to choose from, its name there, and saving it."""
+folders to choose from, the name of a new one, its own name there, and saving it."""
 
 from __future__ import annotations
 
@@ -18,9 +18,11 @@ from artwall.adding.exceptions import (
     SavingProblemError,
     SavingProblemKind,
 )
+from artwall.adding.folders import Destination
 from artwall.adding.saving import Saving, TypedName
 from artwall.adding.schemas import (
     FoldersToChooseOut,
+    NamedFolderOut,
     NameToGetOut,
     PictureToAddOut,
     SavedPictureOut,
@@ -40,7 +42,9 @@ _STATUS = {
 # Every other problem is one with what is there now.
 _PROBLEM_STATUS = {
     SavingProblemKind.FOLDER_REFUSED: 422,
+    SavingProblemKind.FOLDER_NAME_REFUSED: 422,
     SavingProblemKind.KIND_MISSING: 422,
+    SavingProblemKind.HOLDS_MISSING: 422,
     SavingProblemKind.CROP_REFUSED: 422,
     SavingProblemKind.FOLDER_FULL: 507,
     SavingProblemKind.OWN_DISK_FULL: 507,
@@ -120,6 +124,24 @@ def create_adding_router(
         """List the folders on the disk, which can take long on a network share."""
         return FoldersToChooseOut(folders=saving.folders())
 
+    @router.get("/folder-name")
+    def folder_name(
+        folder: Annotated[Addressed, Query(max_length=4096)],
+        name: Annotated[Addressed, Query(max_length=4096)],
+    ) -> NamedFolderOut:
+        """Tell what a new folder in another one would be called, or which one is there
+        already, and make nothing."""
+        try:
+            found = saving.folder_named(folder, name)
+        except SavingProblemError as problem:
+            raise _problem(problem) from problem
+        return NamedFolderOut(
+            name=found.name,
+            problem=found.problem,
+            folder=found.folder,
+            is_new=found.is_new,
+        )
+
     @router.get("/{picture_id}/name")
     def name(
         picture_id: str,
@@ -148,7 +170,7 @@ def create_adding_router(
         try:
             saved = saving.save(
                 picture_id,
-                wanted.folder,
+                Destination(wanted.folder, wanted.new_folder, wanted.holds),
                 wanted.kind,
                 wanted.details,
                 wanted.crop and wanted.crop.as_crop(),

@@ -9,6 +9,7 @@ from itertools import groupby
 from operator import itemgetter
 
 from artwall.artworks.wall_order import folder_key
+from artwall.catalog.conditions import file_is_inside
 
 
 def parent_of(path: str) -> str:
@@ -42,3 +43,15 @@ def count_folders(connection: sqlite3.Connection) -> list[tuple[str, int]]:
         )
     del counts[""]
     return [(folder, counts[folder]) for folder in sorted(counts, key=folder_key)]
+
+
+def count_in(connection: sqlite3.Connection, folder: str) -> int:
+    """Return the number of different artworks in a folder and below it, which is not
+    the art root."""
+    inside = file_is_inside([folder])
+    row = connection.execute(
+        f"SELECT count(DISTINCT artwork_id) FROM artwork_files WHERE {inside.sql}",
+        inside.values,
+    ).fetchone()
+    count: int = row[0]
+    return count

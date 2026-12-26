@@ -17,8 +17,10 @@ from pages.adding import (
     folder_button,
     folder_row,
     go_on,
+    holds,
     hung,
     label,
+    make_folder,
     picture,
     plus,
     received,
@@ -109,6 +111,23 @@ def test_a_picture_is_added_through_the_gateway(
         assert (art_root / "Concat (new)" / NAME).read_bytes() == chosen["buffer"]
         frame.get_by_role("link", name="Back to wall").click()
         expect_titles(page, 3)
+
+
+def test_a_new_folder_is_made_through_the_gateway(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """With a name that Home Assistant would refuse in an address."""
+    with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
+        expect_titles(page, 1)
+        frame = inside(page)
+        choose(page, plus(frame), picture(800, 600))
+        go_on(frame)
+        make_folder(frame, "Concat (new) #1/é?")
+        expect(folder_button(frame)).to_have_text("Concat (new) #1-é")
+        holds(frame, "Art").click()
+        add_button(frame).click()
+        expect(frame.get_by_text("Added to “Concat (new) #1-é”.")).to_be_visible()
+        assert (art_root / "Concat (new) #1-é" / "Harbor.png").is_file()
 
 
 def test_a_picture_is_cropped_in_the_frame_of_home_assistant(

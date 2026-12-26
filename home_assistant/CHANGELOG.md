@@ -7,6 +7,8 @@ Added:
 - Add a picture from Artwall itself, with the plus beside **Random work**. Choose a folder,
   fill in what you know or look it up, and it hangs on the wall at once. Your file is saved
   as it is, named after the artist and the title, and never takes the place of another one.
+- Make a folder while you add a picture, or choose an empty one, and say what it holds: art,
+  AI images, or something else. So the first picture of all can be added in Artwall too.
 - Crop a picture to 16:9 while you add it, so that it fills your Frame. Zoom and move it with
   the mouse, your fingers, or the keyboard. The crop is saved as a new JPEG, without the date
   and location of a photo.

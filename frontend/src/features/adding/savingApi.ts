@@ -1,6 +1,12 @@
 /** The folders to choose from, the name that a picture gets there, and saving it. */
 
-import { isCount, isRecord, RequestError, requestValidated } from "@/lib/api";
+import {
+  isCount,
+  isNullableString,
+  isRecord,
+  RequestError,
+  requestValidated,
+} from "@/lib/api";
 import {
   isCompleteArtwork,
   isKind,
@@ -9,20 +15,30 @@ import {
   type Kind,
 } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
-import { folderName } from "@/lib/wallSections";
+import { folderName, parentOf } from "@/lib/wallSections";
 import { ADDRESS } from "./api";
 import type { CropParts } from "@/features/adding/crop/geometry";
 
-/** A folder on the disk that has artwork, or the art root, whose path is empty. */
+/** A folder on the disk or a new one, or the art root, whose path is empty. */
 export interface FolderToChoose {
   path: string;
-  /** Null for the art root. */
+  /** Of the artwork in it and below it. Null for the art root. */
   count: number | null;
   /** Null: it follows the folder around it. */
   mark: Kind | null;
   /** Its mark, or else the one around it. Null: nobody marked any of them. */
   kind: Kind | null;
+  /** It is made when the picture is added, and only this page knows of it. */
+  isNew?: boolean;
 }
+
+/** Whether no artwork is in a folder, so that what it holds can still be said. The art
+ * root is no such folder: one picture does not decide what the whole library is. */
+export const isNewOrEmpty = ({ path, count }: FolderToChoose) =>
+  path !== "" && count === 0;
+
+/** As much as the server reads. A title or a name that long is not right anyway. */
+const MOST_LETTERS = 500;
 
 const isKindOrNull = (value: unknown): value is Kind | null =>
   value === null || isKind(value);
@@ -56,6 +72,43 @@ export async function requestFoldersToChoose(
   return folders;
 }
 
+/** What comes of a name for a new folder. */
+export interface NamedFolder {
+  name: string;
+  /** Why it cannot be used. */
+  problem: string | null;
+  /** The new one, or the one that is there already. Null with a problem. */
+  folder: FolderToChoose | null;
+}
+
+function isNamedFolder(
+  value: unknown,
+): value is NamedFolder & { is_new: boolean } {
+  return (
+    isRecord(value) &&
+    typeof value.name === "string" &&
+    isNullableString(value.problem) &&
+    (value.folder === null || isFolderToChoose(value.folder)) &&
+    typeof value.is_new === "boolean"
+  );
+}
+
+/** Ask what a new folder in another one would be called. It is not made. */
+export async function requestNamedFolder(
+  parent: string,
+  typed: string,
+  signal?: AbortSignal,
+): Promise<NamedFolder> {
+  const inside = parent && toAddress(parent);
+  const name = toAddress(typed.slice(0, MOST_LETTERS));
+  const { is_new: isNew, ...named } = await requestValidated(
+    `${ADDRESS}/folder-name?folder=${inside}&name=${name}`,
+    { signal },
+    isNamedFolder,
+  );
+  return { ...named, folder: named.folder && { ...named.folder, isNew } };
+}
+
 export interface NameToGet {
   name: string;
   /** The name itself is taken in that folder. */
@@ -76,9 +129,6 @@ export interface TypedName {
   artist: string;
   year: string;
 }
-
-/** As much as the server reads. A title or a name that long is not right anyway. */
-const MOST_LETTERS = 500;
 
 /** Ask what a picture would be called in a folder, or without one, in any. */
 export function requestName(
@@ -128,16 +178,19 @@ export interface ChangedDetails {
 const MOST_KEPT_ALIVE = 60_000;
 
 /** Add a picture to a folder, whole without a crop. Without a kind, what it is follows
- * the folder. */
+ * the folder. A new or empty one is marked with what the user said that it holds. */
 export function savePicture(
   id: string,
-  folder: string,
+  folder: FolderToChoose,
+  holds: Kind | null,
   { changes: { kind = null, ...details }, found }: ChangedDetails,
   crop: CropParts | null,
 ): Promise<SavedPicture> {
   const body = JSON.stringify({
-    folder,
-    kind,
+    ...(folder.isNew
+      ? { folder: parentOf(folder.path), new_folder: folderName(folder.path) }
+      : { folder: folder.path }),
+    ...(isNewOrEmpty(folder) ? { holds } : { kind }),
     crop,
     details: { ...details, found },
   });
@@ -156,13 +209,19 @@ export function savePicture(
 
 /** What a problem with saving is about, where the page tells it. */
 export interface SavingProblem {
-  about: "folder" | "kind" | "file";
+  about: "folder" | "kind" | "holds" | "file";
   message: string;
   /** Whether it was added is not known. */
   unanswered: boolean;
 }
 
-const ABOUT_FILE = ["missing-work", "own-disk-full", "crop-refused"];
+const ABOUT: Partial<Record<string, SavingProblem["about"]>> = {
+  "kind-missing": "kind",
+  "holds-missing": "holds",
+  "missing-work": "file",
+  "own-disk-full": "file",
+  "crop-refused": "file",
+};
 
 /** The browser showed the picture on its side while it was cropped, so what was chosen
  * is another part of it. */
@@ -192,12 +251,7 @@ export function savingProblemOf(error: unknown): SavingProblem {
     typeof detail.kind === "string" &&
     typeof detail.message === "string"
   ) {
-    const about =
-      detail.kind === "kind-missing"
-        ? "kind"
-        : ABOUT_FILE.includes(detail.kind)
-          ? "file"
-          : "folder";
+    const about = ABOUT[detail.kind] ?? "folder";
     return { about, message: detail.message, unanswered: false };
   }
   return {

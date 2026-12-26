@@ -17,7 +17,7 @@ from typing import Protocol
 from artwall.art_root.file_names import title_fallback
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
-from artwall.artworks.record import ArtworkRecord, make_artwork_id
+from artwall.artworks.record import ArtworkKind, ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import search_paths
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.codec import row_from_record
@@ -34,8 +34,10 @@ from artwall.catalog.files.table import StoredFile, add_files
 from artwall.catalog.folder_marks import (
     UNMARKED_ROOT,
     apply_folder_marks,
+    has_folder,
     mark_of,
     read_marks,
+    set_mark,
 )
 from artwall.catalog.lists.changes import tags_following_lists
 from artwall.catalog.lists.entries import add_entry
@@ -63,12 +65,18 @@ class KindNotChosenError(Exception):
     """No folder around the picture says what it is, and neither did the user."""
 
 
+class HoldsNotChosenError(Exception):
+    """Nor did the user say what the new or empty folder holds that the picture is in."""
+
+
 class NewFile(Protocol):
     """A file that is in the art root already, but has no name there yet."""
 
     sha256: str
     # As the catalog has it, "" for the art root.
     folder: str
+    # It was just made for the file, so whatever the catalog knows there is gone.
+    folder_is_new: bool
 
     def free_names(self, known: Collection[str]) -> Iterator[str]:
         """Return names that are free in the folder, one after the other, beside those
@@ -118,19 +126,22 @@ class ArtAdder:
             told = read_told_details(picture, name, bool(is_reading(connection)))
             return replace(told, tags=tags_following_lists(connection, told.tags))
 
-    def add(self, file: NewFile, edit: ArtworkEdit) -> ArtworkRecord:
+    def add(
+        self, file: NewFile, edit: ArtworkEdit, holds: ArtworkKind | None = None
+    ) -> ArtworkRecord:
         """Add a new work with everything that belongs to it, and what the user changed
         in the form, and give its file its name last. Without a kind in the edit, that
-        follows its folder.
+        follows its folder. What a new or empty folder holds marks it.
 
-        Raises AlreadyThereError, KnownAsMissingError, KindNotChosenError, and what
-        giving the name raises. Then the catalog is as it was, and the caller takes the
-        file away.
+        Raises AlreadyThereError, KnownAsMissingError, KindNotChosenError,
+        HoldsNotChosenError, and what giving the name raises. Then the catalog is as it
+        was, and the caller takes the file away.
         """
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN IMMEDIATE")
             _check_new(connection, file.sha256)
+            edit = _with_folder_marked(connection, file, edit, holds)
             for name in file.free_names(_known_names(connection, file.folder)):
                 connection.execute("SAVEPOINT under_this_name")
                 work = _hang(connection, file, name, edit)
@@ -167,6 +178,32 @@ def _known_names(connection: sqlite3.Connection, folder: str) -> set[str]:
         f"SELECT relative_path FROM artwork_files WHERE {inside.sql}", inside.values
     )
     return {path.rpartition("/")[2] for (path,) in paths if parent_of(path) == folder}
+
+
+def _with_folder_marked(
+    connection: sqlite3.Connection,
+    file: NewFile,
+    edit: ArtworkEdit,
+    holds: ArtworkKind | None,
+) -> ArtworkEdit:
+    """Mark a new or empty folder with what the user said that it holds, and return the
+    edit. When it has artwork by now, its mark stays, and what the user said is the kind
+    of this work alone. The art root is never marked by one picture."""
+    marks = read_marks(connection)
+    mark = mark_of(file.folder, marks)
+    has_kind = edit.changes.get("kind") is not None
+    is_empty = file.folder_is_new or not has_folder(connection, file.folder)
+    if is_empty:
+        if holds is None and mark is None and not has_kind:
+            raise HoldsNotChosenError
+        if holds is not None and holds != marks.get(file.folder):
+            set_mark(connection, file.folder, holds)
+            # Files that are missing from it get the mark too.
+            apply_folder_marks(connection)
+            tidy(connection)
+    elif holds not in (None, mark) and not has_kind:
+        return replace(edit, changes={**edit.changes, "kind": holds})
+    return edit
 
 
 def _hang(

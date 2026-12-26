@@ -1,4 +1,4 @@
-"""The name that a picture gets in the art root, wherever Artwall runs."""
+"""The name that a picture or a new folder gets in the art root, wherever Artwall runs."""
 
 from __future__ import annotations
 
@@ -73,15 +73,15 @@ class TakenNames:
     def of(cls, files: Collection[str], folders: Collection[str]) -> TakenNames:
         """Take the names of the files and folders in a folder."""
         return cls(
-            frozenset(_alike(_parts(name)[0] or name) for name in files),
-            frozenset(map(_alike, folders)),
+            frozenset(alike(_parts(name)[0] or name) for name in files),
+            frozenset(map(alike, folders)),
         )
 
     def have(self, name: str) -> bool:
         """Tell whether a file with this name would take the place of another, or be
         hard to tell from it."""
         return (
-            _alike(_parts(name)[0]) in self.before_endings or _alike(name) in self.whole
+            alike(_parts(name)[0]) in self.before_endings or alike(name) in self.whole
         )
 
 
@@ -93,8 +93,13 @@ def name_of_crop(whole: FileName) -> FileName:
 def cleaned_name(name: str, format_: str) -> FileName:
     """Clean the name that a picture had, and give it the ending of what it is."""
     stem, ending = _stem_and_ending(name, format_)
-    stem = _cleaned(stem) or _NOTHING_LEFT
-    return FileName(f"_{stem}" if _RESERVED.fullmatch(stem) else stem, ending)
+    return FileName(_not_reserved(_cleaned(stem) or _NOTHING_LEFT), ending)
+
+
+def cleaned_folder(name: str) -> str:
+    """Clean the name for a new folder, or return "" when nothing is left of it. A name
+    that was cleaned already stays the same."""
+    return _cut(_not_reserved(_cleaned(name)), MAX_NAME_BYTES)
 
 
 def name_of_work(
@@ -148,7 +153,11 @@ def _parts(name: str) -> tuple[str, str]:
     return (stem, ending) if dot else (name, "")
 
 
-def _alike(name: str) -> str:
+def _not_reserved(name: str) -> str:
+    return f"_{name}" if _RESERVED.fullmatch(name) else name
+
+
+def alike(name: str) -> str:
     """Return what the spellings of one name have in common for some drive."""
     folded = unicodedata.normalize("NFC", name).casefold()
     return unicodedata.normalize("NFC", folded)
@@ -161,7 +170,8 @@ def _cleaned(text: str) -> str:
     text = re.sub(r":\s+", " - ", text)
     text = re.sub(r"[:/\\|]", "-", text)
     text = re.sub(r'[*?"<>]', "", text)
-    return " ".join(text.split()).strip(". ")
+    # Again, because an accent can now stand right after its letter.
+    return unicodedata.normalize("NFC", " ".join(text.split()).strip(". "))
 
 
 def _cut(text: str, room: int) -> str:

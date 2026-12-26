@@ -1,0 +1,33 @@
+/* What a new or empty folder holds, under the folder. */
+
+@layer components {
+  .folder-holds {
+    margin-top: 10px;
+  }
+
+  .folder-holds h3 {
+    margin: 0 0 6px;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .folder-holds .mark-choice button {
+    flex: 1;
+    height: 44px;
+    padding-inline: 4px;
+  }
+
+  /* As wide as before, so that nothing moves. */
+  .folder-holds .mark-choice[data-wrong] {
+    box-shadow: 0 0 0 1.5px var(--surface-ink);
+  }
+
+  .adding-work[aria-busy="true"] .mark-choice {
+    border-color: var(--color-label-line);
+  }
+
+  .adding-work[aria-busy="true"] .mark-choice button {
+    cursor: default;
+  }
+}

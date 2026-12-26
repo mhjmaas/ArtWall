@@ -19,6 +19,7 @@ from pages.adding import (
     go_on,
     mark,
     names_in_list,
+    new_folder,
     picture,
     wall_to_add_to,
 )
@@ -101,11 +102,16 @@ def test_the_list_works_with_keys_alone(
         search.press("ArrowDown")
         expect(folder_row(page, ROOT)).to_be_focused()
         page.keyboard.press("ArrowDown")
+        expect(new_folder(page)).to_be_focused()
+        page.keyboard.press("ArrowDown")
         page.keyboard.press("ArrowDown")
         expect(folder_row(page, "By Style")).to_be_focused()
         page.keyboard.press("Enter")
         page.keyboard.press("ArrowDown")
+        expect(new_folder(page)).to_be_focused()
+        page.keyboard.press("ArrowDown")
         expect(folder_row(page, "Expressionism")).to_be_focused()
+        page.keyboard.press("ArrowUp")
         page.keyboard.press("ArrowUp")
         expect(folder_row(page, "By Style")).to_be_focused()
         page.get_by_role("button", name="Use this folder").press("Enter")

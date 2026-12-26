@@ -64,6 +64,15 @@ class FoldersToChooseOut(BaseModel):
     folders: list[FolderToChoose]
 
 
+class NamedFolderOut(BaseModel):
+    """What comes of a name for a new folder: the folder, or why it cannot be used."""
+
+    name: str
+    problem: str | None
+    folder: FolderToChoose | None
+    is_new: bool
+
+
 class NameToGetOut(BaseModel):
     """What a picture would be called in a folder now."""
 
@@ -95,6 +104,11 @@ class SaveInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     folder: str
+    new_folder: str | None = None
+    """The cleaned name of a folder to make in it, for the picture to go in."""
+    holds: ArtworkKind | None = None
+    """What a new or empty folder holds, which marks it. With None it follows its own
+    mark, or the folder around it."""
     kind: ArtworkKind | None = None
     crop: CropInput | None = None
     """Without one, the picture is kept whole."""

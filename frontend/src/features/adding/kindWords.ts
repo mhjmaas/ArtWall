@@ -3,7 +3,7 @@ import type { NewWork } from "./useNewWork";
 
 /** What there is to say about the kind, and nothing when the folder says it all. */
 export function kindWords(
-  { folder, asksKind, missing, problem }: NewWork,
+  { folder, asksHolds, heldKind, asksKind, missing, problem }: NewWork,
   ownKind: Kind | null,
   /** The Curator has a model. */
   hasCurator: boolean,
@@ -13,6 +13,16 @@ export function kindWords(
     wrong,
     needed: asksKind,
   });
+  const aboutKind = (kind: Kind | null) =>
+    about(
+      hasCurator && kind && kind !== "art"
+        ? "It is not art, so the Curator leaves it alone."
+        : null,
+    );
+  if (asksHolds) {
+    // The question under the folder says the rest.
+    return aboutKind(heldKind);
+  }
   if (missing === "kind") {
     return about(
       "Choose what this picture is. Nobody marked its folder yet.",
@@ -30,10 +40,5 @@ export function kindWords(
       "This is for this picture alone. The folder stays without a mark.",
     );
   }
-  const kind = ownKind ?? folder?.kind;
-  return about(
-    hasCurator && kind && kind !== "art"
-      ? "It is not art, so the Curator leaves it alone."
-      : null,
-  );
+  return aboutKind(ownKind ?? folder?.kind ?? null);
 }

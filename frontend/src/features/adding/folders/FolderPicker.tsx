@@ -7,29 +7,33 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronIcon, SearchIcon } from "@/components/icons";
+import NewFolderEntry from "./NewFolderEntry";
+import type { PickingFolder } from "./usePickingFolder";
 import { folderRows, foldersAround, markName } from "./folderTree";
-import type { FolderToChoose } from "@/features/adding/savingApi";
 import type { FoldersToChoose } from "./useFoldersToChoose";
 
 const STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
 
+/** How far the names start in the list, and in each folder inside another, in pixels. */
+const NAME_INDENT = 10;
+const STEP_INDENT = 34;
+
 interface FolderPickerProps {
   list: FoldersToChoose;
-  /** The one that is chosen in the list, which is used only once that is confirmed. */
-  chosen: FolderToChoose | null;
-  onChoose: (folder: FolderToChoose) => void;
-  onCancel: () => void;
+  picking: PickingFolder;
+  /** Of an on-screen keyboard, or undefined without one. */
+  keyboardHeight: string | undefined;
   foot: ReactNode;
 }
 
 /** The folders of the art root, in the place of the form. */
 export default function FolderPicker({
   list,
-  chosen,
-  onChoose,
-  onCancel,
+  picking,
+  keyboardHeight,
   foot,
 }: FolderPickerProps) {
+  const { chosen } = picking;
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(
     () => new Set(chosen ? foldersAround(chosen.path) : []),
@@ -39,6 +43,16 @@ export default function FolderPicker({
   const listRef = useRef<HTMLUListElement>(null);
   const { folders, error } = list;
   const rows = folders && folderRows(folders, open, query);
+  const parent = chosen?.path ?? "";
+  const newFolder = (indent: number) => (
+    <NewFolderEntry
+      parent={parent}
+      naming={picking.naming}
+      onUse={picking.use}
+      indent={indent}
+      keyboardHeight={keyboardHeight}
+    />
+  );
 
   useLayoutEffect(() => {
     window.scrollTo(0, 0);
@@ -68,7 +82,7 @@ export default function FolderPicker({
       // Also in the search field, which the browser would only empty.
       event.preventDefault();
       event.stopPropagation();
-      onCancel();
+      picking.close();
       return;
     }
     const step = STEPS[event.key];
@@ -77,7 +91,9 @@ export default function FolderPicker({
       return;
     }
     const all = [
-      ...(listRef.current?.querySelectorAll<HTMLElement>(".folder-choice") ??
+      ...(listRef.current?.querySelectorAll<HTMLElement>(
+        ".folder-choice, .new-folder-start",
+      ) ??
         []),
     ];
     const at = all.findIndex((one) =>
@@ -135,6 +151,10 @@ export default function FolderPicker({
             {rows.length === 0 && `No folder is called “${query.trim()}”.`}
           </p>
           <ul ref={listRef} className="folder-choices" aria-label="Folders">
+            {/* A search, or a folder that was closed, can hide the one that it goes in. */}
+            {!rows.some(({ folder }) => folder.path === parent) && (
+              <li>{newFolder(NAME_INDENT)}</li>
+            )}
             {rows.map(({ folder, name, note, depth, hasFolders }) => {
               const { path, count, mark, kind } = folder;
               const isChosen = path === chosen?.path;
@@ -143,7 +163,7 @@ export default function FolderPicker({
                 <li key={path}>
                   <div
                     className="folder-line"
-                    style={{ paddingInlineStart: `${depth * 34}px` }}
+                    style={{ paddingInlineStart: `${depth * STEP_INDENT}px` }}
                   >
                     {hasFolders ? (
                       <button
@@ -164,7 +184,7 @@ export default function FolderPicker({
                       className="folder-choice"
                       aria-pressed={isChosen}
                       onClick={() => {
-                        onChoose(folder);
+                        picking.choose(folder);
                         if (hasFolders) {
                           setFolderOpen(path, true);
                         }
@@ -175,13 +195,18 @@ export default function FolderPicker({
                         {note && <small>{note}</small>}
                       </b>
                       <span className="folder-works">
-                        {count?.toLocaleString("en")}
+                        {count === 0 ? "Empty" : count?.toLocaleString("en")}
                       </span>
                       {(mark || !path || isChosen) && (
                         <span className="folder-kind">{markName(kind)}</span>
                       )}
                     </button>
                   </div>
+                  {path === parent &&
+                    newFolder(
+                      NAME_INDENT +
+                        (path && !query.trim() ? (depth + 1) * STEP_INDENT : 0),
+                    )}
                 </li>
               );
             })}

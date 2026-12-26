@@ -1,6 +1,11 @@
 /* The list of folders to choose from while a picture is added. */
 
 @layer components {
+  /* The end of the list can scroll clear of an on-screen keyboard. */
+  .folder-picker {
+    margin-block-end: var(--keyboard-height, 0px);
+  }
+
   .folder-picker .search-field {
     flex: none;
     margin-top: 12px;
@@ -103,6 +108,42 @@
     color: color-mix(in srgb, var(--surface-fill-ink) 82%, var(--surface-ink));
   }
 
+  .new-folder {
+    /* Clear of the ledge, and of a keyboard below it. */
+    scroll-margin-block: 16px
+      calc(var(--keyboard-height, 0px) + 16px);
+  }
+
+  .new-folder-start {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .new-folder-start span {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 4px;
+  }
+
+  .new-folder:has(> .new-folder-name) {
+    padding-block: 10px 12px;
+  }
+
+  .new-folder-name {
+    display: flex;
+    gap: 8px;
+  }
+
+  .new-folder-name .edit-input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+
   .folder-line :is(.folder-choice, .folder-twist):focus-visible {
     outline-offset: -3px;
   }
@@ -116,6 +157,10 @@
     .folder-choice:hover:not([aria-pressed="true"]),
     .folder-twist:hover {
       background: color-mix(in srgb, var(--surface-ink) 10%, var(--surface));
+    }
+
+    .new-folder-start:hover span {
+      text-decoration-thickness: 3px;
     }
   }
 

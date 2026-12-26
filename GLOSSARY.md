@@ -121,7 +121,7 @@ Filling in the artist, title, and year of named works from their file names. The
 _Avoid_: scraping, parsing
 
 **Folder mark**:
-What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A folder that neither has nor follows a mark does not count for a work that is also in a marked one. A mark goes along when its folder is renamed or moved, and waits while the folder, or any file of it, is missing.
+What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A folder that neither has nor follows a mark does not count for a work that is also in a marked one. A mark goes along when its folder is renamed or moved, and waits while the folder, or any file of it, is missing. A new or empty folder that a user adds art to can get its mark there.
 _Avoid_: folder type, label, tag
 
 **Settings**:

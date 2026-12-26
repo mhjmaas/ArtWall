@@ -8,6 +8,7 @@
 @import "../styles/card-motion.css";
 @import "../styles/appearing.css";
 @import "../styles/pick-row.css";
+@import "../styles/mark-choice.css";
 @import "../styles/menu-row.css";
 @import "../styles/connection-box.css";
 @import "../styles/framed-picture.css";
@@ -35,6 +36,7 @@
 @import "../features/adding/adding-work.css";
 @import "../features/adding/adding-lookup.css";
 @import "../features/adding/folders/folder-picker.css";
+@import "../features/adding/folders/folder-holds.css";
 @import "../features/edit/fields/suggest.css";
 @import "../features/lookup/lookup.css";
 @import "../features/edit/found-values.css";

@@ -139,6 +139,35 @@ def saved(
     return answer.json()
 
 
+def put(
+    client: TestClient, id: str, folder: str = "Albums", **wanted: Any
+) -> httpx.Response:
+    """Ask to add a picture to a folder that is new or empty: with the name of a
+    new_folder in it, and what it holds."""
+    return client.post(f"{ADDRESS}/{id}/save", json={"folder": folder, **wanted})
+
+
+def put_in_new(
+    client: TestClient, id: str, folder: str, name: str, **wanted: Any
+) -> Any:
+    """Add a picture to a new folder in another one, and return its work."""
+    answer = put(client, id, folder, new_folder=name, **wanted)
+    assert answer.status_code == 200, answer.text
+    return answer.json()["artwork"]
+
+
+def mark(client: TestClient, folder: str, kind: str | None) -> None:
+    """Mark what a folder holds, as in Settings."""
+    answer = client.put("/api/folders/mark", json={"folder": folder, "kind": kind})
+    assert answer.status_code == 200
+
+
+def marks(client: TestClient) -> dict[str, str | None]:
+    """Return the own mark of every folder with artwork, as Settings shows it."""
+    listed = client.get("/api/folders").json()["folders"]
+    return {one["path"]: one["mark"] for one in listed}
+
+
 def cropped(settings: Settings, work: dict[str, Any]) -> Image.Image:
     """Return the picture that a crop was saved as."""
     image = Image.open(settings.art_root / work["relative_path"])
@@ -169,6 +198,17 @@ def folders(client: TestClient) -> dict[str, dict[str, Any]]:
     answer = client.get(f"{ADDRESS}/folders")
     assert answer.status_code == 200, answer.text
     return {one["path"]: one for one in answer.json()["folders"]}
+
+
+def folder_named(client: TestClient, folder: str, name: str, status: int = 200) -> Any:
+    """Return what becomes of a name for a new folder in another one."""
+    params = {
+        "folder": folder and to_address(folder),
+        "name": name and to_address(name),
+    }
+    answer = client.get(f"{ADDRESS}/folder-name", params=params)
+    assert answer.status_code == status, answer.text
+    return answer.json()
 
 
 def hidden_files(root: Path) -> list[Path]:

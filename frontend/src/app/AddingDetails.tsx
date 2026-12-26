@@ -9,12 +9,17 @@ import {
 } from "@/features/edit/folderKind";
 import { searchWords } from "@/features/edit/foundValues";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
-import type { FolderToChoose } from "@/features/adding/savingApi";
+import type { NewWork } from "@/features/adding/useNewWork";
 import type { FormSlots } from "@/features/adding/WorkPage";
 import type { KindTold } from "@/lib/completeArtwork";
 import type { Lookup } from "@/features/lookup/useLookup";
 
-function kindOf(folder: FolderToChoose | null): FolderKind {
+function kindOf({ folder, asksHolds, heldKind }: NewWork): FolderKind {
+  if (asksHolds) {
+    return heldKind
+      ? asItsFolder(heldKind, true)
+      : { ...AS_ITS_FOLDER, decides: true };
+  }
   if (!folder) {
     return AS_ITS_FOLDER;
   }
@@ -25,7 +30,7 @@ interface AddingDetailsProps {
   id: string;
   form: DetailsForm;
   stops: number;
-  folder: FolderToChoose | null;
+  work: NewWork;
   kindTold: KindTold;
   chosen: ChosenResult | null;
   lookup: Lookup;
@@ -40,7 +45,7 @@ export default function AddingDetails({
   id,
   form,
   stops,
-  folder,
+  work,
   kindTold,
   chosen,
   lookup,
@@ -54,7 +59,7 @@ export default function AddingDetails({
       heading="Details"
       note={null}
       form={form}
-      folderKind={kindOf(folder)}
+      folderKind={kindOf(work)}
       kindTold={kindTold}
       kindRef={slots.kindRef}
       stops={stops}

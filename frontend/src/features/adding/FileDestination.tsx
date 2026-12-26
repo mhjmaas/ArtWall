@@ -2,6 +2,7 @@ import { useId, type Ref } from "react";
 import { folderLabel } from "@/features/adding/folders/folderTree";
 import type { Size } from "@/features/adding/crop/geometry";
 import { count } from "./count";
+import FolderHolds from "@/features/adding/folders/FolderHolds";
 import type { PictureToAdd } from "./pictureToAdd";
 import type { NewWork } from "./useNewWork";
 import type { TypedName } from "./savingApi";
@@ -26,6 +27,7 @@ interface FileDestinationProps {
   typed: TypedName;
   saving: boolean;
   folderRef: Ref<HTMLButtonElement>;
+  holdsRef: Ref<HTMLDivElement>;
   picking: boolean;
   onPick: () => void;
   /** The way back up to the kind, where that is asked above and out of view. */
@@ -40,13 +42,16 @@ export default function FileDestination({
   typed,
   saving,
   folderRef,
+  holdsRef,
   picking,
   onPick,
   onAskKind,
 }: FileDestinationProps) {
   const id = useId();
-  const { folder, problem, missing, asksKind } = work;
-  const name = useNameToGet(picture.id, folder?.path ?? null, typed, crop !== null);
+  const { folder, problem, missing, asksHolds, asksKind } = work;
+  // In a new folder, every name is free.
+  const inFolder = folder && !folder.isNew ? folder.path : null;
+  const name = useNameToGet(picture.id, inFolder, typed, crop !== null);
   const loading = work.list.folders === null && work.list.error === null;
   const wrong =
     missing === "folder"
@@ -93,6 +98,16 @@ export default function FileDestination({
           <p id={`${id}-wrong`} className="adding-say" data-wrong role="alert">
             {wrong}
           </p>
+        )}
+        {!wrong && asksHolds && (
+          <p className="adding-say">
+            {folder?.isNew
+              ? "A new folder. It is made when you add the picture."
+              : "This folder is empty."}
+          </p>
+        )}
+        {asksHolds && (
+          <FolderHolds work={work} saving={saving} ref={holdsRef} />
         )}
         {asksKind && onAskKind && (
           <>

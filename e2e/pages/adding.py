@@ -48,14 +48,20 @@ def file(content: bytes, name: str) -> FilePayload:
 
 @contextmanager
 def wall_to_add_to(
-    browser: Browser, art_root: Path, tmp_path: Path, **options: Any
+    browser: Browser,
+    art_root: Path,
+    tmp_path: Path,
+    *,
+    has_art: bool = True,
+    **options: Any,
 ) -> Iterator[Page]:
     """Open the wall of a fresh server."""
     options.setdefault("viewport", DESKTOP)
     with running_server(art_root, tmp_path / "data") as url:
         page = browser.new_page(base_url=url, **options)
         page.goto("/", wait_until="domcontentloaded")
-        wait_for_artwork(page)
+        if has_art:
+            wait_for_artwork(page)
         yield page
 
 
@@ -151,6 +157,85 @@ def names_in_list(page: Shown) -> list[str]:
         .evaluate_all("(all) => all.map((one) => one.firstChild.textContent)")
     )
     return names
+
+
+def new_folder(page: Shown) -> Locator:
+    """Return the button in the list that opens the field for a new folder."""
+    return folder_list(page).get_by_role("button", name=re.compile("^New folder in "))
+
+
+def folder_name(page: Shown) -> Locator:
+    """Return the field for the name of a new folder."""
+    return page.get_by_role("textbox", name="Name of the new folder")
+
+
+def name_words(page: Shown) -> Locator:
+    """Return what stands under the field for the name."""
+    return page.locator(".new-folder .adding-say")
+
+
+def is_naming_clear_of(page: Page, keyboard: int) -> bool:
+    """Tell whether the field for the name and its words are in view above the ledge,
+    and that above an on-screen keyboard of this height."""
+    clear: bool = page.evaluate(
+        """(keyboard) => {
+            const box = (of) => document.querySelector(of).getBoundingClientRect();
+            const [part, ledge] = [box(".new-folder"), box(".adding-ledge")];
+            return part.top >= 0 && part.bottom <= ledge.top
+                && ledge.bottom <= innerHeight - keyboard;
+        }""",
+        keyboard,
+    )
+    return clear
+
+
+def side_of_form(page: Page) -> tuple[float, float]:
+    """Return the top of the picture beside the form, and the bottom of its label."""
+    hung = page.locator(".adding-hung").bounding_box()
+    file_label = page.get_by_role("region", name="The file").bounding_box()
+    assert hung and file_label
+    return hung["y"], file_label["y"] + file_label["height"]
+
+
+def top_of_ledge(page: Page) -> float:
+    """Return where the ledge starts."""
+    ledge = page.locator(".adding-ledge").bounding_box()
+    assert ledge
+    return ledge["y"]
+
+
+def use_folder(page: Shown) -> Locator:
+    """Return the button that takes the folder that is chosen or named."""
+    return page.get_by_role("button", name="Use this folder")
+
+
+def make_folder(page: Shown, name: str, *path: str) -> None:
+    """Name a new folder in the art root, or in another one."""
+    folder_button(page).click()
+    for around in path:
+        folder_row(page, around).click()
+    new_folder(page).click()
+    folder_name(page).fill(name)
+    use_folder(page).click()
+    details(page).wait_for()
+
+
+def holds(page: Shown, name: str | None = None) -> Locator:
+    """Return the question what a folder holds, or one of its answers."""
+    question = page.get_by_role("group", name="What does this folder hold?")
+    if name is None:
+        return question
+    return question.get_by_role("button", name=re.compile(f"^{name}"))
+
+
+def folder_words(page: Shown) -> Locator:
+    """Return each of the sentences under the folder."""
+    return page.locator(".adding-destination > div").first.locator(".adding-say")
+
+
+def chosen_kind(page: Shown) -> Locator:
+    """Return the field for the kind, where the folder decides it."""
+    return page.locator("output.edit-input")
 
 
 def choose_folder(page: Shown, *path: str) -> None:

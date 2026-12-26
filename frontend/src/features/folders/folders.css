@@ -67,49 +67,6 @@
     rotate: 90deg;
   }
 
-  .folder-marks {
-    display: flex;
-    flex: none;
-    border: 1.5px solid var(--surface-ink);
-  }
-
-  .folder-marks button {
-    height: 38px;
-    padding: 0 13px 1px;
-    font-weight: 600;
-    white-space: nowrap;
-    cursor: pointer;
-    transition:
-      background-color var(--duration-quick),
-      color var(--duration-quick);
-  }
-
-  .folder-marks button + button {
-    border-inline-start: 1px solid
-      color-mix(in srgb, var(--surface-ink) 50%, var(--surface));
-  }
-
-  /* A folder that follows the one around it shows that one's mark, but lighter. */
-  .folder-marks button[aria-pressed="true"] {
-    background: var(--surface-ink);
-    color: var(--surface-fill-ink);
-  }
-
-  .folder-marks button[data-followed] {
-    background: var(--color-label-line);
-    color: var(--surface-ink);
-  }
-
-  .folder-marks button:focus-visible {
-    outline-offset: -3px;
-  }
-
-  @media (hover: hover) {
-    .folder-marks button:hover:not([aria-pressed="true"]) {
-      background: color-mix(in srgb, var(--surface-ink) 10%, var(--surface));
-    }
-  }
-
   .folders-summary {
     margin: 16px 0 0;
     font-size: 1.0625rem;
@@ -145,12 +102,6 @@
 
     .folder-open {
       height: 30px;
-    }
-
-    .folder-marks button {
-      flex: 1;
-      height: 44px;
-      text-align: center;
     }
   }
 }

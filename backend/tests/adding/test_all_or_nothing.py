@@ -21,8 +21,8 @@ from artwall.catalog.files import adding
 from artwall.core.config import Settings
 from artwall.core.database import connect_database
 from support.client import ClientFactory, rescan
-from support.files import file_snapshot
-from support.pictures_to_add import hidden_files, picture, save, saved, sent
+from support.files import file_snapshot, make_image
+from support.pictures_to_add import hidden_files, picture, put, save, saved, sent
 
 Break = Callable[[pytest.MonkeyPatch, Exception], None]
 
@@ -81,6 +81,7 @@ def no_links(patch: pytest.MonkeyPatch) -> None:
 
 STEPS: dict[str, Break] = {
     "noted": _after(FileBeingAdded, "note"),
+    "folder made": _after(FileBeingAdded, "make_folder"),
     "written": _after(FileBeingAdded, "write"),
     "in the catalog": _after(adding, "_hang"),
     "named": _after(FileBeingAdded, "give_name"),
@@ -90,43 +91,63 @@ STEPS: dict[str, Break] = {
     "at the commit": _at_commit,
 }
 step = pytest.mark.parametrize("fail", STEPS.values(), ids=STEPS)
+NEW: dict[str, Any] = {"folder": "", "new_folder": "Klee", "holds": "ai-image"}
+into = pytest.mark.parametrize(
+    "where", [{"folder": "Albums", "kind": "art"}, NEW], ids=["there", "new folder"]
+)
+
+
+def marked(settings: Settings) -> list[Any]:
+    """Return every mark, because Settings does not show that of an empty folder."""
+    database = settings.data_dir / "catalog.sqlite3"
+    with connect_database(settings.data_dir, database) as connection:
+        return [tuple(row) for row in connection.execute("SELECT * FROM folder_marks")]
 
 
 def state(client: TestClient, settings: Settings) -> Any:
     status = client.get("/api/scan/status").json()
     return (
         file_snapshot(settings.art_root),
+        sorted(settings.art_root.rglob("*")),
         client.get("/api/art").json(),
+        client.get("/api/folders").json(),
+        marked(settings),
         client.get("/api/lists").json(),
         client.get("/api/curator/queue").json(),
         [status[name] for name in ("committed_at", "count", "snapshot")],
     )
 
 
+@into
 @step
 def test_a_failure_leaves_everything_as_it_was_and_trying_again_works(
     client: TestClient,
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
     fail: Break,
+    where: dict[str, Any],
 ) -> None:
     before = state(client, settings)
     id = sent(client, picture())["id"]
     with monkeypatch.context() as patch:
         fail(patch, OSError(errno.ENOSPC, "Full"))
-        answer = save(client, id)
+        answer = put(client, id, **where)
     assert answer.status_code == 507, answer.text
     assert state(client, settings) == before
     assert list((settings.data_dir / "files-being-added").iterdir()) == []
-    assert saved(client, id)["artwork"]["relative_path"] == "Albums/Harbor.jpg"
+    work = put(client, id, **where).json()["artwork"]
+    folder = where.get("new_folder", "Albums")
+    assert work["relative_path"] == f"{folder}/Harbor.jpg"
 
 
+@into
 @step
 def test_a_crash_leaves_nothing_after_the_next_start(
     client_factory: ClientFactory,
     settings: Settings,
     monkeypatch: pytest.MonkeyPatch,
     fail: Break,
+    where: dict[str, Any],
 ) -> None:
     with client_factory() as client, monkeypatch.context() as patch:
         id = sent(client, picture())["id"]
@@ -134,9 +155,11 @@ def test_a_crash_leaves_nothing_after_the_next_start(
         # Nothing tidies up any more.
         patch.setattr(FileBeingAdded, "undo", lambda self: None)
         patch.setattr(Path, "unlink", _gone)
-        save(client, id)
+        put(client, id, **where)
     with client_factory() as client:
         assert hidden_files(settings.art_root) == []
+        klee = settings.art_root / "Klee"
+        assert not klee.exists() or any(klee.iterdir())
         assert list((settings.data_dir / "files-being-added").iterdir()) == []
         # With its real name, the next scan found it. Then it is there already.
         saved(client, id)
@@ -145,6 +168,126 @@ def test_a_crash_leaves_nothing_after_the_next_start(
 
 def _gone(self: Path, missing_ok: bool = False) -> None:
     raise OSError(errno.EIO, "The power is off")
+
+
+def test_something_that_was_put_in_a_new_folder_meanwhile_stays(
+    client: TestClient, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    klee = settings.art_root / "Klee"
+    write = FileBeingAdded.write
+
+    def and_theirs(self: FileBeingAdded, original: Path) -> None:
+        write(self, original)
+        (klee / "theirs.txt").touch()
+        raise OSError(errno.EIO, "The disk is failing")
+
+    monkeypatch.setattr(FileBeingAdded, "write", and_theirs)
+    assert put(client, sent(client, picture())["id"], **NEW).status_code == 409
+    assert [one.name for one in klee.iterdir()] == ["theirs.txt"]
+    assert marked(settings) == []
+    assert list((settings.data_dir / "files-being-added").iterdir()) == []
+
+
+def test_an_empty_folder_that_was_there_stays(
+    client_factory: ClientFactory, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """After a failure, and after a crash."""
+    klee = settings.art_root / "Klee"
+    klee.mkdir()
+    with client_factory() as client, monkeypatch.context() as patch:
+        id = sent(client, picture())["id"]
+        STEPS["written"](patch, OSError(errno.EIO, "The power is off"))
+        for where in ({"folder": "Klee", "holds": "art"}, NEW):
+            assert put(client, id, **where).status_code == 409
+            assert list(klee.iterdir()) == []
+        patch.setattr(FileBeingAdded, "undo", lambda self: None)
+        put(client, id, **NEW)
+    with client_factory():
+        assert list(klee.iterdir()) == []
+
+
+def crash(
+    client_factory: ClientFactory,
+    monkeypatch: pytest.MonkeyPatch,
+    step: str,
+    folder: str,
+) -> None:
+    """End Artwall after a step of adding a picture to a new folder in another one."""
+    with client_factory() as client, monkeypatch.context() as patch:
+        id = sent(client, picture())["id"]
+        STEPS[step](patch, OSError(errno.EIO, "The power is off"))
+        patch.setattr(FileBeingAdded, "undo", lambda self: None)
+        put(client, id, **{**NEW, "folder": folder})
+
+
+@pytest.mark.parametrize("step", ["folder made", "written"])
+def test_a_new_folder_that_a_crash_left_waits_for_its_drive(
+    client_factory: ClientFactory,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    step: str,
+) -> None:
+    drive, away = settings.art_root / "Drive", settings.art_root.with_name("away")
+    make_image(drive / "Sea.png", (1, 2, 3))
+    crash(client_factory, monkeypatch, step, "Drive")
+    # Where it was connected, an empty folder stays.
+    drive.rename(away)
+    drive.mkdir()
+    with client_factory():
+        assert (away / "Klee").is_dir()
+    drive.rmdir()
+    away.rename(drive)
+    with client_factory():
+        assert not (drive / "Klee").exists()
+
+
+def test_a_folder_that_the_user_makes_again_after_a_crash_stays(
+    client_factory: ClientFactory, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    klee = settings.art_root / "Klee"
+    crash(client_factory, monkeypatch, "written", "")
+    shutil.rmtree(klee)
+    with client_factory():
+        assert list((settings.data_dir / "files-being-added").iterdir()) == []
+    klee.mkdir()
+    with client_factory():
+        assert klee.is_dir()
+
+
+@into
+def test_a_drive_that_drops_out_is_tidied_when_it_is_back(
+    client_factory: ClientFactory,
+    settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    where: dict[str, Any],
+) -> None:
+    drive, away = settings.art_root / "Drive", settings.art_root.with_name("away")
+    make_image(drive / "Sea.png", (1, 2, 3))
+    write = FileBeingAdded.write
+
+    def drop_out(self: FileBeingAdded, original: Path) -> None:
+        write(self, original)
+        drive.rename(away)
+        raise OSError(errno.EIO, "The drive is gone")
+
+    with client_factory() as client, monkeypatch.context() as patch:
+        patch.setattr(FileBeingAdded, "write", drop_out)
+        id = sent(client, picture())["id"]
+        assert put(client, id, **{**where, "folder": "Drive"}).status_code == 409
+    assert len(hidden_files(away)) == 1
+    away.rename(drive)
+    with client_factory():
+        assert [one.name for one in drive.iterdir()] == ["Sea.png"]
+
+
+def test_a_problem_with_a_new_folder_is_about_the_one_around_it(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The new one is gone again by then."""
+    STEPS["written"](monkeypatch, OSError(errno.EACCES, "Shut"))
+    answer = put(client, sent(client, picture())["id"], **{**NEW, "folder": "Albums"})
+    message = answer.json()["detail"]["message"]
+    assert message.startswith("Artwall cannot write in “Albums”.")
 
 
 def test_what_a_crash_left_waits_for_its_drive(

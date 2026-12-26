@@ -6,6 +6,7 @@ import { thumbnailCache } from "@/lib/thumbnailCache";
 import type { CropParts } from "@/features/adding/crop/geometry";
 import type { PictureToAdd } from "./pictureToAdd";
 import {
+  isNewOrEmpty,
   savePicture,
   savingProblemOf,
   TurnedSinceError,
@@ -30,13 +31,22 @@ interface FoundProblem {
 }
 
 /** What stands in the way of saving, before anything is sent. */
-type Missing = "folder" | "kind";
+type Missing = "folder" | "kind" | "holds";
 
 export interface NewWork {
   list: FoldersToChoose;
   /** Null until one is chosen. */
   folder: FolderToChoose | null;
   chooseFolder: (folder: FolderToChoose) => void;
+  /** The folder is new or empty, so its mark is asked and not the kind of the picture. */
+  asksHolds: boolean;
+  /** What the user said that such a folder holds, or null when it follows what tells it
+   * already. */
+  holds: Kind | null;
+  /** What such a folder then holds, or null when nothing tells that yet. */
+  heldKind: Kind | null;
+  /** Say what it holds. Saying it again takes that back. */
+  sayHolds: (kind: Kind) => void;
   /** Nobody marked the folder, and the user has not said what the picture is. */
   asksKind: boolean;
   /** What is missing, once the user tried to save without it. */
@@ -92,10 +102,13 @@ export function useNewWork({
   const [usedLast, keepUsed] = useStoredChoice("artwall-added-to", lastFolder);
   // Undefined until the user chooses, because what it starts with has to be there.
   const [picked, pick] = useState<FolderToChoose>();
+  const [holds, setHolds] = useState<Kind | null>(null);
   const [tried, setTried] = useState(false);
   // Of the file that was to be saved, and not of one that was chosen since.
   const [found, setFound] = useState<FoundProblem | null>(null);
-  const isAnswered = found?.problem.about === "kind" && ownKind !== null;
+  const isAnswered =
+    (found?.problem.about === "kind" && ownKind !== null) ||
+    (found?.problem.about === "holds" && holds !== null);
   const problem =
     found?.file === picture.file && !isAnswered ? found.problem : null;
   const setProblem = (next: SavingProblem | null) =>
@@ -113,8 +126,17 @@ export function useNewWork({
   const there = (path: string | null) =>
     list.folders?.find((folder) => folder.path === path);
   const folder = picked ?? there(wallFolder) ?? there(usedLast) ?? null;
-  const asksKind = folder !== null && folder.kind === null && ownKind === null;
-  const missing = !folder ? "folder" : asksKind ? "kind" : null;
+  const asksHolds = folder !== null && isNewOrEmpty(folder);
+  const heldKind = asksHolds ? (holds ?? folder.kind) : null;
+  const asksKind =
+    folder !== null && !asksHolds && folder.kind === null && ownKind === null;
+  const missing: Missing | null = !folder
+    ? "folder"
+    : asksHolds && !heldKind
+      ? "holds"
+      : asksKind
+        ? "kind"
+        : null;
 
   const stop = (reason: SavingProblem | null) => {
     setProblem(reason);
@@ -131,7 +153,7 @@ export function useNewWork({
         throw new TurnedSinceError();
       }
       const details = detailsFor(received.details);
-      return savePicture(received.id, folder.path, details, crop);
+      return savePicture(received.id, folder, holds, details, crop);
     };
     let saved;
     try {
@@ -146,7 +168,8 @@ export function useNewWork({
       chosen.tryAgain();
       saved = await saveIt();
     }
-    return { ...saved, folder: folder.path };
+    // Somebody else may have made the new one, with other capitals.
+    return { ...saved, folder: saved.artwork.folder };
   };
 
   return {
@@ -158,9 +181,19 @@ export function useNewWork({
       }
       pick(next);
       if (next.path !== folder?.path) {
+        setHolds(null);
         setTried(false);
         // One with the file stays.
         setProblem(problem?.about === "file" ? problem : null);
+      }
+    },
+    asksHolds,
+    holds,
+    heldKind,
+    sayHolds: (kind) => {
+      if (!saving) {
+        // The mark that it has already stays without being said.
+        setHolds(kind === holds || kind === folder?.mark ? null : kind);
       }
     },
     asksKind,
@@ -202,8 +235,9 @@ export function useNewWork({
         // It may be gone, or have lost its mark.
         list.reload();
       }
-      if (reason.about === "kind" && folder) {
-        pick({ ...folder, mark: null, kind: null });
+      if (folder && (reason.about === "kind" || reason.about === "holds")) {
+        const count = reason.about === "holds" ? 0 : folder.count;
+        pick({ ...folder, count, mark: null, kind: null });
         setTried(true);
       }
     },

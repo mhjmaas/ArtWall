@@ -179,7 +179,7 @@ export default function AddingScreen({
                   id={formId}
                   form={checked}
                   stops={stops}
-                  folder={work.folder}
+                  work={work}
                   kindTold={kindWords(work, ownKind, model?.connected ?? false)}
                   chosen={result}
                   lookup={lookup}

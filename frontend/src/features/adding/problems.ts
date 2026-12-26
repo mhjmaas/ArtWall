@@ -28,6 +28,9 @@ export function tooLarge(file: File): PictureProblem | null {
     : null;
 }
 
+export const NO_ANSWER =
+  "Artwall does not answer. Check that it is running and that this device is on your network.";
+
 /** For a format that phones save and Artwall does not read. */
 export function unreadable(format: "HEIC" | "AVIF"): PictureProblem {
   return {
@@ -65,8 +68,7 @@ export function problemOf(error: unknown, file: File): PictureProblem {
   }
   return {
     title,
-    advice:
-      "Artwall does not answer. Check that it is running and that this device is on your network.",
+    advice: NO_ANSWER,
     note: "",
     aboutFile: false,
   };

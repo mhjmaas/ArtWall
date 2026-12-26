@@ -19,12 +19,23 @@ from artwall.adding.exceptions import (
     art_folder_empty,
     folder_full,
     folder_gone,
+    folder_name_unusable,
     folder_shut,
+    holds_missing,
     kind_missing,
     known_as_missing,
     own_disk_full,
 )
-from artwall.adding.folders import FolderToChoose, folder_on_disk, folders_to_choose
+from artwall.adding.folders import (
+    Destination,
+    FolderPlace,
+    FolderToChoose,
+    NamedFolder,
+    folder_named,
+    folder_on_disk,
+    folders_to_choose,
+    place_of,
+)
 from artwall.adding.limits import DISK_FULL
 from artwall.adding.names import (
     FileName,
@@ -42,6 +53,7 @@ from artwall.catalog.edit import FIRST_YEAR, LAST_YEAR, ArtworkEdit, with_change
 from artwall.catalog.files.adding import (
     AlreadyThereError,
     ArtAdder,
+    HoldsNotChosenError,
     KindNotChosenError,
     KnownAsMissingError,
 )
@@ -107,16 +119,16 @@ class _FileToAdd:
         self,
         file: FileBeingAdded,
         picture: NewPicture,
-        place: Path,
-        folder: str,
+        place: FolderPlace,
         name: FileName,
     ) -> None:
         self._file = file
         self._picture = picture
-        self._place = place
+        self._place = place.path
         self._name = name
         self.sha256 = picture.sha256
-        self.folder = folder
+        self.folder = place.folder
+        self.folder_is_new = place.is_new
 
     def free_names(self, known: Collection[str]) -> Iterator[str]:
         number = 0
@@ -161,6 +173,13 @@ class Saving:
         """Return the folders to choose from. It can take long on a network share."""
         return folders_to_choose(self._art_root, self._catalog.folder_marks)
 
+    def folder_named(self, folder: str, typed: str) -> NamedFolder:
+        """Tell what a name for a new folder in another one leads to. Raises
+        SavingProblemError when that one cannot be used."""
+        with _problems_with(folder):
+            marks = self._catalog.folder_marks
+            return folder_named(self._art_root, marks, folder, typed)
+
     def name_in(
         self, id_: str, folder: str | None, typed: TypedName, cropped: bool
     ) -> NameToGet:
@@ -182,13 +201,13 @@ class Saving:
     def save(
         self,
         id_: str,
-        folder: str,
+        wanted: Destination,
         kind: ArtworkKind | None,
         details: dict[str, Any],
         crop: Crop | None,
     ) -> SavedPicture:
-        """Add a picture to a folder, whole or cropped, with the details that the user
-        changed, or return the work that it is already.
+        """Add a picture to a folder, which is made if it is new, whole or cropped, with
+        the details that the user changed, or return the work that it is already.
 
         Raises PictureGoneError, SavingProblemError, and HTTPException for a field that
         is not right, and then nothing changed."""
@@ -206,10 +225,10 @@ class Saving:
                     stored, with_changes(before_the_form(stored.told), edit)
                 )
                 if crop is None:
-                    work = self._add(original, stored, folder, edit, name)
+                    work = self._add(original, stored, wanted, edit, name)
                 else:
                     with self._pictures.cropped(id_, crop) as part:
-                        work = self._add(part, stored, folder, edit, name_of_crop(name))
+                        work = self._add(part, stored, wanted, edit, name_of_crop(name))
                 already = False
             except AlreadyThereError as error:
                 found = self._catalog.find(error.artwork_id)
@@ -225,7 +244,7 @@ class Saving:
         self,
         original: Path,
         stored: StoredPicture,
-        folder: str,
+        wanted: Destination,
         edit: ArtworkEdit,
         name: FileName,
     ) -> ArtworkRecord:
@@ -233,28 +252,46 @@ class Saving:
             sha256 = file_sha256(original)
         except FileNotFoundError as error:
             raise PictureGoneError(original.parent.name) from error
-        with _problems_with(folder):
+        # A new folder is gone again when something fails, so the words are about the one
+        # around it.
+        with _problems_with(wanted.folder):
             self._adder.check_new(sha256)
-            place = folder_on_disk(self._art_root, folder)
-            self._check_art_is_there()
-            file = FileBeingAdded(self._art_root, place, self._catalog.data_dir)
+            place, file = self._start_file(wanted)
             to_add = _FileToAdd(
-                file,
-                NewPicture(original, sha256, stored.told),
-                place,
-                folder,
-                name,
+                file, NewPicture(original, sha256, stored.told), place, name
             )
             try:
-                with _problems_with_own_disk():
-                    file.note()
                 file.write(original)
-                work = self._scan_manager.add(lambda: self._adder.add(to_add, edit))
+                work = self._scan_manager.add(
+                    lambda: self._adder.add(to_add, edit, wanted.holds)
+                )
             except BaseException:
                 file.undo()
                 raise
             file.finish()
             return work
+
+    def _start_file(self, wanted: Destination) -> tuple[FolderPlace, FileBeingAdded]:
+        """Note the file that is to be written, and make its folder if that is new."""
+        for _ in range(2):
+            place = place_of(self._art_root, wanted)
+            self._check_art_is_there()
+            file = FileBeingAdded(
+                self._art_root, place.path, self._catalog.data_dir, is_new=place.is_new
+            )
+            try:
+                with _problems_with_own_disk():
+                    file.note()
+                file.make_folder()
+            except FileExistsError:
+                # Somebody else just made it, perhaps with other capitals.
+                file.undo()
+            except BaseException:
+                file.undo()
+                raise
+            else:
+                return place, file
+        raise folder_name_unusable()
 
     def _check_art_is_there(self) -> None:
         """Refuse when all art is gone: its drive is probably away. The next scan would
@@ -284,6 +321,8 @@ def _problems_with(folder: str) -> Iterator[None]:
         yield
     except KindNotChosenError as error:
         raise kind_missing() from error
+    except HoldsNotChosenError as error:
+        raise holds_missing() from error
     except KnownAsMissingError as error:
         raise known_as_missing() from error
     except sqlite3.OperationalError as error:

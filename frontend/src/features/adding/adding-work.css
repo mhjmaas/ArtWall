@@ -239,6 +239,20 @@
       width: max(var(--picture-width), 320px);
     }
 
+    /* What the folder holds is asked in the label too. Only where that has its two
+       parts beside each other, from 540px wide, the picture needs no less room: the
+       factor makes the clamp all of the 100px there, and nothing below it. */
+    .adding-side:has(.folder-holds) {
+      --width-before: min(
+        var(--picture-max-width),
+        (var(--wall-height) - 340px) * var(--picture-ratio)
+      );
+      --picture-max-height: calc(
+        var(--wall-height) - 440px +
+          clamp(0px, (var(--width-before) - 539px) * 999, 100px)
+      );
+    }
+
     .adding-hung {
       width: var(--picture-width);
     }

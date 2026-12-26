@@ -17,7 +17,7 @@ from artwall.core.config import Settings
 from artwall.scanning.lifecycle import ScanManager
 from support.client import rescan, wait_for_initial_scan, wait_for_scan_status
 from support.files import make_image
-from support.pictures_to_add import picture, saved, sent
+from support.pictures_to_add import marks, picture, put_in_new, saved, sent
 
 
 class Scan:
@@ -77,6 +77,25 @@ def test_a_scan_that_goes_on_takes_the_new_work_along(
     status = client.get("/api/scan/status").json()
     assert (status["count"], status["missing"]) == (len(before) + 1, 0)
     assert held.times == 1
+
+
+def test_a_scan_that_goes_on_leaves_the_mark_of_a_new_folder(
+    scan: tuple[TestClient, Scan],
+) -> None:
+    client, held = scan
+    held.hold = True
+    with ThreadPoolExecutor() as together:
+        scanning = together.submit(rescan, client)
+        assert held.read.wait(5)
+        work = put_in_new(
+            client, sent(client, picture())["id"], "Albums", "Klee", holds="art"
+        )
+        held.go_on.set()
+        scanning.result(10)
+    for _ in range(2):
+        assert marks(client)["Albums/Klee"] == "art"
+        assert client.get(f"/api/art/{work['id']}").json()["kind"] == "art"
+        rescan(client)
 
 
 def test_other_art_that_arrives_still_starts_it_over(
@@ -143,7 +162,7 @@ def test_adding_waits_for_who_changes_the_whole_catalog(
     assert client.get(f"/api/art/{work['id']}").json()["kind"] == "art"
 
 
-@pytest.mark.parametrize("folder", ["", "Albums"])
+@pytest.mark.parametrize("folder", ["", "Albums", "new"])
 def test_no_scan_starts_because_of_an_added_file(
     scan: tuple[TestClient, Scan], folder: str
 ) -> None:
@@ -153,7 +172,11 @@ def test_no_scan_starts_because_of_an_added_file(
     held.times = 0
     before = client.get("/api/scan/status").json()
     for name in ("One.jpg", "Two.jpg"):
-        saved(client, sent(client, picture(), name)["id"], folder)
+        id = sent(client, picture(), name)["id"]
+        if folder == "new":
+            put_in_new(client, id, "", name.removesuffix(".jpg"), holds="art")
+        else:
+            saved(client, id, folder)
     # Longer than changes gather and pause in tests.
     time.sleep(1)
     after = client.get("/api/scan/status").json()

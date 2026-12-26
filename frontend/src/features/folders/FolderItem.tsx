@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
+import MarkChoice from "@/components/MarkChoice";
 import type { Kind } from "@/lib/completeArtwork";
-import { countText, MARKS, type FolderRow } from "./folderList";
+import { countText, type FolderRow } from "./folderList";
 
 interface FolderItemProps {
   row: FolderRow;
@@ -37,33 +38,13 @@ export default function FolderItem({
         <b>{name}</b>
         <span className="folder-count">{countText(folder)}</span>
       </div>
-      <div
-        className="folder-marks"
-        role="group"
+      <MarkChoice
         aria-label={`What ${name} holds`}
-      >
-        {MARKS.map(({ kind, name: markName }) => {
-          const chosen = folder.kind === kind;
-          // The art root is other until it is marked, which is no folder's doing.
-          const followed = chosen && folder.mark === null && !isRoot;
-          return (
-            <button
-              key={kind}
-              type="button"
-              aria-pressed={chosen}
-              data-followed={followed || undefined}
-              aria-label={
-                followed ? `${markName}, as the folder around it` : undefined
-              }
-              onClick={() =>
-                onMark(chosen && folder.mark === kind && !isRoot ? null : kind)
-              }
-            >
-              {markName}
-            </button>
-          );
-        })}
-      </div>
+        kind={folder.kind}
+        // The art root is other until it is marked, which is no folder's doing.
+        follows={folder.mark === null && !isRoot}
+        onPress={(kind) => onMark(folder.mark === kind && !isRoot ? null : kind)}
+      />
     </li>
   );
 }

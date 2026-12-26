@@ -89,12 +89,41 @@ The form is that of "Edit details" (`DetailsCard`), with the same fields, origin
 
 `FolderPicker` takes the place of the card on every screen, while the picture and its label stay. The focus goes to "Find a folder", but not on a touch screen, and on the way back to the button.
 
-- **A row** is at least 48px high, with the name, the number of works, and at its end the mark: where a folder has one of its own, and on the chosen one, which is filled with ink, what it has or follows. "No mark" when there is none. Folders inside another start 34px further.
+- **A row** is at least 48px high, with the name, the number of works, or "Empty" when no artwork is in it or below it, and at its end the mark: where a folder has one of its own, and on the chosen one, which is filled with ink, what it has or follows. "No mark" when there is none. Folders inside another start 34px further.
 - **Pressing** a folder chooses it, and opens it when it has folders inside. The arrow in front only opens and closes it. The up and down arrow keys move through the rows, and from the first one back to the search.
 - **"Find a folder"** looks in all names, and shows under each where it is. "No folder is called “…”." when there is none.
 - **"Use this folder"** takes it. "Cancel", which is "Back" on the ledge, and Escape change nothing.
 
-### The kind
+### A new folder
+
+"New folder", with a plus, is in the list once (`NewFolderEntry`): under the folder that is chosen, or under the art root while none is, and in line with its name. When a search or a closed folder hides that one, it is at the top. The arrow keys reach it too.
+
+It opens a field, "Name of the new folder", with a cross beside it. Enter takes the name, as "Use this folder" does. Escape and the cross take only the field away. The name stays when another folder is chosen, and then the new one goes in there. An on-screen keyboard never hides the field or the words under it, which the server tells while the user types:
+
+| Typed | Under the field |
+| --- | --- |
+| A good name, or nothing yet | "In “By Artist”. It is made when you add the picture.", or "In your art folder. …" for the art root |
+| AC/DC | "It will be called “AC-DC”." |
+| paul klee | "“Paul Klee” is there already, so the picture goes into that folder." |
+| A name that scans skip | "Artwall skips folders with this name, so the picture would never hang. Choose another name." |
+| ??? | "A folder cannot be called this. Use letters or numbers." |
+
+The last two are in bold with a border of 3px, and "Use this folder" is pale. The folder is only made with the picture.
+
+### What a new or empty folder holds
+
+Under such a folder stands "A new folder. It is made when you add the picture." or "This folder is empty.", and then "What does this folder hold?" (`FolderHolds`) with the three choices of Settings (`MarkChoice`, shared), as wide as the label and 44px high. The field Kind only shows the answer, as in "Art, as its folder". The art root is no such folder.
+
+| The folder | What is chosen | Under it |
+| --- | --- | --- |
+| Follows a mark around it | That one, on `label-line` | "As “By Artist”, the folder around it.", or "As the art folder, …" |
+| Got another answer | That one, filled with ink. Pressing it again takes it back | "This marks the folder, as in Settings." |
+| Nothing around it is marked | Nothing, and the user has to choose | "This counts for everything that you put in it later, too." |
+| Was marked before | That mark, filled with ink | "It was marked before, and still is." |
+
+Side by side, the picture is smaller while this is asked, so that the label under it still fits.
+
+### The kind, in a folder with artwork
 
 What there is to say about it stands under the row with the style, in the whole width of the form.
 
@@ -109,7 +138,7 @@ The name that the file will get, as the server tells it while the user types, an
 
 ### Adding it
 
-"Add picture" always works. A field that is not right goes first, with the words of the edit form. With something missing it goes there, one at a time: the field gets the focus and a border of 3px, with "Choose a folder first." or "Choose what this picture is. Nobody marked its folder yet." in bold under it.
+"Add picture" always works. A field that is not right goes first, with the words of the edit form. With something missing it goes there, one at a time: the field gets the focus and a border of 3px, with "Choose a folder first.", "Choose what this picture is. Nobody marked its folder yet.", or "Choose what this folder holds." in bold under it.
 
 Then it reads "Saving…", the fields have pale borders, and nothing can be changed. Leaving is possible, and the work hangs all the same.
 

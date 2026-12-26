@@ -47,7 +47,9 @@ For a crop, move and zoom the picture behind the Frame. What falls away stays fa
 
 There is a slider as well. You can zoom to 4 times. Only the part that you chose is saved, as a new JPEG, so **you cannot undo a crop later**. The file that you chose stays as it is on your device. The date, the location, and everything else that is in a photo are left out of the crop, apart from its colors. A crop of a moving picture is a still of its first image.
 
-Then choose a folder that has artwork. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone. When nobody marked the folder, Artwall asks what the picture is.
+Then choose a folder. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone. When nobody marked the folder, Artwall asks what the picture is.
+
+You can also choose an empty folder, or make one with **New folder**, which goes into the folder that you chose in the list. Artwall makes it when you add the picture, and not before. When the name is there already, also with other capitals, the picture goes into that folder. Artwall asks **What does this folder hold?** for a new or empty folder. Your answer [marks the folder](#marking-what-your-folders-hold), so it counts for everything that you put in it later. When a folder around it is marked, you do not have to answer.
 
 Fill in what you know, or nothing. The form is the one of **Edit details**, and starts with what your picture tells: its title, artist, and keywords, and what its file name tells when Artwall [reads file names](#reading-file-names). The date of a photo is never taken for the year of the work. **Look it up** works here too. A work without a title is called after its file.
 
