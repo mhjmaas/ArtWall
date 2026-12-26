@@ -107,4 +107,4 @@ To try the app in Home Assistant before a release, copy this repository to its f
 
 ## Release
 
-GitHub Actions tries the image for each pull request, and publishes it for a release. [`image.yml`](../.github/workflows/image.yml) tells the steps.
+GitHub Actions tries the image for each pull request, and publishes it for a release. [Releasing a new version](agents/releasing.md) tells the steps.

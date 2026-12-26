@@ -16,6 +16,10 @@ The repo uses the five canonical triage labels. See `docs/agents/triage-labels.m
 
 Single-context layout: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/domain.md`.
 
+### Releasing
+
+When the user asks for a new version, follow `docs/agents/releasing.md`.
+
 ### Visual design
 
 Use the `impeccable` skill for frontend UI design, refinement, and review. Product context lives in `PRODUCT.md`; `DESIGN.md` has the design rules and tokens, and `docs/design/` the details of each part: read the page of the part you change, and keep it true to the app. Create `.impeccable/` artifacts when establishing or refining a visual surface.
