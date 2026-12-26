@@ -1,8 +1,38 @@
-/* The motion where adding a picture ends. Saved, the form becomes the label of the work,
-   by the rules of detail-edit.css and detail-send.css. Left without adding it, the
+/* Where adding a picture ends. Saved, the form becomes the label of the work, by the
+   rules of detail-edit.css and detail-send.css, and then the card comes up that tells so.
+   Back at the wall, that card goes down again as the label shrinks. Left without adding it, the
    picture recedes as the wall comes back, by those of detail-zoom.css. */
 
 @layer components {
+  /* Further away than what belongs to the work, on top of the space between those. */
+  .added-card {
+    flex: none;
+    margin-top: 20px;
+    padding: 18px 20px 20px;
+    overflow-wrap: anywhere;
+  }
+
+  .added-card h2 {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .added-card p {
+    margin: 4px 0 0;
+  }
+
+  .added-card .button {
+    margin-top: 14px;
+  }
+
+  @media (width >= 40rem) {
+    .added-card {
+      padding: 20px 26px 24px;
+    }
+  }
+
   :root[data-edit^="added"] {
     .adding-hung .framed-picture {
       view-transition-name: edit-artwork;
@@ -18,15 +48,6 @@
 
     .adding-work > .lookup-panel {
       view-transition-name: edit-lookup;
-    }
-
-    /* What stands between the label and its buttons comes along with those. */
-    .detail-side > .detail-sent:not(:empty) {
-      view-transition-name: edit-note;
-    }
-
-    .detail-side > .text-link {
-      view-transition-name: edit-another;
     }
 
     /* The original may arrive on the way, and waits until the move is over. */
@@ -66,13 +87,46 @@
     animation-name: edit-lookup-out;
   }
 
-  :root[data-edit^="added"]::view-transition-new(edit-note),
-  :root[data-edit^="added"]::view-transition-new(edit-another),
   :root[data-edit^="added"]::view-transition-new(edit-actions) {
     animation:
       edit-actions-back var(--duration-edit) var(--ease-glide) both,
       edit-fade-in calc(var(--duration-edit) * 0.6) ease-out
         calc(var(--duration-edit) * 0.4) both;
+  }
+
+  /* Once the label and its buttons are nearly there, because it is the news. */
+  :root[data-edit^="added"]::view-transition-new(edit-added) {
+    animation: added-card-comes calc(var(--duration-edit) * 0.8)
+      var(--ease-settle) both;
+    animation-delay: calc(var(--duration-edit) * 0.8);
+  }
+
+  :root[data-zoom="out"] .added-card {
+    view-transition-name: zoom-added;
+  }
+
+  /* As the label, which it does not shrink with. */
+  :root[data-zoom="out"]::view-transition-group(zoom-added) {
+    z-index: 1;
+  }
+
+  :root[data-zoom="out"]::view-transition-old(zoom-added) {
+    animation: added-card-goes var(--zoom-label-away) ease-in both;
+    animation-delay: 0s;
+  }
+
+  @keyframes added-card-comes {
+    from {
+      opacity: 0;
+      transform: translateY(28px);
+    }
+  }
+
+  @keyframes added-card-goes {
+    to {
+      opacity: 0;
+      transform: translateY(28px);
+    }
   }
 
   :root[data-zoom="out"] {

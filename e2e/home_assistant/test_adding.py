@@ -151,7 +151,7 @@ def test_artwall_restarts_behind_the_gateway(
         choose_folder(frame, "Your art folder itself")
         press_kind(frame, "Art")
         frame.get_by_role("button", name="Add picture").click()
-        expect(frame.get_by_text("Added to your art folder.")).to_be_visible()
+        expect(frame.get_by_text("Added to your art folder")).to_be_visible()
 
 
 def test_a_tiff_gets_its_preview_through_the_gateway(
@@ -179,7 +179,7 @@ def test_a_picture_is_added_through_the_gateway(
         frame.get_by_role("button", name="Use this folder").click()
         press_kind(frame, "Art")
         add_button(frame).click()
-        expect(frame.get_by_text("Added to “Concat (new)”.")).to_be_visible()
+        expect(frame.get_by_text("Added to “Concat (new)”")).to_be_visible()
         assert (art_root / "Concat (new)" / NAME).read_bytes() == chosen["buffer"]
         frame.get_by_role("link", name="Back to wall").click()
         expect_titles(page, 3)
@@ -210,7 +210,7 @@ def test_the_sidebar_loses_nothing(
         expect(folder_button(frame)).to_have_text("Concat (new) #1")
         holds(frame, "Art").click()
         add_button(frame).click()
-        expect(frame.get_by_text("Added to “Concat (new) #1”.")).to_be_visible()
+        expect(frame.get_by_text("Added to “Concat (new) #1”")).to_be_visible()
 
 
 def test_a_new_folder_is_made_through_the_gateway(
@@ -226,7 +226,7 @@ def test_a_new_folder_is_made_through_the_gateway(
         expect(folder_button(frame)).to_have_text("Concat (new) #1-é")
         holds(frame, "Art").click()
         add_button(frame).click()
-        expect(frame.get_by_text("Added to “Concat (new) #1-é”.")).to_be_visible()
+        expect(frame.get_by_text("Added to “Concat (new) #1-é”")).to_be_visible()
         assert (art_root / "Concat (new) #1-é" / "Harbor.png").is_file()
 
 
@@ -250,7 +250,7 @@ def test_a_picture_is_cropped_in_the_frame_of_home_assistant(
         frame.get_by_role("button", name="Use this folder").click()
         press_kind(frame, "Art")
         add_button(frame).click()
-        expect(frame.get_by_text("Added to “Concat (new)”.")).to_be_visible()
+        expect(frame.get_by_text("Added to “Concat (new)”")).to_be_visible()
     with Image.open(art_root / "Concat (new)" / "Harbor.jpg") as image:
         assert image.size == (1792, 1008)
         assert meeting_in(image.convert("RGB")) == pytest.approx((0.5, 0.8), abs=0.005)

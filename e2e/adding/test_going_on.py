@@ -116,7 +116,7 @@ def test_everything_is_as_it_was(
         go_on(page)
 
         add_button(page).click()
-        expect(page.get_by_text("Added to “Nested”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Nested”")).to_be_visible()
         work = stored(page)
         assert (work["title"], work["artist"], work["kind"]) == ("Dusk", None, "other")
         assert (work["year"], work["description"]) == (1901, "A quay at night.")
@@ -272,7 +272,7 @@ def test_a_found_value_keeps_its_source(
         expect(text(page, "Title")).to_have_value("The Bedroom")
         expect(details(page)).to_contain_text("Museum")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert stored(page)["origins"]["title"]["name"] == "Museum"
 
 
@@ -291,7 +291,7 @@ def test_a_new_folder_and_what_it_holds_come_back(
         expect(folder_button(page)).to_have_text("Albums / Harbors")
         expect(holds(page, "Art")).to_have_attribute("aria-pressed", "true")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Harbors”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Harbors”")).to_be_visible()
 
 
 @pytest.mark.parametrize("new", [False, True])

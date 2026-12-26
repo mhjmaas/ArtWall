@@ -12,7 +12,7 @@ const MEASURES = [
   "--screen-color",
 ] as const;
 
-// How long the page holds still for the words about a work that was added, in steps.
+// How long the page holds still for the words on the card about a work that was added, in steps.
 const NOTE_WAIT_MS = 100;
 const NOTE_STEP_MS = 5;
 
@@ -72,14 +72,14 @@ export function moveForSending(open: boolean, change: () => void): void {
  * mat. A crop fills both, so it moves with its frame.
  */
 export function moveForAdded(isCropped: boolean, change: () => void): void {
-  growCard(false, isCropped ? "added-crop" : "added", change, noteThere);
+  growCard(false, isCropped ? "added-crop" : "added", change, addedWordsThere);
 }
 
-/** Wait for the words under the label, which come after the page so that they are
- * announced. They would push the buttons down on the way. */
-async function noteThere(): Promise<void> {
+/** Wait for the words on the card under the label, which come after the page so that they
+ * are announced. The card grows with them, and can leave the label less room. */
+async function addedWordsThere(): Promise<void> {
   for (let waited = 0; waited < NOTE_WAIT_MS; waited += NOTE_STEP_MS) {
-    if (document.querySelector(".detail-sent:not(:empty)")) {
+    if (document.querySelector(".added-card h2")) {
       return;
     }
     await new Promise((resolve) => window.setTimeout(resolve, NOTE_STEP_MS));

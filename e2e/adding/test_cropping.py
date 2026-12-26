@@ -220,7 +220,7 @@ def test_a_picture_that_turns_while_it_is_cropped(page: Page, art_root: Path) ->
     zooms_to(page, "1.0 times")
     go_on(page)
     add_button(page).click()
-    page.get_by_role("button", name="Add another").wait_for()
+    page.get_by_role("button", name="Add another picture").wait_for()
     with Image.open(art_root / "Albums/Harbor.jpg") as image:
         assert image.size == (1792, 1008)
 
@@ -260,6 +260,6 @@ def test_a_crop_of_a_work_on_the_wall(page: Page, art_root: Path) -> None:
     add(page, art_root / "Albums/Dawn.jpg")
     crop_it(page)
     keep(page, art_root)
-    expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+    expect(page.get_by_text("Added to “Albums”")).to_be_visible()
     assert (art_root / "Albums/Dawn.jpg").read_bytes() == before
     assert (art_root / "Albums/Dawn (2).jpg").exists()

@@ -170,7 +170,7 @@ def test_a_picture_from_before_is_offered_once_it_is_allowed(
         expect(go_on_question(page)).to_be_visible()
         answer(page, "Go on")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 def test_without_an_answer_it_says_that(

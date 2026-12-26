@@ -51,6 +51,10 @@
     view-transition-name: edit-actions;
   }
 
+  :root[data-edit] .detail-side > .added-card {
+    view-transition-name: edit-added;
+  }
+
   /* What the form may ask first, in front of the card. */
   :root[data-edit] .question-dialog {
     view-transition-name: edit-question;
@@ -134,6 +138,9 @@
   /* They go as far as the foot of the card and as fast, so it never reaches them. */
   :root:is([data-edit="open"], [data-edit="send-open"])::view-transition-old(
       edit-actions
+    ),
+  :root:is([data-edit="open"], [data-edit="send-open"])::view-transition-old(
+      edit-added
     ) {
     animation:
       edit-actions-away var(--duration-edit) var(--ease-glide) both,
@@ -142,6 +149,9 @@
 
   :root:is([data-edit="close"], [data-edit="send-close"])::view-transition-new(
       edit-actions
+    ),
+  :root:is([data-edit="close"], [data-edit="send-close"])::view-transition-new(
+      edit-added
     ) {
     animation:
       edit-actions-back var(--duration-edit) var(--ease-glide) both,

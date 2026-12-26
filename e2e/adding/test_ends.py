@@ -48,14 +48,15 @@ def fill_in_all(page: Page) -> None:
 
 
 def test_the_form_becomes_the_label_of_the_work(moving: Page) -> None:
-    """The words and the buttons under it come along with its foot."""
+    """The buttons under it come along with its foot, and the card that tells that it
+    was added comes up after them."""
     fill_in_all(moving)
     form = moving.locator(".edit-form").bounding_box()
     saving = watched_move(moving, add_button(moving).click)
     assert saving["old(edit-card)"] == {"edit-fade-out"}
     assert saving["new(edit-card)"] == {"edit-fade-in"}
-    for part in ("edit-note", "edit-another", "edit-actions"):
-        assert saving[f"new({part})"] == COMES_BACK
+    assert saving["new(edit-actions)"] == COMES_BACK
+    assert saving["new(edit-added)"] == {"added-card-comes"}
     # The picture glides by itself, so that the frame can take its shape.
     assert {"old(edit-artwork)", "new(edit-artwork)"} <= saving.keys()
     assert {"old(edit-picture)", "new(edit-picture)"} <= saving.keys()
@@ -64,8 +65,23 @@ def test_the_form_becomes_the_label_of_the_work(moving: Page) -> None:
     shrunk = form["y"] + form["height"] - label["y"] - label["height"]
     assert shrunk > 0
     assert moved_down(moving) == pytest.approx(shrunk, abs=1)
-    expect(moving.get_by_text("Added to “Albums”.")).to_be_visible()
+    expect(moving.get_by_text("Added to “Albums”")).to_be_visible()
     expect(moving.get_by_role("main")).to_be_focused()
+
+
+def test_the_card_goes_on_the_way_back_to_the_wall(moving: Page) -> None:
+    """By itself, beside the label that shrinks. It makes room for the form with the
+    buttons above it."""
+    fill_in_all(moving)
+    watched_move(moving, add_button(moving).click)
+    editing = watched_move(moving, button(moving, "Add details").click)
+    assert editing["old(edit-added)"] == editing["old(edit-actions)"]
+    closing = watched_move(moving, button(moving, "Cancel").click)
+    assert closing["new(edit-added)"] == COMES_BACK
+    seen = watched_zoom(moving, moving.get_by_role("link", name="Back to wall").click)
+    assert moved(seen, "::view-transition-old(zoom-added)") == {"added-card-goes"}
+    assert moved(seen, "::view-transition-old(zoom-label)") == {"zoom-label-shrink"}
+    expect(artwork_link(moving, "Harbor")).to_be_visible()
 
 
 def test_a_crop_moves_with_its_frame(moving: Page) -> None:

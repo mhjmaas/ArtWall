@@ -80,7 +80,7 @@ def test_adding_in_the_last_step_ends_at_the_work(page: Page) -> None:
 
     add_first(page)
 
-    expect(page.get_by_text("Added to “Paintings”.")).to_be_visible()
+    expect(page.get_by_text("Added to “Paintings”")).to_be_visible()
     assert page.request.get("/api/first-setup").json()["finished"]
     page.get_by_role("link", name="Back to wall").click()
     expect(page.locator("#wall [data-artwork-id]")).to_have_count(1)
@@ -138,6 +138,5 @@ def test_with_a_model_the_curator_waits_for_the_first_work_of_art(
         make_folder(page, "Paintings")
         holds(page, "Art").click()
         add_button(page).click()
-        expect(
-            page.get_by_text("Added to “Paintings”. The Curator looks at it soon.")
-        ).to_be_visible()
+        expect(page.get_by_text("Added to “Paintings”")).to_be_visible()
+        expect(page.get_by_text("The Curator looks at it soon.")).to_be_visible()

@@ -91,7 +91,7 @@ def test_the_form_starts_with_what_the_picture_tells(
         expect(text(page, "Title")).to_have_value("Nocturne: Blue")
         expect(button(page, "Remove tag dusk")).to_be_visible()
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
         work = stored(page)
         assert work["filename"] == "Ada Painter - Nocturne - Blue (1931).jpg"
@@ -144,7 +144,7 @@ def test_saving_before_it_arrived_clears_nothing(
         expect(add_button(page)).to_have_text("Saving…")
         wait_until(page, lambda: len(held) == 1, "the page to send the picture")
         held[0].continue_()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         work = stored(page)
         assert (work["title"], work["artist"]) == ("At Sea", "Ada Painter")
         assert work["tags"] == ["boats", "dusk"]
@@ -182,7 +182,7 @@ def test_a_field_that_is_not_right_holds_it_up(
         box(page, "Style").fill("Cubism")
         box(page, "Style").press("Tab")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 def test_nothing_changes_while_it_is_saved(
@@ -246,7 +246,7 @@ def test_looking_it_up(
         button(page, "Use everything found").click()
         text(page, "Year").fill("1890")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         work = stored(page)
         assert work["origins"]["title"]["name"] == "Museum"
         assert work["origins"]["year"] == {"type": "user"}

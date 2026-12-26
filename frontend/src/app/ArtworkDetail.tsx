@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Artwork, RandomChoice } from "@/lib/api";
-import AddAnother from "@/features/adding/AddAnother";
+import AddedCard from "@/features/adding/AddedCard";
+import type { AddedWords } from "@/features/adding/savingApi";
 import type { StartAdding } from "@/features/adding/useFilePicker";
 import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
@@ -42,7 +43,7 @@ import type { FilterState, WallState } from "@/lib/wallState";
 export interface AddedWork {
   artwork: CompleteArtwork;
   /** Where it was added, for the page to say. */
-  words: string;
+  words: AddedWords;
 }
 
 interface ArtworkDetailProps {
@@ -203,17 +204,13 @@ export default function ArtworkDetail({
     swipe(direction === "left" ? "next" : "previous"),
   );
 
-  const news =
-    editing.savedMessage ?? sending.sentMessage ?? sending.failedMessage;
-  // After the page is there, so that it is announced.
-  const addedNote = news || !settled ? null : (added?.words ?? null);
-  const note = sending.open ? null : (news ?? addedNote);
+  const note = sending.open
+    ? null
+    : (editing.savedMessage ?? sending.sentMessage ?? sending.failedMessage);
   const noteRef = useRef<HTMLParagraphElement>(null);
-  const addAnotherRef = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     if (note) {
-      const end = addAnotherRef.current ?? noteRef.current;
-      end?.scrollIntoView({ block: "nearest" });
+      noteRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [note]);
   const startSending = () => {
@@ -386,9 +383,6 @@ export default function ArtworkDetail({
         <p ref={noteRef} role="status" className="detail-sent">
           {form ? null : note}
         </p>
-        {!form && note && note === addedNote && (
-          <AddAnother ref={addAnotherRef} start={addPicture} />
-        )}
         {!sending.open && !form && (
           <div className="detail-actions">
             <StartSending
@@ -405,6 +399,9 @@ export default function ArtworkDetail({
             />
             {favoriteError}
           </div>
+        )}
+        {added && !sending.open && !form && (
+          <AddedCard words={added.words} start={addPicture} />
         )}
       </div>
     </DetailPage>

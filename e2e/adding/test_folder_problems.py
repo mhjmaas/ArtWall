@@ -82,7 +82,7 @@ def test_a_problem_stands_by_the_folder_until_another_one_is_chosen(
         expect(words).to_have_count(0)
         expect_kind(page, "Art")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Nested”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Nested”")).to_be_visible()
 
 
 def test_a_folder_that_is_gone_is_not_in_the_list(
@@ -140,7 +140,7 @@ def test_an_empty_art_folder_is_told_right_after_choosing(
         # Its folders are back as well.
         fill_in(page)
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 def test_a_drive_that_comes_back_has_its_folders_again(
@@ -158,7 +158,7 @@ def test_a_drive_that_comes_back_has_its_folders_again(
         away.rename(art_root / "Albums")
         choose_folder(page, "Albums", "Nested")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Nested”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Nested”")).to_be_visible()
 
 
 def test_an_art_folder_that_turns_out_to_be_empty_later(
@@ -182,4 +182,4 @@ def test_an_art_folder_that_turns_out_to_be_empty_later(
         choose_folder(page, "Your art folder itself")
         expect(words).to_have_count(0)
         add_button(page).click()
-        expect(page.get_by_text("Added to your art folder.")).to_be_visible()
+        expect(page.get_by_text("Added to your art folder")).to_be_visible()

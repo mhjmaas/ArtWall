@@ -76,7 +76,7 @@ def test_the_work_is_told_in_both_steps_and_blocks_nothing(
         assert fits_across(page)
         choose_folder(page, "Albums")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert stored(page)["title"] == "IMG 1"
 
 
@@ -125,7 +125,7 @@ def test_its_details_are_used_and_saved_with_their_origins(
         assert fits_across(page)
         choose_folder(page, "Albums")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         work = stored(page)
         assert {name: work[name] for name in details_of_it} == details_of_it
         assert (work["kind"], work["folder"]) == ("art", "Albums")
@@ -145,7 +145,7 @@ def test_a_value_that_was_looked_up_keeps_its_source(
         button(page, "Close lookup").click()
         text(page, "Year").fill("1931")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         first = stored(page)
         assert first["origins"]["title"]["name"] == "Museum"
 
@@ -157,7 +157,7 @@ def test_a_value_that_was_looked_up_keeps_its_source(
         expect(page.get_by_text("From Museum").first).to_be_visible()
         # Its folder is the one that was used last.
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         second = stored(page)
         assert second["id"] != first["id"]
         assert second["origins"] == first["origins"]
@@ -183,7 +183,7 @@ def test_a_value_that_the_picture_told_too_takes_the_origin_of_the_work(
         use(page, "The Harbor").click()
         choose_folder(page, "Albums")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert stored(page)["origins"]["title"] == {"type": "user"}
 
 
@@ -249,7 +249,7 @@ def test_a_crop_of_the_very_same_file_can_use_its_details(
         expect(note(page, MAY_HAVE)).to_have_count(0)
         choose_folder(page, "Albums")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         work = stored(page)
         assert (work["title"], work["collections"]) == ("A tower", ["Top 10"])
         assert work["id"] != work_at(page, TALL)["id"]
@@ -371,7 +371,7 @@ def test_saving_does_not_wait_for_it_and_nothing_comes_later(
         wait_until(page, lambda: len(held) == 1, "the page to ask")
         expect(note(page, CHECKING)).to_be_visible()
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         expect(details(page)).to_have_count(0)
         expect(page.get_by_text(CHECKING)).to_have_count(0)
         expect(page.get_by_text(MAY_HAVE)).to_have_count(0)

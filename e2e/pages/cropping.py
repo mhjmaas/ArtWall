@@ -133,7 +133,7 @@ def keep(page: Page, art_root: Path) -> Image.Image:
     choose_folder(page, "Albums")
     press_kind(page, "Art")
     add_button(page).click()
-    page.get_by_role("button", name="Add another").wait_for()
+    page.get_by_role("button", name="Add another picture").wait_for()
     (added,) = {
         path
         for path in set(art_root.rglob("*.*")) - before

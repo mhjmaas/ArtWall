@@ -55,7 +55,7 @@ def test_it_tells_how_far_it_is_and_hangs_by_itself(
             expect(add_button(page)).to_have_text("Saving…")
             expect(kind_field(page).get_by_role("button").first).to_be_disabled()
             keep_editing(page).focus()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert (art_root / "Albums/Harbor.bmp").read_bytes() == LARGE["buffer"]
 
 
@@ -97,7 +97,7 @@ def test_going_on_twice_saves_it_once(
                 add_button(page).click()
                 keep_editing(page).click()
             add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert len([url for url in saves if url.endswith("/save")]) == 1
 
 
@@ -113,4 +113,4 @@ def test_a_small_phone_has_room_for_it(
             expect(keep_editing(page)).to_have_text("Edit")
             for part in (keep_editing(page), progress(page), add_button(page)):
                 expect(part).to_be_in_viewport(ratio=1)
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()

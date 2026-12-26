@@ -25,6 +25,8 @@ from pages.adding import (
 )
 from pages.controls import kind_field, press_kind
 from pages.detail import label_of, position_of
+from pages.frames import button, frames_on
+from pages.send_panel import SENT_MESSAGE, open_panel
 from pages.wall import artwork_link, wait_for_artwork, wait_for_titles
 from support.folder_walls import LANDSCAPE_PHONE, PHONE, TABLET
 from support.waiting import wait_until
@@ -65,9 +67,9 @@ def test_the_whole_way(
         press_kind(page, "Art")
         add_button(page).click()
         expect(page.get_by_role("heading", level=1, name="Harbor")).to_be_visible()
-        told = page.get_by_text("Added to “Albums”.")
-        expect(told).to_have_text("Added to “Albums”.")
-        expect(page.get_by_role("button", name="Add another")).to_be_in_viewport()
+        told = page.get_by_text("Added to “Albums”")
+        expect(told).to_have_text("Added to “Albums”")
+        expect(page.get_by_role("button", name="Add another picture")).to_be_in_viewport()
         expect(page.get_by_role("main")).to_be_focused()
         assert "/artwork/" in page.url
         assert (art_root / "Albums/Harbor.jpg").read_bytes() == chosen["buffer"]
@@ -98,7 +100,7 @@ def test_a_second_press_does_nothing_and_nothing_can_be_changed(
         expect(details(page)).to_be_visible()
         assert len(held) == 1
         held[0].continue_()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 def test_leaving_while_it_is_saved_still_hangs_it(
@@ -128,8 +130,8 @@ def test_add_another_goes_on_with_the_same_folder(
         go_on(page)
         choose_folder(page, "Your art folder itself")
         add_button(page).click()
-        expect(page.get_by_text("Added to your art folder.")).to_be_visible()
-        again = page.get_by_role("button", name="Add another")
+        expect(page.get_by_text("Added to your art folder")).to_be_visible()
+        again = page.get_by_role("button", name="Add another picture")
         choose(page, again, picture(900, 600, name="Boats.png"))
         label(page).wait_for()
         go_on(page)
@@ -144,6 +146,35 @@ def test_add_another_goes_on_with_the_same_folder(
         expect(artwork_link(page, "Boats")).to_be_visible()
 
 
+def test_the_card_is_still_there_once_the_work_is_sent(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """So that the user can add one, send it, and add the next."""
+    with (
+        frames_on("Living Room Frame") as (tv,),
+        wall_to_add_to(browser, art_root, tmp_path) as page,
+    ):
+        connected = page.request.post("/api/frames", data={"address": tv.address})
+        assert connected.ok, connected.text()
+        page.reload(wait_until="domcontentloaded")
+        wait_for_artwork(page)
+        add(page, picture(800, 600))
+        go_on(page)
+        choose_folder(page, "Albums")
+        press_kind(page, "Art")
+        add_button(page).click()
+        told = page.get_by_text("Added to “Albums”")
+        expect(told).to_be_visible()
+        open_panel(page)
+        expect(told).to_have_count(0)
+        button(page, "Send now").click()
+        expect(page.get_by_text(SENT_MESSAGE)).to_be_visible()
+        expect(told).to_be_visible()
+        again = page.get_by_role("button", name="Add another picture")
+        choose(page, again, picture(900, 600, name="Boats.png"))
+        label(page).wait_for()
+
+
 def test_the_wall_stays_as_it_was_when_the_search_leaves_it_out(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
@@ -155,7 +186,7 @@ def test_the_wall_stays_as_it_was_when_the_search_leaves_it_out(
         choose_folder(page, "Albums")
         press_kind(page, "Art")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         expect(position_of(page)).to_have_count(0)
         page.get_by_role("link", name="Back to wall").click()
         wait_for_titles(page, ["Dawn"])
@@ -176,7 +207,7 @@ def test_the_very_same_file_leads_to_its_work(
         add_button(page).click()
         wait_until(page, lambda: len(held) == 1, "the page to send the picture")
         held[0].continue_()
-        expect(page.get_by_text("It was added already.")).to_be_visible()
+        expect(page.get_by_text("It was added already")).to_be_visible()
         expect(label_of(page).get_by_role("heading", level=1)).to_have_text("Dawn")
 
 
@@ -203,7 +234,7 @@ def test_a_folder_that_is_gone_is_told_and_another_one_works(
         expect(words).to_have_count(0)
         expect(add_button(page)).to_have_text("Add picture")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 def test_a_picture_that_is_gone_from_the_server_is_sent_again(
@@ -218,4 +249,4 @@ def test_a_picture_that_is_gone_from_the_server_is_sent_again(
         wait_until(page, lambda: len(received(data)) == 1, "the picture to arrive")
         shutil.rmtree(received(data)[0].parent)
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()

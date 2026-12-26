@@ -197,7 +197,7 @@ def test_it_starts_with_the_folder_of_the_wall_or_the_last_one(
         starts_with("/?folder=By+Style%2FRococo", "By Style / Rococo")
         press_kind(page, "Art")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Rococo”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Rococo”")).to_be_visible()
         # Two folders are not one.
         two = "/?folder=Top+10&folder=AI+images"
         to_the_wall = page.get_by_role("link", name="Back to wall")

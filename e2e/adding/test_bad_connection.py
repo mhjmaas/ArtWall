@@ -82,7 +82,7 @@ def test_a_connection_that_comes_back_needs_nothing_of_the_user(
         expect(progress(page)).to_have_text(words)
         expect(progress(page)).to_be_in_viewport(ratio=1)
         connection.come_back()
-        pass_time_until(page, page.get_by_text("Added to “Albums”."))
+        pass_time_until(page, page.get_by_text("Added to “Albums”"))
 
 
 @pytest.mark.parametrize("window", [DESKTOP, PHONE, ZOOMED_IN])
@@ -112,7 +112,7 @@ def test_a_connection_that_stays_away_is_told_by_the_file(
         expect(words).to_be_visible()
         connection.come_back()
         add_button(page).click()
-        expect(page.get_by_text("Added to “Nested”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Nested”")).to_be_visible()
 
 
 def test_a_problem_that_nobody_waits_for_leaves_the_focus_alone(
@@ -152,7 +152,7 @@ def test_a_gateway_that_does_not_reach_artwall_is_no_answer(
         add(page, picture(800, 600))
         fill_in(page, title="Boats")
         add_button(page).click()
-        pass_time_until(page, page.get_by_text("Added to “Albums”."))
+        pass_time_until(page, page.get_by_text("Added to “Albums”"))
 
 
 def test_a_proxy_that_refuses_the_size_is_told_with_it(
@@ -225,7 +225,7 @@ def test_artwall_restarts_all_the_time(
         server.start()
         add_button(page).click()
         # This time nothing had been added.
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert (art_root / "Albums/Harbor.jpg").is_file()
 
 
@@ -253,11 +253,8 @@ def test_an_answer_that_got_lost(
         expect_filled_in(page)
         page.unroute(SAVING)
         add_button(page).click()
-        expect(
-            page.get_by_text(
-                "It was added already, just before the connection dropped."
-            )
-        ).to_be_visible()
+        expect(page.get_by_text("It was added already")).to_be_visible()
+        expect(page.get_by_text("Just before the connection dropped.")).to_be_visible()
         expect(page.get_by_role("heading", level=1, name="Boats")).to_be_visible()
         assert len(list(art_root.rglob("Harbor*"))) == 1
 

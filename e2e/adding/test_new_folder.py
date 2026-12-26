@@ -108,7 +108,7 @@ def test_a_new_folder_follows_the_one_around_it(
         expect(folder_button(page)).to_have_text("By Artist / Clara Lindqvist")
         assert folders_on(art_root) == before
         add_button(page).click()
-        expect(page.get_by_text("Added to “Clara Lindqvist”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Clara Lindqvist”")).to_be_visible()
         assert (art_root / "By Artist/Clara Lindqvist/Harbor.png").is_file()
 
 
@@ -250,7 +250,7 @@ def test_making_one_with_keys_alone(
         expect(folder_button(page)).to_have_text("By Artist / AC-DC")
         holds(page, "Art").press("Enter")
         add_button(page).press("Enter")
-        expect(page.get_by_text("Added to “AC-DC”.")).to_be_visible()
+        expect(page.get_by_text("Added to “AC-DC”")).to_be_visible()
 
 
 def test_cancelling_while_the_name_is_looked_at_changes_nothing(
@@ -297,7 +297,7 @@ def test_an_empty_folder(browser: Browser, art_root: Path, tmp_path: Path) -> No
         expect(holds(page, "Art")).to_have_attribute("aria-pressed", "true")
         holds(page, "Other").click()
         add_button(page).click()
-        expect(page.get_by_text("Added to “Anna Vos”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Anna Vos”")).to_be_visible()
         listed = page.request.get("/api/folders").json()["folders"]
         marks = {one["path"]: one["mark"] for one in listed}
         assert marks["By Artist/Anna Vos"] == "other"
@@ -336,7 +336,7 @@ def test_the_question_has_to_be_answered(
         expect(words).to_have_count(0)
         expect(folder_words(page).last).to_have_text(MARKS)
         add_button(page).click()
-        expect(page.get_by_text("Added to “Klee”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Klee”")).to_be_visible()
 
 
 def test_a_mark_from_before_stays(
@@ -433,7 +433,7 @@ def test_a_new_folder_that_cannot_be_made(
         # What was answered is still there.
         expect(holds(page, "Art")).to_have_attribute("aria-pressed", "true")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Klee”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Klee”")).to_be_visible()
 
 
 def test_a_keyboard_on_the_screen_does_not_hide_the_field(

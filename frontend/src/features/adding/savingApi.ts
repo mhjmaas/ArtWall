@@ -274,20 +274,28 @@ export interface AddedPicture extends SavedPicture {
   afterLostAnswer: boolean;
 }
 
-/** What the page of the work says about it. */
+/** What the page of the work says about a picture that was just added. */
+export interface AddedWords {
+  title: string;
+  note: string | null;
+}
+
 export function addedWords({
   already,
   returned,
   afterLostAnswer,
   waits,
   folder,
-}: AddedPicture): string {
+}: AddedPicture): AddedWords {
   if (already) {
-    return afterLostAnswer
-      ? "It was added already, just before the connection dropped."
-      : "It was added already.";
+    return {
+      title: "It was added already",
+      note: afterLostAnswer ? "Just before the connection dropped." : null,
+    };
   }
   const where = folder ? `“${folderName(folder)}”` : "your art folder";
-  const hangs = returned ? `It is back, in ${where}.` : `Added to ${where}.`;
-  return `${hangs}${waits ? " The Curator looks at it soon." : ""}`;
+  return {
+    title: returned ? `It is back, in ${where}` : `Added to ${where}`,
+    note: waits ? "The Curator looks at it soon." : null,
+  };
 }

@@ -256,7 +256,16 @@ A problem stands in bold by what it is about, and everything in the form stays. 
 
 ## Where it ends
 
-At the page of the work, in the place of the page for adding. Under the label stands "Added to “Top 10”. The Curator looks at it soon.", the second sentence only when it waits for the Curator, and "Added to your art folder." for the art root. For a missing work it is "It is back, in “Top 10”." For the very same file it is "It was added already.", and after an answer that got lost "It was added already, just before the connection dropped." The link "Add another" under it chooses the next picture. Both are there until the user goes on to another work.
+At the page of the work, in the place of the page for adding. A card of its own (`AddedCard`) tells that it was added. It hangs under "Send to Frame" and "Favorite", or under the label where those are on the ledge, 34px away instead of 14px, because it is about what the user did and not about the work. It asks nothing, so it dims nothing and needs no way to close it.
+
+| What happened | Heading | Under it |
+| --- | --- | --- |
+| Added to a folder | Added to “Top 10” | "The Curator looks at it soon.", only when it waits for the Curator |
+| Added to the art root | Added to your art folder | The same |
+| A missing work returned | It is back, in “Top 10” | The same |
+| The very same file | It was added already | After an answer that got lost: "Just before the connection dropped." |
+
+Its outlined button "Add another picture" chooses the next one. The card makes room for the form and for the panel with the mats, and is there again after them, also once the work is sent, until the user goes on to another work.
 
 "Wall" leads to where the work hangs. When the search or the filters leave it out, the wall is as it was.
 

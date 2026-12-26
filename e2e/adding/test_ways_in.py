@@ -57,7 +57,7 @@ def test_where_the_menu_stands_alone_it_starts_with_adding(
         choose_folder(page, "Albums")
         press_kind(page, "Art")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 def test_closing_the_choice_ends_at_the_menu_button(
@@ -144,7 +144,7 @@ def test_the_first_picture_is_added_from_the_empty_wall(
         choose_folder(page, "Your art folder itself")
         press_kind(page, "Art")
         add_button(page).click()
-        expect(page.get_by_text("Added to your art folder.")).to_be_visible()
+        expect(page.get_by_text("Added to your art folder")).to_be_visible()
         page.get_by_role("link", name="Back to wall").click()
         artwork_link(page, "Harbor").wait_for()
 

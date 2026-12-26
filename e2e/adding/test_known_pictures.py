@@ -106,7 +106,7 @@ def test_a_crop_of_it_hangs_beside_it(
         expect(text(page, "Title")).to_have_value("")
         choose_folder(page, "Albums")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert work_at(page, "Albums/Tall.png") == before
         assert work_at(page, "Albums/Tall (2).jpg")["width"] == 896
 
@@ -161,7 +161,7 @@ def test_a_missing_work_comes_back_with_its_details(
         text(page, "Year").fill("1931")
         assert fits_across(page)
         add_button(page).click()
-        expect(page.get_by_text("It is back, in “Nested”.")).to_be_visible()
+        expect(page.get_by_text("It is back, in “Nested”")).to_be_visible()
         work = stored(page)
         assert (work["title"], work["year"], work["tags"]) == (
             "Mine",
@@ -232,7 +232,7 @@ def test_an_ai_image_says_why_it_is_one(
         press_kind(page, "Art")
         expect_kind(page, "AI image, as its folder")
         add_button(page).click()
-        expect(page.get_by_text("It is back, in “Albums”.")).to_be_visible()
+        expect(page.get_by_text("It is back, in “Albums”")).to_be_visible()
         assert stored(page)["kind"] == "ai-image"
 
 
@@ -293,7 +293,7 @@ def test_what_is_stored_is_shown_before_it_is_saved(
         expect(page.get_by_text("An AI image, because of")).to_be_visible()
         assert missing_works(page) == 1
         add_button(page).click()
-        expect(page.get_by_text("It is back, in “Albums”.")).to_be_visible()
+        expect(page.get_by_text("It is back, in “Albums”")).to_be_visible()
 
 
 @pytest.mark.parametrize("said", ["Art", None])
@@ -313,7 +313,7 @@ def test_a_folder_inside_the_empty_one_keeps_its_own_mark(
             holds(page, said).click()
         expect(page.get_by_text("An AI image, because of")).to_be_visible()
         add_button(page).click()
-        expect(page.get_by_text("It is back, in “Box”.")).to_be_visible()
+        expect(page.get_by_text("It is back, in “Box”")).to_be_visible()
         assert stored(page)["kind"] == "ai-image"
 
 
@@ -330,7 +330,7 @@ def test_a_file_that_turned_up_meanwhile_is_not_added_again(
         (art_root / BLUE_RAY).write_bytes(chosen["buffer"])
         assert page.request.post("/api/rescan").ok
         add_button(page).click()
-        expect(page.get_by_text("It was added already.")).to_be_visible()
+        expect(page.get_by_text("It was added already")).to_be_visible()
         expect(page.get_by_role("heading", level=1, name="Blue Ray")).to_be_visible()
 
 
@@ -361,5 +361,5 @@ def test_a_work_that_went_missing_meanwhile_is_told_before_it_comes_back(
         expect(text(page, "Title")).to_have_value("Mine")
         expect(text(page, "Year")).to_have_value("1931")
         add_button(page).click()
-        expect(page.get_by_text("It is back, in “Albums”.")).to_be_visible()
+        expect(page.get_by_text("It is back, in “Albums”")).to_be_visible()
         assert stored(page)["artist"] == "Ada"

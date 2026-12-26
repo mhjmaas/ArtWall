@@ -104,9 +104,9 @@ def test_after_adding_it_the_next_one_starts_anew(
         add(page, picture(800, 600))
         fill_in(page, title="Dusk")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
         assert kept(page) is None
-        again = page.get_by_role("button", name="Add another")
+        again = page.get_by_role("button", name="Add another picture")
         choose(page, again, picture(900, 600, name="Boats.png"))
         expect(hung(page)).to_be_visible()
         expect(go_on_question(page)).to_have_count(0)
@@ -198,7 +198,7 @@ def test_adding_works_without_storage(
         expect(leave_question(page)).to_be_visible()
         answer(page, "Stay")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 def test_another_can_be_chosen_while_artwall_does_not_answer(
@@ -264,4 +264,4 @@ def test_a_picture_that_goes_meanwhile_makes_room_for_another(
         go_on(page)
         expect(text(page, "Title")).to_have_value("Dusk")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()

@@ -231,7 +231,7 @@ def test_staying_goes_on_sending_it(
             expect(leave_question(page)).to_contain_text(ON_ITS_WAY)
             answer(page, "Stay")
             expect(add_button(page)).to_have_text("Saving…")
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        expect(page.get_by_text("Added to “Albums”")).to_be_visible()
 
 
 @pytest.mark.parametrize("reply", ["Leave", "Stay"])
@@ -261,7 +261,7 @@ def test_it_waits_for_the_answer_when_it_arrives_meanwhile(
         assert not (art_root / "Albums/Harbor.png").exists()
         answer(page, reply)
         if reply == "Stay":
-            expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+            expect(page.get_by_text("Added to “Albums”")).to_be_visible()
             return
         at_the_wall(page)
         wait_until_dropped(page, tmp_path)
