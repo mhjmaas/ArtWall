@@ -20,6 +20,10 @@ Single-context layout: root `GLOSSARY.md` and `docs/adr/`. See `docs/agents/doma
 
 When the user asks for a new version, follow `docs/agents/releasing.md`.
 
+### Pull requests
+
+When the user asks for a pull request, follow `docs/agents/pull-requests.md` and use `.github/PULL_REQUEST_TEMPLATE.md` for the body.
+
 ### Visual design
 
 Use the `impeccable` skill for frontend UI design, refinement, and review. Product context lives in `PRODUCT.md`; `DESIGN.md` has the design rules and tokens, and `docs/design/` the details of each part: read the page of the part you change, and keep it true to the app. Create `.impeccable/` artifacts when establishing or refining a visual surface.
