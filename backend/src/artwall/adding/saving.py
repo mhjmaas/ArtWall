@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from artwall.adding.cropping import Crop
 from artwall.adding.details import before_the_form, checked_changes
 from artwall.adding.exceptions import (
     PictureGoneError,
@@ -25,7 +26,13 @@ from artwall.adding.exceptions import (
 )
 from artwall.adding.folders import FolderToChoose, folder_on_disk, folders_to_choose
 from artwall.adding.limits import DISK_FULL
-from artwall.adding.names import FileName, TakenNames, first_free, name_of_work
+from artwall.adding.names import (
+    FileName,
+    TakenNames,
+    first_free,
+    name_of_crop,
+    name_of_work,
+)
 from artwall.adding.waiting import PicturesToAdd, StoredPicture
 from artwall.adding.writing import FileBeingAdded, take_away_unfinished
 from artwall.art_root.new_picture import NewPicture, ToldDetails
@@ -154,11 +161,15 @@ class Saving:
         """Return the folders to choose from. It can take long on a network share."""
         return folders_to_choose(self._art_root, self._catalog.folder_marks)
 
-    def name_in(self, id_: str, folder: str | None, typed: TypedName) -> NameToGet:
-        """Return the name that a picture would get in a folder now, or in any without
-        one. Raises PictureGoneError and SavingProblemError."""
+    def name_in(
+        self, id_: str, folder: str | None, typed: TypedName, cropped: bool
+    ) -> NameToGet:
+        """Return the name that a picture or its crop would get in a folder now, or in
+        any without one. Raises PictureGoneError and SavingProblemError."""
         stored = self._pictures.about(id_)
         name = typed.name_of(stored)
+        if cropped:
+            name = name_of_crop(name)
         if folder is None:
             return NameToGet(name.numbered(1), numbered=False)
         with _problems_with(folder):
@@ -169,10 +180,15 @@ class Saving:
         return NameToGet(name.numbered(number), numbered=number > 1)
 
     def save(
-        self, id_: str, folder: str, kind: ArtworkKind | None, details: dict[str, Any]
+        self,
+        id_: str,
+        folder: str,
+        kind: ArtworkKind | None,
+        details: dict[str, Any],
+        crop: Crop | None,
     ) -> SavedPicture:
-        """Add a picture to a folder with the details that the user changed, or return
-        the work that it is already.
+        """Add a picture to a folder, whole or cropped, with the details that the user
+        changed, or return the work that it is already.
 
         Raises PictureGoneError, SavingProblemError, and HTTPException for a field that
         is not right, and then nothing changed."""
@@ -186,7 +202,14 @@ class Saving:
                 self._catalog, self._recent, stored.told, details, kind
             )
             try:
-                work = self._add(original, stored, folder, edit)
+                name = _name_after(
+                    stored, with_changes(before_the_form(stored.told), edit)
+                )
+                if crop is None:
+                    work = self._add(original, stored, folder, edit, name)
+                else:
+                    with self._pictures.cropped(id_, crop) as part:
+                        work = self._add(part, stored, folder, edit, name_of_crop(name))
                 already = False
             except AlreadyThereError as error:
                 found = self._catalog.find(error.artwork_id)
@@ -204,6 +227,7 @@ class Saving:
         stored: StoredPicture,
         folder: str,
         edit: ArtworkEdit,
+        name: FileName,
     ) -> ArtworkRecord:
         try:
             sha256 = file_sha256(original)
@@ -219,7 +243,7 @@ class Saving:
                 NewPicture(original, sha256, stored.told),
                 place,
                 folder,
-                _name_after(stored, with_changes(before_the_form(stored.told), edit)),
+                name,
             )
             try:
                 with _problems_with_own_disk():

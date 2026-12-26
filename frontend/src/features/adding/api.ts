@@ -17,9 +17,13 @@ export const ADDRESS = "/api/pictures-to-add";
 export interface ReceivedPicture {
   id: string;
   details: ToldDetails;
-  format: string;
-  /** A mark says how it stands upright. */
-  turned: boolean;
+  /** Browsers may show it on its side. */
+  needs_preview: boolean;
+  /** It is an animation. */
+  moves: boolean;
+  /** It tells when and where the photo was taken. */
+  has_date: boolean;
+  has_place: boolean;
   /** As it is seen, upright. */
   width: number;
   height: number;
@@ -40,8 +44,10 @@ function isReceivedPicture(value: unknown): value is ReceivedPicture {
     isRecord(value) &&
     typeof value.id === "string" &&
     isToldDetails(value.details) &&
-    typeof value.format === "string" &&
-    typeof value.turned === "boolean" &&
+    typeof value.needs_preview === "boolean" &&
+    typeof value.moves === "boolean" &&
+    typeof value.has_date === "boolean" &&
+    typeof value.has_place === "boolean" &&
     isFiniteNumber(value.width) &&
     value.width > 0 &&
     isFiniteNumber(value.height) &&

@@ -34,17 +34,28 @@ A link to the wall or to an artwork holds the search and filters, so whoever ope
 
 **Add a picture**, the plus on the ledge, hangs a picture from your device on the wall. It takes one picture at a time, as BMP, GIF, JPEG, PNG, TIFF, or WebP, of 200 MB at most. For many pictures, copy them into your art folder.
 
-First you see the picture as a Frame would show it. It is saved exactly as it is, and that includes the date and location in a phone photo.
+First you see the picture as a Frame would show it. Keep it whole, or choose **Crop to 16:9** to fill the Frame. A whole picture is saved exactly as it is, and that includes the date and location in a phone photo.
+
+For a crop, move and zoom the picture behind the Frame. What falls away stays faint on the wall around it, and Artwall says how much is left.
+
+| | Mouse or trackpad | Touch | Keyboard, on the Frame |
+| --- | --- | --- | --- |
+| **Move** | Drag | Drag with one finger | Arrow keys, and with Shift in larger steps |
+| **Zoom** | Scroll, or pinch | Pinch | `+` and `-` |
+| **Zoom in on a spot, and out again** | Double click | Double tap | |
+| **Start over** | | | `0` |
+
+There is a slider as well. You can zoom to 4 times. Only the part that you chose is saved, as a new JPEG, so **you cannot undo a crop later**. The file that you chose stays as it is on your device. The date, the location, and everything else that is in a photo are left out of the crop, apart from its colors. A crop of a moving picture is a still of its first image.
 
 Then choose a folder that has artwork. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone. When nobody marked the folder, Artwall asks what the picture is.
 
 Fill in what you know, or nothing. The form is the one of **Edit details**, and starts with what your picture tells: its title, artist, and keywords, and what its file name tells when Artwall [reads file names](#reading-file-names). The date of a photo is never taken for the year of the work. **Look it up** works here too. A work without a title is called after its file.
 
-**Saved as** shows the name that the file will get. With an artist and a title, that is `Anna Vos - Lighthouse at Sunset (1931).jpg`. Otherwise the file keeps its name. Characters that some drives refuse are left out of the name, and stay in the title. The file never takes the place of another one: when the name is taken, it gets a number. The name does not change when you edit the details later.
+**Saved as** shows the name that the file will get. With an artist and a title, that is `Anna Vos - Lighthouse at Sunset (1931).jpg`. Otherwise the file keeps its name. A crop always ends in `.jpg`. Characters that some drives refuse are left out of the name, and stay in the title. The file never takes the place of another one: when the name is taken, it gets a number. The name does not change when you edit the details later.
 
 Nothing is in your art folder until you press **Add picture**. From then on it is a work like all others: the Curator looks at it if it is art, before the rest of its queue, and you can send it to your Frame. It fills in what is missing and leaves alone what you filled in, cleared, or took from a source. When you filled in the artist, year, style, and description, the work is **Checked by you**, and the Curator does not look at it.
 
-The very same file is never added twice. When it is on the wall already, Artwall shows you that work.
+The very same file is never added twice. When it is on the wall already, Artwall shows you that work. A crop of it is a work of its own, and hangs beside it.
 
 ## Searching and filtering
 

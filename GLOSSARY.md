@@ -104,6 +104,10 @@ _Avoid_: vocabulary, taxonomy, categories
 A picture that a user chose to add and has not saved yet. It waits with Artwall, outside the art root, until it is saved or cancelled, or until a day after it was last used. It is no artwork yet.
 _Avoid_: upload, pending artwork
 
+**Crop**:
+The 16:9 part of a picture that a user chose while adding it. Artwall saves it as a file of its own, and keeps neither the rest of the picture nor where the crop was.
+_Avoid_: cutout, edit, trim
+
 **Kind**:
 What a picture is: Art, AI image, or Other. It is what the marks of its folders say, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Of different marks, AI images wins over Other, and both win over Art. A picture that moves out of an AI images or Other folder does not become Art by that. Only art is ever sent to a model.
 _Avoid_: type, category

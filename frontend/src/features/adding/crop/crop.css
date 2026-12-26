@@ -1,0 +1,109 @@
+/* Cropping a picture that is added. The Frame stands still, and the rest of the picture
+   is faint on the wall around it. */
+
+@layer components {
+  /* As large as the Frame's screen, for the picture that goes on outside it. It ends at
+     the label where that hangs below the Frame, and else goes on behind it. */
+  .crop-rest {
+    position: absolute;
+    inset: var(--wall-frame-width);
+    clip-path: inset(
+      -100vmax -100vmax calc(-1 * var(--frame-room) - var(--wall-frame-width))
+    );
+    pointer-events: none;
+  }
+
+  .crop-rest img {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .adding-frame[data-cropping] {
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+  }
+
+  .adding-frame[data-held] {
+    cursor: grabbing;
+  }
+
+  .adding-frame[data-cropping] .crop-rest {
+    pointer-events: auto;
+  }
+
+  .adding-frame[data-cropping] .crop-rest img {
+    opacity: 0.3;
+  }
+
+  .crop-choice:has(:disabled) label:has(:disabled) {
+    color: color-mix(in srgb, var(--surface-ink) 40%, transparent);
+  }
+
+  .crop-choice input:disabled {
+    cursor: default;
+  }
+
+  .adding-words .crop-left {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .crop-zoom {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .crop-zoom input {
+    appearance: none;
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    margin: 0;
+    background: linear-gradient(var(--surface-ink), var(--surface-ink)) center /
+      100% 1.5px no-repeat;
+    cursor: pointer;
+  }
+
+  .crop-zoom input::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 28px;
+    background: var(--surface-ink);
+  }
+
+  .crop-zoom input::-moz-range-thumb {
+    width: 16px;
+    height: 28px;
+    border: 0;
+    border-radius: 0;
+    background: var(--surface-ink);
+  }
+
+  .crop-start-over {
+    align-self: flex-start;
+  }
+
+  @media (hover: hover) {
+    .crop-choice label:has(:disabled):hover {
+      background: transparent;
+    }
+  }
+
+  /* The label hangs beside the Frame. */
+  @media (width >= 35rem) and (height < 40rem) and (orientation: landscape) {
+    .crop-rest {
+      clip-path: none;
+    }
+  }
+
+  @media (width >= 75rem) and (height >= 40rem) {
+    .crop-rest {
+      clip-path: none;
+    }
+  }
+}

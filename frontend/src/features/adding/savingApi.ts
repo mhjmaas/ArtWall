@@ -11,6 +11,7 @@ import {
 import { toAddress } from "@/lib/navigation/addressText";
 import { folderName } from "@/lib/wallSections";
 import { ADDRESS } from "./api";
+import type { CropParts } from "@/features/adding/crop/geometry";
 
 /** A folder on the disk that has artwork, or the art root, whose path is empty. */
 export interface FolderToChoose {
@@ -84,6 +85,7 @@ export function requestName(
   id: string,
   folder: string | null,
   typed: TypedName,
+  cropped: boolean,
   signal: AbortSignal,
 ): Promise<NameToGet> {
   const told = Object.entries({ ...typed, ...(folder !== null && { folder }) })
@@ -93,7 +95,7 @@ export function requestName(
     })
     .join("&");
   return requestValidated(
-    `${ADDRESS}/${id}/name?${told}`,
+    `${ADDRESS}/${id}/name?cropped=${cropped}&${told}`,
     { signal },
     isNameToGet,
   );
@@ -125,15 +127,18 @@ export interface ChangedDetails {
 /** A browser refuses more than 64 KiB for a page that is left. */
 const MOST_KEPT_ALIVE = 60_000;
 
-/** Add a picture to a folder. Without a kind, what it is follows the folder. */
+/** Add a picture to a folder, whole without a crop. Without a kind, what it is follows
+ * the folder. */
 export function savePicture(
   id: string,
   folder: string,
   { changes: { kind = null, ...details }, found }: ChangedDetails,
+  crop: CropParts | null,
 ): Promise<SavedPicture> {
   const body = JSON.stringify({
     folder,
     kind,
+    crop,
     details: { ...details, found },
   });
   return requestValidated(
@@ -157,10 +162,22 @@ export interface SavingProblem {
   unanswered: boolean;
 }
 
-const ABOUT_FILE = ["missing-work", "own-disk-full"];
+const ABOUT_FILE = ["missing-work", "own-disk-full", "crop-refused"];
+
+/** The browser showed the picture on its side while it was cropped, so what was chosen
+ * is another part of it. */
+export class TurnedSinceError extends Error {}
 
 /** Tell why a picture was not saved, in the server's words if it told. */
 export function savingProblemOf(error: unknown): SavingProblem {
+  if (error instanceof TurnedSinceError) {
+    return {
+      about: "file",
+      message:
+        "This picture was on its side while you cropped it. Go back and crop it again.",
+      unanswered: false,
+    };
+  }
   if (!(error instanceof RequestError)) {
     return {
       about: "file",

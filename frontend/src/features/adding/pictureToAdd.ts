@@ -18,6 +18,8 @@ export interface ShownPicture {
   src: string;
   width: number;
   height: number;
+  /** It is the preview that the server made, and not the file itself. */
+  isPreview: boolean;
 }
 
 export interface PictureToAdd {
@@ -26,6 +28,11 @@ export interface PictureToAdd {
   id: string | null;
   /** What it tells about the work. Null until all of it arrived. */
   details: ToldDetails | null;
+  /** The rest is known by then too. It is an animation. */
+  moves: boolean;
+  /** It tells when and where the photo was taken. */
+  hasDate: boolean;
+  hasPlace: boolean;
   /** Null until the browser can show it, or when Artwall does not take it. */
   shown: ShownPicture | null;
   /** The browser cannot show the file itself, so it waits for the server's preview. */
@@ -46,11 +53,16 @@ export interface PictureTask {
 }
 
 /** Load a picture, which fails when the browser cannot show it. */
-function load(src: string): Promise<ShownPicture> {
+function load(src: string, isPreview: boolean): Promise<ShownPicture> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () =>
-      resolve({ src, width: image.naturalWidth, height: image.naturalHeight });
+      resolve({
+        src,
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+        isPreview,
+      });
     image.onerror = () => reject(new Error("This picture cannot be shown"));
     image.src = src;
   });
@@ -68,6 +80,9 @@ export function startPicture(
     file,
     id: null,
     details: null,
+    moves: false,
+    hasDate: false,
+    hasPlace: false,
     shown: null,
     needsPreview: false,
     isTiff: false,
@@ -77,10 +92,10 @@ export function startPicture(
   let dropped = false;
   let sending: PictureSending | null = null;
   const addresses: string[] = [];
-  const show = (content: Blob) => {
+  const show = (content: Blob, isPreview: boolean) => {
     const src = URL.createObjectURL(content);
     addresses.push(src);
-    return load(src);
+    return load(src, isPreview);
   };
   let own: Promise<ShownPicture | null> = Promise.resolve(null);
 
@@ -95,17 +110,22 @@ export function startPicture(
     const attempt = sendPicture(file, (sent) => change({ sent }));
     sending = attempt;
     try {
-      const { id, details, format, turned, width, height } =
-        await attempt.received;
-      change({ id, details });
-      // Every browser turns a JPEG upright, but Chromium for one no WebP.
-      let shown = turned && format !== "JPEG" ? null : await own;
+      const received = await attempt.received;
+      const { id, details, width, height } = received;
+      change({
+        id,
+        details,
+        moves: received.moves,
+        hasDate: received.has_date,
+        hasPlace: received.has_place,
+      });
+      let shown = received.needs_preview ? null : await own;
       if (!shown && !dropped) {
         const preview = await requestPreview(id);
-        shown = dropped ? null : await show(preview);
+        shown = dropped ? null : await show(preview, true);
       }
       if (shown) {
-        change({ shown: { src: shown.src, width, height } });
+        change({ shown: { ...shown, width, height } });
       }
     } catch (error: unknown) {
       const problem = problemOf(error, file);
@@ -124,7 +144,7 @@ export function startPicture(
       return;
     }
     change({ isTiff: format === "TIFF" });
-    own = show(file).catch(() => null);
+    own = show(file, false).catch(() => null);
     void send();
     const shown = await own;
     if (!latest.problem?.aboutFile) {

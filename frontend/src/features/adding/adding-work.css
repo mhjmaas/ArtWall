@@ -46,6 +46,11 @@
     );
   }
 
+  /* What is transparent becomes black in a crop. */
+  .adding-hung[data-cropped] .picture-opening {
+    background: #000;
+  }
+
   /* Above the evening light that falls around the frame. */
   .adding-work > :is(.edit-form, .lookup-panel, .folder-picker) {
     position: relative;

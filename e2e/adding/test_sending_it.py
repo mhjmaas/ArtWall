@@ -293,6 +293,8 @@ def test_the_keyboard_goes_all_the_way(
         label(page).wait_for()
         expect(page.get_by_role("main")).to_be_focused()
         page.keyboard.press("Tab")
+        expect(page.get_by_role("radio", name="Whole picture")).to_be_focused()
+        page.keyboard.press("Tab")
         expect(page.get_by_role("button", name="Cancel")).to_be_focused()
         page.keyboard.press("Enter")
         wait_for_artwork(page)

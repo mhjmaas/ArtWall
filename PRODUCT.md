@@ -31,7 +31,7 @@ Artwork is stored on the user's local filesystem. The first interface is a stand
 Confirmed for the first release:
 
 - Browse, search, and explore a local artwork collection.
-- Add a picture from the app, and save it in the art folder.
+- Add a picture from the app, cropped to 16:9 or whole, and save it in the art folder.
 - Send selected artwork directly to Frame TVs, each with a name, one of them the favorite.
 - Run as a standalone web app, in Docker, and as a Home Assistant App.
 - Use FastAPI with TypeScript, React, and TailwindCSS, built with Vite and managed with pnpm.

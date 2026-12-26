@@ -3,19 +3,22 @@ import { requestName, type NameToGet, type TypedName } from "./savingApi";
 
 const WHILE_TYPING_MS = 250;
 
-/** Ask the server what the picture would be called in a folder, with what is typed in
+/** Ask the server what the picture or its crop would be called in a folder, with what is typed in
  * the form. Null until it told, and when it cannot tell: saving it says why. */
 export function useNameToGet(
   id: string | null,
   folder: string | null,
   { title, artist, year }: TypedName,
+  cropped: boolean,
 ): NameToGet | null {
   const [found, setFound] = useState<{
     id: string;
     folder: string | null;
+    cropped: boolean;
     name: NameToGet;
   } | null>(null);
-  const isFirst = found?.id !== id || found.folder !== folder;
+  const isFirst =
+    found?.id !== id || found.folder !== folder || found.cropped !== cropped;
   useEffect(() => {
     if (id === null) {
       return;
@@ -26,9 +29,10 @@ export function useNameToGet(
         id,
         folder,
         { title, artist, year },
+        cropped,
         controller.signal,
       ).then(
-        (name) => setFound({ id, folder, name }),
+        (name) => setFound({ id, folder, cropped, name }),
         () => undefined,
       );
     const timer = window.setTimeout(ask, isFirst ? 0 : WHILE_TYPING_MS);
@@ -36,7 +40,7 @@ export function useNameToGet(
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [id, folder, title, artist, year]);
+  }, [id, folder, title, artist, year, cropped]);
   if (found === null || found.id !== id) {
     return null;
   }

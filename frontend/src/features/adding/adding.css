@@ -46,6 +46,8 @@
   .adding-main {
     position: relative;
     container-type: inline-size;
+    /* Of a picture that is cropped, the rest can be much larger than the page. */
+    overflow: clip;
     display: flex;
     flex: 1 0 auto;
     flex-direction: column;
@@ -63,16 +65,18 @@
         var(--wall-frame-width)
     );
 
-    position: relative;
-    flex: none;
-    width: var(--picture-width);
-    height: var(--hung-height);
     /* The label below is about 410px with all that it can say. */
-    margin-block: clamp(
+    --frame-room: clamp(
       48px,
       (var(--wall-height) - 410px - var(--hung-height)) / 2,
       160px
     );
+
+    position: relative;
+    flex: none;
+    width: var(--picture-width);
+    height: var(--hung-height);
+    margin-block: var(--frame-room);
   }
 
   .adding-picture {

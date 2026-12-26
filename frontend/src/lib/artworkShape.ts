@@ -2,7 +2,8 @@ import type { Artwork } from "./api";
 
 export type StoredShape = Pick<Artwork, "width" | "height" | "orientation">;
 
-const SCREEN_RATIO = 16 / 9;
+/** The shape of the Frame. */
+export const SCREEN_RATIO = 16 / 9;
 /** A crop to 16:9 loses at most this share of a picture that still fits. */
 const FITS_LOSS = 0.02;
 

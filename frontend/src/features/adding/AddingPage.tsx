@@ -1,20 +1,20 @@
 import { useEffect, useRef } from "react";
 import CardFoot from "@/components/CardFoot";
-import FramedPicture, {
-  BARE_SCREEN,
-  type ScreenView,
-} from "@/components/FramedPicture";
+import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { fitsFrame } from "@/lib/artworkShape";
 import { usePageKeys } from "@/lib/keyboard";
 import AddingLedge from "./AddingLedge";
+import CropFrame from "@/features/adding/crop/CropFrame";
+import type { Cropping } from "@/features/adding/crop/useCrop";
 import PictureLabel from "./PictureLabel";
 import type { PictureToAdd } from "./pictureToAdd";
-import { BESIDE, BLACK_FINISH } from "./steps";
+import { BESIDE } from "./steps";
 import { useFilePicker } from "./useFilePicker";
 
 interface AddingPageProps {
   picture: PictureToAdd;
+  cropping: Cropping;
   /** How the favorite Frame shows a work that does not fit it. */
   screen: ScreenView;
   /** Settings is open over the page, which waits as it is. */
@@ -27,9 +27,11 @@ interface AddingPageProps {
   onClose: () => void;
 }
 
-/** The first step of adding a picture: how it looks on the Frame. */
+/** The first step of adding a picture: how it looks on the Frame,
+ * whole or cropped. */
 export default function AddingPage({
   picture,
+  cropping,
   screen,
   covered,
   wallHref,
@@ -95,31 +97,15 @@ export default function AddingPage({
         <p className="adding-step">Step 1 of 2</p>
       </AddingLedge>
       <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>
-        <div
-          className="adding-frame"
-          data-refused={problem?.aboutFile || undefined}
-        >
-          <FramedPicture
-            // Another picture does not glide out of the mat of the last one.
-            key={shown ? "shown" : "empty"}
-            className="adding-picture"
-            artwork={{
-              sha256: BLACK_FINISH,
-              width: shown?.width ?? null,
-              height: shown?.height ?? null,
-              orientation: null,
-            }}
-            state={shown ? "loaded" : "loading"}
-            image={
-              shown
-                ? { src: shown.src, alt: "Your picture", draggable: false }
-                : { alt: "" }
-            }
-            screen={shown ? (fitsFrame(shown) ? BARE_SCREEN : screen) : undefined}
-          />
-        </div>
+        <CropFrame
+          shown={shown}
+          refused={problem?.aboutFile ?? false}
+          screen={shown && fitsFrame(shown) ? BARE_SCREEN : screen}
+          cropping={cropping}
+        />
         <PictureLabel
           picture={picture}
+          cropping={cropping}
           offersMats={screen.color !== null}
           foot={
             beside && (

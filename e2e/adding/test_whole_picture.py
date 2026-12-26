@@ -26,6 +26,7 @@ from pages.adding import (
     tools,
     wall_to_add_to,
 )
+from pages.cropping import STORED
 from pages.frames import frame_id, wall_with_frames
 from support.fake_frame import FakeFrame
 from support.files import file_snapshot
@@ -191,18 +192,6 @@ RED_AT = """async (image) => {
     };
     return [isRed(0.2, 0.2), isRed(0.8, 0.2), isRed(0.2, 0.8), isRed(0.8, 0.8)];
 }"""
-
-STORED = {
-    1: None,
-    2: Image.Transpose.FLIP_LEFT_RIGHT,
-    3: Image.Transpose.ROTATE_180,
-    4: Image.Transpose.FLIP_TOP_BOTTOM,
-    5: Image.Transpose.TRANSPOSE,
-    6: Image.Transpose.ROTATE_90,
-    7: Image.Transpose.TRANSVERSE,
-    8: Image.Transpose.ROTATE_270,
-}
-"""How a picture is stored that each mark turns upright."""
 
 
 @pytest.mark.parametrize("format", ["JPEG", "PNG", "WEBP"])

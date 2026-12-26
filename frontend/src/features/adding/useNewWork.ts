@@ -3,10 +3,12 @@ import { RequestError } from "@/lib/api";
 import type { Kind, ToldDetails } from "@/lib/completeArtwork";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { thumbnailCache } from "@/lib/thumbnailCache";
+import type { CropParts } from "@/features/adding/crop/geometry";
 import type { PictureToAdd } from "./pictureToAdd";
 import {
   savePicture,
   savingProblemOf,
+  TurnedSinceError,
   type AddedPicture,
   type ChangedDetails,
   type FolderToChoose,
@@ -54,6 +56,8 @@ export interface NewWork {
 
 interface NewWorkOptions {
   picture: PictureToAdd;
+  /** What stays of it, or null when all of it does. */
+  crop: CropParts | null;
   chosen: ChosenPicture;
   /** The one folder that the wall is filtered to, if it is exactly one. */
   wallFolder: string | null;
@@ -78,6 +82,7 @@ async function awaitThumbnail({ artwork }: AddedPicture): Promise<void> {
 /** Where the picture goes, and saving it there. */
 export function useNewWork({
   picture,
+  crop,
   chosen,
   wallFolder,
   ownKind,
@@ -121,8 +126,12 @@ export function useNewWork({
       throw new Error("No folder is chosen");
     }
     const saveIt = async () => {
-      const { id, details } = await chosen.startSaving();
-      return savePicture(id, folder.path, detailsFor(details));
+      const received = await chosen.startSaving();
+      if (crop && !picture.shown?.isPreview && received.needs_preview) {
+        throw new TurnedSinceError();
+      }
+      const details = detailsFor(received.details);
+      return savePicture(received.id, folder.path, details, crop);
     };
     let saved;
     try {

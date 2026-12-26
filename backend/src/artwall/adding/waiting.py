@@ -22,10 +22,12 @@ from pathlib import Path
 from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
 
+from artwall.adding.cropping import Crop, write_crop
 from artwall.adding.exceptions import (
     PictureGoneError,
     PictureRefusedError,
     disk_full,
+    own_disk_full,
     too_large,
 )
 from artwall.adding.limits import DISK_FULL, MAX_BYTES, MIN_FREE_BYTES
@@ -40,6 +42,7 @@ KEPT_SECONDS = 24 * 60 * 60
 LOOK_EVERY_SECONDS = 60 * 60
 _FOLDER = "pictures-to-add"
 _ORIGINAL = "original"
+_CROP = "crop"
 _ABOUT = "about.json"
 _ID = re.compile(r"[0-9a-f]{32}")
 # Requests come in small parts. Each write takes a turn on another thread.
@@ -162,6 +165,28 @@ class PicturesToAdd:
             finally:
                 with self._dropping:
                     self._being_saved = None
+
+    @contextmanager
+    def cropped(self, id_: str, crop: Crop) -> Iterator[Path]:
+        """Hand out a file with only a part of a picture, which goes afterwards. Only
+        the one who saves it calls this. Raises PictureGoneError, and
+        SavingProblemError for a part that cannot be or a disk without room."""
+        folder = self._root / id_
+        if free_bytes(self._root) < MIN_FREE_BYTES:
+            raise own_disk_full()
+        try:
+            try:
+                with self._reading:
+                    write_crop(folder / _ORIGINAL, crop, folder / _CROP)
+            except FileNotFoundError as error:
+                raise PictureGoneError(id_) from error
+            except OSError as error:
+                if error.errno in DISK_FULL:
+                    raise own_disk_full() from error
+                raise
+            yield folder / _CROP
+        finally:
+            (folder / _CROP).unlink(missing_ok=True)
 
     def keep_answer(self, id_: str, artwork_id: str) -> None:
         """Keep which work a picture became, in place of its file. Only the one who

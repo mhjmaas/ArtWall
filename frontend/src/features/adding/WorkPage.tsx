@@ -13,6 +13,8 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePageKeys } from "@/lib/keyboard";
 import AddingLedge from "./AddingLedge";
 import FileDestination from "./FileDestination";
+import { croppedStyle } from "@/features/adding/crop/pictureStyle";
+import type { Cropping } from "@/features/adding/crop/useCrop";
 import FolderPicker from "@/features/adding/folders/FolderPicker";
 import type { PictureToAdd } from "./pictureToAdd";
 import type { FolderToChoose, TypedName } from "./savingApi";
@@ -29,6 +31,7 @@ export interface FormSlots {
 
 interface WorkPageProps {
   picture: PictureToAdd;
+  cropping: Cropping;
   work: NewWork;
   /** What the file is named after. */
   typed: TypedName;
@@ -52,6 +55,7 @@ interface WorkPageProps {
 /** The second step of adding a picture: what it is, and where it goes. */
 export default function WorkPage({
   picture,
+  cropping,
   work,
   typed,
   saving,
@@ -84,6 +88,13 @@ export default function WorkPage({
   const kindRef = useRef<HTMLSelectElement>(null);
   const { shown, problem: notSent } = picture;
   const { folder, missing, problem, stops } = work;
+  const { isOn: isCropped, size, crop, saved } = cropping;
+  const shape = {
+    width: shown?.width ?? null,
+    height: shown?.height ?? null,
+    ...(isCropped && saved),
+    orientation: null,
+  };
 
   useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
   useLayoutEffect(() => {
@@ -188,6 +199,7 @@ export default function WorkPage({
   const destination = (
     <FileDestination
       picture={picture}
+      crop={isCropped ? saved : null}
       work={work}
       typed={typed}
       saving={saving}
@@ -214,15 +226,20 @@ export default function WorkPage({
         aria-busy={saving}
         data-from={from}
       >
-        <div className="adding-side" style={pictureRatio(shape(shown))}>
-          <div className="adding-hung">
+        <div className="adding-side" style={pictureRatio(shape)}>
+          <div className="adding-hung" data-cropped={isCropped || undefined}>
             <FramedPicture
               className="adding-picture"
-              artwork={{ sha256: BLACK_FINISH, ...shape(shown) }}
+              artwork={{ sha256: BLACK_FINISH, ...shape }}
               state={shown ? "loaded" : "loading"}
               image={
                 shown
-                  ? { src: shown.src, alt: "Your picture", draggable: false }
+                  ? {
+                      src: shown.src,
+                      alt: "Your picture",
+                      draggable: false,
+                      style: isCropped ? croppedStyle(size, crop) : undefined,
+                    }
                   : { alt: "" }
               }
             />
@@ -268,12 +285,4 @@ export default function WorkPage({
       </main>
     </div>
   );
-}
-
-function shape(shown: PictureToAdd["shown"]) {
-  return {
-    width: shown?.width ?? null,
-    height: shown?.height ?? null,
-    orientation: null,
-  };
 }

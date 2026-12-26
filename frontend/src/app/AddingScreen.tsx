@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import AddingPage from "@/features/adding/AddingPage";
+import { useCrop } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { kindWords } from "@/features/adding/kindWords";
 import type { AddedPicture } from "@/features/adding/savingApi";
@@ -99,8 +100,10 @@ export default function AddingScreen({
   });
   const ownKind = form?.draft.kind || null;
   const saving = form?.saving ?? false;
+  const cropping = useCrop(picture);
   const work = useNewWork({
     picture,
+    crop: cropping.parts,
     chosen,
     wallFolder: selectedFolders.length === 1 ? selectedFolders[0] : null,
     ownKind,
@@ -131,6 +134,7 @@ export default function AddingScreen({
         <AddingPage
           covered={covered}
           picture={picture}
+          cropping={cropping}
           screen={startingScreen(sender)}
           wallHref={wallHref}
           onChoose={(file) => {
@@ -162,6 +166,7 @@ export default function AddingScreen({
     <div hidden={covered}>
       <WorkPage
         picture={picture}
+        cropping={cropping}
         work={work}
         typed={form.draft}
         saving={saving}

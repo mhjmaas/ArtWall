@@ -114,10 +114,14 @@ def save(
     id: str,
     folder: str = "Albums",
     kind: str | None = "art",
+    crop: Any = None,
     **details: Any,
 ) -> httpx.Response:
-    """Ask to add a picture to a folder, with the details that the user changed."""
+    """Ask to add a picture to a folder, with the details that the user changed, whole
+    or only a part of it."""
     wanted = {"folder": folder, "kind": kind, "details": details}
+    if crop is not None:
+        wanted["crop"] = crop
     return client.post(f"{ADDRESS}/{id}/save", json=wanted)
 
 
@@ -126,20 +130,34 @@ def saved(
     id: str,
     folder: str = "Albums",
     kind: str | None = "art",
+    crop: Any = None,
     **details: Any,
 ) -> Any:
     """Add a picture to a folder, and return the answer with its work."""
-    answer = save(client, id, folder, kind, **details)
+    answer = save(client, id, folder, kind, crop, **details)
     assert answer.status_code == 200, answer.text
     return answer.json()
 
 
+def cropped(settings: Settings, work: dict[str, Any]) -> Image.Image:
+    """Return the picture that a crop was saved as."""
+    image = Image.open(settings.art_root / work["relative_path"])
+    image.load()
+    return image
+
+
 def name_for(
-    client: TestClient, id: str, folder: str | None = "Albums", **typed: str
+    client: TestClient,
+    id: str,
+    folder: str | None = "Albums",
+    cropped: bool = False,
+    **typed: str,
 ) -> Any:
-    """Return the name that a picture would get in a folder, or in any, with what is
-    typed in the form."""
+    """Return the name that a picture or its crop would get in a folder, or in any, with
+    what is typed in the form."""
     params = {} if folder is None else {"folder": folder and to_address(folder)}
+    if cropped:
+        params["cropped"] = "true"
     params |= {field: text and to_address(text) for field, text in typed.items()}
     answer = client.get(f"{ADDRESS}/{id}/name", params=params)
     assert answer.status_code == 200, answer.text

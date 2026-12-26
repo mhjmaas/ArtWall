@@ -109,7 +109,7 @@ This page has what holds everywhere. The details of each part are in [`docs/desi
 | [The ledge and the menu](docs/design/ledge-and-menu.md) | The ledge and its map, the foot of a card, and the menu |
 | [Finding art](docs/design/finding-art.md) | The filter drawer, its options, and the filter tokens |
 | [One artwork](docs/design/artwork.md) | An artwork's page and label, the edit form, and looking details up |
-| [Adding art](docs/design/adding-art.md) | Where it starts, the picture on the Frame, the folder and the kind, where it ends, and what is refused |
+| [Adding art](docs/design/adding-art.md) | Where it starts, the picture on the Frame, the crop, the folder and the kind, where it ends, and what is refused |
 | [Sending and Frames](docs/design/sending.md) | The send button, mats, several Frames, and connecting them |
 | [Settings](docs/design/settings.md) | The page, its parts, and the metadata sources |
 | [The Curator at work](docs/design/curator.md) | What it shows while it works, and trying the first works |
@@ -240,7 +240,7 @@ Frames settle, and controls change quickly. What travels across the screen start
 
 - **Do** put controls on the ledge and words on a label. What finishes the work in a card is at the foot of that card, where the window has room for cards beside each other.
 - **Do** take colors from the surface instead of naming a light in a component.
-- **Do** show the whole artwork, in its own shape. Only the small covers of options and pictures of results are cropped.
+- **Do** show the whole artwork, in its own shape. Only the small covers of options and pictures of results are cropped. A user can crop a picture while adding it, and what is saved is then the whole artwork.
 
 ### Don't:
 

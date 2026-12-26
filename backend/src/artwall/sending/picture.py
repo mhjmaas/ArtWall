@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from io import BytesIO
 
-from PIL import Image, ImageCms, ImageOps
+from PIL import Image, ImageChops, ImageCms, ImageOps
 
 MAX_BYTES = 10_000_000
 """What FrameDeck found that every Frame takes."""
@@ -68,12 +68,32 @@ def on_ground(image: Image.Image, color: str) -> Image.Image:
     """Return the picture without transparency, on what would show through it."""
     if image.mode.startswith("I;16"):
         # Converting it would cut off all but the darkest grays.
-        image = image.convert("I").point(lambda gray: gray / 256).convert("L")
+        clear = image.info.get("transparency")
+        seen = image.convert("I").point(lambda gray: gray / 256).convert("RGB")
+        if clear is not None:
+            seen.paste(color, mask=_with_gray(image, clear))
+        return seen
+    clear = image.info.get("transparency")
+    if isinstance(clear, tuple) and max(clear) > 255:
+        # Pillow makes 8 bits of the 16 of each color, but not of the one that is clear.
+        image = image.copy()
+        image.info["transparency"] = tuple(one >> 8 for one in clear)
     if "A" not in image.getbands() and "transparency" not in image.info:
         return image.convert("RGB")
     image = image.convert("RGBA")
     ground = Image.new("RGBA", image.size, color)
     return Image.alpha_composite(ground, image).convert("RGB")
+
+
+def _with_gray(image: Image.Image, gray: int) -> Image.Image:
+    """Return a mask of the pixels with one gray of 16 bits. Pillow only compares 8, so
+    each half of them is compared by itself."""
+    halves = Image.frombytes("LA", image.size, image.tobytes("raw", "I;16")).split()
+    low, high = (
+        half.point([255 if one == wanted else 0 for one in range(256)])
+        for half, wanted in zip(halves, (gray & 255, gray >> 8), strict=True)
+    )
+    return ImageChops.darker(low, high)
 
 
 def _as_jpeg(image: Image.Image) -> bytes:

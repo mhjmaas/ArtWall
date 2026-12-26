@@ -41,6 +41,7 @@ _STATUS = {
 _PROBLEM_STATUS = {
     SavingProblemKind.FOLDER_REFUSED: 422,
     SavingProblemKind.KIND_MISSING: 422,
+    SavingProblemKind.CROP_REFUSED: 422,
     SavingProblemKind.FOLDER_FULL: 507,
     SavingProblemKind.OWN_DISK_FULL: 507,
 }
@@ -126,11 +127,15 @@ def create_adding_router(
         title: Annotated[Addressed | None, Query(max_length=4096)] = None,
         artist: Annotated[Addressed | None, Query(max_length=4096)] = None,
         year: Annotated[Addressed | None, Query(max_length=100)] = None,
+        cropped: bool = False,
     ) -> NameToGetOut:
         """Tell the name that a picture would get in a folder, or in any without one,
-        with these details. One that is left out is as the picture came."""
+        with these details, whole or cropped. One that is left out is as the picture
+        came."""
         try:
-            found = saving.name_in(picture_id, folder, TypedName(title, artist, year))
+            found = saving.name_in(
+                picture_id, folder, TypedName(title, artist, year), cropped
+            )
         except PictureGoneError as error:
             raise _gone() from error
         except SavingProblemError as problem:
@@ -142,7 +147,11 @@ def create_adding_router(
         """Add a picture to a folder, or return the work that it is already."""
         try:
             saved = saving.save(
-                picture_id, wanted.folder, wanted.kind, wanted.details
+                picture_id,
+                wanted.folder,
+                wanted.kind,
+                wanted.details,
+                wanted.crop and wanted.crop.as_crop(),
             )
         except PictureGoneError as error:
             raise _gone() from error

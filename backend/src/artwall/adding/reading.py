@@ -62,6 +62,8 @@ class PictureFacts:
     has_place: bool
     """Whether a photo tells when and where it was taken, which goes along when the
     file is saved as it is."""
+    needs_preview: bool = False
+    """It is turned, and not every browser shows it upright by itself."""
 
 
 def read_picture(path: Path) -> PictureFacts:
@@ -137,6 +139,7 @@ def _facts(image: Image.Image, format_: str) -> PictureFacts:
     turned_already = ExifTags.Base.Orientation in own_marks
     if orientation in (5, 6, 7, 8) and not turned_already:
         width, height = height, width
+    turned = orientation in range(2, 9)
     details = exif.get_ifd(ExifTags.IFD.Exif)
     place = exif.get_ifd(ExifTags.IFD.GPSInfo)
     return PictureFacts(
@@ -144,11 +147,20 @@ def _facts(image: Image.Image, format_: str) -> PictureFacts:
         width=width,
         height=height,
         moves=format_ in _CAN_MOVE and bool(getattr(image, "is_animated", False)),
-        turned=orientation in range(2, 9),
+        turned=turned,
+        needs_preview=turned and not (format_ == "JPEG" and _is_marked_in_exif(image)),
         has_date=any(details.get(tag) for tag in _DATES)
         or bool(exif.get(ExifTags.Base.DateTime)),
         has_place=ExifTags.GPS.GPSLatitude in place,
     )
+
+
+def _is_marked_in_exif(image: Image.Image) -> bool:
+    """Tell whether the EXIF says how a picture stands upright, which every browser
+    follows in a JPEG. Pillow also follows its XMP, and no browser does."""
+    exif = Image.Exif()
+    exif.load(image.info.get("exif", b""))
+    return ExifTags.Base.Orientation in exif
 
 
 def make_preview(path: Path) -> bytes:

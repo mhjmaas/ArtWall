@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from io import BytesIO
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
@@ -35,6 +36,7 @@ def test_a_picture_waits_outside_the_art_root(
         "turned": False,
         "has_date": False,
         "has_place": False,
+        "needs_preview": False,
         "details": {"title": None, "artist": None, "year": None, "tags": []},
     }
     # Byte for byte.
@@ -149,3 +151,28 @@ def test_the_date_and_the_place_of_a_photo_are_told(client: TestClient) -> None:
     assert (told["has_date"], told["has_place"]) == (True, False)
     told = sent(client, picture(exif=placed))
     assert (told["has_date"], told["has_place"]) == (False, True)
+
+
+@pytest.mark.parametrize(
+    ("format", "exif", "xmp", "needs"),
+    [
+        ("JPEG", True, False, False),
+        ("JPEG", False, False, False),
+        ("PNG", True, False, True),
+        ("WEBP", True, False, True),
+        # Artwall follows it, and no browser does.
+        ("JPEG", False, True, True),
+    ],
+)
+def test_whether_browsers_need_the_preview_to_show_it_upright(
+    client: TestClient, format: str, exif: bool, xmp: bool, needs: bool
+) -> None:
+    how: dict[str, Any] = {}
+    if exif:
+        how["exif"] = Image.Exif()
+        how["exif"][274] = 6
+    if xmp:
+        how["xmp"] = b'<rdf:Description tiff:Orientation="6"/>'
+    told = sent(client, picture(format, (320, 200), **how))
+    assert told["needs_preview"] is needs
+    assert (told["width"] == 200) is (exif or xmp)

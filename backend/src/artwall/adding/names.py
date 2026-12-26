@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from collections.abc import Collection
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import count
 
 # What every drive and network share takes, in UTF-8.
@@ -83,6 +83,11 @@ class TakenNames:
         return (
             _alike(_parts(name)[0]) in self.before_endings or _alike(name) in self.whole
         )
+
+
+def name_of_crop(whole: FileName) -> FileName:
+    """Return the name for a crop of a picture, which is always a new JPEG."""
+    return replace(whole, ending=f".{_ENDINGS['JPEG'][0]}")
 
 
 def cleaned_name(name: str, format_: str) -> FileName:

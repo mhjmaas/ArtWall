@@ -6,15 +6,46 @@ Part of the [design system](../../DESIGN.md), which has the tokens and the rules
 
 ## Step 1, the picture
 
-`AddingPage` hangs the picture whole on a Frame of 16:9, in the black finish, with a label that starts with "Your picture". The picture shows at once from the user's device, and is sent to Artwall meanwhile, which nothing shows.
+`AddingPage` hangs the picture on a Frame of 16:9, in the black finish, with a label that starts with "Your picture". Under that is the choice between "Whole picture" and "Crop to 16:9", side by side (`.segments`). Every picture starts whole. The picture shows at once from the user's device, and is sent to Artwall meanwhile, which nothing shows.
 
-| The picture | On the Frame | On the label |
+| The whole picture | On the Frame | On the label |
 | --- | --- | --- |
 | Does not fit 16:9 | With the mat that the send panel starts with on the favorite Frame, or Shadowbox in Polar without a Frame or while its mats are not known | "Nothing is cut off. On the Frame it starts with a mat around it." |
 | Does not fit, and the TV lists no mats | On black | "Nothing is cut off. Your Frame offers no mats, so the rest of its screen stays black." |
 | Fits, so a crop would lose at most 2% | Without a mat, with thin black lines at two sides | "It fits the Frame, so it needs no mat." |
 
-A picture below 1920 wide and below 1080 high gets a note on `note`: "It has 800 × 600 pixels, and the Frame shows 3,840 × 2,160. It can look soft there." It never blocks.
+A whole picture below 1920 wide and below 1080 high gets a note on `note`: "It has 800 × 600 pixels, and the Frame shows 3,840 × 2,160. It can look soft there." It never blocks.
+
+### Cropping
+
+The parts are in `features/adding/crop/`. The Frame stands still, and the user moves and zooms the picture behind it. The rest of the picture is at 30% on the wall around the Frame. It goes on behind the label and the ledge, or ends at the label where that hangs under the Frame. Nothing is drawn on the picture. The crop always fills the Frame: moving and zooming stop at the edges of the picture.
+
+The first crop is the widest one, from the middle. It is kept while the user goes to "Whole picture" and back, or to the second step and back.
+
+| | Mouse or trackpad | Touch | Keyboard, on the Frame | On the label |
+| --- | --- | --- | --- | --- |
+| **Move** | Drag | Drag with one finger | Arrow keys, by 3% of the Frame, and with Shift by 15%. The right arrow shows more of the right side | |
+| **Zoom** | The wheel or a pinch, at the pointer | Pinch with two fingers, at the point between them | `+`, `=`, and `-`, by 10% | A slider with equal steps for equal factors, whose arrow keys go by 10%, and "Zoom out" and "Zoom in", by 25% |
+| **Zoom in on a spot** | Double click, to 2 times, and again back to the widest | Double tap, the same | | |
+| **Start over** | | | `0` | "Start over", pale while there is nothing to undo |
+
+- **Limits:** from 1 to 4 times the widest crop, but never below 16 × 9 pixels. For a picture that is narrower or lower than that, "Crop to 16:9" is pale and cannot be chosen.
+- **The page** does not scroll or zoom while the pointer or the fingers are on the picture, which includes the faint rest. Keys with Ctrl, Alt, or Command stay the browser's.
+- **The Frame** takes the keys once it has the focus. It is an `application` for screen readers, which would else keep the arrow keys for themselves, with the name "The crop. Arrow keys move it, plus and minus zoom, 0 starts over." The slider says how far, such as "2.0 times".
+
+**On the label**, how much is left, in bold, which is read out when it changes. It is the nearest of these:
+
+| Left | Words |
+| --- | --- |
+| Below 7.5% | Only a small part of the picture is left. |
+| To a third | Only a tenth, a fifth, a quarter, or a third of the picture is left. |
+| Above that | Two fifths, Half, Three fifths, Two thirds, Three quarters, Four fifths, or Nine tenths of the picture is left. |
+| Above 94% | Nearly all of the picture is left. |
+| Above 98.5% | All of the picture is left. |
+
+Under it, in the soft color, what to do: "Drag the picture up or down, or zoom in." for a tall picture at its widest, "Drag the picture left or right, or zoom in." for a wide one, "Zoom in to crop it closer." for one of 16:9, and "Drag the picture to move it." once it is zoomed in.
+
+Two notes come on `note` at the end, and never block: "This crop has 1,008 × 567 pixels, and the Frame shows 3,840 × 2,160. It can look soft there." below 1920 × 1080, and "This picture moves. The crop is a still of its first image."
 
 ### Places and sizes
 
@@ -26,7 +57,7 @@ The Frame has the same place and size for every picture, and the label only grow
 
 ### A picture that the browser cannot show
 
-Only Safari shows a TIFF. The page finds out by trying, and not by which browser it is. A picture that is stored on its side, in another format than JPEG, waits for the preview as well, because not every browser turns it. The Frame is empty then, in `picture-loading`, and the label says "Sending your picture, 62%" above a 6px bar, and "This browser cannot show a TIFF, so Artwall makes a preview of it first." The preview then takes its place.
+Only Safari shows a TIFF. The page finds out by trying, and not by which browser it is. A picture that is stored on its side, in another format than JPEG, waits for the preview as well, because not every browser turns it. If it was cropped before that, the crop starts over, and saving it says "This picture was on its side while you cropped it. Go back and crop it again." The Frame is empty then, in `picture-loading`, and the label says "Sending your picture, 62%" above a 6px bar, and "This browser cannot show a TIFF, so Artwall makes a preview of it first." The preview then takes its place.
 
 ### On to the second step
 
@@ -38,7 +69,7 @@ Only Safari shows a TIFF. The page finds out by trying, and not by which browser
 
 ## Step 2, what it is and where it goes
 
-`WorkPage` hangs the picture in a black frame of its own shape, as it will on the wall. `adding-work.css` has the sizes.
+`WorkPage` hangs the picture in a black frame of its own shape, as it will on the wall. A crop hangs in 16:9. `adding-work.css` has the sizes.
 
 - **Side by side**, from 1200px wide and 640px high: the card "Details" is 440px wide, 34px beside the picture, where the edit form hangs too. With the lookup open it is 400px wide, and the lookup 344px, 34px beside it. 30px under the picture, a label of its own has the folder and the name of the file: beside each other when the picture is at least 540px wide, and else below each other, 320 to 440px wide. "Back" and "Add picture" are at the foot of the card.
 - **Stacked**, in smaller windows: the picture is 300px wide, or 168px on phones, above the card. The lookup takes the place of the card. The folder and the name are at the end of the card, after a line, and the buttons are on the ledge. When the folder has no mark, "Choose the kind" under it leads back up to that field.
@@ -74,7 +105,7 @@ What there is to say about it stands under the row with the style, in the whole 
 
 ### Saved as
 
-The name that the file will get, as the server tells it while the user types, and "Your own file, unchanged, with 4,032 × 3,024 pixels." When it gets a number: "Another picture in this folder has this name, so this one gets a number."
+The name that the file will get, as the server tells it while the user types, and "Your own file, unchanged, with 4,032 × 3,024 pixels." For a crop, the name ends in `.jpg`, with "A new JPEG of 3,024 × 1,701 pixels." and, for what the photo has of them, "The date and place of the photo are left out." When it gets a number: "Another picture in this folder has this name, so this one gets a number."
 
 ### Adding it
 

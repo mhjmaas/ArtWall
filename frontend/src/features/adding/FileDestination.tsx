@@ -1,14 +1,26 @@
 import { useId, type Ref } from "react";
 import { folderLabel } from "@/features/adding/folders/folderTree";
+import type { Size } from "@/features/adding/crop/geometry";
+import { count } from "./count";
 import type { PictureToAdd } from "./pictureToAdd";
 import type { NewWork } from "./useNewWork";
 import type { TypedName } from "./savingApi";
 import { useNameToGet } from "./useNameToGet";
 
-const count = (pixels: number) => pixels.toLocaleString("en");
+/** Say what a crop is saved as, and what it leaves out of the photo. */
+function cropWords(crop: Size, { hasDate, hasPlace }: PictureToAdd): string {
+  const left = [hasDate && "date", hasPlace && "place"].filter(Boolean);
+  const without =
+    left.length > 0 &&
+    `The ${left.join(" and ")} of the photo ${left.length > 1 ? "are" : "is"} left out.`;
+  const made = `A new JPEG of ${count(crop.width)} × ${count(crop.height)} pixels.`;
+  return without ? `${made} ${without}` : made;
+}
 
 interface FileDestinationProps {
   picture: PictureToAdd;
+  /** The size that a crop is saved with. Null: the picture is kept whole. */
+  crop: Size | null;
   work: NewWork;
   /** What the file is named after. */
   typed: TypedName;
@@ -23,6 +35,7 @@ interface FileDestinationProps {
 /** Where the file of the picture goes, and what it is called there. */
 export default function FileDestination({
   picture,
+  crop,
   work,
   typed,
   saving,
@@ -33,7 +46,7 @@ export default function FileDestination({
 }: FileDestinationProps) {
   const id = useId();
   const { folder, problem, missing, asksKind } = work;
-  const name = useNameToGet(picture.id, folder?.path ?? null, typed);
+  const name = useNameToGet(picture.id, folder?.path ?? null, typed, crop !== null);
   const loading = work.list.folders === null && work.list.error === null;
   const wrong =
     missing === "folder"
@@ -100,8 +113,9 @@ export default function FileDestination({
         ) : (
           shown && (
             <p className="adding-say">
-              Your own file, unchanged, with {count(shown.width)} ×{" "}
-              {count(shown.height)} pixels.
+              {crop
+                ? cropWords(crop, picture)
+                : `Your own file, unchanged, with ${count(shown.width)} × ${count(shown.height)} pixels.`}
             </p>
           )
         )}

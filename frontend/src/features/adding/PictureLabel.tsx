@@ -1,12 +1,11 @@
 import type { ReactNode } from "react";
 import { fitsFrame } from "@/lib/artworkShape";
+import CropControls from "@/features/adding/crop/CropControls";
+import KeepChoice from "@/features/adding/crop/KeepChoice";
+import type { Cropping } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd, ShownPicture } from "./pictureToAdd";
 import type { PictureProblem } from "./problems";
-
-/** What a Frame shows, and what a picture needs one way or the other to be sharp. */
-const SHARP = { width: 1920, height: 1080 };
-
-const count = (pixels: number) => pixels.toLocaleString("en");
+import SoftNote, { SHARP } from "./SoftNote";
 
 function Problem({ problem, file }: { problem: PictureProblem; file: File }) {
   return (
@@ -62,10 +61,7 @@ function WholePicture({
     <>
       <p>{words}</p>
       {width < SHARP.width && height < SHARP.height && (
-        <p className="adding-note">
-          It has {count(width)} × {count(height)} pixels, and the Frame shows
-          3,840 × 2,160. It can look soft there.
-        </p>
+        <SoftNote what="It" size={shown} />
       )}
     </>
   );
@@ -73,6 +69,7 @@ function WholePicture({
 
 interface PictureLabelProps {
   picture: PictureToAdd;
+  cropping: Cropping;
   /** The favorite Frame has mats, as far as is known. */
   offersMats: boolean;
   /** What finishes the step, where that is not on the ledge. */
@@ -82,6 +79,7 @@ interface PictureLabelProps {
 /** What there is to say about the picture that is being added. */
 export default function PictureLabel({
   picture,
+  cropping,
   offersMats,
   foot,
 }: PictureLabelProps) {
@@ -93,10 +91,13 @@ export default function PictureLabel({
       ) : (
         <div className="adding-words">
           <h1>Your picture</h1>
-          {shown ? (
+          <KeepChoice {...cropping} />
+          {!shown && needsPreview && <Waiting picture={picture} />}
+          {shown && !cropping.isOn && (
             <WholePicture shown={shown} offersMats={offersMats} />
-          ) : (
-            needsPreview && <Waiting picture={picture} />
+          )}
+          {shown && cropping.isOn && (
+            <CropControls cropping={cropping} moves={picture.moves} />
           )}
         </div>
       )}

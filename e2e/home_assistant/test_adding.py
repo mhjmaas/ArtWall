@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 
 import pytest
+from PIL import Image
 from playwright.sync_api import Browser, expect
 
 from pages.adding import (
@@ -22,6 +23,7 @@ from pages.adding import (
     plus,
     received,
 )
+from pages.cropping import at, crop_it, four_colors, meeting_in
 from pages.home_assistant import expect_titles, inside, opened_panel
 from support import home_assistant
 from support.files import make_image
@@ -107,3 +109,29 @@ def test_a_picture_is_added_through_the_gateway(
         assert (art_root / "Concat (new)" / NAME).read_bytes() == chosen["buffer"]
         frame.get_by_role("link", name="Back to wall").click()
         expect_titles(page, 3)
+
+
+def test_a_picture_is_cropped_in_the_frame_of_home_assistant(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    make_image(art_root / "Concat (new)" / "Bay.png", (40, 20, 30))
+    with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
+        expect_titles(page, 2)
+        frame = inside(page)
+        choose(page, plus(frame), four_colors((1800, 2400)))
+        crop_it(frame)
+        # Where the mouse is in the window is not where it is in the frame.
+        page.mouse.move(*at(frame, 0.5, 0.5))
+        page.mouse.down()
+        page.mouse.move(*at(frame, 0.5, 0.8))
+        page.mouse.up()
+        go_on(frame)
+        folder_button(frame).click()
+        folder_row(frame, "Concat").click()
+        frame.get_by_role("button", name="Use this folder").click()
+        frame.get_by_label("Kind").select_option("Art")
+        add_button(frame).click()
+        expect(frame.get_by_text("Added to “Concat (new)”.")).to_be_visible()
+    with Image.open(art_root / "Concat (new)" / "Harbor.jpg") as image:
+        assert image.size == (1792, 1008)
+        assert meeting_in(image.convert("RGB")) == pytest.approx((0.5, 0.8), abs=0.005)

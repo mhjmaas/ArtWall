@@ -6,6 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from artwall.adding.cropping import Crop
 from artwall.adding.folders import FolderToChoose
 from artwall.adding.waiting import PictureToAdd
 from artwall.artworks.record import ArtworkKind
@@ -32,6 +33,7 @@ class PictureToAddOut(BaseModel):
     turned: bool
     has_date: bool
     has_place: bool
+    needs_preview: bool
     details: ToldDetailsOut
     """What the form starts with."""
 
@@ -49,6 +51,7 @@ class PictureToAddOut(BaseModel):
             turned=facts.turned,
             has_date=facts.has_date,
             has_place=facts.has_place,
+            needs_preview=facts.needs_preview,
             details=ToldDetailsOut(
                 title=told.title, artist=told.artist, year=told.year, tags=told.tags
             ),
@@ -68,14 +71,33 @@ class NameToGetOut(BaseModel):
     numbered: bool
 
 
+class CropInput(BaseModel):
+    """The part of the upright picture that stays, as parts of it from 0 to 1."""
+
+    # JSON can hold numbers that are none, and cannot tell that in an answer. So they are
+    # refused where the crop is worked out.
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    left: float
+    top: float
+    width: float
+    height: float
+
+    def as_crop(self) -> Crop:
+        """Return it for the code that cuts it out."""
+        return Crop(self.left, self.top, self.width, self.height)
+
+
 class SaveInput(BaseModel):
     """Where a picture goes, what it is when its folder does not tell or when the user
-    said otherwise, and its details."""
+    said otherwise, how it is cropped, and its details."""
 
     model_config = ConfigDict(extra="forbid")
 
     folder: str
     kind: ArtworkKind | None = None
+    crop: CropInput | None = None
+    """Without one, the picture is kept whole."""
     details: dict[str, Any] = {}
     """Those that the user changed, as for an edit, where they are checked too."""
 

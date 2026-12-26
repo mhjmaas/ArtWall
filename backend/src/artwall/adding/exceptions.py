@@ -97,6 +97,7 @@ class SavingProblemKind(StrEnum):
     KIND_MISSING = "kind-missing"
     MISSING_WORK = "missing-work"
     OWN_DISK_FULL = "own-disk-full"
+    CROP_REFUSED = "crop-refused"
 
 
 class SavingProblemError(Exception):
@@ -167,6 +168,14 @@ def kind_missing() -> SavingProblemError:
     return SavingProblemError(
         SavingProblemKind.KIND_MISSING,
         "Choose what this picture is. Nobody marked its folder yet.",
+    )
+
+
+def crop_refused() -> SavingProblemError:
+    """Refuse a part that is not inside the picture, not 16:9, or too small."""
+    return SavingProblemError(
+        SavingProblemKind.CROP_REFUSED,
+        "This part cannot be cut out of the picture. Go back and crop it again.",
     )
 
 

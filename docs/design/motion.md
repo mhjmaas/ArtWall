@@ -36,6 +36,8 @@ Opening the form makes room for it in 550ms: the artworks at both sides go off t
 
 ## Adding a picture
 
+Between a whole picture and a crop, the picture glides between its mat and the whole Frame in 500ms, while the rest of it fades in or out on the wall in 300ms. While cropping, "Start over" takes 350ms, a double click or a double tap 250ms, and the buttons and the keys 150ms. The picture follows a drag, a pinch, the wheel, and the slider at once.
+
 The cards of the second step come 44px from the right in 350ms, and so does the list of folders. The form comes back from the left. Once the picture is added, it glides from beside the form to its place on the page of the work in 550ms, while its label comes 44px from the right. The page waits for the picture of the work first, for at most 1.5 seconds.
 
 ## The panel with the mats
