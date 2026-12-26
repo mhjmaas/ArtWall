@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
 
 Added:
 
@@ -49,7 +49,8 @@ Changed:
 - An AI image or another picture without an artist no longer says **Artist unknown** on its
   page.
 - Artwall is no longer marked as experimental in Home Assistant.
-
+- Dates, times, and numbers look the same in every browser: the day comes first, and times
+  have 24 hours.
 - A number after the year in a file name, as in `Gustav Klimt - The Kiss (1908) (2).jpg`,
   no longer keeps Artwall from reading the year.
 
