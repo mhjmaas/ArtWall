@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import CardFoot from "@/components/CardFoot";
 import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -24,7 +24,10 @@ interface AddingPageProps {
   onTryAgain: () => void;
   /** On to the folder and the rest. */
   onNext: () => void;
+  /** Leave, or ask first. */
   onClose: () => void;
+  /** What the page asks, if anything. */
+  question: ReactNode;
 }
 
 /** The first step of adding a picture: how it looks on the Frame,
@@ -39,10 +42,11 @@ export default function AddingPage({
   onTryAgain,
   onNext,
   onClose,
+  question,
 }: AddingPageProps) {
   const mainRef = useRef<HTMLElement>(null);
   const beside = useMediaQuery(BESIDE);
-  const picker = useFilePicker(onChoose);
+  const picker = useFilePicker({ choose: onChoose });
   const { file, shown, problem } = picture;
   usePageKeys(covered ? {} : { Escape: onClose });
   useEffect(() => {
@@ -95,6 +99,7 @@ export default function AddingPage({
         wayOn={wayOn}
       >
         <p className="adding-step">Step 1 of 2</p>
+        {!beside && question}
       </AddingLedge>
       <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>
         <CropFrame
@@ -112,6 +117,7 @@ export default function AddingPage({
               <CardFoot>
                 {cancel}
                 {wayOn}
+                {question}
               </CardFoot>
             )
           }

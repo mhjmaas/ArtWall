@@ -165,8 +165,13 @@
   }
 
   @media (width < 22.5rem) {
-    .adding-step {
+    .adding-step,
+    .adding-question p {
       display: none;
+    }
+
+    .question-dialog.adding-question h2 {
+      margin-bottom: 16px;
     }
   }
 

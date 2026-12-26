@@ -65,7 +65,23 @@ Only Safari shows a TIFF. The page finds out by trying, and not by which browser
 
 ### Leaving
 
-"Cancel", "Wall", Escape, and Back lead to the wall as it was, and let go of the picture. Without one, such as after a reload, the address leads to the wall.
+"Cancel", "Wall", Escape, and Back lead to the wall as it was, and let go of the picture. They do so at once when nothing was changed, and in the second step too. What only came from the picture is no change, and neither is the folder.
+
+Otherwise "Leave without adding it?" comes first (`features/adding/leaving/`), over a dimmed page, as for [unsaved edits](artwork.md). It covers the foot of the card, or is a small label above the ledge where there is none. "Stay" is the main button, and "Leave" stands beside it. Escape stays.
+
+| What would be lost | Under it |
+| --- | --- |
+| A crop | "Your crop is not kept." |
+| A detail that was typed, cleared, or found, a tag, a collection, or the kind | "What you filled in is not kept." |
+| "Add picture" was pressed, and the picture is still being sent | "It has not arrived yet." |
+
+With both a crop and details, it tells of the step that shows. Below 360px wide, the second line is left out. While the question is open, the picture goes on being sent, but it is only saved after "Stay". Once it is being saved, nothing asks. Closing the tab shows the browser's own question, while there is something to lose.
+
+### Going on later
+
+When the page went away by itself, the next "Add a picture" opens the page where it was, with everything as it was, and asks "Go on with it?" in the same place. Under it is when the picture was chosen (`chosenWhen.ts`): "You chose it just now.", "… 10 minutes ago.", "… 3 hours ago.", "… yesterday.", or "… 2 days ago." "Go on" is the main button. "Drop it" removes the picture, and opens the choice of a file. Leaving without an answer keeps it for the next time. Loading the page anew at its address asks the same.
+
+While the server is asked for the picture, and when it is gone by the time of the answer, the page has an empty Frame (`ChoosePage`). The label then says "Choose the picture that you want to add.", with "Choose a picture" as the main button. While Artwall does not answer, it says "Artwall does not answer. Trying again…", and the button is there too. Where only the address led there, it goes on to the wall instead, unless Artwall does not answer.
 
 ## Step 2, what it is and where it goes
 
@@ -81,7 +97,7 @@ The form is that of "Edit details" (`DetailsCard`), with the same fields, origin
 - It starts empty, and with what the picture tells once that has arrived, as "Your file". That never replaces what the user typed meanwhile.
 - "Back" keeps the details, the folder, and the kind.
 - "Sources" in the lookup opens Settings over the page, which waits as it is.
-- Escape closes the lookup or the list of folders first. It only leaves the page while nothing was filled in.
+- Escape closes the lookup or the list of folders first. Then it leaves the page, and does nothing while the picture is saved.
 
 ### The folder
 
@@ -140,7 +156,7 @@ The name that the file will get, as the server tells it while the user types, an
 
 "Add picture" always works. A field that is not right goes first, with the words of the edit form. With something missing it goes there, one at a time: the field gets the focus and a border of 3px, with "Choose a folder first.", "Choose what this picture is. Nobody marked its folder yet.", or "Choose what this folder holds." in bold under it.
 
-Then it reads "Saving…", the fields have pale borders, and nothing can be changed. Leaving is possible, and the work hangs all the same.
+Then it reads "Saving…", the fields have pale borders, and nothing can be changed. Once the picture has arrived, leaving does not ask, and the work hangs all the same.
 
 ### Still on its way
 
@@ -184,5 +200,6 @@ It is told right after choosing, in the place of the words on the label, as an a
 | Less than 500 MB would stay free | Artwall’s own disk is almost full | Make room on the disk where Artwall keeps its catalog, and try again. |
 | The catalog has art and the art folder has none | Your art folder is empty now | Artwall knows the art that hung here, and finds none of it. Check that the drive with your art is connected, and try again. And softly: Until then it adds nothing, so that your picture does not end up in the wrong place. |
 | It did not arrive | The picture did not arrive | Why, as far as the page knows |
+| The user went on with a picture that then went | Artwall does not have this picture any more | Choose it again. What you filled in is still here. |
 
-For the first five, the name of the file follows in the soft color, the Frame is dark (`screen`), and "Choose another" is the main button. For the others the picture stays in view and "Try again" sends it again, and goes on to step 1. When it did not arrive, Artwall has tried for half a minute by itself.
+For the first five and the last, the name of the file follows in the soft color, the Frame is dark (`screen`), and "Choose another" is the main button. For the others the picture stays in view and "Try again" sends it again, and goes on to step 1. When it did not arrive, Artwall has tried for half a minute by itself.

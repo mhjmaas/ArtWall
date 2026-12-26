@@ -29,6 +29,7 @@ from support.fake_frame import FakeFrame, running
 from support.files import cache_files, file_snapshot
 from support.frame_requests import connect, household
 from support.list_requests import add, lists, names
+from support.pictures_to_add import is_there, picture, saved, sent, waiting_files
 
 SETTINGS_FILES = {"contact.json", "curator_model.json", "frames.json", "sources.json"}
 
@@ -87,6 +88,33 @@ def test_everything_in_the_catalog_goes_and_the_art_hangs_again(
     }
     # Open walls load anew because of it.
     assert client.get("/api/scan/status").json()["snapshot"] > before
+
+
+def test_pictures_to_add_go_too(client: TestClient, settings: Settings) -> None:
+    waiting = sent(client, picture())["id"]
+    added = sent(client, picture())["id"]
+    saved(client, added)
+
+    start_over(client, total=4)
+
+    assert not is_there(client, waiting)
+    # The answer about the other one is of the old catalog.
+    assert waiting_files(settings) == []
+    assert is_there(client, sent(client, picture())["id"])
+
+
+def test_it_says_so_when_a_picture_to_add_stays(
+    client: TestClient, settings: Settings
+) -> None:
+    sent(client, picture())
+    root = settings.data_dir / "pictures-to-add"
+    root.chmod(0o500)
+    try:
+        response = client.post("/api/start-over", json={"settings_too": False})
+    finally:
+        root.chmod(0o700)
+    assert response.status_code == 500
+    assert "could not remove everything" in response.json()["detail"]
 
 
 def test_a_copy_of_the_catalog_is_kept(client: TestClient, settings: Settings) -> None:

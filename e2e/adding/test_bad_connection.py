@@ -12,6 +12,7 @@ from playwright.sync_api import Browser, Page, Route, expect
 from pages.adding import (
     add,
     add_button,
+    answer,
     choose_folder,
     fill_in,
     folder_button,
@@ -311,6 +312,7 @@ def test_leaving_while_it_is_sent_again_leaves_nothing(
             add_button(page).click()
             expect(progress(page)).to_contain_text("Sending your picture")
             page.get_by_role("link", name="Back to wall").click()
+            answer(page, "Leave")
             wait_for_artwork(page)
         # Longer than the rest takes to arrive, to see that it does not stay.
         page.wait_for_timeout(1000)

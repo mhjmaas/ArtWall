@@ -7,7 +7,6 @@ import {
   replaceArtwork,
   replaceArtworkBehindSetup,
   replaceEntry,
-  savedAnchor,
   savedPair,
   setupDepth,
   setupIsOverAPage,
@@ -26,7 +25,7 @@ import {
   isWallWith,
   wallPath,
 } from "@/lib/navigation/routing";
-import { pageOpeners, stillAddingAfter } from "./pageOpeners";
+import { leaveEmptyAdding, pageOpeners, stillAddingAfter } from "./pageOpeners";
 import { useArtworkEntry } from "./useArtworkEntry";
 import { useDetailCheck } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
@@ -35,6 +34,7 @@ import { useWallData } from "@/features/wall/hooks/useWallData";
 import { useRandomOpening } from "./useRandomOpening";
 import { useWallEntry } from "./useWallEntry";
 import { useWallReturn } from "./useWallReturn";
+import { hasKept } from "@/features/adding/leaving/keptPicture";
 import { groupOfFilters } from "@/lib/filterGrouping";
 import type { Grouping, SectionId } from "@/lib/wallGroups";
 import { positionOf, sectionAt } from "@/lib/wallPlaces";
@@ -62,6 +62,7 @@ export function useNavigation() {
     setup: startLocation.setup,
     curator: startLocation.curator,
     firstSetup: startLocation.firstSetup,
+    adding: startLocation.adding && hasKept(),
     finding: savedPair().sheetOver !== undefined,
   }));
   const [view, setView] = useState(startView);
@@ -139,7 +140,7 @@ export function useNavigation() {
       after?.();
       return;
     }
-    const { detail, curator, firstSetup } = location;
+    const { detail, curator, firstSetup, adding } = location;
     wall.returnTo(location.filters, anchorFor(location, state));
     const staysOpen =
       view.finding &&
@@ -147,23 +148,17 @@ export function useNavigation() {
       !detail &&
       !location.setup &&
       !curator &&
-      !firstSetup;
+      !firstSetup &&
+      !adding;
     setView({
       ...WALL,
       detail: openedArtwork(location),
       setup: location.setup,
       curator,
       firstSetup,
+      adding,
       finding: covering || staysOpen,
     });
-  };
-  /** Have the address of adding a picture lead to the wall. The page is only there with
-   * a picture that was just chosen, and leaving it lets go of that. */
-  const leaveEmptyAdding = () => {
-    const location = currentLocation();
-    if (location.adding) {
-      replaceEntry({ anchor: savedAnchor() }, wallPath(location.filters));
-    }
   };
   useEffect(leaveEmptyAdding, []);
 

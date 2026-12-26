@@ -11,6 +11,7 @@ from playwright.sync_api import Page, Route, expect
 from pages.adding import (
     add,
     add_button,
+    answer,
     choose_folder,
     go_on,
     hung,
@@ -67,6 +68,7 @@ def test_another_picture_starts_whole(page: Page) -> None:
     add_anew(page, 1800, 2400)
     slider(page).press("End")
     page.get_by_role("button", name="Cancel").click()
+    answer(page, "Leave")
     add(page, picture(1200, 900))
     expect(choice(page, "Whole picture")).to_be_checked()
     crop_it(page)

@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import type { ReceivedPicture } from "./api";
+import { requestPicture, type ReceivedPicture } from "./api";
+import {
+  forgetKept,
+  hasKept,
+  isGone,
+  readKept,
+  type KeptPicture,
+} from "@/features/adding/leaving/keptPicture";
+import { resumePicture } from "@/features/adding/leaving/resumedPicture";
+import { patiently } from "@/features/adding/sending/patience";
 import {
   startPicture,
   type PictureTask,
@@ -7,16 +16,50 @@ import {
 } from "./pictureToAdd";
 import type { PictureProblem } from "./problems";
 
+/** How far looking for a picture from before is, on the page without a picture. */
+export type Search =
+  /** The server is asked for it. */
+  | "asking"
+  /** The server did not answer yet. */
+  | "trying"
+  /** There is none, or the server did not answer at all, so the user can choose one. */
+  | "choosing"
+  /** There is none, and only an address led here. */
+  | "nothing";
+
+/** What to do with a picture from before. */
+export interface PictureOffer {
+  chosenAt: number;
+  goOn: () => void;
+  drop: () => void;
+}
+
 export interface ChosenPicture {
-  /** Null until one is chosen. */
+  /** Null until one is chosen, or until the one from before is there. */
   picture: PictureToAdd | null;
+  search: Search;
+  /** What the user did with the picture before the page went away. */
+  kept: KeptPicture | null;
+  /** The question whether to go on with it, until the user answers. */
+  offer: PictureOffer | null;
+  /** Take the press on "Add a picture", and tell whether there may be one to go on with.
+   * The page then looks for that once it opens. */
+  goOnFromPress: () => boolean;
   /** Take a file in the place of the one before it. */
   choose: (file: File) => void;
+  /** Let go of the picture and of what is kept of it. */
+  letGo: () => void;
   tryAgain: () => void;
+  /** The server does not have it any more. It is sent again if the page has the file. */
+  lost: () => void;
   /** Wait until all of it arrived, and return what the server knows. From then on
    * it stays there when the page is left, because the server is about to save it. Fails
-   * at once when the signal says that nobody waits any more. */
-  startSaving: (signal: AbortSignal) => Promise<ReceivedPicture>;
+   * at once when the signal says that nobody waits any more. After it arrived, it also
+   * waits until nothing holds it. */
+  startSaving: (
+    signal: AbortSignal,
+    untilFree: () => Promise<void>,
+  ) => Promise<ReceivedPicture>;
   /** It was not saved, so leaving lets go of it again. */
   stopSaving: () => void;
   /** The picture itself tells what is wrong, such as that it did not arrive. */
@@ -32,41 +75,134 @@ function aborted(signal: AbortSignal): Promise<never> {
   );
 }
 
-/** Keep the picture that is being added, and let go of it once its page is left. */
+/** Keep the picture that is being added, and let go of it once its page is left. When
+ * the page opens without one, look for the one that is kept from before. */
 export function usePictureToAdd(open: boolean): ChosenPicture {
   const [picture, setPicture] = useState<PictureToAdd | null>(null);
+  const [search, setSearch] = useState<Search>("asking");
+  const [kept, setKept] = useState<KeptPicture | null>(null);
+  const [asks, setAsks] = useState(false);
   const taskRef = useRef<PictureTask | null>(null);
+  const latestRef = useRef<PictureToAdd | null>(null);
   const savingRef = useRef(false);
-  const problemRef = useRef<PictureProblem | null>(null);
+  const asksRef = useRef(false);
+  const pressedRef = useRef(false);
+  const lookingRef = useRef<AbortController | null>(null);
+
   const tell = (told: PictureToAdd) => {
-    problemRef.current = told.problem;
+    latestRef.current = told;
     setPicture(told);
   };
+  const ask = (asking: boolean) => {
+    asksRef.current = asking;
+    setAsks(asking);
+  };
+  /** Stop with the picture that is there. One that stays can be gone on with later. */
+  const put = (away: "stays" | "goes") => {
+    taskRef.current?.drop(away === "stays");
+    const id = latestRef.current?.id;
+    if (away === "goes" && id) {
+      forgetKept(id);
+    }
+    taskRef.current = null;
+    latestRef.current = null;
+    savingRef.current = false;
+    ask(false);
+    setPicture(null);
+    setKept(null);
+  };
+
+  const lookFor = async (signal: AbortSignal) => {
+    const found = readKept();
+    const none = pressedRef.current ? "choosing" : "nothing";
+    if (!found) {
+      setSearch(none);
+      return;
+    }
+    try {
+      const received = await patiently(
+        () => requestPicture(found.id),
+        () => setSearch("trying"),
+        signal,
+      );
+      signal.throwIfAborted();
+      setKept(found);
+      ask(true);
+      taskRef.current = resumePicture(received, found.chosenAt, tell);
+    } catch (error: unknown) {
+      if (signal.aborted) {
+        return;
+      }
+      if (isGone(error)) {
+        forgetKept(found.id);
+        setSearch(none);
+      } else {
+        // It stays kept, for when Artwall answers again.
+        setSearch("choosing");
+      }
+    }
+  };
+
   useEffect(() => {
     if (!open) {
-      taskRef.current?.drop(savingRef.current);
-      taskRef.current = null;
-      savingRef.current = false;
-      setPicture(null);
+      // While it is saved, or before the user answered, it is not lost by leaving.
+      put(savingRef.current || asksRef.current ? "stays" : "goes");
+      pressedRef.current = false;
+      setSearch("asking");
+      return;
     }
+    if (taskRef.current) {
+      return;
+    }
+    const looking = new AbortController();
+    lookingRef.current = looking;
+    void lookFor(looking.signal);
+    return () => looking.abort();
   }, [open]);
-  const tryAgain = () => taskRef.current?.tryAgain();
+
   return {
     picture,
+    search,
+    kept,
+    offer:
+      asks && kept
+        ? {
+            chosenAt: kept.chosenAt,
+            goOn: () => ask(false),
+            drop: () => {
+              put("goes");
+              setSearch("choosing");
+            },
+          }
+        : null,
+    goOnFromPress: () => {
+      pressedRef.current = hasKept();
+      return pressedRef.current;
+    },
     choose: (file) => {
+      // The one from before may still be looked for.
+      lookingRef.current?.abort();
       taskRef.current?.drop(false);
+      savingRef.current = false;
       taskRef.current = startPicture(file, tell);
     },
-    tryAgain,
-    startSaving: async (signal) => {
+    letGo: () => put("goes"),
+    tryAgain: () => taskRef.current?.tryAgain(),
+    lost: () => taskRef.current?.lost(),
+    startSaving: async (signal, untilFree) => {
       const task = taskRef.current;
       if (!task) {
         throw new Error("No picture is chosen");
       }
-      if (problemRef.current) {
+      if (latestRef.current?.problem) {
         task.tryAgain();
       }
-      const received = await Promise.race([task.arrival(), aborted(signal)]);
+      const arriveFreely = async () => {
+        const received = await task.arrival();
+        await untilFree();
+        return received;
+      };
+      const received = await Promise.race([arriveFreely(), aborted(signal)]);
       if (taskRef.current !== task) {
         throw new Error("The page was left");
       }
@@ -76,6 +212,6 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
     stopSaving: () => {
       savingRef.current = false;
     },
-    problem: () => problemRef.current,
+    problem: () => latestRef.current?.problem ?? null,
   };
 }

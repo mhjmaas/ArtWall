@@ -20,14 +20,17 @@ const KEY_START = "artwall-draft:";
 /** The oldest ones go, so that the browser's storage does not fill up. */
 const MOST = 50;
 
-export interface StoredDraft extends FormValues {
+/** What is in a form, and what the user started from, to tell what they changed. */
+export interface StoredForm extends FormValues {
+  before: Draft;
+}
+
+export interface StoredDraft extends StoredForm {
   /** Where the browser keeps it. */
   key: string;
   /** Where the files of the artwork were. */
   paths: string[];
   savedAt: number;
-  /** What the user started from, to tell what they changed. */
-  before: Draft;
 }
 
 const storedDrafts = () => draftKeys().flatMap((key) => readDraft(key) ?? []);
@@ -72,6 +75,29 @@ export async function findFormerDraft(
   return null;
 }
 
+/** A form in a shape that JSON can hold. */
+export function writtenForm({ before, draft, fills }: StoredForm) {
+  return {
+    before,
+    draft,
+    fills: { fields: fills.fields, tags: [...fills.tags] },
+  };
+}
+
+/** Read a form that was written, or return null when another version of Artwall wrote
+ * something else. */
+export function readForm(written: unknown): StoredForm | null {
+  if (
+    !isRecord(written) ||
+    !isDraft(written.before) ||
+    !isDraft(written.draft)
+  ) {
+    return null;
+  }
+  const { before, draft, fills } = written;
+  return { before, draft, fills: fillsFrom(fills) };
+}
+
 export function keepDraft(
   original: CompleteArtwork,
   before: Draft,
@@ -80,9 +106,7 @@ export function keepDraft(
   const stored = {
     paths: original.places.map(({ relative_path: path }) => path),
     savedAt: Date.now(),
-    before,
-    draft,
-    fills: { fields: fills.fields, tags: [...fills.tags] },
+    ...writtenForm({ before, draft, fills }),
   };
   try {
     window.localStorage.setItem(
@@ -114,7 +138,14 @@ export function resumeDraft(
   artwork: CompleteArtwork,
   { before, draft, fills }: StoredDraft,
 ): Resumed {
-  const now = draftOf(startOf(artwork));
+  return resumedFrom(draftOf(startOf(artwork)), { before, draft, fills });
+}
+
+/** Put what the user changed before in a form that starts with these values now. */
+export function resumedFrom(
+  now: Draft,
+  { before, draft, fills }: StoredForm,
+): Resumed {
   const elsewhere: ChangedElsewhere = {};
   const startedFrom: Draft = { ...now };
   const resumed: Draft = {
@@ -178,15 +209,11 @@ function draftKeys(): string[] {
 function readDraft(key: string): StoredDraft | null {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? "");
-    if (
-      !isRecord(stored) ||
-      typeof stored.savedAt !== "number" ||
-      !isDraft(stored.before) ||
-      !isDraft(stored.draft)
-    ) {
+    const form = readForm(stored);
+    if (!isRecord(stored) || typeof stored.savedAt !== "number" || !form) {
       return null;
     }
-    const { savedAt, before, draft } = stored;
+    const { savedAt } = stored;
     // An older Artwall kept the one path that the artwork had.
     const { paths = [stored.path] } = stored;
     if (!isStringArray(paths)) {
@@ -196,9 +223,7 @@ function readDraft(key: string): StoredDraft | null {
       key,
       paths,
       savedAt,
-      before,
-      draft,
-      fills: fillsFrom(stored.fills),
+      ...form,
     };
   } catch {
     // Storage is blocked, or another version of Artwall wrote something else.

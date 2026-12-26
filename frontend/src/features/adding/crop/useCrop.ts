@@ -5,19 +5,18 @@ import {
   partsOf,
   savedSize,
   WIDEST,
+  zoomedTo,
   type Crop,
+  type CropChoice,
   type CropParts,
   type Size,
 } from "./geometry";
 import type { Glide } from "./pictureStyle";
 
-interface ChosenCrop {
+interface ChosenCrop extends CropChoice {
   /** What it is a crop of. */
-  file: File;
+  file: PictureToAdd["file"];
   isPreview: boolean;
-  /** The picture is cropped, and not kept whole. */
-  isOn: boolean;
-  crop: Crop;
   glide: Glide;
 }
 
@@ -30,6 +29,8 @@ export interface Cropping {
   glide: Glide;
   /** The pixels that the crop is saved with. */
   saved: Size;
+  /** The choice to keep for later, which is known before the picture shows. */
+  toKeep: CropChoice;
   /** What stays of the picture, or null when all of it does. */
   parts: CropParts | null;
   turn: (on: boolean) => void;
@@ -39,8 +40,12 @@ export interface Cropping {
 
 const NO_SIZE: Size = { width: 16, height: 9 };
 
-/** Keep how a picture is cropped, for as long as it is being added. */
-export function useCrop({ file, shown }: PictureToAdd): Cropping {
+/** Keep how a picture is cropped, for as long as it is being added. It starts with what
+ * is kept of it from before, when the picture is the server's preview. */
+export function useCrop(
+  { file, shown, mayLieOnItsSide }: PictureToAdd,
+  kept: CropChoice | null,
+): Cropping {
   const isPreview = shown?.isPreview ?? false;
   const start: ChosenCrop = {
     file,
@@ -49,11 +54,13 @@ export function useCrop({ file, shown }: PictureToAdd): Cropping {
     crop: WIDEST,
     glide: null,
   };
-  const [stored, setStored] = useState(start);
+  const [stored, setStored] = useState<ChosenCrop>(
+    kept ? { ...start, ...kept, isPreview: true } : start,
+  );
   let chosen = stored;
   if (stored.file !== file) {
     chosen = start;
-  } else if (stored.isPreview !== isPreview) {
+  } else if (shown && stored.isPreview !== isPreview) {
     // The browser showed it on its side until the preview came, so what was chosen is
     // another part now.
     chosen = { ...start, isOn: stored.isOn };
@@ -68,14 +75,23 @@ export function useCrop({ file, shown }: PictureToAdd): Cropping {
   const size = shown ?? NO_SIZE;
   const isPossible = shown !== null && canCrop(shown);
   const isOn = chosen.isOn && isPossible;
+  // What is kept may be of another version, or of a crop that is out of its limits.
+  const crop = shown
+    ? zoomedTo(size, chosen.crop, chosen.crop.zoom)
+    : chosen.crop;
   return {
     isOn,
     isPossible,
     size,
-    crop: chosen.crop,
+    crop,
     glide: chosen.glide,
-    saved: savedSize(size, chosen.crop),
-    parts: isOn ? partsOf(size, chosen.crop) : null,
+    saved: savedSize(size, crop),
+    parts: isOn ? partsOf(size, crop) : null,
+    toKeep: {
+      isOn: chosen.isOn,
+      // On its side, it is another part of the preview that comes later.
+      crop: mayLieOnItsSide && !chosen.isPreview ? WIDEST : chosen.crop,
+    },
     turn: (on) => set({ isOn: on, glide: "mat" }),
     change: (next, glide) => set({ crop: next(latestRef.current.crop), glide }),
   };

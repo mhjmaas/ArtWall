@@ -1,5 +1,6 @@
-"""HTTP routes for the pictures to add: receiving one, its preview, dropping it, the
-folders to choose from, the name of a new one, its own name there, and saving it."""
+"""HTTP routes for the pictures to add: receiving one, asking about it again, its
+preview, dropping it, the folders to choose from, the name of a new one, its own name
+there, and saving it."""
 
 from __future__ import annotations
 
@@ -146,6 +147,15 @@ def create_adding_router(
             folder=found.folder,
             is_new=found.is_new,
         )
+
+    # After the addresses above, which it would take for an ID.
+    @router.get("/{picture_id}")
+    def waiting(picture_id: str) -> PictureToAddOut:
+        """Tell again what was told when the picture arrived. It counts as using it."""
+        try:
+            return PictureToAddOut.of(pictures.waiting(picture_id))
+        except PictureGoneError as error:
+            raise _gone() from error
 
     @router.get("/{picture_id}/name")
     def name(

@@ -15,6 +15,9 @@ Added:
 - Adding gets through a connection that drops and a restart of Artwall: it tries again by
   itself, and shows how far your picture is. When a folder is gone, a disk is full, or your
   drive is not connected, it says which, and keeps all that you filled in.
+- Leaving a picture halfway asks before your crop or what you filled in is lost. When the
+  page goes away by itself, as with Home Assistant's sidebar, the next **Add a picture** on
+  the same device offers to go on with it, for a day.
 
 Changed:
 

@@ -25,7 +25,9 @@ export interface ShownPicture {
 }
 
 export interface PictureToAdd {
-  file: File;
+  /** Only its name is known once the page went away since it was chosen. */
+  file: Pick<File, "name">;
+  chosenAt: number;
   /** What the server calls it. Null until all of it arrived. */
   id: string | null;
   /** What it tells about the work. Null until all of it arrived. */
@@ -35,6 +37,8 @@ export interface PictureToAdd {
   /** It tells when and where the photo was taken. */
   hasDate: boolean;
   hasPlace: boolean;
+  /** Until the server's preview is there, browsers may show it on its side. */
+  mayLieOnItsSide: boolean;
   /** Null until the browser can show it, or when Artwall does not take it. */
   shown: ShownPicture | null;
   /** The browser cannot show the file itself, so it waits for the server's preview. */
@@ -53,12 +57,26 @@ export interface PictureTask {
   arrival: () => Promise<ReceivedPicture>;
   /** Send it again after a problem that is not about the file. */
   tryAgain: () => void;
-  /** Stop, and have nothing stay here, nor on the server unless that saves it now. */
-  drop: (isBeingSaved: boolean) => void;
+  /** The server does not have it any more, so send it again if the file is here. */
+  lost: () => void;
+  /** Stop, and have nothing stay here, nor on the server unless told otherwise. */
+  drop: (staysThere: boolean) => void;
+}
+
+/** What is known of a picture once all of it arrived. */
+export function arrivedFacts(received: ReceivedPicture) {
+  return {
+    id: received.id,
+    details: received.details,
+    moves: received.moves,
+    hasDate: received.has_date,
+    hasPlace: received.has_place,
+    mayLieOnItsSide: received.needs_preview,
+  };
 }
 
 /** Load a picture, which fails when the browser cannot show it. */
-function load(src: string, isPreview: boolean): Promise<ShownPicture> {
+export function load(src: string, isPreview: boolean): Promise<ShownPicture> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () =>
@@ -83,11 +101,13 @@ export function startPicture(
 ): PictureTask {
   let latest: PictureToAdd = {
     file,
+    chosenAt: Date.now(),
     id: null,
     details: null,
     moves: false,
     hasDate: false,
     hasPlace: false,
+    mayLieOnItsSide: false,
     shown: null,
     needsPreview: false,
     isTiff: false,
@@ -137,14 +157,7 @@ export function startPicture(
   const arrive = async (signal: AbortSignal) => {
     try {
       const received = await patiently(sendOnce, pausing, signal);
-      change({
-        id: received.id,
-        details: received.details,
-        moves: received.moves,
-        hasDate: received.has_date,
-        hasPlace: received.has_place,
-        retrying: false,
-      });
+      change({ ...arrivedFacts(received), retrying: false });
       return received;
     } catch (error: unknown) {
       if (!signal.aborted) {
@@ -192,6 +205,13 @@ export function startPicture(
     );
   };
 
+  const sendAgain = () => {
+    // It may have arrived, and only its preview did not.
+    sending?.drop();
+    change({ problem: null, id: null, sent: 0 });
+    send();
+  };
+
   const start = async () => {
     // A file that cannot be read does not arrive either, which is told then.
     const format = await earlyFormat(file).catch(() => null);
@@ -223,16 +243,12 @@ export function startPicture(
       }
       return arrival;
     },
-    tryAgain: () => {
-      // It may have arrived, and only its preview did not.
-      sending?.drop();
-      change({ problem: null, id: null, sent: 0 });
-      send();
-    },
-    drop: (isBeingSaved) => {
+    tryAgain: sendAgain,
+    lost: sendAgain,
+    drop: (staysThere) => {
       dropping.abort();
       turn.abort();
-      if (!isBeingSaved) {
+      if (!staysThere) {
         sending?.drop();
       }
       addresses.forEach((address) => URL.revokeObjectURL(address));

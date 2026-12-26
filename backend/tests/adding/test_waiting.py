@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import asyncio
+import errno
+import threading
 import time
 import tracemalloc
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Any
 
@@ -13,13 +16,17 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.adding import waiting
+from artwall.adding.writing import FileBeingAdded
 from artwall.app import create_app
 from artwall.core.config import Settings
 from support.client import ClientFactory
 from support.pictures_to_add import (
     ADDRESS,
+    described,
     is_there,
     picture,
+    save,
+    saved,
     sent,
     waiting_files,
 )
@@ -101,6 +108,63 @@ def test_a_picture_goes_a_day_after_it_was_last_used(
     clock.time += 24 * HOUR
     assert not is_there(client, id)
     assert waiting_files(settings) == []
+
+
+def test_a_waiting_picture_is_told_again(client: TestClient) -> None:
+    """The page that sent it may be gone, and with it all that it knew."""
+    received = sent(client, described("At Sea", "Ada Painter"), "Harbor.jpg")
+    asked = client.get(f"{ADDRESS}/{received['id']}")
+    assert asked.status_code == 200
+    assert asked.json() == received
+
+
+def test_asking_about_a_picture_keeps_it(client: TestClient, clock: Clock) -> None:
+    address = f"{ADDRESS}/{sent(client, picture())['id']}"
+    for _ in range(3):
+        clock.time += 23 * HOUR
+        assert client.get(address).status_code == 200
+    clock.time += 24 * HOUR
+    gone = client.get(address)
+    assert gone.status_code == 404
+    assert gone.json()["detail"]["kind"] == "picture-gone"
+
+
+def test_a_saved_picture_does_not_wait_any_more(client: TestClient) -> None:
+    id = sent(client, picture())["id"]
+    saved(client, id)
+    gone = client.get(f"{ADDRESS}/{id}")
+    assert gone.status_code == 404
+    assert gone.json()["detail"]["kind"] == "picture-gone"
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_asking_about_a_picture_that_is_being_saved_waits_for_that(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, works: bool
+) -> None:
+    """Only then is it known whether there is still something to go on with."""
+    id = sent(client, picture())["id"]
+    writing, go_on = threading.Event(), threading.Event()
+    write = FileBeingAdded.write
+
+    def slow_write(self: FileBeingAdded, original: Path) -> None:
+        writing.set()
+        assert go_on.wait(5)
+        if not works:
+            raise OSError(errno.ENOSPC, "No space left")
+        write(self, original)
+
+    monkeypatch.setattr(FileBeingAdded, "write", slow_write)
+    with ThreadPoolExecutor() as at_once:
+        saving = at_once.submit(save, client, id)
+        assert writing.wait(5)
+        asking = at_once.submit(client.get, f"{ADDRESS}/{id}")
+        try:
+            with pytest.raises(TimeoutError):
+                asking.result(timeout=0.2)
+        finally:
+            go_on.set()
+        assert saving.result().status_code == (200 if works else 507)
+        assert asking.result().status_code == (404 if works else 200)
 
 
 def test_a_picture_survives_a_restart_for_a_day(

@@ -66,10 +66,21 @@ export function unreadable(format: "HEIC" | "AVIF"): PictureProblem {
   );
 }
 
+/** The page went away since the picture was sent, and the file with it. */
+export const SENT_AWAY = pictureProblem(
+  "Artwall does not have this picture any more",
+  "Choose it again. What you filled in is still here.",
+  { about: "file" },
+);
+
 const NOT_ARRIVED = "The picture did not arrive";
 
 /** Tell a refusal by Artwall, whose answers have a kind, from any other failure. */
-export function problemOf(error: unknown, file: File): PictureProblem {
+export function problemOf(
+  error: unknown,
+  /** Null when the page does not have it any more, and so does not send it. */
+  file: File | null,
+): PictureProblem {
   const kind = refusedKind(error);
   if (kind && error instanceof RequestError && isRecord(error.detail)) {
     const { title, advice, note } = error.detail;
@@ -94,7 +105,7 @@ export function problemOf(error: unknown, file: File): PictureProblem {
         "The picture did not arrive, because Artwall does not answer. Check that it is running and that this device is on your network.",
     });
   }
-  if (error instanceof RequestError && error.status === 413) {
+  if (error instanceof RequestError && error.status === 413 && file) {
     const size = Math.max(1, Math.round(file.size / 1_000_000));
     const advice = `Something between this browser and Artwall, such as a proxy, does not let a file of ${size} MB through. Allow larger files there, or choose a smaller one.`;
     return pictureProblem(NOT_ARRIVED, advice, { sentence: advice });

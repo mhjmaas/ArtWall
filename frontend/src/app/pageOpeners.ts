@@ -1,6 +1,9 @@
+import type { Dispatch, SetStateAction } from "react";
+import { hasKept } from "@/features/adding/leaving/keptPicture";
 import {
   pushEntry,
   replaceEntry,
+  savedAnchor,
   wasOpenedFromAdding,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
@@ -11,6 +14,7 @@ import {
   currentLocation,
   firstSetupPath,
   setupPath,
+  wallPath,
 } from "@/lib/navigation/routing";
 import { SETUP_START } from "@/lib/navigation/setupPlace";
 import type { FilterState } from "@/lib/wallState";
@@ -25,13 +29,22 @@ export function stillAddingAfter(view: View): View | null {
     : null;
 }
 
+/** Have the address of adding a picture lead to the wall, unless there may be one from
+ * before to go on with. */
+export function leaveEmptyAdding(): void {
+  const { adding, filters } = currentLocation();
+  if (adding && !hasKept()) {
+    replaceEntry({ anchor: savedAnchor() }, wallPath(filters));
+  }
+}
+
 interface PageOpenersOptions {
   artworkEntry: ReturnType<typeof useArtworkEntry>;
   view: View;
   filters: FilterState;
   /** Open a page one entry after the wall. */
   openPage: (path: string, page: Partial<View>) => void;
-  setView: (view: View) => void;
+  setView: Dispatch<SetStateAction<View>>;
 }
 
 /**
@@ -64,6 +77,15 @@ export function pageOpeners({
       openPage(addingPath(filters), { adding: true });
     }
   };
+
+  /** Go to the wall when there was no picture to go on with after all. */
+  const leaveAdding = () => {
+    leaveEmptyAdding();
+    setView(WALL);
+  };
+
+  /** Close Settings over a page that waits behind it, after Back went past both. */
+  const uncover = () => setView((latest) => ({ ...latest, setup: null }));
 
   /** Open the first-time setup in the place of the wall, as on a first visit. */
   const startFirstSetup = () => {
@@ -111,6 +133,8 @@ export function pageOpeners({
     openCurator,
     openFirstSetup,
     openAdding,
+    leaveAdding,
+    uncover,
     startFirstSetup,
     openCuratorFromFirstSetup,
     openSetupFromCurator,
