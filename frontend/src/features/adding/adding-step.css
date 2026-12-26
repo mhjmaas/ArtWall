@@ -24,7 +24,9 @@
   }
 
   /* As they hang: the shadow of the Frame falls behind the card. */
-  :root[data-edit="step"]::view-transition-group(edit-card) {
+  :root:is([data-edit="step"], [data-edit^="added"])::view-transition-group(
+      edit-card
+    ) {
     z-index: 1;
   }
 

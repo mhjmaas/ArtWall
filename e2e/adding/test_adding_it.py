@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect
+from playwright.sync_api import Browser, Route, expect
 
 from pages.adding import (
     add,
@@ -77,55 +77,6 @@ def test_the_whole_way(
         page.get_by_role("link", name="Back to wall").click()
         expect(artwork_link(page, "Harbor")).to_be_in_viewport()
         assert page.evaluate("history.length") <= 3
-
-
-def places(page: Page, around: str) -> list[float]:
-    """Return where the frame and then the picture in it are."""
-    found: list[float] = page.locator(around).evaluate(
-        """(place) => ['.framed-picture', 'img'].flatMap((part) => {
-            const box = place.querySelector(part).getBoundingClientRect();
-            return [box.x, box.y, box.width, box.height];
-        })"""
-    )
-    return found
-
-
-def test_the_work_glides_to_its_place(
-    browser: Browser, art_root: Path, tmp_path: Path
-) -> None:
-    moving = {"reduced_motion": "no-preference"}
-    with wall_to_add_to(browser, art_root, tmp_path, **moving) as page:
-        add(page, picture(1200, 900))
-        go_on(page)
-        choose_folder(page, "Albums")
-        press_kind(page, "Art")
-        page.evaluate(
-            """() => {
-                window.moves = [];
-                const animate = Element.prototype.animate;
-                Element.prototype.animate = function (frames, timing) {
-                    window.moves.push([this.className, timing.duration]);
-                    const move = animate.call(this, frames, timing);
-                    // Held at its start, to see where everything comes from.
-                    move.pause();
-                    return move;
-                };
-            }"""
-        )
-        before = places(page, ".adding-hung")
-        add_button(page).click()
-        # Its label is not there to see yet.
-        page.get_by_text("Added to “Albums”.").wait_for(state="attached")
-        moves = page.evaluate("window.moves")
-        assert ["framed-picture", 550] in moves
-        assert ["detail-side", 550] in moves
-        # It starts in its mat, on the Frame that hung beside the form.
-        assert places(page, ".detail-picture") == pytest.approx(before, abs=1)
-        page.evaluate(
-            "document.getAnimations().forEach((move) => { move.currentTime = 100; })"
-        )
-        *_, width, height = places(page, ".detail-picture")
-        assert width / height == pytest.approx(4 / 3, abs=0.01)
 
 
 def test_a_second_press_does_nothing_and_nothing_can_be_changed(

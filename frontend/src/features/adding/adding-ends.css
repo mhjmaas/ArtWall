@@ -1,0 +1,110 @@
+/* The motion where adding a picture ends. Saved, the form becomes the label of the work,
+   by the rules of detail-edit.css and detail-send.css. Left without adding it, the
+   picture recedes as the wall comes back, by those of detail-zoom.css. */
+
+@layer components {
+  :root[data-edit^="added"] {
+    .adding-hung .framed-picture {
+      view-transition-name: edit-artwork;
+    }
+
+    .adding-hung::before {
+      view-transition-name: edit-light;
+    }
+
+    .adding-work > .edit-form {
+      view-transition-name: edit-card;
+    }
+
+    .adding-work > .lookup-panel {
+      view-transition-name: edit-lookup;
+    }
+
+    /* What stands between the label and its buttons comes along with those. */
+    .detail-side > .detail-sent:not(:empty) {
+      view-transition-name: edit-note;
+    }
+
+    .detail-side > .text-link {
+      view-transition-name: edit-another;
+    }
+
+    /* The original may arrive on the way, and waits until the move is over. */
+    .detail-picture .picture-preview {
+      opacity: 1;
+    }
+
+    .detail-picture .picture-opening > img:not(.picture-preview) {
+      opacity: 0;
+    }
+  }
+
+  /* The picture itself, out of its mat. A crop has no other shape to get. */
+  :root[data-edit="added"] {
+    .adding-hung .picture-opening > img,
+    .detail-picture .picture-preview {
+      view-transition-name: edit-picture;
+    }
+
+    :is(.adding-hung, .detail-picture) .picture-opening::after {
+      view-transition-name: edit-picture-shade;
+    }
+
+    /* It covers this once the frame has its shape. */
+    .detail-picture .picture-opening {
+      background: var(--screen-color, #000);
+    }
+  }
+
+  :root[data-edit="added"]::view-transition-old(edit-artwork),
+  :root[data-edit="added"]::view-transition-new(edit-artwork) {
+    height: 100%;
+    object-fit: fill;
+  }
+
+  :root[data-edit^="added"]::view-transition-old(edit-lookup) {
+    animation-name: edit-lookup-out;
+  }
+
+  :root[data-edit^="added"]::view-transition-new(edit-note),
+  :root[data-edit^="added"]::view-transition-new(edit-another),
+  :root[data-edit^="added"]::view-transition-new(edit-actions) {
+    animation:
+      edit-actions-back var(--duration-edit) var(--ease-glide) both,
+      edit-fade-in calc(var(--duration-edit) * 0.6) ease-out
+        calc(var(--duration-edit) * 0.4) both;
+  }
+
+  :root[data-zoom="out"] {
+    .adding-picture > .framed-picture {
+      view-transition-name: zoom-artwork;
+    }
+
+    :is(.adding-frame, .adding-hung)::before {
+      view-transition-name: zoom-light;
+    }
+
+    :is(
+      .adding-label,
+      .adding-work > :is(.edit-form, .folder-picker),
+      .adding-work > .lookup-panel:not(.edit-form + .lookup-panel)
+    ) {
+      view-transition-name: zoom-label;
+    }
+
+    .adding-work > .edit-form + .lookup-panel {
+      view-transition-name: zoom-lookup;
+    }
+
+    .adding-frame[data-cropping] .crop-rest {
+      view-transition-name: zoom-crop-rest;
+    }
+  }
+
+  /* Gone before the Frame is far. */
+  :root[data-zoom="out"]::view-transition-old(zoom-lookup),
+  :root[data-zoom="out"]::view-transition-old(zoom-crop-rest) {
+    animation: zoom-fade-out var(--zoom-label-away) ease-out both;
+    animation-delay: 0s;
+  }
+}

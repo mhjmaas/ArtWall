@@ -19,7 +19,6 @@ import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
 import { forgetKept } from "@/features/adding/leaving/keptPicture";
 import { addedWords } from "@/features/adding/savingApi";
-import { placeOfPicture } from "@/features/adding/steps";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
@@ -207,7 +206,6 @@ export default function App() {
             setAdded({
               artwork: picture.artwork,
               words: addedWords(picture),
-              from: placeOfPicture(),
             });
             navigation.openAdded(picture.artwork.id);
           }}

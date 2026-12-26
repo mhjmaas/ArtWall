@@ -66,6 +66,11 @@ export function zoomOut(
   return zoom("out", artworkId, place, close);
 }
 
+/** Zoom out from a picture that was not added, which has no place on the wall. */
+export function zoomOutOfAdding(close: () => void): Zoom {
+  return zoom("out", null, null, close);
+}
+
 /**
  * The browser pictures the page before and after the change. The artwork's frame
  * moves between its place on the wall and the detail page, and the picture of the
@@ -74,7 +79,8 @@ export function zoomOut(
  */
 function zoom(
   direction: Direction,
-  artworkId: string,
+  /** Null for a picture that the wall does not have. */
+  artworkId: string | null,
   place: number | null,
   change: () => void,
 ): Zoom {
@@ -89,7 +95,11 @@ function zoom(
   let wallPlace: DOMRect | null = null;
   let detailPlace: DOMRect | null = null;
   let camera: Animation | null = null;
+  /** False while the wall may still have to load. */
   const findWallFrame = (): boolean => {
+    if (artworkId === null) {
+      return document.querySelector("#wall [data-artwork-id]") !== null;
+    }
     onWall = nameWallFrame(artworkId, place);
     wallPlace = onWall?.getBoundingClientRect() ?? null;
     return onWall !== null;
@@ -198,7 +208,7 @@ function nameFrame(frame: HTMLElement, name: string, dotName: string): void {
 function detailFrame(): DOMRect | null {
   return (
     document
-      .querySelector(".detail-picture > .framed-picture")
+      .querySelector(":is(.detail-picture, .adding-picture) > .framed-picture")
       ?.getBoundingClientRect() ?? null
   );
 }

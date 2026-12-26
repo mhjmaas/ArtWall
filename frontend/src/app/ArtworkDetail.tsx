@@ -16,7 +16,6 @@ import { wallPath } from "@/lib/navigation/routing";
 import StartSending from "@/features/sending/StartSending";
 import SendPanel, { SendLedge } from "@/features/sending/SendPanel";
 import { moveForLookup, moveForSending } from "@/features/detail/editMove";
-import { useArrival } from "@/features/detail/useArrival";
 import { useArtwork } from "@/features/detail/useArtwork";
 import { useBehindSettings } from "@/features/detail/useBehindSettings";
 import { useDetailMoves } from "@/features/detail/useDetailMoves";
@@ -36,7 +35,6 @@ import { ErrorNotice, WallWords } from "@/components/WallMessage";
 import CuratorNotes from "@/features/curating/CuratorNotes";
 import { useCurating } from "@/features/curating/useCurating";
 import type { SectionId } from "@/lib/wallGroups";
-import type { HungPicture } from "@/lib/hungPicture";
 import { placeLabel } from "@/lib/wallPlaces";
 import type { FilterState, WallState } from "@/lib/wallState";
 
@@ -45,8 +43,6 @@ export interface AddedWork {
   artwork: CompleteArtwork;
   /** Where it was added, for the page to say. */
   words: string;
-  /** How the picture hung while it was added. */
-  from: HungPicture | null;
 }
 
 interface ArtworkDetailProps {
@@ -148,7 +144,13 @@ export default function ArtworkDetail({
       onMove,
       onShow,
     });
-  useArrival(mainRef, added?.from ?? null);
+  useLayoutEffect(() => {
+    if (added) {
+      // What had the focus is gone.
+      mainRef.current?.focus({ preventScroll: true });
+    }
+    // Only as the page opens.
+  }, []);
   const { artwork, error, replace } = useArtwork(
     artworkId,
     added?.artwork ?? hungBeside(0) ?? chosen?.artwork,

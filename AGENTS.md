@@ -78,7 +78,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/curator/` | The Curator's model in Settings and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
-| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, the motion tokens for scripts, measuring how a picture hangs to have it move on from there, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place |
+| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place |
 | `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, the motion in a card that shows something else, words that fade in, and frames |
 
 ## Coding standards

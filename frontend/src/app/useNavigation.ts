@@ -417,7 +417,11 @@ export function useNavigation() {
     };
     if (outside) {
       anchorRef.current = null;
-      leave();
+      if (view.adding) {
+        wallReturn.close(leave);
+      } else {
+        leave();
+      }
     } else {
       wallReturn.close(leave);
     }

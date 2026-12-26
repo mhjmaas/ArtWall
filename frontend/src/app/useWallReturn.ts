@@ -1,8 +1,18 @@
 import { useEffect, useRef } from "react";
-import { zoomIn, zoomOut, type Zoom } from "@/features/detail/detailZoom";
+import {
+  zoomIn,
+  zoomOut,
+  zoomOutOfAdding,
+  type Zoom,
+} from "@/features/detail/detailZoom";
 import { inHomeAssistant } from "@/lib/navigation/homeAssistantFrame";
 import { centered, type View } from "@/lib/navigation/navigationView";
-import { currentLocation, wallPath, type AppLocation } from "@/lib/navigation/routing";
+import {
+  currentLocation,
+  isWall,
+  wallPath,
+  type AppLocation,
+} from "@/lib/navigation/routing";
 import { positionOf, type HungWall } from "@/lib/wallPlaces";
 import type { FilterState } from "@/lib/wallState";
 
@@ -64,6 +74,16 @@ export function useWallReturn(
       ? null
       : (view.detail?.artworkId ?? null);
 
+  /** Leave a picture that was not added for the wall. */
+  const leaveAdding = (change: () => void) => {
+    // Nobody would see it move behind Settings.
+    if (view.setup || !canZoomOut()) {
+      change();
+    } else {
+      zoomOutOfAdding(change);
+    }
+  };
+
   /** On the same wall, the artwork gone on to is where the wall comes back. */
   const reveal = (artworkId: string, wallFilters: FilterState) => {
     revealRef.current =
@@ -117,17 +137,22 @@ export function useWallReturn(
     // A swipe back has its own motion in some browsers, which already shows it.
     if (left && !event.hasUAVisualTransition) {
       leave(left, follow);
+    } else if (adding && isWall(location) && !event.hasUAVisualTransition) {
+      leaveAdding(follow);
     } else {
       follow();
     }
   };
 
-  /** Close an artwork for the wall without going back in history. */
+  /** Close an artwork, or a picture that was not added, for the wall without going back
+   * in history. */
   const close = (change: () => void) => {
     const left = leftFor(ON_THE_WALL);
     if (left) {
       reveal(left, filters);
       leave(left, change);
+    } else if (adding) {
+      leaveAdding(change);
     } else {
       change();
     }

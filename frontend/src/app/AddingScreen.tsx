@@ -19,7 +19,11 @@ import type {
 import WorkPage from "@/features/adding/WorkPage";
 import { useStoredModel } from "@/features/curator/useStoredModel";
 import { useBehindSettings } from "@/features/detail/useBehindSettings";
-import { moveForLookup, moveForStep } from "@/features/detail/editMove";
+import {
+  moveForAdded,
+  moveForLookup,
+  moveForStep,
+} from "@/features/detail/editMove";
 import { chosenResult } from "@/features/edit/chosenResult";
 import { readForm, resumedFrom, writtenForm } from "@/features/edit/drafts";
 import FillBox from "@/features/edit/FillBox";
@@ -117,6 +121,13 @@ export default function AddingScreen({
   );
   const { model } = useStoredModel();
   const { selectedFolders } = filters;
+  const openRef = useRef(true);
+  useEffect(() => {
+    openRef.current = true;
+    return () => {
+      openRef.current = false;
+    };
+  }, []);
   const { form, session, stops, begin, follow, resume, stopSaving } =
     useDetailsForm<AddedPicture>({
       open: true,
@@ -129,9 +140,19 @@ export default function AddingScreen({
           return { changes, found };
         }),
       onSaved: (added, stillOpen) => {
-        if (stillOpen) {
-          onAdded(added);
+        if (!stillOpen) {
+          return;
         }
+        if (covered || wayOut.to === "first-setup") {
+          onAdded(added);
+          return;
+        }
+        moveForAdded(isCropped, () => {
+          // The change waits a frame, and the page may have been left first.
+          if (openRef.current) {
+            onAdded(added);
+          }
+        });
       },
       problemOf: (error) => {
         work.failed(error);

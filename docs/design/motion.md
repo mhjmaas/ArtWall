@@ -42,7 +42,9 @@ Between a whole picture and a crop, the picture glides between its mat and the w
 
 Between the two steps, the Frame glides to its other place and size in 550ms while the label grows into the card with the details, as for [the edit form](#the-edit-form), and back the same way. What a crop leaves out on the wall fades out first, and on the way back comes last. The form and the list of folders grow into each other in the same way and time.
 
-Once the picture is added, it glides from beside the form to its place on the page of the work in 550ms. On the way the frame takes the shape of the picture, which grows out of its mat and is never stretched, while its label comes 44px from the right. The page waits for the picture of the work first, for at most 1.5 seconds.
+Once the picture is added, the form becomes the label of the work in 550ms, as when the form or the panel with the mats closes: the card shrinks to the size of the label, the fields fade out first, and the words of the label fade in. What stands under it, from "Added to …" to the buttons, comes up with its foot and fades in. Meanwhile the frame takes the shape of the picture, which grows out of its mat and is never stretched. The page waits for the picture of the work first, for at most 1.5 seconds.
+
+Leaving without adding it steps back to the wall as [closing an artwork](#opening-and-closing-an-artwork) does, in the same 800ms. The picture has no place there, so the Frame shrinks where it hangs and fades out, after the card has shrunk back into its side.
 
 ## The panel with the mats
 
