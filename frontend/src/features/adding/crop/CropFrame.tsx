@@ -1,4 +1,4 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import FramedPicture, {
   BARE_SCREEN,
   type ScreenView,
@@ -6,6 +6,7 @@ import FramedPicture, {
 import BlankMat from "@/features/adding/arriving/BlankMat";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { BLACK_FINISH } from "@/features/adding/steps";
+import { useLingering } from "@/hooks/useLingering";
 import { fitsFrame } from "@/lib/artworkShape";
 import { KEY_ZOOM, lookedAside, WIDEST, zoomedTo } from "./geometry";
 import { croppedStyle, wholeStyle } from "./pictureStyle";
@@ -40,8 +41,10 @@ export default function CropFrame({
   cropping,
 }: CropFrameProps) {
   const { shown, problem } = picture;
-  // The page may also open with a picture that is there already.
-  const [arrives, setArrives] = useState(!shown);
+  const pictureRef = useRef<HTMLImageElement>(null);
+  // The mat stays behind the picture until that has faded in. The page may also open
+  // with a picture that is there already.
+  const fadesIn = useLingering(!shown, pictureRef);
   const areaRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const { isOn, size, crop, glide, change } = cropping;
@@ -109,14 +112,14 @@ export default function CropFrame({
                 alt: "Your picture",
                 draggable: false,
                 style,
-                className: arrives ? "picture-arrives" : undefined,
-                onAnimationEnd: () => setArrives(false),
+                ref: pictureRef,
+                className: fadesIn ? "picture-arrives" : undefined,
               }
             : null
         }
         screen={shown ? (isOn ? BARE_SCREEN : screen) : board}
         behind={
-          arrives &&
+          (!shown || fadesIn) &&
           !problem &&
           board.color && (
             <BlankMat

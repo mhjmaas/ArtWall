@@ -1,6 +1,6 @@
 import { useId, type ReactNode } from "react";
 import IconButton from "@/components/IconButton";
-import { useLingering } from "@/features/wall/hooks/useLingering";
+import { useLingering } from "@/hooks/useLingering";
 import { usePopup } from "@/hooks/usePopup";
 
 /** The button at the end of the ledge, with a panel of occasional controls that

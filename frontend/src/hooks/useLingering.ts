@@ -1,9 +1,10 @@
 import { useEffect, useState, type RefObject } from "react";
 
 /**
- * Tell whether something that closed is still to be drawn, because the transitions
- * that take it away are not over. Without any, as with reduced motion, it goes at
- * once.
+ * Tell whether something that closed is still to be drawn, because the motion of the
+ * element that takes it away is not over. Without any, as with reduced motion, it goes
+ * at once. An event would not do: a browser may leave out the end of an animation that
+ * takes no time.
  */
 export function useLingering(
   open: boolean,
@@ -19,9 +20,9 @@ export function useLingering(
       return;
     }
     let current = true;
-    const transitions = ref.current?.getAnimations() ?? [];
-    // A transition that is cut short rejects, and is over as well.
-    void Promise.allSettled(transitions.map(({ finished }) => finished)).then(
+    const motions = ref.current?.getAnimations() ?? [];
+    // What is cut short rejects, and is over as well.
+    void Promise.allSettled(motions.map(({ finished }) => finished)).then(
       () => {
         if (current) {
           setShown(false);
