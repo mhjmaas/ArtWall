@@ -34,6 +34,9 @@ Added:
 - Start without any art: the first-time setup offers to add your first picture, and notices
   art that you copy meanwhile. If you connect a model, the Curator starts by itself with the
   first work of art that you add.
+- The wall opens where you left it on that device, also after you closed the browser or
+  looked at something else in Home Assistant. The logo now glides back along the wall to
+  the start, and on a phone **Back to the start** in the menu does the same.
 
 Changed:
 

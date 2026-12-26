@@ -10,7 +10,7 @@ Under the detail page it holds the way back to the wall on the left, and the arr
 
 The wall map fills the rest of the ledge from 900px wide. It has the section's path and the position, such as "47,781 of 80,214", above a strip with one segment for each section, sized by its works and 2px apart. Sections under 1/80 of the wall are drawn together. The current section is darker, and the red marker is at the position. By tag or collection, where works hang more than once, the position counts within the section: "214 of 1,276". An invisible range input over the strip takes the pointer and the keyboard: arrows go one artwork on, Page Up and Page Down one section, or a tenth of a wall that is a single section. On narrower screens the headings are enough.
 
-Icon buttons stand together at the end of the ledge (`.wall-tools`): "Step closer" and "Step back", where the distance can change, "Random work", "Add a picture", a plus that opens the device's own way to choose a file, and last "Menu", three dots that open the menu on every screen. From 640px wide there is room for five. A wall without any artwork has only the plus and the menu there. On phones and on low walls the menu stands alone. It then starts with "Add a picture", and "Open a random work" follows.
+Icon buttons stand together at the end of the ledge (`.wall-tools`): "Step closer" and "Step back", where the distance can change, "Random work", "Add a picture", a plus that opens the device's own way to choose a file, and last "Menu", three dots that open the menu on every screen. From 640px wide there is room for five. A wall without any artwork has only the plus and the menu there. On phones and on low walls the menu stands alone. It then has "Add a picture" near its top, and "Open a random work" follows.
 
 In the page the ledge comes before the wall, so the keyboard reaches its controls without passing every artwork.
 
@@ -29,6 +29,7 @@ The steps of the first-time setup have "Back" at the left of their foot, and "Sk
 From top to bottom:
 
 - **Finish setting up** (`FinishSettingUp`), only until the first-time setup is finished: a bar of ink from side to side, 54px high, with the red dot and a chevron.
+- **Back to the start**, a text link at the top left, where a way back is expected. It is quieter than the buttons under it, and what is under it keeps its place when it is not there. Only phones have it, whose ledge has no logo, and only once the painted logo is off the screen. It closes the menu, and does the same as the logo.
 - **Add a picture** and **Open a random work**, each as wide as the menu and only where the ledge has no room for them. "Add a picture" closes the menu, and does the same as the plus.
 - **Group the wall by:** "Folder", "Style", "Artist", "Year", "Tag", and "Collection", as `.segments` in two rows of three. The wall starts over with the new groups while the menu stays open. The choice is remembered on the device. While filters make the groups, "Your filters make the groups now." stands under it.
 - **Appearance:** "Light", "Dark", and "Auto", beside their name. Auto follows the device and is on until another is chosen. The choice is remembered on the device. Light and Dark are what a user calls daylight and evening.

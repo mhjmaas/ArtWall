@@ -22,6 +22,10 @@ Opening an artwork from its address brings its frame closer in 600ms, while its 
 
 Going on to the artwork before or after slides the row along the wall in turn, in about 800ms: the label drifts the same way and fades out, then the one beside glides into the middle and the one in the middle to the side in 600ms, starting gently, and the new label drifts in and fades in as the artwork arrives.
 
+## Back to the start
+
+The logo on the ledge, and "Back to the start" in the menu of a phone, glide the wall back to its start as on a trip to [a random work](#a-random-work): in 0.7 to 1.65 seconds, and of a long way only the first and the last part go by. A click, Enter, Space, or Escape on the way goes there at once. The Home key always does.
+
 ## A random work
 
 A random work is a trip along the wall in about 2.7 seconds: the wall glides until the work hangs in the middle, and then zooms in on it. It starts slowly, is fastest halfway, and slows down again, and the zoom starts as gently as the wall stopped. From another artwork it zooms out first, and all of it takes about 3 seconds, because the wall starts to glide before the zoom has quite ended.

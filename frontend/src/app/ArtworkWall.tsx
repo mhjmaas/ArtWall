@@ -32,6 +32,7 @@ import { useLingering } from "@/features/wall/hooks/useLingering";
 import { useRehang } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
+import { useWallHome } from "@/features/wall/hooks/useWallHome";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
 import Menu from "./Menu";
 import { useWallDrawer } from "./useWallDrawer";
@@ -172,6 +173,7 @@ export default function ArtworkWall({
     onAnchor,
   );
   const { passing, plasterShift } = useWallGlide(scroll, glideRef);
+  const { goingHome, goHome } = useWallHome(scroll, glideRef);
   const { hang, scroller } = scroll;
   useArrivalPreload(trip, state, (artwork, position) =>
     hang && position < hang.count
@@ -249,6 +251,9 @@ export default function ArtworkWall({
               key={travelling ? "travelling" : "resting"}
               state={state}
               filtered={filtered}
+              onHome={
+                scroll.rows || scroll.showsLogo || !hang ? null : goHome
+              }
               onAddPicture={scroll.rows ? null : picker.open}
               random={scroll.rows ? null : random}
               grouping={{ ...grouping, choose: chooseGroup }}
@@ -274,7 +279,7 @@ export default function ArtworkWall({
             )
           }
           onFiltersChange={changeFilters}
-          onHome={() => scroll.moveTo(0)}
+          onHome={goHome}
           onStep={stepTo}
           onAddPicture={picker.open}
         />
@@ -317,7 +322,7 @@ export default function ArtworkWall({
           />
         )}
       </header>
-      <main className="relative min-h-0 flex-1" inert={drawer.covering}>
+      <main className="relative min-h-0 flex-1" inert={drawer.covering || goingHome}>
         <h1 className="sr-only">Artwall</h1>
         <p id="scan-status" role="status" className="sr-only">
           {state.scanStatus}

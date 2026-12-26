@@ -40,6 +40,7 @@ def test_it_asks_first_and_then_opens_the_first_time_setup(
         with page.expect_response("**/api/folders/mark"):
             mark(page, "Albums", "Art")
         page.evaluate("localStorage.setItem('artwall-draft:old', '{}')")
+        page.evaluate("localStorage.setItem('artwall-place', '{}')")
         open_start_over(page)
 
         question = ask_to_start_over(page)
@@ -58,6 +59,8 @@ def test_it_asks_first_and_then_opens_the_first_time_setup(
         assert ContactStore(data_dir).get() == "me@example.org"
         # Unsaved edits of the old catalog are not offered in the new one.
         assert page.evaluate("localStorage.getItem('artwall-draft:old')") is None
+        # Neither is the place on its wall.
+        assert page.evaluate("localStorage.getItem('artwall-place')") is None
 
 
 def test_the_settings_and_keys_go_when_the_user_checks_that(

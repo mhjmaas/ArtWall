@@ -5,11 +5,16 @@ import {
   pushEntry,
   replaceEntry,
   savedAnchor,
+  savedPair,
   wasOpenedFromAdding,
   wasOpenedFromFirstSetup,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
-import { WALL, type View } from "@/lib/navigation/navigationView";
+import {
+  openedArtwork,
+  WALL,
+  type View,
+} from "@/lib/navigation/navigationView";
 import {
   addingPath,
   curatorPath,
@@ -35,7 +40,7 @@ export function stillAddingAfter(view: View): View | null {
 
 /** What an address of adding a picture opens: that, with one from before to go on with, or
  * else the page that it leads to. */
-export function startOfAdding({
+function startOfAdding({
   firstSetup,
   adding,
   addingInSetup,
@@ -47,6 +52,18 @@ export function startOfAdding({
         adding: false,
         addingInSetup: false,
       };
+}
+
+/** What the page shows first, at the address that it was loaded at. */
+export function startAt(location: AppLocation): View {
+  return {
+    ...WALL,
+    detail: openedArtwork(location),
+    setup: location.setup,
+    curator: location.curator,
+    ...startOfAdding(location),
+    finding: savedPair().sheetOver !== undefined,
+  };
 }
 
 /** Have the address of adding a picture lead to the wall, or to the first-time setup that

@@ -44,7 +44,11 @@ export function savedSection(): SectionId | undefined {
 
 /** Read the anchor kept with the current history entry. */
 export function savedAnchor(): ArtworkAnchor | null {
-  const { anchor } = currentEntry();
+  return anchorFrom(currentEntry().anchor);
+}
+
+/** Make sense of an anchor that the browser kept. */
+export function anchorFrom(anchor: unknown): ArtworkAnchor | null {
   if (!isRecord(anchor)) {
     return null;
   }

@@ -12,6 +12,7 @@ import {
   setupDepth,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
+import { anchorAtStart } from "@/lib/navigation/keptPlace";
 import {
   anchorFor,
   centered,
@@ -29,7 +30,7 @@ import {
 import {
   leaveEmptyAdding,
   pageOpeners,
-  startOfAdding,
+  startAt,
   stillAddingAfter,
 } from "./pageOpeners";
 import { useArtworkEntry } from "./useArtworkEntry";
@@ -45,7 +46,6 @@ import type { Grouping, SectionId } from "@/lib/wallGroups";
 import { positionOf, sectionAt } from "@/lib/wallPlaces";
 import {
   initialFilters,
-  initialWallState,
   type ChangeFilters,
   type FilterState,
 } from "@/lib/wallState";
@@ -61,19 +61,12 @@ import {
  */
 export function useNavigation() {
   const [startLocation] = useState(currentLocation);
-  const [startView] = useState<View>(() => ({
-    ...WALL,
-    detail: openedArtwork(startLocation),
-    setup: startLocation.setup,
-    curator: startLocation.curator,
-    ...startOfAdding(startLocation),
-    finding: savedPair().sheetOver !== undefined,
-  }));
+  const [startView] = useState(() => startAt(startLocation));
   const [view, setView] = useState(startView);
-  const [startAnchor] = useState(() => anchorFor(startLocation, initialWallState));
+  const [chosenGroup, storeGroup] = useChosenGroup();
+  const [startAnchor] = useState(() => anchorAtStart(startLocation, chosenGroup));
   // On a detail page its artwork is the anchor, so loading follows that.
   const anchorRef = useRef(startAnchor);
-  const [chosenGroup, storeGroup] = useChosenGroup();
   const wall = useWallData(startLocation.filters, chosenGroup, anchorRef);
   const { filters, state } = wall;
   // Why the detail page closed by itself.
@@ -184,14 +177,14 @@ export function useNavigation() {
 
   const changeFilters: ChangeFilters = (next, typing) => {
     wall.restart(next, null, typing);
-    wallEntry.saveSoon();
+    wallEntry.filtersChanged();
   };
 
   /** Group the wall by something else, from its start. */
   const chooseGroup = (group: Grouping) => {
     storeGroup(group);
     wall.regroup(group);
-    wallEntry.saveSoon();
+    wallEntry.movedOnWall();
   };
 
   /** Open the filters, with a history entry when they cover the wall. */
@@ -423,7 +416,10 @@ export function useNavigation() {
         leave();
       }
     } else {
-      wallReturn.close(leave);
+      wallReturn.close(() => {
+        leave();
+        wallEntry.movedOnWall();
+      });
     }
   };
 
@@ -474,7 +470,7 @@ export function useNavigation() {
     saveWallSoon: () => {
       // Not over the address of the work that the wall is on its way to.
       if (!view.trip?.fromDetail) {
-        wallEntry.saveSoon();
+        wallEntry.movedOnWall();
       }
     },
     changeFilters,

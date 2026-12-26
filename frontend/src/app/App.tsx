@@ -5,6 +5,7 @@ import ArtworkDetail, { type AddedWork } from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import { artworkBehindSetup } from "@/lib/navigation/historyEntry";
+import { forgetPlace } from "@/lib/navigation/keptPlace";
 import {
   addingPath,
   curatorPath,
@@ -126,6 +127,7 @@ export default function App() {
       onStartedOver={() => {
         forgetEveryDraft();
         forgetKept();
+        forgetPlace();
         // Now, or the browser would ask about it when the page loads anew.
         flushSync(toAdd.letGo);
         navigation.loadAnew();

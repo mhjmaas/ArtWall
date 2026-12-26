@@ -23,6 +23,8 @@ export interface WallGlide {
    * Resolves once the wall stands still. It may start before a zoom has ended, which
    * then resolves the second one. */
   glideTo: (position: number, zoomed?: Promise<unknown>) => Promise<void>;
+  /** Glide back to the start of the wall. Resolves once it rests there. */
+  glideHome: () => Promise<void>;
   /** Stand still where the wall is now, or at the end when it has glided there. */
   stop: () => void;
   /** Go to the end of the glide at once. */
@@ -41,9 +43,21 @@ export interface Passing {
   groups: GroupRange[];
 }
 
+/** Where a glide goes. */
+interface Destination {
+  /** The artwork there, which the map's marker goes to. */
+  position: number;
+  /** Where the wall comes to stand, also when it hangs anew on the way. */
+  restingX: (hang: Hang, screen: number) => number;
+  /** The wall stays, so it is scrolled there. Otherwise an artwork opens at the end. */
+  stays: boolean;
+  /** The end of the zoom that the glide may start before. */
+  zoomed?: Promise<unknown>;
+}
+
 interface Glide {
   hang: Hang;
-  position: number;
+  destination: Destination;
   cancel: () => void;
   stop: () => void;
   finish: () => void;
@@ -69,7 +83,8 @@ export interface Glided {
   plasterShift: number;
 }
 
-/** Let the page above glide the wall along to an artwork, and tell what passes. */
+/** Let the page above glide the wall along to an artwork or its start, and tell what
+ * passes. */
 export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
   const [passing, setPassing] = useState<Passing | null>(null);
   const [plasterShift, setPlasterShift] = useState(0);
@@ -80,17 +95,37 @@ export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
 
   const glideTo = async (position: number, zoomed?: Promise<unknown>) => {
     glideRef.current?.stop();
-    const { hang, scroller, origin, position: marker } = scrollRef.current;
+    const { hang, scroller, origin } = scrollRef.current;
     if (!hang || !scroller || position >= hang.count) {
       return;
     }
-    const screen = scroller.clientWidth;
     const from = origin + scroller.scrollLeft;
     const { x: left, width } = hang.placeOf(position);
-    if (left >= from && left + width <= from + screen) {
+    if (left >= from && left + width <= from + scroller.clientWidth) {
       return;
     }
-    const to = restingX(hang, position, screen);
+    await travel({
+      position,
+      restingX: (now, screen) => restingX(now, position, screen),
+      stays: false,
+      zoomed,
+    });
+  };
+
+  const glideHome = async () => {
+    glideRef.current?.stop();
+    await travel({ position: 0, restingX: () => 0, stays: true });
+  };
+
+  const travel = async (destination: Destination) => {
+    const { hang, scroller, origin, position: marker } = scrollRef.current;
+    if (!hang || !scroller) {
+      return;
+    }
+    const { position, zoomed } = destination;
+    const screen = scroller.clientWidth;
+    const from = origin + scroller.scrollLeft;
+    const to = destination.restingX(hang, screen);
     if (to === from) {
       return;
     }
@@ -145,6 +180,10 @@ export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
       /** Stand still at the end. The artwork opens now, which takes the wall away, so
        * hanging it all again would only hold up the zoom. */
       const arrive = () => {
+        if (destination.stays) {
+          rest(to, true);
+          return;
+        }
         over();
         scrollRef.current.passBy(to);
       };
@@ -178,7 +217,7 @@ export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
       };
       const glide: Glide = {
         hang,
-        position,
+        destination,
         cancel,
         stop: () => rest(wallX(), isBeyond()),
         finish: () => rest(to, true),
@@ -223,8 +262,9 @@ export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
     if (glide && glide.hang !== hang) {
       glide.cancel();
       setPassing(null);
-      if (hang && scroller && glide.position < hang.count) {
-        scroll.moveTo(restingX(hang, glide.position, scroller.clientWidth));
+      const { position, restingX: restingAt } = glide.destination;
+      if (hang && scroller && position < hang.count) {
+        scroll.moveTo(restingAt(hang, scroller.clientWidth));
       }
     }
   }, [scroll.hang]);
@@ -233,6 +273,7 @@ export function useWallGlide(scroll: WallScroll, ref: Ref<WallGlide>): Glided {
     ref,
     () => ({
       glideTo,
+      glideHome,
       stop: () => glideRef.current?.stop(),
       finish: () => glideRef.current?.finish(),
     }),

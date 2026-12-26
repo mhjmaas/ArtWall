@@ -171,7 +171,11 @@ Together they are about 220KB for each artwork, so 80,000 artworks take about 18
 
 `/` is the wall, `/artwork/<id>` is one artwork, and `/add` is adding a picture, which leads to the wall unless one was just chosen or there is one to go on with. `/first-setup/add` is the same from the first-time setup, and leads back to that. Its own address tells the way back also where only the address is left, as after a reload in Home Assistant. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
 
-Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. On the way to a random work the wall shows for a moment, but the address is already that of the work, so Back stops there and stays on the wall. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place. [ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
+Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. On the way to a random work the wall shows for a moment, but the address is already that of the work, so Back stops there and stays on the wall. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place.
+
+A new visit has no history, and in Home Assistant even a look at another page of it ends the one that there was. So the browser also keeps the last place on the wall without filters, with what the wall was grouped by (`lib/navigation/keptPlace.ts`). Only opening the wall itself uses it: an address with an artwork or filters, and an entry in the history, know better. It is forgotten at the start of the wall, when the wall is grouped by something else, and when starting over.
+
+[ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
 
 ## Sources
 

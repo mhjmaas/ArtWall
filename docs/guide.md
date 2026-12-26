@@ -18,6 +18,8 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 
 The wall scrolls sideways, folder by folder. The map below it shows every folder by its size, and takes you anywhere. The two buttons beside it step closer or back. **Random work** takes you along the wall to any artwork that matches your search and filters, and opens it. Click anywhere or press Escape on the way to go straight to it.
 
+When you come back later, the wall opens where you left it on that device, also in Home Assistant. The logo on the ledge takes you back along the wall to the start, and on a phone **Back to the start** in the menu does. Grouping the wall by something else starts it over too. A search or filters leave the place alone: without them, the next visit goes on where you were before.
+
 **Group the wall by** in the menu hangs it by style, artist, year, tag, or collection instead, and each device remembers its choice. A work with several tags or collections hangs in each of them. Works without one hang at the end, such as under "No style yet". Your favorites and saved searches are collections here too. When you pick filters, those make the groups: five artists are five groups. With several kinds of filter on, the kind with the most picks does.
 
 The same picture in several folders is one work. It hangs in the first of those folders, and has one set of details, one favorite, and one turn with the Curator. When you filter by a folder, it hangs there. **File details** on its label list every place of its file. When you change one of the copies, that becomes a work of its own with the same details.

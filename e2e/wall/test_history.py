@@ -3,56 +3,21 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 from urllib.parse import parse_qs, quote, urlsplit
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, expect
 
 from pages.filter_drawer import collection, open_filters
 from pages.filter_drawer import folder as folder_option
 from pages.wall import artwork_link, wait_for_artwork, wait_for_titles
+from pages.wall_place import FIRST_VISIBLE, expect_anchor, scroll_to
 from support.files import make_image
 from support.numbered_walls import numbered_wall, wait_for_detail
 from support.server import running_server
 
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
-
-FIRST_VISIBLE = """() => {
-    const link = [...document.querySelectorAll('#wall [data-artwork-id]')].find((link) => {
-        const box = link.getBoundingClientRect();
-        return box.left + box.width / 2 >= 0;
-    });
-    const box = link.getBoundingClientRect();
-    return [link.ariaLabel.split(',')[0], box.left / box.width];
-}"""
-
-
-def scroll_to(page: Page, x: int) -> list[Any]:
-    """Scroll the wall and return its first visible artwork and the offset in it."""
-    page.evaluate(f"document.querySelector('.wall-scroller').scrollLeft = {x}")
-    page.wait_for_function(
-        """() => [...document.querySelectorAll('[data-empty-place]')].every((place) =>
-            place.getBoundingClientRect().left > window.innerWidth)"""
-    )
-    # The address is written once the wall rests.
-    page.wait_for_function("history.state?.anchor?.position > 0")
-    first: list[Any] = page.evaluate(FIRST_VISIBLE)
-    return first
-
-
-def expect_anchor(page: Page, anchor: list[Any]) -> None:
-    """Wait until an artwork is as far across the screen's left edge as before."""
-    page.wait_for_function(
-        """([title, share]) => {
-            const link = [...document.querySelectorAll('#wall [data-artwork-id]')]
-                .find((link) => link.ariaLabel.startsWith(`${title},`));
-            const box = link?.getBoundingClientRect();
-            return box && Math.abs(box.left / box.width - share) < 0.01;
-        }""",
-        arg=anchor,
-    )
 
 
 def test_address_carries_the_search_and_every_filter(

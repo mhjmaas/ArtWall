@@ -15,6 +15,7 @@ from pages.home_assistant import expect_heading, expect_titles, inside, opened_p
 from pages.setup import open_part, title, way_up
 from pages.sources import row
 from pages.wall import artwork_link
+from pages.wall_place import expect_anchor, scroll_to
 from support.folder_walls import DESKTOP, PHONE, fill_folders
 from support.home_assistant import PANEL
 from support.numbered_walls import wait_for_zoom
@@ -117,6 +118,27 @@ def test_the_sidebar_leads_to_the_wall_and_back_to_the_artwork(
         expect(page.locator("iframe")).to_have_count(0)
         page.go_back(wait_until="commit")
         expect_heading(page, "Trees 001")
+
+
+def test_the_wall_opens_where_it_was_left(browser: Browser, tmp_path: Path) -> None:
+    """Home Assistant makes the frame anew, without the history that it had."""
+    fill_folders(tmp_path / "art", {"Trees": 120})
+    with opened_panel(browser, tmp_path / "art", tmp_path / "data") as (page, _):
+        artwork_link(inside(page), "Trees 000").wait_for()
+        first = scroll_to(inside(page), 2600)
+        page.get_by_role("link", name="Overview").click()
+        expect(page.locator("iframe")).to_have_count(0)
+        page.get_by_role("link", name="Artwall").click()
+        expect_anchor(inside(page), first)
+        page.reload(wait_until="domcontentloaded")
+        expect_anchor(inside(page), first)
+
+        # An artwork whose page was loaded anew leads to where it hangs.
+        artwork_link(inside(page), first[0]).dispatch_event("click")
+        page.wait_for_url("**/artwork/*")
+        page.reload(wait_until="domcontentloaded")
+        inside(page).get_by_role("link", name="Back to wall").click()
+        expect(artwork_link(inside(page), first[0])).to_be_in_viewport(ratio=1)
 
 
 def test_leaving_the_form_with_back_asks_first(

@@ -21,6 +21,8 @@ interface MenuProps {
   state: WallState;
   /** The search and filters choose the works on the wall. */
   filtered: boolean;
+  /** Null at the start of the wall, and where the ledge has room for the logo. */
+  onHome: (() => void) | null;
   /** Null where the ledge has room for it. */
   onAddPicture: (() => void) | null;
   /** Null where the ledge has room for it. */
@@ -44,6 +46,7 @@ interface MenuProps {
 export default function Menu({
   state,
   filtered,
+  onHome,
   onAddPicture,
   random,
   grouping,
@@ -63,6 +66,19 @@ export default function Menu({
         <>
           {finishLink && <FinishSettingUp link={finishLink} />}
           <div className="menu-choices">
+            {onHome && (
+              <button
+                type="button"
+                // The ledge has the logo from here on.
+                className="text-link menu-home sm:hidden"
+                onClick={() => {
+                  close();
+                  onHome();
+                }}
+              >
+                Back to the start
+              </button>
+            )}
             {(onAddPicture || random) && (
               <div className="flex flex-col gap-[10px]">
                 {onAddPicture && (

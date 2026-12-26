@@ -1,10 +1,8 @@
 import { useEffect, useRef } from "react";
 import { skipZoom, type Zoom } from "@/features/detail/detailZoom";
 import type { WallGlide } from "@/features/wall/hooks/useWallGlide";
+import { holdInput } from "@/features/wall/lib/holdInput";
 import type { RandomTrip } from "@/lib/navigation/navigationView";
-
-// These press a button, or leave something.
-const SKIP_KEYS = new Set(["Enter", " ", "Escape"]);
 
 interface Journey {
   /** The user does not want to watch the rest of it. */
@@ -43,7 +41,7 @@ export function useRandomTrip(
     const journey: Journey = {
       skipped: false,
       stopped: false,
-      letGo: holdInput(() => {
+      letGo: holdInput("pointerdown", () => {
         journey.skipped = true;
         skipZoom();
         glideRef.current?.finish();
@@ -85,44 +83,5 @@ export function useRandomTrip(
     start,
     stop,
     isUnderWay: () => journeyRef.current !== null,
-  };
-}
-
-/**
- * Take what the user presses for the trip, and keep the wall from being scrolled
- * meanwhile. Returns a way to let go again.
- */
-function holdInput(skip: () => void): () => void {
-  const press = (event: PointerEvent) => {
-    if (event.button === 0) {
-      skip();
-    }
-  };
-  const pressKey = (event: KeyboardEvent) => {
-    const { key, repeat, altKey, ctrlKey, metaKey } = event;
-    if (altKey || ctrlKey || metaKey || key === "Tab") {
-      return;
-    }
-    event.preventDefault();
-    event.stopPropagation();
-    // The key that started the trip may still be down.
-    if (SKIP_KEYS.has(key) && !repeat) {
-      skip();
-    }
-  };
-  const holdWheel = (event: WheelEvent) => {
-    // With Control it zooms the page.
-    if (!event.ctrlKey) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
-  };
-  window.addEventListener("pointerdown", press, { capture: true });
-  window.addEventListener("keydown", pressKey, { capture: true });
-  window.addEventListener("wheel", holdWheel, { capture: true, passive: false });
-  return () => {
-    window.removeEventListener("pointerdown", press, { capture: true });
-    window.removeEventListener("keydown", pressKey, { capture: true });
-    window.removeEventListener("wheel", holdWheel, { capture: true });
   };
 }
