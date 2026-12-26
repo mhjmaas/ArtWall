@@ -38,8 +38,8 @@ def test_a_first_visit_opens_the_setup_and_a_later_one_the_wall(
             page.get_by_text("Your art folder is chosen where Artwall")
         ).to_have_text(
             "Your art folder is chosen where Artwall is installed, not here."
-            " Artwall never changes, moves or deletes your files. It only adds the"
-            " pictures that you add yourself."
+            " Artwall does not change or move your files while scanning or editing"
+            " details. You can explicitly delete a whole work from the app."
         )
 
         page.goto("/", wait_until="domcontentloaded")

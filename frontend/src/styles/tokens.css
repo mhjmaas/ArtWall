@@ -91,6 +91,7 @@
   --duration-quick: 150ms;
   --duration-menu-open: 200ms;
   --duration-menu-close: 130ms;
+  --duration-dialog: 200ms;
   --duration-ink: 250ms;
   --duration-part: 300ms;
   --duration-lift: 350ms;
@@ -146,6 +147,7 @@
       --duration-quick: 0s;
       --duration-menu-open: 0s;
       --duration-menu-close: 0s;
+      --duration-dialog: 0s;
       --duration-ink: 0s;
       --duration-part: 0s;
       --duration-lift: 0s;

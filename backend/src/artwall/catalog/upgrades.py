@@ -85,11 +85,20 @@ def _add_match_not_confirmed(connection: sqlite3.Connection) -> None:
         )
 
 
+def _add_deletion_commits(connection: sqlite3.Connection) -> None:
+    """Keep durable markers for recovering interrupted deletions."""
+    connection.execute(
+        "CREATE TABLE deletion_commits ("
+        " id TEXT PRIMARY KEY, artwork_id TEXT NOT NULL, sha256 TEXT NOT NULL)"
+    )
+
+
 STEPS: Mapping[int, Step] = {
     9: _add_file_names,
     10: _add_missing_artworks,
     11: combine_copies,
     12: _add_match_not_confirmed,
+    13: _add_deletion_commits,
 }
 """The step away from each structure since the oldest."""
 
