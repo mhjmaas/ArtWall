@@ -1,0 +1,40 @@
+/* The motion between the two steps of adding a picture, and between the form and the
+   list of folders. The Frame glides to its place on the other step while the card
+   beside it grows into the next one, by the rules of detail-edit.css. */
+
+@layer components {
+  :root[data-edit="step"] {
+    :is(.adding-frame, .adding-hung) .framed-picture {
+      view-transition-name: edit-artwork;
+    }
+
+    /* The evening light goes along behind it. */
+    :is(.adding-frame, .adding-hung)::before {
+      view-transition-name: edit-light;
+    }
+
+    :is(.adding-label, .adding-work > :is(.edit-form, .folder-picker)) {
+      view-transition-name: edit-card;
+    }
+
+    /* What a crop leaves out is only there in the first step. */
+    .adding-frame[data-cropping] .crop-rest {
+      view-transition-name: edit-crop-rest;
+    }
+  }
+
+  /* As they hang: the shadow of the Frame falls behind the card. */
+  :root[data-edit="step"]::view-transition-group(edit-card) {
+    z-index: 1;
+  }
+
+  /* It does not go along with the Frame, so it is gone before that is far. */
+  :root[data-edit="step"]::view-transition-old(edit-crop-rest) {
+    animation: edit-fade-out calc(var(--duration-edit) * 0.3) ease-out both;
+  }
+
+  :root[data-edit="step"]::view-transition-new(edit-crop-rest) {
+    animation: edit-fade-in calc(var(--duration-edit) * 0.4) ease-out
+      calc(var(--duration-edit) * 0.6) both;
+  }
+}

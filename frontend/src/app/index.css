@@ -37,6 +37,7 @@
 @import "../features/edit/edit-page.css";
 @import "../features/adding/adding-work.css";
 @import "../features/adding/adding-lookup.css";
+@import "../features/adding/adding-step.css";
 @import "../features/adding/folders/folder-picker.css";
 @import "../features/adding/folders/folder-holds.css";
 @import "../features/adding/known/known.css";

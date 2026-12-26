@@ -116,7 +116,6 @@ export default function FolderPicker({
       className="adding-card folder-picker label-card outline-none"
       aria-label="Choose a folder"
       tabIndex={-1}
-      data-from="right"
       onKeyDown={followKeys}
     >
       <h1>Choose a folder</h1>

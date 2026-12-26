@@ -54,21 +54,6 @@
     padding: 18px 20px 20px;
   }
 
-  /* The folders come from the right, and the form from where the user was. */
-  .adding-card[data-from],
-  .adding-work[data-from] > .edit-form {
-    animation: card-words-come var(--duration-lift) var(--ease-settle);
-  }
-
-  .adding-card[data-from="right"],
-  .adding-work[data-from="right"] > .edit-form {
-    --card-way: 44px 0;
-  }
-
-  .adding-work[data-from="left"] > .edit-form {
-    --card-way: -44px 0;
-  }
-
   .adding-card h1 {
     display: flex;
     align-items: center;

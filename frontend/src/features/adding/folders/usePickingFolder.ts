@@ -20,7 +20,8 @@ export interface PickingFolder {
 /** Choosing a folder in the list, or naming a new one there. */
 export function usePickingFolder(
   onUse: (folder: FolderToChoose) => void,
-  onClose: () => void,
+  /** Does the change between the form and the list, maybe a moment later. */
+  move: (change: () => void) => void,
 ): PickingFolder {
   const [picking, setPicking] = useState<{
     chosen: FolderToChoose | null;
@@ -29,16 +30,17 @@ export function usePickingFolder(
   const naming = useNewFolder(chosen?.path ?? "");
   const isNaming = naming.name !== null;
   const canUse = isNaming ? naming.isUsable : chosen !== null;
-  const close = () => {
+  const leave = () => {
     setPicking(null);
     naming.stop();
-    onClose();
   };
   const use = async () => {
     const folder = isNaming ? await naming.take() : chosen;
     if (folder) {
-      onUse(folder);
-      close();
+      move(() => {
+        onUse(folder);
+        leave();
+      });
     }
   };
   return {
@@ -53,7 +55,8 @@ export function usePickingFolder(
       }
     },
     // A new one is not in the list.
-    open: (folder) => setPicking({ chosen: folder?.isNew ? null : folder }),
-    close,
+    open: (folder) =>
+      move(() => setPicking({ chosen: folder?.isNew ? null : folder })),
+    close: () => move(leave),
   };
 }

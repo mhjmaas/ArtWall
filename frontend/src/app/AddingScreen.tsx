@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import type { WayOut } from "@/features/adding/AddingLedge";
 import AddingPage from "@/features/adding/AddingPage";
@@ -19,7 +19,7 @@ import type {
 import WorkPage from "@/features/adding/WorkPage";
 import { useStoredModel } from "@/features/curator/useStoredModel";
 import { useBehindSettings } from "@/features/detail/useBehindSettings";
-import { moveForLookup } from "@/features/detail/editMove";
+import { moveForLookup, moveForStep } from "@/features/detail/editMove";
 import { chosenResult } from "@/features/edit/chosenResult";
 import { readForm, resumedFrom, writtenForm } from "@/features/edit/drafts";
 import FillBox from "@/features/edit/FillBox";
@@ -171,6 +171,8 @@ export default function AddingScreen({
   const [onWork, setOnWork] = useState(kept?.atWork ?? false);
   // Artwall may only refuse the file once the user went on.
   const atWork = onWork && picture.problem?.about !== "file";
+  const savingRef = useRef(saving);
+  savingRef.current = saving;
   const leaving = useLeaving({
     cropped: offer === null && cropping.toKeep.isOn,
     filledIn: offer === null && (form?.review.changed.size ?? 0) > 0,
@@ -244,7 +246,7 @@ export default function AddingScreen({
           }
           onTryAgain={chosen.tryAgain}
           alike={alike}
-          onNext={() => setOnWork(true)}
+          onNext={() => moveForStep(() => setOnWork(true))}
           onClose={leaving.request}
           question={question}
         />
@@ -326,7 +328,15 @@ export default function AddingScreen({
         }
         covered={covered}
         wayOut={wayOut}
-        onBack={() => setOnWork(false)}
+        move={moveForStep}
+        onBack={() =>
+          moveForStep(() => {
+            // The change waits a frame, and saving may have started first.
+            if (!savingRef.current) {
+              setOnWork(false);
+            }
+          })
+        }
         onKeepEditing={() => {
           if (work.stopWaiting()) {
             stopSaving();

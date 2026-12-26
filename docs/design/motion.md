@@ -40,7 +40,9 @@ Until a picture hangs on the Frame, its mat is blank. The window in it fades in 
 
 Between a whole picture and a crop, the picture glides between its mat and the whole Frame in 500ms, while the rest of it fades in or out on the wall in 300ms. While cropping, "Start over" takes 350ms, a double click or a double tap 250ms, and the buttons and the keys 150ms. The picture follows a drag, a pinch, the wheel, and the slider at once.
 
-The card of the second step comes 44px from the right in 350ms, and so does the list of folders. The form comes back from the left. Once the picture is added, it glides from beside the form to its place on the page of the work in 550ms. On the way the frame takes the shape of the picture, which grows out of its mat and is never stretched, while its label comes 44px from the right. The page waits for the picture of the work first, for at most 1.5 seconds.
+Between the two steps, the Frame glides to its other place and size in 550ms while the label grows into the card with the details, as for [the edit form](#the-edit-form), and back the same way. What a crop leaves out on the wall fades out first, and on the way back comes last. The form and the list of folders grow into each other in the same way and time.
+
+Once the picture is added, it glides from beside the form to its place on the page of the work in 550ms. On the way the frame takes the shape of the picture, which grows out of its mat and is never stretched, while its label comes 44px from the right. The page waits for the picture of the work first, for at most 1.5 seconds.
 
 ## The panel with the mats
 

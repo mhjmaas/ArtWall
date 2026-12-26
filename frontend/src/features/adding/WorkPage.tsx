@@ -2,7 +2,6 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -56,6 +55,8 @@ interface WorkPageProps {
   /** Another page is open over this one, which waits as it is. */
   covered: boolean;
   wayOut: WayOut;
+  /** Does a change of the card, maybe a moment later. */
+  move: (change: () => void) => void;
   /** Back to the picture. */
   onBack: () => void;
   /** Back to the form while the picture is still being sent, which goes on. */
@@ -81,6 +82,7 @@ export default function WorkPage({
   lookup,
   covered,
   wayOut,
+  move,
   onBack,
   onKeepEditing,
   onClose,
@@ -89,14 +91,6 @@ export default function WorkPage({
 }: WorkPageProps) {
   const beside = useMediaQuery(BESIDE);
   const isNarrow = useMediaQuery("(width < 22.5rem)");
-  // Where the form comes from. Beside or after the lookup, it has a move of its own.
-  const [from, setFrom] = useState<"right" | "left" | undefined>("right");
-  const isLookingUp = lookup !== null;
-  useEffect(() => {
-    if (isLookingUp) {
-      setFrom(undefined);
-    }
-  }, [isLookingUp]);
   const windowRef = useRef<HTMLDivElement>(null);
   const keyboardSpace = useKeyboardSpace(!beside, windowRef);
   const mainRef = useRef<HTMLElement>(null);
@@ -105,7 +99,7 @@ export default function WorkPage({
   const fileRef = useRef<HTMLDivElement>(null);
   const kindRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
-  const picking = usePickingFolder(work.chooseFolder, () => setFrom("left"));
+  const picking = usePickingFolder(work.chooseFolder, move);
   const { shown, problem: notSent } = picture;
   const { folder, missing, problem, stops } = work;
   // One that is gone is not in the list any more.
@@ -280,7 +274,6 @@ export default function WorkPage({
         className="adding-work outline-none"
         tabIndex={-1}
         aria-busy={saving}
-        data-from={from}
       >
         <div className="adding-hung">
           <FramedPicture

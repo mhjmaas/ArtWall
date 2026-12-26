@@ -18,7 +18,8 @@ type Direction =
   | "send-open"
   | "send-close"
   | "lookup-open"
-  | "lookup-close";
+  | "lookup-close"
+  | "step";
 
 /** Change the page with a move, and measure it before and after for how far to go. */
 function makeRoom(
@@ -87,13 +88,23 @@ function growCard(
  * and take it back there. Where there is no room, it comes over the form instead.
  */
 export function moveForLookup(open: boolean, change: () => void): void {
-  const nothing = () => {};
   if (open) {
     makeRoom("lookup-open", change, nothing, setLookupDistance);
   } else {
     makeRoom("lookup-close", change, setLookupDistance, nothing);
   }
 }
+
+/**
+ * Move a picture that is added to its place on the other step, while the card beside it
+ * grows into the next one. The same for the list of folders in the place of the form.
+ */
+export function moveForStep(change: () => void): void {
+  makeRoom("step", change, nothing, nothing);
+}
+
+/** There is nothing to measure. */
+function nothing() {}
 
 function setMeasure(name: (typeof MEASURES)[number], value: string) {
   document.documentElement.style.setProperty(name, value);

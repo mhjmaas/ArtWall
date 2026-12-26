@@ -2,7 +2,7 @@ import { useLayoutEffect, type RefObject } from "react";
 import { measureHung, type HungPicture } from "@/lib/hungPicture";
 import { settling, type MotionTiming } from "@/lib/motion";
 
-// As the form and the list of folders come.
+// As a level deeper comes in Settings.
 const FROM_THE_RIGHT = "44px 0";
 
 /** Have the frame take another place and shape. Its picture keeps its own shape on the
