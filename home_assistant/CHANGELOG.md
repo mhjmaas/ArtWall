@@ -38,6 +38,8 @@ Fixed:
 - One picture of more than about 179 million pixels no longer keeps Artwall from finding
   any art. It hangs without a thumbnail, because Artwall cannot open it.
 - On the Curator's page, long titles under **Also at work** no longer run off the label.
+- The time left on the Curator's page no longer counts the time that the Curator stood still.
+  After a pause, or when you marked the next folder hours later, it could say weeks.
 
 ## 0.4.0
 
