@@ -209,7 +209,10 @@ def test_artwall_restarts_all_the_time(
             crop_it(page)
             server.start()
         go_on(page)
-        wait_until(page, lambda: len(received(data)) == 1, "the picture to arrive")
+        # The server has the file before the page has its answer, and without that the
+        # page sends it again. Only a picture that arrived gets the name of its crop.
+        file = page.get_by_role("group", name="Saved as")
+        expect(file).to_contain_text("Harbor.jpg")
         server.stop()
         page.get_by_label("Title").fill("Boats")
         server.start()
