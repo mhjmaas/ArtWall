@@ -9,6 +9,7 @@
     "dev:full": "pnpm run build && concurrently --kill-others --names api,web \"uv run --project backend uvicorn artwall.app:app --reload --reload-dir backend/src --timeout-graceful-shutdown 2 --port 8080\" \"pnpm dev -- --host 127.0.0.1\"",
     "build": "pnpm --dir frontend build",
     "start": "pnpm run build && uv run --project backend python -m artwall",
+    "test": "pnpm run test:backend && pnpm run test:e2e",
     "test:backend": "uv run --project backend pytest backend/tests",
     "test:e2e": "node scripts/build-frontend-if-changed.mjs && uv run --project e2e pytest e2e",
     "preview": "pnpm run build && pnpm --dir frontend preview",

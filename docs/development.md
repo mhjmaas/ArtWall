@@ -54,6 +54,12 @@ uv run --project e2e playwright install chromium
 ```
 
 ```bash
+pnpm test
+```
+
+That runs the backend tests and then, if they pass, the browser tests. Each suite has its own command too:
+
+```bash
 pnpm run test:backend
 ```
 
