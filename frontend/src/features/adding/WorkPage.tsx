@@ -11,7 +11,7 @@ import FramedPicture, { pictureRatio } from "@/components/FramedPicture";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePageKeys } from "@/lib/keyboard";
-import AddingLedge from "./AddingLedge";
+import AddingLedge, { type WayOut } from "./AddingLedge";
 import FileDestination from "./FileDestination";
 import { croppedStyle } from "@/features/adding/crop/pictureStyle";
 import type { Cropping } from "@/features/adding/crop/useCrop";
@@ -47,7 +47,7 @@ interface WorkPageProps {
   lookup: { panel: ReactNode; close: () => void } | null;
   /** Another page is open over this one, which waits as it is. */
   covered: boolean;
-  wallHref: string;
+  wayOut: WayOut;
   /** Back to the picture. */
   onBack: () => void;
   /** Back to the form while the picture is still being sent, which goes on. */
@@ -71,7 +71,7 @@ export default function WorkPage({
   form,
   lookup,
   covered,
-  wallHref,
+  wayOut,
   onBack,
   onKeepEditing,
   onClose,
@@ -262,7 +262,7 @@ export default function WorkPage({
     <div className="wall-surface adding-page" style={keyboardSpace}>
       <div ref={windowRef} className="invisible fixed inset-y-0" />
       <AddingLedge
-        wall={beside ? { href: wallHref, onOpen: onClose } : null}
+        out={beside ? { ...wayOut, onOpen: onClose } : null}
         back={picking.isOpen ? cancel : form ? back : toForm}
         wayOn={picking.isOpen ? use : form && add}
       >

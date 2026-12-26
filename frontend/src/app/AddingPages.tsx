@@ -2,7 +2,6 @@ import type { ComponentProps } from "react";
 import ChoosePage from "@/features/adding/leaving/ChoosePage";
 import ReadOnlyPage from "@/features/adding/read-only/ReadOnlyPage";
 import { useFilePicker } from "@/features/adding/useFilePicker";
-import { wallPath } from "@/lib/navigation/routing";
 import AddingScreen from "./AddingScreen";
 import type { StoppedAdding } from "./useAdding";
 
@@ -19,17 +18,16 @@ export default function AddingPages({
   hasDropped,
   ...props
 }: AddingPagesProps) {
-  const { chosen, filters, covered, onClose } = props;
+  const { chosen, wayOut, covered, onClose } = props;
   // It stays in the page when the picture goes, or its choice would reach nobody.
   const picker = useFilePicker({ choose: chosen.choose });
   const { picture, offer } = chosen;
-  const wallHref = wallPath(filters);
   if (stopped) {
     return (
       <>
         {picker.input}
         <ReadOnlyPage
-          wallHref={wallHref}
+          wayOut={wayOut}
           onTryAgain={async () => {
             if (await stopped.tryAgain()) {
               // Browsers may not open it any more after a long wait. The page that
@@ -68,7 +66,7 @@ export default function AddingPages({
         !covered && (
           <ChoosePage
             search={chosen.search}
-            wallHref={wallHref}
+            wayOut={wayOut}
             onChoose={picker.open}
             onDrop={chosen.choose}
             onClose={onClose}

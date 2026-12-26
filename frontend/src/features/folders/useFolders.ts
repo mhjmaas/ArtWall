@@ -19,26 +19,39 @@ export interface FolderMarks {
 }
 
 /** Load the folders, and save each mark as soon as it is made. */
-export function useFolders(): FolderMarks {
+export function useFolders(
+  /** The catalog's snapshot, to load them again when it changes. */
+  snapshot?: number | null,
+): FolderMarks {
   const [folders, setFolders] = useState<Folders | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [markError, setMarkError] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [marked, setMarked] = useState(0);
-  // One mark at a time, so that the last one made is the one that stays.
+  // One mark at a time, so that the last one made is the one that stays. Loading takes
+  // its turn too, or an older answer would show the marks from before.
   const markingRef = useRef(Promise.resolve());
 
   useEffect(() => {
     const controller = new AbortController();
+    const { signal } = controller;
     setLoadError(null);
-    requestFolders(controller.signal).then(setFolders, (reason: unknown) => {
-      if (!controller.signal.aborted) {
-        setLoadError(reasonOf(reason));
+    const load = async () => {
+      try {
+        const loaded = await requestFolders(signal);
+        if (!signal.aborted) {
+          setFolders(loaded);
+        }
+      } catch (reason: unknown) {
+        if (!signal.aborted) {
+          setLoadError(reasonOf(reason));
+        }
       }
-    });
+    };
+    markingRef.current = markingRef.current.then(load);
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, snapshot]);
 
   const save = async (folder: string, kind: Kind | null) => {
     try {

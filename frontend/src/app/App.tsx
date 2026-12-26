@@ -9,6 +9,7 @@ import {
   addingPath,
   curatorPath,
   detailPath,
+  firstAddingPath,
   firstSetupPath,
   setupPath,
   wallPath,
@@ -43,6 +44,7 @@ export default function App() {
     curator,
     firstSetup,
     adding,
+    addingInSetup,
     moved,
     chosen,
     trip,
@@ -85,10 +87,14 @@ export default function App() {
       firstTime.goTo("folders");
     }
   }, [neverOpened, atWall]);
-  const { toAdd, addPicture, dropOnWall, stopped, hasDropped } = useAdding(
-    navigation,
-    atWall,
-  );
+  const {
+    toAdd,
+    addPicture,
+    addPictureFrom,
+    dropOnWall,
+    stopped,
+    hasDropped,
+  } = useAdding(navigation, atWall, firstSetup);
 
   const openOnly = (chosen: Partial<FilterState>) =>
     navigation.openWall({ ...initialFilters, ...chosen });
@@ -103,7 +109,12 @@ export default function App() {
       back={
         artworkId === null
           ? adding
-            ? { label: "Back to your picture", href: addingPath(filters) }
+            ? {
+                label: "Back to your picture",
+                href: addingInSetup
+                  ? firstAddingPath(filters)
+                  : addingPath(filters),
+              }
             : { label: "Back to the wall", href: wallPath(filters) }
           : {
               // After a reload, the form is not there any more.
@@ -134,6 +145,11 @@ export default function App() {
         frames={frames}
         onLater={navigation.closePage}
         onCurating={navigation.openCuratorFromFirstSetup}
+        addInStep={addPictureFrom(navigation.openAddingInSetup)}
+        addAtEnd={addPictureFrom(
+          navigation.openAddingAfterSetup,
+          firstTime.finish,
+        )}
       />
     );
   }
@@ -175,10 +191,19 @@ export default function App() {
           frames={frames}
           filters={filters}
           snapshot={state.snapshot}
+          wayOut={
+            addingInSetup
+              ? { to: "first-setup", href: firstSetupPath(filters) }
+              : { to: "wall", href: wallPath(filters) }
+          }
           covered={setup !== null}
           sourcesHref={setupPath(filters, { part: SOURCES_PART, level: null })}
           onOpenSources={() => navigation.openSetupFromAdding(SOURCES_PART)}
           onAdded={(picture) => {
+            if (addingInSetup) {
+              navigation.returnToFirstSetup();
+              return;
+            }
             setAdded({
               artwork: picture.artwork,
               words: addedWords(picture),

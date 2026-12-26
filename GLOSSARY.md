@@ -129,7 +129,7 @@ The page, opened from the menu, where a user sets up what Artwall works with, on
 _Avoid_: Artwall setup, preferences, onboarding
 
 **First-time setup**:
-The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
+The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there. While the art root is empty, the first step offers to add a picture.
 _Avoid_: onboarding, wizard
 
 **Starting over**:

@@ -116,6 +116,13 @@ class CuratorQueue:
         await run_in_threadpool(self._queue.start_run)
         return await self._changed()
 
+    async def start_without_art(self) -> None:
+        """Have the Curator start with the first work of art that comes, when it has a
+        model and there is no art yet."""
+        if await run_in_threadpool(self._connected):
+            await run_in_threadpool(self._queue.start_without_art)
+            await self._refreshed()
+
     async def add_more(self) -> dict[str, Any]:
         """Queue the art that is not curated and waits for nothing."""
         await run_in_threadpool(self._queue.add_more)

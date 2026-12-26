@@ -5,7 +5,7 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { fitsFrame } from "@/lib/artworkShape";
 import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
-import AddingLedge from "./AddingLedge";
+import AddingLedge, { type WayOut } from "./AddingLedge";
 import CropFrame from "@/features/adding/crop/CropFrame";
 import DropOnStep from "@/features/adding/dropping/DropOnStep";
 import type { WorksAlike } from "@/features/adding/known/AlikeNote";
@@ -23,7 +23,7 @@ interface AddingPageProps {
   screen: ScreenView;
   /** Settings is open over the page, which waits as it is. */
   covered: boolean;
-  wallHref: string;
+  wayOut: WayOut;
   onChoose: (file: File) => void;
   /** Take a file that was dropped in its place. Null while the step cannot. */
   onDrop: ((file: File) => void) | null;
@@ -45,7 +45,7 @@ export default function AddingPage({
   cropping,
   screen,
   covered,
-  wallHref,
+  wayOut,
   onChoose,
   onDrop,
   onTryAgain,
@@ -115,7 +115,7 @@ export default function AddingPage({
   return (
     <div className="wall-surface adding-page">
       <AddingLedge
-        wall={beside ? { href: wallHref, onOpen: onClose } : null}
+        out={beside ? { ...wayOut, onOpen: onClose } : null}
         back={cancel}
         wayOn={wayOn}
       >

@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { NO_ANSWER } from "@/features/adding/problems";
+import type { WayOut } from "@/features/adding/AddingLedge";
 import StepWithoutPicture from "@/features/adding/StepWithoutPicture";
 import { isHomeAssistantApp } from "@/lib/navigation/prefix";
 
 interface ReadOnlyPageProps {
-  wallHref: string;
+  wayOut: WayOut;
   /** Look again, and go on when Artwall can write now. Fails without an answer. */
   onTryAgain: () => Promise<void>;
   /** Take a file that was dropped, for when it can go on. */
@@ -14,7 +15,7 @@ interface ReadOnlyPageProps {
 
 /** Tells that nothing can be added, and what to allow, in the place of the first step. */
 export default function ReadOnlyPage({
-  wallHref,
+  wayOut,
   onTryAgain,
   onDrop,
   onClose,
@@ -40,7 +41,7 @@ export default function ReadOnlyPage({
 
   return (
     <StepWithoutPicture
-      wallHref={wallHref}
+      wayOut={wayOut}
       onDrop={onDrop}
       onClose={onClose}
       wayOn={

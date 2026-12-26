@@ -149,7 +149,7 @@ class Saving:
         pictures: PicturesToAdd,
         scan_manager: ScanManager,
         recent: RecentResults,
-        on_saved: Callable[[], None],
+        on_saved: Callable[[ArtworkRecord], None],
     ) -> None:
         self._art_root = art_root.resolve()
         self._catalog = catalog
@@ -240,7 +240,7 @@ class Saving:
                 saved = SavedPicture(found, already=True)
             self._pictures.keep_answer(id_, saved.work.id)
         if not saved.already:
-            self._on_saved()
+            self._on_saved(saved.work)
         return saved
 
     def _add(

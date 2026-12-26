@@ -26,9 +26,9 @@ export interface WriteCheck {
 /**
  * Know whether Artwall can only read the art folder before the user presses "Add a
  * picture", because the choice of a file only opens right after a press. So the page
- * asks when the wall opens and now and then.
+ * asks when a page that offers it opens, and now and then.
  */
-export function useWriteCheck(atWall: boolean): WriteCheck {
+export function useWriteCheck(canStart: boolean): WriteCheck {
   const readOnlyRef = useRef(false);
   const askedRef = useRef(-Infinity);
   const turnRef = useRef(0);
@@ -45,7 +45,7 @@ export function useWriteCheck(atWall: boolean): WriteCheck {
   };
 
   useEffect(() => {
-    if (!atWall) {
+    if (!canStart) {
       return;
     }
     const lookIfOld = () => {
@@ -69,7 +69,7 @@ export function useWriteCheck(atWall: boolean): WriteCheck {
         window.removeEventListener(sign, lookIfOld);
       }
     };
-  }, [atWall]);
+  }, [canStart]);
 
   return {
     isReadOnly: () => readOnlyRef.current,

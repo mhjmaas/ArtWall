@@ -15,7 +15,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `DATA_DIR/curator_model.json` | The Curator's model, its key, and its last test |
 | `DATA_DIR/frames.json` | The Frames, their tokens, and what was sent to them |
 | `DATA_DIR/contact.json` | The contact address for sources that ask for one |
-| `DATA_DIR/first_setup.json` | How far the first-time setup is |
+| `DATA_DIR/first_setup.json` | How far the first-time setup is, and which works were added in Artwall before it was finished |
 | `DATA_DIR/source-answers` | Answers of sources, which can be fetched again |
 | `DATA_DIR/pictures-to-add` | Pictures that a user chose to add and has not saved. Each goes a day after it was last used |
 | `DATA_DIR/prints.sqlite3` | A very small gray copy of each work, to notice that a picture to add hangs already. Artwall can make them again |
@@ -169,7 +169,7 @@ Together they are about 220KB for each artwork, so 80,000 artworks take about 18
 
 ## Addresses
 
-`/` is the wall, `/artwork/<id>` is one artwork, and `/add` is adding a picture, which leads to the wall unless one was just chosen or there is one to go on with. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
+`/` is the wall, `/artwork/<id>` is one artwork, and `/add` is adding a picture, which leads to the wall unless one was just chosen or there is one to go on with. `/first-setup/add` is the same from the first-time setup, and leads back to that. Its own address tells the way back also where only the address is left, as after a reload in Home Assistant. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
 
 Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. On the way to a random work the wall shows for a moment, but the address is already that of the work, so Back stops there and stays on the wall. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place. [ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
 

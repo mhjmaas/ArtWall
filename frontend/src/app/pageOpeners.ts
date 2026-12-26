@@ -1,10 +1,12 @@
-import type { Dispatch, SetStateAction } from "react";
+import type { Dispatch, RefObject, SetStateAction } from "react";
+import { flushSync } from "react-dom";
 import { hasKept } from "@/features/adding/leaving/keptPicture";
 import {
   pushEntry,
   replaceEntry,
   savedAnchor,
   wasOpenedFromAdding,
+  wasOpenedFromFirstSetup,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
 import { WALL, type View } from "@/lib/navigation/navigationView";
@@ -12,9 +14,11 @@ import {
   addingPath,
   curatorPath,
   currentLocation,
+  firstAddingPath,
   firstSetupPath,
   setupPath,
   wallPath,
+  type AppLocation,
 } from "@/lib/navigation/routing";
 import { SETUP_START } from "@/lib/navigation/setupPlace";
 import type { FilterState } from "@/lib/wallState";
@@ -29,11 +33,32 @@ export function stillAddingAfter(view: View): View | null {
     : null;
 }
 
-/** Have the address of adding a picture lead to the wall, unless there may be one from
- * before to go on with. */
+/** What an address of adding a picture opens: that, with one from before to go on with, or
+ * else the page that it leads to. */
+export function startOfAdding({
+  firstSetup,
+  adding,
+  addingInSetup,
+}: AppLocation): Pick<View, "firstSetup" | "adding" | "addingInSetup"> {
+  return hasKept()
+    ? { firstSetup, adding, addingInSetup }
+    : {
+        firstSetup: firstSetup || addingInSetup,
+        adding: false,
+        addingInSetup: false,
+      };
+}
+
+/** Have the address of adding a picture lead to the wall, or to the first-time setup that
+ * it was opened from, unless there may be one from before to go on with. */
 export function leaveEmptyAdding(): void {
-  const { adding, filters } = currentLocation();
-  if (adding && !hasKept()) {
+  const { adding, addingInSetup, filters } = currentLocation();
+  if (!adding || hasKept()) {
+    return;
+  }
+  if (addingInSetup) {
+    replaceEntry({ openedFromWall: false }, firstSetupPath(filters));
+  } else {
     replaceEntry({ anchor: savedAnchor() }, wallPath(filters));
   }
 }
@@ -45,6 +70,8 @@ interface PageOpenersOptions {
   /** Open a page one entry after the wall. */
   openPage: (path: string, page: Partial<View>) => void;
   setView: Dispatch<SetStateAction<View>>;
+  /** The browser is on its way back, so no other way out is taken. */
+  goingBackRef: RefObject<boolean>;
 }
 
 /**
@@ -57,6 +84,7 @@ export function pageOpeners({
   filters,
   openPage,
   setView,
+  goingBackRef,
 }: PageOpenersOptions) {
   const openSetup = () => openPage(setupPath(filters), { setup: SETUP_START });
   const openCurator = () =>
@@ -78,10 +106,29 @@ export function pageOpeners({
     }
   };
 
-  /** Go to the wall when there was no picture to go on with after all. */
+  /** Add a picture from a step of the first-time setup, and come back to that. */
+  const openAddingInSetup = () => {
+    pushEntry({ openedFromFirstSetup: true }, firstAddingPath(filters));
+    setView({ ...WALL, adding: true, addingInSetup: true });
+  };
+
+  /** Add a picture once the first-time setup is finished, as from the wall. */
+  const openAddingAfterSetup = () => {
+    if (!wasOpenedFromWall()) {
+      // Back from the picture leads to the wall, which was never opened yet.
+      replaceEntry({ anchor: null }, wallPath(filters));
+      pushEntry({ openedFromWall: true }, addingPath(filters));
+    } else {
+      replaceEntry({ openedFromWall: true }, addingPath(filters));
+    }
+    setView({ ...WALL, adding: true });
+  };
+
+  /** Go to where adding was opened from when there was no picture to go on with after
+   * all. */
   const leaveAdding = () => {
     leaveEmptyAdding();
-    setView(WALL);
+    setView({ ...WALL, firstSetup: view.addingInSetup });
   };
 
   /** Close Settings over a page that waits behind it, after Back went past both. */
@@ -91,6 +138,18 @@ export function pageOpeners({
   const startFirstSetup = () => {
     replaceEntry({ openedFromWall: false }, firstSetupPath(filters));
     setView({ ...WALL, firstSetup: true });
+  };
+
+  /** Go back to the first-time setup, now that the picture hangs. */
+  const returnToFirstSetup = () => {
+    // First, so that the page of the picture does not ask about what is saved now.
+    flushSync(() => setView({ ...WALL, firstSetup: true }));
+    if (wasOpenedFromFirstSetup()) {
+      goingBackRef.current = true;
+      window.history.back();
+    } else {
+      startFirstSetup();
+    }
   };
 
   /** Open the Curator's page in the place of the first-time setup. */
@@ -133,9 +192,12 @@ export function pageOpeners({
     openCurator,
     openFirstSetup,
     openAdding,
+    openAddingInSetup,
+    openAddingAfterSetup,
     leaveAdding,
     uncover,
     startFirstSetup,
+    returnToFirstSetup,
     openCuratorFromFirstSetup,
     openSetupFromCurator,
     openSetupFromArtwork,

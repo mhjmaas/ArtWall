@@ -31,8 +31,14 @@ from pages.adding import (
 )
 from pages.cropping import at, crop_it, four_colors, meeting_in
 from pages.dropping import drop, on_disk
-from pages.home_assistant import expect_titles, inside, opened_panel
+from pages.home_assistant import (
+    expect_heading,
+    expect_titles,
+    inside,
+    opened_panel,
+)
 from pages.kept_picture import titled, wait_until_kept
+from pages.starting_over import ask_to_start_over
 from support import home_assistant
 from support.files import make_image
 from support.waiting import wait_until
@@ -247,3 +253,40 @@ def test_a_picture_is_cropped_in_the_frame_of_home_assistant(
     with Image.open(art_root / "Concat (new)" / "Harbor.jpg") as image:
         assert image.size == (1792, 1008)
         assert meeting_in(image.convert("RGB")) == pytest.approx((0.5, 0.8), abs=0.005)
+
+
+def test_the_first_time_setup_is_come_back_to_after_the_sidebar(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """Only the address tells then that the picture is added from the setup."""
+    root = tmp_path / "empty"
+    root.mkdir()
+    with opened_panel(browser, root, tmp_path / "data") as (page, _):
+        expect_titles(page, 0)
+        frame = inside(page)
+        frame.get_by_role("button", name="Menu").click()
+        frame.get_by_role("link", name="Settings").click()
+        page.wait_for_url("**/setup/folders")
+        frame.get_by_role("button", name="Start over").click()
+        ask_to_start_over(frame).get_by_role("button", name="Start over").click()
+        expect_heading(page, "Your art folder is empty")
+        frame = inside(page)
+        choose(
+            page,
+            frame.get_by_role("button", name="Add a picture"),
+            picture(800, 600, name=NAME),
+        )
+        go_on(frame)
+        make_folder(frame, "Paintings")
+        holds(frame, "Art").click()
+        frame.get_by_label("Title").fill("Dusk")
+        wait_until_kept(page, titled("Dusk"), frame)
+        page.wait_for_url("**/first-setup/add")
+
+        page.reload(wait_until="domcontentloaded")
+        frame = inside(page)
+        answer(frame, "Go on")
+        add_button(frame).click()
+
+        expect_heading(page, "Your first picture hangs")
+        page.wait_for_url("**/first-setup")

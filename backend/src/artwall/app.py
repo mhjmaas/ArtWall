@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from functools import partial
@@ -17,11 +18,13 @@ from artwall.adding.art_folder import is_art_away
 from artwall.adding.router import create_adding_router
 from artwall.adding.saving import Saving
 from artwall.adding.waiting import PicturesToAdd
+from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.files.adding import ArtAdder
 from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.server_log import show_server_log
+from artwall.core.settings_file import UnreadableSettingsError
 from artwall.curator.connection import Limits
 from artwall.curator.curating.work import curate_work
 from artwall.curator.curator import Connect, Curator
@@ -72,6 +75,8 @@ from artwall.thumbnails.router import create_thumbnail_router
 from artwall.thumbnails.store import ThumbnailStore
 from artwall.wall.pages import public_artwork, public_artwork_detail
 from artwall.wall.router import create_wall_router
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(
@@ -158,6 +163,17 @@ def create_app(
         web_spent_until=web.spent_until,
     )
 
+    setup = SetupStore(settings.data_dir)
+
+    def follow_added(work: ArtworkRecord) -> None:
+        """Follow a picture that was added, which the first-time setup tells about."""
+        try:
+            setup.note_added(work.id)
+        except (OSError, UnreadableSettingsError):
+            # The picture hangs, which matters more than what the setup calls it.
+            logger.exception("The setup could not keep that a picture was added")
+        follow_art()
+
     adder = ArtAdder(settings.data_dir, settings.art_root.resolve())
     pictures_to_add = PicturesToAdd(
         settings.data_dir,
@@ -170,7 +186,7 @@ def create_app(
         pictures_to_add,
         scan_manager,
         recent,
-        follow_art,
+        follow_added,
     )
     prints = PrintStore(settings.data_dir)
     print_maker = PrintMaker(
@@ -251,8 +267,7 @@ def create_app(
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
-    setup = SetupStore(settings.data_dir)
-    app.include_router(create_first_setup_router(setup, queue))
+    app.include_router(create_first_setup_router(setup, queue, catalog))
     app.include_router(create_frame_router(household))
     app.include_router(
         create_sending_router(catalog, MockSender(), household.sending.to)

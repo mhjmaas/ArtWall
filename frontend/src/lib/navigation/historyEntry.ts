@@ -20,7 +20,9 @@ export type HistoryEntry =
   /** Settings, over the artwork that it was opened from. */
   | { openedFromArtwork: string }
   /** Settings, over the picture that is being added. */
-  | { openedFromAdding: true };
+  | { openedFromAdding: true }
+  /** Adding a picture, one entry after the first-time setup. */
+  | { openedFromFirstSetup: true };
 
 function currentEntry(): Record<string, unknown> {
   const entry: unknown = window.history.state;
@@ -88,9 +90,20 @@ export function wasOpenedFromAdding(): boolean {
   return currentEntry().openedFromAdding === true;
 }
 
+/** Adding a picture was opened from the first-time setup, one entry before it. */
+export function wasOpenedFromFirstSetup(): boolean {
+  return currentEntry().openedFromFirstSetup === true;
+}
+
 /** Settings was opened over a page that waits as it is, one entry before it. */
 export function setupIsOverAPage(): boolean {
   return artworkBehindSetup() !== null || wasOpenedFromAdding();
+}
+
+/** The page that this one was opened from is right before it, or before all of
+ * Settings. */
+export function isOnePageFurther(): boolean {
+  return wasOpenedFromWall() || wasOpenedFromFirstSetup() || setupIsOverAPage();
 }
 
 /** Count the entries of Settings before this one, which are higher levels of it. */

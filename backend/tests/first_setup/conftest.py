@@ -41,7 +41,15 @@ def scripts() -> list[Script]:
 
 
 @pytest.fixture
-def client(settings: Settings, scripts: list[Script]) -> Iterator[TestClient]:
+def marks() -> dict[str, str]:
+    """What the folders are marked as."""
+    return {"By Artist": "art", "Portraits": "art", "Seascapes": "art"}
+
+
+@pytest.fixture
+def client(
+    settings: Settings, scripts: list[Script], marks: dict[str, str]
+) -> Iterator[TestClient]:
     stored(settings.data_dir, at_once=1)
 
     @asynccontextmanager
@@ -50,8 +58,5 @@ def client(settings: Settings, scripts: list[Script]) -> Iterator[TestClient]:
 
     with TestClient(create_app(settings, connect=connect)) as test_client:
         wait_for_initial_scan(test_client)
-        mark_folders(
-            test_client,
-            {"By Artist": "art", "Portraits": "art", "Seascapes": "art"},
-        )
+        mark_folders(test_client, marks)
         yield test_client

@@ -56,6 +56,10 @@ docker compose up -d
 
 [Running in Docker](docs/guide.md#running-in-docker) has the other options.
 
+### Without any art yet
+
+An empty art folder is fine. The first time that you open Artwall, it offers to [add your first picture](docs/guide.md#starting-without-any-art) from your computer, phone, or tablet.
+
 ## Tips
 
 - **Name your files `Artist - Title (Year).jpg`**, if you can. When enough of them have such a name, Artwall [fills in those details](docs/guide.md#reading-file-names) without looking anything up, and the Curator has more to go on.

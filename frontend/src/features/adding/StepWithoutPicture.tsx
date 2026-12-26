@@ -3,12 +3,12 @@ import CardFoot from "@/components/CardFoot";
 import FramedPicture from "@/components/FramedPicture";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePageKeys } from "@/lib/keyboard";
-import AddingLedge from "./AddingLedge";
+import AddingLedge, { type WayOut } from "./AddingLedge";
 import DropOnStep from "./dropping/DropOnStep";
 import { BESIDE, BLACK_FINISH } from "./steps";
 
 interface StepWithoutPictureProps {
-  wallHref: string;
+  wayOut: WayOut;
   /** The main button. */
   wayOn: ReactNode;
   /** A file was dropped on the page. */
@@ -20,7 +20,7 @@ interface StepWithoutPictureProps {
 
 /** The first step while there is no picture: an empty Frame, and a label. */
 export default function StepWithoutPicture({
-  wallHref,
+  wayOut,
   wayOn,
   onDrop,
   onClose,
@@ -38,7 +38,7 @@ export default function StepWithoutPicture({
   return (
     <div className="wall-surface adding-page">
       <AddingLedge
-        wall={beside ? { href: wallHref, onOpen: onClose } : null}
+        out={beside ? { ...wayOut, onOpen: onClose } : null}
         back={cancel}
         wayOn={wayOn}
       >

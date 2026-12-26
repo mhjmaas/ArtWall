@@ -11,6 +11,10 @@ export interface FirstScan {
   found: number;
   /** The pictures in the catalog. */
   count: number;
+  /** A scan went well and found nothing, and nothing is missing either. */
+  isEmpty: boolean;
+  /** Goes up with every change of the catalog. */
+  snapshot: number | null;
 }
 
 /** Follow the scans of the art root, to tell whether the first one goes on.
@@ -21,6 +25,8 @@ export function useFirstScan(): FirstScan | null {
   useEffect(() => {
     let source: EventSource;
     let reconnectTimer: number | undefined;
+    // While a scan goes on, it is not known whether what made the last one fail is over.
+    let hasFailed: boolean | null = null;
     const connect = () => {
       source = openEvents("/api/scan/events");
       source.onmessage = (event: MessageEvent<string>) => {
@@ -31,12 +37,24 @@ export function useFirstScan(): FirstScan | null {
           // Not a status. The next event tells it again.
           return;
         }
+        const goesOn =
+          status.status === "queued" || status.status === "scanning";
+        if (!goesOn) {
+          hasFailed = status.status === "failed";
+        } else {
+          // The page opened meanwhile. After a failure, the catalog is stale.
+          hasFailed ??= status.stale;
+        }
         setScan({
-          running:
-            status.committed_at === null &&
-            (status.status === "queued" || status.status === "scanning"),
+          running: status.committed_at === null && goesOn,
           found: status.scanned,
           count: status.count,
+          isEmpty:
+            status.committed_at !== null &&
+            !hasFailed &&
+            status.count === 0 &&
+            status.missing === 0,
+          snapshot: status.snapshot,
         });
       };
       source.onerror = () => {

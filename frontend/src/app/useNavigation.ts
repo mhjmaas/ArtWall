@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RandomChoice } from "@/lib/api";
 import {
   isMoveHeld,
+  isOnePageFurther,
   pushEntry,
   replaceAddress,
   replaceArtwork,
@@ -9,7 +10,6 @@ import {
   replaceEntry,
   savedPair,
   setupDepth,
-  setupIsOverAPage,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
 import {
@@ -22,10 +22,16 @@ import {
 import {
   currentLocation,
   detailPath,
+  isWall,
   isWallWith,
   wallPath,
 } from "@/lib/navigation/routing";
-import { leaveEmptyAdding, pageOpeners, stillAddingAfter } from "./pageOpeners";
+import {
+  leaveEmptyAdding,
+  pageOpeners,
+  startOfAdding,
+  stillAddingAfter,
+} from "./pageOpeners";
 import { useArtworkEntry } from "./useArtworkEntry";
 import { useDetailCheck } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
@@ -34,7 +40,6 @@ import { useWallData } from "@/features/wall/hooks/useWallData";
 import { useRandomOpening } from "./useRandomOpening";
 import { useWallEntry } from "./useWallEntry";
 import { useWallReturn } from "./useWallReturn";
-import { hasKept } from "@/features/adding/leaving/keptPicture";
 import { groupOfFilters } from "@/lib/filterGrouping";
 import type { Grouping, SectionId } from "@/lib/wallGroups";
 import { positionOf, sectionAt } from "@/lib/wallPlaces";
@@ -61,8 +66,7 @@ export function useNavigation() {
     detail: openedArtwork(startLocation),
     setup: startLocation.setup,
     curator: startLocation.curator,
-    firstSetup: startLocation.firstSetup,
-    adding: startLocation.adding && hasKept(),
+    ...startOfAdding(startLocation),
     finding: savedPair().sheetOver !== undefined,
   }));
   const [view, setView] = useState(startView);
@@ -140,16 +144,10 @@ export function useNavigation() {
       after?.();
       return;
     }
-    const { detail, curator, firstSetup, adding } = location;
+    const { curator, firstSetup, adding, addingInSetup } = location;
     wall.returnTo(location.filters, anchorFor(location, state));
     const staysOpen =
-      view.finding &&
-      before.sheetOver === undefined &&
-      !detail &&
-      !location.setup &&
-      !curator &&
-      !firstSetup &&
-      !adding;
+      view.finding && before.sheetOver === undefined && isWall(location);
     setView({
       ...WALL,
       detail: openedArtwork(location),
@@ -157,6 +155,7 @@ export function useNavigation() {
       curator,
       firstSetup,
       adding,
+      addingInSetup,
       finding: covering || staysOpen,
     });
   };
@@ -300,6 +299,7 @@ export function useNavigation() {
     filters,
     openPage,
     setView,
+    goingBackRef,
   });
 
   /** Open a work that the Curator finished, one entry after its page. */
@@ -390,11 +390,14 @@ export function useNavigation() {
     if (goingBackRef.current || setupEntries.isGoingBack()) {
       return;
     }
-    if (wasOpenedFromWall() || setupIsOverAPage()) {
+    if (isOnePageFurther()) {
       goingBackRef.current = true;
       // Out of Settings at once, from however deep in it.
       window.history.go(-1 - setupDepth());
       return;
+    }
+    if (view.addingInSetup) {
+      return pages.startFirstSetup();
     }
     const artworkId = view.detail?.artworkId;
     const expected = view.chosen?.position;

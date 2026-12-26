@@ -1,10 +1,11 @@
 import { TRYING_AGAIN } from "@/features/adding/problems";
+import type { WayOut } from "@/features/adding/AddingLedge";
 import StepWithoutPicture from "@/features/adding/StepWithoutPicture";
 import type { Search } from "@/features/adding/usePictureToAdd";
 
 interface ChoosePageProps {
   search: Search;
-  wallHref: string;
+  wayOut: WayOut;
   /** Open the choice of a file. */
   onChoose: () => void;
   /** Take a file that was dropped instead. */
@@ -16,7 +17,7 @@ interface ChoosePageProps {
  * and when that is gone, because the choice of a file only opens after a press. */
 export default function ChoosePage({
   search,
-  wallHref,
+  wayOut,
   onChoose,
   onDrop,
   onClose,
@@ -24,7 +25,7 @@ export default function ChoosePage({
   const canChoose = search !== "asking";
   return (
     <StepWithoutPicture
-      wallHref={wallHref}
+      wayOut={wayOut}
       onDrop={onDrop}
       onClose={onClose}
       wayOn={

@@ -4,6 +4,24 @@ Part of the [design system](../../DESIGN.md), which has the tokens and the rules
 
 It always starts with "Add a picture": the plus on [the ledge](ledge-and-menu.md), the first button of the menu where that stands alone, and the main button of [an empty wall](wall.md). Each opens the device's own way to choose one file, and lists only the formats that scans find. Choosing one opens the page, which has an address of its own. Closing the choice without a file changes nothing. All of them, and dropping a file, go through one way in (`useAdding`).
 
+### In the first-time setup
+
+Adding has no step of its own there. The setup keeps its six, and starting over opens the same ones. What they say follows from what there is (`useArtFound`):
+
+| Step 1 | Question | Label |
+| --- | --- | --- |
+| The first scan is done, and nothing is there or missing | "Your art folder is empty" | "Start with your first picture" (`FirstPicture`) |
+| The only picture was added in Artwall | "Your first picture hangs" | The folders to mark, with the link "Add another picture" under them |
+| Any other art | "Which folders hold art?" | The folders to mark |
+
+- **The two ways to a first picture** are rows with a line above each: "From this device", with "Add a picture" as the main button, and "From your art folder", with "No pictures yet". On phones the button is below its words, as wide as the label. Under them, on `note`: "**Did you expect art here?** Check that the drive with your art is connected before you add anything." Artwall cannot tell an empty folder from a drive that is away.
+- **When the scan failed**, such as for an art root that is not there, nothing says that it is empty, and nothing offers adding.
+- **Copied art** changes the step by itself, in place. A choice of a file that is open then still counts.
+- **From step 1, everything leads back to it**: "Add picture", "Cancel", Escape, Back, and "Back to the setup", which takes the place of "Wall" on the ledge.
+- **A picture in the art root itself** marks no folder, so the words under "Your first picture hangs" are "You can change what it is on its own page, or add another picture."
+
+Without any picture, the last step is called "Your wall is ready", also with a model. The row "Art" says "No pictures yet", and "Add a picture" is the main button, beside "Go to the wall". Choosing a file there finishes the setup, and the rest is as from the wall. With a model it says "The Curator starts with the first work of art that you add.", and without one "Add your first picture now, or do it later from the wall."
+
 ### Dropping a file
 
 A file can be dropped anywhere on the wall, also on the ledge, and goes on as a chosen one does. The parts are in `features/adding/dropping/`.
@@ -125,7 +143,7 @@ With both a crop and details, it tells of the step that shows. Below 360px wide,
 
 When the page went away by itself, the next "Add a picture" opens the page where it was, with everything as it was, and asks "Go on with it?" in the same place. Under it is when the picture was chosen (`chosenWhen.ts`): "You chose it just now.", "… 10 minutes ago.", "… 3 hours ago.", "… yesterday.", or "… 2 days ago." "Go on" is the main button. "Drop it" removes the picture, and opens the choice of a file. Leaving without an answer keeps it for the next time. Loading the page anew at its address asks the same.
 
-While the server is asked for the picture, and when it is gone by the time of the answer, the page has an empty Frame (`ChoosePage`). The label then says "Choose the picture that you want to add.", with "Choose a picture" as the main button. While Artwall does not answer, it says "Artwall does not answer. Trying again…", and the button is there too. Where only the address led there, it goes on to the wall instead, unless Artwall does not answer.
+While the server is asked for the picture, and when it is gone by the time of the answer, the page has an empty Frame (`ChoosePage`). The label then says "Choose the picture that you want to add.", with "Choose a picture" as the main button. While Artwall does not answer, it says "Artwall does not answer. Trying again…", and the button is there too. Where only the address led there, it goes on to the wall instead, or to the first-time setup, unless Artwall does not answer.
 
 ## Step 2, what it is and where it goes
 

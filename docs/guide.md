@@ -68,6 +68,12 @@ Artwall only names a work that it recognizes for sure, so it can miss one, such 
 
 **Wall**, **Cancel**, and Back leave without adding the picture. When you cropped it or filled something in, Artwall asks first, because that is not kept. When the page goes away by itself, such as when you press something else in Home Assistant's sidebar, what you did stays, once the picture has arrived in Artwall: the next **Add a picture** on the same device asks whether you want to **go on with it**. Artwall keeps it for a day after you last used it.
 
+### Starting without any art
+
+When your art folder is empty, the first step of the first-time setup says so, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away.
+
+**Skip for now** goes on without any. The last step offers **Add a picture** once more. If you connected a model, the Curator starts by itself with the first work of art that you add.
+
 ### When adding does not work
 
 What you filled in, the crop, and the folder always stay, so you can try again. Artwall never adds a picture twice, also when the connection drops while it is saved.

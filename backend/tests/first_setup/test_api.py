@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import pytest
 from fastapi.testclient import TestClient
 
 
@@ -46,9 +47,10 @@ def test_a_finished_setup_stays_finished_with_its_last_step(
     }
 
 
-def test_the_setup_has_an_address(client: TestClient) -> None:
-    """A reload in the first-time setup gets the app."""
-    response = client.get("/first-setup")
+@pytest.mark.parametrize("address", ["/first-setup", "/first-setup/add"])
+def test_the_setup_has_an_address(client: TestClient, address: str) -> None:
+    """A reload in the first-time setup gets the app, also while adding a picture."""
+    response = client.get(address)
 
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("text/html")

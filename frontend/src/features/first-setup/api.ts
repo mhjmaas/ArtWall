@@ -1,6 +1,11 @@
 /** How far the first-time setup is, which the server keeps. */
 
-import { isRecord, isStringArray, requestValidated } from "@/lib/api";
+import {
+  isNullableString,
+  isRecord,
+  isStringArray,
+  requestValidated,
+} from "@/lib/api";
 
 const ADDRESS = "/api/first-setup";
 
@@ -37,6 +42,20 @@ function isSetupProgress(value: unknown): value is SetupProgress {
 
 export function requestProgress(signal: AbortSignal): Promise<SetupProgress> {
   return requestValidated(ADDRESS, { signal }, isSetupProgress);
+}
+
+/** Ask for the folder that the only picture was added to in Artwall, which is empty for
+ * the art root. Null when it was copied, or when there are others. */
+export async function requestAddedTo(
+  signal: AbortSignal,
+): Promise<string | null> {
+  const { added_to: folder } = await requestValidated(
+    `${ADDRESS}/art`,
+    { signal },
+    (value): value is { added_to: string | null } =>
+      isRecord(value) && isNullableString(value.added_to),
+  );
+  return folder;
 }
 
 /** Keep the step that the user is at. */

@@ -164,6 +164,49 @@
     letter-spacing: 0;
   }
 
+  /* The first step without any art: the ways to get a first picture. */
+  .first-ways {
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .first-ways li {
+    display: grid;
+    gap: 14px 24px;
+    align-items: center;
+    padding: 18px 0;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .first-ways h3 {
+    margin: 0;
+    font-size: 1.1875rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .first-ways p {
+    margin: 0;
+    font-weight: 600;
+  }
+
+  .first-ways h3 + p {
+    margin-top: 3px;
+    color: var(--surface-soft);
+    font-size: 1rem;
+    font-weight: inherit;
+    line-height: 1.4;
+  }
+
+  .first-warning {
+    margin: 4px 0 0;
+    padding: 12px 14px 13px;
+    background: var(--color-note);
+    color: var(--color-ink);
+    line-height: 1.4;
+  }
+
   /* The last step: each part of the setup, what was chosen, and "Change". */
   .ready-rows {
     display: grid;
@@ -196,6 +239,10 @@
 
     .scan-count {
       font-size: 3.125rem;
+    }
+
+    .first-ways li {
+      grid-template-columns: minmax(0, 1fr) auto;
     }
 
     .ready-rows {

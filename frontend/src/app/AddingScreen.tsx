@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
+import type { WayOut } from "@/features/adding/AddingLedge";
 import AddingPage from "@/features/adding/AddingPage";
 import { useCrop } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
@@ -36,7 +37,6 @@ import { useSender } from "@/features/sending/useSender";
 import { UNKNOWN_WIDTH } from "@/features/sending/useSending";
 import type { Frames } from "@/hooks/useFrames";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
-import { wallPath } from "@/lib/navigation/routing";
 import type { FilterState } from "@/lib/wallState";
 import AddingDetails from "./AddingDetails";
 import { useWorksThere } from "./useWorksThere";
@@ -79,6 +79,7 @@ interface AddingScreenProps {
   filters: FilterState;
   /** The snapshot of the wall, to load the names to choose from again for another. */
   snapshot: number | null;
+  wayOut: WayOut;
   /** Settings is open over the page. */
   covered: boolean;
   sourcesHref: string;
@@ -100,6 +101,7 @@ export default function AddingScreen({
   frames,
   filters,
   snapshot,
+  wayOut,
   covered,
   sourcesHref,
   onOpenSources,
@@ -210,7 +212,6 @@ export default function AddingScreen({
   const focus = usePanelFocus(atWork && lookup.open, { startAtTop: true });
   const rememberPlace = useBehindSettings(covered);
   const formId = useId();
-  const wallHref = wallPath(filters);
   if (!form) {
     return null;
   }
@@ -226,7 +227,7 @@ export default function AddingScreen({
           picture={picture}
           cropping={cropping}
           screen={startingScreen(sender)}
-          wallHref={wallHref}
+          wayOut={wayOut}
           onChoose={chooseAnother}
           onDrop={
             covered || offer
@@ -322,7 +323,7 @@ export default function AddingScreen({
             : null
         }
         covered={covered}
-        wallHref={wallHref}
+        wayOut={wayOut}
         onBack={() => setOnWork(false)}
         onKeepEditing={() => {
           if (work.stopWaiting()) {

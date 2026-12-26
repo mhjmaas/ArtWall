@@ -26,6 +26,8 @@ class SetupProgress:
     step: Step | None = None
     # The works that the Curator tried first, in their order.
     tried: tuple[str, ...] = field(default_factory=tuple)
+    # The works that were added in Artwall before the setup was finished.
+    added: tuple[str, ...] = field(default_factory=tuple)
 
 
 _FORM = TypeAdapter(SetupProgress)
@@ -54,6 +56,13 @@ class SetupStore:
         return self._change(
             lambda progress: replace(progress, step="tried", tried=tuple(works))
         )
+
+    def note_added(self, work: str) -> None:
+        """Keep that a work was added in Artwall, until the setup is finished."""
+        with self._lock:
+            progress = self.get()
+            if not progress.finished:
+                self.file.write(replace(progress, added=(*progress.added, work)))
 
     def finish(self) -> SetupProgress:
         """Keep that the setup is finished, so that it is not offered again."""

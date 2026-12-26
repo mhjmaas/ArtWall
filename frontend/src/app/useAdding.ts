@@ -25,8 +25,14 @@ interface Stopped {
 
 interface Adding {
   toAdd: ChosenPicture;
-  /** The one way in, for everything that starts adding a picture. */
+  /** The way in from the wall and from a work that was added. */
   addPicture: StartAdding;
+  /** The same way in from elsewhere: with what opens the page, and what has to work
+   * before that. */
+  addPictureFrom: (
+    open: () => void,
+    before?: () => Promise<boolean>,
+  ) => StartAdding;
   /** Take a file that was dropped on the wall. */
   dropOnWall: (file: File) => void;
   stopped: StoppedAdding | null;
@@ -38,9 +44,12 @@ interface Adding {
 export function useAdding(
   navigation: ReturnType<typeof useNavigation>,
   atWall: boolean,
+  /** The first-time setup shows, which offers adding too. */
+  inFirstSetup: boolean,
 ): Adding {
+  const canStart = atWall || inFirstSetup;
   const { adding } = navigation.view;
-  const writeCheck = useWriteCheck(atWall);
+  const writeCheck = useWriteCheck(canStart);
   const [stoppedWith, setStoppedWith] = useState<Stopped | null>(null);
   const stoppedRef = useRef(stoppedWith);
   const stop = (stopped: Stopped | null) => {
@@ -57,10 +66,10 @@ export function useAdding(
     }
   }, [isEmpty]);
   useEffect(() => {
-    if (atWall) {
+    if (canStart) {
       void checkKept();
     }
-  }, [atWall]);
+  }, [canStart]);
   useEffect(() => {
     if (!adding) {
       stop(null);
@@ -89,14 +98,30 @@ export function useAdding(
     }
     return file !== null;
   };
-  const start = (file: File | null) => {
+  const start = (file: File | null, open = navigation.openAdding) => {
     if (writeCheck.isReadOnly()) {
       stop({ file });
     } else if (!goOn(file)) {
-      return false;
+      return;
     }
-    navigation.openAdding();
-    return true;
+    open();
+  };
+  const addPictureFrom: Adding["addPictureFrom"] = (open, before) => {
+    const go = async (file: File | null) => {
+      if (!before || (await before())) {
+        start(file, open);
+      }
+    };
+    return {
+      choose: (file) => void go(file),
+      opensPage: () => {
+        const opens = writeCheck.isReadOnly() || hasKept();
+        if (opens) {
+          void go(null);
+        }
+        return opens;
+      },
+    };
   };
 
   // A drop can wait for the answer, unlike a press. The wall may be left meanwhile, or
@@ -126,7 +151,8 @@ export function useAdding(
         },
       },
     },
-    addPicture: { choose: start, opensPage: () => start(null) },
+    addPicture: addPictureFrom(navigation.openAdding),
+    addPictureFrom,
     dropOnWall: (file) => void dropOnWall(file),
     stopped: stoppedWith && {
       tryAgain: async () => {

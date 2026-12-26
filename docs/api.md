@@ -44,6 +44,13 @@ An Artwork ID, or the name of a saved search, a style, a tag, a collection, or a
 - `GET /api/art/thumbnail?id=<artwork_id>` returns a WebP thumbnail with a longest edge of 1280px, made on demand. `size=small` returns one of 640px, and `size=large` is the same as no size. Smaller originals are not enlarged.
 - `GET /api/art/original?id=<artwork_id>` returns the original bytes without modifying them. When a file cannot be opened, this and the thumbnail come from another copy.
 
+## The first-time setup
+
+- `GET /api/first-setup` returns whether it is `finished`, the `step` it is at (null when it was never opened), and the IDs of the works that the Curator `tried` first. `PUT /api/first-setup/step` keeps a step.
+- `POST /api/first-setup/try` lets the Curator try up to twelve works. It returns status 409 without a model.
+- `POST /api/first-setup/finish` keeps that it is finished. With a model and without any art, the Curator's first run then counts as started, so that the first work of art joins its queue. With art, only `POST /api/curator/queue/start` does that.
+- `GET /api/first-setup/art` returns the folder that the only picture there is was added to in Artwall (`added_to`), which is empty for the art root. It is null when that picture was copied into the art root, and when there are more or none.
+
 ## Saved searches
 
 - `GET /api/saved-searches` lists named saved searches. `POST /api/saved-searches` creates one; `PUT` and `DELETE /api/saved-searches/{name}` update or remove it. Saved searches are stored in the catalog SQLite database.

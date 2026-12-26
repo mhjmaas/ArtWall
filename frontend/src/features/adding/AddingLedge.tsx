@@ -2,9 +2,15 @@ import type { ReactNode } from "react";
 import { ChevronIcon } from "@/components/icons";
 import { followInPage } from "@/lib/navigation/routing";
 
+/** Where adding a picture was opened from, and leads back to. */
+export interface WayOut {
+  to: "wall" | "first-setup";
+  href: string;
+}
+
 interface AddingLedgeProps {
-  /** The way to the wall, where the card has the buttons of the step. */
-  wall: { href: string; onOpen: () => void } | null;
+  /** The way out, where the card has the buttons of the step. */
+  out: (WayOut & { onOpen: () => void }) | null;
   /** What stands in the middle, which is mostly the step. */
   children?: ReactNode;
   /** The buttons of the step, where the card has no foot for them. */
@@ -14,7 +20,7 @@ interface AddingLedgeProps {
 
 /** The ledge under a picture that is being added. */
 export default function AddingLedge({
-  wall,
+  out,
   children,
   back,
   wayOn,
@@ -23,21 +29,21 @@ export default function AddingLedge({
   return (
     <header className="adding-header">
       <div className="wall-ledge adding-ledge ledge">
-        {wall ? (
+        {out ? (
           <a
-            href={wall.href}
+            href={out.href}
             className="button"
-            aria-label="Back to wall"
-            onClick={followInPage(wall.onOpen)}
+            aria-label={out.to === "wall" ? "Back to wall" : undefined}
+            onClick={followInPage(out.onOpen)}
           >
             <ChevronIcon back />
-            Wall
+            {out.to === "wall" ? "Wall" : "Back to the setup"}
           </a>
         ) : (
           back
         )}
         {children}
-        {!wall && wayOn}
+        {!out && wayOn}
       </div>
     </header>
   );
