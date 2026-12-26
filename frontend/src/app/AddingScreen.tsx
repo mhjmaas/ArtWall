@@ -1,19 +1,27 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
 import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import AddingPage from "@/features/adding/AddingPage";
 import { useCrop } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { kindWords } from "@/features/adding/kindWords";
 import type { AddedPicture } from "@/features/adding/savingApi";
+import GoOnQuestion from "@/features/adding/leaving/GoOnQuestion";
+import LeaveAddingQuestion from "@/features/adding/leaving/LeaveAddingQuestion";
+import { useKeeping } from "@/features/adding/leaving/useKeeping";
+import { useLeaving } from "@/features/adding/leaving/useLeaving";
 import { useNewWork } from "@/features/adding/useNewWork";
-import type { ChosenPicture } from "@/features/adding/usePictureToAdd";
+import type {
+  ChosenPicture,
+  PictureOffer,
+} from "@/features/adding/usePictureToAdd";
 import WorkPage from "@/features/adding/WorkPage";
 import { useStoredModel } from "@/features/curator/useStoredModel";
 import { useBehindSettings } from "@/features/detail/useBehindSettings";
 import { moveForLookup } from "@/features/detail/editMove";
 import { chosenResult } from "@/features/edit/chosenResult";
+import { readForm, resumedFrom, writtenForm } from "@/features/edit/drafts";
 import FillBox from "@/features/edit/FillBox";
-import { startOfFile } from "@/features/edit/formStart";
+import { draftOf, startOfFile } from "@/features/edit/formStart";
 import { useDetailsForm } from "@/features/edit/useDetailsForm";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import { useLookup } from "@/features/lookup/useLookup";
@@ -46,6 +54,8 @@ function startingScreen(sender: Sender | null): ScreenView {
 interface AddingScreenProps {
   picture: PictureToAdd;
   chosen: ChosenPicture;
+  /** The question whether to go on with a picture from before. */
+  offer: PictureOffer | null;
   frames: Frames;
   filters: FilterState;
   /** The snapshot of the wall, to load the names to choose from again for another. */
@@ -55,6 +65,8 @@ interface AddingScreenProps {
   sourcesHref: string;
   onOpenSources: () => void;
   onAdded: (added: AddedPicture) => void;
+  /** Come back into view from behind Settings. */
+  onUncover: () => void;
   onClose: () => void;
 }
 
@@ -63,6 +75,7 @@ interface AddingScreenProps {
 export default function AddingScreen({
   picture,
   chosen,
+  offer,
   frames,
   filters,
   snapshot,
@@ -70,6 +83,7 @@ export default function AddingScreen({
   sourcesHref,
   onOpenSources,
   onAdded,
+  onUncover,
   onClose,
 }: AddingScreenProps) {
   const { sender } = useSender(
@@ -79,43 +93,83 @@ export default function AddingScreen({
   );
   const { model } = useStoredModel();
   const { selectedFolders } = filters;
-  const { form, stops, begin, follow, stopSaving } = useDetailsForm<AddedPicture>({
-    open: true,
-    snapshot,
-    savesUnchanged: true,
-    save: (_, from) =>
-      work.save((told) => {
-        const { changes, found } = from(startOfFile(told));
-        return { changes, found };
-      }),
-    onSaved: (added, stillOpen) => {
-      if (stillOpen) {
-        onAdded(added);
-      }
-    },
-    problemOf: (error) => {
-      work.failed(error);
-      return null;
-    },
-  });
+  const { form, session, stops, begin, follow, resume, stopSaving } =
+    useDetailsForm<AddedPicture>({
+      open: true,
+      snapshot,
+      savesUnchanged: true,
+      save: (_, from) =>
+        work.save((told) => {
+          const { changes, found } = from(startOfFile(told));
+          return { changes, found };
+        }),
+      onSaved: (added, stillOpen) => {
+        if (stillOpen) {
+          onAdded(added);
+        }
+      },
+      problemOf: (error) => {
+        work.failed(error);
+        return null;
+      },
+    });
   const ownKind = form?.draft.kind || null;
   const saving = form?.saving ?? false;
-  const cropping = useCrop(picture);
+  const { kept } = chosen;
+  const cropping = useCrop(picture, kept?.crop ?? null);
   const work = useNewWork({
     picture,
     crop: cropping.parts,
     chosen,
+    kept,
     wallFolder: selectedFolders.length === 1 ? selectedFolders[0] : null,
     ownKind,
     saving,
   });
-  useEffect(() => begin(startOfFile(null)), []);
+  // Before it is drawn, so that the right step shows from the start.
+  useLayoutEffect(() => {
+    const start = startOfFile(picture.details);
+    begin(start);
+    const before = readForm(kept?.form);
+    if (before) {
+      resume(resumedFrom(draftOf(start), before));
+    }
+  }, []);
   // It can arrive while the user fills in the form already.
   useEffect(() => follow(startOfFile(picture.details)), [picture.details]);
 
-  const [onWork, setOnWork] = useState(false);
+  const [onWork, setOnWork] = useState(kept?.atWork ?? false);
   // Artwall may only refuse the file once the user went on.
   const atWork = onWork && picture.problem?.about !== "file";
+  const leaving = useLeaving({
+    cropped: offer === null && cropping.toKeep.isOn,
+    filledIn: offer === null && (form?.review.changed.size ?? 0) > 0,
+    atWork,
+    saving,
+    work,
+    onAsk: onUncover,
+    onStopSaving: stopSaving,
+    onClose,
+  });
+  useKeeping(
+    picture,
+    {
+      atWork: onWork,
+      crop: cropping.toKeep,
+      folder: work.folderToKeep,
+      holds: work.holds,
+      // What the picture tells may have come after the form opened.
+      form:
+        session &&
+        writtenForm({ ...session, before: draftOf(session.start) }),
+    },
+    { asks: offer !== null, saving },
+  );
+  const question = offer ? (
+    <GoOnQuestion {...offer} />
+  ) : (
+    leaving.question && <LeaveAddingQuestion {...leaving.question} />
+  );
   const lookup = useLookup(atWork, covered, (open, change) => {
     // Nobody would see it move behind Settings.
     if (covered) {
@@ -128,7 +182,10 @@ export default function AddingScreen({
   const rememberPlace = useBehindSettings(covered);
   const formId = useId();
   const wallHref = wallPath(filters);
-  if (!atWork || !form) {
+  if (!form) {
+    return null;
+  }
+  if (!atWork) {
     return (
       <div hidden={covered}>
         <AddingPage
@@ -143,7 +200,8 @@ export default function AddingScreen({
           }}
           onTryAgain={chosen.tryAgain}
           onNext={() => setOnWork(true)}
-          onClose={onClose}
+          onClose={leaving.request}
+          question={question}
         />
       </div>
     );
@@ -161,7 +219,8 @@ export default function AddingScreen({
   };
   const result =
     lookup.chosen && chosenResult(form, lookup.chosen, lookup.chosenNote);
-  const onEscape = form.review.changed.size === 0 && !saving ? onClose : null;
+  // What is being saved is not left by a key that was meant for something else.
+  const onEscape = saving ? null : leaving.request;
   return (
     <div hidden={covered}>
       <WorkPage
@@ -224,8 +283,9 @@ export default function AddingScreen({
             stopSaving();
           }
         }}
-        onClose={onClose}
+        onClose={leaving.request}
         onEscape={onEscape}
+        question={question}
       />
     </div>
   );

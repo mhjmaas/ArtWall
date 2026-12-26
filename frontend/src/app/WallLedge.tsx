@@ -1,6 +1,7 @@
 import { useRef, type ReactNode } from "react";
 import Logo from "@/components/Logo";
 import AddPictureButton from "@/features/adding/AddPictureButton";
+import type { StartAdding } from "@/features/adding/useFilePicker";
 import { RandomIconButton } from "@/features/random-work/RandomWork";
 import type { Rows } from "@/lib/hangGroups";
 import SearchField from "@/features/filters/components/SearchField";
@@ -35,8 +36,7 @@ interface WallLedgeProps {
   onFiltersChange: ChangeFilters;
   onHome: () => void;
   onStep: (rows: Rows) => void;
-  /** A picture to add was chosen. */
-  onAddPicture: (file: File) => void;
+  addPicture: StartAdding;
 }
 
 /** The ledge under the wall. */
@@ -54,7 +54,7 @@ export default function WallLedge({
   onFiltersChange,
   onHome,
   onStep,
-  onAddPicture,
+  addPicture,
 }: WallLedgeProps) {
   const active = activeFilterCount(filters);
   let placeholder = "Search artwork";
@@ -138,7 +138,7 @@ export default function WallLedge({
                 <RandomIconButton random={random} />
               </>
             )}
-            <AddPictureButton onChoose={onAddPicture} />
+            <AddPictureButton start={addPicture} />
             {onFrame}
             {menu}
           </div>

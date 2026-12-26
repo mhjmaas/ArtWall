@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Artwork, RandomChoice } from "@/lib/api";
 import AddAnother from "@/features/adding/AddAnother";
+import type { StartAdding } from "@/features/adding/useFilePicker";
 import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
@@ -57,7 +58,7 @@ interface ArtworkDetailProps {
   chosen: RandomChoice | null;
   /** The user just added it, and did not go on from here yet. */
   added: AddedWork | null;
-  onAddPicture: (file: File) => void;
+  addPicture: StartAdding;
   random: RandomWork;
   state: WallState;
   filters: FilterState;
@@ -94,7 +95,7 @@ export default function ArtworkDetail({
   moved,
   chosen,
   added,
-  onAddPicture,
+  addPicture,
   random,
   state,
   filters,
@@ -383,7 +384,7 @@ export default function ArtworkDetail({
           {form ? null : note}
         </p>
         {!form && note && note === addedNote && (
-          <AddAnother ref={addAnotherRef} onChoose={onAddPicture} />
+          <AddAnother ref={addAnotherRef} start={addPicture} />
         )}
         {!sending.open && !form && (
           <div className="detail-actions">

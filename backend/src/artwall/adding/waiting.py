@@ -158,6 +158,18 @@ class PicturesToAdd:
         """Return what is known about a picture. Raises PictureGoneError."""
         return self._read(self._use(id_))
 
+    def waiting(self, id_: str) -> PictureToAdd:
+        """Return a picture that can still be saved, for a page that lost what it knew
+        of it. Raises PictureGoneError, also when it became a work."""
+        if self._being_saved == id_:
+            # What becomes of it is only known then.
+            with self._saving:
+                pass
+        stored = self.about(id_)
+        if stored.saved_as is not None:
+            raise PictureGoneError(id_)
+        return PictureToAdd(id_, stored)
+
     @contextmanager
     def being_saved(self, id_: str) -> Iterator[tuple[Path, StoredPicture]]:
         """Hand out the file of a picture and what is known about it, one at a time.
@@ -221,6 +233,18 @@ class PicturesToAdd:
                 if self._read(folder).saved_as is not None:
                     return
             self._remove(folder)
+
+    def drop_all(self) -> None:
+        """Remove every picture and the answers about saved ones, for an empty catalog.
+        One that arrives or is saved right now stays, because a page waits for it.
+        Raises OSError when one could not be removed."""
+        for folder in self._folders():
+            if folder.name.startswith("."):
+                continue
+            with self._dropping:
+                if self._being_saved != folder.name:
+                    with suppress(FileNotFoundError):
+                        shutil.rmtree(folder)
 
     @staticmethod
     def _read(folder: Path) -> StoredPicture:

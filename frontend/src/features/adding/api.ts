@@ -6,6 +6,7 @@ import {
   isStringArray,
   RequestError,
   requestResponse,
+  requestValidated,
 } from "@/lib/api";
 import type { ToldDetails } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
@@ -16,6 +17,8 @@ export const ADDRESS = "/api/pictures-to-add";
 /** What the server knows about a picture that it received. */
 export interface ReceivedPicture {
   id: string;
+  /** What the file was called on the user's device. */
+  name: string;
   details: ToldDetails;
   /** Browsers may show it on its side. */
   needs_preview: boolean;
@@ -43,6 +46,7 @@ function isReceivedPicture(value: unknown): value is ReceivedPicture {
   return (
     isRecord(value) &&
     typeof value.id === "string" &&
+    typeof value.name === "string" &&
     isToldDetails(value.details) &&
     typeof value.needs_preview === "boolean" &&
     typeof value.moves === "boolean" &&
@@ -53,6 +57,11 @@ function isReceivedPicture(value: unknown): value is ReceivedPicture {
     isFiniteNumber(value.height) &&
     value.height > 0
   );
+}
+
+/** Ask again about a picture that arrived. Asking keeps it there for another day. */
+export function requestPicture(id: string): Promise<ReceivedPicture> {
+  return requestValidated(`${ADDRESS}/${id}`, undefined, isReceivedPicture);
 }
 
 /** Get a picture as every browser shows it. */

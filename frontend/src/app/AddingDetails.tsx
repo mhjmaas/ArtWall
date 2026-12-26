@@ -36,7 +36,7 @@ interface AddingDetailsProps {
   lookup: Lookup;
   lookupButtonRef: Ref<HTMLButtonElement>;
   slots: FormSlots;
-  /** Null when Escape would lose what the user filled in. */
+  /** Null while Escape does nothing. */
   onEscape: (() => void) | null;
 }
 

@@ -74,8 +74,20 @@ A picture that a user chooses in the app is sent at once, and waits in `DATA_DIR
 - **Limits:** 200 MB, counted while it arrives because a proxy may not tell the size, and 170 megapixels. At least 500 MB have to stay free on that disk. When there is no room, the rest of the file is still read, because a browser may miss an answer that comes while it sends.
 - **The content tells the format**, and not the name. The whole picture is read once, so that a damaged one is refused right away, and one at a time, because that can take 500 MB of memory.
 - **Each has a folder** with a name that cannot be guessed, readable only for the user who runs Artwall. It holds the file byte for byte, and `about.json`. While a file arrives, the name of its folder starts with a dot. Such folders go when the request ends, and at startup.
-- **It goes** when the user leaves the page or chooses another picture, and otherwise a day after it was last used. Artwall looks at startup and every hour. What cannot be read goes too, because it is no setting. Once it is saved, only `about.json` stays that long, with the work that it became, so that saving it again leads to that work.
+- **It goes** when the user leaves the page or chooses another picture, and otherwise a day after it was last used. Starting over removes them all, but for one that is arriving or being saved right then. Artwall looks at startup and every hour. What cannot be read goes too, because it is no setting. Once it is saved, only `about.json` stays that long, with the work that it became, so that saving it again leads to that work.
 - **It is refused right away** while the catalog has art and the art root has no picture at all, because it could not be saved then either.
+
+### When the page goes away
+
+Home Assistant's sidebar removes the page without a question, and so can a reload, a phone that needs memory, or a crash. So the browser keeps what the user did with the picture (`features/adding/leaving/keptPicture.ts`), beside the drafts of edits.
+
+- **The browser keeps** the ID of the picture, the step, the crop, the details with where they came from and what the form started with, the folder, what a new or empty folder holds, and when the picture was chosen. It writes that 200ms after each change, and only once all of the picture has arrived. There is one for each browser, and with two tabs that is the latest.
+- **The server keeps the picture.** After a reload, the page shows its preview, also for a format that the browser could show by itself, because the browser does not have the file any more.
+- **The page asks the server** whether the picture is still there: when the wall opens, so that a press on "Add a picture" can open the choice of a file at once, and again when the page for adding opens. Browsers only open that choice right after a press, so when the answer comes too late the page has a button for it. Asking counts as using the picture.
+- **What the server does not have any more** is forgotten without a word: after a day, after starting over, with another `DATA_DIR`, or because it was saved. Without an answer it stays for the next time.
+- **What another version wrote, or what is damaged,** is left out, and the rest is used. A folder that is gone is left empty.
+- **Leaving on purpose** removes the picture on the server and what the browser kept. Leaving while it is saved removes neither, so when that fails there is something to go on with.
+- **While the user is asked** whether to leave a picture that is still being sent, saving waits for the answer, also when the picture arrives in that moment.
 
 ### When the connection drops
 
@@ -124,7 +136,7 @@ Together they are about 220KB for each artwork, so 80,000 artworks take about 18
 
 ## Addresses
 
-`/` is the wall, `/artwork/<id>` is one artwork, and `/add` is adding a picture, which leads to the wall unless one was just chosen. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
+`/` is the wall, `/artwork/<id>` is one artwork, and `/add` is adding a picture, which leads to the wall unless one was just chosen or there is one to go on with. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
 
 Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. On the way to a random work the wall shows for a moment, but the address is already that of the work, so Back stops there and stays on the wall. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place. [ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
 

@@ -52,9 +52,12 @@ interface WorkPageProps {
   onBack: () => void;
   /** Back to the form while the picture is still being sent, which goes on. */
   onKeepEditing: () => void;
+  /** Leave, or ask first. */
   onClose: () => void;
-  /** Null when Escape would lose what the user filled in. */
+  /** Null while Escape does nothing. */
   onEscape: (() => void) | null;
+  /** What the page asks, if anything. */
+  question: ReactNode;
 }
 
 /** The second step of adding a picture: what it is, and where it goes. */
@@ -73,6 +76,7 @@ export default function WorkPage({
   onKeepEditing,
   onClose,
   onEscape,
+  question,
 }: WorkPageProps) {
   const beside = useMediaQuery(BESIDE);
   const isNarrow = useMediaQuery("(width < 22.5rem)");
@@ -225,7 +229,13 @@ export default function WorkPage({
     </button>
   );
   const step = <p className="adding-step">Step 2 of 2</p>;
-  const footOf = (parts: ReactNode) => beside && <CardFoot>{parts}</CardFoot>;
+  const footOf = (parts: ReactNode) =>
+    beside && (
+      <CardFoot>
+        {parts}
+        {question}
+      </CardFoot>
+    );
 
   const destination = (
     <FileDestination
@@ -261,6 +271,7 @@ export default function WorkPage({
         {beside
           ? step
           : !picking.isOpen && !waits && ((form && notAdded) || step)}
+        {!beside && question}
       </AddingLedge>
       <main
         ref={mainRef}

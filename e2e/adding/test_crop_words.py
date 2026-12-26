@@ -8,6 +8,7 @@ from playwright.sync_api import Page, expect
 
 from pages.adding import (
     add,
+    answer,
     hung,
     label,
     picture,
@@ -56,6 +57,7 @@ def test_the_words_for_how_much_is_left(page: Page) -> None:
         add_anew(page, width, 90)
         expect(words_left(page)).to_have_text(f"{words} of the picture is left.")
         page.get_by_role("button", name="Cancel").click()
+        answer(page, "Leave")
 
 
 @pytest.mark.parametrize(

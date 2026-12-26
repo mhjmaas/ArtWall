@@ -44,7 +44,7 @@ const MOST_LETTERS = 500;
 const isKindOrNull = (value: unknown): value is Kind | null =>
   value === null || isKind(value);
 
-function isFolderToChoose(value: unknown): value is FolderToChoose {
+export function isFolderToChoose(value: unknown): value is FolderToChoose {
   return (
     isRecord(value) &&
     typeof value.path === "string" &&

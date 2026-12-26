@@ -1,15 +1,15 @@
 import type { Ref } from "react";
-import { useFilePicker } from "./useFilePicker";
+import { useFilePicker, type StartAdding } from "./useFilePicker";
 
 /** Choose the next picture, right after one was added. */
 export default function AddAnother({
-  onChoose,
+  start,
   ref,
 }: {
-  onChoose: (file: File) => void;
+  start: StartAdding;
   ref: Ref<HTMLButtonElement>;
 }) {
-  const picker = useFilePicker(onChoose);
+  const picker = useFilePicker(start);
   return (
     <>
       <button

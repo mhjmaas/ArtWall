@@ -281,10 +281,6 @@ def test_without_a_picture_the_address_leads_to_the_wall(
         page.goto(address, wait_until="domcontentloaded")
         wait_for_artwork(page)
         assert page.url.endswith(address.replace("/add", "/"))
-        add(page, picture(800, 600))
-        page.reload(wait_until="domcontentloaded")
-        wait_for_artwork(page)
-        assert urlsplit(page.url).path == "/"
 
 
 def test_the_keyboard_goes_all_the_way(

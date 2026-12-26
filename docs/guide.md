@@ -59,6 +59,8 @@ Nothing is in your art folder until you press **Add picture**. From then on it i
 
 The very same file is never added twice. When it is on the wall already, Artwall shows you that work. A crop of it is a work of its own, and hangs beside it.
 
+**Wall**, **Cancel**, and Back leave without adding the picture. When you cropped it or filled something in, Artwall asks first, because that is not kept. When the page goes away by itself, such as when you press something else in Home Assistant's sidebar, what you did stays, once the picture has arrived in Artwall: the next **Add a picture** on the same device asks whether you want to **go on with it**. Artwall keeps it for a day after you last used it.
+
 ### When adding does not work
 
 What you filled in, the crop, and the folder always stay, so you can try again. Artwall never adds a picture twice, also when the connection drops while it is saved.
@@ -185,7 +187,7 @@ Artwall keeps the latest 20 works that it sent on each TV, or as many as you cho
 
 ## Starting over
 
-**Start over** in Settings empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. Artwall then looks through your art again and opens the first-time setup.
+**Start over** in Settings empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. So does a picture that you are still adding. Artwall then looks through your art again and opens the first-time setup.
 
 Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
 

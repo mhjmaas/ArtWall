@@ -34,8 +34,8 @@ export interface View {
   curator: boolean;
   /** The first-time setup is open. */
   firstSetup: boolean;
-  /** A picture is being added. Only with one that was just chosen, so an address
-   * alone does not open it. */
+  /** A picture is being added: one that was just chosen, or one that this browser keeps
+   * from before. An address alone does not open it. */
   adding: boolean;
   /** The artwork came after another one, and not from the wall or an address. */
   moved: boolean;

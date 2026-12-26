@@ -7,6 +7,7 @@ import HangingWall from "@/features/wall/components/HangingWall";
 import type { GroupingChoice } from "@/features/wall/components/GroupChoice";
 import { RandomNotice } from "@/features/random-work/RandomWork";
 import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
+import type { StartAdding } from "@/features/adding/useFilePicker";
 import CuratingChip from "@/features/curator/CuratingChip";
 import CurateAgainPanel, {
   type CurateScope,
@@ -78,8 +79,8 @@ interface ArtworkWallProps {
   /** The way back to the first-time setup, until it is finished. */
   finishLink: PageLink | null;
   settingsLink: PageLink;
-  /** A picture to add was chosen. */
-  onAddPicture: (file: File) => void;
+  /** What "Add a picture" on the ledge leads to. */
+  addPicture: StartAdding;
   onShow: (start: number, end: number) => void;
   onFiltersChange: ChangeFilters;
   onSavedSearchesChange: () => void;
@@ -112,7 +113,7 @@ export default function ArtworkWall({
   curatorLink,
   finishLink,
   settingsLink,
-  onAddPicture,
+  addPicture,
   onShow,
   onFiltersChange,
   onSavedSearchesChange,
@@ -263,7 +264,7 @@ export default function ArtworkWall({
           onFiltersChange={changeFilters}
           onHome={() => scroll.moveTo(0)}
           onStep={stepTo}
-          onAddPicture={onAddPicture}
+          addPicture={addPicture}
         />
         {curatingAgain && (
           <CurateAgainPanel

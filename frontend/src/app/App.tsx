@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import AddingScreen from "./AddingScreen";
+import { flushSync } from "react-dom";
+import AddingPages from "./AddingPages";
 import ArtworkDetail, { type AddedWork } from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
@@ -15,13 +16,14 @@ import {
 import { SOURCES_PART } from "@/lib/navigation/setupPlace";
 import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
+import { forgetKept } from "@/features/adding/leaving/keptPicture";
 import { addedWords } from "@/features/adding/savingApi";
 import { placeOfPicture } from "@/features/adding/steps";
-import { usePictureToAdd } from "@/features/adding/usePictureToAdd";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import { forgetEveryDraft } from "@/features/edit/drafts";
+import { useAdding } from "./useAdding";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
 import { useFrames } from "@/hooks/useFrames";
@@ -54,17 +56,12 @@ export default function App() {
   const [curatingAgain, setCuratingAgain] = useState<CurateScope | null>(null);
   const lights = useLights();
   const frames = useFrames();
-  const toAdd = usePictureToAdd(adding);
   // The work that the last picture became, until the user goes on from its page.
   const [added, setAdded] = useState<AddedWork | null>(null);
   const shownId = detail?.artworkId;
   useEffect(() => {
     setAdded((latest) => (latest?.artwork.id === shownId ? latest : null));
   }, [shownId]);
-  const addPicture = (file: File) => {
-    toAdd.choose(file);
-    navigation.openAdding();
-  };
   const random = useRandomWork({
     filters,
     state,
@@ -88,6 +85,7 @@ export default function App() {
       firstTime.goTo("folders");
     }
   }, [neverOpened, atWall]);
+  const { toAdd, addPicture } = useAdding(navigation, atWall);
 
   const openOnly = (chosen: Partial<FilterState>) =>
     navigation.openWall({ ...initialFilters, ...chosen });
@@ -114,13 +112,15 @@ export default function App() {
       }
       onStartedOver={() => {
         forgetEveryDraft();
+        forgetKept();
+        // Now, or the browser would ask about it when the page loads anew.
+        flushSync(toAdd.letGo);
         navigation.loadAnew();
       }}
       onClose={navigation.closePage}
     />
   );
-  const addsPicture = adding && toAdd.picture;
-  if (setupPage && !detail && !addsPicture) {
+  if (setupPage && !detail && !adding) {
     return setupPage;
   }
 
@@ -162,11 +162,10 @@ export default function App() {
     );
   }
 
-  if (addsPicture) {
+  if (adding) {
     return (
       <>
-        <AddingScreen
-          picture={addsPicture}
+        <AddingPages
           chosen={toAdd}
           frames={frames}
           filters={filters}
@@ -182,6 +181,7 @@ export default function App() {
             });
             navigation.openAdded(picture.artwork.id);
           }}
+          onUncover={navigation.uncover}
           onClose={navigation.closePage}
         />
         {setupPage}
@@ -232,7 +232,7 @@ export default function App() {
           href: setupPath(filters),
           onOpen: navigation.openSetup,
         }}
-        onAddPicture={addPicture}
+        addPicture={addPicture}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}
         onSavedSearchesChange={wall.savedSearchesChanged}
@@ -267,7 +267,7 @@ export default function App() {
         moved={moved}
         chosen={chosen}
         added={added?.artwork.id === detail.artworkId ? added : null}
-        onAddPicture={addPicture}
+        addPicture={addPicture}
         random={random}
         state={state}
         filters={filters}

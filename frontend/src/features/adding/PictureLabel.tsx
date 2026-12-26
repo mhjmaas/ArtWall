@@ -8,7 +8,13 @@ import { TRYING_AGAIN, type PictureProblem } from "./problems";
 import SendingBar, { percentOf } from "@/features/adding/sending/SendingBar";
 import SoftNote, { SHARP } from "./SoftNote";
 
-function Problem({ problem, file }: { problem: PictureProblem; file: File }) {
+function Problem({
+  problem,
+  file,
+}: {
+  problem: PictureProblem;
+  file: PictureToAdd["file"];
+}) {
   return (
     <div role="alert" className="adding-words">
       <h1>{problem.title}</h1>
@@ -88,6 +94,9 @@ export default function PictureLabel({
           <h1>Your picture</h1>
           <KeepChoice {...cropping} />
           {!shown && needsPreview && <Waiting picture={picture} />}
+          {!shown && !needsPreview && picture.retrying && (
+            <p role="status">{TRYING_AGAIN}</p>
+          )}
           {shown && !cropping.isOn && (
             <WholePicture shown={shown} offersMats={offersMats} />
           )}

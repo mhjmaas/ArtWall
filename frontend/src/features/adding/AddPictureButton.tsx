@@ -1,13 +1,13 @@
 import IconButton from "@/components/IconButton";
-import { useFilePicker } from "./useFilePicker";
+import { useFilePicker, type StartAdding } from "./useFilePicker";
 
 /** Choose a picture to add, as an icon on the ledge. Phones have no room for it. */
 export default function AddPictureButton({
-  onChoose,
+  start,
 }: {
-  onChoose: (file: File) => void;
+  start: StartAdding;
 }) {
-  const picker = useFilePicker(onChoose);
+  const picker = useFilePicker(start);
   return (
     <div className="contents max-sm:hidden">
       <IconButton name="Add a picture" onPress={picker.open} size={22}>

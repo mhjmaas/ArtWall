@@ -11,9 +11,11 @@ from playwright.sync_api import Browser, FilePayload, Page, Route, expect
 from pages.adding import (
     add,
     add_button,
+    answer,
     choose_folder,
     details,
     go_on,
+    leave_question,
     mark,
     picture,
     saved_as,
@@ -274,20 +276,24 @@ def test_the_sources_open_over_it_and_all_stays(
         go_on(page)
         expect(text(page, "Title")).to_have_value("Bedroom")
         page.get_by_role("link", name="Back to wall").click()
+        answer(page, "Leave")
         wait_for_artwork(page)
         assert page.url.endswith("/")
 
 
-def test_escape_does_not_lose_what_was_typed(
+def test_escape_asks_before_what_was_typed_is_lost(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with wall_to_add_to(browser, art_root, tmp_path) as page:
         start(page, picture(800, 600))
         text(page, "Title").fill("Dusk")
-        text(page, "Title").press("Escape")
-        page.get_by_role("main").focus()
-        page.keyboard.press("Escape")
-        expect(text(page, "Title")).to_have_value("Dusk")
+        for focused in (text(page, "Title"), page.get_by_role("main")):
+            focused.focus()
+            page.keyboard.press("Escape")
+            expect(leave_question(page)).to_be_visible()
+            page.keyboard.press("Escape")
+            expect(leave_question(page)).to_have_count(0)
+            expect(text(page, "Title")).to_have_value("Dusk")
         text(page, "Title").fill("")
         text(page, "Title").press("Escape")
         wait_for_artwork(page)

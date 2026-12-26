@@ -12,12 +12,14 @@ from playwright.sync_api import Browser, expect
 
 from pages.adding import (
     add_button,
+    answer,
     choose,
     choose_folder,
     file,
     folder_button,
     folder_row,
     go_on,
+    go_on_question,
     holds,
     hung,
     label,
@@ -28,6 +30,7 @@ from pages.adding import (
 )
 from pages.cropping import at, crop_it, four_colors, meeting_in
 from pages.home_assistant import expect_titles, inside, opened_panel
+from pages.kept_picture import titled, wait_until_kept
 from support import home_assistant
 from support.files import make_image
 from support.waiting import wait_until
@@ -132,6 +135,34 @@ def test_a_picture_is_added_through_the_gateway(
         assert (art_root / "Concat (new)" / NAME).read_bytes() == chosen["buffer"]
         frame.get_by_role("link", name="Back to wall").click()
         expect_titles(page, 3)
+
+
+def test_the_sidebar_loses_nothing(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """It removes the frame without a question."""
+    with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
+        expect_titles(page, 1)
+        frame = inside(page)
+        choose(page, plus(frame), picture(800, 600, name=NAME))
+        go_on(frame)
+        make_folder(frame, "Concat (new) #1")
+        frame.get_by_label("Title").fill("Dusk")
+        wait_until_kept(page, titled("Dusk"), frame)
+        page.get_by_role("link", name="Overview").click()
+        expect(page.locator("iframe")).to_have_count(0)
+
+        page.get_by_role("link", name="Artwall").click()
+        expect_titles(page, 1)
+        frame = inside(page)
+        plus(frame).click()
+        expect(go_on_question(frame)).to_be_visible()
+        answer(frame, "Go on")
+        expect(frame.get_by_label("Title")).to_have_value("Dusk")
+        expect(folder_button(frame)).to_have_text("Concat (new) #1")
+        holds(frame, "Art").click()
+        add_button(frame).click()
+        expect(frame.get_by_text("Added to “Concat (new) #1”.")).to_be_visible()
 
 
 def test_a_new_folder_is_made_through_the_gateway(

@@ -16,6 +16,13 @@ export interface Crop {
   y: number;
 }
 
+/** How a picture is kept, with the crop also while it is whole. */
+export interface CropChoice {
+  /** It is cropped, and not kept whole. */
+  isOn: boolean;
+  crop: Crop;
+}
+
 /** A place on the Frame, from 0 to 1 across its screen and down it. */
 export interface Place {
   x: number;

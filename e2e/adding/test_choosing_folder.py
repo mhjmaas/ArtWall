@@ -202,7 +202,10 @@ def test_it_starts_with_the_folder_of_the_wall_or_the_last_one(
         expect(page.get_by_text("Added to “Rococo”.")).to_be_visible()
         # Two folders are not one.
         two = "/?folder=Top+10&folder=AI+images"
+        to_the_wall = page.get_by_role("link", name="Back to wall")
         starts_with(two, "By Style / Rococo")
+        to_the_wall.click()
         starts_with("/?folder=Top+10", "Top 10")
+        to_the_wall.click()
         shutil.rmtree(art_root / "By Style" / "Rococo")
         starts_with("/", "Choose a folder")

@@ -24,7 +24,7 @@ The page around it is `100vh` high, which in Safari on an iPad is more than the 
 
 Home Assistant also keeps the frame clear of the edges of the screen, such as the bar at the bottom of an iPhone or an iPad, with an empty bar in its own color. Artwall keeps clear of them itself, so it asks for the whole room with `handleSafeArea` in `home-assistant/subscribe-properties`. Home Assistant then tells how much to keep clear, and `lib/homeAssistantInsets.ts` puts that in `--safe-top`, `--safe-right`, `--safe-bottom`, and `--safe-left`, which are the browser's own `env()` everywhere else. The frame still keeps clear of the top, because Artwall's pages do not.
 
-Leaving through the sidebar removes the frame without a question. So unsaved edits are kept in the browser, and offered when the form opens again (`features/edit/drafts.ts`).
+Leaving through the sidebar removes the frame without a question. So unsaved edits are kept in the browser, and offered when the form opens again (`features/edit/drafts.ts`). A picture that is being added is kept in the same way, with its crop, its details, and its folder (`features/adding/leaving/keptPicture.ts`). The picture itself stays on the server.
 
 ## Considered options
 

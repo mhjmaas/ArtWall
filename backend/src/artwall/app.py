@@ -250,6 +250,7 @@ def create_app(
                 curator_log,
                 setup,
                 household,
+                pictures_to_add.drop_all,
                 (
                     model_store.remove,
                     sources.remove_all,

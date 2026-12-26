@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import type { Kind, ToldDetails } from "@/lib/completeArtwork";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
+import { parentOf } from "@/lib/wallSections";
 import { thumbnailCache } from "@/lib/thumbnailCache";
 import type { CropParts } from "@/features/adding/crop/geometry";
 import { refusedKind } from "@/features/adding/sending/refusals";
+import {
+  forgetKept,
+  type KeptPicture,
+} from "@/features/adding/leaving/keptPicture";
 import type { PictureToAdd } from "./pictureToAdd";
 import type { PictureProblem } from "./problems";
 import {
@@ -18,6 +23,10 @@ import {
 } from "./savingApi";
 import type { ChosenPicture } from "./usePictureToAdd";
 import {
+  useWaitingSave,
+  type WaitingSave,
+} from "@/features/adding/sending/useWaitingSave";
+import {
   useFoldersToChoose,
   type FoldersToChoose,
 } from "@/features/adding/folders/useFoldersToChoose";
@@ -27,17 +36,19 @@ const THUMBNAIL_WAIT_MS = 1_500;
 const THUMBNAIL_KEPT_MS = 10_000;
 
 interface FoundProblem {
-  file: File;
+  file: PictureToAdd["file"];
   problem: SavingProblem;
 }
 
 /** What stands in the way of saving, before anything is sent. */
 type Missing = "folder" | "kind" | "holds";
 
-export interface NewWork {
+export interface NewWork extends Omit<WaitingSave, "untilArrived"> {
   list: FoldersToChoose;
   /** Null until one is chosen. */
   folder: FolderToChoose | null;
+  /** The one to keep for later, which is known before the folders have loaded. */
+  folderToKeep: FolderToChoose | null;
   chooseFolder: (folder: FolderToChoose) => void;
   /** The folder is new or empty, so its mark is asked and not the kind of the picture. */
   asksHolds: boolean;
@@ -63,9 +74,6 @@ export interface NewWork {
   save: (
     detailsFor: (told: ToldDetails) => ChangedDetails,
   ) => Promise<AddedPicture>;
-  /** Do not save it once the picture arrives. Tells whether it was still waited for:
-   * after that, saving it cannot be stopped. */
-  stopWaiting: () => boolean;
   /** Have the page show why it was not saved. */
   failed: (error: unknown) => void;
 }
@@ -75,6 +83,8 @@ interface NewWorkOptions {
   /** What stays of it, or null when all of it does. */
   crop: CropParts | null;
   chosen: ChosenPicture;
+  /** Where it went before the page went away. */
+  kept: Pick<KeptPicture, "folder" | "holds"> | null;
   /** The one folder that the wall is filtered to, if it is exactly one. */
   wallFolder: string | null;
   /** What the user said that it is. Null: as its folder. */
@@ -100,6 +110,7 @@ export function useNewWork({
   picture,
   crop,
   chosen,
+  kept,
   wallFolder,
   ownKind,
   saving,
@@ -108,7 +119,7 @@ export function useNewWork({
   const [usedLast, keepUsed] = useStoredChoice("artwall-added-to", lastFolder);
   // Undefined until the user chooses, because what it starts with has to be there.
   const [picked, pick] = useState<FolderToChoose>();
-  const [holds, setHolds] = useState<Kind | null>(null);
+  const [holds, setHolds] = useState<Kind | null>(kept?.holds ?? null);
   const [tried, setTried] = useState(false);
   // Of the file that was to be saved, and not of one that was chosen since.
   const [found, setFound] = useState<FoundProblem | null>(null);
@@ -140,9 +151,9 @@ export function useNewWork({
     };
   }, []);
 
-  const waitingRef = useRef<AbortController | null>(null);
+  const { untilArrived, ...waiting } = useWaitingSave(chosen);
   // Whether that one was added is not known.
-  const lostRef = useRef<File | null>(null);
+  const lostRef = useRef<PictureToAdd["file"] | null>(null);
 
   // The folders were gone too when all art was, and are back once the picture is taken.
   const wasEmptyRef = useRef(false);
@@ -159,7 +170,14 @@ export function useNewWork({
 
   const there = (path: string | null) =>
     list.folders?.find((folder) => folder.path === path);
-  const folder = picked ?? there(wallFolder) ?? there(usedLast) ?? null;
+  const before = kept?.folder;
+  // A new one is not on the disk yet, but the folder that it goes in has to be.
+  const canBeMade = before?.isNew && there(parentOf(before.path));
+  const started = before
+    ? // One that is gone is left empty.
+      (there(before.path) ?? (canBeMade ? before : null))
+    : (there(wallFolder) ?? there(usedLast));
+  const folder = picked ?? started ?? null;
   const asksHolds = folder !== null && isNewOrEmpty(folder);
   const heldKind = asksHolds ? (holds ?? folder.kind) : null;
   const asksKind =
@@ -182,15 +200,15 @@ export function useNewWork({
       throw new Error("No folder is chosen");
     }
     const saveIt = async () => {
-      const waiting = new AbortController();
-      waitingRef.current = waiting;
-      const received = await chosen.startSaving(waiting.signal);
-      waitingRef.current = null;
+      const received = await untilArrived();
       if (crop && !picture.shown?.isPreview && received.needs_preview) {
         throw new TurnedSinceError();
       }
       const details = detailsFor(received.details);
-      return savePicture(received.id, folder, holds, details, crop);
+      const saved = await savePicture(received.id, folder, holds, details, crop);
+      // Also when the page was left meanwhile.
+      forgetKept(received.id);
+      return saved;
     };
     let saved;
     try {
@@ -204,7 +222,7 @@ export function useNewWork({
       // It waited for too long. The page still has the file.
       // Until it is there again, leaving lets go of it.
       chosen.stopSaving();
-      chosen.tryAgain();
+      chosen.lost();
       saved = await saveIt();
     }
     // Somebody else may have made the new one, with other capitals.
@@ -218,6 +236,7 @@ export function useNewWork({
   return {
     list,
     folder,
+    folderToKeep: folder ?? (list.folders === null && before ? before : null),
     chooseFolder: (next) => {
       if (saving) {
         return;
@@ -274,12 +293,7 @@ export function useNewWork({
         throw error;
       }
     },
-    stopWaiting: () => {
-      const waiting = waitingRef.current;
-      waitingRef.current = null;
-      waiting?.abort();
-      return waiting !== null;
-    },
+    ...waiting,
     failed: (error) => {
       const reason = savingProblemOf(error);
       const notSent = chosen.problem();

@@ -280,3 +280,18 @@ def fill_in(page: Shown, *, folder: str = "Albums", title: str = "") -> None:
     page.get_by_label("Kind").select_option("Art")
     if title:
         page.get_by_label("Title").fill(title)
+
+
+def leave_question(page: Shown) -> Locator:
+    """Return the question that comes before something of the picture is lost."""
+    return page.get_by_role("alertdialog", name="Leave without adding it?")
+
+
+def go_on_question(page: Shown) -> Locator:
+    """Return the question about a picture from before."""
+    return page.get_by_role("alertdialog", name="Go on with it?")
+
+
+def answer(page: Shown, name: str) -> None:
+    """Press a button of the question that is open."""
+    page.get_by_role("alertdialog").get_by_role("button", name=name).click()
