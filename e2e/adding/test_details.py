@@ -102,7 +102,13 @@ def test_the_form_starts_with_what_the_picture_tells(
         button(page, "Edit").click()
         expect(text(page, "Title")).to_have_value("Nocturne: Blue")
         expect(origins(page)).to_have_text(
-            ["From: You", "From: Your file", "From: You", "From: Your file, You"]
+            [
+                "From: Its folder",
+                "From: You",
+                "From: You",
+                "From: Your file",
+                "From: Your file, You",
+            ]
         )
 
 

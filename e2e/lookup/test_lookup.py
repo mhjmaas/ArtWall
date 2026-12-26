@@ -49,7 +49,7 @@ def open_titled(
         root,
         tmp_path,
         museum,
-        edit="Add details",
+        edit="Edit",
         link_title="Vincent van Gogh The bedroom",
         **more,
     )
@@ -322,7 +322,7 @@ def test_style_is_matched_or_added(
         button(page, "Use this style").click()
         button(page, "Save details").click()
         expect(page.get_by_text("Details saved.")).to_be_visible()
-        open_form(page, "Add details")
+        open_form(page)
         box(page, "Style").fill("rin")
         expect(page.get_by_role("option", name="Rinpa")).to_be_visible()
 

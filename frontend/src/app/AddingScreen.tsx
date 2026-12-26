@@ -212,6 +212,7 @@ export default function AddingScreen({
   const focus = usePanelFocus(atWork && lookup.open, { startAtTop: true });
   const rememberPlace = useBehindSettings(covered);
   const formId = useId();
+  const screen = startingScreen(sender);
   if (!form) {
     return null;
   }
@@ -226,7 +227,7 @@ export default function AddingScreen({
           covered={covered}
           picture={picture}
           cropping={cropping}
-          screen={startingScreen(sender)}
+          screen={screen}
           wayOut={wayOut}
           onChoose={chooseAnother}
           onDrop={
@@ -270,6 +271,7 @@ export default function AddingScreen({
       <WorkPage
         picture={picture}
         cropping={cropping}
+        screen={screen}
         work={work}
         typed={form.draft}
         saving={saving}

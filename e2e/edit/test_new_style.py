@@ -29,7 +29,7 @@ def test_a_style_that_is_typed_but_not_chosen_is_no_new_style(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with opened_artwork(browser, art_root, tmp_path / "data", **CALM) as page:
-        open_form(page, "Add details")
+        open_form(page)
         box(page, "Style").fill("Tonalism")
         expect(page.get_by_role("option", name="Add style “Tonalism”")).to_be_visible()
 
@@ -44,7 +44,7 @@ def test_choosing_to_add_a_style_adds_it_to_the_list(
 ) -> None:
     """It is in the list at once, also when the form is not saved."""
     with opened_artwork(browser, art_root, tmp_path / "data", **PHONE) as page:
-        open_form(page, "Add details")
+        open_form(page)
         box(page, "Style").fill("tonalism ")
         page.get_by_role("option", name="Add style “tonalism”").click()
 

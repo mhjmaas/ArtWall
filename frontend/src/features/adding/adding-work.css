@@ -1,6 +1,6 @@
-/* The second step of adding a picture: what it is and where it goes, beside the picture
-   in a frame of its own shape. In smaller windows the form hangs below it, with where it
-   goes at its end, and the page scrolls. */
+/* The second step of adding a picture: where it goes and what it is, beside the same
+   Frame as in the first step. In smaller windows the form hangs below it, and the page
+   scrolls. */
 
 @layer components {
   /* What the page scrolls to must not stop behind the ledge. */
@@ -10,8 +10,8 @@
   }
 
   .adding-work {
-    --picture-max-width: 168px;
-    --picture-max-height: 400px;
+    --picture-max-width: min(86cqi, 280px);
+    --picture-max-height: 100dvh;
 
     position: relative;
     container-type: inline-size;
@@ -23,32 +23,21 @@
     padding: 20px max(14px, var(--safe-right)) 20px max(14px, var(--safe-left));
   }
 
-  /* As wide as the picture, which --picture-width works out once (detail.css). */
-  .adding-side {
+  /* --picture-width is worked out once (detail.css). */
+  .adding-hung {
     --picture-width: min(
       var(--picture-max-width),
-      var(--picture-max-height) * var(--picture-ratio)
+      var(--picture-max-height) * 16 / 9
     );
     --wall-frame-width: clamp(4px, var(--picture-width) * 0.0095, 11px);
 
-    container-type: inline-size;
+    position: relative;
     flex: none;
     width: var(--picture-width);
-  }
-
-  /* The place has the picture's own shape, with the frame around it. */
-  .adding-hung {
-    position: relative;
-    width: 100%;
     height: calc(
-      (var(--picture-width) - 2 * var(--wall-frame-width)) /
-        var(--picture-ratio) + 2 * var(--wall-frame-width)
+      (var(--picture-width) - 2 * var(--wall-frame-width)) * 9 / 16 + 2 *
+        var(--wall-frame-width)
     );
-  }
-
-  /* What is transparent becomes black in a crop. */
-  .adding-hung[data-cropped] .picture-opening {
-    background: #000;
   }
 
   /* Above the evening light that falls around the frame. */
@@ -80,11 +69,6 @@
     --card-way: -44px 0;
   }
 
-  /* What the kind says, such as "AI image, as its folder", is there in full. */
-  .adding-work .edit-row-kind {
-    grid-template-columns: minmax(130px, 1fr) minmax(0, max-content);
-  }
-
   .adding-card h1 {
     display: flex;
     align-items: center;
@@ -96,18 +80,13 @@
     line-height: 1.12;
   }
 
-  .adding-destination {
-    display: grid;
-    gap: 14px;
-  }
-
-  .edit-form > .adding-destination {
+  .saved-as {
     margin-top: 18px;
     padding-top: 12px;
     border-top: 1px solid var(--color-label-line);
   }
 
-  .adding-destination h2 {
+  .saved-as h2 {
     margin: 0;
     font-size: 0.9375rem;
     font-weight: 700;
@@ -217,7 +196,7 @@
 
   @media (width >= 40rem) {
     .adding-work {
-      --picture-max-width: 300px;
+      --picture-max-width: 480px;
 
       padding-block: 40px;
     }
@@ -229,7 +208,7 @@
 
   @media (width >= 40rem) and (height < 40rem) {
     .adding-work {
-      --picture-max-width: 168px;
+      --picture-max-width: 280px;
 
       padding-block: 20px;
     }
@@ -238,11 +217,15 @@
   /* Side by side. The page does not scroll, and a list that is too long does. */
   @media (width >= 75rem) and (height >= 40rem) {
     .adding-work {
-      --card-top: max(20px, (var(--wall-height) - 742px) / 2);
+      /* The form for art without notes is about 890px high. */
+      --card-top: max(20px, (var(--wall-height) - 890px) / 2);
       --form-width: 440px;
-      --picture-max-width: calc(100cqi - 2 * 76px - 34px - var(--form-width));
-      /* The label under it needs the rest, with a problem on it too. */
-      --picture-max-height: calc(var(--wall-height) - 340px);
+      /* Never larger than in the first step (adding.css). */
+      --picture-max-width: min(
+        56cqi,
+        100cqi - 2 * 76px - 34px - var(--form-width)
+      );
+      --picture-max-height: calc(var(--wall-height) * 0.56);
 
       display: grid;
       flex: 1 1 0;
@@ -254,49 +237,10 @@
       padding: 0 var(--safe-right) 0 var(--safe-left);
     }
 
-    .adding-side {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 30px;
-      align-self: center;
-      /* Room for the label, which would else hang over the form. */
-      width: max(var(--picture-width), 320px);
-    }
-
-    /* What the folder holds is asked in the label too. Only where that has its two
-       parts beside each other, from 540px wide, the picture needs no less room: the
-       factor makes the clamp all of the 100px there, and nothing below it. */
-    .adding-side:has(.folder-holds) {
-      --width-before: min(
-        var(--picture-max-width),
-        (var(--wall-height) - 340px) * var(--picture-ratio)
-      );
-      --picture-max-height: calc(
-        var(--wall-height) - 440px +
-          clamp(0px, (var(--width-before) - 539px) * 999, 100px)
-      );
-    }
-
+    /* As high as in the first step, which has the same room below it. */
     .adding-hung {
-      width: var(--picture-width);
-    }
-
-    .adding-side > .adding-destination {
-      position: relative;
-      z-index: 1;
-      box-sizing: border-box;
-      width: min(100cqi, 440px);
-      padding: 14px 20px 15px;
-    }
-
-    /* Beside each other, where the picture is wide enough for both. */
-    @container (width >= 540px) {
-      .adding-side > .adding-destination {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0 28px;
-        width: 100cqi;
-      }
+      align-self: center;
+      margin-bottom: 24px;
     }
 
     .adding-work > :is(.edit-form, .lookup-panel, .folder-picker) {

@@ -7,8 +7,9 @@ from pathlib import Path
 
 from playwright.sync_api import Browser, Locator, Page, expect
 
+from pages.controls import expect_kind, press_kind
 from pages.detail import opened_artwork
-from pages.edit_form import box, button, open_form, stored
+from pages.edit_form import button, open_form, stored
 from pages.setup import folder_row, holds, mark, open_folder, opened_setup, summary
 from support.files import make_image
 from support.folder_walls import PHONE, TABLET
@@ -118,11 +119,10 @@ def test_a_kind_of_its_own_wins_over_its_folder(
         ).ok
         page.reload()
         open_form(page, "Add details")
-        kind = box(page, "Kind")
-        expect(kind.locator("option:checked")).to_have_text("Art, as its folder")
-        kind.select_option("Other")
+        expect_kind(page, "Art, as its folder")
+        press_kind(page, "Other")
         button(page, "Save details").click()
-        expect(button(page, "Add details")).to_be_focused()
+        expect(button(page, "Edit")).to_be_focused()
 
         page.goto("/setup")
         expect(folder_row(page, "Albums")).to_contain_text("3, 1 set by you")
@@ -136,13 +136,12 @@ def test_a_kind_of_its_own_wins_over_its_folder(
         )
 
         page.go_back()
-        open_form(page, "Add details")
-        expect(kind.locator("option", has_text="as its folder")).to_have_text(
-            "AI image, as its folder"
-        )
-        kind.select_option("AI image, as its folder")
+        open_form(page)
+        expect_kind(page, "Other")
+        press_kind(page, "Other")
+        expect_kind(page, "AI image, as its folder")
         button(page, "Save details").click()
-        expect(button(page, "Add details")).to_be_focused()
+        expect(button(page, "Edit")).to_be_focused()
         assert stored(page)["kind"] == "ai-image"
         assert stored(page)["origins"]["kind"] is None
 

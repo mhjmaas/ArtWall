@@ -2,7 +2,6 @@ import { useEffect, useRef, type ReactNode } from "react";
 import CardFoot from "@/components/CardFoot";
 import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { fitsFrame } from "@/lib/artworkShape";
 import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
 import AddingLedge, { type WayOut } from "./AddingLedge";
@@ -13,7 +12,7 @@ import { hangs } from "@/features/adding/known/known";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import PictureLabel from "./PictureLabel";
 import type { PictureToAdd } from "./pictureToAdd";
-import { BESIDE } from "./steps";
+import { BESIDE, wholeScreen } from "./steps";
 import { useFilePicker } from "./useFilePicker";
 
 interface AddingPageProps {
@@ -130,7 +129,7 @@ export default function AddingPage({
           key={picture.chosenAt}
           picture={picture}
           board={board}
-          screen={shown && fitsFrame(shown) ? BARE_SCREEN : screen}
+          screen={wholeScreen(picture, screen)}
           cropping={cropping}
         />
         <PictureLabel

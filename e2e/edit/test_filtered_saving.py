@@ -34,7 +34,7 @@ def give_artist(page: Page, number: int) -> str:
 
 def save(page: Page, change: Callable[[Page, int], str], number: int) -> None:
     """Change and save the details of the open work, which then leaves the wall."""
-    open_form(page, "Add details")
+    open_form(page)
     title = change(page, number)
     button(page, "Save details").click()
     expect(page.get_by_text("Details saved.")).to_be_visible()

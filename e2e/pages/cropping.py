@@ -23,6 +23,7 @@ from pages.adding import (
     picture,
     screen,
 )
+from pages.controls import press_kind
 from support.waiting import next_frames
 
 Point = tuple[float, float]
@@ -130,7 +131,7 @@ def keep(page: Page, art_root: Path) -> Image.Image:
     before = set(art_root.rglob("*.*"))
     go_on(page)
     choose_folder(page, "Albums")
-    page.get_by_label("Kind").select_option("Art")
+    press_kind(page, "Art")
     add_button(page).click()
     page.get_by_role("button", name="Add another").wait_for()
     (added,) = {

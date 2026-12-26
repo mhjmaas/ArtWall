@@ -127,7 +127,7 @@ def test_leaving_the_form_with_back_asks_first(
         page.wait_for_url("**/artwork/*")
         opened = page.url
         frame = inside(page)
-        open_form(frame, "Add details")
+        open_form(frame)
         text(frame, "Year").fill("1962")
         expect(count(frame)).to_contain_text("1")
         page.go_back(wait_until="commit")

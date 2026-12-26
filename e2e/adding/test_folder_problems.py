@@ -24,6 +24,7 @@ from pages.adding import (
     wall_to_add_to,
 )
 from pages.connection import SAVING, SENDING, expect_not_added
+from pages.controls import expect_kind, press_kind
 from support.files import file_snapshot, make_image
 from support.folder_walls import DESKTOP, LANDSCAPE_PHONE, PHONE, SMALL_PHONE, TABLET
 from support.waiting import wait_until
@@ -79,7 +80,7 @@ def test_a_problem_stands_by_the_folder_until_another_one_is_chosen(
         page.unroute(SAVING)
         choose_folder(page, "Albums", "Nested")
         expect(words).to_have_count(0)
-        expect(page.get_by_label("Kind")).to_have_value("art")
+        expect_kind(page, "Art")
         add_button(page).click()
         expect(page.get_by_text("Added to “Nested”.")).to_be_visible()
 
@@ -91,7 +92,7 @@ def test_a_folder_that_is_gone_is_not_in_the_list(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Albums", "Nested")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         shutil.rmtree(art_root / "Albums/Nested")
         with page.expect_response("**/pictures-to-add/folders"):
             add_button(page).click()

@@ -3,7 +3,9 @@
 
 @layer components {
   /* No window yet, so only the frame's lip shades the board. */
-  .adding-frame [data-picture="loading"] .picture-opening::after {
+  :is(.adding-frame, .adding-hung)
+    [data-picture="loading"]
+    .picture-opening::after {
     width: 100%;
     height: 100%;
     box-shadow:

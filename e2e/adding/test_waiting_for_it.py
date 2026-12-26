@@ -20,6 +20,7 @@ from pages.adding import (
     wall_to_add_to,
 )
 from pages.connection import keep_editing, progress, slowly
+from pages.controls import kind_field
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.waiting import wait_until
 
@@ -52,7 +53,7 @@ def test_it_tells_how_far_it_is_and_hangs_by_itself(
             )
             expect(keep_editing(page)).to_have_text("Keep editing")
             expect(add_button(page)).to_have_text("Saving…")
-            expect(page.get_by_label("Kind")).to_be_disabled()
+            expect(kind_field(page).get_by_role("button").first).to_be_disabled()
             keep_editing(page).focus()
         expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
         assert (art_root / "Albums/Harbor.bmp").read_bytes() == LARGE["buffer"]

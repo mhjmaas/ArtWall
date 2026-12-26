@@ -41,7 +41,7 @@ def test_the_light_goes_along_with_the_frame(
         # It was on the way, where light that stays behind would be seen.
         assert opening[2] < hung["width"] - 5
 
-        assert_light_goes_along(page, "edit", button(page, "Add details").click)
+        assert_light_goes_along(page, "edit", button(page, "Edit").click)
         assert_light_goes_along(page, "edit", button(page, "Look it up").click)
         page.get_by_role("region", name="Look it up").wait_for()
         assert_light_goes_along(page, "edit", lambda: page.keyboard.press("Escape"))
@@ -84,7 +84,7 @@ def test_the_red_dot_goes_along_with_the_frame(
         assert_dot_goes_along(page, "zoom", link.click)
         wait_for_detail(page, "Beach")
         wait_for_details(page)
-        edit = visible_button(page, "Add details")
+        edit = visible_button(page, "Edit")
         assert_dot_goes_along(page, "edit", edit.click)
         assert_dot_goes_along(page, "edit", button(page, "Cancel").click)
         assert_dot_goes_along(page, "zoom", lambda: page.keyboard.press("Escape"))

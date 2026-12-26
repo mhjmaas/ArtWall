@@ -47,7 +47,7 @@ For a crop, move and zoom the picture behind the Frame. What falls away stays fa
 
 There is a slider as well. You can zoom to 4 times. Only the part that you chose is saved, as a new JPEG, so **you cannot undo a crop later**. The file that you chose stays as it is on your device. The date, the location, and everything else that is in a photo are left out of the crop, apart from its colors. A crop of a moving picture is a still of its first image.
 
-Then choose a folder. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone. When nobody marked the folder, Artwall asks what the picture is.
+Then choose a folder. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone under **Kind**. Press that again to follow the folder. When nobody marked the folder, Artwall asks what the picture is.
 
 You can also choose an empty folder, or make one with **New folder**, which goes into the folder that you chose in the list. Artwall makes it when you add the picture, and not before. When the name is there already, also with other capitals, the picture goes into that folder. Artwall asks **What does this folder hold?** for a new or empty folder. Your answer [marks the folder](#marking-what-your-folders-hold), so it counts for everything that you put in it later. When a folder around it is marked, you do not have to answer.
 
@@ -97,7 +97,7 @@ Two artists show the works of either one. An artist and a style show only works 
 
 ## Editing an artwork
 
-**Edit** on an artwork's label changes its title, artist, year, style, kind, description, tags, and collections. Each field tells where its value came from. Edits are kept in Artwall, survive every rescan, and are never written to your files.
+**Edit** on an artwork's label changes its kind, title, year, artist, style, description, tags, and collections. Each field tells where its value came from. Edits are kept in Artwall, survive every rescan, and are never written to your files.
 
 While you type an artist, the form suggests those that your art has already, also when you spell the name in another way: "Asselyn" finds "Jan Asselijn". You can still save any other name.
 
@@ -109,7 +109,7 @@ Two people can edit the same artwork at once. Only the fields that you changed a
 
 Under **Folders** in Settings, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it. A picture that you move from an AI images or Other folder to an Art folder keeps its old kind, and the menu counts its old place as a missing copy. To make it art, choose its kind while you edit it.
 
-The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form.
+The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form. Press that kind again to have it follow its folder.
 
 A work in several folders is an AI image when one of them is marked so, and otherwise Other when one of them is. It is Art only when no marked folder says something else. That stays so while one of those folders is missing, such as on a drive that is not connected. The list tells how many works of a folder have another kind because of another folder, beside those that you set yourself.
 

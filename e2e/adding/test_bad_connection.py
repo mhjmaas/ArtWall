@@ -32,6 +32,7 @@ from pages.connection import (
     progress,
     slowly,
 )
+from pages.controls import expect_kind, press_kind
 from pages.cropping import crop_it
 from pages.wall import wait_for_artwork
 from support.folder_walls import DESKTOP, PHONE
@@ -53,7 +54,7 @@ SIX_MB = picture(2000, 1000, "BMP", "Harbor.bmp")
 
 def expect_filled_in(page: Page) -> None:
     expect(folder_button(page)).to_have_text("Albums")
-    expect(page.get_by_label("Kind")).to_have_value("art")
+    expect_kind(page, "Art")
     expect(page.get_by_label("Title")).to_have_value("Boats")
 
 
@@ -217,7 +218,7 @@ def test_artwall_restarts_all_the_time(
         page.get_by_label("Title").fill("Boats")
         server.start()
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         server.stop()
         add_button(page).click()
         expect_not_added(page, "No answer yet.")

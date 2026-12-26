@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, expect
 
 from pages.adding import (
     add,
@@ -23,6 +23,7 @@ from pages.adding import (
     picture,
     wall_to_add_to,
 )
+from pages.controls import expect_kind, kind_field, press_kind
 from pages.wall import wait_for_artwork
 from support.files import make_image
 from support.folder_walls import PHONE
@@ -38,14 +39,6 @@ def art_root(tmp_path: Path) -> Path:
     ):
         make_image(root / folder / f"Work {number}.png", (number, 20, 30))
     return root
-
-
-def kind(page: Page) -> str:
-    """Return what the field for the kind says."""
-    chosen: str = page.get_by_label("Kind").evaluate(
-        "(field) => field.selectedOptions[0].textContent"
-    )
-    return chosen
 
 
 def test_the_list_opens_with_a_mouse_and_changes_nothing_when_cancelled(
@@ -127,18 +120,21 @@ def test_the_kind_follows_the_folder_or_has_to_be_chosen(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "AI images")
-        assert kind(page) == "AI image, as its folder"
+        expect_kind(page, "AI image, as its folder")
         # Without a Curator there is nothing to say about it.
         expect(details(page)).not_to_contain_text("Curator")
         choose_folder(page, "Top 10")
-        assert kind(page) == "Choose one"
+        expect_kind(page, None)
         expect(details(page)).to_contain_text(
             "Nobody marked this folder yet, so say what this picture is."
         )
-        page.get_by_label("Kind").select_option("Other")
+        press_kind(page, "Other")
         expect(details(page)).to_contain_text(
             "This is for this picture alone. The folder stays without a mark."
         )
+        # Pressing it again takes it back.
+        press_kind(page, "Other")
+        expect_kind(page, None)
 
 
 @pytest.mark.parametrize("window", [None, PHONE])
@@ -163,9 +159,11 @@ def test_what_is_missing_is_asked_one_at_a_time(
             "Choose what this picture is. Nobody marked its folder yet."
         )
         expect(words).to_be_in_viewport(ratio=1)
-        field = page.get_by_label("Kind")
-        expect(field).to_be_focused()
-        expect(field).to_have_css("border-width", "3px")
+        expect(kind_field(page).get_by_role("button").first).to_be_focused()
+        expect(kind_field(page)).to_have_attribute("data-wrong", "true")
+        expect(kind_field(page)).to_have_accessible_description(
+            "Choose what this picture is. Nobody marked its folder yet."
+        )
         assert not list((art_root / "Top 10").glob("Harbor*"))
 
 
@@ -176,12 +174,12 @@ def test_back_keeps_the_folder_and_the_kind(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Top 10")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         page.get_by_role("button", name="Back", exact=True).click()
         expect(page.get_by_text("Step 1 of 2")).to_be_visible()
         go_on(page)
         expect(folder_button(page)).to_have_text("Top 10")
-        assert kind(page) == "Art"
+        expect_kind(page, "Art")
 
 
 def test_it_starts_with_the_folder_of_the_wall_or_the_last_one(
@@ -197,7 +195,7 @@ def test_it_starts_with_the_folder_of_the_wall_or_the_last_one(
             expect(folder_button(page)).to_have_text(folder)
 
         starts_with("/?folder=By+Style%2FRococo", "By Style / Rococo")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         expect(page.get_by_text("Added to “Rococo”.")).to_be_visible()
         # Two folders are not one.

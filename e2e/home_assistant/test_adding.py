@@ -29,6 +29,7 @@ from pages.adding import (
     plus,
     received,
 )
+from pages.controls import press_kind
 from pages.cropping import at, crop_it, four_colors, meeting_in
 from pages.dropping import drop, on_disk
 from pages.home_assistant import (
@@ -148,7 +149,7 @@ def test_artwall_restarts_behind_the_gateway(
         go_on(frame)
         house.app.start()
         choose_folder(frame, "Your art folder itself")
-        frame.get_by_label("Kind").select_option("Art")
+        press_kind(frame, "Art")
         frame.get_by_role("button", name="Add picture").click()
         expect(frame.get_by_text("Added to your art folder.")).to_be_visible()
 
@@ -176,7 +177,7 @@ def test_a_picture_is_added_through_the_gateway(
         folder_button(frame).click()
         folder_row(frame, "Concat").click()
         frame.get_by_role("button", name="Use this folder").click()
-        frame.get_by_label("Kind").select_option("Art")
+        press_kind(frame, "Art")
         add_button(frame).click()
         expect(frame.get_by_text("Added to “Concat (new)”.")).to_be_visible()
         assert (art_root / "Concat (new)" / NAME).read_bytes() == chosen["buffer"]
@@ -247,7 +248,7 @@ def test_a_picture_is_cropped_in_the_frame_of_home_assistant(
         folder_button(frame).click()
         folder_row(frame, "Concat").click()
         frame.get_by_role("button", name="Use this folder").click()
-        frame.get_by_label("Kind").select_option("Art")
+        press_kind(frame, "Art")
         add_button(frame).click()
         expect(frame.get_by_text("Added to “Concat (new)”.")).to_be_visible()
     with Image.open(art_root / "Concat (new)" / "Harbor.jpg") as image:

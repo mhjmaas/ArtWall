@@ -22,9 +22,10 @@ interface DetailsCardProps {
   /** What saving does, below the fields. */
   note: string | null;
   form: DetailsForm;
-  folderKind: FolderKind;
+  /** Null while the kind goes by the folder alone, which is asked itself. */
+  folderKind: FolderKind | null;
   kindTold?: KindTold;
-  kindRef?: Ref<HTMLSelectElement>;
+  kindRef?: Ref<HTMLDivElement>;
   /** Counts how often saving was held up by a field that is not right. */
   stops: number;
   /** The result that was picked from the lookup. */
@@ -37,7 +38,9 @@ interface DetailsCardProps {
   lookupButtonRef: Ref<HTMLButtonElement>;
   /** What there is to know before the fields. */
   first?: ReactNode;
-  /** What more there is to fill in, after the fields. */
+  /** Where the picture goes, before the fields. */
+  place?: ReactNode;
+  /** What more there is to know, after the fields. */
   end?: ReactNode;
   /** Stays in view at the foot of the card, with the buttons and what they say. */
   foot: ReactNode;
@@ -61,6 +64,7 @@ export default function DetailsCard({
   onEscape,
   lookupButtonRef,
   first,
+  place,
   end,
   foot,
   ref,
@@ -112,6 +116,7 @@ export default function DetailsCard({
       </div>
       {first}
       {chosen && !resultsBeside && <FillBox chosen={chosen} />}
+      {place}
       <form
         ref={formRef}
         id={id}

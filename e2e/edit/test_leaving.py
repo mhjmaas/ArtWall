@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Browser, Page, Route, expect
 
+from pages.controls import press_kind
 from pages.edit_form import box, button, count, form, open_form, question, text
 from pages.wall import artwork_link, wait_for_artwork
 from support.files import make_image
@@ -45,13 +46,13 @@ def test_leaving_asks_before_changes_are_lost(browser: Browser, tmp_path: Path) 
         wait_for_detail(page, "Piece 003")
         address = page.url
 
-        open_form(page, "Add details")
+        open_form(page)
         # Nothing is lost, so nothing asks.
         page.keyboard.press("Escape")
         expect(form(page)).to_have_count(0)
-        expect(button(page, "Add details")).to_be_focused()
+        expect(button(page, "Edit")).to_be_focused()
 
-        open_form(page, "Add details")
+        open_form(page)
         title = text(page, "Title")
         title.fill("Typed")
         page.keyboard.press("ArrowRight")
@@ -85,9 +86,7 @@ def test_forward_and_closing_the_tab_ask_too(browser: Browser, tmp_path: Path) -
     """Only for leaving the page itself does the browser ask in its own words."""
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         open_piece(page, 1)
-        button(page, "Artist unknown").or_(
-            page.get_by_text("Artist unknown")
-        ).wait_for()
+        page.get_by_role("heading", level=1, name="Piece 001").wait_for()
         page.request.patch(
             f"/api/art/{page.url.split('/artwork/')[1]}", data={"artist": "Ada"}
         )
@@ -118,7 +117,7 @@ def test_neither_keys_nor_swipes_leave_the_form(
     """There is no way to another artwork while the form is open."""
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         open_piece(page, 3)
-        open_form(page, "Add details")
+        open_form(page)
         page.keyboard.press("ArrowRight")
         next_frames(page)
         wait_for_detail(page, "Edit details")
@@ -136,7 +135,7 @@ def test_typed_text_survives_changes_to_the_file(
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         open_piece(page, 3)
         before = page.url
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Title").fill("Typed")
         box(page, "Artist").focus()
         snapshot = snapshot_of(page)
@@ -159,7 +158,7 @@ def test_typed_text_survives_a_deleted_file(browser: Browser, tmp_path: Path) ->
     """The page says so and closes only when the user lets go of the form."""
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         open_piece(page, 3)
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Title").fill("Typed")
         picture(tmp_path, 3).unlink()
         alert = page.get_by_role("alert")
@@ -210,8 +209,8 @@ def test_other_windows_follow_and_two_people_can_edit(
         other.goto(page.url)
         wait_for_detail(other, "Piece 003")
         wait_for_artwork(wall)
-        open_form(page, "Add details")
-        open_form(other, "Add details")
+        open_form(page)
+        open_form(other)
         text(page, "Title").fill("Boats")
         button(page, "Save details").click()
         expect(page.get_by_text("Details saved.")).to_be_visible()
@@ -251,11 +250,11 @@ def test_changes_are_counted_for_each_field(browser: Browser, tmp_path: Path) ->
     """Going back to what was stored is no change."""
     with numbered_wall(browser, tmp_path, 12, **CALM) as page:
         open_piece(page, 3)
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Title").fill("Piece  003 ")
-        box(page, "Kind").select_option("Art")
+        press_kind(page, "Art")
         expect(count(page)).to_have_text("1 change, not saved yet")
-        box(page, "Kind").select_option("Other, as its folder")
+        press_kind(page, "Art")
         expect(count(page)).to_have_text("No changes yet")
         box(page, "Tags").fill("new")
         page.keyboard.press("Enter")
@@ -282,9 +281,9 @@ def test_answers_that_come_late_leave_the_next_artwork_alone(
         button(page, "Favorite").click()
         button(page, "Next artwork").click()
         wait_for_detail(page, "Piece 003")
-        expect(button(page, "Add details")).to_be_enabled()
+        expect(button(page, "Edit")).to_be_enabled()
         released(page, held.pop(0))
-        open_form(page, "Add details")
+        open_form(page)
 
         text(page, "Title").fill("First")
         button(page, "Save details").click()
@@ -295,7 +294,7 @@ def test_answers_that_come_late_leave_the_next_artwork_alone(
         page.evaluate("history.back()")
         button(page, "Discard").click()
         open_piece(page, 5)
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Title").fill("Second")
         released(page, held.pop(0))
         expect(text(page, "Title")).to_have_value("Second")

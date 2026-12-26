@@ -4,12 +4,8 @@
 @layer components {
   /* The lookup comes in and goes as beside an artwork (detail-lookup.css). */
   :root[data-edit^="lookup"] {
-    .adding-hung > .framed-picture {
+    .adding-hung .framed-picture {
       view-transition-name: edit-artwork;
-    }
-
-    .adding-side > .adding-destination {
-      view-transition-name: adding-destination;
     }
 
     .adding-work > :is(.edit-form, .folder-picker) {
@@ -22,7 +18,6 @@
   }
 
   @media (width >= 75rem) and (height >= 40rem) {
-    /* The label under the picture stays at least 320px wide. */
     .adding-work:has(> .lookup-panel) {
       --form-width: 400px;
       --lookup-width: 344px;

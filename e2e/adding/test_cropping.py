@@ -19,6 +19,7 @@ from pages.adding import (
     picture,
     saved_as,
 )
+from pages.controls import press_kind
 from pages.cropping import (
     TALL,
     add_anew,
@@ -205,7 +206,7 @@ def test_a_picture_that_turns_while_it_is_cropped(page: Page, art_root: Path) ->
     slider(page).press("End")
     go_on(page)
     choose_folder(page, "Albums")
-    page.get_by_label("Kind").select_option("Art")
+    press_kind(page, "Art")
     add_button(page).click()
     wait_until(page, lambda: len(held) == 1, "the page to send the picture")
     held[0].continue_()

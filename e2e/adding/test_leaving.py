@@ -26,6 +26,7 @@ from pages.adding import (
     wall_to_add_to,
 )
 from pages.connection import SAVING, SENDING, slowly
+from pages.controls import press_kind
 from pages.cropping import crop_it
 from pages.edit_form import box, button, text
 from pages.lookup_panel import result, use_sources, words
@@ -86,7 +87,7 @@ CHANGES: dict[str, tuple[Callable[[Page], None], str]] = {
     "type": (lambda page: text(page, "Year").fill("1901"), DETAILS),
     "clear": (lambda page: text(page, "Title").fill(""), DETAILS),
     "tag": (add_tag, DETAILS),
-    "kind": (lambda page: page.get_by_label("Kind").select_option("Other"), DETAILS),
+    "kind": (lambda page: press_kind(page, "Other"), DETAILS),
 }
 
 

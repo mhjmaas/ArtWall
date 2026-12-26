@@ -31,6 +31,7 @@ from pages.adding import (
     picture,
 )
 from pages.adding import folder_row as choosable
+from pages.controls import press_kind
 from pages.cropping import crop_it
 from pages.empty_setup import (
     add_first,
@@ -180,7 +181,7 @@ def test_a_picture_in_the_art_root_itself_marks_no_folder(page: Page) -> None:
     choose_first(page)
     go_on(page)
     choose_folder(page, "Your art folder itself")
-    page.get_by_label("Kind").select_option("Art")
+    press_kind(page, "Art")
     add_button(page).click()
 
     expect(heading(page)).to_have_text("Your first picture hangs")

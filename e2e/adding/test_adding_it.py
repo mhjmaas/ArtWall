@@ -6,7 +6,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Route, expect
+from playwright.sync_api import Browser, Page, Route, expect
 
 from pages.adding import (
     add,
@@ -23,6 +23,7 @@ from pages.adding import (
     received,
     wall_to_add_to,
 )
+from pages.controls import kind_field, press_kind
 from pages.detail import label_of, position_of
 from pages.wall import artwork_link, wait_for_artwork, wait_for_titles
 from support.folder_walls import LANDSCAPE_PHONE, PHONE, TABLET
@@ -61,7 +62,7 @@ def test_the_whole_way(
         expect(
             page.get_by_text("Your own file, unchanged, with 1,200 × 900 pixels.")
         ).to_be_visible()
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         expect(page.get_by_role("heading", level=1, name="Harbor")).to_be_visible()
         told = page.get_by_text("Added to “Albums”.")
@@ -78,6 +79,17 @@ def test_the_whole_way(
         assert page.evaluate("history.length") <= 3
 
 
+def places(page: Page, around: str) -> list[float]:
+    """Return where the frame and then the picture in it are."""
+    found: list[float] = page.locator(around).evaluate(
+        """(place) => ['.framed-picture', 'img'].flatMap((part) => {
+            const box = place.querySelector(part).getBoundingClientRect();
+            return [box.x, box.y, box.width, box.height];
+        })"""
+    )
+    return found
+
+
 def test_the_work_glides_to_its_place(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
@@ -86,22 +98,34 @@ def test_the_work_glides_to_its_place(
         add(page, picture(1200, 900))
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         page.evaluate(
             """() => {
                 window.moves = [];
                 const animate = Element.prototype.animate;
                 Element.prototype.animate = function (frames, timing) {
                     window.moves.push([this.className, timing.duration]);
-                    return animate.call(this, frames, timing);
+                    const move = animate.call(this, frames, timing);
+                    // Held at its start, to see where everything comes from.
+                    move.pause();
+                    return move;
                 };
             }"""
         )
+        before = places(page, ".adding-hung")
         add_button(page).click()
-        expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
+        # Its label is not there to see yet.
+        page.get_by_text("Added to “Albums”.").wait_for(state="attached")
         moves = page.evaluate("window.moves")
         assert ["framed-picture", 550] in moves
         assert ["detail-side", 550] in moves
+        # It starts in its mat, on the Frame that hung beside the form.
+        assert places(page, ".detail-picture") == pytest.approx(before, abs=1)
+        page.evaluate(
+            "document.getAnimations().forEach((move) => { move.currentTime = 100; })"
+        )
+        *_, width, height = places(page, ".detail-picture")
+        assert width / height == pytest.approx(4 / 3, abs=0.01)
 
 
 def test_a_second_press_does_nothing_and_nothing_can_be_changed(
@@ -113,11 +137,11 @@ def test_a_second_press_does_nothing_and_nothing_can_be_changed(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).dblclick()
         expect(add_button(page)).to_have_text("Saving…")
         wait_until(page, lambda: len(held) == 1, "the page to save")
-        expect(page.get_by_label("Kind")).to_be_disabled()
+        expect(kind_field(page).get_by_role("button").first).to_be_disabled()
         folder_button(page).click(force=True)
         page.get_by_role("button", name="Back", exact=True).click(force=True)
         expect(details(page)).to_be_visible()
@@ -135,7 +159,7 @@ def test_leaving_while_it_is_saved_still_hangs_it(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         wait_until(page, lambda: len(held) == 1, "the page to save")
         page.get_by_role("link", name="Back to wall").click()
@@ -178,7 +202,7 @@ def test_the_wall_stays_as_it_was_when_the_search_leaves_it_out(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
         expect(position_of(page)).to_have_count(0)
@@ -197,7 +221,7 @@ def test_the_very_same_file_leads_to_its_work(
         add(page, same)
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         wait_until(page, lambda: len(held) == 1, "the page to send the picture")
         held[0].continue_()
@@ -212,7 +236,7 @@ def test_a_folder_that_is_gone_is_told_and_another_one_works(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Albums", "Nested")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         shutil.rmtree(art_root / "Albums/Nested")
         add_button(page).click()
         words = page.get_by_text(
@@ -239,7 +263,7 @@ def test_a_picture_that_is_gone_from_the_server_is_sent_again(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         wait_until(page, lambda: len(received(data)) == 1, "the picture to arrive")
         shutil.rmtree(received(data)[0].parent)
         add_button(page).click()

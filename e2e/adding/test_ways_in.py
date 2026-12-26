@@ -21,6 +21,7 @@ from pages.adding import (
     tools,
     wall_to_add_to,
 )
+from pages.controls import press_kind
 from pages.curator_queue import telling
 from pages.dropping import drop, on_disk
 from pages.frames import frame_id, wall_with_frames
@@ -54,7 +55,7 @@ def test_where_the_menu_stands_alone_it_starts_with_adding(
         expect(hung(page)).to_be_visible()
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
 
@@ -141,7 +142,7 @@ def test_the_first_picture_is_added_from_the_empty_wall(
         choose(page, button, picture(800, 600))
         go_on(page)
         choose_folder(page, "Your art folder itself")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         expect(page.get_by_text("Added to your art folder.")).to_be_visible()
         page.get_by_role("link", name="Back to wall").click()

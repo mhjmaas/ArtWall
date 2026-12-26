@@ -1,7 +1,8 @@
-import { KINDS, type Kind, type KindTold } from "@/lib/completeArtwork";
-import type { FolderKind } from "@/features/edit/folderKind";
-import EditField, { type ShownOrigin } from "@/components/EditField";
 import type { ReactNode, Ref } from "react";
+import EditField, { type ShownOrigin } from "@/components/EditField";
+import MarkChoice from "@/components/MarkChoice";
+import type { FolderKind } from "@/features/edit/folderKind";
+import type { Kind, KindTold } from "@/lib/completeArtwork";
 
 interface KindFieldProps {
   folderKind: FolderKind;
@@ -16,7 +17,7 @@ interface KindFieldProps {
   /** Of the words about it, which stand somewhere else. */
   toldId?: string;
   saving: boolean;
-  ref?: Ref<HTMLSelectElement>;
+  ref?: Ref<HTMLDivElement>;
   onChange: (kind: Kind | "") => void;
 }
 
@@ -31,41 +32,30 @@ export default function KindField({
   ref,
   onChange,
 }: KindFieldProps) {
-  const isOwn = value !== "" && !folderKind.decides;
+  const follows = value === "";
+  const itsFolder = folderKind.kind && { name: folderKind.from };
   return (
     <EditField
       label="Kind"
       {...about}
-      origin={isOwn ? about.origin : null}
+      origin={follows ? itsFolder : about.origin}
       noteId={told?.words ? toldId : undefined}
       invalid={told?.wrong}
     >
-      {(control) =>
-        folderKind.decides ? (
-          <output {...control} className="edit-input">
-            {folderKind.text}
-          </output>
-        ) : (
-          <select
-            {...control}
-            ref={ref}
-            aria-required={told?.needed}
-            className="edit-input select-field"
-            value={value}
-            aria-disabled={saving}
-            onChange={({ target }) =>
-              onChange(KINDS.find(({ id }) => id === target.value)?.id ?? "")
-            }
-          >
-            <option value="">{folderKind.text}</option>
-            {KINDS.map((kind) => (
-              <option key={kind.id} value={kind.id}>
-                {kind.name}
-              </option>
-            ))}
-          </select>
-        )
-      }
+      {(control) => (
+        <MarkChoice
+          ref={ref}
+          of="picture"
+          aria-labelledby={`${control.id}-label`}
+          aria-describedby={control["aria-describedby"]}
+          kind={follows ? folderKind.kind : value}
+          follows={follows}
+          wrong={control["aria-invalid"]}
+          unavailable={saving}
+          // Pressing it again has it follow the folder, as a folder follows another.
+          onPress={(kind) => onChange(kind === value ? "" : kind)}
+        />
+      )}
     </EditField>
   );
 }

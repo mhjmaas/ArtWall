@@ -40,6 +40,11 @@ Changed:
 - A work that does not have the shape of the TV starts with a mat when you send it: the one
   it has on that Frame, or else the last one that you sent there, or else Shadowbox in
   Polar. You can still choose another, or none.
+- **Kind** is the first thing in the form with details, with **Art**, **AI image**, and
+  **Other** to press. The one that a picture has from its folder is paler, and pressing your
+  own choice again goes back to it.
+- An AI image or another picture without an artist no longer says **Artist unknown** on its
+  page.
 
 - A number after the year in a file name, as in `Gustav Klimt - The Kiss (1908) (2).jpg`,
   no longer keeps Artwall from reading the year.

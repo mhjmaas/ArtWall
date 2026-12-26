@@ -124,7 +124,7 @@ def test_an_artwork_with_any_name_is_edited_and_favorited(
         open_work(page, title)
         page.get_by_role("button", name="Favorite", exact=True).click()
         page.get_by_role("button", name="Favorited").wait_for()
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1962")
         button(page, "Save details").click()
         expect(page.locator(".detail-label")).to_contain_text("1962")

@@ -26,7 +26,7 @@ from support.fake_source import BEDROOM, Museum
 from support.files import artwork_id_of, make_image
 from support.folder_walls import PHONE, TABLET
 
-ADD = {"edit": "Add details"}
+ADD = {"edit": "Edit"}
 
 
 def sources_heading(page: Page) -> Locator:
@@ -57,7 +57,7 @@ def test_closing_the_lookup_keeps_everything(
         page.keyboard.press("Escape")
         expect(question(page)).to_be_visible()
         button(page, "Discard").click()
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         expect(button(page, "Look it up")).to_be_visible()
 
 
@@ -169,7 +169,7 @@ def test_reloaded_sources_lead_back_to_the_artwork(
         expect(sources_heading(page)).to_be_visible()
         page.reload()
         page.get_by_role("link", name="Back to the artwork").click()
-        expect(button(page, "Add details")).to_be_visible()
+        expect(button(page, "Edit")).to_be_visible()
 
 
 @pytest.mark.parametrize("screen", [PHONE, TABLET], ids=["phone", "tablet"])

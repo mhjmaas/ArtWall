@@ -116,8 +116,6 @@ export interface KindTold {
   words: string | null;
   /** The words tell what is wrong. */
   wrong: boolean;
-  /** Nothing else tells the kind, so the user has to. */
-  needed: boolean;
 }
 
 function isOrigin(value: unknown): value is Origin {

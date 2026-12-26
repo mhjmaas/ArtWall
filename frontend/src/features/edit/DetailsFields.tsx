@@ -22,9 +22,11 @@ const addStyle = (name: string) => `Add style “${name}”`;
 
 interface DetailsFieldsProps {
   form: DetailsForm;
-  folderKind: FolderKind;
+  /** Null while the kind goes by the folder alone, which is asked itself. One that the
+   * user chose before stays in the form, for when it counts again. */
+  folderKind: FolderKind | null;
   kindTold?: KindTold;
-  kindRef?: Ref<HTMLSelectElement>;
+  kindRef?: Ref<HTMLDivElement>;
   /** The result that was picked from the lookup. */
   chosen: ChosenResult | null;
 }
@@ -91,32 +93,41 @@ export default function DetailsFields({
 
   return (
     <>
-      <EditField label="Title" {...aboutFound("title")}>
-        {(control) => (
-          <input
-            {...control}
-            className="edit-input"
-            required={!start.titleMayBeEmpty}
-            placeholder={start.titleMayBeEmpty ? "No title yet" : undefined}
-            autoComplete="off"
-            readOnly={saving}
-            value={draft.title}
-            onChange={(event) => change({ title: event.target.value })}
+      <div className="edit-kind">
+        {folderKind && (
+          <KindField
+            folderKind={folderKind}
+            value={draft.kind}
+            about={about("kind")}
+            told={kindTold}
+            toldId={toldId}
+            saving={saving}
+            ref={kindRef}
+            onChange={(kind) => change({ kind })}
           />
         )}
-      </EditField>
-      <div className="edit-row edit-row-year">
-        <EditField label="Artist" {...aboutFound("artist")}>
+        {kindTold?.words && (
+          <p
+            id={toldId}
+            className={kindTold.wrong ? "edit-problem" : "edit-told"}
+            role={kindTold.wrong ? "alert" : undefined}
+          >
+            {kindTold.words}
+          </p>
+        )}
+      </div>
+      <div className="edit-row edit-row-title">
+        <EditField label="Title" {...aboutFound("title")}>
           {(control) => (
-            <ArtistField
+            <input
               {...control}
               className="edit-input"
-              placeholder="Unknown"
-              autoCapitalize="words"
+              required={!start.titleMayBeEmpty}
+              placeholder={start.titleMayBeEmpty ? "No title yet" : undefined}
+              autoComplete="off"
               readOnly={saving}
-              value={draft.artist}
-              names={known.artists}
-              onChange={(artist) => change({ artist })}
+              value={draft.title}
+              onChange={(event) => change({ title: event.target.value })}
             />
           )}
         </EditField>
@@ -135,54 +146,47 @@ export default function DetailsFields({
           )}
         </EditField>
       </div>
-      <div className="edit-kind">
-        <div className="edit-row edit-row-kind">
-          <EditField label="Style" {...aboutFound("style")}>
-            {(control) => (
-              <SuggestField
-                {...control}
-                className="edit-input select-field"
-                placeholder="No style yet"
-                autoCapitalize="words"
-                closed
-                addLabel={addStyle}
-                readOnly={saving}
-                value={draft.style}
-                names={known.styles}
-                onChange={(style) => change({ style })}
-                onChoose={(style) => {
-                  const listed = known.styles.find(
-                    (one) => nameKey(one) === nameKey(style),
-                  );
-                  if (listed) {
-                    change({ style: listed });
-                  } else {
-                    form.addStyle(style);
-                  }
-                }}
-              />
-            )}
-          </EditField>
-          <KindField
-            folderKind={folderKind}
-            value={draft.kind}
-            about={about("kind")}
-            told={kindTold}
-            toldId={toldId}
-            saving={saving}
-            ref={kindRef}
-            onChange={(kind) => change({ kind })}
-          />
-        </div>
-        {kindTold?.words && (
-          <p
-            id={toldId}
-            className={kindTold.wrong ? "edit-problem" : "edit-told"}
-            role={kindTold.wrong ? "alert" : undefined}
-          >
-            {kindTold.words}
-          </p>
-        )}
+      <div className="edit-row edit-row-artist">
+        <EditField label="Artist" {...aboutFound("artist")}>
+          {(control) => (
+            <ArtistField
+              {...control}
+              className="edit-input"
+              placeholder="Unknown"
+              autoCapitalize="words"
+              readOnly={saving}
+              value={draft.artist}
+              names={known.artists}
+              onChange={(artist) => change({ artist })}
+            />
+          )}
+        </EditField>
+        <EditField label="Style" {...aboutFound("style")}>
+          {(control) => (
+            <SuggestField
+              {...control}
+              className="edit-input select-field"
+              placeholder="No style yet"
+              autoCapitalize="words"
+              closed
+              addLabel={addStyle}
+              readOnly={saving}
+              value={draft.style}
+              names={known.styles}
+              onChange={(style) => change({ style })}
+              onChoose={(style) => {
+                const listed = known.styles.find(
+                  (one) => nameKey(one) === nameKey(style),
+                );
+                if (listed) {
+                  change({ style: listed });
+                } else {
+                  form.addStyle(style);
+                }
+              }}
+            />
+          )}
+        </EditField>
       </div>
       <EditField label="Description" {...aboutFound("description")}>
         {(control) => (

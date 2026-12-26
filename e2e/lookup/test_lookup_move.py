@@ -12,7 +12,7 @@ from pages.lookup_panel import fill_box, opened_lookup_form, panel, result
 from support.fake_source import Museum
 from support.folder_walls import DESKTOP, PHONE
 
-OPTIONS = {"edit": "Add details", **MOVING}
+OPTIONS = {"edit": "Edit", **MOVING}
 
 
 def test_the_artwork_and_the_form_make_room_for_the_lookup(
@@ -62,7 +62,7 @@ def test_leaving_the_form_just_before_does_not_keep_the_lookup(
     with opened_lookup_form(browser, art_root, tmp_path, museum, **options) as page:
         wait_until_still(page)
         press_together(page, "Cancel", "Look it up")
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         wait_until_still(page)
         expect(form(page)).to_be_visible()
         expect(panel(page)).to_have_count(0)

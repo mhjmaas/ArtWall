@@ -12,6 +12,7 @@ from typing import Any
 from PIL import Image
 from playwright.sync_api import Browser, FilePayload, Frame, Locator, Page
 
+from pages.controls import press_kind
 from pages.wall import wait_for_artwork
 from support.folder_walls import DESKTOP
 from support.server import running_server
@@ -191,14 +192,6 @@ def is_naming_clear_of(page: Page, keyboard: int) -> bool:
     return clear
 
 
-def side_of_form(page: Page) -> tuple[float, float]:
-    """Return the top of the picture beside the form, and the bottom of its label."""
-    hung = page.locator(".adding-hung").bounding_box()
-    file_label = page.get_by_role("region", name="The file").bounding_box()
-    assert hung and file_label
-    return hung["y"], file_label["y"] + file_label["height"]
-
-
 def top_of_ledge(page: Page) -> float:
     """Return where the ledge starts."""
     ledge = page.locator(".adding-ledge").bounding_box()
@@ -232,12 +225,7 @@ def holds(page: Shown, name: str | None = None) -> Locator:
 
 def folder_words(page: Shown) -> Locator:
     """Return each of the sentences under the folder."""
-    return page.locator(".adding-destination > div").first.locator(".adding-say")
-
-
-def chosen_kind(page: Shown) -> Locator:
-    """Return the field for the kind, where the folder decides it."""
-    return page.locator("output.edit-input")
+    return page.locator(".folder-field .adding-say")
 
 
 def choose_folder(page: Shown, *path: str) -> None:
@@ -279,7 +267,7 @@ def fill_in(page: Shown, *, folder: str = "Albums", title: str = "") -> None:
     """Go on from the picture, and fill in all that adding needs, and a title."""
     go_on(page)
     choose_folder(page, folder)
-    page.get_by_label("Kind").select_option("Art")
+    press_kind(page, "Art")
     if title:
         page.get_by_label("Title").fill(title)
 

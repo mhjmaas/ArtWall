@@ -20,7 +20,6 @@ export function kindWords(
   const about = (words: string | null, wrong = false): KindTold => ({
     words,
     wrong,
-    needed: asksKind,
   });
   const aboutKind = (kind: Kind | null) =>
     about(

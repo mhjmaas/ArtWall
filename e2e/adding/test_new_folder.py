@@ -12,7 +12,6 @@ from pages.adding import (
     add,
     add_button,
     choose_folder,
-    chosen_kind,
     details,
     folder_button,
     folder_list,
@@ -29,11 +28,12 @@ from pages.adding import (
     new_folder,
     picture,
     saved_as,
-    side_of_form,
     top_of_ledge,
     use_folder,
     wall_to_add_to,
 )
+from pages.controls import expect_kind, kind_field, press_kind
+from pages.cropping import beside_the_form
 from pages.edit_form import KEYBOARD
 from support.files import make_image
 from support.folder_walls import DESKTOP, LANDSCAPE_PHONE, PHONE, TABLET
@@ -96,7 +96,8 @@ def test_a_new_folder_follows_the_one_around_it(
         )
         followed = holds(page).get_by_role("button", name="Art, as the folder")
         expect(followed).to_have_attribute("aria-pressed", "true")
-        expect(chosen_kind(page)).to_have_text("Art, as its folder")
+        # That is the same question, so it is not asked twice.
+        expect(kind_field(page)).to_have_count(0)
         expect(saved_as(page)).to_have_text("Harbor.png")
         assert page.evaluate(
             "document.documentElement.scrollWidth <= window.innerWidth"
@@ -162,7 +163,7 @@ def test_each_name_has_its_words(
         field.press("Enter")
         expect(folder_button(page)).to_have_text("By Artist / Paul Klee")
         expect(holds(page)).to_have_count(0)
-        expect(page.get_by_label("Kind")).to_be_enabled()
+        expect_kind(page, None)
 
 
 def test_the_art_root_is_called_your_art_folder(
@@ -291,9 +292,9 @@ def test_an_empty_folder(browser: Browser, art_root: Path, tmp_path: Path) -> No
         # Another answer marks it, and pressing that again takes it back.
         holds(page, "AI images").click()
         expect(folder_words(page).last).to_have_text(MARKS)
-        expect(chosen_kind(page)).to_have_text("AI image, as its folder")
+        expect(holds(page, "AI images")).to_have_attribute("aria-pressed", "true")
         holds(page, "AI images").click()
-        expect(chosen_kind(page)).to_have_text("Art, as its folder")
+        expect(holds(page, "Art")).to_have_attribute("aria-pressed", "true")
         holds(page, "Other").click()
         add_button(page).click()
         expect(page.get_by_text("Added to “Anna Vos”.")).to_be_visible()
@@ -305,7 +306,7 @@ def test_an_empty_folder(browser: Browser, art_root: Path, tmp_path: Path) -> No
         start(page, width=900)
         expect(folder_button(page)).to_have_text("By Artist / Anna Vos")
         expect(holds(page)).to_have_count(0)
-        expect(page.get_by_label("Kind")).to_contain_text("Other, as its folder")
+        expect_kind(page, "Other, as its folder")
 
 
 @pytest.mark.parametrize("window", [DESKTOP, PHONE])
@@ -316,7 +317,7 @@ def test_the_question_has_to_be_answered(
         start(page, window)
         # What was said about the picture alone does not count for a folder.
         choose_folder(page, "Top 10")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         make_folder(page, "Klee")
         expect(folder_words(page)).to_have_text(
             [
@@ -324,7 +325,7 @@ def test_the_question_has_to_be_answered(
                 "This counts for everything that you put in it later, too.",
             ]
         )
-        expect(chosen_kind(page)).to_have_text("As its folder")
+        expect(kind_field(page)).to_have_count(0)
         add_button(page).click()
         words = page.get_by_text("Choose what this folder holds.")
         expect(words).to_be_in_viewport(ratio=1)
@@ -379,7 +380,7 @@ def test_the_first_picture_of_all(
             choose_folder(page, ROOT)
             # One picture does not decide what the whole library is.
             expect(holds(page)).to_have_count(0)
-            page.get_by_label("Kind").select_option("Art")
+            press_kind(page, "Art")
         else:
             make_folder(page, folder)
             holds(page, "Art").click()
@@ -405,9 +406,10 @@ def test_the_question_leaves_the_picture_in_view(
         make_folder(page, "Klee")
         add_button(page).click()
         expect(page.get_by_text("Choose what this folder holds.")).to_be_visible()
-        top, bottom = side_of_form(page)
-        assert top >= 0
-        assert bottom <= top_of_ledge(page)
+        hung = beside_the_form(page).bounding_box()
+        assert hung
+        assert hung["y"] >= 0
+        assert hung["y"] + hung["height"] <= top_of_ledge(page)
 
 
 def test_a_new_folder_that_cannot_be_made(
@@ -428,7 +430,7 @@ def test_a_new_folder_that_cannot_be_made(
             around.chmod(0o755)
         expect(folder_button(page)).to_have_text("By Artist / Klee")
         # What was answered is still there.
-        expect(chosen_kind(page)).to_have_text("Art, as its folder")
+        expect(holds(page, "Art")).to_have_attribute("aria-pressed", "true")
         add_button(page).click()
         expect(page.get_by_text("Added to “Klee”.")).to_be_visible()
 

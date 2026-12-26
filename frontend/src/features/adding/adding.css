@@ -86,7 +86,7 @@
   }
 
   /* This close, the frame stands further off the wall. */
-  .adding-frame .framed-picture {
+  :is(.adding-frame, .adding-hung) .framed-picture {
     --frame-shadow:
       0 2px 2px color-mix(in srgb, var(--color-shade) 35%, transparent),
       5px 12px 16px color-mix(in srgb, var(--color-shade) 26%, transparent),

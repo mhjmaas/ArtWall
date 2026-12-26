@@ -61,12 +61,31 @@
     gap: 0 14px;
   }
 
-  .edit-row-year {
+  .edit-row-title {
     grid-template-columns: minmax(0, 1fr) 116px;
   }
 
-  .edit-row-kind {
-    grid-template-columns: minmax(0, 1fr) 132px;
+  /* Below each other on phones, where most names would not fit in half the width. */
+  @media (width >= 40rem) {
+    .edit-row-artist {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* As wide and as high as the other fields. */
+  .edit-kind .mark-choice {
+    margin-top: 5px;
+  }
+
+  .edit-field .mark-choice button {
+    flex: 1;
+    height: 44px;
+    padding-inline: 4px;
+  }
+
+  /* As wide as before, so that nothing moves. */
+  .edit-field .mark-choice[data-wrong] {
+    box-shadow: 0 0 0 1.5px var(--surface-ink);
   }
 
   /* Never under 16px, because phones zoom in on smaller text. */

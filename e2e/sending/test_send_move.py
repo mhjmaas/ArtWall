@@ -129,7 +129,7 @@ def test_the_form_goes_before_a_panel_that_waits(
 ) -> None:
     with tall_artwork(browser, tmp_path, tv, viewport=DESKTOP, **MOVING) as page:
         page.route("**/api/sender?*", lambda _: None)
-        press_together(page, "Send to Frame", "Add details")
+        press_together(page, "Send to Frame", "Edit")
         page.locator(".edit-form").wait_for()
         wait_until_still(page)
         button(page, "Cancel").click()

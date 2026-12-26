@@ -2,10 +2,8 @@ import type { ReactNode, Ref } from "react";
 import DetailsCard from "@/features/edit/DetailsCard";
 import type { ChosenResult } from "@/features/edit/chosenResult";
 import {
-  AS_ITS_FOLDER,
   asBefore,
   asItsFolder,
-  CHOOSE_ONE,
   type FolderKind,
 } from "@/features/edit/folderKind";
 import { searchWords } from "@/features/edit/foundValues";
@@ -27,19 +25,15 @@ function kindOf({
   heldKind,
   returning,
   earlierKind,
-}: NewWork): FolderKind {
+}: NewWork): FolderKind | null {
   if (earlierKind) {
     return asBefore(earlierKind);
   }
   if (asksHolds) {
-    return heldKind
-      ? asItsFolder(heldKind, !returning)
-      : { ...AS_ITS_FOLDER, decides: !returning };
+    // A work that comes back can have a kind of its own.
+    return returning ? asItsFolder(heldKind) : null;
   }
-  if (!folder) {
-    return AS_ITS_FOLDER;
-  }
-  return folder.kind ? asItsFolder(folder.kind) : CHOOSE_ONE;
+  return asItsFolder(folder?.kind ?? null);
 }
 
 interface AddingDetailsProps {
@@ -96,6 +90,7 @@ export default function AddingDetails({
       }
       form={form}
       folderKind={kindOf(work)}
+      place={slots.place}
       kindTold={kindTold}
       kindRef={slots.kindRef}
       stops={stops}

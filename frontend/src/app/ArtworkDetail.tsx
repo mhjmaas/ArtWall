@@ -36,6 +36,7 @@ import { ErrorNotice, WallWords } from "@/components/WallMessage";
 import CuratorNotes from "@/features/curating/CuratorNotes";
 import { useCurating } from "@/features/curating/useCurating";
 import type { SectionId } from "@/lib/wallGroups";
+import type { HungPicture } from "@/lib/hungPicture";
 import { placeLabel } from "@/lib/wallPlaces";
 import type { FilterState, WallState } from "@/lib/wallState";
 
@@ -44,8 +45,8 @@ export interface AddedWork {
   artwork: CompleteArtwork;
   /** Where it was added, for the page to say. */
   words: string;
-  /** Where the picture hung while it was added. */
-  from: DOMRect | null;
+  /** How the picture hung while it was added. */
+  from: HungPicture | null;
 }
 
 interface ArtworkDetailProps {

@@ -7,27 +7,33 @@ import {
   type RefObject,
 } from "react";
 import CardFoot from "@/components/CardFoot";
-import FramedPicture, { pictureRatio } from "@/components/FramedPicture";
+import FramedPicture, {
+  BARE_SCREEN,
+  type ScreenView,
+} from "@/components/FramedPicture";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePageKeys } from "@/lib/keyboard";
 import AddingLedge, { type WayOut } from "./AddingLedge";
-import FileDestination from "./FileDestination";
 import { croppedStyle } from "@/features/adding/crop/pictureStyle";
 import type { Cropping } from "@/features/adding/crop/useCrop";
+import FolderField from "@/features/adding/folders/FolderField";
 import FolderPicker from "@/features/adding/folders/FolderPicker";
 import { usePickingFolder } from "@/features/adding/folders/usePickingFolder";
 import type { PictureToAdd } from "./pictureToAdd";
+import SavedAs from "./SavedAs";
 import type { TypedName } from "./savingApi";
 import SendingBar from "@/features/adding/sending/SendingBar";
 import SendingWords from "@/features/adding/sending/SendingWords";
-import { BESIDE, BLACK_FINISH } from "./steps";
+import { BESIDE, BLACK_FINISH, wholeScreen } from "./steps";
 import type { NewWork } from "./useNewWork";
 
 /** What the page has for the form with the details, which is not its own. */
 export interface FormSlots {
-  kindRef: RefObject<HTMLSelectElement | null>;
-  /** Where the file goes, in smaller windows. */
+  kindRef: RefObject<HTMLDivElement | null>;
+  /** Where the picture goes, which often tells its kind. */
+  place: ReactNode;
+  /** What the file will be called. */
   end: ReactNode;
   foot: ReactNode;
 }
@@ -35,6 +41,8 @@ export interface FormSlots {
 interface WorkPageProps {
   picture: PictureToAdd;
   cropping: Cropping;
+  /** How the favorite Frame shows a work that does not fit it. */
+  screen: ScreenView;
   work: NewWork;
   /** What the file is named after. */
   typed: TypedName;
@@ -64,6 +72,7 @@ interface WorkPageProps {
 export default function WorkPage({
   picture,
   cropping,
+  screen,
   work,
   typed,
   saving,
@@ -94,7 +103,7 @@ export default function WorkPage({
   const folderRef = useRef<HTMLButtonElement>(null);
   const holdsRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLDivElement>(null);
-  const kindRef = useRef<HTMLSelectElement>(null);
+  const kindRef = useRef<HTMLDivElement>(null);
   const addRef = useRef<HTMLButtonElement>(null);
   const picking = usePickingFolder(work.chooseFolder, () => setFrom("left"));
   const { shown, problem: notSent } = picture;
@@ -104,12 +113,8 @@ export default function WorkPage({
   // Once it has arrived, saving goes on by itself and cannot be stopped.
   const waits = saving && picture.id === null;
   const { isOn: isCropped, size, crop, saved } = cropping;
-  const shape = {
-    width: shown?.width ?? null,
-    height: shown?.height ?? null,
-    ...(isCropped && saved),
-    orientation: null,
-  };
+  // A crop fills the Frame, as it does in the first step.
+  const shape = isCropped || !shown ? { width: 16, height: 9 } : shown;
 
   useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
   useLayoutEffect(() => {
@@ -120,7 +125,7 @@ export default function WorkPage({
     if (missing === "holds") {
       wrong = holdsRef.current?.querySelector("button") ?? null;
     } else if (missing === "kind" || problem?.about === "kind") {
-      wrong = kindRef.current;
+      wrong = kindRef.current?.querySelector("button") ?? null;
     } else if (missing === "folder" || problem?.about === "folder") {
       wrong = folderRef.current;
     } else if (problem || notSent) {
@@ -237,17 +242,15 @@ export default function WorkPage({
       </CardFoot>
     );
 
-  const destination = (
-    <FileDestination
-      picture={picture}
-      crop={isCropped ? saved : null}
+  // Only the picture can go wrong by itself, while nobody waits for it.
+  const afterPress = notSent === null || saving || work.waitedInVain;
+  const place = (
+    <FolderField
       work={work}
-      typed={typed}
       saving={saving}
-      folderRef={folderRef}
+      afterPress={afterPress}
+      buttonRef={folderRef}
       holdsRef={holdsRef}
-      fileRef={fileRef}
-      picking={picking.isOpen}
       onPick={() => {
         if (problem?.about === "folder") {
           // Its drive may be back.
@@ -255,7 +258,6 @@ export default function WorkPage({
         }
         picking.open(isListed ? folder : null);
       }}
-      onAskKind={beside ? null : () => kindRef.current?.focus()}
     />
   );
   return (
@@ -280,32 +282,26 @@ export default function WorkPage({
         aria-busy={saving}
         data-from={from}
       >
-        <div className="adding-side" style={pictureRatio(shape)}>
-          <div className="adding-hung" data-cropped={isCropped || undefined}>
-            <FramedPicture
-              className="adding-picture"
-              artwork={{ sha256: BLACK_FINISH, ...shape }}
-              state={shown ? "loaded" : "loading"}
-              image={
-                shown
-                  ? {
-                      src: shown.src,
-                      alt: "Your picture",
-                      draggable: false,
-                      style: isCropped ? croppedStyle(size, crop) : undefined,
-                    }
-                  : { alt: "" }
-              }
-            />
-          </div>
-          {beside && (
-            <section
-              className="adding-destination label-card"
-              aria-label="The file"
-            >
-              {destination}
-            </section>
-          )}
+        <div className="adding-hung">
+          <FramedPicture
+            className="adding-picture"
+            artwork={{ sha256: BLACK_FINISH, ...shape, orientation: null }}
+            state={shown ? "loaded" : "loading"}
+            image={
+              shown
+                ? {
+                    src: shown.src,
+                    alt: "Your picture",
+                    draggable: false,
+                    style: isCropped ? croppedStyle(size, crop) : undefined,
+                  }
+                : { alt: "" }
+            }
+            screen={
+              // Known before the picture shows.
+              cropping.toKeep.isOn ? BARE_SCREEN : wholeScreen(picture, screen)
+            }
+          />
         </div>
         {picking.isOpen ? (
           <FolderPicker
@@ -322,8 +318,16 @@ export default function WorkPage({
         ) : (
           form?.({
             kindRef,
-            end: !beside && (
-              <div className="adding-destination">{destination}</div>
+            place,
+            end: (
+              <SavedAs
+                ref={fileRef}
+                picture={picture}
+                crop={isCropped ? saved : null}
+                work={work}
+                typed={typed}
+                afterPress={afterPress}
+              />
             ),
             foot: footOf(
               <>

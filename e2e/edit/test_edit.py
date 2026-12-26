@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from playwright.sync_api import Browser, Route, expect
 
-from pages.controls import expect_own_look
+from pages.controls import expect_kind, expect_own_look, kind_field, press_kind
 from pages.detail import label_of, middle_of_picture, opened_artwork
 from pages.edit_form import (
     KEYBOARD,
@@ -67,12 +67,9 @@ def test_every_field_can_be_changed(
         expect(text(page, "Year")).to_have_value("1888")
         expect(box(page, "Style")).to_have_value("")
         expect(box(page, "Style")).to_have_accessible_description("")
-        expect(box(page, "Kind")).to_have_value("")
-        expect_own_look(box(page, "Kind"))
         expect_own_look(box(page, "Style"))
-        expect(box(page, "Kind").locator("option:checked")).to_have_text(
-            "Other, as its folder"
-        )
+        expect_kind(page, "Other, as its folder")
+        expect(kind_field(page)).to_have_accessible_description("From: Its folder")
         expect(text(page, "Description")).to_have_value("A quiet harbor.")
         expect(form(page)).to_contain_text("Your picture file never changes.")
         expect(form(page)).not_to_contain_text("Albums")
@@ -91,7 +88,7 @@ def test_every_field_can_be_changed(
         page.keyboard.press("ArrowDown")
         page.keyboard.press("Enter")
         expect(box(page, "Style")).to_have_value("Post-Impressionism")
-        box(page, "Kind").select_option("Art")
+        press_kind(page, "Art")
         text(page, "Description").fill("One.\n\nTwo.")
         button(page, "Remove tag dusk").click()
         expect(button(page, "Remove tag Sea")).to_be_focused()
@@ -130,10 +127,14 @@ def test_every_field_can_be_changed(
 def test_unknown_artist_asks_for_details(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """The button invites, and fields that nobody filled in have no origin."""
+    """The button invites for art, and fields that nobody filled in have no origin."""
     with opened_artwork(browser, art_root, tmp_path / "data", **CALM) as page:
+        assert page.request.put(
+            "/api/folders/mark", data={"folder": "", "kind": "art"}
+        ).ok
+        page.reload()
         open_form(page, "Add details")
-        expect(form(page).locator(".edit-origin")).to_have_count(1)
+        expect(form(page).locator(".edit-origin")).to_have_count(2)
         box(page, "Artist").fill("Ada")
         page.keyboard.press("Enter")
         expect(button(page, "Edit")).to_be_focused()
@@ -230,7 +231,7 @@ def test_suggestions_work_with_the_keyboard(
         expect(options).to_have_count(2)
         page.keyboard.press("Tab")
         expect(options).to_have_count(0)
-        expect(text(page, "Year")).to_be_focused()
+        expect(box(page, "Style")).to_be_focused()
 
 
 def test_phone_has_one_column_above_its_keyboard(

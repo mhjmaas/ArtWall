@@ -155,12 +155,14 @@ When the page went away by itself, the next "Add a picture" opens the page where
 
 While the server is asked for the picture, and when it is gone by the time of the answer, the page has an empty Frame (`ChoosePage`). The label then says "Choose the picture that you want to add.", with "Choose a picture" as the main button. While Artwall does not answer, it says "Artwall does not answer. Trying again…", and the button is there too. Where only the address led there, it goes on to the wall instead, or to the first-time setup, unless Artwall does not answer.
 
-## Step 2, what it is and where it goes
+## Step 2, where it goes and what it is
 
-`WorkPage` hangs the picture in a black frame of its own shape, as it will on the wall. A crop hangs in 16:9. `adding-work.css` has the sizes.
+`WorkPage` keeps the picture on the same Frame as step 1, with the same mat, or black where there is none. A crop fills it. Only its size and place change, and it is never larger than in step 1. The picture gets a frame of its own shape once it is added. `adding-work.css` has the sizes.
 
-- **Side by side**, from 1200px wide and 640px high: the card "Details" is 440px wide, 34px beside the picture, where the edit form hangs too. With the lookup open it is 400px wide, and the lookup 344px, 34px beside it. 30px under the picture, a label of its own has the folder and the name of the file: beside each other when the picture is at least 540px wide, and else below each other, 320 to 440px wide. "Back" and "Add picture" are at the foot of the card.
-- **Stacked**, in smaller windows: the picture is 300px wide, or 168px on phones, above the card. The lookup takes the place of the card. The folder and the name are at the end of the card, after a line, and the buttons are on the ledge. When the folder has no mark, "Choose the kind" under it leads back up to that field.
+- **Side by side**, from 1200px wide and 640px high: the card "Details" is 440px wide, 34px beside the Frame, and up to 890px high in a window with room for that. A longer one scrolls. The Frame hangs as high as in step 1. With the lookup open the card is 400px wide, and the lookup 344px, 34px beside it. "Back" and "Add picture" are at the foot of the card.
+- **Stacked**, in smaller windows: the Frame is 480px wide, or 280px on phones, above the card. The lookup takes the place of the card. The buttons are on the ledge.
+
+On every screen the card starts with the folder, because that mostly tells the kind, which comes next. The details follow, and what the file is called is at the end, after a line.
 
 ### The details
 
@@ -174,9 +176,9 @@ The form is that of "Edit details" (`DetailsCard`), with the same fields, origin
 
 ### The folder
 
-**Folder** is a button that looks like a select, with the path as in "By Style / Expressionism", "Your art folder itself" for the art root, or "Choose a folder" in the soft color. It starts with the folder where a missing work was, if that is still there, else the one folder that the wall is filtered to, else the last one that this device saved a picture in, if it is still there.
+**Folder** (`FolderField`) is the first field of the card: a button that looks like a select, with the path as in "By Style / Expressionism", "Your art folder itself" for the art root, or "Choose a folder" in the soft color. It starts with the folder where a missing work was, if that is still there, else the one folder that the wall is filtered to, else the last one that this device saved a picture in, if it is still there.
 
-`FolderPicker` takes the place of the card on every screen, while the picture and its label stay. The focus goes to "Find a folder", but not on a touch screen, and on the way back to the button.
+`FolderPicker` takes the place of the card on every screen, while the picture stays. The focus goes to "Find a folder", but not on a touch screen, and on the way back to the button.
 
 - **A row** is at least 48px high, with the name, the number of works, or "Empty" when no artwork is in it or below it, and at its end the mark: where a folder has one of its own, and on the chosen one, which is filled with ink, what it has or follows. "No mark" when there is none. Folders inside another start 34px further.
 - **Pressing** a folder chooses it, and opens it when it has folders inside. The arrow in front only opens and closes it. The up and down arrow keys move through the rows, and from the first one back to the search.
@@ -201,7 +203,7 @@ The last two are in bold with a border of 3px, and "Use this folder" is pale. Th
 
 ### What a new or empty folder holds
 
-Under such a folder stands "A new folder. It is made when you add the picture." or "This folder is empty.", and then "What does this folder hold?" (`FolderHolds`) with the three choices of Settings (`MarkChoice`, shared), as wide as the label and 44px high. The field Kind only shows the answer, as in "Art, as its folder". For a missing work that comes back it stays a choice, because the work can have a kind of its own. The art root is no such folder.
+Under such a folder stands "A new folder. It is made when you add the picture." or "This folder is empty.", and then "What does this folder hold?" (`FolderHolds`) with the three choices of Settings (`MarkChoice`, shared), as wide as the card and 44px high. It takes the place of the field Kind, which would ask the same. For a missing work that comes back, Kind stays under it, because the work can have a kind of its own. The art root is no such folder.
 
 | The folder | What is chosen | Under it |
 | --- | --- | --- |
@@ -210,21 +212,19 @@ Under such a folder stands "A new folder. It is made when you add the picture." 
 | Nothing around it is marked | Nothing, and the user has to choose | "This counts for everything that you put in it later, too." |
 | Was marked before | That mark, filled with ink | "It was marked before, and still is." |
 
-Side by side, the picture is smaller while this is asked, so that the label under it still fits.
-
 ### The kind, in a folder with artwork
 
-What there is to say about it stands under the row with the style, in the whole width of the form.
+The field is that of the [edit form](artwork.md), with what there is to say about it under it.
 
 | The folder | The field | Under it |
 | --- | --- | --- |
-| Has or follows a mark | "Art, as its folder" | "It is not art, so the Curator leaves it alone." for the other kinds, when the Curator has a model |
-| Any, for a missing work from a folder of AI images or Other, when that wins over the mark | "AI image" or "Other" | "An AI image, because of the folder it was in before. The Curator leaves it alone.", or "Not art, because of …". The second sentence only when the Curator has a model |
-| No mark on it or around it | "Choose one" | "Nobody marked this folder yet, so say what this picture is.", and after choosing "This is for this picture alone. The folder stays without a mark." |
+| Has or follows a mark | Its mark on `label-line`, with "Its folder" above it | "It is not art, so the Curator leaves it alone." for the other kinds, when the Curator has a model |
+| Any, for a missing work from a folder of AI images or Other, when that wins over the mark | That one on `label-line`, with "Its earlier folder" above it | "An AI image, because of the folder it was in before. The Curator leaves it alone.", or "Not art, because of …". The second sentence only when the Curator has a model |
+| No mark on it or around it | Nothing is chosen | "Nobody marked this folder yet, so say what this picture is.", and after choosing "This is for this picture alone. The folder stays without a mark." |
 
 ### Saved as
 
-The name that the file will get, as the server tells it while the user types, and "Your own file, unchanged, with 4,032 × 3,024 pixels." For a crop, the name ends in `.jpg`, with "A new JPEG of 3,024 × 1,701 pixels." and, for what the photo has of them, "The date and place of the photo are left out." When it gets a number: "Another picture in this folder has this name, so this one gets a number."
+`SavedAs`, at the end of the card: the name that the file will get, as the server tells it while the user types, and "Your own file, unchanged, with 4,032 × 3,024 pixels." For a crop, the name ends in `.jpg`, with "A new JPEG of 3,024 × 1,701 pixels." and, for what the photo has of them, "The date and place of the photo are left out." When it gets a number: "Another picture in this folder has this name, so this one gets a number."
 
 ### Adding it
 

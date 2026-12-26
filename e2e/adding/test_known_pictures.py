@@ -15,6 +15,7 @@ from pages.adding import (
     choose_folder,
     folder_button,
     go_on,
+    holds,
     label,
     leave_question,
     mark,
@@ -22,6 +23,7 @@ from pages.adding import (
     top_of_ledge,
     wall_to_add_to,
 )
+from pages.controls import expect_kind, press_kind
 from pages.cropping import choice, crop_it
 from pages.edit_form import box, button, origin, stored, text
 from pages.known_pictures import (
@@ -176,7 +178,7 @@ def test_leaving_what_was_only_stored_asks_nothing(
         describe(page, BLUE_RAY, title="Mine", kind="art")
         add(page, lose(page, art_root, BLUE_RAY))
         go_on(page)
-        expect(page.get_by_label("Kind")).to_have_value("art")
+        expect_kind(page, "Art")
         page.get_by_role("link", name="Back to wall").click()
         wait_for_titles(page, ["Dawn", "Sunset One"])
         assert missing_works(page) == 1
@@ -222,13 +224,13 @@ def test_an_ai_image_says_why_it_is_one(
         expect(note(page, "Its folder, “Nested”, is not there now.")).to_be_visible()
         go_on(page)
         choose_folder(page, "Albums")
-        kind = page.get_by_label("Kind")
-        expect(kind.locator("option").first).to_have_text("AI image")
+        expect_kind(page, "AI image, as its folder")
         why = page.get_by_text("An AI image, because of the folder it was in before.")
         expect(why).to_be_visible()
-        kind.select_option("Art")
+        press_kind(page, "Art")
         expect(why).to_have_count(0)
-        kind.select_option("")
+        press_kind(page, "Art")
+        expect_kind(page, "AI image, as its folder")
         add_button(page).click()
         expect(page.get_by_text("It is back, in “Albums”.")).to_be_visible()
         assert stored(page)["kind"] == "ai-image"
@@ -294,9 +296,9 @@ def test_what_is_stored_is_shown_before_it_is_saved(
         expect(page.get_by_text("It is back, in “Albums”.")).to_be_visible()
 
 
-@pytest.mark.parametrize("holds", ["Art", None])
+@pytest.mark.parametrize("said", ["Art", None])
 def test_a_folder_inside_the_empty_one_keeps_its_own_mark(
-    browser: Browser, art_root: Path, tmp_path: Path, holds: str | None
+    browser: Browser, art_root: Path, tmp_path: Path, said: str | None
 ) -> None:
     (art_root / "Box/Ai").mkdir(parents=True)
     robot = picture(400, 300, name="Robot.png")
@@ -307,8 +309,8 @@ def test_a_folder_inside_the_empty_one_keeps_its_own_mark(
         add(page, lose(page, art_root, "Box/Ai/Robot.png"))
         go_on(page)
         choose_folder(page, "Box")
-        if holds:
-            page.get_by_role("button", name=holds, exact=True).click()
+        if said:
+            holds(page, said).click()
         expect(page.get_by_text("An AI image, because of")).to_be_visible()
         add_button(page).click()
         expect(page.get_by_text("It is back, in “Box”.")).to_be_visible()
@@ -323,7 +325,7 @@ def test_a_file_that_turned_up_meanwhile_is_not_added_again(
         add(page, chosen)
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         text(page, "Title").fill("Not for that work")
         (art_root / BLUE_RAY).write_bytes(chosen["buffer"])
         assert page.request.post("/api/rescan").ok
@@ -350,7 +352,7 @@ def test_a_work_that_went_missing_meanwhile_is_told_before_it_comes_back(
         expect(note(page, ON_THE_WALL)).to_be_visible()
         expect(page.get_by_role("link", name="Open it")).to_be_visible()
         lose(page, art_root, BLUE_RAY)
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         add_button(page).click()
         expect(
             page.get_by_text("What Artwall knows about this picture changed just now.")

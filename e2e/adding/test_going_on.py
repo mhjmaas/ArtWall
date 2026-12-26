@@ -32,6 +32,7 @@ from pages.adding import (
     wall_to_add_to,
 )
 from pages.connection import PREVIEW
+from pages.controls import expect_kind, press_kind
 from pages.cropping import crop_it, four_colors, the_crop
 from pages.edit_form import box, button, origin, stored, text
 from pages.kept_picture import (
@@ -80,7 +81,7 @@ def test_everything_is_as_it_was(
         text(page, "Description").fill("A quay at night.")
         box(page, "Collections").fill("Harbors")
         box(page, "Collections").press("Enter")
-        page.get_by_label("Kind").select_option("Other")
+        press_kind(page, "Other")
         wait_until_kept(page, lambda one: one["form"]["draft"]["kind"] == "other")
         if way == "address":
             page.once("dialog", lambda one: one.accept())
@@ -107,7 +108,7 @@ def test_everything_is_as_it_was(
         expect(button(page, "Remove tag boats")).to_be_visible()
         expect(button(page, "Remove tag night")).to_be_visible()
         expect(button(page, "Remove tag quay")).to_have_count(0)
-        expect(page.get_by_label("Kind")).to_have_value("other")
+        expect_kind(page, "Other")
         expect(folder_button(page)).to_have_text("Albums / Nested")
         assert origin(page, "Title") == "You"
         page.get_by_role("button", name="Back", exact=True).click()
@@ -260,7 +261,7 @@ def test_a_found_value_keeps_its_source(
         add(page, picture(800, 600))
         go_on(page)
         choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
+        press_kind(page, "Art")
         text(page, "Title").fill("Bedroom")
         look_up_bedroom(page)
         button(page, "Use everything found").click()
