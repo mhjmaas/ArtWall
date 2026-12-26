@@ -373,8 +373,9 @@ def test_the_first_picture_of_all(
     with wall_to_add_to(browser, root, tmp_path, has_art=False) as page:
         start(page)
         folder_button(page).click()
-        assert names_in_list(page) == [ROOT]
+        # Once the list has loaded.
         expect(new_folder(page)).to_be_visible()
+        assert names_in_list(page) == [ROOT]
         page.get_by_role("button", name="Cancel").click()
         if folder == ROOT:
             choose_folder(page, ROOT)
