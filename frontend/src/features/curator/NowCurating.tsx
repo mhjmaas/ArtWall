@@ -43,8 +43,10 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
             {others.map((work) => (
               <li key={work.id}>
                 <img src={thumbnailOf(work.id)} alt="" />
-                <b>{work.title}</b>
-                <span>{doingNow(work)}</span>
+                <div>
+                  <b>{work.title}</b>
+                  <span>{doingNow(work)}</span>
+                </div>
               </li>
             ))}
           </ul>

@@ -34,6 +34,7 @@ Fixed:
 
 - One picture of more than about 179 million pixels no longer keeps Artwall from finding
   any art. It hangs without a thumbnail, because Artwall cannot open it.
+- On the Curator's page, long titles under **Also at work** no longer run off the label.
 
 ## 0.4.0
 
