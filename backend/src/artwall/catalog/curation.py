@@ -197,7 +197,8 @@ def why_it_stays(
     from_file = not missing and record.origins.fields.get(name, FILE) == FILE
     if name == "description" and from_file:
         return "file"
-    if part not in choices.again and not missing:
+    found_by_user = part in choices.keeps_found and _from_a_source(record, name)
+    if (part not in choices.again or found_by_user) and not missing:
         return "not-missing"
     if status != "curated" and _from_a_source(record, name):
         return "no-match"

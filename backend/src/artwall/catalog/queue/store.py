@@ -47,6 +47,17 @@ class CuratorQueueStore:
             advance_snapshot(connection)
         return added
 
+    def start_without_art(self) -> None:
+        """Count the first run as started while there is no art to curate, so that the
+        first work of art joins the queue by itself. With art, nothing changes: only
+        the user starts that."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            connection.execute(
+                "UPDATE curator_run SET started = 1"
+                " WHERE NOT EXISTS (SELECT 1 FROM artworks WHERE kind = 'art')"
+            )
+
     def take(self, most: int, leave_out: Collection[str] = ()) -> list[Queued]:
         """Return the next works to curate, at most this many and without some that
         wait for something else, and keep them busy until they are done or

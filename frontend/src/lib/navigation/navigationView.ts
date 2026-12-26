@@ -34,6 +34,11 @@ export interface View {
   curator: boolean;
   /** The first-time setup is open. */
   firstSetup: boolean;
+  /** A picture is being added: one that was just chosen, or one that this browser keeps
+   * from before. An address alone does not open it. */
+  adding: boolean;
+  /** It is added from the first-time setup, which shows again after it. */
+  addingInSetup: boolean;
   /** The artwork came after another one, and not from the wall or an address. */
   moved: boolean;
   /** What is known about the artwork when it was chosen at random. */
@@ -53,6 +58,8 @@ export const WALL: View = {
   setup: null,
   curator: false,
   firstSetup: false,
+  adding: false,
+  addingInSetup: false,
   moved: false,
   chosen: null,
   trip: null,

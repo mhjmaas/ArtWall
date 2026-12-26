@@ -18,8 +18,8 @@ export function canMove(): boolean {
 export function startMove(
   move: Move,
   direction: string,
-  /** Has changed the page when it returns, so it renders at once. */
-  change: () => void,
+  /** Has changed the page when it is done, so it renders at once. */
+  change: () => void | Promise<void>,
   /** The move is over, and no other of its kind has taken its place. */
   onEnd?: () => void,
 ): void {

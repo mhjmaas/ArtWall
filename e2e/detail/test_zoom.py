@@ -2,44 +2,21 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import urlsplit
 
 import pytest
-from playwright.sync_api import Browser, Page
+from playwright.sync_api import Browser
 
 from pages.filter_drawer import drawer, open_filters
 from pages.wall import artwork_link
+from pages.zoom import moved, watched_zoom
 from support.folder_walls import PHONE
 from support.numbered_walls import numbered_wall, wait_for_detail, wait_for_zoom
 
 DESKTOP = {"width": 1440, "height": 900}
 # The browser fixture leaves out motion, and these tests are about it.
 MOVING = {"reduced_motion": "no-preference"}
-
-# Notes every part of the zoom that moves, until the zoom is over.
-WATCH_ZOOM = """() => {
-    const seen = new Set();
-    window.zoomSeen = new Promise((resolve) => {
-        const look = () => {
-            const zooming = document.documentElement.dataset.zoom !== undefined;
-            // The slide to another artwork may still be going on before the zoom.
-            for (const motion of zooming ? document.getAnimations() : []) {
-                const part = motion.effect?.pseudoElement;
-                if (part?.startsWith('::view-transition')) {
-                    seen.add(`${part} ${motion.animationName ?? 'camera'}`);
-                }
-            }
-            if (seen.size > 0 && !zooming) {
-                resolve([...seen]);
-            } else {
-                requestAnimationFrame(look);
-            }
-        };
-        requestAnimationFrame(look);
-    });
-}"""
 
 # Notes where the open wall has an artwork when the browser pictures it for the zoom.
 NOTE_PICTURED = """(link) => {
@@ -63,19 +40,6 @@ ON_SCREEN = """(title) => {
 }"""
 
 
-def watched_zoom(page: Page, action: Callable[[], object]) -> set[str]:
-    """Do something and tell which parts of the zoom that follows moved, and how."""
-    page.evaluate(WATCH_ZOOM)
-    action()
-    seen: list[str] = page.evaluate("window.zoomSeen")
-    return set(seen)
-
-
-def moved(seen: set[str], part: str) -> set[str]:
-    """How one part of the zoom moved, by the names of its motions."""
-    return {entry.split(" ", 1)[1] for entry in seen if entry.startswith(part + " ")}
-
-
 def test_opening_zooms_in_and_closing_zooms_out(
     browser: Browser, tmp_path: Path
 ) -> None:
@@ -95,9 +59,7 @@ def test_opening_zooms_in_and_closing_zooms_out(
         assert moved(seen, "::view-transition-old(zoom-artwork)")
         assert moved(seen, "::view-transition-new(zoom-artwork)")
         assert "camera" in moved(seen, "::view-transition-new(root)")
-        assert moved(seen, "::view-transition-old(zoom-label)") == {
-            "zoom-label-shrink"
-        }
+        assert moved(seen, "::view-transition-old(zoom-label)") == {"zoom-label-shrink"}
 
         seen = watched_zoom(page, lambda: artwork_link(page, "Piece 005").click())
         wait_for_detail(page, "Piece 005")

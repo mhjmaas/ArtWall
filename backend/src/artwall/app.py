@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from functools import partial
@@ -10,10 +11,20 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from artwall.adding.alike.making import PrintMaker
+from artwall.adding.alike.prints import PrintStore
+from artwall.adding.alike.recognizing import Recognizer
+from artwall.adding.art_folder import is_art_away
+from artwall.adding.router import create_adding_router
+from artwall.adding.saving import Saving
+from artwall.adding.waiting import PicturesToAdd
+from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.files.adding import ArtAdder
 from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.server_log import show_server_log
+from artwall.core.settings_file import UnreadableSettingsError
 from artwall.curator.connection import Limits
 from artwall.curator.curating.work import curate_work
 from artwall.curator.curator import Connect, Curator
@@ -65,6 +76,8 @@ from artwall.thumbnails.store import ThumbnailStore
 from artwall.wall.pages import public_artwork, public_artwork_detail
 from artwall.wall.router import create_wall_router
 
+logger = logging.getLogger(__name__)
+
 
 def create_app(
     settings: Settings | None = None,
@@ -96,14 +109,28 @@ def create_app(
         thumbnails.files.request_cleanup()
         filter_options_task.request()
         queue.notice()
+        print_maker.request()
 
-    scan_manager = ScanManager(settings, catalog, on_published=prepare_snapshot)
+    setup = SetupStore(settings.data_dir)
+    scan_manager = ScanManager(
+        settings,
+        catalog,
+        on_published=prepare_snapshot,
+        # There is hardly anything to keep a wall for yet, and that step tells the user
+        # to check the drive.
+        may_lose_all=setup.is_at_start,
+    )
 
     def follow_edit() -> None:
         """Tell open windows about an edit, and prepare the next filter options."""
         scan_manager.announce_edit()
         filter_options_task.request()
         queue.notice()
+
+    def follow_art() -> None:
+        """Follow an edit after which other works hang, or are known."""
+        follow_edit()
+        print_maker.request()
 
     model_store = ModelStore(
         settings.data_dir, defaults=environment_connection(settings)
@@ -144,6 +171,35 @@ def create_app(
         web_spent_until=web.spent_until,
     )
 
+    def follow_added(work: ArtworkRecord) -> None:
+        """Follow a picture that was added, which the first-time setup tells about."""
+        try:
+            setup.note_added(work.id)
+        except (OSError, UnreadableSettingsError):
+            # The picture hangs, which matters more than what the setup calls it.
+            logger.exception("The setup could not keep that a picture was added")
+        follow_art()
+
+    adder = ArtAdder(settings.data_dir, settings.art_root.resolve())
+    pictures_to_add = PicturesToAdd(
+        settings.data_dir,
+        adder.told_by,
+        partial(is_art_away, settings.art_root.resolve(), adder),
+    )
+    saving = Saving(
+        settings.art_root,
+        catalog,
+        pictures_to_add,
+        scan_manager,
+        recent,
+        follow_added,
+    )
+    prints = PrintStore(settings.data_dir)
+    print_maker = PrintMaker(
+        settings.data_dir, prints, catalog, thumbnails, saving.is_read_only
+    )
+    recognizer = Recognizer(prints, catalog, thumbnails, pictures_to_add)
+
     household = Household(
         settings.data_dir,
         Art(
@@ -159,9 +215,13 @@ def create_app(
     async def lifespan(_: FastAPI):
         # First, because everything else writes to the data directory.
         prepare_data(settings.data_dir)
+        # Before a scan finds what a crash left.
+        saving.start()
         thumbnails.files.start()
         filter_options_task.start()
         scan_manager.start()
+        pictures_to_add.start()
+        print_maker.start()
         await queue.start()
         try:
             yield
@@ -169,6 +229,9 @@ def create_app(
             await household.close()
             await proposing.close()
             await queue.close()
+            recognizer.close()
+            print_maker.close()
+            pictures_to_add.close()
             scan_manager.close()
             filter_options_task.close()
             thumbnails.files.close()
@@ -180,10 +243,13 @@ def create_app(
     # The wall's routes take any path under /api/art/ for an artwork's details, so
     # the thumbnail's and the original's come first.
     app.include_router(create_thumbnail_router(catalog, thumbnails))
-    app.include_router(create_scan_router(scan_manager, follow_edit))
+    app.include_router(create_scan_router(scan_manager, follow_art))
     app.include_router(create_wall_router(catalog))
     app.include_router(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
+    )
+    app.include_router(
+        create_adding_router(pictures_to_add, saving, recognizer, public_artwork_detail)
     )
     app.include_router(create_saved_search_router(catalog.saved_searches))
     app.include_router(
@@ -207,8 +273,7 @@ def create_app(
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
-    setup = SetupStore(settings.data_dir)
-    app.include_router(create_first_setup_router(setup, queue))
+    app.include_router(create_first_setup_router(setup, queue, catalog))
     app.include_router(create_frame_router(household))
     app.include_router(
         create_sending_router(catalog, MockSender(), household.sending.to)
@@ -223,6 +288,7 @@ def create_app(
                 curator_log,
                 setup,
                 household,
+                pictures_to_add.drop_all,
                 (
                     model_store.remove,
                     sources.remove_all,

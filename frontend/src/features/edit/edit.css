@@ -61,12 +61,31 @@
     gap: 0 14px;
   }
 
-  .edit-row-year {
+  .edit-row-title {
     grid-template-columns: minmax(0, 1fr) 116px;
   }
 
-  .edit-row-kind {
-    grid-template-columns: minmax(0, 1fr) 132px;
+  /* Below each other on phones, where most names would not fit in half the width. */
+  @media (width >= 40rem) {
+    .edit-row-artist {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* As wide and as high as the other fields. */
+  .edit-kind .mark-choice {
+    margin-top: 5px;
+  }
+
+  .edit-field .mark-choice button {
+    flex: 1;
+    height: 44px;
+    padding-inline: 4px;
+  }
+
+  /* As wide as before, so that nothing moves. */
+  .edit-field .mark-choice[data-wrong] {
+    box-shadow: 0 0 0 1.5px var(--surface-ink);
   }
 
   /* Never under 16px, because phones zoom in on smaller text. */
@@ -106,6 +125,11 @@
     padding-inline: 10.5px;
   }
 
+  /* The arrow keeps its room. */
+  .select-field[aria-invalid="true"] {
+    padding-inline-end: 32.5px;
+  }
+
   textarea.edit-input {
     resize: vertical;
     font-size: 1rem;
@@ -115,6 +139,14 @@
     margin: 4px 0 0;
     font-size: 0.9375rem;
     font-weight: 700;
+    line-height: 1.35;
+  }
+
+  /* About the field above it, in the whole width of the form. */
+  .edit-told {
+    margin: 4px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
     line-height: 1.35;
   }
 

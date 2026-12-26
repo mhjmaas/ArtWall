@@ -115,20 +115,29 @@ def drawn_ends(page: Page) -> dict[str, float]:
 
 def step_ends(page: Page) -> dict[str, float]:
     """Return where the card of a step of the first-time setup is, and where what is
-    drawn of it is right now: its surface, its foot, and its heading."""
+    drawn of it is in the next frame: its surface, its foot, and its heading.
+
+    When what the card shows changes its height, its glide only follows that in the
+    page's own ResizeObserver, just before the page draws. One that is made later is
+    told after it, so this never sees the card in between.
+    """
     found: dict[str, float] = page.evaluate(
-        """() => {
+        """() => new Promise((resolve) => {
             const card = document.querySelector('.first-setup-card');
-            const place = card.getBoundingClientRect();
-            const { top, bottom } = getComputedStyle(card, '::before');
-            return {
-                top: place.top,
-                bottom: place.bottom,
-                surface_top: place.top + parseFloat(top),
-                surface_bottom: place.bottom - parseFloat(bottom),
-                foot: card.querySelector('.card-foot').getBoundingClientRect().bottom,
-                heading: card.querySelector('h2').getBoundingClientRect().top,
-            };
-        }"""
+            new ResizeObserver((_, observer) => {
+                observer.disconnect();
+                const place = card.getBoundingClientRect();
+                const { top, bottom } = getComputedStyle(card, '::before');
+                const foot = card.querySelector('.card-foot').getBoundingClientRect();
+                resolve({
+                    top: place.top,
+                    bottom: place.bottom,
+                    surface_top: place.top + parseFloat(top),
+                    surface_bottom: place.bottom - parseFloat(bottom),
+                    foot: foot.bottom,
+                    heading: card.querySelector('h2').getBoundingClientRect().top,
+                });
+            }).observe(card);
+        })"""
     )
     return found

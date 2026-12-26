@@ -10,11 +10,12 @@ image: ghcr.io/mhjmaas/artwall
 arch:
   - aarch64
   - amd64
-stage: experimental
 
 # In the sidebar, for everybody in the household and behind Home Assistant's login.
 ingress: true
 ingress_port: 8080
+# Without this, Home Assistant refuses a picture to add of more than 16 MiB.
+ingress_stream: true
 panel_title: Artwall
 panel_icon: mdi:image-frame
 panel_admin: false
@@ -30,7 +31,7 @@ ports:
   8098/tcp: null
 
 map:
-  # Writable only for the small pictures in .artwall-data.
+  # Writable for the small pictures in .artwall-data, and for the art that users add.
   - type: media
     read_only: false
 
@@ -42,8 +43,13 @@ schema:
   direct_port: bool
 
 # Artwall stops for the backup, so that its catalog is copied whole. What it can ask
-# the museums again is left out.
+# the museums again is left out, and so are pictures that nobody saved yet, and the
+# prints of your art, which it makes again.
 backup: cold
 backup_exclude:
   - source-answers
   - source-answers/*
+  - pictures-to-add
+  - pictures-to-add/*
+  - prints.sqlite3
+  - prints.sqlite3-journal

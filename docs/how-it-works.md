@@ -6,7 +6,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 
 | Where | What |
 | --- | --- |
-| `ART_ROOT` | Your art. Artwall never changes, moves, or deletes it |
+| `ART_ROOT` | Your art. Artwall never changes, moves, or deletes it, and only adds the pictures that a user adds |
 | `ART_ROOT/.artwall-data/thumbnails` | Small copies of the pictures. Remove them whenever you like |
 | `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, the Curator's queue, and what is known about missing works |
 | `DATA_DIR/sources.json` | The sources and their keys |
@@ -15,8 +15,11 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `DATA_DIR/curator_model.json` | The Curator's model, its key, and its last test |
 | `DATA_DIR/frames.json` | The Frames, their tokens, and what was sent to them |
 | `DATA_DIR/contact.json` | The contact address for sources that ask for one |
-| `DATA_DIR/first_setup.json` | How far the first-time setup is |
+| `DATA_DIR/first_setup.json` | How far the first-time setup is, and which works were added in Artwall before it was finished |
 | `DATA_DIR/source-answers` | Answers of sources, which can be fetched again |
+| `DATA_DIR/pictures-to-add` | Pictures that a user chose to add and has not saved. Each goes a day after it was last used |
+| `DATA_DIR/prints.sqlite3` | A very small gray copy of each work, to notice that a picture to add hangs already. Artwall can make them again |
+| `DATA_DIR/files-being-added` | Notes about files that are being written in the art root, to take them away after a crash |
 | `DATA_DIR/curator_log` | The Curator's log, when it is on |
 
 Only the user who runs Artwall can read the files with settings. Keys are never sent back to the browser or logged. [ADR 5](adr/0005-updates-keep-the-users-data.md) tells how an update treats all this, and [ADR 3](adr/0003-thumbnails-in-the-art-root.md) why the thumbnails are with the art.
@@ -30,7 +33,7 @@ Artwall scans when it starts, when files change, and on **Rescan art**. A change
 - **Unfinished files** are left out by every scan (`art_root/unfinished.py`): new or changed files of the last hour whose picture is not all there, that change while they are read, or that cannot be opened yet. When the catalog knows the file, the artwork stays as it was. Artwall looks at them every second, and scans once they have stopped changing. One that stays the same for 10 minutes is damaged, and hangs as it is, unless it still cannot be opened.
 - **A picture of more than about 179 million pixels** is too large for Artwall to open (`READING_ERRORS` in `art_root/metadata.py`). It is in the catalog all the same, with the details that its sidecar and its file name tell, but without its size and without a thumbnail. The log names the file.
 - **Network shares** do not report what other computers change. So Artwall lists the art folder every 5 minutes and compares paths, sizes, and times, without opening pictures.
-- **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
+- **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some, except at the first step of the first-time setup. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
 
 An artwork that was renamed or changed keeps its details, and links to it still work. [ADR 1](adr/0001-content-hash-artwork-identity.md) tells how.
 
@@ -56,13 +59,103 @@ A work without any file left is missing. It leaves the wall and everything that 
 - **Meanwhile** a missing work follows what happens to the lists, the Curator's suggestions, and the switch for file names. It leaves the Curator's queue.
 - **Only a user removes missing works and copies**, in the menu. The request tells how many of both the user was warned about, and nothing is removed when either number has changed.
 
-A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall.
+A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall. Only while the first-time setup is at its first step (`SetupStore.is_at_start`), such a scan counts: all works go missing, and the step says that the art folder is empty and to check the drive. An art root that is not there fails then too.
 
 ### Details of new art
 
 The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it. Of copies with different names, each detail comes from the first one in the order of the wall that tells it.
 
 The marks of folders follow a folder that was renamed or moved, when all its files are found in one other folder that has no mark of its own, also when copies of them are elsewhere. The marks of a folder also stay as long as files of it are missing, or when they still count for a file that moved. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark. A new copy of a work that is there never carries the mark of a missing one.
+
+## Pictures to add
+
+A picture that a user chooses in the app is sent at once, and waits in `DATA_DIR/pictures-to-add` until it is saved or cancelled (`adding/`). Nothing of it is in the art root.
+
+- **It arrives as the body of one `POST`**, which is written to the disk in parts and never held in memory as a whole. Home Assistant passes on more than 16 MiB only as such a stream, and only with `ingress_stream` in the app's configuration.
+- **Limits:** 200 MB, counted while it arrives because a proxy may not tell the size, and 170 megapixels. At least 500 MB have to stay free on that disk. When there is no room, the rest of the file is still read, because a browser may miss an answer that comes while it sends.
+- **The content tells the format**, and not the name. The whole picture is read once, so that a damaged one is refused right away, and one at a time, because that can take 500 MB of memory.
+- **Each has a folder** with a name that cannot be guessed, readable only for the user who runs Artwall. It holds the file byte for byte, and `about.json`. While a file arrives, the name of its folder starts with a dot. Such folders go when the request ends, and at startup.
+- **It goes** when the user leaves the page or chooses another picture, and otherwise a day after it was last used. Starting over removes them all, but for one that is arriving or being saved right then. Artwall looks at startup and every hour. What cannot be read goes too, because it is no setting. Once it is saved, only `about.json` stays that long, with the work that it became, so that saving it again leads to that work.
+- **It is refused right away** while the catalog has art and the art root has no picture at all, because it could not be saved then either.
+
+### Whether Artwall can write
+
+The permissions alone tell too little on a network share, so Artwall tries: it writes an empty file in the art root and removes it (`adding/art_folder.py`). The file has the hidden name that files being added have, and a note in `DATA_DIR`, so scans skip it, no scan starts, and a crash leaves nothing after the next start. Only a refusal to write counts. An art root that is not there, or whose art is all gone, may be a drive that is away, which adding a picture tells by itself.
+
+The page has to know it before the user presses "Add a picture", because browsers only open the choice of a file right after a press. So it asks when the wall opens, and again when somebody uses the wall and the last answer is more than 5 minutes old. A wall that hangs open with nobody there does not ask, because writing would keep the disk of a NAS awake. A dropped file needs no press, so it waits for a fresh answer, for 3 seconds at most. When the answer turns out wrong, saving tells what is wrong.
+
+### When the page goes away
+
+Home Assistant's sidebar removes the page without a question, and so can a reload, a phone that needs memory, or a crash. So the browser keeps what the user did with the picture (`features/adding/leaving/keptPicture.ts`), beside the drafts of edits.
+
+- **The browser keeps** the ID of the picture, the step, the crop, the details with where they came from and what the form started with, the folder, what a new or empty folder holds, and when the picture was chosen. It writes that 200ms after each change, and only once all of the picture has arrived. There is one for each browser, and with two tabs that is the latest.
+- **The server keeps the picture.** After a reload, the page shows its preview, also for a format that the browser could show by itself, because the browser does not have the file any more.
+- **The page asks the server** whether the picture is still there: when the wall opens, so that a press on "Add a picture" can open the choice of a file at once, and again when the page for adding opens. Browsers only open that choice right after a press, so when the answer comes too late the page has a button for it. Asking counts as using the picture.
+- **What the server does not have any more** is forgotten without a word: after a day, after starting over, with another `DATA_DIR`, or because it was saved. Without an answer it stays for the next time.
+- **What another version wrote, or what is damaged,** is left out, and the rest is used. A folder that is gone is left empty.
+- **Leaving on purpose** removes the picture on the server and what the browser kept. Leaving while it is saved removes neither, so when that fails there is something to go on with.
+- **While the user is asked** whether to leave a picture that is still being sent, saving waits for the answer, also when the picture arrives in that moment.
+
+### When the connection drops
+
+The page sends a picture with `XMLHttpRequest`, because only that tells in every browser how much is sent (`features/adding/api.ts`).
+
+- **It tries again by itself** when no answer comes, with pauses of 1, 2, 4, 8, and 15 seconds (`features/adding/sending/patience.ts`). That is long enough for a restart of Artwall. It starts from the beginning each time. A connection over which nothing was sent for 30 seconds counts as one that dropped. Status 502, 503, or 504 without a `kind` counts as no answer, because Home Assistant and proxies answer so while Artwall restarts. Any other answer is never tried again by itself. The list of folders is loaded in the same way.
+- **A refusal by Artwall has a `kind`.** Status 413 without one is from something in between, and the page then says so with the size of the file. A connection that is cut off because of the size cannot be told from one that drops.
+- **When the server no longer has the picture**, saving gets status 404 with the `kind` `picture-gone`. The page still has the file, so it sends it again and goes on saving.
+- **Saving is not tried again by itself.** Without an answer, the work may hang already, and the page says that. Trying again returns the work that was added: `about.json` has it, and otherwise its content tells.
+
+### Into the art root and the catalog
+
+Saving puts the file in the art root and the work in the catalog, both or neither (`adding/saving.py`). It does not wait for a scan.
+
+1. What is not valid is refused: a folder that is not there, or that scans skip, and a name that no new folder can have. So is every picture while the catalog has art and the art root has no picture at all, because its drive is probably away.
+2. A note in `DATA_DIR/files-being-added` tells what is about to be written, and which folder is about to be made for it. Then a new folder is made.
+3. The file is written in the chosen folder under a hidden name, `.artwall-adding-` with an ID, until it is on the disk.
+4. In one transaction, the catalog gets the work with its place, its rank on the wall, its kind, the mark of a new or empty folder, new names in the lists, and its place in the Curator's queue (`catalog/files/adding.py`). Just before that is committed, the file gets its real name.
+
+- **A crop** is cut from the original when the user saves it (`adding/cropping.py`), and then goes the same way as a whole file. Until then, only the page knows of it. It is made in the folder of the picture to add, one at a time because that can take 500 MB of memory, and is gone from there afterwards.
+  - The page sends it as parts of the upright picture, because it may have cropped a preview, which has other pixels. The server turns the picture upright, and makes the width a multiple of 16 and the height the same multiple of 9: the largest that fits, around the same middle. So at most 15 and 8 pixels go. A crop that is one pixel off gets a thin black line on the TV. The page works out the same size (`features/adding/crop/geometry.ts`).
+  - It is a JPEG at quality 95 without chroma subsampling, and never enlarged. What is transparent becomes black, and a moving picture gives its first image. Of what else is in the original, only the color profile goes along, where it is for the colors of the result: gray stays gray, 16 bits become 8, and CMYK becomes sRGB.
+  - The same part always gives the same bytes, so saving it again after a lost answer adds nothing. It is never the very same file as its original: where the bytes would be the same, such as for a crop that is cropped again as large as it was, it is written as a progressive JPEG.
+- **The real name never replaces a file.** It is a hard link to the hidden one, which then goes. On a drive without links, the name is reserved by creating an empty file that must not be there yet, and the hidden one is renamed over that. When another program took the name in the last moment, the next number is tried.
+- **A new folder** is one level in a folder that is there. Its name is cleaned as that of a file, and one that differs only in capitals or in the form of its accents from a folder that is there is that folder (`adding/folders.py`). The page asks the server what a name becomes, and the server checks it again when it saves. A folder that is gone is never made again, because its drive may only be disconnected.
+- **What a new or empty folder holds** is stored as its mark, also for the files that are missing from it. When the folder has artwork by the time of saving, its mark stays, and the answer is the kind of this work alone. Settings only marks folders with artwork. Adding never marks the art root.
+- **When anything fails**, the file goes, whichever name it has, and the catalog is as it was. A folder that was made for it goes too, unless something else is in it by then. A kind that nobody told is such a failure. After a crash, the next start removes what the note tells of. A note stays while the drive with its folder is not there, and while the disk refuses to remove the file. When the power fails between the real name and the commit, the next scan finds the picture as new art.
+- **What went wrong on a disk** is told by the error of the system (`adding/saving_problems.py`): full, not allowed, or gone, which drives and network shares tell in many ways, also as an error of reading and writing. Anything else is told as a folder that cannot be written to, and is logged. Notes are in `DATA_DIR`, so a full disk there has its own words.
+- **The details** that the form starts with are read when the picture arrives (`art_root/new_picture.py`), and kept in its `about.json`: from the picture, and then from the name that it had on the user's device, when names are read. The date of a photo is left out. The page only sends what the user changed. The server compares that with what it kept, and with the results of the lookup, so it does not trust the page for where a value came from (`adding/details.py`). What was left has the file as its origin, and what was cleared or taken off the user.
+- **Checked by you** is a work whose artist, year, style, and description are all filled in, wherever they came from. It does not go in the queue.
+- **The Curator** looks at the other works as at any new art, but for the values that the user took from a source: those stay until somebody asks to curate the work again. The queue keeps that with what to look at (`FIRST_LOOK` in `catalog/choices.py`).
+- **The name** is `Artist - Title (Year)` when there are an artist and a title, and otherwise the one that the file had. The artist and the title are each cleaned of what some drives refuse, and the ending is that of what the file really is (`adding/names.py`). A name of more than 255 bytes is cut off in the title, and keeps the year, which always has four digits, the number, and the ending. The reader of file names skips a number after the year, so it reads such a name back. It is taken when any file in the folder has it before its ending, whatever the case or the form of its accents, so also when a sidecar has it.
+- **The catalog is then as a scan of the same files would leave it**, apart from what the user filled in and the date of a photo, which is not taken for the year. Whether file names are read is still decided by the first scan that finds art, which then fills in what those of added art tell too. Only what one work needs is changed: with 80,000 works that takes about a quarter of a second, and publishing a scan about seven.
+- **Beside a scan:** adding waits while a scan publishes, while the catalog is emptied, and while missing works are removed. A scan that is reading goes on, and takes the new work along before it compares its files with what the watcher reported. Adding is no scan: the time of the last one stays, and none follows, because the catalog knows the file with its size and time.
+- **The very same file** is not added again. The answer is then the work that is there, also when a scan or somebody else added it since the user chose the file.
+
+### The file of a missing work
+
+The hash of a picture is known once all of it has arrived, so the answer to sending it tells which work it is the very same file of (`adding/known.py`). Only the present Artwork ID counts: a work that went on with other content is another picture. A work on the wall counts as missing here when none of its files can be opened, because they were just deleted or their drive is away.
+
+Saving looks again, in the transaction that brings the work back (`catalog/files/returning.py`).
+
+- **It compares the catalog with what a scan would find**, with the code of a scan: everything as it was, and this one file more. So its earlier places, its kind, the marks of folders, and links with earlier IDs follow the same rules. With 80,000 works that takes under a second.
+- **Three things differ from a scan.** What the user changed in the form wins. When nobody marked the new folder, Artwall asks what the picture is instead of taking over that it was art. And the chosen folder never takes over the mark of an earlier folder that is gone, because the form told what it is marked as. That mark stays with the earlier folder, and still counts for the work.
+- **The form starts with what is stored**, and the page only sends what the user changed from that. It also says whether it started that way. When the work went missing or was removed since, or when the user pressed "Add picture" before the answer came, nothing is saved: the page asks again, the form follows, and the user looks at it before trying again.
+- **Curation status:** the work gets the one that it had, and is Checked by you only when the user changed something and the artist, year, style, and description are all filled in. Art that is not curated goes in the queue like added art.
+- **A crop** is a work of its own, and the missing one stays missing. The very same crop can have been added before and be missing now. Then it comes back too, with what the user changed added to what is stored.
+- **The field that the user is in never moves** when the answer comes late (`features/adding/known/useSteadyField.ts`). The page scrolls along with what appears above it, and makes room at the end where it cannot scroll that far.
+
+### The same picture in another file
+
+As soon as a picture has arrived, Artwall looks for works on the wall that show the same (`adding/alike/`). It compares them [as it does for the Curator](#comparing-pictures): the prints of all works tell which 50 are the closest, and then the details of those pictures whether it is the same work. That takes at least 10 shared details, and being close alone is never enough. It looks at the whole picture, so a crop does not change the answer, and it sends nothing out.
+
+- **Prints of the user's works** are made in the background, one after the other, from 5 seconds after a start, a scan, or adding a picture. Artwall looks each time for what has none, so it goes on where it stopped. It takes the stored thumbnail where there is one, and else reads the original. That stores no thumbnail.
+- **They are in a file of their own**, by the hash of the content, about 2.6 KB each and so about 210 MB for 80,000 works. In the catalog, they would make each copy of it as much larger. A file that is damaged or from another version is made anew, also while Artwall runs. Starting over keeps them, and the print of a missing work stays until that work is removed.
+- **None are made** while Artwall cannot write in the art root, because nothing can be added then, or with less than 500 MB free in `DATA_DIR`. A picture that cannot be read is noted, and not tried again. One whose drive did not give it is tried again after the next scan.
+- **The user's own pictures** are opened in another way than those of sources (`own_pictures.py`), because they can be of all six formats and up to about 179 megapixels. The limit for pictures from elsewhere stays at 40.
+- **The details of the closest works** are made when they are needed, from their thumbnails. Works whose files cannot be opened are left out.
+- **How long it takes:** on an M4 Pro, comparing takes about 9 seconds for 10,000 works, and making a print about 20 ms without a network drive. Two pictures are looked at side by side at most. It stops once the picture is saved or cancelled.
+- **The page asks apart from sending the picture**, and again every 5 seconds until the answer is there. Once it saves, it does not ask any more.
+- **Taking over details:** the page only says which work a value came from. The server compares it with what that work has now, and gives it the origin that it has there. Any other value is the user's, as with [the results of a lookup](#sources).
 
 ## The wall and thumbnails
 
@@ -76,9 +169,13 @@ Together they are about 220KB for each artwork, so 80,000 artworks take about 18
 
 ## Addresses
 
-`/` is the wall and `/artwork/<id>` is one artwork. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
+`/` is the wall, `/artwork/<id>` is one artwork, and `/add` is adding a picture, which leads to the wall unless one was just chosen or there is one to go on with. `/first-setup/add` is the same from the first-time setup, and leads back to that. Its own address tells the way back also where only the address is left, as after a reload in Home Assistant. The search and filters are in the address as `q`, `favorite`, `folder`, `collection`, `artist`, `year`, `tag`, `style`, `kind`, and `status`, the names that the [API](api.md) uses. What the wall is grouped by is not, because each device remembers that itself.
 
-Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. On the way to a random work the wall shows for a moment, but the address is already that of the work, so Back stops there and stays on the wall. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place. [ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
+Opening an artwork adds one entry to the browser's history, and Previous, Next, and Random work replace it. On the way to a random work the wall shows for a moment, but the address is already that of the work, so Back stops there and stays on the wall. The wall's entry remembers one artwork and where it was on the screen, so going back, reloading, and new scans keep it in place.
+
+A new visit has no history, and in Home Assistant even a look at another page of it ends the one that there was. So the browser also keeps the last place on the wall without filters, with what the wall was grouped by (`lib/navigation/keptPlace.ts`). Only opening the wall itself uses it: an address with an artwork or filters, and an entry in the history, know better. It is forgotten at the start of the wall, when the wall is grouped by something else, and when starting over.
+
+[ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md) tells how addresses work in Home Assistant.
 
 ## Sources
 
@@ -180,7 +277,7 @@ Artwall checks what the model wants to save, whatever the model says (`curator/c
 
 ### Its queue
 
-The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose, then the rest in the order of the wall. **Works at the same time** says how many run at once.
+The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose or added, then the rest in the order of the wall. **Works at the same time** says how many run at once.
 
 - **The model does not answer:** the queue waits, and tries again every minute.
 - **A task fails:** it is tried three times. Then the work is "Unable to match", with the reason in its notes. When the picture of a work without a match changes, the work waits again, because the Curator may have seen a damaged one.

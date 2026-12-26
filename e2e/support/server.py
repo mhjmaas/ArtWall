@@ -7,9 +7,11 @@ import socket
 import time
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from dataclasses import dataclass
 from http.client import HTTPConnection
 from multiprocessing.process import BaseProcess
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -41,8 +43,43 @@ NOWHERE = "http://127.0.0.1:9"
 so that no test ever calls them."""
 
 
+@dataclass
+class Server:
+    """A standalone server that a test can stop and start again."""
+
+    port: int
+    environment: Mapping[str, str]
+    log_path: Path
+    process: BaseProcess | None = None
+
+    @property
+    def url(self) -> str:
+        """The base URL, which stays the same."""
+        return f"http://127.0.0.1:{self.port}"
+
+    def start(self) -> None:
+        """Start it, and wait until it answers."""
+        self.process = start_server(self.environment, self.log_path)
+        wait_for_server(self.process, self.port)
+
+    def stop(self) -> None:
+        """End it at once, as a crash does."""
+        if self.process:
+            self.process.kill()
+            self.process.join(timeout=5)
+
+
 @contextmanager
 def running_server(
+    art_root: Path, data_dir: Path, *given: str, **options: Any
+) -> Iterator[str]:
+    """Run a server as restartable_server does, and return its base URL."""
+    with restartable_server(art_root, data_dir, *given, **options) as server:
+        yield server.url
+
+
+@contextmanager
+def restartable_server(
     art_root: Path,
     data_dir: Path,
     wikidata: str = NOWHERE,
@@ -51,9 +88,9 @@ def running_server(
     tavily: str = NOWHERE,
     setup_finished: bool = True,
     environment: Mapping[str, str] | None = None,
-) -> Iterator[str]:
-    """Run an isolated standalone server and return its base URL. Wikidata,
-    Commons, and Wikipedia are at the given address, and so are WikiArt and Tavily.
+) -> Iterator[Server]:
+    """Run an isolated standalone server. Wikidata, Commons, and Wikipedia are at
+    the given address, and so are WikiArt and Tavily.
 
     Its first-time setup is finished, as a user who set it up left it, so that the
     wall opens; the tests of the setup itself ask for one that is not.
@@ -64,7 +101,6 @@ def running_server(
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-    base_url = f"http://127.0.0.1:{port}"
     paths = {
         "ART_ROOT": str(art_root),
         "DATA_DIR": str(data_dir),
@@ -78,16 +114,17 @@ def running_server(
     if setup_finished:
         SetupStore(data_dir).finish()
     log_path = data_dir.with_name(f"{data_dir.name}-server.log")
-    process = start_server(
-        {**os.environ, **paths, **(environment or {}), "PORT": str(port)}, log_path
+    server = Server(
+        port,
+        {**os.environ, **paths, **(environment or {}), "PORT": str(port)},
+        log_path,
     )
     try:
-        wait_for_server(process, port)
-        yield base_url
+        server.start()
+        yield server
     except BaseException:  # Also pytest.fail, which is not an Exception.
         lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
         print(f"End of {log_path}:", *lines[-100:], sep="\n")
         raise
     finally:
-        process.kill()
-        process.join(timeout=5)
+        server.stop()

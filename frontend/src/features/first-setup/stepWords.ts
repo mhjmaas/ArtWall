@@ -1,6 +1,7 @@
 /** What each step of the first-time setup asks, beside its panel. */
 
 import type { Step } from "./api";
+import type { ArtFound } from "./useArtFound";
 
 export interface StepWords {
   question: string;
@@ -15,6 +16,12 @@ export interface StepWords {
 
 const NOTHING_LOST =
   "You can leave this page. The Curator goes on, and your files never change.";
+
+// Where the art is comes from how Artwall was installed (ART_ROOT).
+const CHOSEN_ELSEWHERE =
+  "Your art folder is chosen where Artwall is installed, not here.";
+const NEVER_CHANGED =
+  "Artwall never changes, moves or deletes your files. It only adds the pictures that you add yourself.";
 
 const works = (count: number) =>
   count === 1 ? "your work of art" : `${count.toLocaleString("en")} works`;
@@ -50,26 +57,41 @@ interface Known {
   hasFrame: boolean;
   /** The name of the Curator's model, or null without one. */
   model: string | null;
-  /** The first scan goes on. */
-  scanning: boolean;
+  found: ArtFound;
   /** The pictures that the catalog holds. */
   pictures: number | null;
 }
 
 export function stepWords(
   step: Exclude<Step, "tried">,
-  { hasFrame, model, scanning, pictures }: Known,
+  { hasFrame, model, found, pictures }: Known,
 ): StepWords {
   switch (step) {
     case "folders":
+      if (found.is === "nothing") {
+        return {
+          question: "Your art folder is empty",
+          text: "That is fine. Add your first picture now, or go on and add art later.",
+          more: CHOSEN_ELSEWHERE,
+          note: NEVER_CHANGED,
+        };
+      }
+      if (found.is === "first-picture") {
+        return {
+          question: "Your first picture hangs",
+          text: found.folder
+            ? "Its folder is marked, as you said while adding it. You can change that here, or add another picture."
+            : "You can change what it is on its own page, or add another picture.",
+          note: NEVER_CHANGED,
+        };
+      }
       return {
         question: "Which folders hold art?",
-        text: scanning
+        text: found.is === "scanning"
           ? "Artwall is looking through your art folder. Once it is done, you mark the folders with art, or the whole library at once."
           : `Artwall found ${pictures?.toLocaleString("en") ?? "your"} pictures. Mark the folders with art, or the whole library at once.`,
         more: "Everything else counts as other. It hangs on your wall too, but the Curator never looks at it.",
-        // Where the art is comes from how Artwall was installed (ART_ROOT).
-        note: "Your art folder is chosen where Artwall is installed, not here. Artwall only reads it, and never changes anything in it.",
+        note: `${CHOSEN_ELSEWHERE} ${NEVER_CHANGED}`,
       };
     case "frame":
       return hasFrame
@@ -105,10 +127,16 @@ export function stepWords(
           : "Start with these styles and tags, and add your own collections.",
         more: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
       };
-    case "ready":
+    case "ready": {
+      const hasArt = found.is !== "nothing";
       return {
-        question: model ? "The Curator can start" : "Your wall is ready",
+        question:
+          model && hasArt ? "The Curator can start" : "Your wall is ready",
         text: "You can change all of this later in Settings.",
+        note: hasArt
+          ? "New art? Add it from the wall, or copy it into your art folder."
+          : undefined,
       };
+    }
   }
 }

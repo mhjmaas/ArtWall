@@ -94,7 +94,7 @@ async def curating_task(
     if details:
         tools += SOURCE_TOOLS + (WEB_TOOLS if web else ())
     request = []
-    if choices != EVERYTHING and asked.parts:
+    if not choices.is_everything and asked.parts:
         request.append(_asked(asked))
     if chosen:
         entries = json.dumps(to_choose_from(lists, asked), ensure_ascii=False)

@@ -30,7 +30,7 @@ def asked_by(
 
 def test_the_gateway_gets_pages_under_its_prefix(settings: Settings) -> None:
     with asked_by(GATEWAY, settings) as client:
-        for path in ("/", "/setup/model", "/artwork/~YWJj"):
+        for path in ("/", "/setup/model", "/artwork/~YWJj", "/add"):
             page = client.get(path, headers=THROUGH).text
             assert f'name="artwall-prefix" content="{PREFIX}"' in page
             assert f'src="{PREFIX}/static/assets/' in page

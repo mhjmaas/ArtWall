@@ -33,7 +33,7 @@ A place whose file is gone while the artwork has another one. It counts for noth
 _Avoid_: deleted copy, broken link
 
 **Missing work**:
-An artwork without any file left, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when a file with the same content returns, anywhere. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once and together with the missing copies.
+An artwork without any file left, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when a file with the same content returns, anywhere. Adding that file from the app brings it back too. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once and together with the missing copies.
 _Avoid_: deleted, orphaned, absent, archived
 
 **Active result set**:
@@ -100,6 +100,14 @@ _Avoid_: movement, genre
 The styles, tags, and collections that a user sorts their art into, each entry with a sentence about what belongs there and whether the Curator may use it. Artwall starts with the starter lists of styles and tags. Saved searches and folders are not in them.
 _Avoid_: vocabulary, taxonomy, categories
 
+**Picture to add**:
+A picture that a user chose to add and has not saved yet. It waits with Artwall, outside the art root, until it is saved or cancelled, or until a day after it was last used. It is no artwork yet.
+_Avoid_: upload, pending artwork
+
+**Crop**:
+The 16:9 part of a picture that a user chose while adding it. Artwall saves it as a file of its own, and keeps neither the rest of the picture nor where the crop was.
+_Avoid_: cutout, edit, trim
+
 **Kind**:
 What a picture is: Art, AI image, or Other. It is what the marks of its folders say, unless a user chose a kind for the artwork itself, and Other until something says otherwise. Of different marks, AI images wins over Other, and both win over Art. A picture that moves out of an AI images or Other folder does not become Art by that. Only art is ever sent to a model.
 _Avoid_: type, category
@@ -113,7 +121,7 @@ Filling in the artist, title, and year of named works from their file names. The
 _Avoid_: scraping, parsing
 
 **Folder mark**:
-What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A folder that neither has nor follows a mark does not count for a work that is also in a marked one. A mark goes along when its folder is renamed or moved, and waits while the folder, or any file of it, is missing.
+What a user said a folder holds: Art, AI images, or Other. A folder without one follows the one around it, and the art root counts as Other until it is marked. A folder that neither has nor follows a mark does not count for a work that is also in a marked one. A mark goes along when its folder is renamed or moved, and waits while the folder, or any file of it, is missing. A new or empty folder that a user adds art to can get its mark there.
 _Avoid_: folder type, label, tag
 
 **Settings**:
@@ -121,7 +129,7 @@ The page, opened from the menu, where a user sets up what Artwall works with, on
 _Avoid_: Artwall setup, preferences, onboarding
 
 **First-time setup**:
-The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there.
+The six steps that open by themselves on the first visit: the folders, a Frame, the Curator's model, the sources, the lists, and a summary to start from, with the Curator or straight to the wall. The server keeps whether it is finished and the step it is at, so that "Finish setting up" in the menu goes on there. While the art root is empty, the first step offers to add a picture.
 _Avoid_: onboarding, wizard
 
 **Starting over**:
@@ -129,7 +137,7 @@ Emptying the catalog on a user's request, so that Artwall scans the art and open
 _Avoid_: reset, wipe, factory reset
 
 **Curation status**:
-How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status.
+How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status. Filling in details while adding art only counts as checking when the artist, year, style, and description are all there.
 _Avoid_: state, progress
 
 **Origin**:
@@ -149,7 +157,7 @@ A page or a picture that a web search found. It is never a match by itself, beca
 _Avoid_: hit, search result, candidate
 
 **Lookup**:
-Searching the sources for the details of the artwork in the edit form, for the user to pick a result and to choose which of its values to use.
+Searching the sources for the details of the artwork in the edit form, or of a picture to add, for the user to pick a result and to choose which of its values to use.
 _Avoid_: match, import, autofill
 
 **Curator's model**:
@@ -169,7 +177,7 @@ What a task tells the Curator to do in a situation that a tool names, such as th
 _Avoid_: hint, prompt
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose or added, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:
@@ -197,11 +205,11 @@ The mark of a work whose details come from a match that no picture confirmed: Ar
 _Avoid_: uncertain, unverified, doubtful
 
 **Print**:
-A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself, because works that are only alike can be as close.
+A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself, because works that are only alike can be as close. Artwall also keeps one of each of the user's own works, to notice when a picture to add is there already.
 _Avoid_: fingerprint, hash, embedding
 
 **Details of a picture**:
-Up to 500 small spots of a picture, such as the ends of strokes, by which Artwall recognizes the same work in another picture, also when a part was cut off, a frame is around it, or its colors differ. Another version of a painting does not share them. A soft picture has too few to tell. Not to be confused with the details of an artwork, such as its title and artist.
+Up to 500 small spots of a picture, such as the ends of strokes, by which Artwall recognizes the same work in another picture, also when a part was cut off, a frame is around it, or its colors differ. Another version of a painting does not share them. A soft picture has too few to tell. Not to be confused with the details of an artwork, such as its title and artist. When a picture to add shares them with a work, Artwall says that the user may have it already.
 _Avoid_: features, keypoints, descriptors
 
 **Trial of the Curator**:
@@ -221,7 +229,7 @@ The one Frame that sending goes to, marked with a star, because the heart is for
 _Avoid_: default, primary, selected Frame
 
 **Mat**:
-The border that the Frame shows around a whole artwork, as a type and a color. Which ones exist differs per TV, so the sender tells. An artwork can also be sent without one.
+The border that the Frame shows around a whole artwork, as a type and a color. Which ones exist differs per TV, so the sender tells. An artwork can also be sent without one. A work that does not fit 16:9 starts with one: the mat it has on that Frame, or else the last one sent to it. A work that fits starts without.
 _Avoid_: matte, passe-partout, border
 
 **Sender**:

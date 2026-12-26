@@ -16,7 +16,8 @@ SUPPORTED_EXTENSIONS = frozenset(
 
 # Only between spaces, because names and titles have dashes of their own.
 _DASH = re.compile(r"\s[-–—]\s")
-_YEAR = re.compile(r"(.*?)\s*\((\d{4})\)")
+# A number can follow the year, which Artwall gives a file whose name was taken.
+_YEAR = re.compile(r"(.*?)\s*\((\d{4})\)(?: \([1-9]\d{0,2}\))?")
 # The years that a user can fill in too.
 _YEARS = range(1, 2101)
 # A longer text before the dash is a title.

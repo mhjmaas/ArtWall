@@ -202,34 +202,6 @@ def test_the_ledge_logo_glides_back_to_the_start(
         )
 
 
-def test_a_press_on_the_way_stands_the_glide_still(
-    browser: Browser, tmp_path: Path
-) -> None:
-    """The user's own scrolling takes over from where the wall is on its way back."""
-    with open_folders(browser, tmp_path, {"By Style": 60}) as page:
-        page.emulate_media(reduced_motion="no-preference")
-        away = 3000
-        page.evaluate(
-            f"document.querySelector('.wall-scroller').scrollLeft = {away}"
-        )
-        expect(ledge_logo(page)).to_be_visible()
-        ledge_logo(page).click()
-        # While the wall is well on its way back, a key stands it still.
-        page.wait_for_function(
-            """() => {
-                const art = document.querySelector('.wall-run-art');
-                const [motion] = art?.getAnimations() ?? [];
-                return motion && motion.effect.getComputedTiming().progress > 0.5;
-            }"""
-        )
-        page.keyboard.press("ArrowRight")
-        page.wait_for_function(
-            "() => !document.querySelector('.wall-run-art')?.getAnimations().length"
-        )
-        left = page.evaluate("document.querySelector('.wall-scroller').scrollLeft")
-        assert 0 < left < away
-
-
 @pytest.mark.parametrize(("height", "on_wall"), [(1180, True), (720, False)])
 def test_the_filter_drawer_leaves_one_logo(
     browser: Browser, tmp_path: Path, height: int, on_wall: bool

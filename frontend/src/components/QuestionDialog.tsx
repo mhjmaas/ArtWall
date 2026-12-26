@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useRef } from "react";
 import { placeOverFoot } from "@/lib/placeOverFoot";
 
 interface QuestionDialogProps {
+  className?: string;
   title: string;
   text: string;
   /** Says no. It is the main button, because it loses nothing. */
@@ -16,6 +17,7 @@ interface QuestionDialogProps {
  * the card that it is in.
  */
 export default function QuestionDialog({
+  className = "",
   title,
   text,
   keepLabel,
@@ -42,7 +44,7 @@ export default function QuestionDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="question-dialog label-card"
+      className={`question-dialog label-card ${className}`}
       role="alertdialog"
       aria-labelledby={headingId}
       aria-describedby={textId}

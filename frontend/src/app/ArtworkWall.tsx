@@ -7,6 +7,13 @@ import HangingWall from "@/features/wall/components/HangingWall";
 import type { GroupingChoice } from "@/features/wall/components/GroupChoice";
 import { RandomNotice } from "@/features/random-work/RandomWork";
 import { isPlainLeftClick, type PageLink } from "@/lib/navigation/routing";
+import DropWords from "@/features/adding/dropping/DropWords";
+import SeveralNotice from "@/features/adding/dropping/SeveralNotice";
+import { useFileDrop } from "@/features/adding/dropping/useFileDrop";
+import {
+  useFilePicker,
+  type StartAdding,
+} from "@/features/adding/useFilePicker";
 import CuratingChip from "@/features/curator/CuratingChip";
 import CurateAgainPanel, {
   type CurateScope,
@@ -21,10 +28,11 @@ import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
 import { useArrivalPreload } from "@/features/random-work/useArrivalPreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
-import { useLingering } from "@/features/wall/hooks/useLingering";
+import { useLingering } from "@/hooks/useLingering";
 import { useRehang } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
+import { useWallHome } from "@/features/wall/hooks/useWallHome";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
 import Menu from "./Menu";
 import { useWallDrawer } from "./useWallDrawer";
@@ -78,6 +86,9 @@ interface ArtworkWallProps {
   /** The way back to the first-time setup, until it is finished. */
   finishLink: PageLink | null;
   settingsLink: PageLink;
+  /** What "Add a picture" leads to. */
+  addPicture: StartAdding;
+  onDropPicture: (file: File) => void;
   onShow: (start: number, end: number) => void;
   onFiltersChange: ChangeFilters;
   onSavedSearchesChange: () => void;
@@ -110,6 +121,8 @@ export default function ArtworkWall({
   curatorLink,
   finishLink,
   settingsLink,
+  addPicture,
+  onDropPicture,
   onShow,
   onFiltersChange,
   onSavedSearchesChange,
@@ -123,6 +136,8 @@ export default function ArtworkWall({
   const queue = useQueue();
   const { model } = useStoredModel();
   const filtered = isFiltered(filters);
+  const picker = useFilePicker(addPicture);
+  const drop = useFileDrop(travelling ? null : onDropPicture);
   const drawer = useWallDrawer({
     pageRef,
     open: finding,
@@ -158,6 +173,7 @@ export default function ArtworkWall({
     onAnchor,
   );
   const { passing, plasterShift } = useWallGlide(scroll, glideRef);
+  const { goingHome, goHome } = useWallHome(scroll, glideRef);
   const { hang, scroller } = scroll;
   useArrivalPreload(trip, state, (artwork, position) =>
     hang && position < hang.count
@@ -213,6 +229,7 @@ export default function ArtworkWall({
       className="wall-surface flex h-dvh flex-col overflow-clip"
       inert={travelling}
     >
+      {picker.input}
       {/* Before the wall in the page, so the keyboard reaches its controls without
           passing every artwork. Only its look puts it below. */}
       <header
@@ -234,6 +251,10 @@ export default function ArtworkWall({
               key={travelling ? "travelling" : "resting"}
               state={state}
               filtered={filtered}
+              onHome={
+                scroll.rows || scroll.showsLogo || !hang ? null : goHome
+              }
+              onAddPicture={scroll.rows ? null : picker.open}
               random={scroll.rows ? null : random}
               grouping={{ ...grouping, choose: chooseGroup }}
               lights={lights}
@@ -258,9 +279,9 @@ export default function ArtworkWall({
             )
           }
           onFiltersChange={changeFilters}
-          // Back to the start of the wall, gliding along as a trip to a work does.
-          onHome={() => void glideRef.current?.glideToX(0)}
+          onHome={goHome}
           onStep={stepTo}
+          onAddPicture={picker.open}
         />
         {curatingAgain && (
           <CurateAgainPanel
@@ -301,7 +322,7 @@ export default function ArtworkWall({
           />
         )}
       </header>
-      <main className="relative min-h-0 flex-1" inert={drawer.covering}>
+      <main className="relative min-h-0 flex-1" inert={drawer.covering || goingHome}>
         <h1 className="sr-only">Artwall</h1>
         <p id="scan-status" role="status" className="sr-only">
           {state.scanStatus}
@@ -336,6 +357,7 @@ export default function ArtworkWall({
             >
               <EmptyWallMessage
                 {...words}
+                onAddPicture={picker.open}
                 onRescan={onRescan}
                 onReload={onReload}
                 onClearFilters={() => changeFilters(initialFilters)}
@@ -344,7 +366,10 @@ export default function ArtworkWall({
           )}
         </section>
         <div ref={layerRef} className="wall-stand-ins" aria-hidden="true" />
-        {closedNote ? (
+        <DropWords over={drop.over} />
+        {drop.several > 0 ? (
+          <SeveralNotice {...drop} />
+        ) : closedNote ? (
           <PassingNotice text={closedNote} onPassed={onClosedNoteRead} />
         ) : random.error && !random.reason ? (
           <RandomNotice random={random} className="wall-notice" />

@@ -6,6 +6,13 @@ It runs in your own home, in Home Assistant or in Docker, and needs no account.
 
 ![The start of the wall, with Artwall's logo painted on it, framed landscapes beside the name of their folder, and below them the search, the filters, and a map](docs/images/wall.jpg)
 
+Artwall is free. If you enjoy it, you can support its development:
+
+<p align="center">
+  <a href="https://ko-fi.com/mhjmaas"><img src="docs/images/support/ko-fi.svg" height="44" alt="Support on Ko-fi"></a>
+  <a href="https://paypal.me/mhjmaas"><img src="docs/images/support/paypal.svg" height="44" alt="Donate on PayPal"></a>
+</p>
+
 ## What you get
 
 - **A wall, not a file list.** Your art hangs framed, also with tens of thousands of works: folder by folder, or by artist, style, year, tag, or collection. A map takes you anywhere, and **Random work** surprises you.
@@ -18,9 +25,6 @@ It runs in your own home, in Home Assistant or in Docker, and needs no account.
 [Using Artwall](docs/guide.md) shows all of it.
 
 ## Install
-
-> [!WARNING]
-> Artwall is new and not ready for everyday use yet. It still needs testing, so expect bugs, and keep a backup of its data. If something goes wrong, please [open an issue](https://github.com/mhjmaas/ArtWall/issues).
 
 ### Home Assistant
 
@@ -56,6 +60,10 @@ docker compose up -d
 
 [Running in Docker](docs/guide.md#running-in-docker) has the other options.
 
+### Without any art yet
+
+An empty art folder is fine. The first time that you open Artwall, it offers to [add your first picture](docs/guide.md#starting-without-any-art) from your computer, phone, or tablet.
+
 ## Tips
 
 - **Name your files `Artist - Title (Year).jpg`**, if you can. When enough of them have such a name, Artwall [fills in those details](docs/guide.md#reading-file-names) without looking anything up, and the Curator has more to go on.
@@ -66,7 +74,7 @@ docker compose up -d
 
 ## Good to know
 
-- **Your data** is in Artwall's data folder: your edits, favorites, settings, and keys. Back it up. In Home Assistant, it is part of the app's backup. Next to your art, Artwall only adds a folder `.artwall-data` with small copies of the pictures.
+- **Your data** is in Artwall's data folder: your edits, favorites, settings, and keys. Back it up. In Home Assistant, it is part of the app's backup. In your art folder, Artwall only adds the pictures that you add yourself, and a folder `.artwall-data` with small copies.
 - **Updates** keep all of it. When a new version has to change how it is stored, Artwall saves a copy first.
 - **What leaves your home:** when you or the Curator look something up, the search words go to the sources that you switched on. If you set up web search for the Curator, they also go to Tavily or to the search engines that your own SearXNG asks, and Artwall opens the websites that it finds. If you fill in a contact address, the sources that ask for one get it too. The Curator also sends details of your art to the model that you connect, and small copies of the pictures if you allow that. That stays at home when your model does.
 

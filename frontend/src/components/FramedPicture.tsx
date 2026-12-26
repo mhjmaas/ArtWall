@@ -42,6 +42,9 @@ export interface ScreenView {
   color: string | null;
 }
 
+/** Without a mat, where the TV leaves the rest black. */
+export const BARE_SCREEN: ScreenView = { matWidth: 0, color: null };
+
 interface ScreenStyle extends CSSProperties {
   "--artwork-ratio": number;
   "--mat-width": string;
@@ -65,11 +68,14 @@ export function pictureRatio(artwork: StoredShape | null): PictureRatio {
 interface FramedPictureProps {
   artwork: StoredShape & Pick<Artwork, "sha256">;
   state: PictureState;
-  image: ComponentProps<"img">;
+  /** Null while there is nothing to show at all. */
+  image: ComponentProps<"img"> | null;
   /** A smaller version of the same picture, shown until the picture arrives. */
   preview?: ComponentProps<"img">;
   /** Show the artwork whole on the Frame's screen, instead of in its own shape. */
   screen?: ScreenView;
+  /** What is on the screen or its mat, behind the picture. */
+  behind?: ReactNode;
   /** Sizes the place; the frame fits the artwork's shape inside it. */
   className: string;
   /** What hangs around the frame, such as a label. */
@@ -83,6 +89,7 @@ export default function FramedPicture({
   image,
   preview,
   screen,
+  behind,
   className,
   children,
   ref,
@@ -107,10 +114,11 @@ export default function FramedPicture({
             "Picture unavailable"
           ) : (
             <>
+              {behind}
               {preview && (
                 <img {...preview} className="picture-preview" alt="" />
               )}
-              <img decoding="async" {...image} />
+              {image && <img decoding="async" {...image} />}
             </>
           )}
         </div>

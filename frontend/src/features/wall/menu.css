@@ -101,6 +101,13 @@
     padding: 18px 22px 16px;
   }
 
+  /* A link is less than what the menu is for. Its target reaches into the space around
+     its words, so that a low phone still shows all of the menu. */
+  .menu-home {
+    align-self: flex-start;
+    margin-block: -10px -8px;
+  }
+
   .menu-section h2 {
     margin: 0 0 8px;
     font-size: 1.0625rem;

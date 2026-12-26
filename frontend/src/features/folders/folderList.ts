@@ -1,16 +1,8 @@
 /** The rows of the folder list, and what they say. */
 
-import type { Kind } from "@/lib/completeArtwork";
 import { folderName, parentOf } from "@/lib/wallSections";
 import { counted } from "@/lib/wallState";
 import type { Folder, KindCounts } from "./api";
-
-/** The choices of what a folder holds, in the words of the list. */
-export const MARKS: { kind: Kind; name: string }[] = [
-  { kind: "art", name: "Art" },
-  { kind: "ai-image", name: "AI images" },
-  { kind: "other", name: "Other" },
-];
 
 /** A folder as the list shows it. */
 export interface FolderRow {

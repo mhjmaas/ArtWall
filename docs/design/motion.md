@@ -22,6 +22,10 @@ Opening an artwork from its address brings its frame closer in 600ms, while its 
 
 Going on to the artwork before or after slides the row along the wall in turn, in about 800ms: the label drifts the same way and fades out, then the one beside glides into the middle and the one in the middle to the side in 600ms, starting gently, and the new label drifts in and fades in as the artwork arrives.
 
+## Back to the start
+
+The logo on the ledge, and "Back to the start" in the menu of a phone, glide the wall back to its start as on a trip to [a random work](#a-random-work): in 0.7 to 1.65 seconds, and of a long way only the first and the last part go by. A click, Enter, Space, or Escape on the way goes there at once. The Home key always does.
+
 ## A random work
 
 A random work is a trip along the wall in about 2.7 seconds: the wall glides until the work hangs in the middle, and then zooms in on it. It starts slowly, is fastest halfway, and slows down again, and the zoom starts as gently as the wall stopped. From another artwork it zooms out first, and all of it takes about 3 seconds, because the wall starts to glide before the zoom has quite ended.
@@ -33,6 +37,18 @@ The browser moves the plaster and the art by itself, so that they go on evenly w
 ## The edit form
 
 Opening the form makes room for it in 550ms: the artworks at both sides go off the screen while the one in the middle glides to its place beside the form. The label grows into the form as one card: its words fade out first, the fields fade in once there is room, and the buttons under it move down with its foot as they fade out. The ledge stays in front, changes at once, and can be pressed meanwhile. Closing the form does all of it the other way round.
+
+## Adding a picture
+
+Until a picture hangs on the Frame, its mat is blank. The window in it fades in over 300ms, and so does the picture. From a picture that fits, the mat slides off in 500ms. When it takes longer than 400ms, a band of daylight passes over the mat every 3.2 seconds, which reduced motion leaves out. The line that cuts the window follows how much is sent, 250ms behind.
+
+Between a whole picture and a crop, the picture glides between its mat and the whole Frame in 500ms, while the rest of it fades in or out on the wall in 300ms. While cropping, "Start over" takes 350ms, a double click or a double tap 250ms, and the buttons and the keys 150ms. The picture follows a drag, a pinch, the wheel, and the slider at once.
+
+Between the two steps, the Frame glides to its other place and size in 550ms while the label grows into the card with the details, as for [the edit form](#the-edit-form), and back the same way. What a crop leaves out on the wall fades out first, and on the way back comes last. The form and the list of folders grow into each other in the same way and time.
+
+Once the picture is added, the form becomes the label of the work in 550ms, as when the form or the panel with the mats closes: the card shrinks to the size of the label, the fields fade out first, and the words of the label fade in. The buttons under it come up with its foot and fade in. The card that tells that the picture was added comes last, because it is the news: it rises 28px and fades in, from 440ms on, in another 440ms. On the way back to the wall it goes down again and fades out in 220ms, while the label shrinks. Meanwhile the frame takes the shape of the picture, which grows out of its mat and is never stretched. The page waits for the picture of the work first, for at most 1.5 seconds.
+
+Leaving without adding it steps back to the wall as [closing an artwork](#opening-and-closing-an-artwork) does, in the same 800ms. The picture has no place there, so the Frame shrinks where it hangs and fades out, after the card has shrunk back into its side.
 
 ## The panel with the mats
 
@@ -58,7 +74,7 @@ What hung before stays up while the new wall loads, for at most 700ms, and then 
 
 ## Words that come and go
 
-What an empty wall says fades in over 350ms, 250ms after the art starts to go, and stays up while more letters match nothing either. It fades out in 250ms as the art comes back. Notices by the ledge, and what the filter drawer and the lookup say when they find nothing or something went wrong, fade in over 350ms at once. Words about loading wait 400ms first (`appearing.css`).
+What an empty wall says fades in over 350ms, 250ms after the art starts to go, and stays up while more letters match nothing either. It fades out in 250ms as the art comes back. Notices by the ledge, the words over the wall while a file is dragged over it, what Artwall says after each try while it can only read the art folder, and what the filter drawer and the lookup say when they find nothing or something went wrong, fade in over 350ms at once. Words about loading wait 400ms first (`appearing.css`).
 
 ## Another mat
 

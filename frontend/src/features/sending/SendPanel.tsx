@@ -196,7 +196,7 @@ export default function SendPanel({
   ref,
 }: SendActionProps & { ref?: Ref<HTMLElement> }) {
   const headingId = useId();
-  const { frame, sender, error, retry, cancel } = sending;
+  const { frame, sender, error, retry, cancel, matsNote } = sending;
   return (
     <section
       ref={ref}
@@ -225,6 +225,16 @@ export default function SendPanel({
           <p className="send-unconnected">
             <b>No Frame is connected yet</b>
             You can already see how a mat looks.
+          </p>
+        )}
+        {frame && matsNote === "none" && (
+          <p role="status" className="send-note">
+            This Frame offers no mats, so the rest of its screen stays black.
+          </p>
+        )}
+        {frame && matsNote === "unknown" && (
+          <p role="status" className="send-note">
+            This Frame has not told its mats yet, so the work starts without one.
           </p>
         )}
         {sender && <MatChoices sender={sender} sending={sending} />}

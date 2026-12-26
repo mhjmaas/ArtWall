@@ -1,0 +1,120 @@
+/* The mat of the Frame while its picture is on its way. The window has the place and
+   the edge that the picture gets (framed-picture.css), so nothing jumps when it comes. */
+
+@layer components {
+  /* No window yet, so only the frame's lip shades the board. */
+  :is(.adding-frame, .adding-hung)
+    [data-picture="loading"]
+    .picture-opening::after {
+    width: 100%;
+    height: 100%;
+    box-shadow:
+      inset 2px 3px 5px rgb(0 0 0 / 0.42),
+      inset 0 0 1px rgb(0 0 0 / 0.6);
+  }
+
+  .mat-window,
+  .mat-cut {
+    position: absolute;
+    inset: 0;
+    width: calc(
+      (100% - 2 * var(--mat-width)) *
+        min(1, var(--artwork-ratio) / var(--picture-ratio))
+    );
+    height: calc(
+      (100% - 2 * var(--mat-width)) *
+        min(1, var(--picture-ratio) / var(--artwork-ratio))
+    );
+    margin: auto;
+  }
+
+  /* The board behind the mat. */
+  .mat-window {
+    background: color-mix(in srgb, var(--mat-color) 94%, var(--color-screen));
+    box-shadow:
+      inset 2px 3px 5px rgb(0 0 0 / 0.42),
+      inset 0 0 1px rgb(0 0 0 / 0.6),
+      0 0 0 2px rgb(255 255 255 / 0.75),
+      0 0 0 3px rgb(0 0 0 / 0.14);
+    animation: appear var(--duration-part) ease-out backwards;
+  }
+
+  .mat-window[data-over] {
+    animation: mat-window-goes var(--duration-part) ease-out forwards;
+  }
+
+  @keyframes mat-window-goes {
+    to {
+      opacity: 0;
+    }
+  }
+
+  /* The knife goes around from the top left corner. The pale edge keeps the line in view
+     on a dark mat. */
+  .mat-cut {
+    overflow: visible;
+    fill: none;
+  }
+
+  .mat-cut rect {
+    stroke-dasharray: 100;
+    transition: stroke-dashoffset var(--duration-ink) linear;
+  }
+
+  .mat-cut-edge {
+    stroke: rgb(255 255 255 / 0.75);
+    stroke-width: 5px;
+  }
+
+  .mat-cut-line {
+    stroke: var(--color-ink);
+    stroke-width: 2px;
+  }
+
+  /* Light from a window that passes over the board, once the wait is long enough to
+     notice. */
+  .mat-daylight {
+    position: absolute;
+    inset: 0 -30%;
+    background: linear-gradient(
+      112deg,
+      transparent 30%,
+      rgb(0 0 0 / 0.06) 42%,
+      rgb(255 255 255 / 0.4) 48%,
+      rgb(255 255 255 / 0.4) 54%,
+      rgb(0 0 0 / 0.06) 60%,
+      transparent 72%
+    );
+    transform: translateX(-75%);
+    animation: mat-daylight 3.2s 400ms var(--ease-glide) infinite;
+  }
+
+  @keyframes mat-daylight {
+    to {
+      transform: translateX(75%);
+    }
+  }
+
+  /* The picture that was waited for. */
+  .picture-arrives {
+    animation: appear var(--duration-part) ease-out backwards;
+  }
+
+  /* A picture that needs no mat fills the screen as the mat slides off it, and what is
+     behind it only turns black after that. */
+  .adding-frame[data-fits] .picture-opening img {
+    clip-path: inset(var(--mat-width));
+  }
+
+  .adding-frame[data-fits] .picture-opening[data-screen="bare"] {
+    transition:
+      --mat-width var(--duration-mat) var(--ease-settle),
+      background-color 0s var(--duration-mat);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mat-daylight {
+      display: none;
+    }
+  }
+}

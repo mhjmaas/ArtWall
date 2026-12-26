@@ -21,7 +21,7 @@ Where code lives, so that a file is found by its name and the folder it is in. T
 
 - **Group by feature, not by kind of file.** Code that changes together lives together: a backend package per domain and a frontend folder per feature, named with the terms in [`GLOSSARY.md`](GLOSSARY.md) (`lookup`, `sending`, `saved_searches`, `random-work`). Folders such as `utils/` or `helpers/` that collect unrelated code are not allowed. A layer of shared code is allowed, and it holds only code that more than one feature uses.
 - **A folder holds about 20 source files at most.** Past that it gets subfolders, named after its sub-features or, inside a frontend feature, after the kind of file (`components/`, `hooks/`, `lib/`). Do not add a subfolder for two or three files.
-- **The folder names the context, so the file name does not repeat it.** Write `catalog/codec.py` rather than `catalog/catalog_codec.py`, and `features/sending/api.ts` rather than `features/sending/sendApi.ts`. A React component or hook file keeps the name of what it exports (`features/edit/EditForm.tsx`, `features/wall/hooks/useWallScroll.ts`).
+- **The folder names the context, so the file name does not repeat it.** Write `catalog/codec.py` rather than `catalog/catalog_codec.py`, and `features/sending/api.ts` rather than `features/sending/sendApi.ts`. A React component or hook file keeps the name of what it exports (`features/edit/DetailsCard.tsx`, `features/wall/hooks/useWallScroll.ts`).
 - **Dependencies point one way, and tooling checks it.** Shared code depends on no feature, and only the app layer puts features together. Frontend features never import one another. Backend packages may import only packages below them, in the order that the import contract declares. A cycle between packages or features is a structural bug. Fix it by moving the shared piece down, not by importing it inside a function.
 - **No barrel files.** An `__init__.py` holds only the package's docstring, and there is no `index.ts` that re-exports a folder. Import a module from the file that defines it.
 - **Tests mirror the code they test.** Backend unit and API tests sit in `backend/tests/<package>/`, and frontend tests sit next to their file. Browser tests that run the backend and the frontend together are a part of their own, in `e2e/` (see [End-to-end tests](#end-to-end-tests)).
@@ -125,7 +125,7 @@ frontend/src/
 - **Imports use the `@/` alias** for `src/` (`@/lib/api`, `@/features/edit/useEditing`), configured in both `tsconfig.json` and `vite.config.ts`. Use a relative `./` import only within the same folder.
 - **No `index.ts` barrel files.** Bulletproof React has stopped recommending them, because they get in the way of Vite's tree-shaking. Import each file directly.
 - **Stylesheets live with their feature, and `app/index.css` imports them all,** so the order of the cascade stays in one place. A component never imports a stylesheet itself.
-- **Frontend tests sit next to the file they test**, as `EditForm.test.tsx` beside `EditForm.tsx`.
+- **Frontend tests sit next to the file they test**, as `DetailsCard.test.tsx` beside `DetailsCard.tsx`.
 
 ### TypeScript
 

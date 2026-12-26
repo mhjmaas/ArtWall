@@ -4,6 +4,10 @@ import PassingFrames from "@/components/PassingFrames";
 import Logo from "@/components/Logo";
 import { askQueue } from "@/features/curator/queueApi";
 import ModelPanel from "@/features/curator/ModelPanel";
+import {
+  useFilePicker,
+  type StartAdding,
+} from "@/features/adding/useFilePicker";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import ListsPanel, { type ProposalWords } from "@/features/lists/ListsPanel";
 import { useProposing } from "@/features/lists/useProposing";
@@ -12,9 +16,11 @@ import type { Frames } from "@/hooks/useFrames";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
 import SourcesStep from "@/features/lookup/sources/SourcesStep";
 import ScanProgress from "@/features/first-setup/ScanProgress";
+import FirstPicture from "@/features/first-setup/FirstPicture";
 import StepPanel from "@/features/first-setup/StepPanel";
 import type { Step } from "@/features/first-setup/api";
 import { stepWords } from "@/features/first-setup/stepWords";
+import { useArtFound } from "@/features/first-setup/useArtFound";
 import { useFirstScan } from "@/features/first-setup/useFirstScan";
 import { useStepSide } from "@/features/first-setup/useStepSide";
 import type { FirstSetup } from "@/features/first-setup/useFirstSetup";
@@ -28,6 +34,10 @@ interface FirstSetupScreenProps {
   onLater: () => void;
   /** Leave for the Curator's page, once it has started. */
   onCurating: () => void;
+  /** Add a picture from the first step, and come back to it. */
+  addInStep: StartAdding;
+  /** Finish the setup, and add a picture as from the wall. */
+  addAtEnd: StartAdding;
 }
 
 /** Where a step leads: back, past it, or on. */
@@ -58,9 +68,13 @@ export default function FirstSetupScreen({
   frames,
   onLater,
   onCurating,
+  addInStep,
+  addAtEnd,
 }: FirstSetupScreenProps) {
   const scan = useFirstScan();
-  const scanning = scan?.running ?? false;
+  const found = useArtFound(scan);
+  const scanning = found?.is === "scanning";
+  const snapshot = scan?.snapshot ?? null;
   const curatorModel = useCuratorModel();
   const proposing = useProposing();
   const [startProblem, setStartProblem] = useState<string | null>(null);
@@ -71,6 +85,8 @@ export default function FirstSetupScreen({
   const { progress, goTo } = setup;
   const step = progress?.step ?? "folders";
   const from = useStepSide(progress && step);
+  // Here, so that a choice of a file stays open when copied art changes the step.
+  const picker = useFilePicker(step === "ready" ? addAtEnd : addInStep);
   const leave = (to: Step) => {
     if (to !== "model" && to !== "frame") {
       setMeanwhile(false);
@@ -98,8 +114,9 @@ export default function FirstSetupScreen({
     );
   };
 
-  if (!progress) {
-    // Until it is known which step the user was at.
+  const needsArt = step === "folders" || step === "ready";
+  if (!progress || (needsArt && !found)) {
+    // Until it is known which step the user was at, and what that says.
     return (
       <div className="wall-surface first-setup">
         <Logo place="corner" />
@@ -123,7 +140,7 @@ export default function FirstSetupScreen({
   let ways: Ways = {};
   switch (step) {
     case "folders":
-      if (scanning && scan) {
+      if (found?.is === "scanning" && scan) {
         panel = (
           <ScanProgress
             found={scan.found}
@@ -133,8 +150,16 @@ export default function FirstSetupScreen({
             }}
           />
         );
-      } else if (scan) {
-        panel = <FirstSetupFolders />;
+      } else if (found?.is === "nothing") {
+        panel = <FirstPicture onAdd={picker.open} />;
+        ways = { skip: "frame" };
+      } else if (found) {
+        panel = (
+          <FirstSetupFolders
+            snapshot={snapshot}
+            onAddAnother={found.is === "first-picture" ? picker.open : null}
+          />
+        );
         ways = { next: "frame" };
       }
       break;
@@ -198,6 +223,8 @@ export default function FirstSetupScreen({
           frame={frames.favorite?.name ?? null}
           model={model}
           onChange={goTo}
+          snapshot={snapshot}
+          onAdd={found?.is === "nothing" ? picker.open : null}
           onWall={() => finishing(onLater)}
           busy={starting || setup.busy}
           onStart={startCurating}
@@ -218,7 +245,8 @@ export default function FirstSetupScreen({
       words={stepWords(step, {
         hasFrame: frames.favorite !== null,
         model,
-        scanning,
+        // The other steps do not wait until it is known.
+        found: found ?? { is: "art" },
         pictures: scan?.count ?? null,
       })}
       onBack={back && (() => leave(back))}
@@ -228,6 +256,7 @@ export default function FirstSetupScreen({
       problem={startProblem ?? setup.problem}
     >
       {panel}
+      {picker.input}
     </FirstSetupPage>
   );
 }

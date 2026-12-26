@@ -26,6 +26,8 @@ class SetupProgress:
     step: Step | None = None
     # The works that the Curator tried first, in their order.
     tried: tuple[str, ...] = field(default_factory=tuple)
+    # The works that were added in Artwall before the setup was finished.
+    added: tuple[str, ...] = field(default_factory=tuple)
 
 
 _FORM = TypeAdapter(SetupProgress)
@@ -45,6 +47,12 @@ class SetupStore:
         except FileNotFoundError:
             return SetupProgress()
 
+    def is_at_start(self) -> bool:
+        """Tell whether the user is still at the first step, which tells what art was
+        found. Its address opens it without keeping a step."""
+        progress = self.get()
+        return not progress.finished and progress.step in (None, "folders")
+
     def go_to(self, step: Step) -> SetupProgress:
         """Keep the step that the user is at, to go on there later."""
         return self._change(lambda progress: replace(progress, step=step))
@@ -54,6 +62,13 @@ class SetupStore:
         return self._change(
             lambda progress: replace(progress, step="tried", tried=tuple(works))
         )
+
+    def note_added(self, work: str) -> None:
+        """Keep that a work was added in Artwall, until the setup is finished."""
+        with self._lock:
+            progress = self.get()
+            if not progress.finished:
+                self.file.write(replace(progress, added=(*progress.added, work)))
 
     def finish(self) -> SetupProgress:
         """Keep that the setup is finished, so that it is not offered again."""

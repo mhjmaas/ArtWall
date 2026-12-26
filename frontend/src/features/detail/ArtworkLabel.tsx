@@ -69,6 +69,8 @@ export default function ArtworkLabel({
   const complete = "description" in artwork;
   const style = complete ? artwork.style : null;
   const description = complete ? artwork.description : null;
+  // Other pictures, such as photos of a family, have none to look for.
+  const lacksArtist = !artist && complete && artwork.kind === "art";
 
   return (
     <section
@@ -79,19 +81,21 @@ export default function ArtworkLabel({
       <h1 className="m-0 text-[1.6875rem] font-bold leading-[1.12] tracking-[-0.015em] text-balance">
         {artwork.title}
       </h1>
-      <p className="mb-0 mt-1.5 text-[1.1875rem] font-semibold leading-[1.3]">
-        {artist ? (
-          <button
-            type="button"
-            className="label-link label-link-quiet"
-            onClick={() => onOpenWall({ selectedArtists: [artist] })}
-          >
-            {artist}
-          </button>
-        ) : (
-          UNKNOWN_ARTIST
-        )}
-      </p>
+      {(artist || lacksArtist) && (
+        <p className="mb-0 mt-1.5 text-[1.1875rem] font-semibold leading-[1.3]">
+          {artist ? (
+            <button
+              type="button"
+              className="label-link label-link-quiet"
+              onClick={() => onOpenWall({ selectedArtists: [artist] })}
+            >
+              {artist}
+            </button>
+          ) : (
+            UNKNOWN_ARTIST
+          )}
+        </p>
+      )}
       {artwork.year !== null && (
         <p className="m-0 text-[1.1875rem] leading-[1.3]">{artwork.year}</p>
       )}
@@ -184,7 +188,7 @@ export default function ArtworkLabel({
           onClick={() => onEdit?.()}
         >
           <PencilIcon />
-          {artist ? "Edit" : "Add details"}
+          {lacksArtist ? "Add details" : "Edit"}
         </button>
       </div>
       <div

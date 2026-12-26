@@ -14,6 +14,7 @@ from artwall.sending.frames.knowledge import Knowledge
 from artwall.sending.frames.problems import for_log, while_sending
 from artwall.sending.frames.records import StoredFrame, Trial
 from artwall.sending.frames.sending import FrameSending
+from artwall.sending.frames.starting_mat import start_mat
 from artwall.sending.frames.store import FrameStore
 from artwall.sending.samsung.protocol import FrameError
 from artwall.sending.samsung.tv import Library
@@ -39,7 +40,11 @@ class Trying:
         self._choose = choose
 
     async def show(self, frame_id: str) -> None:
-        """Show one of the user's works, and keep what was there. Raises SendError."""
+        """Show one of the user's works, and keep what was there. Raises SendError.
+
+        The work starts with the mat that the send panel would start with on this
+        Frame. This does not count as the last mat sent.
+        """
         artwork = await asyncio.to_thread(self._choose)
         if artwork is None:
             raise FrameProblem(
@@ -48,6 +53,7 @@ class Trying:
                 "Artwall has to find your art first.",
             )
         frame = self._store.get().get(frame_id)
+        mat = start_mat(frame, artwork)
         contact = self._contacts.of(frame)
         async with contact.turn:
             await self._contacts.ready(frame)
@@ -58,7 +64,7 @@ class Trying:
             known = {
                 one.content_id for one in self._knowledge.learn(frame_id, before).sent
             }
-        work = await self._sending.send(frame_id, artwork, None, on_trial=True)
+        work = await self._sending.send(frame_id, artwork, mat, on_trial=True)
         trial = Trial(
             content_id=work.content_id,
             artwork_id=work.artwork_id,

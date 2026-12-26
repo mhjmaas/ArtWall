@@ -9,8 +9,15 @@ import {
   type CompleteArtwork,
   type SingleField,
 } from "@/lib/completeArtwork";
-import { draftOf, withName, withoutName, type Draft } from "./editRules";
-import { NO_FILLS, type Fill, type FormValues } from "./foundValues";
+import { withName, withoutName } from "./editRules";
+import type { ChangedElsewhere, Resumed } from "./editSession";
+import { draftOf, startOf, type Draft } from "./formStart";
+import {
+  NO_FILLS,
+  type Fill,
+  type FormValues,
+  type FoundIn,
+} from "./foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 import { nameKey } from "@/lib/searchText";
 
@@ -18,24 +25,17 @@ const KEY_START = "artwall-draft:";
 /** The oldest ones go, so that the browser's storage does not fill up. */
 const MOST = 50;
 
-export interface StoredDraft extends FormValues {
+/** What is in a form, and what the user started from, to tell what they changed. */
+export interface StoredForm extends FormValues {
+  before: Draft;
+}
+
+export interface StoredDraft extends StoredForm {
   /** Where the browser keeps it. */
   key: string;
   /** Where the files of the artwork were. */
   paths: string[];
   savedAt: number;
-  /** What the user started from, to tell what they changed. */
-  before: Draft;
-}
-
-/** What somebody else changed, in a field that the draft changes too. */
-export type ChangedElsewhere = Partial<Record<SingleField, string>>;
-
-/** What goes into the form to go on with a draft. */
-export interface ResumedDraft extends FormValues {
-  elsewhere: ChangedElsewhere;
-  /** What the user started from, also after going on more than once. */
-  before: Draft;
 }
 
 const storedDrafts = () => draftKeys().flatMap((key) => readDraft(key) ?? []);
@@ -80,6 +80,33 @@ export async function findFormerDraft(
   return null;
 }
 
+/** A form in a shape that JSON can hold. */
+export function writtenForm({ before, draft, fills }: StoredForm) {
+  return {
+    before,
+    draft,
+    fills: {
+      fields: fills.fields,
+      tags: [...fills.tags],
+      collections: [...fills.collections],
+    },
+  };
+}
+
+/** Read a form that was written, or return null when another version of Artwall wrote
+ * something else. */
+export function readForm(written: unknown): StoredForm | null {
+  if (
+    !isRecord(written) ||
+    !isDraft(written.before) ||
+    !isDraft(written.draft)
+  ) {
+    return null;
+  }
+  const { before, draft, fills } = written;
+  return { before, draft, fills: fillsFrom(fills) };
+}
+
 export function keepDraft(
   original: CompleteArtwork,
   before: Draft,
@@ -88,9 +115,7 @@ export function keepDraft(
   const stored = {
     paths: original.places.map(({ relative_path: path }) => path),
     savedAt: Date.now(),
-    before,
-    draft,
-    fills: { fields: fills.fields, tags: [...fills.tags] },
+    ...writtenForm({ before, draft, fills }),
   };
   try {
     window.localStorage.setItem(
@@ -121,8 +146,15 @@ export function forgetDraft({ id }: CompleteArtwork): void {
 export function resumeDraft(
   artwork: CompleteArtwork,
   { before, draft, fills }: StoredDraft,
-): ResumedDraft {
-  const now = draftOf(artwork);
+): Resumed {
+  return resumedFrom(draftOf(startOf(artwork)), { before, draft, fills });
+}
+
+/** Put what the user changed before in a form that starts with these values now. */
+export function resumedFrom(
+  now: Draft,
+  { before, draft, fills }: StoredForm,
+): Resumed {
   const elsewhere: ChangedElsewhere = {};
   const startedFrom: Draft = { ...now };
   const resumed: Draft = {
@@ -186,15 +218,11 @@ function draftKeys(): string[] {
 function readDraft(key: string): StoredDraft | null {
   try {
     const stored: unknown = JSON.parse(window.localStorage.getItem(key) ?? "");
-    if (
-      !isRecord(stored) ||
-      typeof stored.savedAt !== "number" ||
-      !isDraft(stored.before) ||
-      !isDraft(stored.draft)
-    ) {
+    const form = readForm(stored);
+    if (!isRecord(stored) || typeof stored.savedAt !== "number" || !form) {
       return null;
     }
-    const { savedAt, before, draft } = stored;
+    const { savedAt } = stored;
     // An older Artwall kept the one path that the artwork had.
     const { paths = [stored.path] } = stored;
     if (!isStringArray(paths)) {
@@ -204,9 +232,7 @@ function readDraft(key: string): StoredDraft | null {
       key,
       paths,
       savedAt,
-      before,
-      draft,
-      fills: fillsFrom(stored.fills),
+      ...form,
     };
   } catch {
     // Storage is blocked, or another version of Artwall wrote something else.
@@ -233,17 +259,23 @@ function isDraft(value: unknown): value is Draft {
 }
 
 function fillsFrom(value: unknown): FormValues["fills"] {
+  if (!isRecord(value)) {
+    return NO_FILLS;
+  }
+  // An older Artwall found no collections.
+  const { fields, tags, collections = [] } = value;
   if (
-    !isRecord(value) ||
-    !isRecord(value.fields) ||
-    !Object.values(value.fields).every(isFill) ||
-    !Array.isArray(value.tags) ||
-    !value.tags.every(isTagFill)
+    !isRecord(fields) ||
+    !Object.values(fields).every(isFill) ||
+    !Array.isArray(tags) ||
+    !tags.every(isNameFill) ||
+    !Array.isArray(collections) ||
+    !collections.every(isNameFill)
   ) {
     // The values themselves are worth more than where they came from.
     return NO_FILLS;
   }
-  return { fields: value.fields, tags: new Map(value.tags) };
+  return { fields, tags: new Map(tags), collections: new Map(collections) };
 }
 
 function isFill(value: unknown): value is Fill {
@@ -256,9 +288,9 @@ function isFill(value: unknown): value is Fill {
   );
 }
 
-function isTagFill(
+function isNameFill(
   value: unknown,
-): value is [string, Pick<Fill, "reference" | "source">] {
+): value is [string, FoundIn] {
   return (
     Array.isArray(value) &&
     value.length === 2 &&
@@ -267,7 +299,7 @@ function isTagFill(
   );
 }
 
-function isFound(value: unknown): value is Pick<Fill, "reference" | "source"> {
+function isFound(value: unknown): value is FoundIn {
   return (
     isRecord(value) &&
     typeof value.reference === "string" &&

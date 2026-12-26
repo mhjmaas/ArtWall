@@ -1,16 +1,17 @@
 import type { ReactNode, Ref } from "react";
 import { chosenResult } from "@/features/edit/chosenResult";
-import EditForm from "@/features/edit/EditForm";
+import DetailsCard from "@/features/edit/DetailsCard";
 import FillBox from "@/features/edit/FillBox";
+import { asItsFolder } from "@/features/edit/folderKind";
 import { searchWords } from "@/features/edit/foundValues";
 import LookupPanel from "@/features/lookup/LookupPanel";
-import type { EditForm as EditFormState } from "@/features/edit/useEditing";
+import type { EditForm } from "@/features/edit/useEditing";
 import type { Lookup } from "@/features/lookup/useLookup";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
 
 interface EditPanelsProps {
   formId: string;
-  form: EditFormState;
+  form: EditForm;
   stops: number;
   formRef: Ref<HTMLElement>;
   lookup: Lookup;
@@ -37,10 +38,13 @@ export default function EditPanels({
   return (
     <>
       {(!open || beside) && (
-        <EditForm
+        <DetailsCard
           ref={formRef}
           id={formId}
+          heading="Edit details"
+          note="Saved in Artwall only. Your picture file never changes."
           form={form}
+          folderKind={asItsFolder(form.original.folder_kind)}
           stops={stops}
           chosen={chosen}
           lookupOpen={open}

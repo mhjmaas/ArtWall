@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RandomChoice } from "@/lib/api";
 import {
-  artworkBehindSetup,
   isMoveHeld,
+  isOnePageFurther,
   pushEntry,
   replaceAddress,
   replaceArtwork,
@@ -12,6 +12,7 @@ import {
   setupDepth,
   wasOpenedFromWall,
 } from "@/lib/navigation/historyEntry";
+import { anchorAtStart } from "@/lib/navigation/keptPlace";
 import {
   anchorFor,
   centered,
@@ -21,11 +22,17 @@ import {
 } from "@/lib/navigation/navigationView";
 import {
   currentLocation,
-  type AppLocation,
   detailPath,
+  isWall,
+  isWallWith,
   wallPath,
 } from "@/lib/navigation/routing";
-import { pageOpeners } from "./pageOpeners";
+import {
+  leaveEmptyAdding,
+  pageOpeners,
+  startAt,
+  stillAddingAfter,
+} from "./pageOpeners";
 import { useArtworkEntry } from "./useArtworkEntry";
 import { useDetailCheck } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
@@ -39,42 +46,27 @@ import type { Grouping, SectionId } from "@/lib/wallGroups";
 import { positionOf, sectionAt } from "@/lib/wallPlaces";
 import {
   initialFilters,
-  initialWallState,
   type ChangeFilters,
   type FilterState,
 } from "@/lib/wallState";
 
-/** Whether an address is that of the wall with these filters. */
-function isWallWith(filters: FilterState, location: AppLocation): boolean {
-  const { detail, setup, curator, firstSetup } = location;
-  const onPage = detail || setup || curator || firstSetup;
-  return !onPage && wallPath(location.filters) === wallPath(filters);
-}
-
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
  * The wall's entry holds the filters and the anchor. A detail page is one entry
- * after it, whichever artworks it goes on to, and so are Settings and the Curator's
- * page, which Settings can take the place of. Settings has an entry for each level
- * that the user goes deeper in it.
+ * after it, whichever artworks it goes on to, and so are adding a picture, Settings,
+ * and the Curator's page, which Settings can take the place of. Settings has an entry
+ * for each level that the user goes deeper in it.
  * Filters that cover the wall are one entry after it too, so that Back closes them.
  * The wall keeps what was chosen.
  */
 export function useNavigation() {
   const [startLocation] = useState(currentLocation);
-  const [startView] = useState<View>(() => ({
-    ...WALL,
-    detail: openedArtwork(startLocation),
-    setup: startLocation.setup,
-    curator: startLocation.curator,
-    firstSetup: startLocation.firstSetup,
-    finding: savedPair().sheetOver !== undefined,
-  }));
+  const [startView] = useState(() => startAt(startLocation));
   const [view, setView] = useState(startView);
-  const [startAnchor] = useState(() => anchorFor(startLocation, initialWallState));
+  const [chosenGroup, storeGroup] = useChosenGroup();
+  const [startAnchor] = useState(() => anchorAtStart(startLocation, chosenGroup));
   // On a detail page its artwork is the anchor, so loading follows that.
   const anchorRef = useRef(startAnchor);
-  const [chosenGroup, storeGroup] = useChosenGroup();
   const wall = useWallData(startLocation.filters, chosenGroup, anchorRef);
   const { filters, state } = wall;
   // Why the detail page closed by itself.
@@ -96,6 +88,12 @@ export function useNavigation() {
     wallEntry.cancel();
     goingBackRef.current = false;
     setupEntries.arrived();
+    const stillAdding = stillAddingAfter(view);
+    if (stillAdding) {
+      setView(stillAdding);
+      return;
+    }
+    leaveEmptyAdding();
     const location = currentLocation();
     const shown = view.detail?.artworkId ? artworkEntry.shown() : null;
     if (shown && view.detail?.artworkId) {
@@ -139,24 +137,23 @@ export function useNavigation() {
       after?.();
       return;
     }
-    const { detail, curator, firstSetup } = location;
+    const { curator, firstSetup, adding, addingInSetup } = location;
     wall.returnTo(location.filters, anchorFor(location, state));
     const staysOpen =
-      view.finding &&
-      before.sheetOver === undefined &&
-      !detail &&
-      !location.setup &&
-      !curator &&
-      !firstSetup;
+      view.finding && before.sheetOver === undefined && isWall(location);
     setView({
       ...WALL,
       detail: openedArtwork(location),
       setup: location.setup,
       curator,
       firstSetup,
+      adding,
+      addingInSetup,
       finding: covering || staysOpen,
     });
   };
+  useEffect(leaveEmptyAdding, []);
+
   const followHistoryRef = useRef(followHistory);
   followHistoryRef.current = followHistory;
   const wallReturnRef = useRef(wallReturn);
@@ -180,14 +177,14 @@ export function useNavigation() {
 
   const changeFilters: ChangeFilters = (next, typing) => {
     wall.restart(next, null, typing);
-    wallEntry.saveSoon();
+    wallEntry.filtersChanged();
   };
 
   /** Group the wall by something else, from its start. */
   const chooseGroup = (group: Grouping) => {
     storeGroup(group);
     wall.regroup(group);
-    wallEntry.saveSoon();
+    wallEntry.movedOnWall();
   };
 
   /** Open the filters, with a history entry when they cover the wall. */
@@ -295,6 +292,7 @@ export function useNavigation() {
     filters,
     openPage,
     setView,
+    goingBackRef,
   });
 
   /** Open a work that the Curator finished, one entry after its page. */
@@ -307,6 +305,17 @@ export function useNavigation() {
       centered(artworkId, positionOf(state, { artworkId })),
     );
     setView({ ...WALL, detail: { artworkId, error: null } });
+  };
+
+  /** Open the work that a picture became or was already, in the place of adding it. */
+  const openAdded = (artworkId: string) => {
+    replaceEntry(
+      { openedFromWall: wasOpenedFromWall() },
+      detailPath(artworkId, filters),
+    );
+    // It stays open when the search or the filters leave it out.
+    editedRef.current = artworkId;
+    showDetail(artworkId, true, null, undefined);
   };
 
   /** Go on to another artwork in place of the current one. */
@@ -374,11 +383,14 @@ export function useNavigation() {
     if (goingBackRef.current || setupEntries.isGoingBack()) {
       return;
     }
-    if (wasOpenedFromWall() || artworkBehindSetup() !== null) {
+    if (isOnePageFurther()) {
       goingBackRef.current = true;
       // Out of Settings at once, from however deep in it.
       window.history.go(-1 - setupDepth());
       return;
+    }
+    if (view.addingInSetup) {
+      return pages.startFirstSetup();
     }
     const artworkId = view.detail?.artworkId;
     const expected = view.chosen?.position;
@@ -398,9 +410,16 @@ export function useNavigation() {
     };
     if (outside) {
       anchorRef.current = null;
-      leave();
+      if (view.adding) {
+        wallReturn.close(leave);
+      } else {
+        leave();
+      }
     } else {
-      wallReturn.close(leave);
+      wallReturn.close(() => {
+        leave();
+        wallEntry.movedOnWall();
+      });
     }
   };
 
@@ -451,7 +470,7 @@ export function useNavigation() {
     saveWallSoon: () => {
       // Not over the address of the work that the wall is on its way to.
       if (!view.trip?.fromDetail) {
-        wallEntry.saveSoon();
+        wallEntry.movedOnWall();
       }
     },
     changeFilters,
@@ -472,6 +491,7 @@ export function useNavigation() {
     closePage,
     setupWays: setupEntries.ways,
     openDetailFromCurator,
+    openAdded,
     openWall,
     loadAnew,
   };

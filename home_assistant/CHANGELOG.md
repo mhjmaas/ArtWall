@@ -2,10 +2,64 @@
 
 ## Unreleased
 
+Added:
+
+- Add a picture from Artwall itself, with the plus beside **Random work**, from the menu on a
+  phone, or by dropping a file anywhere on the wall. An empty wall offers it too. When
+  Artwall can only read your art, it says so first, and what to allow. Choose a folder,
+  fill in what you know or look it up, and it hangs on the wall at once. Your file is saved
+  as it is, named after the artist and the title, and never takes the place of another one.
+- Make a folder while you add a picture, or choose an empty one, and say what it holds: art,
+  AI images, or something else. So the first picture of all can be added in Artwall too.
+- Crop a picture to 16:9 while you add it, so that it fills your Frame. Zoom and move it with
+  the mouse, your fingers, or the keyboard. The crop is saved as a new JPEG, without the date
+  and location of a photo.
+- A large picture that takes a moment to show has its mat on the Frame from the start, with a
+  window in the shape of the picture. For a TIFF, a line cuts that window while it is sent.
+- Adding gets through a connection that drops and a restart of Artwall: it tries again by
+  itself, and shows how far your picture is. When a folder is gone, a disk is full, or your
+  drive is not connected, it says which, and keeps all that you filled in.
+- Leaving a picture halfway asks before your crop or what you filled in is lost. When the
+  page goes away by itself, as with Home Assistant's sidebar, the next **Add a picture** on
+  the same device offers to go on with it, for a day.
+- A picture that is on your wall already is never added twice: Artwall shows you the work, and
+  you can add a crop of it. The file of a missing work brings that work back, with its
+  details, favorite, and notes, and it does not become art because of its new folder.
+- When a picture that you add hangs already in another file, such as a smaller one or a
+  crop, Artwall says **You may have this already** and shows that work. You can open it,
+  take over its details, or just go on. While it is still checking, it says so. For this
+  Artwall looks at all your art once, in the background. With a large collection on a
+  network drive that can take hours, and until then it only recognizes what it has looked
+  at.
+- Start without any art: the first-time setup offers to add your first picture, and notices
+  art that you copy meanwhile. If you connect a model, the Curator starts by itself with the
+  first work of art that you add.
+- The wall opens where you left it on that device, also after you closed the browser or
+  looked at something else in Home Assistant. The logo now glides back along the wall to
+  the start, and on a phone **Back to the start** in the menu does the same.
+
+Changed:
+
+- A work that does not have the shape of the TV starts with a mat when you send it: the one
+  it has on that Frame, or else the last one that you sent there, or else Shadowbox in
+  Polar. You can still choose another, or none.
+- **Kind** is the first thing in the form with details, with **Art**, **AI image**, and
+  **Other** to press. The one that a picture has from its folder is paler, and pressing your
+  own choice again goes back to it.
+- An AI image or another picture without an artist no longer says **Artist unknown** on its
+  page.
+- Artwall is no longer marked as experimental in Home Assistant.
+
+- A number after the year in a file name, as in `Gustav Klimt - The Kiss (1908) (2).jpg`,
+  no longer keeps Artwall from reading the year.
+
 Fixed:
 
 - One picture of more than about 179 million pixels no longer keeps Artwall from finding
   any art. It hangs without a thumbnail, because Artwall cannot open it.
+- On the Curator's page, long titles under **Also at work** no longer run off the label.
+- The time left on the Curator's page no longer counts the time that the Curator stood still.
+  After a pause, or when you marked the next folder hours later, it could say weeks.
 
 ## 0.4.0
 

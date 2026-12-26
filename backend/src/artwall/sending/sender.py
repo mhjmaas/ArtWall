@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Literal, Protocol
 
 from artwall.artworks.record import ArtworkRecord
+
+# Whether the TV listed its mats.
+MatsStatus = Literal["listed", "none", "unknown"]
 
 
 class SendError(Exception):
@@ -50,6 +53,15 @@ class SenderDescription:
     mat_colors: tuple[MatColor, ...]
     default_mat_type: str | None
     """The mat that a color is shown on before a type is chosen."""
+    mats_status: MatsStatus
+    """Whether the TV listed its mats: 'listed' when it listed some, 'none' when
+    it listed none (or only one of the two lists), 'unknown' when they have not
+    been asked for yet."""
+    start_mat: Mat | None = None
+    """The mat that a work starts with. None is no mat."""
+    remembered_mat: Mat | None = None
+    """The last mat sent to this Frame, with any work. A color that is picked while
+    there is no mat goes on its type, and a type gets its color."""
 
 
 @dataclass(frozen=True)
@@ -79,8 +91,12 @@ class SendResult:
 class Sender(Protocol):
     """Sends artwork to one Frame."""
 
-    async def describe(self) -> SenderDescription:
-        """Tell what can be chosen. Raises SendError when that is not known."""
+    async def describe(self, artwork: ArtworkRecord | None = None) -> SenderDescription:
+        """Tell what can be chosen. Raises SendError when that is not known.
+
+        When an artwork is given, the answer includes the mat that it starts
+        with on this Frame.
+        """
         ...
 
     async def send(self, artwork: ArtworkRecord, options: SendOptions) -> SendResult:

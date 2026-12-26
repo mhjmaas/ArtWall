@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import random
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from pathlib import Path
@@ -138,17 +138,22 @@ class Catalog:
             matches = match_files(connection, records)
             return [matches.previous(record.id) for record in records]
 
-    def replace_all(self, records: Sequence[ArtworkRecord]) -> None:
+    def replace_all(
+        self,
+        records: Sequence[ArtworkRecord],
+        may_lose_all: Callable[[], bool] = lambda: False,
+    ) -> None:
         """Atomically merge and replace the catalog snapshot.
 
         Artwork that is not among the records is missing from then on. No art at all
         more likely means that a drive is not connected than that every artwork was
-        deleted, so then the wall stays as it was.
+        deleted, so then the wall stays as it was, unless may_lose_all tells that every
+        artwork may go missing.
         """
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            publish_scan(connection, records)
+            publish_scan(connection, records, may_lose_all)
 
     def remove_missing(self, told: Missing) -> None:
         """Forget all missing works and copies for good, when there are as many as
@@ -368,6 +373,15 @@ class Catalog:
         self.initialize()
         with self.connect() as connection:
             rows = connection.execute("SELECT DISTINCT sha256 FROM artworks")
+            return {row["sha256"] for row in rows}
+
+    def known_hashes(self) -> set[str]:
+        """Return the content hash of every artwork, also of those that are missing."""
+        self.initialize()
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT sha256 FROM artworks UNION SELECT sha256 FROM missing_artworks"
+            )
             return {row["sha256"] for row in rows}
 
     def set_favorite(self, artwork_id: str, favorite: bool) -> ArtworkRecord | None:

@@ -88,7 +88,7 @@ def test_picking_a_result_loads_the_details_that_it_lacks(
     ) as page:
         use_sources(page, museum)
         store_keys(page)
-        open_form(page, "Add details")
+        open_form(page)
         button(page, "Look it up").click()
         words(page).fill("sunset")
         words(page).press("Enter")
@@ -117,7 +117,7 @@ def test_a_spent_hour_tells_the_time(
         store_keys(page)
         limited = page.request.put("/api/sources/wikiart", data={"per_hour": 1})
         assert limited.ok, limited.text()
-        open_form(page, "Add details")
+        open_form(page)
         button(page, "Look it up").click()
         expect(
             panel(page).get_by_text(

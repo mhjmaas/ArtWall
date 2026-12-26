@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
-import ArtworkDetail from "./ArtworkDetail";
+import { flushSync } from "react-dom";
+import AddingPages from "./AddingPages";
+import ArtworkDetail, { type AddedWork } from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import { artworkBehindSetup } from "@/lib/navigation/historyEntry";
+import { forgetPlace } from "@/lib/navigation/keptPlace";
 import {
+  addingPath,
   curatorPath,
   detailPath,
+  firstAddingPath,
   firstSetupPath,
   setupPath,
   wallPath,
@@ -13,10 +18,13 @@ import {
 import { SOURCES_PART } from "@/lib/navigation/setupPlace";
 import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
+import { forgetKept } from "@/features/adding/leaving/keptPicture";
+import { addedWords } from "@/features/adding/savingApi";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import { forgetEveryDraft } from "@/features/edit/drafts";
+import { useAdding } from "./useAdding";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
 import { useFrames } from "@/hooks/useFrames";
@@ -35,6 +43,8 @@ export default function App() {
     setup,
     curator,
     firstSetup,
+    adding,
+    addingInSetup,
     moved,
     chosen,
     trip,
@@ -48,6 +58,12 @@ export default function App() {
   const [curatingAgain, setCuratingAgain] = useState<CurateScope | null>(null);
   const lights = useLights();
   const frames = useFrames();
+  // The work that the last picture became, until the user goes on from its page.
+  const [added, setAdded] = useState<AddedWork | null>(null);
+  const shownId = detail?.artworkId;
+  useEffect(() => {
+    setAdded((latest) => (latest?.artwork.id === shownId ? latest : null));
+  }, [shownId]);
   const random = useRandomWork({
     filters,
     state,
@@ -63,13 +79,22 @@ export default function App() {
   });
 
   // The setup opens by itself once, on the first visit to the wall.
-  const atWall = !detail && !setup && !curator && !firstSetup && !trip;
+  const atWall =
+    !detail && !setup && !curator && !firstSetup && !adding && !trip;
   useEffect(() => {
     if (neverOpened && atWall) {
       navigation.startFirstSetup();
       firstTime.goTo("folders");
     }
   }, [neverOpened, atWall]);
+  const {
+    toAdd,
+    addPicture,
+    addPictureFrom,
+    dropOnWall,
+    stopped,
+    hasDropped,
+  } = useAdding(navigation, atWall, firstSetup);
 
   const openOnly = (chosen: Partial<FilterState>) =>
     navigation.openWall({ ...initialFilters, ...chosen });
@@ -83,7 +108,14 @@ export default function App() {
       frames={frames}
       back={
         artworkId === null
-          ? { label: "Back to the wall", href: wallPath(filters) }
+          ? adding
+            ? {
+                label: "Back to your picture",
+                href: addingInSetup
+                  ? firstAddingPath(filters)
+                  : addingPath(filters),
+              }
+            : { label: "Back to the wall", href: wallPath(filters) }
           : {
               // After a reload, the form is not there any more.
               label: navigation.view.editing
@@ -94,12 +126,16 @@ export default function App() {
       }
       onStartedOver={() => {
         forgetEveryDraft();
+        forgetKept();
+        forgetPlace();
+        // Now, or the browser would ask about it when the page loads anew.
+        flushSync(toAdd.letGo);
         navigation.loadAnew();
       }}
       onClose={navigation.closePage}
     />
   );
-  if (setupPage && !detail) {
+  if (setupPage && !detail && !adding) {
     return setupPage;
   }
 
@@ -110,6 +146,11 @@ export default function App() {
         frames={frames}
         onLater={navigation.closePage}
         onCurating={navigation.openCuratorFromFirstSetup}
+        addInStep={addPictureFrom(navigation.openAddingInSetup)}
+        addAtEnd={addPictureFrom(
+          navigation.openAddingAfterSetup,
+          firstTime.finish,
+        )}
       />
     );
   }
@@ -138,6 +179,44 @@ export default function App() {
           }),
         }}
       />
+    );
+  }
+
+  if (adding) {
+    return (
+      <>
+        <AddingPages
+          chosen={toAdd}
+          stopped={stopped}
+          hasDropped={hasDropped}
+          frames={frames}
+          filters={filters}
+          snapshot={state.snapshot}
+          wayOut={
+            addingInSetup
+              ? { to: "first-setup", href: firstSetupPath(filters) }
+              : { to: "wall", href: wallPath(filters) }
+          }
+          covered={setup !== null}
+          sourcesHref={setupPath(filters, { part: SOURCES_PART, level: null })}
+          onOpenSources={() => navigation.openSetupFromAdding(SOURCES_PART)}
+          onAdded={(picture) => {
+            if (addingInSetup) {
+              navigation.returnToFirstSetup();
+              return;
+            }
+            setAdded({
+              artwork: picture.artwork,
+              words: addedWords(picture),
+            });
+            navigation.openAdded(picture.artwork.id);
+          }}
+          onOpenWork={navigation.openAdded}
+          onUncover={navigation.uncover}
+          onClose={navigation.closePage}
+        />
+        {setupPage}
+      </>
     );
   }
 
@@ -184,6 +263,8 @@ export default function App() {
           href: setupPath(filters),
           onOpen: navigation.openSetup,
         }}
+        addPicture={addPicture}
+        onDropPicture={dropOnWall}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}
         onSavedSearchesChange={wall.savedSearchesChanged}
@@ -217,6 +298,8 @@ export default function App() {
         section={detail.section}
         moved={moved}
         chosen={chosen}
+        added={added?.artwork.id === detail.artworkId ? added : null}
+        addPicture={addPicture}
         random={random}
         state={state}
         filters={filters}

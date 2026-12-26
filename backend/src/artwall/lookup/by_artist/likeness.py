@@ -38,11 +38,16 @@ _Points = NDArray[np.uint8]
 
 
 def print_of(content: bytes) -> bytes:
-    """Return the print of a picture. Raises UnusablePictureError."""
+    """Return the print of a picture from elsewhere. Raises UnusablePictureError."""
     with opened_picture(content) as opened:
         opened.draft("L", (4 * PRINT_EDGE, 4 * PRINT_EDGE))  # A JPEG loads faster.
-        gray = ImageOps.exif_transpose(opened).convert("L")
-        gray.thumbnail((PRINT_EDGE, PRINT_EDGE), Image.Resampling.LANCZOS)
+        return print_of_image(opened)
+
+
+def print_of_image(image: Image.Image) -> bytes:
+    """Return the print of a picture that is open."""
+    gray = ImageOps.exif_transpose(image).convert("L")
+    gray.thumbnail((PRINT_EDGE, PRINT_EDGE), Image.Resampling.LANCZOS)
     small = _without_border(gray)
     return bytes(small.size) + small.tobytes()
 

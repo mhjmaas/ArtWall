@@ -1,12 +1,5 @@
-/* Sending an artwork: the button, the panel with the mats, and the artwork as the
-   Frame will show it. */
-
-/* Registered, so that the artwork makes room for another mat in one movement. */
-@property --mat-width {
-  syntax: "<percentage>";
-  inherits: true;
-  initial-value: 0%;
-}
+/* Sending an artwork: the button, and the panel with the mats. framed-picture.css shows
+   the artwork as the Frame will. */
 
 @layer components {
   .send-button {
@@ -147,37 +140,6 @@
   .swatch:has(input:focus-visible) {
     outline: 3px solid var(--surface-ink);
     outline-offset: 7px;
-  }
-
-  /* The Frame's screen, with the whole artwork in the middle of its mat. */
-  .picture-opening[data-screen] {
-    background: var(--mat-color, #000);
-    transition:
-      --mat-width var(--duration-mat) var(--ease-settle),
-      background-color var(--duration-mat);
-  }
-
-  .picture-opening[data-screen] img,
-  .picture-opening[data-screen]::after {
-    inset: 0;
-    width: calc(
-      (100% - 2 * var(--mat-width)) *
-        min(1, var(--artwork-ratio) / var(--picture-ratio))
-    );
-    height: calc(
-      (100% - 2 * var(--mat-width)) *
-        min(1, var(--picture-ratio) / var(--artwork-ratio))
-    );
-    margin: auto;
-  }
-
-  /* The cut edge of the mat, around the artwork. */
-  .picture-opening[data-screen="mat"]::after {
-    box-shadow:
-      inset 2px 3px 5px rgb(0 0 0 / 0.42),
-      inset 0 0 1px rgb(0 0 0 / 0.6),
-      0 0 0 2px rgb(255 255 255 / 0.75),
-      0 0 0 3px rgb(0 0 0 / 0.14);
   }
 
   @media (width >= 40rem) {

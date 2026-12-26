@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.wall_order import wall_key
@@ -32,12 +32,19 @@ from artwall.catalog.snapshot import (
 
 
 def publish_scan(
-    connection: sqlite3.Connection, scanned: Sequence[ArtworkRecord]
+    connection: sqlite3.Connection,
+    scanned: Sequence[ArtworkRecord],
+    may_lose_all: Callable[[], bool],
 ) -> None:
     """Make the files of a scan the catalog, in the caller's transaction.
 
-    Raises NoArtFoundError for no files at all when there was art."""
-    if not scanned and connection.execute("SELECT 1 FROM artworks").fetchone():
+    Raises NoArtFoundError for no files at all when there was art, unless that may all
+    go missing."""
+    if (
+        not scanned
+        and connection.execute("SELECT 1 FROM artworks").fetchone()
+        and not may_lose_all()
+    ):
         raise NoArtFoundError
     records = sorted(scanned, key=lambda record: wall_key(record.relative_path))
     matches = match_files(connection, records)
@@ -65,11 +72,17 @@ def publish_scan(
     note_commit(connection)
     names.follow_scan()
     follow_moved_folders(connection, matches)
+    follow_places(connection, matches)
+    add_names_of_artworks(connection)
+    _follow_ids(connection, first, matches)
+
+
+def follow_places(connection: sqlite3.Connection, matches: Matches) -> None:
+    """Keep the places that files left while their marks still count, forget the others,
+    and give the works their kinds."""
     keep_places_that_count(connection, matches)
     forget_places_left(connection, matches.returned_elsewhere)
     apply_folder_marks(connection)
-    add_names_of_artworks(connection)
-    _follow_ids(connection, first, matches)
 
 
 def _present(records: Sequence[ArtworkRecord]) -> list[StoredFile]:
@@ -96,8 +109,6 @@ def _follow_ids(
     copy_entries(connection, matches.copied)
     copy_suggestions(connection, matches.copied)
     new = [one for one in first if matches.previous(one) is None]
-    follow_scan(
-        connection, new, matches.goes_on, matches.copied, matches.returned
-    )
+    follow_scan(connection, new, matches.goes_on, matches.copied, matches.returned)
     remember_former_ids(connection, matches.goes_on)
     follow_new_ids(connection)

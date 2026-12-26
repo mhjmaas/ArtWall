@@ -91,6 +91,10 @@ def _from_any(record: ArtworkRecord, find: Callable[[Place], Found]) -> Found:
     raise problem
 
 
+def _looks_as_scanned(status: os.stat_result, place: Place) -> bool:
+    return (status.st_size, status.st_mtime) == (place.file_size, place.modified_at)
+
+
 class ThumbnailStore:
     """Serve content-keyed WebP thumbnails, rendering the missing ones."""
 
@@ -221,6 +225,34 @@ class ThumbnailStore:
             record, lambda place: self._current(place, record.sha256, size)
         )
 
+    def stored(self, sha256: str) -> bytes | None:
+        """Return a thumbnail of a picture if one is stored, the small one first. It
+        makes none, and may be damaged."""
+        for size in (ThumbnailSize.SMALL, ThumbnailSize.LARGE):
+            content = self.files.peek(file_key(sha256, size))
+            if content is not None:
+                return content
+        return None
+
+    def read_original(
+        self, record: ArtworkRecord, read: Callable[[BinaryIO], Found]
+    ) -> Found:
+        """Return what reading the first of an artwork's files gives that can be read,
+        and that has the content that the catalog knows."""
+
+        def read_place(place: Place) -> Found:
+            with self._resolved(place).open("rb") as file:
+                looks_known = _looks_as_scanned(os.fstat(file.fileno()), place)
+                if not (looks_known and self._vouches_for(place.modified_at)):
+                    if hashlib.file_digest(file, "sha256").hexdigest() != record.sha256:
+                        raise ArtworkSourceNotFoundError(
+                            f"Another picture is there now: {place.relative_path}"
+                        )
+                    file.seek(0)
+                return read(file)
+
+        return _from_any(record, read_place)
+
     def _current(self, place: Place, known_sha256: str, size: ThumbnailSize) -> bytes:
         """Return the thumbnail of a file, retrying if that changes meanwhile.
 
@@ -236,11 +268,7 @@ class ThumbnailStore:
                 raise ArtworkSourceNotFoundError(str(error)) from error
             with source_file:
                 before = os.fstat(source_file.fileno())
-                looks_known = (before.st_size, before.st_mtime) == (
-                    place.file_size,
-                    place.modified_at,
-                )
-                if trusted and looks_known:
+                if trusted and _looks_as_scanned(before, place):
                     sha256 = known_sha256
                     trusted = False  # Unless this works, only reading it tells.
                 else:

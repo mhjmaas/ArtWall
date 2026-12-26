@@ -1,6 +1,6 @@
 import type { RefObject } from "react";
 import { useFilterDrawer } from "@/features/filters/hooks/useFilterDrawer";
-import { useLingering } from "@/features/wall/hooks/useLingering";
+import { useLingering } from "@/hooks/useLingering";
 import { glideToNewPlaces } from "@/features/wall/lib/newPlacesMotion";
 import { gliding } from "@/lib/motion";
 

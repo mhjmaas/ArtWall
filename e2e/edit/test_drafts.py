@@ -61,12 +61,12 @@ def test_edits_are_offered_again_until_they_are_saved(
     browser: Browser, tmp_path: Path
 ) -> None:
     with opened_piece(browser, tmp_path) as page:
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1901")
         text(page, "Description").fill("Half a sent")
         go_away(page)
 
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         expect(offer(page)).to_contain_text("2 changes")
         expect(button(page, "Go on")).to_be_focused()
         button(page, "Go on").click()
@@ -79,7 +79,7 @@ def test_edits_are_offered_again_until_they_are_saved(
         assert stored(page)["description"] == "Half a sentence"
 
         go_away(page)
-        open_form(page, "Add details")
+        open_form(page)
         expect(offer(page)).to_have_count(0)
 
 
@@ -87,10 +87,10 @@ def test_edits_are_gone_once_dropped_discarded_or_undone(
     browser: Browser, tmp_path: Path
 ) -> None:
     with opened_piece(browser, tmp_path) as page:
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1901")
         go_away(page)
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         button(page, "Drop it").click()
         expect(text(page, "Year")).to_have_value("")
         expect(form(page)).to_be_visible()
@@ -99,26 +99,26 @@ def test_edits_are_gone_once_dropped_discarded_or_undone(
         button(page, "Cancel").click()
         expect(question(page)).to_be_visible()
         button(page, "Discard").click()
-        open_form(page, "Add details")
+        open_form(page)
         expect(offer(page)).to_have_count(0)
 
         text(page, "Year").fill("1903")
         text(page, "Year").fill("")
         next_frames(page)
         go_away(page)
-        open_form(page, "Add details")
+        open_form(page)
         expect(offer(page)).to_have_count(0)
 
 
 def test_edits_belong_to_their_own_artwork(browser: Browser, tmp_path: Path) -> None:
     with opened_piece(browser, tmp_path) as page:
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1901")
         go_away(page)
         page.get_by_role("link", name="Back to wall").click()
         artwork_link(page, "Piece 001").click()
         wait_for_detail(page, "Piece 001")
-        open_form(page, "Add details")
+        open_form(page)
         expect(offer(page)).to_have_count(0)
 
 
@@ -132,7 +132,7 @@ def reopen(page: Page, title: str) -> None:
 
 def test_edits_follow_a_file_that_was_renamed(browser: Browser, tmp_path: Path) -> None:
     with opened_piece(browser, tmp_path) as page:
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1901")
         expect(count(page)).to_contain_text("1")
         [picture] = (tmp_path / "art").glob("**/Piece_000.png")
@@ -141,7 +141,7 @@ def test_edits_follow_a_file_that_was_renamed(browser: Browser, tmp_path: Path) 
 
         # It keeps the title that it had.
         reopen(page, "Piece 000")
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         button(page, "Go on").click()
         expect(text(page, "Year")).to_have_value("1901")
 
@@ -157,7 +157,7 @@ def test_edits_follow_a_changed_file_but_not_a_changed_copy(
         shutil.copy(picture, kept)
         page.request.post("/api/rescan")
         reopen(page, "Piece 000")
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1901")
         expect(count(page)).to_contain_text("1")
         make_image(picture, (250, 10, 10))
@@ -168,7 +168,7 @@ def test_edits_follow_a_changed_file_but_not_a_changed_copy(
 
         reopen(page, "Changed")
         with page.expect_response("**/api/art/position?*"):
-            open_form(page, "Add details")
+            open_form(page)
         next_frames(page)
         expect(offer(page)).to_have_count(0)
         button(page, "Cancel").click()
@@ -176,7 +176,7 @@ def test_edits_follow_a_changed_file_but_not_a_changed_copy(
         make_image(kept, (10, 250, 10))
         page.request.post("/api/rescan")
         reopen(page, "Piece 000")
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         button(page, "Go on").click()
         expect(text(page, "Year")).to_have_value("1901")
 
@@ -186,7 +186,7 @@ def test_edits_from_before_the_update_are_offered(
 ) -> None:
     """They were kept for an Artwork ID with a path, and each copy had its own."""
     with opened_piece(browser, tmp_path) as page:
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1901")
         expect(count(page)).to_contain_text("1")
         page.evaluate(
@@ -206,18 +206,18 @@ def test_edits_from_before_the_update_are_offered(
             stored(page)["id"],
         )
         reopen(page, "Piece 001")
-        open_form(page, "Add details")
+        open_form(page)
         expect(offer(page)).to_have_count(0)
 
         reopen(page, "Piece 000")
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         button(page, "Go on").click()
         expect(text(page, "Year")).to_have_value("1901")
         button(page, "Save details").click()
         expect(page.get_by_text("Details saved.")).to_be_visible()
         # Those of the other copy were not lost.
         go_away(page)
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         expect(offer(page)).to_be_visible()
         button(page, "Go on").click()
         expect(text(page, "Year")).to_have_value("1902")
@@ -229,7 +229,7 @@ def test_what_changed_elsewhere_is_shown_and_never_lost_unseen(
     with opened_piece(browser, tmp_path) as page:
         change_elsewhere(page, tags=["boats", "old"], year=1900)
         go_away(page)
-        open_form(page, "Add details")
+        open_form(page)
         text(page, "Year").fill("1901")
         text(page, "Title").fill("Mine")
         add_tag(page, "sea")
@@ -239,7 +239,7 @@ def test_what_changed_elsewhere_is_shown_and_never_lost_unseen(
         )
         go_away(page)
 
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         button(page, "Go on").click()
         # Only the user's own changes, on top of what there is now.
         expect(text(page, "Description")).to_have_value("Theirs")
@@ -249,7 +249,7 @@ def test_what_changed_elsewhere_is_shown_and_never_lost_unseen(
         expect(note).to_have_count(1)
         # Also when the user goes away and on once more.
         go_away(page)
-        button(page, "Add details").click()
+        button(page, "Edit").click()
         button(page, "Go on").click()
         expect(note).to_have_count(1)
         expect(note).to_contain_text("1889")
@@ -273,7 +273,7 @@ def test_leaving_with_the_sidebar_of_home_assistant_keeps_edits(
     with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
         artwork_link(inside(page), "Sunset One").click()
         expect_heading(page, "Sunset One")
-        open_form(inside(page), "Add details")
+        open_form(inside(page))
         text(inside(page), "Year").fill("1901")
         expect(count(inside(page))).to_contain_text("1")
         page.get_by_role("link", name="Overview").click()
@@ -281,6 +281,6 @@ def test_leaving_with_the_sidebar_of_home_assistant_keeps_edits(
         page.get_by_role("link", name="Artwall").click()
         artwork_link(inside(page), "Sunset One").click()
         expect_heading(page, "Sunset One")
-        button(inside(page), "Add details").click()
+        button(inside(page), "Edit").click()
         button(inside(page), "Go on").click()
         expect(text(inside(page), "Year")).to_have_value("1901")

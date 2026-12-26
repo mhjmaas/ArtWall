@@ -7,11 +7,11 @@ import {
   forgetDraft,
   keepDraft,
   resumeDraft,
-  type ResumedDraft,
   type StoredDraft,
 } from "./drafts";
 import { reviewDraft } from "./editRules";
-import type { Session } from "./editSession";
+import type { Resumed, Session } from "./editSession";
+import { startOf } from "./formStart";
 import type { FormValues } from "./foundValues";
 
 /** Edits from before that were never saved. */
@@ -31,9 +31,11 @@ interface Drafts {
 
 /** Keep what is in the open form while it is not saved, and offer it again. */
 export function useDraft(
+  /** The artwork as it was when the form opened. */
+  original: CompleteArtwork | null,
   session: Session | null,
   changes: number,
-  onResume: (resumed: ResumedDraft) => void,
+  onResume: (resumed: Resumed) => void,
 ): Drafts {
   const [found, setFound] = useState<StoredDraft | null>(null);
   // Whether the stored draft is of this form, and not one from before.
@@ -42,7 +44,7 @@ export function useDraft(
   const lookupRef = useRef<object | null>(null);
 
   const waiting = session !== null && found !== null;
-  const { original, before, draft, fills } = session ?? {};
+  const { before, draft, fills } = session ?? {};
   useEffect(() => {
     if (waiting || !original || !before || !draft || !fills) {
       return;
@@ -108,5 +110,5 @@ export function useDraft(
 
 function changesIn(artwork: CompleteArtwork, values: FormValues): number {
   const known = { artists: [], styles: [], tags: [], collections: [] };
-  return reviewDraft(artwork, values, known).changed.size;
+  return reviewDraft(startOf(artwork), values, known).changed.size;
 }

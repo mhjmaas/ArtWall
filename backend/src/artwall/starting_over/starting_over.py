@@ -37,6 +37,7 @@ class StartingOver:
         curator_log: CuratorLog,
         setup: SetupStore,
         household: Household,
+        drop_pictures_to_add: Callable[[], None],
         remove_settings: Sequence[Callable[[], None]],
     ) -> None:
         """Take what removes each of the settings that a user can have removed too,
@@ -48,6 +49,7 @@ class StartingOver:
         self._curator_log = curator_log
         self._setup = setup
         self._household = household
+        self._drop_pictures_to_add = drop_pictures_to_add
         self._remove_settings = remove_settings
         self._turn = asyncio.Lock()
 
@@ -73,6 +75,7 @@ class StartingOver:
     async def _forget(self, settings_too: bool) -> None:
         # First, so that the setup opens for the empty catalog, whatever fails after.
         await run_in_threadpool(self._setup.forget)
+        await run_in_threadpool(self._drop_pictures_to_add)
         if settings_too:
             await run_in_threadpool(self._curator_log.switch, False)
             for remove in self._remove_settings:

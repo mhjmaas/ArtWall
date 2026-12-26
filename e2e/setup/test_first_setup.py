@@ -38,7 +38,8 @@ def test_a_first_visit_opens_the_setup_and_a_later_one_the_wall(
             page.get_by_text("Your art folder is chosen where Artwall")
         ).to_have_text(
             "Your art folder is chosen where Artwall is installed, not here."
-            " Artwall only reads it, and never changes anything in it."
+            " Artwall never changes, moves or deletes your files. It only adds the"
+            " pictures that you add yourself."
         )
 
         page.goto("/", wait_until="domcontentloaded")
@@ -108,6 +109,11 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
         expect(summary_row(page, "Sources")).to_contain_text("Wikidata")
         expect(
             page.get_by_text("Without a model, you can edit and look up details")
+        ).to_be_visible()
+        expect(
+            page.get_by_text(
+                "New art? Add it from the wall, or copy it into your art folder."
+            )
         ).to_be_visible()
         page.get_by_role("button", name="Go to the wall").click()
 

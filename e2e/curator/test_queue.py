@@ -7,13 +7,26 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+import pytest
 from playwright.sync_api import Browser, Route, expect
 
-from pages.curator_queue import curator_ready, ledge, now, progress, start_run
+from pages.curator_queue import (
+    curator_ready,
+    ledge,
+    now,
+    progress,
+    start_run,
+    telling,
+)
 from pages.wall import wait_for_artwork
 from pages.wall_menu import open_menu
 from support.fake_source import Museum
-from support.folder_walls import PHONE, TABLET
+from support.folder_walls import DESKTOP, PHONE, TABLET
+from support.waiting import wait_until
+
+LONG_TITLE = (
+    "Arrival of Emperor Franz Joseph and Empress Elisabeth of Austria in Venice in 1856"
+)
 
 
 def test_the_curator_starts_shows_what_it_does_and_pauses(
@@ -134,6 +147,42 @@ def test_on_a_tablet_the_progress_fits(
         expect(now(page).get_by_text("Also at work")).to_be_visible()
         width = page.evaluate("document.documentElement.scrollWidth")
         assert width <= TABLET["width"]
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, TABLET], ids=["desktop", "tablet"])
+def test_long_titles_of_the_other_works_stay_on_the_label(
+    browser: Browser,
+    art_root: Path,
+    tmp_path: Path,
+    museum: Museum,
+    screen: dict[str, int],
+) -> None:
+    with curator_ready(browser, art_root, tmp_path / "data", museum, screen) as (
+        page,
+        _,
+    ):
+        start_run(page)
+        wait_until(
+            page,
+            lambda: len(page.request.get("/api/curator/queue").json()["busy"]) == 2,
+            "two works that the Curator is busy with",
+        )
+        told = page.request.get("/api/curator/queue").json()
+        first, other = told["busy"]
+        looking = f"Looking at the picture of “{LONG_TITLE}”"
+        doing = {"text": looking, "done": None, "of": None}
+        other = {**other, "title": LONG_TITLE, "doing": doing}
+        telling(page, {**told, "busy": [first, other]})
+        page.goto("/curator", wait_until="domcontentloaded")
+
+        row = now(page).get_by_role("listitem").filter(has_text=looking)
+        row_box = row.bounding_box()
+        assert row_box is not None
+        for words in (LONG_TITLE, looking):
+            box = row.get_by_text(words, exact=True).bounding_box()
+            assert box is not None
+            assert box["width"] > row_box["width"] / 2
+            assert box["x"] + box["width"] <= row_box["x"] + row_box["width"] + 1
 
 
 def test_when_the_model_does_not_answer_it_says_so_and_tries_again_now(

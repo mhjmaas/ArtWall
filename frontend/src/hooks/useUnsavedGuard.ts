@@ -1,5 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { artworkBehindSetup, guardMoves, historyIndex } from "@/lib/navigation/historyEntry";
+import {
+  guardMoves,
+  historyIndex,
+  setupIsOverAPage,
+} from "@/lib/navigation/historyEntry";
 
 /** After this long, waiting is worth telling, and a second try no accident. */
 const SLOW_MS = 300;
@@ -122,7 +126,7 @@ export function useUnsavedGuard(
     }
     allowedRef.current = false;
     const index = historyIndex();
-    const inSetup = artworkBehindSetup() !== null;
+    const inSetup = setupIsOverAPage();
     let undoing: number | null = null;
     let finished = false;
     const release = guardMoves(() => {
@@ -131,8 +135,7 @@ export function useUnsavedGuard(
       }
       const position = historyIndex();
       if (undoing === null) {
-        const setupOver =
-          !inSetup && position > index && artworkBehindSetup() !== null;
+        const setupOver = !inSetup && position > index && setupIsOverAPage();
         if (position === index || setupOver) {
           // The form waits behind Settings, so nothing is lost.
           return false;

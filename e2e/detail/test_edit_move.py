@@ -22,7 +22,7 @@ from support.numbered_walls import numbered_wall, wait_for_detail, wait_for_zoom
 DESKTOP = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 # The label's button, for a work without an artist.
-EDIT = "Add details"
+EDIT = "Edit"
 
 
 def open_piece(page: Page, number: int) -> None:

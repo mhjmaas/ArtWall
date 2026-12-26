@@ -23,7 +23,7 @@ from pages.wall import wait_for_artwork
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.waiting import wait_until
 
-ADD = "Add details"
+ADD = "Edit"
 LOW = {"width": 1280, "height": 660}
 
 

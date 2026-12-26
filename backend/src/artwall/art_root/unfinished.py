@@ -48,7 +48,8 @@ def _changed_lately(path: Path) -> bool:
     return not is_settled(max(stat.st_mtime, stat.st_ctime), time.time())
 
 
-def _has_whole_picture(path: Path) -> bool:
+def has_whole_picture(path: Path) -> bool:
+    """Tell whether a picture can be read to its end, or is too large to try."""
     try:
         with Image.open(path) as image:
             # Reads all of a JPEG, but at an eighth of its size, which is faster.
@@ -100,7 +101,7 @@ class UnfinishedFiles:
         is held."""
         file = ImageFile.of_record(record)
         finished = _file_at(path, file.relative_path) == file and (
-            not _changed_lately(path) or _has_whole_picture(path)
+            not _changed_lately(path) or has_whole_picture(path)
         )
         if finished:
             self.forget(file.relative_path)

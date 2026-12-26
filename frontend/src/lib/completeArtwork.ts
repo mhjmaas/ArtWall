@@ -103,6 +103,21 @@ export interface DetailChanges {
   collections?: string[];
 }
 
+/** What a picture to add and the name of its file tell about the work. */
+export interface ToldDetails {
+  title: string | null;
+  artist: string | null;
+  year: number | null;
+  tags: string[];
+}
+
+/** What a picture to add says about its kind, below the field. */
+export interface KindTold {
+  words: string | null;
+  /** The words tell what is wrong. */
+  wrong: boolean;
+}
+
 function isOrigin(value: unknown): value is Origin {
   return (
     isRecord(value) &&
@@ -150,7 +165,7 @@ function isPlace(value: unknown): value is Place {
   );
 }
 
-function isCompleteArtwork(value: unknown): value is CompleteArtwork {
+export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (
     isRecord(value) &&
     isStatus(value.curation_status) &&

@@ -19,7 +19,7 @@ from pages.lookup_panel import (
 from support.fake_source import BEDROOM, Museum
 from support.folder_walls import DESKTOP, PHONE
 
-ADD = {"edit": "Add details"}
+ADD = {"edit": "Edit"}
 
 
 def test_everything_from_a_result_is_undone_at_once(

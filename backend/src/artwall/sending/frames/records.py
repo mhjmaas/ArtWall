@@ -10,7 +10,7 @@ from artwall.sending.frames.exceptions import (
     DuplicateFrameNameError,
     FrameNotFoundError,
 )
-from artwall.sending.sender import MatColor, MatType
+from artwall.sending.sender import Mat, MatColor, MatType
 
 KEEP = 20
 """How many of the works that Artwall sent stay on a Frame, until a user chooses."""
@@ -31,6 +31,9 @@ class SentWork:
     image_date: str | None = None
     """As the TV lists it. A TV that was reset may give the ID to another picture,
     which has another date."""
+    mat_counts: bool = True
+    """A user sent it and the TV showed it, so that the work starts with this mat the
+    next time. Not so for a send that failed or a work on trial."""
 
 
 @dataclass(frozen=True)
@@ -79,6 +82,8 @@ class StoredFrame:
     sent: tuple[SentWork, ...] = ()
     trial: Trial | None = None
     last_sent_at: float | None = None
+    last_mat: Mat | None = None
+    """The last mat that a work was sent with. Sending without one does not change it."""
 
     def sent_work(self, content_id: str | None) -> SentWork | None:
         """Return a picture that Artwall sent, by what the TV calls it."""

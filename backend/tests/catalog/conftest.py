@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.config import Settings
+from artwall.first_setup.store import SetupStore
 from support.client import wait_for_scan_status
 from support.lookup_requests import NOWHERE
 from support.old_catalogs import Fill, Upgrade, old_catalog
@@ -34,6 +35,8 @@ def upgraded(drive_settings: Settings, request: pytest.FixtureRequest) -> Upgrad
     def start(fill: Fill) -> TestClient:
         with old_catalog(drive_settings.data_dir) as catalog:
             fill(catalog)
+        # An older catalog is of a wall that was set up.
+        SetupStore(drive_settings.data_dir).finish()
         client = TestClient(create_app(drive_settings))
         client.__enter__()
         request.addfinalizer(lambda: client.__exit__(None, None, None))

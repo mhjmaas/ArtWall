@@ -16,30 +16,38 @@ export const UNKNOWN_WIDTH = 10;
  * with them, and tells that they are loading when they take longer. */
 const MATS_WAIT = 250;
 
+/** The IDs of what the user picked. */
+interface PickedMat {
+  /** Null for "None". */
+  type: string | null;
+  color: string | null;
+}
+
 interface SendState {
   artworkId: string;
   /** The panel waits for its mats first, and then for the move that opens it. */
   panel: "closed" | "waiting" | "opening" | "open";
-  matTypeId: string | null;
-  /** Kept while there is no mat, for the next one. */
-  matColorId: string | null;
+  /** Null until the user picks something. Until then, the mat is the server's start. */
+  picked: PickedMat | null;
   /** The send that is under way. It keeps its Frame when another one is chosen. */
   attempt: { number: number; frame: Frame } | null;
   /** Why the last send did not work, and where to. */
   failure: { problem: FrameProblem; frame: Frame } | null;
   /** What came of the last send. */
   sentMessage: string | null;
+  /** What was sent with a mat stays on view, until something else happens. */
+  sentScreen: ScreenView | null;
 }
 
 function untouched(artworkId: string): SendState {
   return {
     artworkId,
     panel: "closed",
-    matTypeId: null,
-    matColorId: null,
+    picked: null,
     attempt: null,
     failure: null,
     sentMessage: null,
+    sentScreen: null,
   };
 }
 
@@ -58,6 +66,8 @@ export interface Sending extends LoadedSender {
   /** The same in words, also about a Frame that was the favorite before. */
   failedMessage: string | null;
   sentMessage: string | null;
+  /** Whether the TV listed no mats, or has not told them yet. */
+  matsNote: "none" | "unknown" | null;
   start: () => void;
   cancel: () => void;
   chooseType: (id: string | null) => void;
@@ -80,6 +90,10 @@ interface SendingOptions {
  * Choose a mat for an artwork and send it to the favorite Frame. Another artwork
  * starts over. A send that is under way keeps its Frame and its mat and goes on when
  * the panel closes, and then still tells its result.
+ *
+ * Only what the user picked is kept in the state. The mat that is shown comes from
+ * the server's start when the user has picked nothing, and from the user's pick
+ * otherwise, so that a start that arrives late or for another Frame takes its place.
  */
 export function useSending({
   artworkId,
@@ -117,6 +131,7 @@ export function useSending({
   const attemptsRef = useRef(0);
   const loaded = useSender(
     frame?.id ?? null,
+    artworkId,
     state.panel !== "closed" && !!frames.household,
   );
   const { sender } = loaded;
@@ -135,7 +150,13 @@ export function useSending({
         // The page may have moved on in the frame that this waits.
         setState((latest) =>
           latest.artworkId === artworkId && latest.panel === "opening"
-            ? { ...latest, panel: "open", failure: null, sentMessage: null }
+            ? {
+                ...latest,
+                panel: "open",
+                failure: null,
+                sentMessage: null,
+                sentScreen: null,
+              }
             : latest,
         ),
       );
@@ -148,14 +169,22 @@ export function useSending({
     return () => window.clearTimeout(timer);
   }, [waiting, answered, artworkId]);
 
-  const matType = sender?.mat_types.find(({ id }) => id === state.matTypeId);
+  const chosen: PickedMat | null = state.picked ?? sender?.start_mat ?? null;
+  const matType = sender?.mat_types.find(({ id }) => id === chosen?.type);
   const matColor =
-    sender?.mat_colors.find(({ id }) => id === state.matColorId) ??
+    sender?.mat_colors.find(({ id }) => id === chosen?.color) ??
     sender?.mat_colors[0];
-  const defaultType =
-    sender?.mat_types.find(({ id }) => id === sender.default_mat_type) ??
-    sender?.mat_types[0];
   const mat = matType && matColor ? { type: matType, color: matColor } : null;
+  const screen: ScreenView = {
+    matWidth: mat ? (mat.type.width_percent ?? UNKNOWN_WIDTH) : 0,
+    color: mat?.color.value ?? null,
+  };
+
+  // What the TV said about its mats, for the note in the panel.
+  const matsNote: "none" | "unknown" | null =
+    sender && frame && sender.mats_status !== "listed"
+      ? sender.mats_status
+      : null;
 
   const send = async () => {
     if (pending || !sender || !frame) {
@@ -177,7 +206,12 @@ export function useSending({
         frame.id,
         mat && { type: mat.type.id, color: mat.color.id },
       );
-      const close = () => finish({ panel: "closed", sentMessage: message });
+      const close = () =>
+        finish({
+          panel: "closed",
+          sentMessage: message,
+          sentScreen: mat && screen,
+        });
       const shown = shownRef.current;
       if (
         shown?.state.attempt?.number === number &&
@@ -203,14 +237,8 @@ export function useSending({
     frame,
     matType,
     matColor,
-    // What was sent with a mat stays on view, until something else happens.
-    screen:
-      open || (mat && state.sentMessage)
-        ? {
-            matWidth: mat ? (mat.type.width_percent ?? UNKNOWN_WIDTH) : 0,
-            color: mat?.color.value ?? null,
-          }
-        : undefined,
+    matsNote,
+    screen: open ? screen : (state.sentScreen ?? undefined),
     pending,
     sendProblem:
       failure && failure.frame.id === frame?.id ? failure.problem : null,
@@ -220,7 +248,10 @@ export function useSending({
     sentMessage: state.sentMessage,
     start: () => {
       if (state.panel === "closed") {
-        change({ panel: "waiting" });
+        // The start may be another one since, by a send from here or elsewhere.
+        loaded.retry();
+        const goesOn = pending || (failure && failure.frame.id === frame?.id);
+        change({ panel: "waiting", picked: goesOn ? state.picked : null });
       }
     },
     cancel: () =>
@@ -231,19 +262,39 @@ export function useSending({
             ? {
                 ...latest,
                 panel: "closed",
-                matTypeId: latest.attempt ? latest.matTypeId : null,
+                picked: latest.attempt ? latest.picked : null,
                 failure: null,
               }
             : latest,
         ),
       ),
-    chooseType: (id) => change({ matTypeId: id }),
+    chooseType: (id) =>
+      change({
+        picked: {
+          type: id,
+          color: (mat ? mat.color.id : sender?.remembered_mat?.color) ?? null,
+        },
+      }),
     chooseColor: (id) =>
       change({
-        matColorId: id,
-        matTypeId: (matType ?? defaultType)?.id ?? null,
+        picked: {
+          type:
+            matType?.id ??
+            sender?.remembered_mat?.type ??
+            sender?.default_mat_type ??
+            null,
+          color: id,
+        },
       }),
     send: () => void send(),
-    forgetSent: () => change({ sentMessage: null, failure: null }),
+    forgetSent: () =>
+      setState((latest) => ({
+        ...latest,
+        sentMessage: null,
+        sentScreen: null,
+        failure: null,
+        // Another Frame has a start of its own.
+        picked: latest.attempt ? latest.picked : null,
+      })),
   };
 }

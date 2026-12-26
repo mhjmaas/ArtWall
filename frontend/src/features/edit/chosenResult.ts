@@ -6,7 +6,7 @@ import {
   type Proposal,
 } from "./foundValues";
 import type { FoundResult } from "@/lib/lookupApi";
-import type { EditForm } from "./useEditing";
+import type { DetailsForm } from "./useDetailsForm";
 
 /** The result that the user picked, compared with what is in the form now. */
 export interface ChosenResult {
@@ -20,7 +20,7 @@ export interface ChosenResult {
   filled: Filled;
   /** Something in the form came from another result. */
   othersFilled: boolean;
-  /** What the form took from it differs from what is stored. */
+  /** What the form took from it differs from what the form started with. */
   unsaved: boolean;
   /** What is in the form cannot change any more. */
   saving: boolean;
@@ -31,7 +31,7 @@ export interface ChosenResult {
 }
 
 export function chosenResult(
-  form: EditForm,
+  form: DetailsForm,
   result: FoundResult,
   note: string | null,
 ): ChosenResult {

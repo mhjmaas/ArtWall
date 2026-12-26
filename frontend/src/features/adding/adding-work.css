@@ -1,0 +1,245 @@
+/* The second step of adding a picture: where it goes and what it is, beside the same
+   Frame as in the first step. In smaller windows the form hangs below it, and the page
+   scrolls. */
+
+@layer components {
+  /* What the page scrolls to must not stop behind the ledge. */
+  :root:has(.adding-page) {
+    scroll-padding-block: 16px
+      calc(var(--ledge-height) + var(--safe-bottom) + 16px);
+  }
+
+  .adding-work {
+    --picture-max-width: min(86cqi, 280px);
+    --picture-max-height: 100dvh;
+
+    position: relative;
+    container-type: inline-size;
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 20px max(14px, var(--safe-right)) 20px max(14px, var(--safe-left));
+  }
+
+  /* --picture-width is worked out once (detail.css). */
+  .adding-hung {
+    --picture-width: min(
+      var(--picture-max-width),
+      var(--picture-max-height) * 16 / 9
+    );
+    --wall-frame-width: clamp(4px, var(--picture-width) * 0.0095, 11px);
+
+    position: relative;
+    flex: none;
+    width: var(--picture-width);
+    height: calc(
+      (var(--picture-width) - 2 * var(--wall-frame-width)) * 9 / 16 + 2 *
+        var(--wall-frame-width)
+    );
+  }
+
+  /* Above the evening light that falls around the frame. */
+  .adding-work > :is(.edit-form, .lookup-panel, .folder-picker) {
+    position: relative;
+    z-index: 1;
+    box-sizing: border-box;
+    flex: none;
+    width: 100%;
+    max-width: 45rem;
+  }
+
+  .adding-card {
+    padding: 18px 20px 20px;
+  }
+
+  .adding-card h1 {
+    display: flex;
+    align-items: center;
+    min-height: 46px;
+    margin: 0;
+    font-size: 1.6875rem;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.12;
+  }
+
+  .saved-as {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-label-line);
+  }
+
+  .saved-as h2 {
+    margin: 0;
+    font-size: 0.9375rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  .file-to-be {
+    display: block;
+    margin-top: 2px;
+    font-size: 1.0625rem;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .adding-say {
+    margin: 5px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+
+  .adding-say[data-wrong] {
+    color: var(--surface-ink);
+    font-weight: 700;
+  }
+
+  .folder-button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .folder-button span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .folder-button svg {
+    flex: none;
+  }
+
+  .folder-button[data-none] span {
+    color: var(--surface-soft);
+    font-weight: 500;
+  }
+
+  .folder-button[data-wrong] {
+    padding-inline: 10.5px;
+    border-color: var(--surface-ink);
+    border-width: 3px;
+  }
+
+  /* While it is saved, nothing can be changed. */
+  .adding-work[aria-busy="true"] .edit-input {
+    border-color: var(--color-label-line);
+    background-color: transparent;
+    color: var(--surface-ink);
+    cursor: default;
+    opacity: 1;
+  }
+
+  .adding-not-added {
+    margin: 0;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  .card-foot .adding-not-added {
+    flex: 1;
+  }
+
+  .adding-ledge > .adding-not-added {
+    grid-area: 1 / 2;
+    text-align: end;
+  }
+
+  /* Out of the way until it says something. */
+  .adding-progress:empty {
+    position: absolute;
+  }
+
+  .adding-progress span {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* How much is sent, on the line above the foot, and on the front edge of the ledge,
+     where only the ink shows. */
+  .card-foot > .on-edge {
+    position: absolute;
+    top: -1px;
+    inset-inline: 0;
+  }
+
+  .adding-ledge > .on-edge {
+    position: absolute;
+    top: -5px;
+    inset-inline: 0;
+    height: 5px;
+    background: none;
+  }
+
+  @media (width >= 40rem) {
+    .adding-work {
+      --picture-max-width: 480px;
+
+      padding-block: 40px;
+    }
+
+    .adding-card {
+      padding: 20px 26px;
+    }
+  }
+
+  @media (width >= 40rem) and (height < 40rem) {
+    .adding-work {
+      --picture-max-width: 280px;
+
+      padding-block: 20px;
+    }
+  }
+
+  /* Side by side. The page does not scroll, and a list that is too long does. */
+  @media (width >= 75rem) and (height >= 40rem) {
+    .adding-work {
+      /* The form for art without notes is about 890px high. */
+      --card-top: max(20px, (var(--wall-height) - 890px) / 2);
+      --form-width: 440px;
+      /* Never larger than in the first step (adding.css). */
+      --picture-max-width: min(
+        56cqi,
+        100cqi - 2 * 76px - 34px - var(--form-width)
+      );
+      --picture-max-height: calc(var(--wall-height) * 0.56);
+
+      display: grid;
+      flex: 1 1 0;
+      grid-template: minmax(0, 1fr) / auto var(--form-width);
+      align-items: start;
+      justify-content: center;
+      gap: 0 34px;
+      min-height: 0;
+      padding: 0 var(--safe-right) 0 var(--safe-left);
+    }
+
+    /* As high as in the first step, which has the same room below it. */
+    .adding-hung {
+      align-self: center;
+      margin-bottom: 24px;
+    }
+
+    .adding-work > :is(.edit-form, .lookup-panel, .folder-picker) {
+      max-height: calc(100% - 2 * var(--card-top));
+      margin-top: var(--card-top);
+    }
+
+    .adding-card {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .folder-picker {
+      height: calc(100% - 2 * var(--card-top));
+    }
+  }
+}

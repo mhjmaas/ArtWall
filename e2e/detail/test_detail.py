@@ -40,9 +40,17 @@ def test_label_lists_the_art_first_and_in_order(
 def test_label_without_metadata_leaves_no_gaps(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Only the artist is named as missing."""
+    """Only the artist is named as missing, and only for art."""
     with opened_artwork(browser, art_root, tmp_path / "data") as page:
         label = label_of(page)
+        assert label.inner_text().split("\n\n") == [
+            "Sunset One\nCurator’s notes\nNot curated\nFile details\nEdit",
+        ]
+        assert page.request.put(
+            "/api/folders/mark", data={"folder": "", "kind": "art"}
+        ).ok
+        page.reload()
+        expect(label).to_contain_text("Artist unknown")
         assert label.inner_text().split("\n\n") == [
             "Sunset One",
             "Artist unknown",
@@ -66,7 +74,7 @@ def test_label_shows_the_style_under_the_year(
         expect(label.get_by_text("Post-Impressionism", exact=True)).to_be_visible()
         assert (
             label.inner_text().split()
-            == ["Sunset", "One", "Artist", "unknown", "1888", "Post-Impressionism", "A", "quiet", "harbor.", "Curator’s", "notes", "Checked", "by", "you", "File", "details", "Add", "details"]
+            == ["Sunset", "One", "1888", "Post-Impressionism", "A", "quiet", "harbor.", "Curator’s", "notes", "Checked", "by", "you", "File", "details", "Edit"]
         )
 
 

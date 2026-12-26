@@ -18,7 +18,7 @@ def test_without_a_frame_there_is_a_sample_of_mats(client: TestClient) -> None:
     assert sender["practice"] is True
     assert [mat["name"] for mat in sender["mat_types"]] == ["Thin", "Shadowbox", "Wide"]
     widths = [mat["width_percent"] for mat in sender["mat_types"]]
-    assert widths == [2.6, 6, 10.5]
+    assert widths == [5.0, 11.0, 14.0]
     assert sender["default_mat_type"] == "shadowbox"
     names = [color["name"] for color in sender["mat_colors"]]
     assert names == "Polar Warm Antique Sage Seafoam Navy Burgundy Black".split()

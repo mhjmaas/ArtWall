@@ -18,17 +18,76 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 
 The wall scrolls sideways, folder by folder. The map below it shows every folder by its size, and takes you anywhere. The two buttons beside it step closer or back. **Random work** takes you along the wall to any artwork that matches your search and filters, and opens it. Click anywhere or press Escape on the way to go straight to it.
 
+When you come back later, the wall opens where you left it on that device, also in Home Assistant. The logo on the ledge takes you back along the wall to the start, and on a phone **Back to the start** in the menu does. Grouping the wall by something else starts it over too. A search or filters leave the place alone: without them, the next visit goes on where you were before.
+
 **Group the wall by** in the menu hangs it by style, artist, year, tag, or collection instead, and each device remembers its choice. A work with several tags or collections hangs in each of them. Works without one hang at the end, such as under "No style yet". Your favorites and saved searches are collections here too. When you pick filters, those make the groups: five artists are five groups. With several kinds of filter on, the kind with the most picks does.
 
 The same picture in several folders is one work. It hangs in the first of those folders, and has one set of details, one favorite, and one turn with the Curator. When you filter by a folder, it hangs there. **File details** on its label list every place of its file. When you change one of the copies, that becomes a work of its own with the same details.
 
 New, changed, and deleted pictures show up by themselves, a few seconds after you are done copying. For art on a network share that takes about five minutes. **Rescan art** in the menu, the arrow beside the number of works, reads every picture again, which also finds damaged files and changes that left no trace in the file's date. A picture that is only half copied waits until the rest is there, and a new one that is damaged shows up after about ten minutes. Over a network that can take a while.
 
-A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected.
+A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected. Only the first step of the first-time setup says that [your art folder is empty](#starting-without-any-art) then.
 
 When only some of your art disappears, such as a folder that you moved away, it leaves the wall and the menu says how many works are missing. Artwall keeps what it knows about them, and they get it all back when they return, also under another name. A work that is also in another folder stays on the wall, and the menu tells how many such copies are missing. **Remove for good** in the menu makes Artwall forget the missing works and copies, for everybody who uses it. That cannot be undone, so it asks first.
 
 A link to the wall or to an artwork holds the search and filters, so whoever opens it sees the same works, grouped as on their own device.
+
+## Adding a picture
+
+**Add a picture**, the plus on the ledge, hangs a picture from your computer, phone, or tablet on the wall. On a phone it is in the menu, and on an empty wall it is on the wall itself. You can also drop a file anywhere on the wall. It takes one picture at a time, as BMP, GIF, JPEG, PNG, TIFF, or WebP, of 200 MB at most. For many pictures, copy them into your art folder.
+
+First you see the picture as a Frame would show it. Keep it whole, or choose **Crop to 16:9** to fill the Frame. A whole picture is saved exactly as it is, and that includes the date and location in a phone photo.
+
+For a crop, move and zoom the picture behind the Frame. What falls away stays faint on the wall around it, and Artwall says how much is left.
+
+| | Mouse or trackpad | Touch | Keyboard, on the Frame |
+| --- | --- | --- | --- |
+| **Move** | Drag | Drag with one finger | Arrow keys, and with Shift in larger steps |
+| **Zoom** | Scroll, or pinch | Pinch | `+` and `-` |
+| **Zoom in on a spot, and out again** | Double click | Double tap | |
+| **Start over** | | | `0` |
+
+There is a slider as well. You can zoom to 4 times. Only the part that you chose is saved, as a new JPEG, so **you cannot undo a crop later**. The file that you chose stays as it is on your device. The date, the location, and everything else that is in a photo are left out of the crop, apart from its colors. A crop of a moving picture is a still of its first image.
+
+Then choose a folder. It starts with the one that you filtered the wall to, or else the one that you used last on this device. The picture is what its folder is marked as, such as Art, and you can say something else for this picture alone under **Kind**. Press that again to follow the folder. When nobody marked the folder, Artwall asks what the picture is.
+
+You can also choose an empty folder, or make one with **New folder**, which goes into the folder that you chose in the list. Artwall makes it when you add the picture, and not before. When the name is there already, also with other capitals, the picture goes into that folder. Artwall asks **What does this folder hold?** for a new or empty folder. Your answer [marks the folder](#marking-what-your-folders-hold), so it counts for everything that you put in it later. When a folder around it is marked, you do not have to answer.
+
+Fill in what you know, or nothing. The form is the one of **Edit details**, and starts with what your picture tells: its title, artist, and keywords, and what its file name tells when Artwall [reads file names](#reading-file-names). The date of a photo is never taken for the year of the work. **Look it up** works here too. A work without a title is called after its file.
+
+**Saved as** shows the name that the file will get. With an artist and a title, that is `Anna Vos - Lighthouse at Sunset (1931).jpg`. Otherwise the file keeps its name. A crop always ends in `.jpg`. Characters that some drives refuse are left out of the name, and stay in the title. The file never takes the place of another one: when the name is taken, it gets a number. The name does not change when you edit the details later.
+
+Nothing is in your art folder until you press **Add picture**. From then on it is a work like all others: the Curator looks at it if it is art, before the rest of its queue, and you can send it to your Frame. It fills in what is missing and leaves alone what you filled in, cleared, or took from a source. When you filled in the artist, year, style, and description, the work is **Checked by you**, and the Curator does not look at it.
+
+The very same file is never added twice, and a work that was missing comes back with everything that Artwall knew about it. Artwall tells you right after you chose the file, whatever it is called:
+
+- **It is on your wall already.** Artwall shows you that work, and you can open it. A crop of it is a work of its own, and hangs beside it.
+- **Its work was missing.** The form starts with the details and the folder that the work had, and you can change them. Its favorite and the Curator's notes come back too. An AI image stays one, also in a folder with art, unless you say something else. A crop of it is a new work, and the other one stays missing.
+
+When you seem to have the picture in another file, Artwall shows you that one, and you decide. It says **You may have this already**, with at most three works: another size, a crop, or another photo of the same work. With a lot of art that can take a minute, and Artwall says that it is checking. You never have to wait for it. You can add your picture all the same, **Open it** to look at the other one, or press **Use its details** to fill in what is known of that work, with where each value came from. **Undo** takes that out again. You can also use the details of a work when you add a crop of it.
+
+Artwall only names a work that it recognizes for sure, so it can miss one, such as a soft picture or a small part of a work. After you add new art to your folder, it takes a while before Artwall can recognize that too.
+
+**Wall**, **Cancel**, and Back leave without adding the picture. When you cropped it or filled something in, Artwall asks first, because that is not kept. When the page goes away by itself, such as when you press something else in Home Assistant's sidebar, what you did stays, once the picture has arrived in Artwall: the next **Add a picture** on the same device asks whether you want to **go on with it**. Artwall keeps it for a day after you last used it.
+
+### Starting without any art
+
+When your art folder is empty, the first step of the first-time setup says so, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away. When you take all art out of the folder again during this step, it starts from the beginning.
+
+**Skip for now** goes on without any. The last step offers **Add a picture** once more. If you connected a model, the Curator starts by itself with the first work of art that you add.
+
+### When adding does not work
+
+What you filled in, the crop, and the folder always stay, so you can try again. Artwall never adds a picture twice, also when the connection drops while it is saved.
+
+| Artwall says | What to do |
+| --- | --- |
+| The picture did not arrive | Artwall tried for half a minute. Check that it is running, and that your device is on your network. |
+| Something between this browser and Artwall does not let the file through | A proxy has a limit for files. Allow [files of up to 200 MB](#running-in-docker) there, or choose a smaller one. |
+| It cannot write in the folder | Let the user that runs Artwall write there, or choose another folder. |
+| The folder is not there now, or your art folder is empty now | Check that the drive with your art is connected. Artwall adds nothing until your art is back, so that your picture does not end up in the wrong place. |
+| The disk with the folder is full | Make room on it, or choose a folder on another disk. |
+| Artwall’s own disk is almost full | Make room on the disk with Artwall's data folder. At least 500 MB have to stay free there. |
 
 ## Searching and filtering
 
@@ -40,7 +99,7 @@ Two artists show the works of either one. An artist and a style show only works 
 
 ## Editing an artwork
 
-**Edit** on an artwork's label changes its title, artist, year, style, kind, description, tags, and collections. Each field tells where its value came from. Edits are kept in Artwall, survive every rescan, and are never written to your files.
+**Edit** on an artwork's label changes its kind, title, year, artist, style, description, tags, and collections. Each field tells where its value came from. Edits are kept in Artwall, survive every rescan, and are never written to your files.
 
 While you type an artist, the form suggests those that your art has already, also when you spell the name in another way: "Asselyn" finds "Jan Asselijn". You can still save any other name.
 
@@ -52,13 +111,13 @@ Two people can edit the same artwork at once. Only the fields that you changed a
 
 Under **Folders** in Settings, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it. A picture that you move from an AI images or Other folder to an Art folder keeps its old kind, and the menu counts its old place as a missing copy. To make it art, choose its kind while you edit it.
 
-The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form.
+The Curator only looks at art, and nothing else is ever sent to its model. Everything still hangs on the wall. You can give a single artwork another kind in its edit form. Press that kind again to have it follow its folder.
 
 A work in several folders is an AI image when one of them is marked so, and otherwise Other when one of them is. It is Art only when no marked folder says something else. That stays so while one of those folders is missing, such as on a drive that is not connected. The list tells how many works of a folder have another kind because of another folder, beside those that you set yourself.
 
 ## Reading file names
 
-Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
+Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too, and so does a number after the year, as in `Gustav Klimt - The Kiss (1908) (2).jpg`. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
 
 Switch it on or off with **Read the artist, title and year from file names**, under **Folders** in Settings.
 
@@ -135,7 +194,7 @@ The **Curator's notes** on an artwork's label tell what it did and why. **Curate
 
 Artwall works with Samsung The Frame TVs from 2020 or later, on the same network. Under **Your Frames** in Settings, enter the address that the TV shows in its network settings, press **Connect**, and choose Allow with the remote.
 
-**Send to Frame** on an artwork then shows the mats of your TV around it. The artwork is sent whole and never cropped. A red dot marks what is on a Frame now.
+**Send to Frame** on an artwork then shows the mats of your TV around it. A work that does not have the shape of the TV starts with a mat, which is the last one that you sent to that Frame. You can choose another, or none. The artwork is sent whole and never cropped. A red dot marks what is on a Frame now.
 
 With several Frames, the one with the star is where sending goes. Use the arrow beside the send button to choose another.
 
@@ -143,7 +202,7 @@ Artwall keeps the latest 20 works that it sent on each TV, or as many as you cho
 
 ## Starting over
 
-**Start over** in Settings empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. Artwall then looks through your art again and opens the first-time setup.
+**Start over** in Settings empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. So does a picture that you are still adding. Artwall then looks through your art again and opens the first-time setup.
 
 Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
 
@@ -162,9 +221,9 @@ docker run --detach --name artwall --init --restart unless-stopped \
   ghcr.io/mhjmaas/artwall:latest
 ```
 
-- **A proxy** in front of Artwall has to serve it at an address of its own, such as `artwall.example.org`, and not below a path of another site.
-- **The user** owns the files that Artwall writes. It has to be able to read your art and to write to the data folder.
-- **Read-only art** works too: add `,readonly` after the art folder, or `read_only: true` in the Compose file. Artwall then makes its small pictures anew each time, which is slower.
+- **A proxy** in front of Artwall has to serve it at an address of its own, such as `artwall.example.org`, and not below a path of another site. To add large pictures, it has to allow files of up to 200 MB. In nginx that is `client_max_body_size 200m;`.
+- **The user** owns the files that Artwall writes. It has to be able to read your art and to write to the data folder. To add pictures from Artwall, it also has to be able to write to your art folder.
+- **Read-only art** works too: add `,readonly` after the art folder, or `read_only: true` in the Compose file. Artwall then makes its small pictures anew each time, which is slower, and you cannot add pictures from Artwall.
 - **A model on the same computer** is not at `localhost`, because in the container that is Artwall itself. Use the computer's IP address.
 - **A TV that is off** may not wake up, because the signal for that does not leave Docker's own network. Turn the TV on first.
 - **A backup** is a copy of the data folder. Stop Artwall while you make it.

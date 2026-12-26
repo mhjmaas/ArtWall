@@ -21,6 +21,10 @@ interface MenuProps {
   state: WallState;
   /** The search and filters choose the works on the wall. */
   filtered: boolean;
+  /** Null at the start of the wall, and where the ledge has room for the logo. */
+  onHome: (() => void) | null;
+  /** Null where the ledge has room for it. */
+  onAddPicture: (() => void) | null;
   /** Null where the ledge has room for it. */
   random: RandomWork | null;
   grouping: GroupingChoice;
@@ -42,6 +46,8 @@ interface MenuProps {
 export default function Menu({
   state,
   filtered,
+  onHome,
+  onAddPicture,
   random,
   grouping,
   lights,
@@ -56,34 +62,67 @@ export default function Menu({
   const { works, staleness } = state;
   return (
     <WallMenu attention={staleness && "The catalog may be out of date"}>
-      {finishLink && <FinishSettingUp link={finishLink} />}
-      <div className="menu-choices">
-        {random && <RandomMenuSection random={random} />}
-        <GroupChoice grouping={grouping} />
-        <AppearanceChoice lights={lights} />
-      </div>
-      <div className="menu-rows">
-        <CuratorMenuRow
-          link={curatorLink}
-          model={model}
-          queue={queue}
-          curateThese={
-            filtered && works > 0
-              ? {
-                  label: curateThese(works),
-                  onOpen: () => onCurateAgain("wall"),
-                }
-              : null
-          }
-        />
-        <CatalogStatus state={state} onRescan={onRescan} />
-        <div className="menu-part">
-          <MenuLink
-            link={settingsLink}
-            line="Folders, sources, Frames and model"
-          />
-        </div>
-      </div>
+      {(close) => (
+        <>
+          {finishLink && <FinishSettingUp link={finishLink} />}
+          <div className="menu-choices">
+            {onHome && (
+              <button
+                type="button"
+                // The ledge has the logo from here on.
+                className="text-link menu-home sm:hidden"
+                onClick={() => {
+                  close();
+                  onHome();
+                }}
+              >
+                Back to the start
+              </button>
+            )}
+            {(onAddPicture || random) && (
+              <div className="flex flex-col gap-[10px]">
+                {onAddPicture && (
+                  <button
+                    type="button"
+                    className="button w-full"
+                    onClick={() => {
+                      close();
+                      onAddPicture();
+                    }}
+                  >
+                    Add a picture
+                  </button>
+                )}
+                {random && <RandomMenuSection random={random} />}
+              </div>
+            )}
+            <GroupChoice grouping={grouping} />
+            <AppearanceChoice lights={lights} />
+          </div>
+          <div className="menu-rows">
+            <CuratorMenuRow
+              link={curatorLink}
+              model={model}
+              queue={queue}
+              curateThese={
+                filtered && works > 0
+                  ? {
+                      label: curateThese(works),
+                      onOpen: () => onCurateAgain("wall"),
+                    }
+                  : null
+              }
+            />
+            <CatalogStatus state={state} onRescan={onRescan} />
+            <div className="menu-part">
+              <MenuLink
+                link={settingsLink}
+                line="Folders, sources, Frames and model"
+              />
+            </div>
+          </div>
+        </>
+      )}
     </WallMenu>
   );
 }

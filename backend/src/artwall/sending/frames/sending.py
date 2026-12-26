@@ -24,6 +24,7 @@ from artwall.sending.frames.problems import (
     while_sending,
 )
 from artwall.sending.frames.records import SentWork, StoredFrame
+from artwall.sending.frames.starting_mat import remembered_mat, start_mat
 from artwall.sending.frames.store import FrameStore
 from artwall.sending.picture import ReadyPicture, ready_picture
 from artwall.sending.samsung.protocol import FrameError
@@ -115,12 +116,14 @@ class FrameSending:
                     self._knowledge.set_state(frame_id, problem.kind)
                 raise problem from error
             now = time.time()
-            work = replace(work, sent_at=now)
+            counts = work.mat_counts or not on_trial
+            work = replace(work, sent_at=now, mat_counts=counts)
             self._store.change_frame(
                 frame_id,
                 lambda stored: replace(
                     _with_work(stored, work),
                     last_sent_at=stored.last_sent_at if on_trial else now,
+                    last_mat=stored.last_mat if on_trial or mat is None else mat,
                     trial=None,
                 ),
             )
@@ -147,7 +150,14 @@ class FrameSending:
             content_id = await tv.upload(
                 picture.data, file_type="jpg", matte=mat_id(mat)
             )
-            work = SentWork(content_id, artwork.id, sha256, mat_id(mat), time.time())
+            work = SentWork(
+                content_id,
+                artwork.id,
+                sha256,
+                mat_id(mat),
+                time.time(),
+                mat_counts=False,  # Until it is shown.
+            )
             # Before it is shown, so that it is tidied up also when that fails.
             self._keep(frame.id, work)
         else:
@@ -240,10 +250,15 @@ class FrameSender:
         self._store = store
         self._frame_id = frame_id
 
-    async def describe(self) -> SenderDescription:
-        """Offer the mats that the TV listed when it last answered."""
+    async def describe(self, artwork: ArtworkRecord | None = None) -> SenderDescription:
+        """Offer the mats that the TV listed when it last answered, and the mat
+        that an artwork starts with on this Frame."""
         frame = self._store.get().get(self._frame_id)
-        return described(frame.mats)
+        return replace(
+            described(frame.mats),
+            start_mat=start_mat(frame, artwork),
+            remembered_mat=remembered_mat(frame),
+        )
 
     async def send(self, artwork: ArtworkRecord, options: SendOptions) -> SendResult:
         """Show an artwork on the Frame. Raises SendError when it is not shown."""
