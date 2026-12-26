@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from artwall.adding.art_folder import is_art_away
+from artwall.adding.art_folder import is_art_away, is_read_only
 from artwall.adding.cropping import Crop
 from artwall.adding.details import before_the_form, checked_changes
 from artwall.adding.exceptions import (
@@ -151,6 +151,10 @@ class Saving:
     def start(self) -> None:
         """Take away what a crash left in the art root."""
         take_away_unfinished(self._art_root, self._catalog.data_dir)
+
+    def is_read_only(self) -> bool:
+        """Tell whether Artwall can only read the art root, by trying."""
+        return is_read_only(self._art_root, self._catalog.data_dir, self._adder)
 
     def folders(self) -> list[FolderToChoose]:
         """Return the folders to choose from. It can take long on a network share."""

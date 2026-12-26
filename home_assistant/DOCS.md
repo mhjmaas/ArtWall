@@ -36,9 +36,9 @@ Home Assistant, and makes backups with the media folder larger.
 4. Log in with that username and password, open `media`, and make a folder `art` in it.
 5. Copy your art into it, and set **Art folder** to `/media/art`.
 
-For a few pictures you need no other app. Open **Media > My media** in Home Assistant,
-and choose **Manage > Add media**. A file can be 20 MB at most, and you cannot make
-folders there.
+For a few pictures you need no other app. Once Artwall runs, choose **Add a picture**
+there, one at a time. Or open **Media > My media** in Home Assistant, and choose
+**Manage > Add media**. A file can be 20 MB at most, and you cannot make folders there.
 
 ## Share a folder of a computer or NAS
 

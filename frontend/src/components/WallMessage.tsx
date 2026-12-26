@@ -11,6 +11,7 @@ import {
 interface WallMessageProps {
   state: WallState;
   filters: FilterState;
+  onAddPicture: () => void;
   onRescan: () => void;
   onReload: () => void;
   onClearFilters: () => void;
@@ -22,6 +23,8 @@ interface Message {
   /** Under the text, and changing while one looks at it. */
   detail?: string;
   action?: { label: string; run: () => void };
+  /** Beside the action, which is then the main button. */
+  link?: { label: string; run: () => void };
   role?: "alert" | "status";
   /** Appears only when the wait is long enough to notice. */
   delayed?: boolean;
@@ -36,6 +39,7 @@ const LOADING: Message = { title: "Loading artwork…", delayed: true };
 function emptyWallMessage({
   state,
   filters,
+  onAddPicture,
   onRescan,
   onReload,
   onClearFilters,
@@ -92,8 +96,9 @@ function emptyWallMessage({
     ? LOADING
     : {
         title: "This wall is still empty",
-        text: "Add images to your art folder, then rescan.",
-        action: { label: "Rescan art", run: onRescan },
+        text: "Add your first picture here, or copy art into your art folder. Artwall notices that by itself.",
+        action: { label: "Add a picture", run: onAddPicture },
+        link: { label: "Rescan art", run: onRescan },
       };
 }
 
@@ -109,6 +114,7 @@ export function WallWords({
   text,
   detail,
   action,
+  link,
   delayed,
 }: WallWordsProps) {
   return (
@@ -126,13 +132,20 @@ export function WallWords({
       )}
       {detail && <p className="m-0 tabular-nums">{detail}</p>}
       {action && (
-        <button
-          type="button"
-          className="button self-start"
-          onClick={action.run}
-        >
-          {action.label}
-        </button>
+        <div className="flex flex-wrap items-center gap-x-[22px] gap-y-2">
+          <button
+            type="button"
+            className={`button ${link ? "button-filled" : ""}`}
+            onClick={action.run}
+          >
+            {action.label}
+          </button>
+          {link && (
+            <button type="button" className="text-link" onClick={link.run}>
+              {link.label}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
@@ -183,7 +196,7 @@ export function PassingNotice({
     const timer = window.setTimeout(onPassed, PASSING_MS);
     return () => window.clearTimeout(timer);
   }, [text, onPassed]);
-  // An alert, because nothing the user did led to it.
+  // An alert, because the user may not expect it.
   return (
     <p className="wall-notice label-card appears" role="alert">
       {text}

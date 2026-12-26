@@ -64,7 +64,7 @@ What hung before stays up while the new wall loads, for at most 700ms, and then 
 
 ## Words that come and go
 
-What an empty wall says fades in over 350ms, 250ms after the art starts to go, and stays up while more letters match nothing either. It fades out in 250ms as the art comes back. Notices by the ledge, and what the filter drawer and the lookup say when they find nothing or something went wrong, fade in over 350ms at once. Words about loading wait 400ms first (`appearing.css`).
+What an empty wall says fades in over 350ms, 250ms after the art starts to go, and stays up while more letters match nothing either. It fades out in 250ms as the art comes back. Notices by the ledge, the words over the wall while a file is dragged over it, what Artwall says after each try while it can only read the art folder, and what the filter drawer and the lookup say when they find nothing or something went wrong, fade in over 350ms at once. Words about loading wait 400ms first (`appearing.css`).
 
 ## Another mat
 

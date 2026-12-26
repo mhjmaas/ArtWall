@@ -4,7 +4,9 @@
 
 Added:
 
-- Add a picture from Artwall itself, with the plus beside **Random work**. Choose a folder,
+- Add a picture from Artwall itself, with the plus beside **Random work**, from the menu on a
+  phone, or by dropping a file anywhere on the wall. An empty wall offers it too. When
+  Artwall can only read your art, it says so first, and what to allow. Choose a folder,
   fill in what you know or look it up, and it hangs on the wall at once. Your file is saved
   as it is, named after the artist and the title, and never takes the place of another one.
 - Make a folder while you add a picture, or choose an empty one, and say what it holds: art,

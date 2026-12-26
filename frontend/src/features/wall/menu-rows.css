@@ -47,6 +47,14 @@
     font-size: 1rem;
   }
 
+  /* A low phone shows all of the menu only when the choices above the rows stand closer. */
+  @media (width < 40rem) and (height < 42rem) {
+    .menu-choices {
+      gap: 8px;
+      padding-block: 12px 10px;
+    }
+  }
+
   /* Beside the choices on a phone on its side, where nothing is above the first. */
   @media (width >= 40rem) and (height < 30rem) {
     .menu-rows {

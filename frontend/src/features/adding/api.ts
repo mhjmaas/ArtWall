@@ -59,6 +59,17 @@ function isReceivedPicture(value: unknown): value is ReceivedPicture {
   );
 }
 
+/** Ask whether Artwall can only read the art folder, which it finds out by trying. */
+export async function requestIsReadOnly(): Promise<boolean> {
+  const answer = await requestValidated(
+    `${ADDRESS}/art-folder`,
+    undefined,
+    (value: unknown): value is { read_only: boolean } =>
+      isRecord(value) && typeof value.read_only === "boolean",
+  );
+  return answer.read_only;
+}
+
 /** Ask again about a picture that arrived. Asking keeps it there for another day. */
 export function requestPicture(id: string): Promise<ReceivedPicture> {
   return requestValidated(`${ADDRESS}/${id}`, undefined, isReceivedPicture);

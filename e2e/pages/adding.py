@@ -67,7 +67,8 @@ def wall_to_add_to(
 
 def plus(page: Shown) -> Locator:
     """Return the button on the ledge that opens the choice of a file."""
-    return page.get_by_role("button", name="Add a picture")
+    # An empty wall has another button with this name.
+    return page.locator(".wall-tools").get_by_role("button", name="Add a picture")
 
 
 def choose(page: Page, button: Locator, chosen: FilePayload | Path) -> None:

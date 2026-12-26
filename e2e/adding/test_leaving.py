@@ -193,6 +193,7 @@ def test_the_question_has_its_place(
         crop_it(page)
         button(page, "Cancel").click()
         asked, foot = leave_question(page), page.locator(".card-foot")
+        expect(asked).to_be_visible()
         over, under = asked.bounding_box(), foot.bounding_box()
         assert over and under
         assert over["x"] == pytest.approx(under["x"], abs=1)
@@ -200,6 +201,9 @@ def test_the_question_has_its_place(
         lost = asked.get_by_text(CROP)
         for window in (PHONE, {"width": 320, "height": 568}):
             page.set_viewport_size(window)
+            # The question moves from the card to the ledge.
+            expect(foot).to_have_count(0)
+            expect(asked).to_be_visible()
             ledge = page.locator(".adding-ledge").bounding_box()
             over = asked.bounding_box()
             assert over and ledge

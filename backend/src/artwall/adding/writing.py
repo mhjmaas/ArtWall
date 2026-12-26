@@ -61,12 +61,16 @@ class FileBeingAdded:
     def write(self, original: Path) -> None:
         """Copy a file under the hidden name, until it is on the disk."""
         with original.open("rb") as source:
-            # The rights that any new file has there.
-            copy = os.open(self._hidden, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+            copy = create(self._hidden)
             with os.fdopen(copy, "wb") as target:
                 shutil.copyfileobj(source, target, _COPIED_AT_ONCE)
                 target.flush()
                 os.fsync(target.fileno())
+
+    def write_nothing(self) -> None:
+        """Make the hidden file without anything in it, to find out whether that is
+        allowed."""
+        os.close(create(self._hidden))
 
     def as_found(self, name: str) -> ImageFile:
         """Return the file as a scan would find it under a name."""
@@ -171,6 +175,12 @@ def write_note(note: Path, content: str) -> None:
     new.replace(note)
 
 
+def create(hidden: Path) -> int:
+    """Make a file and open it, with the rights that any new file has there. Tests let it
+    fail."""
+    return os.open(hidden, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
+
+
 def link(hidden: Path, path: Path) -> None:
     """Give a file a second name. Tests let it fail."""
     os.link(hidden, path)
@@ -189,9 +199,23 @@ def _remove(path: Path, may_go: Callable[[Path], bool] = lambda path: True) -> b
     except FileNotFoundError:
         pass
     except OSError:
+        if _is_missing(path):
+            return True
         logger.warning("A file could not be taken away again", exc_info=True)
         return False
     return True
+
+
+def _is_missing(path: Path) -> bool:
+    """Tell whether a file is not there for sure. On a read-only drive, Linux refuses to
+    remove even that."""
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return True
+    except OSError:
+        return False
+    return False
 
 
 def _remove_empty(folder: Path) -> bool:

@@ -295,10 +295,10 @@ def test_results_that_just_became_empty(browser: Browser, tmp_path: Path) -> Non
 def test_small_screens_offer_random_in_the_menu(
     browser: Browser, tmp_path: Path, screen: dict[str, int]
 ) -> None:
-    """Where the ledge has no room, the menu starts with it."""
+    """Where the ledge has no room, it follows on adding a picture."""
     with numbered_wall(browser, tmp_path, 12, viewport=screen) as page:
         assert random_button(page).count() == 0
-        button = open_menu(page).get_by_role("button").first
+        button = open_menu(page).get_by_role("button").nth(1)
         expect(button).to_have_text("Open a random work")
         button.click()
         page.locator(".detail-label").wait_for()

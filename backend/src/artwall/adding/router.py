@@ -1,6 +1,6 @@
 """HTTP routes for the pictures to add: receiving one, asking about it again, its
-preview, dropping it, the folders to choose from, the name of a new one, its own name
-there, and saving it."""
+preview, dropping it, whether any can be added, the folders to choose from, the name of
+a new one, its own name there, and saving it."""
 
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from artwall.adding.exceptions import (
 from artwall.adding.folders import Destination
 from artwall.adding.saving import Saving, TypedName
 from artwall.adding.schemas import (
+    ArtFolderOut,
     FoldersToChooseOut,
     NamedFolderOut,
     NameToGetOut,
@@ -124,6 +125,12 @@ def create_adding_router(
     def drop(picture_id: str) -> None:
         """Remove a picture. One that is gone already is no error."""
         pictures.drop(picture_id)
+
+    @router.get("/art-folder")
+    def art_folder(response: Response) -> ArtFolderOut:
+        """Tell whether Artwall can write in the art root, which it tries now."""
+        response.headers["Cache-Control"] = "no-store"
+        return ArtFolderOut(read_only=saving.is_read_only())
 
     @router.get("/folders")
     def folders() -> FoldersToChooseOut:

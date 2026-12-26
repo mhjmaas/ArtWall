@@ -58,6 +58,12 @@ class PictureToAddOut(BaseModel):
         )
 
 
+class ArtFolderOut(BaseModel):
+    """Whether pictures can be added to the art root at all."""
+
+    read_only: bool
+
+
 class FoldersToChooseOut(BaseModel):
     """The folders that a picture can go in, with the art root first."""
 

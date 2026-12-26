@@ -77,6 +77,12 @@ A picture that a user chooses in the app is sent at once, and waits in `DATA_DIR
 - **It goes** when the user leaves the page or chooses another picture, and otherwise a day after it was last used. Starting over removes them all, but for one that is arriving or being saved right then. Artwall looks at startup and every hour. What cannot be read goes too, because it is no setting. Once it is saved, only `about.json` stays that long, with the work that it became, so that saving it again leads to that work.
 - **It is refused right away** while the catalog has art and the art root has no picture at all, because it could not be saved then either.
 
+### Whether Artwall can write
+
+The permissions alone tell too little on a network share, so Artwall tries: it writes an empty file in the art root and removes it (`adding/art_folder.py`). The file has the hidden name that files being added have, and a note in `DATA_DIR`, so scans skip it, no scan starts, and a crash leaves nothing after the next start. Only a refusal to write counts. An art root that is not there, or whose art is all gone, may be a drive that is away, which adding a picture tells by itself.
+
+The page has to know it before the user presses "Add a picture", because browsers only open the choice of a file right after a press. So it asks when the wall opens, and again when somebody uses the wall and the last answer is more than 5 minutes old. A wall that hangs open with nobody there does not ask, because writing would keep the disk of a NAS awake. A dropped file needs no press, so it waits for a fresh answer, for 3 seconds at most. When the answer turns out wrong, saving tells what is wrong.
+
 ### When the page goes away
 
 Home Assistant's sidebar removes the page without a question, and so can a reload, a phone that needs memory, or a crash. So the browser keeps what the user did with the picture (`features/adding/leaving/keptPicture.ts`), beside the drafts of edits.

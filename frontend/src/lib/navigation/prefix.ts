@@ -11,6 +11,9 @@ export const PREFIX =
   document.querySelector<HTMLMetaElement>('meta[name="artwall-prefix"]')
     ?.content ?? "";
 
+/** Whether Artwall is an app of Home Assistant, which alone gives a prefix. */
+export const isHomeAssistantApp = PREFIX !== "";
+
 /** The address for the browser: a request, a picture, a link, or a page. */
 export function withPrefix(path: string): string {
   return PREFIX + path;

@@ -32,7 +32,7 @@ A link to the wall or to an artwork holds the search and filters, so whoever ope
 
 ## Adding a picture
 
-**Add a picture**, the plus on the ledge, hangs a picture from your device on the wall. It takes one picture at a time, as BMP, GIF, JPEG, PNG, TIFF, or WebP, of 200 MB at most. For many pictures, copy them into your art folder.
+**Add a picture**, the plus on the ledge, hangs a picture from your computer, phone, or tablet on the wall. On a phone it is in the menu, and on an empty wall it is on the wall itself. You can also drop a file anywhere on the wall. It takes one picture at a time, as BMP, GIF, JPEG, PNG, TIFF, or WebP, of 200 MB at most. For many pictures, copy them into your art folder.
 
 First you see the picture as a Frame would show it. Keep it whole, or choose **Crop to 16:9** to fill the Frame. A whole picture is saved exactly as it is, and that includes the date and location in a phone photo.
 

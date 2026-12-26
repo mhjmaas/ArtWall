@@ -1,0 +1,74 @@
+import { useEffect, useRef, type ReactNode } from "react";
+import CardFoot from "@/components/CardFoot";
+import FramedPicture from "@/components/FramedPicture";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { usePageKeys } from "@/lib/keyboard";
+import AddingLedge from "./AddingLedge";
+import DropOnStep from "./dropping/DropOnStep";
+import { BESIDE, BLACK_FINISH } from "./steps";
+
+interface StepWithoutPictureProps {
+  wallHref: string;
+  /** The main button. */
+  wayOn: ReactNode;
+  /** A file was dropped on the page. */
+  onDrop: (file: File) => void;
+  onClose: () => void;
+  /** What the label says. */
+  children: ReactNode;
+}
+
+/** The first step while there is no picture: an empty Frame, and a label. */
+export default function StepWithoutPicture({
+  wallHref,
+  wayOn,
+  onDrop,
+  onClose,
+  children,
+}: StepWithoutPictureProps) {
+  const mainRef = useRef<HTMLElement>(null);
+  const beside = useMediaQuery(BESIDE);
+  usePageKeys({ Escape: onClose });
+  useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
+  const cancel = (
+    <button type="button" className="button" onClick={onClose}>
+      Cancel
+    </button>
+  );
+  return (
+    <div className="wall-surface adding-page">
+      <AddingLedge
+        wall={beside ? { href: wallHref, onOpen: onClose } : null}
+        back={cancel}
+        wayOn={wayOn}
+      >
+        <p className="adding-step">Step 1 of 2</p>
+      </AddingLedge>
+      <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>
+        <div className="adding-frame">
+          <FramedPicture
+            className="adding-picture"
+            artwork={{
+              sha256: BLACK_FINISH,
+              width: 16,
+              height: 9,
+              orientation: null,
+            }}
+            state="loading"
+            image={{ alt: "" }}
+          />
+        </div>
+        <section className="adding-label label-card" aria-label="Your picture">
+          <div className="adding-words">{children}</div>
+          {beside && (
+            <CardFoot>
+              {cancel}
+              {wayOn}
+            </CardFoot>
+          )}
+        </section>
+      </main>
+      <DropOnStep take={onDrop} />
+    </div>
+  );
+}

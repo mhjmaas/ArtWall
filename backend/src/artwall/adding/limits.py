@@ -1,4 +1,5 @@
-"""How large a picture to add may be, wherever Artwall runs."""
+"""How large a picture to add may be, wherever Artwall runs, and how a system tells that a
+disk does not take it."""
 
 from __future__ import annotations
 
@@ -12,3 +13,5 @@ MIN_FREE_BYTES = 500_000_000
 """What always stays free for the catalog, which is on the same disk."""
 DISK_FULL = (errno.ENOSPC, errno.EDQUOT)
 """How a system tells that a disk, or the part of it that a user may fill, is full."""
+NOT_ALLOWED = (errno.EACCES, errno.EPERM, errno.EROFS)
+"""How it tells that Artwall may only read there."""

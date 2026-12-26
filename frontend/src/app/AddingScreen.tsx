@@ -186,6 +186,10 @@ export default function AddingScreen({
     return null;
   }
   if (!atWork) {
+    const chooseAnother = (file: File) => {
+      setOnWork(false);
+      chosen.choose(file);
+    };
     return (
       <div hidden={covered}>
         <AddingPage
@@ -194,10 +198,19 @@ export default function AddingScreen({
           cropping={cropping}
           screen={startingScreen(sender)}
           wallHref={wallHref}
-          onChoose={(file) => {
-            setOnWork(false);
-            chosen.choose(file);
-          }}
+          onChoose={chooseAnother}
+          onDrop={
+            covered || offer
+              ? null
+              : (file) => {
+                  if (picture.problem?.about === "file") {
+                    // There is no picture to lose, and what was filled in stays.
+                    chooseAnother(file);
+                  } else {
+                    leaving.requestInstead(() => chosen.replace(file));
+                  }
+                }
+          }
           onTryAgain={chosen.tryAgain}
           onNext={() => setOnWork(true)}
           onClose={leaving.request}

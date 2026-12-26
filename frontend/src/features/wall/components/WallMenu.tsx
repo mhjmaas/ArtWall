@@ -11,10 +11,10 @@ export default function WallMenu({
 }: {
   /** What the menu has news about, which puts a badge on its button. */
   attention: string | null;
-  children: ReactNode;
+  children: (close: () => void) => ReactNode;
 }) {
   const panelId = useId();
-  const { open, toggle, areaRef, panelRef, buttonRef, closeOnBlur } =
+  const { open, toggle, close, areaRef, panelRef, buttonRef, closeOnBlur } =
     usePopup<HTMLDivElement>();
   const closing = useLingering(open, panelRef);
 
@@ -52,7 +52,7 @@ export default function WallMenu({
             data-closing={closing || undefined}
             data-own-keys
           >
-            {children}
+            {children(close)}
           </div>
         )}
       </div>

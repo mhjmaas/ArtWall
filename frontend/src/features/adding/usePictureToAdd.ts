@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { requestPicture, type ReceivedPicture } from "./api";
 import {
   forgetKept,
-  hasKept,
   isGone,
   readKept,
   type KeptPicture,
@@ -42,11 +41,15 @@ export interface ChosenPicture {
   kept: KeptPicture | null;
   /** The question whether to go on with it, until the user answers. */
   offer: PictureOffer | null;
-  /** Take the press on "Add a picture", and tell whether there may be one to go on with.
-   * The page then looks for that once it opens. */
-  goOnFromPress: () => boolean;
+  /** The user pressed "Add a picture", so when the page opens and finds none from before,
+   * it stays for choosing one. */
+  pressed: () => void;
   /** Take a file in the place of the one before it. */
   choose: (file: File) => void;
+  /** Take a file, and let go of the one before it and of all that was done with it. */
+  replace: (file: File) => void;
+  /** Counts how often that happened. */
+  replaced: number;
   /** Let go of the picture and of what is kept of it. */
   letGo: () => void;
   tryAgain: () => void;
@@ -82,6 +85,7 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
   const [search, setSearch] = useState<Search>("asking");
   const [kept, setKept] = useState<KeptPicture | null>(null);
   const [asks, setAsks] = useState(false);
+  const [replaced, setReplaced] = useState(0);
   const taskRef = useRef<PictureTask | null>(null);
   const latestRef = useRef<PictureToAdd | null>(null);
   const savingRef = useRef(false);
@@ -160,6 +164,14 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
     return () => looking.abort();
   }, [open]);
 
+  const choose = (file: File) => {
+    // The one from before may still be looked for.
+    lookingRef.current?.abort();
+    taskRef.current?.drop(false);
+    savingRef.current = false;
+    taskRef.current = startPicture(file, tell);
+  };
+
   return {
     picture,
     search,
@@ -175,17 +187,16 @@ export function usePictureToAdd(open: boolean): ChosenPicture {
             },
           }
         : null,
-    goOnFromPress: () => {
-      pressedRef.current = hasKept();
-      return pressedRef.current;
+    pressed: () => {
+      pressedRef.current = true;
     },
-    choose: (file) => {
-      // The one from before may still be looked for.
-      lookingRef.current?.abort();
-      taskRef.current?.drop(false);
-      savingRef.current = false;
-      taskRef.current = startPicture(file, tell);
+    choose,
+    replace: (file) => {
+      put("goes");
+      choose(file);
+      setReplaced((times) => times + 1);
     },
+    replaced,
     letGo: () => put("goes"),
     tryAgain: () => taskRef.current?.tryAgain(),
     lost: () => taskRef.current?.lost(),

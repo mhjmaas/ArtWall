@@ -1,7 +1,6 @@
 import { useRef, type ReactNode } from "react";
 import Logo from "@/components/Logo";
 import AddPictureButton from "@/features/adding/AddPictureButton";
-import type { StartAdding } from "@/features/adding/useFilePicker";
 import { RandomIconButton } from "@/features/random-work/RandomWork";
 import type { Rows } from "@/lib/hangGroups";
 import SearchField from "@/features/filters/components/SearchField";
@@ -36,7 +35,7 @@ interface WallLedgeProps {
   onFiltersChange: ChangeFilters;
   onHome: () => void;
   onStep: (rows: Rows) => void;
-  addPicture: StartAdding;
+  onAddPicture: () => void;
 }
 
 /** The ledge under the wall. */
@@ -54,7 +53,7 @@ export default function WallLedge({
   onFiltersChange,
   onHome,
   onStep,
-  addPicture,
+  onAddPicture,
 }: WallLedgeProps) {
   const active = activeFilterCount(filters);
   let placeholder = "Search artwork";
@@ -71,6 +70,8 @@ export default function WallLedge({
   }
   // A wall that still loads is most likely at its start.
   const logoOnWall = scroll.showsLogo && (scroll.hang !== null || state.loading);
+  // Then there is nothing to step closer to or to choose from.
+  const hasNoArt = state.catalogTotal === 0;
   const matches = worksLabel(matchesRef.current);
 
   return (
@@ -132,13 +133,13 @@ export default function WallLedge({
           )}
           {curating}
           <div className="wall-tools">
-            {scroll.rows && (
+            {scroll.rows && !hasNoArt && (
               <>
                 <StepButtons rows={scroll.rows} onStep={onStep} />
                 <RandomIconButton random={random} />
               </>
             )}
-            <AddPictureButton start={addPicture} />
+            {scroll.rows && <AddPictureButton onPress={onAddPicture} />}
             {onFrame}
             {menu}
           </div>

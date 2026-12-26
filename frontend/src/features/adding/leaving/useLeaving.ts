@@ -5,6 +5,8 @@ import type { NewWork } from "@/features/adding/useNewWork";
 export interface Leaving {
   /** Leave at once when nothing is lost by that, and ask first otherwise. */
   request: () => void;
+  /** Do something else that loses the same, under the same question. */
+  requestInstead: (action: () => void) => void;
   /** The question, while it is open. */
   question: LeaveAdding | null;
 }
@@ -67,6 +69,7 @@ export function useLeaving({
   const tellsOfCrop = cropped && !(atWork && filledIn);
   return {
     request: guard.requestLeave,
+    requestInstead: guard.requestInstead,
     question: asking
       ? {
           words: saving ? ON_ITS_WAY : tellsOfCrop ? CROP : DETAILS,

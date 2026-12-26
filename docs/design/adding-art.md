@@ -2,7 +2,26 @@
 
 Part of the [design system](../../DESIGN.md), which has the tokens and the rules that hold everywhere.
 
-"Add a picture", the plus on [the ledge](ledge-and-menu.md), opens the device's own way to choose one file, and lists only the formats that scans find. Choosing one opens the page, which has an address of its own. Closing the choice without a file changes nothing.
+It always starts with "Add a picture": the plus on [the ledge](ledge-and-menu.md), the first button of the menu where that stands alone, and the main button of [an empty wall](wall.md). Each opens the device's own way to choose one file, and lists only the formats that scans find. Choosing one opens the page, which has an address of its own. Closing the choice without a file changes nothing. All of them, and dropping a file, go through one way in (`useAdding`).
+
+### Dropping a file
+
+A file can be dropped anywhere on the wall, also on the ledge, and goes on as a chosen one does. The parts are in `features/adding/dropping/`.
+
+- **While a file is over the wall**, that fades to 5% (`DropWords`), with a line of 3px in ink 18px from its edge, and in wall lettering "Drop it to add it to your wall", with "One picture at a time: JPEG, PNG, WebP, TIFF, GIF, or BMP." under it. The ledge stays as it is. The words go when the pointer leaves the window, with Escape, and when the browser tells nothing more for 2 seconds.
+- **Several files at once** add nothing. A notice by the ledge says "Artwall adds one picture at a time. Drop just one."
+- **A folder, text, a link, or a picture from a page** adds nothing and says nothing.
+- **On step 1**, a dropped file takes the place of the picture, and everything starts anew. When a crop or details would be lost, "Leave without adding it?" comes first. After a file that was refused, it is the same as "Choose another". No words show there while a file is over the page.
+- **With a picture from before**, "Go on with it?" comes first. After "Drop it" the dropped file is there at once, and "Go on" forgets it.
+- **Everywhere else**, and while a question is open, dropping a file does nothing. The browser never shows it by itself.
+
+### When Artwall can only read the art folder
+
+"Add a picture" stays wherever it is. A press on it, or a dropped file, leads to a page in the place of step 1 (`ReadOnlyPage`), with an empty Frame. Nothing is sent.
+
+- The heading is "Artwall can only read your art folder", with "It cannot add pictures until it may write there as well." under it.
+- Softly under that: "Give the user that runs Artwall permission to write in the folder. In Docker, also take “read_only” or “readonly” away from the art folder, and start Artwall again." In Home Assistant the second sentence is "In Home Assistant, switch **Read-only** off for the storage with your art, and start Artwall again."
+- "Try again" is the main button, beside "Cancel". It looks again, and then opens the choice of a file, or goes on with the file that was dropped or the picture from before. When nothing changed, the words fade in anew and are read out again. Without an answer, the first sentence is "Artwall does not answer. Check that it is running and that this device is on your network."
 
 ## Step 1, the picture
 

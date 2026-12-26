@@ -4,6 +4,7 @@ stream, decodes addresses, and refuses names that look like an attack."""
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -29,6 +30,7 @@ from pages.adding import (
     received,
 )
 from pages.cropping import at, crop_it, four_colors, meeting_in
+from pages.dropping import drop, on_disk
 from pages.home_assistant import expect_titles, inside, opened_panel
 from pages.kept_picture import titled, wait_until_kept
 from support import home_assistant
@@ -88,6 +90,45 @@ def test_without_streaming_home_assistant_refuses_it(
             "a file of 19 MB through."
         )
         assert received(tmp_path / "data") == []
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root may write everywhere")
+def test_a_read_only_storage_is_told_in_the_words_of_home_assistant(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    art_root.chmod(0o555)
+    try:
+        with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
+            expect_titles(page, 1)
+            frame = inside(page)
+            with page.expect_response("**/art-folder"):
+                frame.evaluate("location.reload()")
+            expect_titles(page, 1)
+            frame = inside(page)
+            plus(frame).click()
+            expect(label(frame)).to_contain_text(
+                "Artwall can only read your art folder"
+            )
+            expect(label(frame)).to_contain_text(
+                "In Home Assistant, switch Read-only off for the storage with your art, "
+                "and start Artwall again."
+            )
+            expect(label(frame)).not_to_contain_text("Docker")
+            art_root.chmod(0o755)
+            again = frame.get_by_role("button", name="Try again")
+            choose(page, again, picture(800, 600))
+            expect(hung(frame)).to_be_visible()
+    finally:
+        art_root.chmod(0o755)
+
+
+def test_a_file_is_dropped_on_the_frame(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with opened_panel(browser, art_root, tmp_path / "data") as (page, _):
+        expect_titles(page, 1)
+        drop(page, on_disk(tmp_path / "desk", picture(800, 600)), (800, 400))
+        expect(hung(inside(page))).to_be_visible()
 
 
 def test_artwall_restarts_behind_the_gateway(

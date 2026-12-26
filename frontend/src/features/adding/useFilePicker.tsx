@@ -7,14 +7,16 @@ const FORMATS =
 
 /** What starting to add a picture leads to. */
 export interface StartAdding {
+  /** Take a file that was chosen. */
   choose: (file: File) => void;
-  /** Go on with a picture from before, and tell whether there may be one. */
-  goOn?: () => boolean;
+  /** Open the page for adding when it has something to say or to ask before a file is
+   * chosen, and tell whether it did. */
+  opensPage?: () => boolean;
 }
 
-/** The device's own way to choose one picture, unless there may be one to go on with. The
- * input has to be in the page. */
-export function useFilePicker({ choose, goOn }: StartAdding): {
+/** The device's own way to choose one picture, unless the page for adding opens instead.
+ * The input has to be in the page. */
+export function useFilePicker({ choose, opensPage }: StartAdding): {
   input: ReactNode;
   open: () => void;
 } {
@@ -37,7 +39,7 @@ export function useFilePicker({ choose, goOn }: StartAdding): {
       />
     ),
     open: () => {
-      if (!goOn?.()) {
+      if (!opensPage?.()) {
         inputRef.current?.click();
       }
     },

@@ -6,6 +6,7 @@ import { fitsFrame } from "@/lib/artworkShape";
 import { usePageKeys } from "@/lib/keyboard";
 import AddingLedge from "./AddingLedge";
 import CropFrame from "@/features/adding/crop/CropFrame";
+import DropOnStep from "@/features/adding/dropping/DropOnStep";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import PictureLabel from "./PictureLabel";
 import type { PictureToAdd } from "./pictureToAdd";
@@ -21,6 +22,8 @@ interface AddingPageProps {
   covered: boolean;
   wallHref: string;
   onChoose: (file: File) => void;
+  /** Take a file that was dropped in its place. Null while the step cannot. */
+  onDrop: ((file: File) => void) | null;
   onTryAgain: () => void;
   /** On to the folder and the rest. */
   onNext: () => void;
@@ -39,6 +42,7 @@ export default function AddingPage({
   covered,
   wallHref,
   onChoose,
+  onDrop,
   onTryAgain,
   onNext,
   onClose,
@@ -124,6 +128,7 @@ export default function AddingPage({
         />
         {picker.input}
       </main>
+      <DropOnStep take={onDrop} />
     </div>
   );
 }

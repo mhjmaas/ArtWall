@@ -12,7 +12,7 @@ Thumbnails are the only large data, up to 36GB, and Artwall can make them again.
 ## Consequences
 
 - Artwall never creates the art root itself, because an empty folder in place of a missing drive would look like an empty library.
-- Without permission to write, thumbnails are made each time they are shown.
+- Without permission to write, thumbnails are made each time they are shown, and no art can be added.
 - Art that users add through Artwall belongs in a visible folder of the art root, not in `.artwall-data`, which scans skip and users may remove.
 - Art that a user adds is a new file with a name that was free. Artwall never writes to it again.
 - The user chooses the folder, or has Artwall make one. Artwall removes a folder only when it just made it and could not save the picture in it.

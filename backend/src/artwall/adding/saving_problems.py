@@ -18,7 +18,7 @@ from artwall.adding.exceptions import (
     known_as_missing,
     own_disk_full,
 )
-from artwall.adding.limits import DISK_FULL
+from artwall.adding.limits import DISK_FULL, NOT_ALLOWED
 from artwall.catalog.files.adding import (
     HoldsNotChosenError,
     KindNotChosenError,
@@ -27,7 +27,6 @@ from artwall.catalog.files.adding import (
 
 logger = logging.getLogger(__name__)
 
-_SHUT = (errno.EACCES, errno.EPERM, errno.EROFS)
 # Drives and network shares that are not reachable tell so in many ways. Not every
 # system has all of these.
 _GONE = {
@@ -80,6 +79,6 @@ def problems_with(folder: str) -> Iterator[None]:
             raise folder_full(folder) from error
         if error.errno in _GONE:
             raise folder_gone(folder) from error
-        if error.errno not in _SHUT:
+        if error.errno not in NOT_ALLOWED:
             logger.warning("A picture could not be written", exc_info=True)
         raise folder_shut(folder) from error

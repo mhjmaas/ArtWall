@@ -85,7 +85,10 @@ export default function App() {
       firstTime.goTo("folders");
     }
   }, [neverOpened, atWall]);
-  const { toAdd, addPicture } = useAdding(navigation, atWall);
+  const { toAdd, addPicture, dropOnWall, stopped, hasDropped } = useAdding(
+    navigation,
+    atWall,
+  );
 
   const openOnly = (chosen: Partial<FilterState>) =>
     navigation.openWall({ ...initialFilters, ...chosen });
@@ -167,6 +170,8 @@ export default function App() {
       <>
         <AddingPages
           chosen={toAdd}
+          stopped={stopped}
+          hasDropped={hasDropped}
           frames={frames}
           filters={filters}
           snapshot={state.snapshot}
@@ -233,6 +238,7 @@ export default function App() {
           onOpen: navigation.openSetup,
         }}
         addPicture={addPicture}
+        onDropPicture={dropOnWall}
         onShow={wall.showPositions}
         onFiltersChange={changeFilters}
         onSavedSearchesChange={wall.savedSearchesChanged}
