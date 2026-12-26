@@ -67,6 +67,29 @@ def test_the_window_has_the_place_of_the_picture(page: Page) -> None:
         assert after[side] == pytest.approx(before[side], abs=1)
 
 
+def test_the_picture_fades_in_over_the_window(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with wall_to_add_to(
+        browser, art_root, tmp_path, reduced_motion="no-preference"
+    ) as page:
+        hold_drawing(page)
+        add(page, picture(2400, 3000))
+        expect(window_in_mat(page)).to_be_visible()
+        screen(page).evaluate(
+            """(screen) => screen.addEventListener("animationend", (event) => {
+                if (event.target.matches("img")) {
+                    window.behind = screen.querySelectorAll(".mat-window").length;
+                }
+            })"""
+        )
+        let_go(page)
+        # It stays until the picture is there, and goes then.
+        page.wait_for_function("window.behind !== undefined")
+        assert page.evaluate("window.behind") == 1
+        expect(window_in_mat(page)).to_have_count(0)
+
+
 def test_the_mat_slides_off_a_picture_that_fits(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
