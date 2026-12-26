@@ -108,7 +108,7 @@ interface MatchTotalProps {
 
 /** How many a column has, which leads to all of them when they do not fit. */
 function MatchTotal({ title, total, shown, onShowAll }: MatchTotalProps) {
-  const count = total.toLocaleString("en");
+  const count = total.toLocaleString("en-GB");
   return total > shown && onShowAll ? (
     <button
       type="button"

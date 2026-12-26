@@ -2,7 +2,7 @@
 
 export type SortOrder = "count" | "name";
 
-const byName = new Intl.Collator("en", { numeric: true, sensitivity: "base" });
+const byName = new Intl.Collator("en-GB", { numeric: true, sensitivity: "base" });
 
 /** Put choices in order, the same ones in the same order every time. */
 export function inOrder<T extends { name: string; count: number }>(

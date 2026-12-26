@@ -82,7 +82,7 @@ export default function OptionRow<T>({
         {icon === "saved-search" && (
           <SearchIcon className="size-[15px]" label="Saved search" />
         )}
-        <span className="option-count">{count.toLocaleString("en")}</span>
+        <span className="option-count">{count.toLocaleString("en-GB")}</span>
         <span id={countId} hidden>
           {detail && `in ${detail}, `}
           {worksLabel(count)}

@@ -24,7 +24,7 @@ const NEVER_CHANGED =
   "Artwall never changes, moves or deletes your files. It only adds the pictures that you add yourself.";
 
 const works = (count: number) =>
-  count === 1 ? "your work of art" : `${count.toLocaleString("en")} works`;
+  count === 1 ? "your work of art" : `${count.toLocaleString("en-GB")} works`;
 
 /** While the Curator tries a few works. There may be more art after them. */
 export function tryingWords(count: number, more: boolean): StepWords {
@@ -89,7 +89,7 @@ export function stepWords(
         question: "Which folders hold art?",
         text: found.is === "scanning"
           ? "Artwall is looking through your art folder. Once it is done, you mark the folders with art, or the whole library at once."
-          : `Artwall found ${pictures?.toLocaleString("en") ?? "your"} pictures. Mark the folders with art, or the whole library at once.`,
+          : `Artwall found ${pictures?.toLocaleString("en-GB") ?? "your"} pictures. Mark the folders with art, or the whole library at once.`,
         more: "Everything else counts as other. It hangs on your wall too, but the Curator never looks at it.",
         note: `${CHOSEN_ELSEWHERE} ${NEVER_CHANGED}`,
       };

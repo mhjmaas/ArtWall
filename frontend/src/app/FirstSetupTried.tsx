@@ -46,7 +46,7 @@ export default function FirstSetupTried({
   }
   // The art that is still to curate.
   const more = status?.more;
-  const goOn = more ? `Continue with all ${more.toLocaleString("en")} works` : "Continue";
+  const goOn = more ? `Continue with all ${more.toLocaleString("en-GB")} works` : "Continue";
   const cannotGoOn = more === undefined || busy;
 
   if (waiting && status) {

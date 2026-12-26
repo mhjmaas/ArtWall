@@ -14,7 +14,7 @@ export const COLLECTION_IDEAS = "Quiet Evenings, Guest Room, or Picked by the Ki
 
 export const UNDONE = "This cannot be undone.";
 
-export const count = (number: number) => number.toLocaleString("en-US");
+export const count = (number: number) => number.toLocaleString("en-GB");
 
 const works = (number: number) =>
   `${count(number)} ${number === 1 ? "work" : "works"}`;

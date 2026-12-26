@@ -5,7 +5,7 @@ import type { CuratorLogState } from "./useCuratorLog";
 /** When a task started: the time today, and the day as well before today. */
 function startedAt(seconds: number): string {
   const started = new Date(seconds * 1000);
-  const time = started.toLocaleTimeString([], {
+  const time = started.toLocaleTimeString("en-GB", {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -13,7 +13,7 @@ function startedAt(seconds: number): string {
   if (started.toDateString() === new Date().toDateString()) {
     return time;
   }
-  const day = started.toLocaleDateString([], { day: "numeric", month: "short" });
+  const day = started.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
   return `${day} ${time}`;
 }
 

@@ -15,7 +15,7 @@ function reasonOf(list: ListName, { reason, works }: ProposedEntry): string {
   if (reason || !works) {
     return reason;
   }
-  const counted = works === 1 ? "1 work" : `${works.toLocaleString("en-US")} works`;
+  const counted = works === 1 ? "1 work" : `${works.toLocaleString("en-GB")} works`;
   if (list === "styles") {
     return `${counted} ${works === 1 ? "fits" : "fit"} none of yours well.`;
   }

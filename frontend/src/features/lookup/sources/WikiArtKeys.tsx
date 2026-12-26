@@ -18,7 +18,7 @@ function wordsFor(
   hasCurator: boolean,
 ): Words {
   const typing = codes.access_code !== "" || codes.secret_code !== "";
-  const often = `WikiArt answers ${source.per_hour?.toLocaleString("en")} times an hour, for free.`;
+  const often = `WikiArt answers ${source.per_hour?.toLocaleString("en-GB")} times an hour, for free.`;
   const limits = hasCurator
     ? `${often} The Curator asks it when the other sources have no match.`
     : often;

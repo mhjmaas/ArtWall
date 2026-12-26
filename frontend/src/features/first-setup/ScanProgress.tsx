@@ -17,7 +17,7 @@ export default function ScanProgress({ found, onFrame }: ScanProgressProps) {
         takes about 15 minutes.
       </p>
       <p className="scan-count">
-        {found.toLocaleString("en")} <span>pictures found</span>
+        {found.toLocaleString("en-GB")} <span>pictures found</span>
       </p>
       <div className="first-setup-actions">
         <button type="button" className="button" onClick={onFrame}>

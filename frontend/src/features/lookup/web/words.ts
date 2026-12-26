@@ -11,7 +11,7 @@ type Words = Pick<
   "state" | "title" | "more"
 >;
 
-const count = (number: number) => number.toLocaleString("en");
+const count = (number: number) => number.toLocaleString("en-GB");
 const times = (number: number) =>
   number === 1 ? "1 time" : `${count(number)} times`;
 

@@ -8,7 +8,7 @@ function countText({ pictures, named, example }: FileNames): string {
     return "For names like “Gustav Klimt - The Kiss (1908).jpg”. None of your pictures has one yet.";
   }
   const have = named === 1 ? "has a name" : "have names";
-  return `${named.toLocaleString("en")} of your ${pictures.toLocaleString("en")} pictures ${have} like “${example}”.`;
+  return `${named.toLocaleString("en-GB")} of your ${pictures.toLocaleString("en-GB")} pictures ${have} like “${example}”.`;
 }
 
 /** What to know about it, before it is switched on or off. */

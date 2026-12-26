@@ -47,9 +47,9 @@ export function visibleRows(
 export function countText(folder: Folder): string {
   const { count, own, by_other_folder: byOthers } = folder;
   return [
-    count.toLocaleString("en"),
-    own && `${own.toLocaleString("en")} set by you`,
-    byOthers && `${byOthers.toLocaleString("en")} set by another folder`,
+    count.toLocaleString("en-GB"),
+    own && `${own.toLocaleString("en-GB")} set by you`,
+    byOthers && `${byOthers.toLocaleString("en-GB")} set by another folder`,
   ]
     .filter(Boolean)
     .join(", ");

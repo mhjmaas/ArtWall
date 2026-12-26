@@ -15,7 +15,7 @@ const UNITS = [
   ["hour", 60 * MINUTE],
   ["minute", MINUTE],
 ] as const;
-const AGO = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+const AGO = new Intl.RelativeTimeFormat("en-GB", { numeric: "auto" });
 
 /** Say how long ago something was, as in "12 minutes ago". */
 function timeAgo(at: number, now: number): string {

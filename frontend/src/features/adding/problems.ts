@@ -41,7 +41,7 @@ const megabytes = (bytes: number) => Math.ceil(bytes / 1_000_000);
 export function tooLarge(file: File): PictureProblem | null {
   return file.size > MAX_BYTES
     ? pictureProblem(
-        `This file has ${megabytes(file.size).toLocaleString("en")} MB`,
+        `This file has ${megabytes(file.size).toLocaleString("en-GB")} MB`,
         "Artwall takes up to 200 MB.",
         { about: "file" },
       )

@@ -32,7 +32,7 @@ function formatFileSize(bytes: number): string {
 }
 
 function formatModifiedAt(timestamp: number): string {
-  return new Date(timestamp * 1000).toLocaleString(undefined, {
+  return new Date(timestamp * 1000).toLocaleString("en-GB", {
     dateStyle: "medium",
     timeStyle: "short",
   });

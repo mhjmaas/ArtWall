@@ -94,7 +94,7 @@ export function reviewDraft(
   ) => {
     const limit = MAX_LENGTHS[field];
     if (tooLong(text, limit)) {
-      problems[field] = `Use at most ${limit.toLocaleString("en")} characters.`;
+      problems[field] = `Use at most ${limit.toLocaleString("en-GB")} characters.`;
     }
   };
 

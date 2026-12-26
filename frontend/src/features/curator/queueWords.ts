@@ -3,7 +3,7 @@
 import { clockTime } from "@/lib/told";
 import type { BusyWork, QueueState, QueueStatus } from "./queueApi";
 
-export const count = (number: number) => number.toLocaleString("en-US");
+export const count = (number: number) => number.toLocaleString("en-GB");
 
 export const works = (number: number) =>
   `${count(number)} ${number === 1 ? "work" : "works"}`;

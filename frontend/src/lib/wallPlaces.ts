@@ -99,7 +99,7 @@ export function positionOf(
 
 /** Where an artwork is among the others, as in "12 of 745". */
 export function positionLabel(position: number, total: number): string {
-  return `${(position + 1).toLocaleString("en")} of ${total.toLocaleString("en")}`;
+  return `${(position + 1).toLocaleString("en-GB")} of ${total.toLocaleString("en-GB")}`;
 }
 
 /**

@@ -26,7 +26,7 @@ interface FirstSetupReadyProps {
 const TRIED = 12;
 
 const count = (number: number, one: string, many: string) =>
-  `${number.toLocaleString("en")} ${number === 1 ? one : many}`;
+  `${number.toLocaleString("en-GB")} ${number === 1 ? one : many}`;
 
 /** What happens next. */
 function textOf(hasModel: boolean, hasArt: boolean): string {

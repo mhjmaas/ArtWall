@@ -60,7 +60,7 @@ export default function WallLedge({
   if (active > 0) {
     placeholder = "Add words";
   } else if (state.catalogTotal) {
-    placeholder = `Search ${state.catalogTotal.toLocaleString("en")} works`;
+    placeholder = `Search ${state.catalogTotal.toLocaleString("en-GB")} works`;
   }
 
   // While new results load, the number before them is closer than none.

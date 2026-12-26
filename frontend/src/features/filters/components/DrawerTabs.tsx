@@ -85,7 +85,7 @@ export default function DrawerTabs({
           onClick={() => onOpen(tab.id)}
         >
           {TAB_NAMES[tab.id]}
-          <span>{tab.count.toLocaleString("en")}</span>
+          <span>{tab.count.toLocaleString("en-GB")}</span>
         </button>
       ))}
     </div>

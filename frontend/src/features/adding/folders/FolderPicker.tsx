@@ -194,7 +194,7 @@ export default function FolderPicker({
                         {note && <small>{note}</small>}
                       </b>
                       <span className="folder-works">
-                        {count === 0 ? "Empty" : count?.toLocaleString("en")}
+                        {count === 0 ? "Empty" : count?.toLocaleString("en-GB")}
                       </span>
                       {(mark || !path || isChosen) && (
                         <span className="folder-kind">{markName(kind)}</span>

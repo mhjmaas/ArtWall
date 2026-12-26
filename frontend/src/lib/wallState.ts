@@ -181,12 +181,12 @@ export function isFiltered(filters: FilterState): boolean {
 }
 
 function countLabel(count: number): string {
-  return `${count.toLocaleString("en")} ${count === 1 ? "artwork" : "artworks"}`;
+  return `${count.toLocaleString("en-GB")} ${count === 1 ? "artwork" : "artworks"}`;
 }
 
 /** A count with what is counted, in the singular for one. */
 export function counted(count: number, one: string, many: string): string {
-  return `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
+  return `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
 }
 
 /** A count in the few words that fit on the wall. */
