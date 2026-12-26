@@ -172,7 +172,6 @@ class CuratorQueue:
     async def pause(self) -> dict[str, Any]:
         """Finish the works that are busy, and stop."""
         await run_in_threadpool(self._queue.set_paused, True)
-        self._pace.forget()
         return await self._refreshed()
 
     async def go_on(self) -> dict[str, Any]:
@@ -315,6 +314,7 @@ class CuratorQueue:
             busy = self._busy[work.artwork_id] = Busy(
                 work.artwork_id, record.title, record.artist
             )
+            self._pace.start(work.artwork_id)
             self._spawn(self._curate_one(work, busy))
         self._send()
 
@@ -342,6 +342,7 @@ class CuratorQueue:
         finally:
             label.running = False
             self._busy.pop(work.artwork_id, None)
+            self._pace.stop(work.artwork_id)
             self._wanted.set()
             self._send()
 
@@ -379,7 +380,7 @@ class CuratorQueue:
                 "unable-to-match", "Unable to match. The notes say why."
             )
             record = await run_in_threadpool(self._catalog.find, artwork_id)
-        self._pace.add(busy.started)
+        self._pace.count(artwork_id)
         if record is not None:
             self._finished.appendleft(finished_work(record))
         self._publishing.ask()

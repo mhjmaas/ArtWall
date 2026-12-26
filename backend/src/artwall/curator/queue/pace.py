@@ -11,17 +11,37 @@ LATEST = 20
 
 class Pace:
     """The time that the latest works took together, also when several ran at the
-    same time."""
+    same time. Its clock stands still while no work is busy, such as in a pause or
+    until a user marks more art, which says nothing about the pace."""
 
     def __init__(self) -> None:
         self._works: deque[tuple[float, float]] = deque(maxlen=LATEST)
+        self._busy: dict[str, float] = {}
+        """When each busy work started, by the clock."""
+        self._before = 0.0
+        """What the clock told when it last stood still."""
+        self._going_since = 0.0
 
-    def add(self, started: float) -> None:
-        """Count a work that started then, by time.monotonic(), and is done now."""
-        self._works.append((started, time.monotonic()))
+    def start(self, artwork_id: str) -> None:
+        """A work is busy from now on, until it is stopped."""
+        if not self._busy:
+            self._going_since = time.monotonic()
+        self._busy[artwork_id] = self._clock()
+
+    def count(self, artwork_id: str) -> None:
+        """Count a busy work, which is done now."""
+        self._works.append((self._busy[artwork_id], self._clock()))
+
+    def stop(self, artwork_id: str) -> None:
+        """A work is no longer busy, whether it is done or has to be tried again."""
+        now = self._clock()
+        del self._busy[artwork_id]
+        if not self._busy:
+            self._before = now
 
     def forget(self) -> None:
-        """Start over, such as after a pause, which says nothing about the pace."""
+        """Start over, such as after the model did not answer, because waiting for
+        that says nothing about the pace."""
         self._works.clear()
 
     def seconds_a_work(self) -> float | None:
@@ -31,3 +51,9 @@ class Pace:
         began = min(started for started, _ in self._works)
         ended = max(finished for _, finished in self._works)
         return max(ended - began, 0.0) / len(self._works)
+
+    def _clock(self) -> float:
+        """Return for how many seconds any work was busy until now."""
+        if not self._busy:
+            return self._before
+        return self._before + time.monotonic() - self._going_since
