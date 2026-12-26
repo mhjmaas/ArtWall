@@ -8,7 +8,8 @@ import { hangs } from "@/features/adding/known/known";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd, ShownPicture } from "./pictureToAdd";
 import { TRYING_AGAIN, type PictureProblem } from "./problems";
-import SendingBar, { percentOf } from "@/features/adding/sending/SendingBar";
+import { percentOf } from "@/features/adding/sending/progress";
+import SendingBar from "@/features/adding/sending/SendingBar";
 import SoftNote, { SHARP } from "./SoftNote";
 
 function Problem({
@@ -29,15 +30,25 @@ function Problem({
 }
 
 /** The wait for a preview, which the browser needs to show anything. */
-function Waiting({ picture }: { picture: PictureToAdd }) {
+function WaitingForPreview({
+  picture,
+  onMat,
+}: {
+  picture: PictureToAdd;
+  /** The Frame shows how much is sent, on its mat. */
+  onMat: boolean;
+}) {
+  const isSent = picture.sent === 1;
+  let words = `Sending your picture, ${percentOf(picture.sent)}%`;
+  if (picture.retrying) {
+    words = TRYING_AGAIN;
+  } else if (isSent) {
+    words = "Making a preview…";
+  }
   return (
     <>
-      <p className="adding-sending">
-        {picture.retrying
-          ? TRYING_AGAIN
-          : `Sending your picture, ${percentOf(picture.sent)}%`}
-      </p>
-      <SendingBar sent={picture.sent} />
+      <p className="adding-sending">{words}</p>
+      {!isSent && !onMat && <SendingBar sent={picture.sent} />}
       <p className="adding-soft">
         This browser cannot show {picture.isTiff ? "a TIFF" : "this file"}, so
         Artwall makes a preview of it first.
@@ -79,6 +90,8 @@ interface PictureLabelProps {
   cropping: Cropping;
   /** The favorite Frame has mats, as far as is known. */
   offersMats: boolean;
+  /** The Frame has a mat while the picture is on its way. */
+  waitsOnMat: boolean;
   alike: WorksAlike;
   /** What finishes the step, where that is not on the ledge. */
   foot: ReactNode;
@@ -89,6 +102,7 @@ export default function PictureLabel({
   picture,
   cropping,
   offersMats,
+  waitsOnMat,
   alike,
   foot,
 }: PictureLabelProps) {
@@ -103,9 +117,19 @@ export default function PictureLabel({
         <div className="adding-words">
           <h1>Your picture</h1>
           <KeepChoice {...cropping} />
-          {!shown && needsPreview && <Waiting picture={picture} />}
-          {!shown && !needsPreview && picture.retrying && (
-            <p role="status">{TRYING_AGAIN}</p>
+          {!shown && needsPreview && (
+            <WaitingForPreview picture={picture} onMat={waitsOnMat} />
+          )}
+          {!shown && !needsPreview && (
+            <p role="status">
+              {picture.retrying ? (
+                TRYING_AGAIN
+              ) : (
+                <span className="appears-delayed">
+                  Getting your picture ready…
+                </span>
+              )}
+            </p>
           )}
           {shown && !cropping.isOn && (
             <WholePicture

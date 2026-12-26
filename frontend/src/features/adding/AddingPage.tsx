@@ -58,6 +58,8 @@ export default function AddingPage({
   const beside = useMediaQuery(BESIDE);
   const picker = useFilePicker({ choose: onChoose });
   const { file, shown, problem, known } = picture;
+  // A crop that is kept from before needs no mat.
+  const board = cropping.toKeep.isOn ? BARE_SCREEN : screen;
   usePageKeys(covered ? {} : { Escape: onClose });
   useEffect(() => {
     // What chose the file is gone, or about to go.
@@ -124,8 +126,10 @@ export default function AddingPage({
       </AddingLedge>
       <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>
         <CropFrame
-          shown={shown}
-          refused={problem?.about === "file"}
+          // Another picture does not glide out of the mat of the last one.
+          key={picture.chosenAt}
+          picture={picture}
+          board={board}
           screen={shown && fitsFrame(shown) ? BARE_SCREEN : screen}
           cropping={cropping}
         />
@@ -133,6 +137,7 @@ export default function AddingPage({
           picture={picture}
           cropping={cropping}
           offersMats={screen.color !== null}
+          waitsOnMat={board.color !== null}
           alike={alike}
           foot={
             beside && (

@@ -1,7 +1,7 @@
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { TRYING_AGAIN } from "@/features/adding/problems";
-import { percentOf } from "./SendingBar";
+import { percentOf } from "./progress";
 
 /** How far the picture is while saving waits for it. It is there before it says
  * anything, so that a screen reader follows it. */

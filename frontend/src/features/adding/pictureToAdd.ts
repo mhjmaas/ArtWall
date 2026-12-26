@@ -6,6 +6,9 @@ import {
   type ReceivedPicture,
 } from "./api";
 import type { ToldDetails } from "@/lib/completeArtwork";
+import { loadPicture } from "@/features/adding/arriving/loadPicture";
+import { tiffSize } from "@/features/adding/arriving/tiffSize";
+import type { Size } from "@/features/adding/crop/geometry";
 import { earlyFormat } from "./fileFormat";
 import type { KnownPicture } from "@/features/adding/known/known";
 import { patiently } from "@/features/adding/sending/patience";
@@ -43,6 +46,8 @@ export interface PictureToAdd {
   hasPlace: boolean;
   /** Until the server's preview is there, browsers may show it on its side. */
   mayLieOnItsSide: boolean;
+  /** As it is seen, which may be known before it can be shown. Null until then. */
+  size: Size | null;
   /** Null until the browser can show it, or when Artwall does not take it. */
   shown: ShownPicture | null;
   /** The browser cannot show the file itself, so it waits for the server's preview. */
@@ -79,23 +84,8 @@ export function arrivedFacts(received: ReceivedPicture) {
     hasDate: received.has_date,
     hasPlace: received.has_place,
     mayLieOnItsSide: received.needs_preview,
+    size: { width: received.width, height: received.height },
   };
-}
-
-/** Load a picture, which fails when the browser cannot show it. */
-export function load(src: string, isPreview: boolean): Promise<ShownPicture> {
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () =>
-      resolve({
-        src,
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        isPreview,
-      });
-    image.onerror = () => reject(new Error("This picture cannot be shown"));
-    image.src = src;
-  });
 }
 
 /**
@@ -116,6 +106,7 @@ export function startPicture(
     hasDate: false,
     hasPlace: false,
     mayLieOnItsSide: false,
+    size: null,
     shown: null,
     needsPreview: false,
     isTiff: false,
@@ -132,7 +123,12 @@ export function startPicture(
   const show = (content: Blob, isPreview: boolean) => {
     const src = URL.createObjectURL(content);
     addresses.push(src);
-    return load(src, isPreview);
+    return loadPicture(src, isPreview, (size) => {
+      // What the server tells is right for every picture.
+      if (!latest.size) {
+        change({ size });
+      }
+    });
   };
   let own: Promise<ShownPicture | null> = Promise.resolve(null);
 
@@ -234,8 +230,15 @@ export function startPicture(
     own = show(file, false).catch(() => null);
     send();
     const shown = await own;
+    if (shown) {
+      if (latest.problem?.about !== "file") {
+        change({ shown });
+      }
+      return;
+    }
+    const size = format === "TIFF" ? await tiffSize(file) : null;
     if (latest.problem?.about !== "file") {
-      change(shown ? { shown } : { needsPreview: true });
+      change({ needsPreview: true, size: latest.size ?? size });
     }
   };
 

@@ -6,10 +6,10 @@ import {
 } from "@/features/adding/api";
 import {
   arrivedFacts,
-  load,
   type PictureTask,
   type PictureToAdd,
 } from "@/features/adding/pictureToAdd";
+import { loadPicture } from "@/features/adding/arriving/loadPicture";
 import { problemOf, SENT_AWAY } from "@/features/adding/problems";
 import { patiently } from "@/features/adding/sending/patience";
 import { isGone } from "./keptPicture";
@@ -55,7 +55,7 @@ export function resumePicture(
       );
       signal.throwIfAborted();
       address = URL.createObjectURL(preview);
-      const shown = await load(address, true);
+      const shown = await loadPicture(address, true, () => undefined);
       const { width, height } = received;
       change({ shown: { ...shown, width, height }, retrying: false });
     } catch (error: unknown) {

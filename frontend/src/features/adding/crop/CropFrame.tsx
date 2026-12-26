@@ -1,10 +1,12 @@
-import { useRef, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import FramedPicture, {
   BARE_SCREEN,
   type ScreenView,
 } from "@/components/FramedPicture";
-import type { ShownPicture } from "@/features/adding/pictureToAdd";
+import BlankMat from "@/features/adding/arriving/BlankMat";
+import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { BLACK_FINISH } from "@/features/adding/steps";
+import { fitsFrame } from "@/lib/artworkShape";
 import { KEY_ZOOM, lookedAside, WIDEST, zoomedTo } from "./geometry";
 import { croppedStyle, wholeStyle } from "./pictureStyle";
 import type { Cropping } from "./useCrop";
@@ -21,10 +23,9 @@ const ARROWS: Partial<Record<string, readonly [number, number]>> = {
 };
 
 interface CropFrameProps {
-  /** Null until there is a picture to see. */
-  shown: ShownPicture | null;
-  /** Nothing hangs in it, and nothing will. */
-  refused: boolean;
+  picture: PictureToAdd;
+  /** How the Frame looks until there is a picture to see. */
+  board: ScreenView;
   /** How the Frame shows the picture while it is whole. */
   screen: ScreenView;
   cropping: Cropping;
@@ -33,11 +34,14 @@ interface CropFrameProps {
 /** The Frame, which stands still. A whole picture hangs in its mat. For a crop, the user
  * moves and zooms the picture behind it, and what falls away stays on the wall. */
 export default function CropFrame({
-  shown,
-  refused,
+  picture,
+  board,
   screen,
   cropping,
 }: CropFrameProps) {
+  const { shown, problem } = picture;
+  // The page may also open with a picture that is there already.
+  const [arrives, setArrives] = useState(!shown);
   const areaRef = useRef<HTMLDivElement>(null);
   const screenRef = useRef<HTMLDivElement>(null);
   const { isOn, size, crop, glide, change } = cropping;
@@ -70,12 +74,16 @@ export default function CropFrame({
   const style = isOn
     ? croppedStyle(size, crop, glide)
     : wholeStyle(size, screen, glide ?? "mat");
-  const shape = isOn || !shown ? { width: 16, height: 9 } : shown;
+  const seen = shown ?? picture.size;
+  const shape = isOn || !seen ? { width: 16, height: 9 } : seen;
+  const isCut = !shown && picture.needsPreview && picture.sent < 1;
   return (
     <div
       ref={areaRef}
       className="adding-frame"
-      data-refused={refused || undefined}
+      // Nothing hangs in it, and nothing will.
+      data-refused={problem?.about === "file" || undefined}
+      data-fits={(!isOn && shown && fitsFrame(shown)) || undefined}
       data-cropping={isOn || undefined}
       data-held={held || undefined}
       {...(isOn && {
@@ -91,17 +99,33 @@ export default function CropFrame({
         {shown && <img src={shown.src} alt="" draggable={false} style={style} />}
       </div>
       <FramedPicture
-        // Another picture does not glide out of the mat of the last one.
-        key={shown ? "shown" : "empty"}
         className="adding-picture"
         artwork={{ sha256: BLACK_FINISH, ...shape, orientation: null }}
         state={shown ? "loaded" : "loading"}
         image={
           shown
-            ? { src: shown.src, alt: "Your picture", draggable: false, style }
-            : { alt: "" }
+            ? {
+                src: shown.src,
+                alt: "Your picture",
+                draggable: false,
+                style,
+                className: arrives ? "picture-arrives" : undefined,
+                onAnimationEnd: () => setArrives(false),
+              }
+            : null
         }
-        screen={shown ? (isOn ? BARE_SCREEN : screen) : undefined}
+        screen={shown ? (isOn ? BARE_SCREEN : screen) : board}
+        behind={
+          arrives &&
+          !problem &&
+          board.color && (
+            <BlankMat
+              sent={isCut ? picture.sent : null}
+              isOpen={seen !== null && !isCut}
+              isOver={shown !== null}
+            />
+          )
+        }
       />
     </div>
   );

@@ -50,16 +50,13 @@ def test_a_tiff_shows_once_its_preview_was_made(
         expect(label(page)).to_contain_text(
             "This browser cannot show a TIFF, so Artwall makes a preview of it first."
         )
-        bar = sending_bar(page)
-        expect(bar).to_have_attribute("aria-valuenow", "100")
-        expect(label(page)).to_contain_text("Sending your picture, 100%")
+        expect(label(page)).to_contain_text("Making a preview…")
         wait_until(page, lambda: len(previews) == 1, "the page to ask for a preview")
         expect(hung(page)).to_have_count(0)
         previews[0].continue_()
         expect(hung(page)).to_be_visible()
         assert hung(page).evaluate("(image) => image.naturalWidth") == 2400
         expect(label(page)).to_contain_text(WITH_A_MAT)
-        expect(bar).to_have_count(0)
         assert len(previews) == 1
 
 

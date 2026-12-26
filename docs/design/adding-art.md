@@ -43,7 +43,7 @@ A file can be dropped anywhere on the wall, also on the ledge, and goes on as a 
 
 ## Step 1, the picture
 
-`AddingPage` hangs the picture on a Frame of 16:9, in the black finish, with a label that starts with "Your picture". Under that is the choice between "Whole picture" and "Crop to 16:9", side by side (`.segments`). Every picture starts whole. The picture shows at once from the user's device, and is sent to Artwall meanwhile, which nothing shows.
+`AddingPage` hangs the picture on a Frame of 16:9, in the black finish, with a label that starts with "Your picture". Under that is the choice between "Whole picture" and "Crop to 16:9", side by side (`.segments`). Every picture starts whole. The picture shows from the user's device as soon as the browser can draw it, and is sent to Artwall meanwhile, which nothing shows.
 
 | The whole picture | On the Frame | On the label |
 | --- | --- | --- |
@@ -52,6 +52,15 @@ A file can be dropped anywhere on the wall, also on the ledge, and goes on as a 
 | Fits, so a crop would lose at most 2% | Without a mat, with thin black lines at two sides | "It fits the Frame, so it needs no mat." |
 
 A whole picture below 1920 wide and below 1080 high gets a note on `note`: "It has 800 × 600 pixels, and the Frame shows 3,840 × 2,160. It can look soft there." It never blocks.
+
+### Until the picture hangs
+
+The Frame starts with the mat that it will have, as a blank board, so nothing jumps when the picture comes. The parts are in `features/adding/arriving/`. A Frame without mats, and a crop from before, wait on black.
+
+- **The window:** the browser often knows how large a picture is before it can draw it. The window is then cut in that shape, in the place that the picture gets, with the board a little darker behind it. The picture fades in over it.
+- **A picture that fits:** the mat slides off to the sides, until the picture fills the Frame.
+- **A longer wait:** after 400ms the label says "Getting your picture ready…", and a soft band of daylight passes over the mat, again and again. No percentage, because the browser tells none.
+- **While a preview is needed**, how much is sent is known. A line of 2px in ink then goes around the window from its top left corner, as the knife that cuts it, with a pale edge that keeps it in view on a dark mat. Once all is sent, the window opens. The shape is what the TIFF itself tells, or 16:9 when it does not.
 
 ### Cropping
 
@@ -94,7 +103,7 @@ The Frame has the same place and size for every picture, and the label only grow
 
 ### A picture that the browser cannot show
 
-Only Safari shows a TIFF. The page finds out by trying, and not by which browser it is. A picture that is stored on its side, in another format than JPEG, waits for the preview as well, because not every browser turns it. If it was cropped before that, the crop starts over, and saving it says "This picture was on its side while you cropped it. Go back and crop it again." The Frame is empty then, in `picture-loading`, and the label says "Sending your picture, 62%" above a 6px bar, and "This browser cannot show a TIFF, so Artwall makes a preview of it first." While no answer comes, the first line is "Artwall does not answer. Trying again…". The preview then takes its place.
+Only Safari shows a TIFF. The page finds out by trying, and not by which browser it is. A picture that is stored on its side, in another format than JPEG, waits for the preview as well, because not every browser turns it. If it was cropped before that, the crop starts over, and saving it says "This picture was on its side while you cropped it. Go back and crop it again." The label then says "Sending your picture, 62%" while the window in the mat is cut, or above a 6px bar where there is no mat. Once it is sent, that is "Making a preview…". Under it stands "This browser cannot show a TIFF, so Artwall makes a preview of it first." While no answer comes, the first line is "Artwall does not answer. Trying again…". The preview then takes its place.
 
 ### On to the second step
 
