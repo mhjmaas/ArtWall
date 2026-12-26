@@ -27,6 +27,18 @@
     overflow-wrap: anywhere;
   }
 
+  .known-wait {
+    margin: 0;
+    color: var(--surface-soft);
+    line-height: 1.35;
+    animation: appear var(--duration-lift) ease-out backwards;
+    transition: opacity var(--duration-ink) ease-out;
+  }
+
+  .known-wait[data-ending] {
+    opacity: 0;
+  }
+
   .known-work {
     display: grid;
     grid-template-columns: 92px minmax(0, 1fr);

@@ -76,7 +76,7 @@ export default function AddingDetails({
   onEscape,
 }: AddingDetailsProps): ReactNode {
   // The answer can come while the user types, and the form follows it.
-  useSteadyField(known, form.start, alike.works);
+  useSteadyField(known, form.start, alike.works, alike.wait);
   const same = hangs(known) ? known.artwork : null;
   return (
     <DetailsCard

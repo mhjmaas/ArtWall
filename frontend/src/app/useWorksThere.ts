@@ -27,10 +27,11 @@ export function useWorksThere({
   onOpenWork,
 }: WorksThereOptions): WorksAlike {
   const saving = form?.saving ?? false;
-  const works = useWorksAlike(picture, saving);
+  const { works, wait } = useWorksAlike(picture, saving);
   const usedId = form && workInForm(form.fills);
   return {
     works,
+    wait,
     wayTo: ({ id }) =>
       saving
         ? null

@@ -117,13 +117,14 @@ A crop of a work that hangs can also take over its details, with "Use its detail
 
 **The same picture in another file** gets a note of its own (`AlikeNote`), also on `note` and as a status: **You may have this already** You can add this one too, as a work of its own. Under it are at most three works, the closest first, each under a thin line and shown as above.
 
-- It never blocks and asks nothing. Nothing says that Artwall is looking, or that it found nothing. Once "Add picture" is pressed, it does not come any more.
+- It never blocks and asks nothing. Once "Add picture" is pressed, it does not come any more.
+- **While Artwall is looking**, a quiet line in `--surface-soft` stands in its place, without `note`: "Checking whether you have this already…" It fades in only after 2 seconds, so with a small collection it hardly ever shows. The note takes its place. When nothing is found, it only fades out: Artwall can miss a work, so it never says that there is none.
 - **"Use its details"** fills in the title, artist, year, style, and description of that work, and adds its tags and collections. What the work does not have stays. A value that is the same already gets the origin of the work too, but a tag or collection that is there stays as it is. The fields light up as after a lookup, and tell where the value came from: "From Wikidata", "From the Curator", "From you", or "From your file". The kind, the favorite, and the notes do not come along.
 - **"Undo"** takes its place, and brings back what was there before. What the user changed since stays. A double click does not undo it.
 - With several works, the others only have "Open it" until it is undone. A work that has nothing more than the form has no button either.
 - "Open it" asks first when a crop or details would be lost.
 
-In the second step the same stands above the first field. It can come while the user types there. The field that the user is in then stays where it is, and the page or the card scrolls along.
+In the second step the same stands above the first field. Both can come and go while the user types there. The field that the user is in then stays where it is, and the page or the card scrolls along.
 
 ### Leaving
 

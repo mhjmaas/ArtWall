@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from io import BytesIO
 from pathlib import Path
 
@@ -23,6 +24,7 @@ from pages.adding import (
 )
 from pages.alike import (
     ALIKE,
+    CHECKING,
     HARBOR,
     MAY_HAVE,
     TALL,
@@ -299,6 +301,64 @@ def test_it_comes_late_without_moving_the_field(
             assert after["y"] < top_of_ledge(page)
 
 
+@sizes
+def test_a_long_wait_is_told_until_the_work_is_found(
+    browser: Browser, art_root: Path, tmp_path: Path, window: Window
+) -> None:
+    held: list[Route] = []
+    with wall_with_paintings(browser, art_root, tmp_path) as page:
+        page.route(ALIKE, held.append)
+        add(page, other_file())
+        if window:
+            page.set_viewport_size(window)
+        wait_until(page, lambda: len(held) == 1, "the page to ask")
+        asked = time.monotonic()
+        told = note(page, CHECKING)
+        expect(told).to_be_visible()
+        # A short wait is not told. The page asked a moment before the test saw it.
+        assert time.monotonic() - asked > 1.5
+        # It asks again after an answer without works, and the words stay.
+        held[0].fulfill(json={"works": [], "done": False})
+        wait_until(page, lambda: len(held) == 2, "the page to ask again")
+        expect(told).to_be_visible()
+        go_on(page)
+        expect(told).to_be_visible()
+        assert fits_across(page)
+        held[1].continue_()
+        expect(note(page, MAY_HAVE)).to_be_visible()
+        expect(page.get_by_text(CHECKING)).to_have_count(0)
+
+
+@pytest.mark.parametrize("window", [None, {"width": 1280, "height": 680}, PHONE])
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_words_come_and_go_without_moving_the_field(
+    browser: Browser, art_root: Path, tmp_path: Path, window: Window, fails: bool
+) -> None:
+    held: list[Route] = []
+    with wall_with_paintings(browser, art_root, tmp_path) as page:
+        page.route(ALIKE, held.append)
+        add(page, other_file(9))
+        if window:
+            page.set_viewport_size(window)
+        go_on(page)
+        typed = text(page, "Description")
+        typed.fill("Typed first")
+        before = typed.bounding_box()
+        expect(note(page, CHECKING)).to_have_count(1)
+        during = typed.bounding_box()
+        if fails:
+            held[0].fulfill(status=404, json={"detail": "Gone"})
+        else:
+            held[0].fulfill(json={"works": [], "done": True})
+        expect(page.get_by_text(CHECKING)).to_have_count(0)
+        after = typed.bounding_box()
+        assert before and during and after
+        assert during["y"] == pytest.approx(before["y"], abs=1)
+        assert after["y"] == pytest.approx(before["y"], abs=1)
+        expect(typed).to_be_focused()
+        expect(page.get_by_text(MAY_HAVE)).to_have_count(0)
+
+
 def test_saving_does_not_wait_for_it_and_nothing_comes_later(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
@@ -309,9 +369,11 @@ def test_saving_does_not_wait_for_it_and_nothing_comes_later(
         go_on(page)
         choose_folder(page, "Albums")
         wait_until(page, lambda: len(held) == 1, "the page to ask")
+        expect(note(page, CHECKING)).to_be_visible()
         add_button(page).click()
         expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
         expect(details(page)).to_have_count(0)
+        expect(page.get_by_text(CHECKING)).to_have_count(0)
         expect(page.get_by_text(MAY_HAVE)).to_have_count(0)
 
 

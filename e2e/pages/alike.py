@@ -18,6 +18,7 @@ from support.waiting import wait_until
 
 ALIKE = "**/api/pictures-to-add/*/alike"
 MAY_HAVE = "You may have this already"
+CHECKING = "Checking whether you have this already…"
 HARBOR = "Museum/Harbor.jpg"
 TALL = "Museum/Tall.jpg"
 
