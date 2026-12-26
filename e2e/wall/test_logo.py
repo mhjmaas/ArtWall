@@ -158,6 +158,50 @@ def test_a_wall_too_low_for_the_logo_has_it_on_the_ledge(
         expect(ledge_logo(page)).to_be_visible()
 
 
+# Counts the frames of a glide that moves the wall itself, and where it is scrolled.
+WATCH_GLIDE = """() => {
+    const scroller = document.querySelector('.wall-scroller');
+    window.glide = { frames: 0, scrolled: [], over: false };
+    const look = () => {
+        const art = scroller?.querySelector('.wall-run-art');
+        if (art?.getAnimations().length) {
+            window.glide.frames += 1;
+            window.glide.scrolled.push(scroller.scrollLeft);
+        } else if (window.glide.frames > 0) {
+            window.glide.over = true;
+            return;
+        }
+        requestAnimationFrame(look);
+    };
+    look();
+}"""
+
+
+def test_the_ledge_logo_glides_back_to_the_start(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The way back glides along the wall, and rests where the wall begins."""
+    with open_folders(browser, tmp_path, {"By Style": 60}) as page:
+        page.emulate_media(reduced_motion="no-preference")
+        away = 900
+        page.evaluate(
+            f"document.querySelector('.wall-scroller').scrollLeft = {away}"
+        )
+        expect(ledge_logo(page)).to_be_visible()
+        page.evaluate(WATCH_GLIDE)
+        ledge_logo(page).click()
+        page.wait_for_function("() => window.glide.over")
+        glide = page.evaluate("window.glide")
+        # The browser moved the wall by itself, and the scroll only goes back at the end.
+        assert glide["frames"] > 5
+        assert set(glide["scrolled"]) == {away}
+        expect(painted_logo(page)).to_be_in_viewport()
+        expect(ledge_logo(page)).to_be_hidden()
+        assert (
+            page.evaluate("document.querySelector('.wall-scroller').scrollLeft") == 0
+        )
+
+
 @pytest.mark.parametrize(("height", "on_wall"), [(1180, True), (720, False)])
 def test_the_filter_drawer_leaves_one_logo(
     browser: Browser, tmp_path: Path, height: int, on_wall: bool
