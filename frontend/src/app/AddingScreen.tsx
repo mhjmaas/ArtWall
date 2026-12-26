@@ -79,7 +79,7 @@ export default function AddingScreen({
   );
   const { model } = useStoredModel();
   const { selectedFolders } = filters;
-  const { form, stops, begin, follow } = useDetailsForm<AddedPicture>({
+  const { form, stops, begin, follow, stopSaving } = useDetailsForm<AddedPicture>({
     open: true,
     snapshot,
     savesUnchanged: true,
@@ -115,7 +115,7 @@ export default function AddingScreen({
 
   const [onWork, setOnWork] = useState(false);
   // Artwall may only refuse the file once the user went on.
-  const atWork = onWork && !picture.problem?.aboutFile;
+  const atWork = onWork && picture.problem?.about !== "file";
   const lookup = useLookup(atWork, covered, (open, change) => {
     // Nobody would see it move behind Settings.
     if (covered) {
@@ -219,6 +219,11 @@ export default function AddingScreen({
         covered={covered}
         wallHref={wallHref}
         onBack={() => setOnWork(false)}
+        onKeepEditing={() => {
+          if (work.stopWaiting()) {
+            stopSaving();
+          }
+        }}
         onClose={onClose}
         onEscape={onEscape}
       />

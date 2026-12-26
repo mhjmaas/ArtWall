@@ -19,6 +19,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from pathlib import Path
 
+from artwall.adding.exceptions import NoteNotKeptError
 from artwall.art_root.scanner import ImageFile, normalized_relative_path
 
 logger = logging.getLogger(__name__)
@@ -147,19 +148,27 @@ class FileBeingAdded:
             name: path and str(path.relative_to(self._art_root))
             for name, path in paths.items()
         }
-        self._note.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        new = self._note.with_suffix(".new")
-        with new.open("w", encoding="ascii") as file:
-            json.dump(told, file)
-            file.flush()
-            os.fsync(file.fileno())
-        new.replace(self._note)
+        try:
+            write_note(self._note, json.dumps(told))
+        except OSError as error:
+            raise NoteNotKeptError(error.errno, error.strerror) from error
 
     def _forget_note(self) -> None:
         try:
             self._note.unlink(missing_ok=True)
         except OSError:
             logger.warning("A note could not be removed", exc_info=True)
+
+
+def write_note(note: Path, content: str) -> None:
+    """Write a note whole, until it is on the disk. Tests let it fail."""
+    note.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    new = note.with_suffix(".new")
+    with new.open("w", encoding="ascii") as file:
+        file.write(content)
+        file.flush()
+        os.fsync(file.fileno())
+    new.replace(note)
 
 
 def link(hidden: Path, path: Path) -> None:

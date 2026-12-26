@@ -226,33 +226,6 @@ def test_a_folder_that_is_gone_is_told_and_another_one_works(
         expect(page.get_by_text("Added to “Albums”.")).to_be_visible()
 
 
-def test_an_answer_that_got_lost(
-    browser: Browser, art_root: Path, tmp_path: Path
-) -> None:
-    lose = True
-
-    def lose_answer(route: Route) -> None:
-        if lose:
-            route.fetch()
-            route.abort()
-        else:
-            route.continue_()
-
-    with wall_to_add_to(browser, art_root, tmp_path) as page:
-        page.route(SAVING, lose_answer)
-        add(page, picture(800, 600))
-        go_on(page)
-        choose_folder(page, "Albums")
-        page.get_by_label("Kind").select_option("Art")
-        add_button(page).click()
-        expect(page.get_by_text("No answer yet.")).to_be_visible()
-        expect(page.get_by_text("so the picture may be on your wall")).to_be_visible()
-        lose = False
-        add_button(page).click()
-        expect(page.get_by_text("It was added already.")).to_be_visible()
-        assert len(list(art_root.rglob("Harbor*"))) == 1
-
-
 def test_a_picture_that_is_gone_from_the_server_is_sent_again(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:

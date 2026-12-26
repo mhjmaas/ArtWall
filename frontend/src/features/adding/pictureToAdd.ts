@@ -6,6 +6,8 @@ import {
 } from "./api";
 import type { ToldDetails } from "@/lib/completeArtwork";
 import { earlyFormat } from "./fileFormat";
+import { patiently } from "@/features/adding/sending/patience";
+import { refusedKind } from "@/features/adding/sending/refusals";
 import {
   problemOf,
   tooLarge,
@@ -40,11 +42,14 @@ export interface PictureToAdd {
   isTiff: boolean;
   /** How much of it is sent, from 0 to 1. */
   sent: number;
+  /** Artwall did not answer, and the page is about to try again by itself. */
+  retrying: boolean;
   problem: PictureProblem | null;
 }
 
 export interface PictureTask {
-  /** What the server knows about it, once all of it arrived there. */
+  /** What the server knows about it, once all of it arrived there. Fails once there is
+   * a problem. */
   arrival: () => Promise<ReceivedPicture>;
   /** Send it again after a problem that is not about the file. */
   tryAgain: () => void;
@@ -87,10 +92,14 @@ export function startPicture(
     needsPreview: false,
     isTiff: false,
     sent: 0,
+    retrying: false,
     problem: tooLarge(file),
   };
-  let dropped = false;
+  const dropping = new AbortController();
+  // Another one each time that it is sent, so that nothing of the last time goes on.
+  let turn = new AbortController();
   let sending: PictureSending | null = null;
+  let arrival: Promise<ReceivedPicture> | null = null;
   const addresses: string[] = [];
   const show = (content: Blob, isPreview: boolean) => {
     const src = URL.createObjectURL(content);
@@ -100,43 +109,93 @@ export function startPicture(
   let own: Promise<ShownPicture | null> = Promise.resolve(null);
 
   const change = (changes: Partial<PictureToAdd>) => {
-    if (!dropped) {
+    if (!dropping.signal.aborted) {
       latest = { ...latest, ...changes };
       tell(latest);
     }
   };
 
-  const send = async () => {
-    const attempt = sendPicture(file, (sent) => change({ sent }));
+  const fail = (error: unknown) => {
+    const problem = problemOf(error, file);
+    change({
+      problem,
+      retrying: false,
+      shown: problem.about === "file" ? null : latest.shown,
+    });
+  };
+  const pausing = () => change({ retrying: true });
+
+  const sendOnce = () => {
+    const attempt = sendPicture(file, (sent) =>
+      // Something is sent again, so Artwall can be reached.
+      change({ sent, ...(sent > 0 && { retrying: false }) }),
+    );
     sending = attempt;
+    return attempt.received;
+  };
+
+  const arrive = async (signal: AbortSignal) => {
     try {
-      const received = await attempt.received;
-      const { id, details, width, height } = received;
+      const received = await patiently(sendOnce, pausing, signal);
       change({
-        id,
-        details,
+        id: received.id,
+        details: received.details,
         moves: received.moves,
         hasDate: received.has_date,
         hasPlace: received.has_place,
+        retrying: false,
       });
-      let shown = received.needs_preview ? null : await own;
-      if (!shown && !dropped) {
-        const preview = await requestPreview(id);
-        shown = dropped ? null : await show(preview, true);
-      }
-      if (shown) {
-        change({ shown: { ...shown, width, height } });
-      }
+      return received;
     } catch (error: unknown) {
-      const problem = problemOf(error, file);
-      change({ problem, shown: problem.aboutFile ? null : latest.shown });
+      if (!signal.aborted) {
+        // Before whoever waits for it hears of it.
+        fail(error);
+      }
+      throw error;
     }
+  };
+
+  const showArrived = async (received: ReceivedPicture, signal: AbortSignal) => {
+    if (latest.shown?.isPreview) {
+      return; // Of the same file, before it was sent again.
+    }
+    try {
+      let shown = received.needs_preview ? null : await own;
+      if (!shown) {
+        const preview = await patiently(
+          () => requestPreview(received.id),
+          pausing,
+          signal,
+        );
+        signal.throwIfAborted();
+        shown = await show(preview, true);
+      }
+      const { width, height } = received;
+      change({ shown: { ...shown, width, height }, retrying: false });
+    } catch (error: unknown) {
+      // Gone, but it can be seen: it was saved meanwhile, or saving sends it again.
+      const isNoMatter = refusedKind(error) === "picture-gone" && latest.shown;
+      if (!signal.aborted && !isNoMatter) {
+        fail(error);
+      }
+    }
+  };
+
+  const send = () => {
+    turn.abort();
+    turn = new AbortController();
+    const { signal } = turn;
+    arrival = arrive(signal);
+    arrival.then(
+      (received) => showArrived(received, signal),
+      () => undefined,
+    );
   };
 
   const start = async () => {
     // A file that cannot be read does not arrive either, which is told then.
     const format = await earlyFormat(file).catch(() => null);
-    if (dropped) {
+    if (dropping.signal.aborted) {
       return;
     }
     if (format === "HEIC" || format === "AVIF") {
@@ -145,9 +204,9 @@ export function startPicture(
     }
     change({ isTiff: format === "TIFF" });
     own = show(file, false).catch(() => null);
-    void send();
+    send();
     const shown = await own;
-    if (!latest.problem?.aboutFile) {
+    if (latest.problem?.about !== "file") {
       change(shown ? { shown } : { needsPreview: true });
     }
   };
@@ -159,19 +218,20 @@ export function startPicture(
 
   return {
     arrival: async () => {
-      if (!sending) {
+      if (!arrival) {
         throw new Error("The picture is not sent");
       }
-      return sending.received;
+      return arrival;
     },
     tryAgain: () => {
       // It may have arrived, and only its preview did not.
       sending?.drop();
       change({ problem: null, id: null, sent: 0 });
-      void send();
+      send();
     },
     drop: (isBeingSaved) => {
-      dropped = true;
+      dropping.abort();
+      turn.abort();
       if (!isBeingSaved) {
         sending?.drop();
       }

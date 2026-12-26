@@ -12,6 +12,9 @@ Added:
 - Crop a picture to 16:9 while you add it, so that it fills your Frame. Zoom and move it with
   the mouse, your fingers, or the keyboard. The crop is saved as a new JPEG, without the date
   and location of a photo.
+- Adding gets through a connection that drops and a restart of Artwall: it tries again by
+  itself, and shows how far your picture is. When a folder is gone, a disk is full, or your
+  drive is not connected, it says which, and keeps all that you filled in.
 
 Changed:
 

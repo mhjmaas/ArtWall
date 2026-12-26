@@ -23,6 +23,7 @@
 
   /* The step stays in the middle, whatever is at its sides. */
   .adding-ledge {
+    position: relative;
     display: grid;
     grid-template-columns: 1fr auto 1fr;
   }

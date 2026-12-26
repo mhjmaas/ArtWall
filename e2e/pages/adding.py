@@ -271,3 +271,12 @@ def mark(page: Page, folder: str, kind: str) -> None:
         "/api/folders/mark", data={"folder": folder, "kind": kind}
     )
     assert answer.ok
+
+
+def fill_in(page: Shown, *, folder: str = "Albums", title: str = "") -> None:
+    """Go on from the picture, and fill in all that adding needs, and a title."""
+    go_on(page)
+    choose_folder(page, folder)
+    page.get_by_label("Kind").select_option("Art")
+    if title:
+        page.get_by_label("Title").fill(title)

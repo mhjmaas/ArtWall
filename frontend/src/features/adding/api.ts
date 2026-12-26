@@ -82,6 +82,9 @@ function parsed(text: string): unknown {
 /** A browser tells how much is sent only every 100ms or so. */
 const TOLD_LATE_MS = 250;
 
+/** A connection can also go away without a word. Then nothing more is sent. */
+const STALLED_MS = 30_000;
+
 export interface PictureSending {
   /** Fails with a RequestError, or with another error when no answer came. */
   received: Promise<ReceivedPicture>;
@@ -111,8 +114,17 @@ export function sendPicture(
       requestAddress(`${ADDRESS}?name=${toAddress(file.name)}`),
     );
     request.setRequestHeader("Content-Type", "application/octet-stream");
-    request.upload.onprogress = ({ loaded, total }) =>
+    let stalled = 0;
+    const watch = () => {
+      window.clearTimeout(stalled);
+      stalled = window.setTimeout(() => request.abort(), STALLED_MS);
+    };
+    request.upload.onprogress = ({ loaded, total }) => {
+      watch();
       onSent(total > 0 ? loaded / total : 0);
+    };
+    // Reading a large picture then takes Artwall as long as it takes.
+    request.upload.onloadend = () => window.clearTimeout(stalled);
     request.upload.onload = () => {
       allSent = true;
       onSent(1);
@@ -121,6 +133,7 @@ export function sendPicture(
       }
     };
     request.onerror = () => reject(new Error("No answer"));
+    request.onabort = () => reject(new Error("No answer"));
     request.onload = () => {
       const answer = parsed(request.responseText);
       if (request.status < 200 || request.status >= 300) {
@@ -132,6 +145,7 @@ export function sendPicture(
         reject(new Error("Invalid API response"));
       }
     };
+    watch();
     request.send(file);
   });
   return {

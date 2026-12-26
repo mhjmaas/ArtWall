@@ -14,6 +14,7 @@ class RefusalKind(StrEnum):
     TOO_LARGE = "too-large"
     TOO_MANY_PIXELS = "too-many-pixels"
     DISK_FULL = "disk-full"
+    ART_FOLDER_EMPTY = "art-folder-empty"
 
 
 class PictureRefusedError(Exception):
@@ -29,8 +30,16 @@ class PictureRefusedError(Exception):
         self.note = note
 
 
+PICTURE_GONE = "picture-gone"
+"""Tells the page to send the picture again, unlike a 404 of something in between."""
+
+
 class PictureGoneError(LookupError):
     """No picture to add waits under this ID, or not any more."""
+
+
+class NoteNotKeptError(OSError):
+    """The data directory refused a note, so this is not about the art root."""
 
 
 def unknown_format(name: str | None) -> PictureRefusedError:
@@ -83,6 +92,18 @@ def disk_full() -> PictureRefusedError:
         "Artwall’s own disk is almost full",
         "Make room on the disk where Artwall keeps its catalog, and try again.",
         "Artwall takes no picture when less than 500 MB would stay free.",
+    )
+
+
+def refused_while_art_is_away() -> PictureRefusedError:
+    """Refuse a picture right after choosing it, while all art is gone."""
+    return PictureRefusedError(
+        RefusalKind.ART_FOLDER_EMPTY,
+        "Your art folder is empty now",
+        "Artwall knows the art that hung here, and finds none of it. Check that the"
+        " drive with your art is connected, and try again.",
+        "Until then it adds nothing, so that your picture does not end up in the wrong"
+        " place.",
     )
 
 

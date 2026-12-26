@@ -28,6 +28,7 @@ from artwall.adding.exceptions import (
     PictureRefusedError,
     disk_full,
     own_disk_full,
+    refused_while_art_is_away,
     too_large,
 )
 from artwall.adding.limits import DISK_FULL, MAX_BYTES, MIN_FREE_BYTES
@@ -89,11 +90,16 @@ class PicturesToAdd:
     """Receives pictures, and keeps each until a day after it was last used."""
 
     def __init__(
-        self, data_dir: Path, told_by: Callable[[Path, str], ToldDetails]
+        self,
+        data_dir: Path,
+        told_by: Callable[[Path, str], ToldDetails],
+        is_art_away: Callable[[], bool],
     ) -> None:
-        """Take also what reads the details that a picture and its name tell."""
+        """Take also what reads the details that a picture and its name tell, and what
+        tells whether no picture could be saved now, because all art is gone."""
         self._root = data_dir / _FOLDER
         self._told_by = told_by
+        self._is_art_away = is_art_away
         # Reading one can take 500 MB of memory.
         self._reading = threading.Lock()
         # Keeps one that is being used from being removed as too old.
@@ -246,6 +252,8 @@ class PicturesToAdd:
             raise
 
     def _begin(self, folder: Path, told_size: int) -> None:
+        if self._is_art_away():
+            raise refused_while_art_is_away()
         with _room_for_it():
             # Only for the user who runs Artwall, because a photo can be private.
             self._root.mkdir(mode=0o700, parents=True, exist_ok=True)

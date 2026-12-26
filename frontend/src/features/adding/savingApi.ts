@@ -14,6 +14,7 @@ import {
   type DetailChanges,
   type Kind,
 } from "@/lib/completeArtwork";
+import { isUnanswered, refusedKind } from "@/features/adding/sending/refusals";
 import { toAddress } from "@/lib/navigation/addressText";
 import { folderName, parentOf } from "@/lib/wallSections";
 import { ADDRESS } from "./api";
@@ -237,7 +238,7 @@ export function savingProblemOf(error: unknown): SavingProblem {
       unanswered: false,
     };
   }
-  if (!(error instanceof RequestError)) {
+  if (isUnanswered(error)) {
     return {
       about: "file",
       message:
@@ -245,13 +246,10 @@ export function savingProblemOf(error: unknown): SavingProblem {
       unanswered: true,
     };
   }
-  const { detail } = error;
-  if (
-    isRecord(detail) &&
-    typeof detail.kind === "string" &&
-    typeof detail.message === "string"
-  ) {
-    const about = ABOUT[detail.kind] ?? "folder";
+  const kind = refusedKind(error);
+  const detail = error instanceof RequestError ? error.detail : null;
+  if (kind && isRecord(detail) && typeof detail.message === "string") {
+    const about = ABOUT[kind] ?? "folder";
     return { about, message: detail.message, unanswered: false };
   }
   return {
@@ -264,12 +262,21 @@ export function savingProblemOf(error: unknown): SavingProblem {
 /** The work that a picture became, with where the user put it. */
 export interface AddedPicture extends SavedPicture {
   folder: string;
+  /** An answer about it got lost before this one. */
+  afterLostAnswer: boolean;
 }
 
 /** What the page of the work says about it. */
-export function addedWords({ already, waits, folder }: AddedPicture): string {
+export function addedWords({
+  already,
+  afterLostAnswer,
+  waits,
+  folder,
+}: AddedPicture): string {
   if (already) {
-    return "It was added already.";
+    return afterLostAnswer
+      ? "It was added already, just before the connection dropped."
+      : "It was added already.";
   }
   const where = folder ? `“${folderName(folder)}”` : "your art folder";
   return `Added to ${where}.${waits ? " The Curator looks at it soon." : ""}`;

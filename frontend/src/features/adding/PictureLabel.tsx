@@ -4,7 +4,8 @@ import CropControls from "@/features/adding/crop/CropControls";
 import KeepChoice from "@/features/adding/crop/KeepChoice";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd, ShownPicture } from "./pictureToAdd";
-import type { PictureProblem } from "./problems";
+import { TRYING_AGAIN, type PictureProblem } from "./problems";
+import SendingBar, { percentOf } from "@/features/adding/sending/SendingBar";
 import SoftNote, { SHARP } from "./SoftNote";
 
 function Problem({ problem, file }: { problem: PictureProblem; file: File }) {
@@ -13,27 +14,21 @@ function Problem({ problem, file }: { problem: PictureProblem; file: File }) {
       <h1>{problem.title}</h1>
       <p>{problem.advice}</p>
       {problem.note && <p className="adding-soft">{problem.note}</p>}
-      {problem.aboutFile && <p className="adding-soft">{file.name}</p>}
+      {problem.about === "file" && <p className="adding-soft">{file.name}</p>}
     </div>
   );
 }
 
 /** The wait for a preview, which the browser needs to show anything. */
 function Waiting({ picture }: { picture: PictureToAdd }) {
-  const percent = Math.floor(picture.sent * 100);
   return (
     <>
-      <p className="adding-sending">Sending your picture, {percent}%</p>
-      <div
-        className="adding-bar"
-        role="progressbar"
-        aria-label="Sending your picture"
-        aria-valuenow={percent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-      >
-        <div style={{ width: `${percent}%` }} />
-      </div>
+      <p className="adding-sending">
+        {picture.retrying
+          ? TRYING_AGAIN
+          : `Sending your picture, ${percentOf(picture.sent)}%`}
+      </p>
+      <SendingBar sent={picture.sent} />
       <p className="adding-soft">
         This browser cannot show {picture.isTiff ? "a TIFF" : "this file"}, so
         Artwall makes a preview of it first.

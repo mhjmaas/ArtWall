@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { RequestError } from "@/lib/api";
 import type { Kind, ToldDetails } from "@/lib/completeArtwork";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { thumbnailCache } from "@/lib/thumbnailCache";
 import type { CropParts } from "@/features/adding/crop/geometry";
+import { refusedKind } from "@/features/adding/sending/refusals";
 import type { PictureToAdd } from "./pictureToAdd";
+import type { PictureProblem } from "./problems";
 import {
   isNewOrEmpty,
   savePicture,
@@ -52,6 +53,8 @@ export interface NewWork {
   /** What is missing, once the user tried to save without it. */
   missing: Missing | null;
   problem: SavingProblem | null;
+  /** Saving waited for the picture when that went wrong, so the user is taken to it. */
+  waitedInVain: boolean;
   /** Counts how often saving was held up, so that the page shows by what. */
   stops: number;
   /** Tell whether something is missing, and have the page show it. */
@@ -60,6 +63,9 @@ export interface NewWork {
   save: (
     detailsFor: (told: ToldDetails) => ChangedDetails,
   ) => Promise<AddedPicture>;
+  /** Do not save it once the picture arrives. Tells whether it was still waited for:
+   * after that, saving it cannot be stopped. */
+  stopWaiting: () => boolean;
   /** Have the page show why it was not saved. */
   failed: (error: unknown) => void;
 }
@@ -109,10 +115,21 @@ export function useNewWork({
   const isAnswered =
     (found?.problem.about === "kind" && ownKind !== null) ||
     (found?.problem.about === "holds" && holds !== null);
-  const problem =
+  const refused =
     found?.file === picture.file && !isAnswered ? found.problem : null;
+  // The art folder can turn out to be empty while the picture is sent.
+  const problem: SavingProblem | null =
+    refused ??
+    (picture.problem?.about === "folder"
+      ? {
+          about: "folder",
+          message: picture.problem.sentence,
+          unanswered: false,
+        }
+      : null);
   const setProblem = (next: SavingProblem | null) =>
     setFound(next && { file: picture.file, problem: next });
+  const [inVain, setInVain] = useState<PictureProblem | null>(null);
   const [stops, setStops] = useState(0);
   // What comes of a save is only for the page that waits for it.
   const openRef = useRef(true);
@@ -122,6 +139,23 @@ export function useNewWork({
       openRef.current = false;
     };
   }, []);
+
+  const waitingRef = useRef<AbortController | null>(null);
+  // Whether that one was added is not known.
+  const lostRef = useRef<File | null>(null);
+
+  // The folders were gone too when all art was, and are back once the picture is taken.
+  const wasEmptyRef = useRef(false);
+  const isEmpty = picture.problem?.about === "folder";
+  const arrived = picture.id !== null;
+  useEffect(() => {
+    if (isEmpty) {
+      wasEmptyRef.current = true;
+    } else if (arrived && wasEmptyRef.current) {
+      wasEmptyRef.current = false;
+      list.reload();
+    }
+  }, [isEmpty, arrived]);
 
   const there = (path: string | null) =>
     list.folders?.find((folder) => folder.path === path);
@@ -148,7 +182,10 @@ export function useNewWork({
       throw new Error("No folder is chosen");
     }
     const saveIt = async () => {
-      const received = await chosen.startSaving();
+      const waiting = new AbortController();
+      waitingRef.current = waiting;
+      const received = await chosen.startSaving(waiting.signal);
+      waitingRef.current = null;
       if (crop && !picture.shown?.isPreview && received.needs_preview) {
         throw new TurnedSinceError();
       }
@@ -159,17 +196,23 @@ export function useNewWork({
     try {
       saved = await saveIt();
     } catch (error: unknown) {
-      const isGone = error instanceof RequestError && error.status === 404;
+      const isGone = refusedKind(error) === "picture-gone";
       // Once the page was left, another picture may be there.
       if (!isGone || !openRef.current) {
         throw error;
       }
       // It waited for too long. The page still has the file.
+      // Until it is there again, leaving lets go of it.
+      chosen.stopSaving();
       chosen.tryAgain();
       saved = await saveIt();
     }
     // Somebody else may have made the new one, with other capitals.
-    return { ...saved, folder: saved.artwork.folder };
+    return {
+      ...saved,
+      folder: saved.artwork.folder,
+      afterLostAnswer: lostRef.current === picture.file,
+    };
   };
 
   return {
@@ -184,7 +227,10 @@ export function useNewWork({
         setHolds(null);
         setTried(false);
         // One with the file stays.
-        setProblem(problem?.about === "file" ? problem : null);
+        setProblem(refused?.about === "file" ? refused : null);
+        if (picture.problem?.about === "folder") {
+          chosen.tryAgain();
+        }
       }
     },
     asksHolds,
@@ -199,6 +245,7 @@ export function useNewWork({
     asksKind,
     missing: tried ? missing : null,
     problem,
+    waitedInVain: inVain !== null && inVain === picture.problem,
     stops,
     isHeldUp: () => {
       if (missing) {
@@ -227,10 +274,21 @@ export function useNewWork({
         throw error;
       }
     },
+    stopWaiting: () => {
+      const waiting = waitingRef.current;
+      waitingRef.current = null;
+      waiting?.abort();
+      return waiting !== null;
+    },
     failed: (error) => {
       const reason = savingProblemOf(error);
+      const notSent = chosen.problem();
+      setInVain(notSent);
+      if (reason.unanswered && !notSent) {
+        lostRef.current = picture.file;
+      }
       // What became of the file while it was sent, the picture tells itself.
-      stop(chosen.hasProblem() ? null : reason);
+      stop(notSent ? null : reason);
       if (reason.about !== "file") {
         // It may be gone, or have lost its mark.
         list.reload();

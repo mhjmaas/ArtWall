@@ -19,6 +19,8 @@ import FolderPicker from "@/features/adding/folders/FolderPicker";
 import { usePickingFolder } from "@/features/adding/folders/usePickingFolder";
 import type { PictureToAdd } from "./pictureToAdd";
 import type { TypedName } from "./savingApi";
+import SendingBar from "@/features/adding/sending/SendingBar";
+import SendingWords from "@/features/adding/sending/SendingWords";
 import { BESIDE, BLACK_FINISH } from "./steps";
 import type { NewWork } from "./useNewWork";
 
@@ -48,6 +50,8 @@ interface WorkPageProps {
   wallHref: string;
   /** Back to the picture. */
   onBack: () => void;
+  /** Back to the form while the picture is still being sent, which goes on. */
+  onKeepEditing: () => void;
   onClose: () => void;
   /** Null when Escape would lose what the user filled in. */
   onEscape: (() => void) | null;
@@ -66,10 +70,12 @@ export default function WorkPage({
   covered,
   wallHref,
   onBack,
+  onKeepEditing,
   onClose,
   onEscape,
 }: WorkPageProps) {
   const beside = useMediaQuery(BESIDE);
+  const isNarrow = useMediaQuery("(width < 22.5rem)");
   // Where the form comes from. Beside or after the lookup, it has a move of its own.
   const [from, setFrom] = useState<"right" | "left" | undefined>("right");
   const isLookingUp = lookup !== null;
@@ -83,10 +89,16 @@ export default function WorkPage({
   const mainRef = useRef<HTMLElement>(null);
   const folderRef = useRef<HTMLButtonElement>(null);
   const holdsRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLDivElement>(null);
   const kindRef = useRef<HTMLSelectElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
   const picking = usePickingFolder(work.chooseFolder, () => setFrom("left"));
   const { shown, problem: notSent } = picture;
   const { folder, missing, problem, stops } = work;
+  // One that is gone is not in the list any more.
+  const isListed = work.list.folders?.some(({ path }) => path === folder?.path);
+  // Once it has arrived, saving goes on by itself and cannot be stopped.
+  const waits = saving && picture.id === null;
   const { isOn: isCropped, size, crop, saved } = cropping;
   const shape = {
     width: shown?.width ?? null,
@@ -107,12 +119,26 @@ export default function WorkPage({
       wrong = kindRef.current;
     } else if (missing === "folder" || problem?.about === "folder") {
       wrong = folderRef.current;
+    } else if (problem || notSent) {
+      wrong = fileRef.current;
     }
     wrong?.focus();
     // With the words under it.
-    const about = wrong?.closest(".edit-kind, .folder-holds") ?? wrong?.parentElement;
+    const about =
+      wrong === fileRef.current
+        ? wrong
+        : (wrong?.closest(".edit-kind, .folder-holds") ?? wrong?.parentElement);
     about?.scrollIntoView({ block: "nearest" });
   }, [stops]);
+
+  const waitedRef = useRef(waits);
+  useLayoutEffect(() => {
+    // "Keep editing" went away with the focus on it.
+    if (waitedRef.current && !waits && document.activeElement === document.body) {
+      addRef.current?.focus({ preventScroll: true });
+    }
+    waitedRef.current = waits;
+  }, [waits]);
 
   const wasPickingRef = useRef(false);
   useLayoutEffect(() => {
@@ -127,7 +153,17 @@ export default function WorkPage({
   const failed = problem !== null || notSent !== null;
   // Each has a key, because the ledge shows one in the place of another. A press on what
   // is the same button to React would also do what that becomes, and keep the focus.
-  const back = (
+  const back = waits ? (
+    <button
+      key="keep-editing"
+      type="button"
+      className="button"
+      aria-label="Keep editing"
+      onClick={onKeepEditing}
+    >
+      {isNarrow ? "Edit" : "Keep editing"}
+    </button>
+  ) : (
     <button
       key="back"
       type="button"
@@ -145,6 +181,7 @@ export default function WorkPage({
   const add = (
     <button
       key="add"
+      ref={addRef}
       type="submit"
       form={formId}
       className="button button-filled"
@@ -156,9 +193,11 @@ export default function WorkPage({
   );
   const notAdded = failed && !saving && (
     <p className="adding-not-added">
-      {problem?.unanswered && !notSent ? "No answer yet." : "Not added yet."}
+      {problem?.unanswered ? "No answer yet." : "Not added yet."}
     </p>
   );
+  const progress = <SendingWords picture={picture} waits={waits} />;
+  const bar = waits && <SendingBar sent={picture.sent} className="on-edge" />;
   const cancel = (
     <button key="cancel" type="button" className="button" onClick={picking.close}>
       {beside ? "Cancel" : "Back"}
@@ -197,8 +236,15 @@ export default function WorkPage({
       saving={saving}
       folderRef={folderRef}
       holdsRef={holdsRef}
+      fileRef={fileRef}
       picking={picking.isOpen}
-      onPick={() => picking.open(folder)}
+      onPick={() => {
+        if (problem?.about === "folder") {
+          // Its drive may be back.
+          work.list.reload();
+        }
+        picking.open(isListed ? folder : null);
+      }}
       onAskKind={beside ? null : () => kindRef.current?.focus()}
     />
   );
@@ -210,7 +256,11 @@ export default function WorkPage({
         back={picking.isOpen ? cancel : form ? back : toForm}
         wayOn={picking.isOpen ? use : form && add}
       >
-        {beside ? step : !picking.isOpen && ((form && notAdded) || step)}
+        {!beside && form && bar}
+        {!beside && form && progress}
+        {beside
+          ? step
+          : !picking.isOpen && !waits && ((form && notAdded) || step)}
       </AddingLedge>
       <main
         ref={mainRef}
@@ -266,6 +316,8 @@ export default function WorkPage({
             ),
             foot: footOf(
               <>
+                {bar}
+                {progress}
                 {notAdded}
                 {back}
                 {add}

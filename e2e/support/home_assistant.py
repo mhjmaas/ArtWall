@@ -11,6 +11,7 @@ It does what Home Assistant did on 2026-12-21, as far as an app notices:
 - The Supervisor reads a request whole and refuses more than 16 MiB, except for a `POST`
   to an app with `ingress_stream`. That one it passes on as a stream, in chunks, as Core
   does with every request (`supervisor/api/ingress.py`).
+- Both answer with status 502 while the app does not (the same files).
 - The page tells the frame its address, and changes it when the frame asks
   (`src/panels/app/ha-panel-app.ts` of the frontend).
 - The page is `100vh` high, and so is the frame in it (`src/html/index.html.template`).
@@ -32,10 +33,10 @@ from typing import Any, TypeVar
 from urllib.parse import quote, unquote
 
 import yaml
-from aiohttp import ClientSession, ClientTimeout, StreamReader, web
+from aiohttp import ClientError, ClientSession, ClientTimeout, StreamReader, web
 from yarl import URL
 
-from support.server import NOWHERE, running_server
+from support.server import NOWHERE, Server, restartable_server
 
 T = TypeVar("T")
 
@@ -178,15 +179,24 @@ class _Gateway:
         if not url.path.startswith(f"/ingress/{TOKEN}/"):
             raise web.HTTPBadRequest
         body = request.content if request.method not in ("GET", "HEAD") else None
-        return await self._pass_on(request, url, {"X-Ingress-Path": PREFIX}, body)
+        added = {"X-Ingress-Path": PREFIX}
+        return await self._or_bad_gateway(self._pass_on(request, url, added, body))
 
     async def supervisor(self, request: web.Request) -> web.StreamResponse:
         streamed = self._streams and request.method == "POST"
         # Refuses more than the application takes at once, with status 413.
         body = request.content if streamed else await request.read()
-        return await self._pass_on(
-            request, f"{self._artwall}/{request.match_info['path']}", {}, body
-        )
+        url = f"{self._artwall}/{request.match_info['path']}"
+        return await self._or_bad_gateway(self._pass_on(request, url, {}, body))
+
+    @staticmethod
+    async def _or_bad_gateway(
+        passing: Awaitable[web.StreamResponse],
+    ) -> web.StreamResponse:
+        try:
+            return await passing
+        except ClientError as error:
+            raise web.HTTPBadGateway from error
 
     async def _pass_on(
         self,
@@ -270,6 +280,8 @@ class HomeAssistant:
     url: str
     server: str
     """Artwall itself, for what a test arranges through its API."""
+    app: Server
+    """The same, to stop it and start it again."""
 
     @property
     def panel(self) -> str:
@@ -295,13 +307,13 @@ def home_assistant(
         return asyncio.run_coroutine_threadsafe(work, loop).result(timeout=10)
 
     behind = {"INGRESS_GATEWAY": "127.0.0.1"}
-    with running_server(
+    with restartable_server(
         art_root, data_dir, wikidata, environment=behind, **options
-    ) as artwall:
-        gateway = _Gateway(artwall, app_streams())
+    ) as app:
+        gateway = _Gateway(app.url, app_streams())
         runner = wait_for(_start(gateway))
         try:
-            yield HomeAssistant(gateway.own, artwall)
+            yield HomeAssistant(gateway.own, app.url, app)
         finally:
             wait_for(_stop(gateway, runner))
             loop.call_soon_threadsafe(loop.stop)

@@ -57,7 +57,7 @@ The Frame has the same place and size for every picture, and the label only grow
 
 ### A picture that the browser cannot show
 
-Only Safari shows a TIFF. The page finds out by trying, and not by which browser it is. A picture that is stored on its side, in another format than JPEG, waits for the preview as well, because not every browser turns it. If it was cropped before that, the crop starts over, and saving it says "This picture was on its side while you cropped it. Go back and crop it again." The Frame is empty then, in `picture-loading`, and the label says "Sending your picture, 62%" above a 6px bar, and "This browser cannot show a TIFF, so Artwall makes a preview of it first." The preview then takes its place.
+Only Safari shows a TIFF. The page finds out by trying, and not by which browser it is. A picture that is stored on its side, in another format than JPEG, waits for the preview as well, because not every browser turns it. If it was cropped before that, the crop starts over, and saving it says "This picture was on its side while you cropped it. Go back and crop it again." The Frame is empty then, in `picture-loading`, and the label says "Sending your picture, 62%" above a 6px bar, and "This browser cannot show a TIFF, so Artwall makes a preview of it first." While no answer comes, the first line is "Artwall does not answer. Trying again…". The preview then takes its place.
 
 ### On to the second step
 
@@ -142,11 +142,31 @@ The name that the file will get, as the server tells it while the user types, an
 
 Then it reads "Saving…", the fields have pale borders, and nothing can be changed. Leaving is possible, and the work hangs all the same.
 
-**A problem** stands in bold by what it is about, the folder or the file. Everything stays, the foot or the ledge says "Not added yet.", and the button reads "Try again". Another folder takes a problem with the folder away. When the answer got lost, it says "No answer yet.", because the work may hang already.
+### Still on its way
+
+Before "Add picture", nothing tells that the picture is being sent. After it, when the picture has not arrived yet:
+
+- The foot says "Sending your picture, 62%" (`SendingWords`), and the line above it fills with ink, 6px high (`SendingBar`). In smaller windows that is the front edge of the ledge, 5px high, where only the ink shows.
+- "Keep editing" takes the place of "Back", and is "Edit" below 360px wide. It goes back to the form, and the picture goes on being sent.
+- While no answer comes, the words are "Artwall does not answer. Trying again…", or "No answer. Trying again…" below 640px wide. A screen reader hears each of these once, without the percentages.
+- Once it has arrived, "Back" is there again, pale, and saving goes on by itself.
+
+### Problems
+
+A problem stands in bold by what it is about, and everything in the form stays. The foot or the ledge says "Not added yet.", and the button reads "Try again".
+
+| About | Where | What |
+| --- | --- | --- |
+| The folder | Under "Folder", which has a border of 3px | It cannot be written to, is gone, its disk is full, or the whole art folder is empty |
+| The file | Under "Saved as" | It did not arrive, something in between refused its size, the answer got lost, or Artwall's own disk is full |
+
+- Another folder takes a problem with the folder away, and leaves one with the file. A folder that is gone is not in the list any more.
+- When the answer to saving got lost, the foot says "No answer yet.", because the work may hang already.
+- After a press, the focus goes to the button of the folder or to the part "Saved as", which has the words as its description. When the picture fails while nobody waits for it, the focus stays and the words are an alert. So they are read out once.
 
 ## Where it ends
 
-At the page of the work, in the place of the page for adding. Under the label stands "Added to “Top 10”. The Curator looks at it soon.", the second sentence only when it waits for the Curator, and "Added to your art folder." for the art root. For the very same file it is "It was added already." The link "Add another" under it chooses the next picture. Both are there until the user goes on to another work.
+At the page of the work, in the place of the page for adding. Under the label stands "Added to “Top 10”. The Curator looks at it soon.", the second sentence only when it waits for the Curator, and "Added to your art folder." for the art root. For the very same file it is "It was added already.", and after an answer that got lost "It was added already, just before the connection dropped." The link "Add another" under it chooses the next picture. Both are there until the user goes on to another work.
 
 "Wall" leads to where the work hangs. When the search or the filters leave it out, the wall is as it was.
 
@@ -162,6 +182,7 @@ It is told right after choosing, in the place of the words on the label, as an a
 | More than 200 MB | This file has 240 MB | Artwall takes up to 200 MB. |
 | More than 170 megapixels | This picture has 210 megapixels | Artwall takes up to 170. |
 | Less than 500 MB would stay free | Artwall’s own disk is almost full | Make room on the disk where Artwall keeps its catalog, and try again. |
+| The catalog has art and the art folder has none | Your art folder is empty now | Artwall knows the art that hung here, and finds none of it. Check that the drive with your art is connected, and try again. And softly: Until then it adds nothing, so that your picture does not end up in the wrong place. |
 | It did not arrive | The picture did not arrive | Why, as far as the page knows |
 
-For the first five, the name of the file follows in the soft color, the Frame is dark (`screen`), and "Choose another" is the main button. For the others the picture stays in view and "Try again" sends it again.
+For the first five, the name of the file follows in the soft color, the Frame is dark (`screen`), and "Choose another" is the main button. For the others the picture stays in view and "Try again" sends it again, and goes on to step 1. When it did not arrive, Artwall has tried for half a minute by itself.

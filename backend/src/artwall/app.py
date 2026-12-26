@@ -10,6 +10,7 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from artwall.adding.art_folder import is_art_away
 from artwall.adding.router import create_adding_router
 from artwall.adding.saving import Saving
 from artwall.adding.waiting import PicturesToAdd
@@ -148,8 +149,11 @@ def create_app(
         web_spent_until=web.spent_until,
     )
 
+    adder = ArtAdder(settings.data_dir)
     pictures_to_add = PicturesToAdd(
-        settings.data_dir, ArtAdder(settings.data_dir).told_by
+        settings.data_dir,
+        adder.told_by,
+        partial(is_art_away, settings.art_root.resolve(), adder),
     )
     saving = Saving(
         settings.art_root,

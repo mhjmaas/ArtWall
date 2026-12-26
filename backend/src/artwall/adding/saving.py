@@ -3,28 +3,19 @@ or neither."""
 
 from __future__ import annotations
 
-import errno
 import os
-import sqlite3
 from collections.abc import Callable, Collection, Iterator
-from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from artwall.adding.art_folder import is_art_away
 from artwall.adding.cropping import Crop
 from artwall.adding.details import before_the_form, checked_changes
 from artwall.adding.exceptions import (
     PictureGoneError,
     art_folder_empty,
-    folder_full,
-    folder_gone,
     folder_name_unusable,
-    folder_shut,
-    holds_missing,
-    kind_missing,
-    known_as_missing,
-    own_disk_full,
 )
 from artwall.adding.folders import (
     Destination,
@@ -36,7 +27,6 @@ from artwall.adding.folders import (
     folders_to_choose,
     place_of,
 )
-from artwall.adding.limits import DISK_FULL
 from artwall.adding.names import (
     FileName,
     TakenNames,
@@ -44,24 +34,17 @@ from artwall.adding.names import (
     name_of_crop,
     name_of_work,
 )
+from artwall.adding.saving_problems import problems_with
 from artwall.adding.waiting import PicturesToAdd, StoredPicture
 from artwall.adding.writing import FileBeingAdded, take_away_unfinished
 from artwall.art_root.new_picture import NewPicture, ToldDetails
-from artwall.art_root.scanner import ImageFile, file_sha256, find_images
+from artwall.art_root.scanner import ImageFile, file_sha256
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.catalog.edit import FIRST_YEAR, LAST_YEAR, ArtworkEdit, with_changes
-from artwall.catalog.files.adding import (
-    AlreadyThereError,
-    ArtAdder,
-    HoldsNotChosenError,
-    KindNotChosenError,
-    KnownAsMissingError,
-)
+from artwall.catalog.files.adding import AlreadyThereError, ArtAdder
 from artwall.catalog.store import Catalog
 from artwall.lookup.recent_results import RecentResults
 from artwall.scanning.lifecycle import ScanManager
-
-_SHUT = (errno.EACCES, errno.EPERM, errno.EROFS)
 
 
 @dataclass(frozen=True)
@@ -176,7 +159,7 @@ class Saving:
     def folder_named(self, folder: str, typed: str) -> NamedFolder:
         """Tell what a name for a new folder in another one leads to. Raises
         SavingProblemError when that one cannot be used."""
-        with _problems_with(folder):
+        with problems_with(folder):
             marks = self._catalog.folder_marks
             return folder_named(self._art_root, marks, folder, typed)
 
@@ -191,7 +174,7 @@ class Saving:
             name = name_of_crop(name)
         if folder is None:
             return NameToGet(name.numbered(1), numbered=False)
-        with _problems_with(folder):
+        with problems_with(folder):
             taken = _taken_names(
                 folder_on_disk(self._art_root, folder), self._adder.known_names(folder)
             )
@@ -254,7 +237,7 @@ class Saving:
             raise PictureGoneError(original.parent.name) from error
         # A new folder is gone again when something fails, so the words are about the one
         # around it.
-        with _problems_with(wanted.folder):
+        with problems_with(wanted.folder):
             self._adder.check_new(sha256)
             place, file = self._start_file(wanted)
             to_add = _FileToAdd(
@@ -273,15 +256,15 @@ class Saving:
 
     def _start_file(self, wanted: Destination) -> tuple[FolderPlace, FileBeingAdded]:
         """Note the file that is to be written, and make its folder if that is new."""
+        if is_art_away(self._art_root, self._adder):
+            raise art_folder_empty()
         for _ in range(2):
             place = place_of(self._art_root, wanted)
-            self._check_art_is_there()
             file = FileBeingAdded(
                 self._art_root, place.path, self._catalog.data_dir, is_new=place.is_new
             )
             try:
-                with _problems_with_own_disk():
-                    file.note()
+                file.note()
                 file.make_folder()
             except FileExistsError:
                 # Somebody else just made it, perhaps with other capitals.
@@ -293,18 +276,6 @@ class Saving:
                 return place, file
         raise folder_name_unusable()
 
-    def _check_art_is_there(self) -> None:
-        """Refuse when all art is gone: its drive is probably away. The next scan would
-        find the new picture alone, and make every other work missing."""
-        if not self._adder.has_art():
-            return
-        try:
-            found = next(find_images(self._art_root, self._art_root), None)
-        except OSError as error:
-            raise art_folder_empty() from error
-        if found is None:
-            raise art_folder_empty()
-
 
 def _taken_names(place: Path, known: Collection[str]) -> TakenNames:
     files, folders = set(known), set()
@@ -312,38 +283,3 @@ def _taken_names(place: Path, known: Collection[str]) -> TakenNames:
         for entry in entries:
             (folders if entry.is_dir(follow_symlinks=False) else files).add(entry.name)
     return TakenNames.of(files, folders)
-
-
-@contextmanager
-def _problems_with(folder: str) -> Iterator[None]:
-    """Tell what went wrong with a folder in words for the user."""
-    try:
-        yield
-    except KindNotChosenError as error:
-        raise kind_missing() from error
-    except HoldsNotChosenError as error:
-        raise holds_missing() from error
-    except KnownAsMissingError as error:
-        raise known_as_missing() from error
-    except sqlite3.OperationalError as error:
-        if error.sqlite_errorcode == sqlite3.SQLITE_FULL:
-            raise own_disk_full() from error
-        raise
-    except OSError as error:
-        if error.errno in DISK_FULL:
-            raise folder_full(folder) from error
-        if error.errno in _SHUT:
-            raise folder_shut(folder) from error
-        # Not there, or not reachable, which drives and network shares tell in many
-        # ways.
-        raise folder_gone(folder) from error
-
-
-@contextmanager
-def _problems_with_own_disk() -> Iterator[None]:
-    try:
-        yield
-    except OSError as error:
-        if error.errno in DISK_FULL:
-            raise own_disk_full() from error
-        raise

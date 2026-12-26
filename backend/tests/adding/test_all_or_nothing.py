@@ -4,11 +4,7 @@ the catalog fails at any step, and when Artwall ends there."""
 from __future__ import annotations
 
 import errno
-import os
 import shutil
-import sqlite3
-from collections.abc import Callable, Iterator
-from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -17,105 +13,17 @@ from fastapi.testclient import TestClient
 
 from artwall.adding import writing
 from artwall.adding.writing import FileBeingAdded
-from artwall.catalog.files import adding
 from artwall.core.config import Settings
-from artwall.core.database import connect_database
-from support.client import ClientFactory, rescan
-from support.files import file_snapshot, make_image
+from support.client import ClientFactory
+from support.failing_disks import STEPS, Break, marked, no_links, state
+from support.files import make_image
 from support.pictures_to_add import hidden_files, picture, put, save, saved, sent
 
-Break = Callable[[pytest.MonkeyPatch, Exception], None]
-
-
-def _after(owner: Any, name: str) -> Break:
-    """Fail right after a step was done."""
-
-    def break_it(patch: pytest.MonkeyPatch, error: Exception) -> None:
-        original = getattr(owner, name)
-
-        def step(*given: Any) -> None:
-            original(*given)
-            raise error
-
-        patch.setattr(owner, name, step)
-
-    return break_it
-
-
-def _without_links(owner: Any, name: str) -> Break:
-    """Fail after a step on a drive that has no links."""
-
-    def break_it(patch: pytest.MonkeyPatch, error: Exception) -> None:
-        no_links(patch)
-        _after(owner, name)(patch, error)
-
-    return break_it
-
-
-def _at_commit(patch: pytest.MonkeyPatch, error: Exception) -> None:
-    @contextmanager
-    def connect(data_dir: Path, db_path: Path) -> Iterator[sqlite3.Connection]:
-        with connect_database(data_dir, db_path) as connection:
-            before = connection.total_changes
-            yield connection
-            if connection.total_changes != before:
-                raise error
-
-    patch.setattr(adding, "connect_database", connect)
-
-
-def _before_replacing(patch: pytest.MonkeyPatch, error: Exception) -> None:
-    def rename(hidden: Path, path: Path) -> None:
-        raise error
-
-    no_links(patch)
-    patch.setattr(writing, "rename", rename)
-
-
-def no_links(patch: pytest.MonkeyPatch) -> None:
-    def link(hidden: Path, path: Path) -> None:
-        raise OSError(errno.ENOTSUP, "No links here")
-
-    patch.setattr(writing, "link", link)
-
-
-STEPS: dict[str, Break] = {
-    "noted": _after(FileBeingAdded, "note"),
-    "folder made": _after(FileBeingAdded, "make_folder"),
-    "written": _after(FileBeingAdded, "write"),
-    "in the catalog": _after(adding, "_hang"),
-    "named": _after(FileBeingAdded, "give_name"),
-    "reserved": _before_replacing,
-    "renamed": _without_links(writing, "rename"),
-    "followed": _after(adding, "_follow_file"),
-    "at the commit": _at_commit,
-}
 step = pytest.mark.parametrize("fail", STEPS.values(), ids=STEPS)
 NEW: dict[str, Any] = {"folder": "", "new_folder": "Klee", "holds": "ai-image"}
 into = pytest.mark.parametrize(
     "where", [{"folder": "Albums", "kind": "art"}, NEW], ids=["there", "new folder"]
 )
-
-
-def marked(settings: Settings) -> list[Any]:
-    """Return every mark, because Settings does not show that of an empty folder."""
-    database = settings.data_dir / "catalog.sqlite3"
-    with connect_database(settings.data_dir, database) as connection:
-        return [tuple(row) for row in connection.execute("SELECT * FROM folder_marks")]
-
-
-def state(client: TestClient, settings: Settings) -> Any:
-    status = client.get("/api/scan/status").json()
-    return (
-        file_snapshot(settings.art_root),
-        sorted(settings.art_root.rglob("*")),
-        client.get("/api/art").json(),
-        client.get("/api/folders").json(),
-        marked(settings),
-        client.get("/api/lists").json(),
-        client.get("/api/curator/queue").json(),
-        [status[name] for name in ("committed_at", "count", "snapshot")],
-    )
 
 
 @into
@@ -340,87 +248,6 @@ def test_a_new_file_has_the_rights_that_files_get_there(
     saved(client, sent(client, picture())["id"])
     added = settings.art_root / "Albums" / "Harbor.jpg"
     assert added.stat().st_mode == usual.stat().st_mode
-
-
-@pytest.mark.parametrize(
-    ("number", "status", "kind", "message"),
-    [
-        (
-            errno.EACCES,
-            409,
-            "folder-shut",
-            "Artwall cannot write in “Albums”. Choose another folder, or allow it and"
-            " try again.",
-        ),
-        (
-            errno.ENOSPC,
-            507,
-            "folder-full",
-            "The disk with “Albums” is full. Make room on it and try again, or choose a"
-            " folder on another disk.",
-        ),
-        (
-            errno.EHOSTDOWN,
-            409,
-            "folder-gone",
-            "“Albums” is not there now. Its drive may not be connected. Choose another"
-            " folder, or try again.",
-        ),
-    ],
-)
-def test_each_problem_has_its_words(
-    client: TestClient,
-    monkeypatch: pytest.MonkeyPatch,
-    number: int,
-    status: int,
-    kind: str,
-    message: str,
-) -> None:
-    STEPS["written"](monkeypatch, OSError(number, "Failed"))
-    answer = save(client, sent(client, picture())["id"])
-    assert answer.status_code == status
-    assert answer.json()["detail"] == {"kind": kind, "message": message}
-
-
-@pytest.mark.skipif(os.geteuid() == 0, reason="root may write everywhere")
-def test_a_folder_without_permission(client: TestClient, settings: Settings) -> None:
-    folder = settings.art_root / "Albums"
-    folder.chmod(0o555)
-    try:
-        answer = save(client, sent(client, picture())["id"])
-    finally:
-        folder.chmod(0o755)
-    assert answer.json()["detail"]["kind"] == "folder-shut"
-
-
-def test_nothing_is_added_while_all_art_is_away(
-    client: TestClient, settings: Settings
-) -> None:
-    client.app.state.scan_manager.note_change = lambda path: None  # type: ignore[attr-defined]
-    for folder in settings.art_root.iterdir():
-        if folder.is_dir() and not folder.name.startswith("."):
-            shutil.rmtree(folder)
-    (settings.art_root / "Albums").mkdir()
-    before = file_snapshot(settings.art_root)
-    for folder in ("", "Albums"):
-        answer = save(client, sent(client, picture())["id"], folder)
-        assert answer.json()["detail"] == {
-            "kind": "art-folder-empty",
-            "message": "Your art folder is empty now, so its drive may not be"
-            " connected. Check that, and try again.",
-        }
-    assert file_snapshot(settings.art_root) == before
-
-
-def test_a_full_disk_of_the_catalog(
-    client: TestClient, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    error = sqlite3.OperationalError("database or disk is full")
-    error.sqlite_errorcode = sqlite3.SQLITE_FULL
-    _at_commit(monkeypatch, error)
-    answer = save(client, sent(client, picture())["id"])
-    assert answer.json()["detail"]["kind"] == "own-disk-full"
-    assert rescan(client)["total"] == 3
 
 
 def test_a_file_with_both_of_its_names_goes_at_the_next_start(

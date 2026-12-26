@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from collections.abc import Iterator
 from io import BytesIO
 from pathlib import Path
@@ -219,3 +220,11 @@ def hidden_files(root: Path) -> list[Path]:
         if path.is_file()
         and (path.name.startswith(".artwall-") or path.stat().st_size == 0)
     ]
+
+
+def take_art_away(client: TestClient, settings: Settings) -> None:
+    """Leave the art root as when its drive is not connected, without a scan."""
+    client.app.state.scan_manager.note_change = lambda path: None  # type: ignore[attr-defined]
+    for folder in settings.art_root.iterdir():
+        if folder.is_dir() and not folder.name.startswith("."):
+            shutil.rmtree(folder)

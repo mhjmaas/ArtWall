@@ -22,11 +22,11 @@ from pages.adding import (
     sending_bar,
     wall_to_add_to,
 )
+from pages.connection import SENDING, pass_time_until
 from pages.wall import wait_for_artwork
 from support.folder_walls import LANDSCAPE_PHONE, PHONE, SMALL_PHONE, TABLET
 from support.waiting import next_frames, wait_until
 
-SENDING = "**/api/pictures-to-add?*"
 PREVIEW = "**/api/pictures-to-add/*/preview"
 HEIC = b"\0\0\0\x18ftypheic\0\0\0\0mif1heic" + bytes(400)
 
@@ -197,9 +197,11 @@ def test_a_failed_request_and_a_proxy_are_told_apart(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with wall_to_add_to(browser, art_root, tmp_path) as page:
+        page.clock.install()
         page.route(SENDING, lambda route: route.abort())
         add(page, picture(800, 600))
-        heading(page, "The picture did not arrive")
+        problem = label(page).get_by_role("heading", name="The picture did not arrive")
+        pass_time_until(page, problem)
         expect(label(page)).to_contain_text("Artwall does not answer.")
         page.unroute(SENDING)
         page.route(SENDING, lambda route: route.fulfill(status=413, body="Too large"))
@@ -259,9 +261,12 @@ def test_trying_again_replaces_what_the_server_has(
     data = tmp_path / "data"
     with wall_to_add_to(browser, art_root, tmp_path) as page:
         # The server has it, but its preview does not come.
+        page.clock.install()
         page.route(PREVIEW, lambda route: route.abort())
         add(page, picture(800, 600, "TIFF", "Harbor.tif"))
-        heading(page, "The picture did not arrive")
+        expect(label(page)).to_contain_text("Artwall does not answer. Trying again…")
+        problem = label(page).get_by_role("heading", name="The picture did not arrive")
+        pass_time_until(page, problem)
         page.unroute(PREVIEW)
         page.get_by_role("button", name="Try again").click()
         expect(hung(page)).to_be_visible()

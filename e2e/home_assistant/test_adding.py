@@ -13,6 +13,7 @@ from playwright.sync_api import Browser, expect
 from pages.adding import (
     add_button,
     choose,
+    choose_folder,
     file,
     folder_button,
     folder_row,
@@ -79,7 +80,27 @@ def test_without_streaming_home_assistant_refuses_it(
         frame = inside(page)
         choose(page, plus(frame), file(large_file(), NAME))
         expect(label(frame)).to_contain_text("The picture did not arrive")
+        expect(label(frame)).to_contain_text(
+            "Something between this browser and Artwall, such as a proxy, does not let "
+            "a file of 19 MB through."
+        )
         assert received(tmp_path / "data") == []
+
+
+def test_artwall_restarts_behind_the_gateway(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with opened_panel(browser, art_root, tmp_path / "data") as (page, house):
+        expect_titles(page, 1)
+        frame = inside(page)
+        house.app.stop()
+        choose(page, plus(frame), picture(800, 600))
+        go_on(frame)
+        house.app.start()
+        choose_folder(frame, "Your art folder itself")
+        frame.get_by_label("Kind").select_option("Art")
+        frame.get_by_role("button", name="Add picture").click()
+        expect(frame.get_by_text("Added to your art folder.")).to_be_visible()
 
 
 def test_a_tiff_gets_its_preview_through_the_gateway(

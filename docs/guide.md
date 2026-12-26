@@ -59,6 +59,19 @@ Nothing is in your art folder until you press **Add picture**. From then on it i
 
 The very same file is never added twice. When it is on the wall already, Artwall shows you that work. A crop of it is a work of its own, and hangs beside it.
 
+### When adding does not work
+
+What you filled in, the crop, and the folder always stay, so you can try again. Artwall never adds a picture twice, also when the connection drops while it is saved.
+
+| Artwall says | What to do |
+| --- | --- |
+| The picture did not arrive | Artwall tried for half a minute. Check that it is running, and that your device is on your network. |
+| Something between this browser and Artwall does not let the file through | A proxy has a limit for files. Allow [files of up to 200 MB](#running-in-docker) there, or choose a smaller one. |
+| It cannot write in the folder | Let the user that runs Artwall write there, or choose another folder. |
+| The folder is not there now, or your art folder is empty now | Check that the drive with your art is connected. Artwall adds nothing until your art is back, so that your picture does not end up in the wrong place. |
+| The disk with the folder is full | Make room on it, or choose a folder on another disk. |
+| Artwall’s own disk is almost full | Make room on the disk with Artwall's data folder. At least 500 MB have to stay free there. |
+
 ## Searching and filtering
 
 Type in the search field, or open **Filters**, to choose collections, folders, artists, styles, years, and tags. **Kind and status** tells art from AI images, and what the Curator did, with **Match not confirmed** for the works that are worth a look of your own. Capitals and accents do not matter: "etretat" finds "Étretat".
@@ -191,7 +204,7 @@ docker run --detach --name artwall --init --restart unless-stopped \
   ghcr.io/mhjmaas/artwall:latest
 ```
 
-- **A proxy** in front of Artwall has to serve it at an address of its own, such as `artwall.example.org`, and not below a path of another site.
+- **A proxy** in front of Artwall has to serve it at an address of its own, such as `artwall.example.org`, and not below a path of another site. To add large pictures, it has to allow files of up to 200 MB. In nginx that is `client_max_body_size 200m;`.
 - **The user** owns the files that Artwall writes. It has to be able to read your art and to write to the data folder. To add pictures from Artwall, it also has to be able to write to your art folder.
 - **Read-only art** works too: add `,readonly` after the art folder, or `read_only: true` in the Compose file. Artwall then makes its small pictures anew each time, which is slower, and you cannot add pictures from Artwall.
 - **A model on the same computer** is not at `localhost`, because in the container that is Artwall itself. Use the computer's IP address.

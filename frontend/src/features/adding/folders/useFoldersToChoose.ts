@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { reasonOf } from "@/lib/api";
+import { patiently } from "@/features/adding/sending/patience";
 import { requestFoldersToChoose, type FolderToChoose } from "@/features/adding/savingApi";
 
 export interface FoldersToChoose {
@@ -20,7 +21,9 @@ export function useFoldersToChoose(needed: boolean): FoldersToChoose {
     }
     const controller = new AbortController();
     setError(null);
-    requestFoldersToChoose(controller.signal).then(
+    const { signal } = controller;
+    // Artwall may be starting again just now.
+    patiently(() => requestFoldersToChoose(signal), () => undefined, signal).then(
       setFolders,
       (reason: unknown) => {
         if (!controller.signal.aborted) {

@@ -186,8 +186,33 @@
   }
 
   .adding-ledge > .adding-not-added {
-    grid-column: 2;
+    grid-area: 1 / 2;
     text-align: end;
+  }
+
+  /* Out of the way until it says something. */
+  .adding-progress:empty {
+    position: absolute;
+  }
+
+  .adding-progress span {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* How much is sent, on the line above the foot, and on the front edge of the ledge,
+     where only the ink shows. */
+  .card-foot > .on-edge {
+    position: absolute;
+    top: -1px;
+    inset-inline: 0;
+  }
+
+  .adding-ledge > .on-edge {
+    position: absolute;
+    top: -5px;
+    inset-inline: 0;
+    height: 5px;
+    background: none;
   }
 
   @media (width >= 40rem) {

@@ -1,4 +1,5 @@
 import { isRecord, RequestError } from "@/lib/api";
+import { isUnanswered, refusedKind } from "@/features/adding/sending/refusals";
 
 /** Why a picture cannot be added, in words for the user. */
 export interface PictureProblem {
@@ -6,70 +7,100 @@ export interface PictureProblem {
   advice: string;
   /** Said softly after the advice. */
   note: string;
-  /** It is about this file, so only another one helps. */
-  aboutFile: boolean;
+  /** With the file, only another one helps. The folder is where all pictures go, and the
+   * way is how this one gets to Artwall. */
+  about: "file" | "folder" | "way";
+  /** All of it, for where there is no heading. */
+  sentence: string;
+}
+
+/** Put a problem together, which is about how the picture arrives unless told otherwise. */
+function pictureProblem(
+  title: string,
+  advice: string,
+  more: Partial<PictureProblem> = {},
+): PictureProblem {
+  return {
+    title,
+    advice,
+    note: "",
+    about: "way",
+    sentence: `${title}. ${advice}`,
+    ...more,
+  };
 }
 
 /** As the server has it, in backend/src/artwall/adding/exceptions.py. */
 const MAX_BYTES = 200_000_000;
 const FILE_KINDS = ["format", "damaged", "too-large", "too-many-pixels"];
 
+/** Rounded up, so that a file that is too large never has the limit itself. */
 const megabytes = (bytes: number) => Math.ceil(bytes / 1_000_000);
 
 /** Known before anything is sent, or null when the file is not too large. */
 export function tooLarge(file: File): PictureProblem | null {
   return file.size > MAX_BYTES
-    ? {
-        title: `This file has ${megabytes(file.size).toLocaleString("en")} MB`,
-        advice: "Artwall takes up to 200 MB.",
-        note: "",
-        aboutFile: true,
-      }
+    ? pictureProblem(
+        `This file has ${megabytes(file.size).toLocaleString("en")} MB`,
+        "Artwall takes up to 200 MB.",
+        { about: "file" },
+      )
     : null;
 }
+
+export const TRYING_AGAIN = "Artwall does not answer. Trying again…";
 
 export const NO_ANSWER =
   "Artwall does not answer. Check that it is running and that this device is on your network.";
 
+/** As the server says it when it refuses to save, in exceptions.py too. */
+const ART_FOLDER_EMPTY =
+  "Your art folder is empty now, so its drive may not be connected. Check that, and try again.";
+
 /** For a format that phones save and Artwall does not read. */
 export function unreadable(format: "HEIC" | "AVIF"): PictureProblem {
-  return {
-    title: `Artwall cannot read ${format}`,
-    advice: "Save the picture as JPEG first, and choose it again.",
-    note: "",
-    aboutFile: true,
-  };
+  return pictureProblem(
+    `Artwall cannot read ${format}`,
+    "Save the picture as JPEG first, and choose it again.",
+    { about: "file" },
+  );
 }
+
+const NOT_ARRIVED = "The picture did not arrive";
 
 /** Tell a refusal by Artwall, whose answers have a kind, from any other failure. */
 export function problemOf(error: unknown, file: File): PictureProblem {
-  if (error instanceof RequestError && isRecord(error.detail)) {
-    const { kind, title, advice, note } = error.detail;
+  const kind = refusedKind(error);
+  if (kind && error instanceof RequestError && isRecord(error.detail)) {
+    const { title, advice, note } = error.detail;
     if (
-      typeof kind === "string" &&
       typeof title === "string" &&
       typeof advice === "string" &&
       typeof note === "string"
     ) {
-      return { title, advice, note, aboutFile: FILE_KINDS.includes(kind) };
+      return pictureProblem(title, advice, {
+        note,
+        ...(FILE_KINDS.includes(kind) && { about: "file" }),
+        ...(kind === "art-folder-empty" && {
+          about: "folder",
+          sentence: ART_FOLDER_EMPTY,
+        }),
+      });
     }
   }
-  const title = "The picture did not arrive";
-  if (error instanceof RequestError) {
-    return {
-      title,
-      advice:
-        error.status === 413
-          ? `Something between this browser and Artwall, such as a proxy, does not let a file of ${megabytes(file.size)} MB through. Allow larger files there, or choose a smaller one.`
-          : "Something went wrong in Artwall. Its log may tell more.",
-      note: "",
-      aboutFile: false,
-    };
+  if (isUnanswered(error)) {
+    return pictureProblem(NOT_ARRIVED, NO_ANSWER, {
+      sentence:
+        "The picture did not arrive, because Artwall does not answer. Check that it is running and that this device is on your network.",
+    });
   }
-  return {
-    title,
-    advice: NO_ANSWER,
-    note: "",
-    aboutFile: false,
-  };
+  if (error instanceof RequestError && error.status === 413) {
+    const size = Math.max(1, Math.round(file.size / 1_000_000));
+    const advice = `Something between this browser and Artwall, such as a proxy, does not let a file of ${size} MB through. Allow larger files there, or choose a smaller one.`;
+    return pictureProblem(NOT_ARRIVED, advice, { sentence: advice });
+  }
+  return pictureProblem(
+    NOT_ARRIVED,
+    "Something went wrong in Artwall. Its log may tell more.",
+  );
 }

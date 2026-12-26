@@ -60,7 +60,7 @@ export default function AddingPage({
       type="button"
       className="button button-filled"
       onClick={() => {
-        if (problem.aboutFile) {
+        if (problem.about === "file") {
           picker.open();
         } else {
           // This button goes away, so the focus moves to what it is about.
@@ -69,7 +69,7 @@ export default function AddingPage({
         }
       }}
     >
-      {problem.aboutFile ? "Choose another" : "Try again"}
+      {problem.about === "file" ? "Choose another" : "Try again"}
     </button>
   );
   const wayOn = again ?? (
@@ -99,7 +99,7 @@ export default function AddingPage({
       <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>
         <CropFrame
           shown={shown}
-          refused={problem?.aboutFile ?? false}
+          refused={problem?.about === "file"}
           screen={shown && fitsFrame(shown) ? BARE_SCREEN : screen}
           cropping={cropping}
         />

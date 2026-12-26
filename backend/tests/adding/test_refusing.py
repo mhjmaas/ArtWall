@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 import zlib
 from collections.abc import Iterator
 from io import BytesIO
@@ -13,7 +14,17 @@ from PIL import Image
 
 from artwall.adding import waiting
 from artwall.core.config import Settings
-from support.pictures_to_add import picture, refused, send, sent, waiting_files
+from support.client import ClientFactory
+from support.files import file_snapshot, make_image
+from support.pictures_to_add import (
+    ADDRESS,
+    picture,
+    refused,
+    send,
+    sent,
+    take_art_away,
+    waiting_files,
+)
 
 MB = 1_000_000
 
@@ -212,3 +223,56 @@ def test_500_mb_stay_free(
 
     disk.free = 510 * MB
     sent(client, file)
+
+
+def test_a_picture_is_refused_at_once_while_all_art_is_away(
+    client: TestClient, settings: Settings
+) -> None:
+    take_art_away(client, settings)
+    before = file_snapshot(settings.art_root)
+    answer = send(client, picture())
+    assert answer.status_code == 409
+    assert refused(answer) == {
+        "kind": "art-folder-empty",
+        "title": "Your art folder is empty now",
+        "advice": "Artwall knows the art that hung here, and finds none of it. Check"
+        " that the drive with your art is connected, and try again.",
+        "note": "Until then it adds nothing, so that your picture does not end up in"
+        " the wrong place.",
+    }
+    assert waiting_files(settings) == []
+    assert file_snapshot(settings.art_root) == before
+    make_image(settings.art_root / "Albums" / "Dawn.jpg", (205, 120, 90))
+    sent(client, picture())
+
+
+def test_the_first_picture_of_all_is_taken(
+    client_factory: ClientFactory, settings: Settings
+) -> None:
+    shutil.rmtree(settings.art_root)
+    settings.art_root.mkdir()
+    with client_factory() as client:
+        sent(client, picture())
+
+
+def test_a_picture_that_is_gone_is_told_by_artwall_itself(client: TestClient) -> None:
+    """Something in between can answer with status 404 too."""
+    gone = f"{ADDRESS}/{'0' * 32}"
+    for answer in (
+        client.get(f"{gone}/preview"),
+        client.get(f"{gone}/name"),
+        client.post(f"{gone}/save", json={"folder": "Albums"}),
+    ):
+        assert answer.status_code == 404
+        assert refused(answer)["kind"] == "picture-gone"
+
+
+def test_an_art_root_behind_a_link_has_its_art(
+    client_factory: ClientFactory, settings: Settings
+) -> None:
+    real = settings.art_root.with_name("drive")
+    settings.art_root.rename(real)
+    settings.art_root.symlink_to(real)
+    with client_factory() as client:
+        assert client.get("/api/art").json()["total"] == 3
+        sent(client, picture())

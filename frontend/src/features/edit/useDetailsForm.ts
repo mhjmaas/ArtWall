@@ -92,6 +92,8 @@ export interface DetailsFormState {
   begin: (start: FormStart) => void;
   /** Go on from another start, and keep what the user filled in. */
   follow: (start: FormStart) => void;
+  /** Go back to the form, and hear nothing more of the save that it waits for. */
+  stopSaving: () => void;
   /** Go on with what was in the form before. */
   resume: (resumed: Resumed) => void;
 }
@@ -248,6 +250,10 @@ export function useDetailsForm<Saved>({
     begin: (start) => setSession(newSession(start)),
     follow: (start) =>
       setSession((latest) => latest && withStart(latest, start)),
+    stopSaving: () => {
+      attemptRef.current = null;
+      update({ saving: false });
+    },
     resume: update,
   };
 }

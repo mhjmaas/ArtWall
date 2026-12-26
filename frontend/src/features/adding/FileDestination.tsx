@@ -1,4 +1,4 @@
-import { useId, type Ref } from "react";
+import { useId, useState, type Ref } from "react";
 import { folderLabel } from "@/features/adding/folders/folderTree";
 import type { Size } from "@/features/adding/crop/geometry";
 import { count } from "./count";
@@ -18,6 +18,30 @@ function cropWords(crop: Size, { hasDate, hasPlace }: PictureToAdd): string {
   return without ? `${made} ${without}` : made;
 }
 
+interface WrongProps {
+  id: string;
+  /** The user pressed something, so the focus moves to what this is about and has it
+   * read out. Otherwise it reads itself out. */
+  afterPress: boolean;
+  children: string;
+}
+
+/** What is wrong, read out once. */
+function Wrong({ id, afterPress, children }: WrongProps) {
+  // The focus came or did not come when this appeared.
+  const [alerts] = useState(!afterPress);
+  return (
+    <p
+      id={id}
+      className="adding-say"
+      data-wrong
+      role={alerts ? "alert" : undefined}
+    >
+      {children}
+    </p>
+  );
+}
+
 interface FileDestinationProps {
   picture: PictureToAdd;
   /** The size that a crop is saved with. Null: the picture is kept whole. */
@@ -28,6 +52,8 @@ interface FileDestinationProps {
   saving: boolean;
   folderRef: Ref<HTMLButtonElement>;
   holdsRef: Ref<HTMLDivElement>;
+  /** Gets the focus when something is wrong with the file. */
+  fileRef: Ref<HTMLDivElement>;
   picking: boolean;
   onPick: () => void;
   /** The way back up to the kind, where that is asked above and out of view. */
@@ -43,6 +69,7 @@ export default function FileDestination({
   saving,
   folderRef,
   holdsRef,
+  fileRef,
   picking,
   onPick,
   onAskKind,
@@ -61,8 +88,14 @@ export default function FileDestination({
         : null;
   const { shown, problem: notSent } = picture;
   const fileProblem =
-    (notSent && [`${notSent.title}.`, notSent.advice].join(" ")) ??
-    (problem?.about === "file" ? problem.message : null);
+    // That it may hang already matters more than what became of the picture since.
+    problem?.about === "file"
+      ? problem.message
+      : notSent && notSent.about !== "folder"
+        ? notSent.sentence
+        : null;
+  // Only the picture can go wrong by itself, while nobody waits for it.
+  const afterPress = notSent === null || saving || work.waitedInVain;
   return (
     <>
       <div>
@@ -95,9 +128,9 @@ export default function FileDestination({
           </svg>
         </button>
         {wrong && (
-          <p id={`${id}-wrong`} className="adding-say" data-wrong role="alert">
+          <Wrong key={wrong} id={`${id}-wrong`} afterPress={afterPress}>
             {wrong}
-          </p>
+          </Wrong>
         )}
         {!wrong && asksHolds && (
           <p className="adding-say">
@@ -118,13 +151,24 @@ export default function FileDestination({
           </>
         )}
       </div>
-      <div>
-        <h2>Saved as</h2>
+      <div
+        ref={fileRef}
+        role="group"
+        className="outline-none"
+        tabIndex={-1}
+        aria-labelledby={`${id}-file`}
+        aria-describedby={fileProblem ? `${id}-file-wrong` : undefined}
+      >
+        <h2 id={`${id}-file`}>Saved as</h2>
         <b className="file-to-be">{name?.name ?? picture.file.name}</b>
         {fileProblem ? (
-          <p className="adding-say" data-wrong role="alert">
+          <Wrong
+            key={fileProblem}
+            id={`${id}-file-wrong`}
+            afterPress={afterPress}
+          >
             {fileProblem}
-          </p>
+          </Wrong>
         ) : (
           shown && (
             <p className="adding-say">

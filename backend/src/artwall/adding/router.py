@@ -12,6 +12,7 @@ from fastapi.responses import Response
 from starlette.requests import ClientDisconnect
 
 from artwall.adding.exceptions import (
+    PICTURE_GONE,
     PictureGoneError,
     PictureRefusedError,
     RefusalKind,
@@ -38,6 +39,7 @@ _STATUS = {
     RefusalKind.TOO_LARGE: 413,
     RefusalKind.TOO_MANY_PIXELS: 413,
     RefusalKind.DISK_FULL: 507,
+    RefusalKind.ART_FOLDER_EMPTY: 409,
 }
 # Every other problem is one with what is there now.
 _PROBLEM_STATUS = {
@@ -58,7 +60,10 @@ def _told_size(request: Request) -> int | None:
 
 
 def _gone() -> HTTPException:
-    return HTTPException(404, "This picture is not there any more")
+    return HTTPException(
+        404,
+        {"kind": PICTURE_GONE, "message": "This picture is not there any more"},
+    )
 
 
 def _problem(problem: SavingProblemError) -> HTTPException:
