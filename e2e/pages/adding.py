@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from io import BytesIO
 from pathlib import Path
@@ -53,11 +53,12 @@ def wall_to_add_to(
     tmp_path: Path,
     *,
     has_art: bool = True,
+    environment: Mapping[str, str] | None = None,
     **options: Any,
 ) -> Iterator[Page]:
-    """Open the wall of a fresh server."""
+    """Open the wall of a fresh server, with other settings in its environment."""
     options.setdefault("viewport", DESKTOP)
-    with running_server(art_root, tmp_path / "data") as url:
+    with running_server(art_root, tmp_path / "data", environment=environment) as url:
         page = browser.new_page(base_url=url, **options)
         page.goto("/", wait_until="domcontentloaded")
         if has_art:

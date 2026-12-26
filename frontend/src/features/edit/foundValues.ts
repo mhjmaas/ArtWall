@@ -1,12 +1,12 @@
 /** Taking values from a found result into the form, and back out of it. */
 
-import type { DetailChanges } from "@/lib/completeArtwork";
+import type { DetailChanges, NameField } from "@/lib/completeArtwork";
 import { spellingOf, withName, type KnownNames } from "./editRules";
 import type { Draft } from "./formStart";
 import type { FoundResult } from "@/lib/lookupApi";
 import { nameKey, wordFinder } from "@/lib/searchText";
 
-const FOUND_FIELDS = [
+export const FOUND_FIELDS = [
   "title",
   "artist",
   "year",
@@ -15,10 +15,14 @@ const FOUND_FIELDS = [
 ] as const;
 export type FoundField = (typeof FOUND_FIELDS)[number];
 
-/** A found value in a field, with what was there before it. */
-export interface Fill {
+/** The result or the work that has a value, with who told it. */
+export interface FoundIn {
   reference: string;
   source: string;
+}
+
+/** A found value in a field, with what was there before it. */
+export interface Fill extends FoundIn {
   before: { text: string; fill: Fill | undefined };
 }
 
@@ -26,10 +30,28 @@ export interface Fill {
 export interface Fills {
   fields: Partial<Record<FoundField, Fill>>;
   /** By the key of the tag's name. */
-  tags: ReadonlyMap<string, Pick<Fill, "reference" | "source">>;
+  tags: FilledNames;
+  /** The same for collections, which only another work gives. */
+  collections: FilledNames;
 }
 
-export const NO_FILLS: Fills = { fields: {}, tags: new Map() };
+type FilledNames = ReadonlyMap<string, FoundIn>;
+
+export const NO_FILLS: Fills = {
+  fields: {},
+  tags: new Map(),
+  collections: new Map(),
+};
+
+/** Whether a value is from another work, by its Artwork ID, and not from a result. */
+export const isFromWork = (fill: FoundIn | undefined): fill is FoundIn =>
+  fill?.reference.startsWith("sha256:") ?? false;
+
+/** What there is to take values from: a result, or another work. */
+export type ValuesToTake = Pick<
+  FoundResult,
+  "reference" | "source" | FoundField | "tags"
+>;
 
 /** What is typed, and what was found. */
 export interface FormValues {
@@ -55,7 +77,7 @@ export function searchWords({ title, artist }: Draft): string {
 
 /** List what a result has that the form does not, whatever the letter case. */
 export function proposalsFor(
-  result: FoundResult,
+  result: Omit<ValuesToTake, "reference" | "source">,
   draft: Draft,
   known: KnownNames,
 ): Proposal[] {
@@ -77,14 +99,20 @@ export function proposalsFor(
 }
 
 /** List the tags of a result that the form does not have. */
-export function tagsFor(result: FoundResult, draft: Draft): string[] {
-  const there = new Set([...draft.tags, draft.newTag].map(nameKey));
-  return result.tags.filter((tag) => !there.has(nameKey(tag)));
+export const tagsFor = (
+  { tags }: Pick<ValuesToTake, "tags">,
+  { tags: there, newTag }: Draft,
+): string[] => namesNotIn(tags, [...there, newTag]);
+
+/** Leave out the names that are there already, in any spelling. */
+export function namesNotIn(names: string[], there: string[]): string[] {
+  const keys = new Set(there.map(nameKey));
+  return names.filter((name) => !keys.has(nameKey(name)));
 }
 
 export function takeProposals(
   { draft, fills }: FormValues,
-  { reference, source }: FoundResult,
+  { reference, source }: FoundIn,
   proposals: Proposal[],
 ): FormValues {
   const texts: Partial<Draft> = {};
@@ -116,14 +144,21 @@ export interface Filled {
   fields: FoundField[];
   /** The keys of the tags' names. */
   tags: string[];
+  collections: string[];
 }
 
-export function filledFrom({ fields, tags }: Fills, reference: string): Filled {
+export function filledFrom(
+  { fields, tags, collections }: Fills,
+  reference: string,
+): Filled {
+  const keysOf = (names: FilledNames) =>
+    [...names]
+      .filter(([, fill]) => fill.reference === reference)
+      .map(([key]) => key);
   return {
     fields: FOUND_FIELDS.filter((field) => fields[field]?.reference === reference),
-    tags: [...tags]
-      .filter(([, fill]) => fill.reference === reference)
-      .map(([key]) => key),
+    tags: keysOf(tags),
+    collections: keysOf(collections),
   };
 }
 
@@ -139,7 +174,8 @@ function withoutResult(
   return fill.reference === reference ? before : { text, fill: { ...fill, before } };
 }
 
-/** Put back everything that one result replaced, and take off the tags it added. */
+/** Put back everything that one result or work replaced, and take off the names that it
+ * added. */
 export function undoResult(
   { draft, fills }: FormValues,
   reference: string,
@@ -152,31 +188,40 @@ export function undoResult(
     texts[field] = text;
     fields[field] = fill;
   }
-  const added = new Set(filledFrom(fills, reference).tags);
+  const added = filledFrom(fills, reference);
+  const withoutAdded = (field: NameField) => {
+    const keys = new Set(added[field]);
+    return {
+      names: draft[field].filter((name) => !keys.has(nameKey(name))),
+      fills: new Map([...fills[field]].filter(([key]) => !keys.has(key))),
+    };
+  };
+  const tags = withoutAdded("tags");
+  const collections = withoutAdded("collections");
   return {
     draft: {
       ...draft,
       ...texts,
-      tags: draft.tags.filter((tag) => !added.has(nameKey(tag))),
+      tags: tags.names,
+      collections: collections.names,
     },
-    fills: {
-      fields,
-      tags: new Map([...fills.tags].filter(([key]) => !added.has(key))),
-    },
+    fills: { fields, tags: tags.fills, collections: collections.fills },
   };
 }
 
-export function addFoundTag(
+/** Add a tag, or a collection of another work. */
+export function addFoundName(
   { draft, fills }: FormValues,
-  { reference, source }: FoundResult,
-  tag: string,
+  field: NameField,
+  { reference, source }: FoundIn,
+  name: string,
   known: KnownNames,
 ): FormValues {
   return {
-    draft: { ...draft, tags: withName(draft.tags, tag, known.tags) },
+    draft: { ...draft, [field]: withName(draft[field], name, known[field]) },
     fills: {
       ...fills,
-      tags: new Map(fills.tags).set(nameKey(tag), { reference, source }),
+      [field]: new Map(fills[field]).set(nameKey(name), { reference, source }),
     },
   };
 }
@@ -187,39 +232,45 @@ export function withTyped(
   changes: Partial<Draft>,
 ): FormValues {
   const changed = { ...draft, ...changes };
-  const left = new Set(changed.tags.map(nameKey));
+  const still = (field: NameField) => {
+    const left = new Set(changed[field].map(nameKey));
+    return new Map([...fills[field]].filter(([key]) => left.has(key)));
+  };
   return {
     draft: changed,
     fills: {
       fields: Object.fromEntries(
         Object.entries(fills.fields).filter(([field]) => !(field in changes)),
       ),
-      tags: new Map([...fills.tags].filter(([key]) => left.has(key))),
+      tags: still("tags"),
+      collections: still("collections"),
     },
   };
 }
 
-/** The references of the results that saved values came from. */
-export type FoundReferences = Partial<Record<FoundField, string>> & {
-  tags?: Record<string, string>;
-};
+/** The references of the results and works that saved values came from. */
+export type FoundReferences = Partial<Record<FoundField, string>> &
+  Partial<Record<NameField, Record<string, string>>>;
 
 export function foundReferences(
-  { fields, tags }: Fills,
+  fills: Fills,
   changes: DetailChanges,
 ): FoundReferences {
   const references: FoundReferences = {};
   for (const field of FOUND_FIELDS) {
-    const fill = fields[field];
+    const fill = fills.fields[field];
     if (fill && field in changes) {
       references[field] = fill.reference;
     }
   }
-  const found = (changes.tags ?? []).flatMap((name) => {
-    const fill = tags.get(nameKey(name));
-    return fill ? [[name, fill.reference] as const] : [];
-  });
-  return found.length > 0
-    ? { ...references, tags: Object.fromEntries(found) }
-    : references;
+  for (const field of ["tags", "collections"] as const) {
+    const found = (changes[field] ?? []).flatMap((name) => {
+      const fill = fills[field].get(nameKey(name));
+      return fill ? [[name, fill.reference] as const] : [];
+    });
+    if (found.length > 0) {
+      references[field] = Object.fromEntries(found);
+    }
+  }
+  return references;
 }

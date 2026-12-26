@@ -7,7 +7,7 @@ import type {
 } from "@/lib/completeArtwork";
 import { nameKey, tidyName } from "@/lib/searchText";
 import type { DetailValues, FormStart } from "./formStart";
-import type { FormValues } from "./foundValues";
+import { isFromWork, type FormValues, type FoundField } from "./foundValues";
 
 const FIRST_YEAR = 1;
 const LAST_YEAR = 2100;
@@ -98,8 +98,11 @@ export function reviewDraft(
     }
   };
 
+  // Then the origin differs, also when the value is the same.
+  const isTaken = (field: FoundField) => isFromWork(fills.fields[field]);
+
   const title = tidyName(draft.title);
-  if (title !== tidyName(original.title)) {
+  if (title !== tidyName(original.title) || isTaken("title")) {
     changes.title = title;
     checkLength("title", title);
     if (!title && !titleMayBeEmpty) {
@@ -107,18 +110,21 @@ export function reviewDraft(
     }
   }
   const artist = tidyName(draft.artist);
-  if (artist !== tidyName(original.artist ?? "")) {
+  if (artist !== tidyName(original.artist ?? "") || isTaken("artist")) {
     changes.artist = artist || null;
     checkLength("artist", artist);
   }
   const year = draft.year.trim();
-  if (year !== String(original.year ?? "")) {
+  if (year !== String(original.year ?? "") || isTaken("year")) {
     changes.year = yearOf(year);
     if (year && changes.year === null) {
       problems.year = `Use a whole number from ${FIRST_YEAR} to ${LAST_YEAR}.`;
     }
   }
-  if (nameKey(draft.style) !== nameKey(original.style ?? "")) {
+  if (
+    nameKey(draft.style) !== nameKey(original.style ?? "") ||
+    isTaken("style")
+  ) {
     const style = tidyName(draft.style);
     const listed = spellingOf(style, known.styles);
     changes.style = listed ?? (style || null);
@@ -131,7 +137,10 @@ export function reviewDraft(
     changes.kind = draft.kind || null;
   }
   const description = tidyLines(draft.description);
-  if (description !== tidyLines(original.description ?? "")) {
+  if (
+    description !== tidyLines(original.description ?? "") ||
+    isTaken("description")
+  ) {
     changes.description = description || null;
     checkLength("description", description);
   }

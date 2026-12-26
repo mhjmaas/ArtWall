@@ -222,7 +222,12 @@ export default function DetailsFields({
       />
       <NamesField
         label="Collections"
-        origin={namesOrigin(start, "collections", collections)}
+        origin={namesOrigin(
+          start,
+          "collections",
+          collections,
+          fills.collections,
+        )}
         problem={problems.collections}
         names={draft.collections}
         typed={draft.newCollection}

@@ -1,6 +1,7 @@
 import { useRef, type MouseEvent } from "react";
 import type { Fill, Proposal } from "@/features/edit/foundValues";
 import { CheckIcon } from "@/components/icons";
+import { fromWords } from "@/features/edit/shownOrigins";
 import { pressAway } from "@/lib/pressAway";
 
 interface FoundRowsProps {
@@ -56,7 +57,7 @@ export default function FoundRows({
           {/* The field itself tells it to a screen reader. */}
           <span className="found-source" aria-hidden="true">
             <CheckIcon />
-            {!narrow && <span className="truncate">From {fill.source}</span>}
+            {!narrow && <span className="truncate">{fromWords(fill.source)}</span>}
           </span>
           <button
             type="button"

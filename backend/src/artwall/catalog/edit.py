@@ -99,7 +99,8 @@ def apply_edit(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
 def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
     """Return the artwork with what a user changed, and the origins of that.
 
-    A value that is the same as before keeps its origin.
+    A value that is the same as before keeps its origin, unless the edit has another one
+    for it: it was found somewhere else then.
     """
     changes = edit.changes
     values = {
@@ -119,7 +120,12 @@ def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
         )
     fields = {
         **record.origins.fields,
-        **{name: edit.origins.fields.get(name, USER) for name in values},
+        **{name: USER for name in values},
+        **{
+            name: edit.origins.fields[name]
+            for name in _SINGLE_FIELDS
+            if name in changes and name in edit.origins.fields
+        },
     }
     own_kind = record.kind if "kind" in fields else None
     kind = changes.get("kind", own_kind)

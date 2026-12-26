@@ -8,6 +8,9 @@ from collections.abc import Mapping
 from multiprocessing.process import BaseProcess
 from pathlib import Path
 
+PRINTS_AT_ONCE = "TEST_PRINTS_AT_ONCE"
+"""In the environment of a server that makes prints of the art right away."""
+
 _FORKING = multiprocessing.get_context("forkserver")
 _FORKING.set_forkserver_preload(["support.preloaded"])
 
@@ -20,7 +23,13 @@ def _serve(environment: Mapping[str, str], log_path: Path) -> None:
     os.environ.clear()
     os.environ.update(environment)
 
-    from artwall.__main__ import main  # Not in the process that runs the tests.
+    # Not in the process that runs the tests.
+    from artwall.__main__ import main
+    from artwall.adding.alike import making
+
+    # Only the tests that need prints of the art have them made, because that starts
+    # with a hidden file in the art root.
+    making.WAIT_SECONDS = 0 if PRINTS_AT_ONCE in environment else 3600
 
     main()
 

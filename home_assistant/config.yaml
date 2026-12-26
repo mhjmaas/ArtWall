@@ -44,10 +44,13 @@ schema:
   direct_port: bool
 
 # Artwall stops for the backup, so that its catalog is copied whole. What it can ask
-# the museums again is left out, and so are pictures that nobody saved yet.
+# the museums again is left out, and so are pictures that nobody saved yet, and the
+# prints of your art, which it makes again.
 backup: cold
 backup_exclude:
   - source-answers
   - source-answers/*
   - pictures-to-add
   - pictures-to-add/*
+  - prints.sqlite3
+  - prints.sqlite3-journal

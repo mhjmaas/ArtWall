@@ -59,7 +59,8 @@ def test_pictures_to_add_arrive_and_stay_out_of_the_backup(
 ) -> None:
     """Home Assistant refuses more than 16 MiB without the first, and says nothing."""
     assert config["ingress_stream"] is True
-    assert {"pictures-to-add", "pictures-to-add/*"} <= set(config["backup_exclude"])
+    left_out = {"pictures-to-add", "pictures-to-add/*", "prints.sqlite3"}
+    assert left_out <= set(config["backup_exclude"])
 
 
 def test_every_option_is_explained(config: dict[str, Any]) -> None:

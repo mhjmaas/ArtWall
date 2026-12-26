@@ -3,8 +3,7 @@ import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import AddingPage from "@/features/adding/AddingPage";
 import { useCrop } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
-import { hangs, returningWork } from "@/features/adding/known/known";
-import type { OpenWork } from "@/features/adding/known/KnownNote";
+import { returningWork } from "@/features/adding/known/known";
 import { kindWords } from "@/features/adding/kindWords";
 import type { AddedPicture } from "@/features/adding/savingApi";
 import GoOnQuestion from "@/features/adding/leaving/GoOnQuestion";
@@ -37,9 +36,10 @@ import { useSender } from "@/features/sending/useSender";
 import { UNKNOWN_WIDTH } from "@/features/sending/useSending";
 import type { Frames } from "@/hooks/useFrames";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
-import { detailPath, wallPath } from "@/lib/navigation/routing";
+import { wallPath } from "@/lib/navigation/routing";
 import type { FilterState } from "@/lib/wallState";
 import AddingDetails from "./AddingDetails";
+import { useWorksThere } from "./useWorksThere";
 
 /** Shadowbox in Polar, as long as no Frame has told its mats. The server has it in
  * backend/src/artwall/sending/mock.py. */
@@ -198,15 +198,7 @@ export default function AddingScreen({
   ) : (
     leaving.question && <LeaveAddingQuestion {...leaving.question} />
   );
-  const { known } = picture;
-  const way: OpenWork | null =
-    hangs(known)
-      ? {
-          href: detailPath(known.artwork.id, filters),
-          open: () =>
-            leaving.requestInstead(() => onOpenWork(known.artwork.id)),
-        }
-      : null;
+  const alike = useWorksThere({ picture, form, filters, leaving, onOpenWork });
   const lookup = useLookup(atWork, covered, (open, change) => {
     // Nobody would see it move behind Settings.
     if (covered) {
@@ -249,7 +241,7 @@ export default function AddingScreen({
                 }
           }
           onTryAgain={chosen.tryAgain}
-          way={way}
+          alike={alike}
           onNext={() => setOnWork(true)}
           onClose={leaving.request}
           question={question}
@@ -291,9 +283,9 @@ export default function AddingScreen({
                   stops={stops}
                   work={work}
                   kindTold={kindWords(work, ownKind, model?.connected ?? false)}
-                  known={known}
+                  known={picture.known}
                   isCropped={isCropped}
-                  way={saving ? null : way}
+                  alike={alike}
                   chosen={result}
                   lookup={lookup}
                   lookupButtonRef={focus.sideButtonRef}

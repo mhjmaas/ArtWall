@@ -62,6 +62,10 @@ The very same file is never added twice, and a work that was missing comes back 
 - **It is on your wall already.** Artwall shows you that work, and you can open it. A crop of it is a work of its own, and hangs beside it.
 - **Its work was missing.** The form starts with the details and the folder that the work had, and you can change them. Its favorite and the Curator's notes come back too. An AI image stays one, also in a folder with art, unless you say something else. A crop of it is a new work, and the other one stays missing.
 
+When you seem to have the picture in another file, Artwall shows you that one, and you decide. It says **You may have this already**, with at most three works: another size, a crop, or another photo of the same work. That can take a moment, and you never have to wait for it. You can add your picture all the same, **Open it** to look at the other one, or press **Use its details** to fill in what is known of that work, with where each value came from. **Undo** takes that out again. You can also use the details of a work when you add a crop of it.
+
+Artwall only names a work that it recognizes for sure, so it can miss one, such as a soft picture or a small part of a work. After you add new art to your folder, it takes a while before Artwall can recognize that too.
+
 **Wall**, **Cancel**, and Back leave without adding the picture. When you cropped it or filled something in, Artwall asks first, because that is not kept. When the page goes away by itself, such as when you press something else in Home Assistant's sidebar, what you did stays, once the picture has arrived in Artwall: the next **Add a picture** on the same device asks whether you want to **go on with it**. Artwall keeps it for a day after you last used it.
 
 ### When adding does not work

@@ -31,7 +31,7 @@ def checked_details(
         DetailsInput, payload, context=Terms(stored, title_may_be_empty)
     )
     changes: EditedFields = details.model_dump(exclude_unset=True, exclude={"found"})
-    found = FoundValues(details.found, recent)
+    found = FoundValues(details.found, recent, catalog.get)
     if details.style and (stored is None or details.style != stored.style):
         changes["style"] = _accepted_style(catalog, found, details)
     return ArtworkEdit(changes, found.origins(changes))
@@ -45,7 +45,7 @@ def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput)
         return listed
     if found.has("style", style):
         return style
-    if details.found.style and found.result_for("style") is None:
+    if details.found.style and not found.is_known("style"):
         raise refused_field(
             "style",
             "This style was found too long ago. Look it up again, or choose one from "

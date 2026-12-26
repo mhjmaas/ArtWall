@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { fitsFrame } from "@/lib/artworkShape";
 import CropControls from "@/features/adding/crop/CropControls";
 import KeepChoice from "@/features/adding/crop/KeepChoice";
-import KnownNote, { type OpenWork } from "@/features/adding/known/KnownNote";
+import AlikeNote, { type WorksAlike } from "@/features/adding/known/AlikeNote";
+import KnownNote from "@/features/adding/known/KnownNote";
 import { hangs } from "@/features/adding/known/known";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd, ShownPicture } from "./pictureToAdd";
@@ -78,8 +79,7 @@ interface PictureLabelProps {
   cropping: Cropping;
   /** The favorite Frame has mats, as far as is known. */
   offersMats: boolean;
-  /** The way to the work that is there already. */
-  way: OpenWork | null;
+  alike: WorksAlike;
   /** What finishes the step, where that is not on the ledge. */
   foot: ReactNode;
 }
@@ -89,10 +89,12 @@ export default function PictureLabel({
   picture,
   cropping,
   offersMats,
-  way,
+  alike,
   foot,
 }: PictureLabelProps) {
   const { shown, problem, needsPreview, known } = picture;
+  // The main button leads to the work while the picture is whole.
+  const croppedFrom = cropping.isOn && hangs(known) ? known.artwork : null;
   return (
     <section className="adding-label label-card" aria-label="Your picture">
       {problem ? (
@@ -115,9 +117,10 @@ export default function PictureLabel({
           <KnownNote
             known={known}
             isCropped={cropping.isOn}
-            // The main button leads there while the picture is whole.
-            way={cropping.isOn ? way : null}
+            way={croppedFrom && alike.wayTo(croppedFrom)}
+            details={croppedFrom && alike.detailsOf(croppedFrom)}
           />
+          <AlikeNote {...alike} />
           {shown && cropping.isOn && (
             <CropControls cropping={cropping} moves={picture.moves} />
           )}

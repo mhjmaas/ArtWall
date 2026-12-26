@@ -65,9 +65,11 @@
     font-size: 0.9375rem;
   }
 
-  .known-work > .text-link {
+  .known-ways {
+    display: flex;
+    flex-wrap: wrap;
     grid-column: 1 / -1;
-    justify-self: start;
+    gap: 0 20px;
     margin-bottom: -9px;
   }
 

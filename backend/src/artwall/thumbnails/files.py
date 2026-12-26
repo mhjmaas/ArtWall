@@ -116,6 +116,14 @@ class ThumbnailFiles:
             logger.warning("A thumbnail could not be marked as used", exc_info=True)
         return content
 
+    def peek(self, key: str) -> bytes | None:
+        """Return a stored thumbnail without marking it as used, for work that goes
+        through all of them."""
+        try:
+            return (self._directory / self._name(key)).read_bytes()
+        except OSError:
+            return None
+
     def save(self, key: str, content: bytes) -> None:
         """Store a thumbnail, unless it does not fit or the disk refuses it."""
         path = self._directory / self._name(key)

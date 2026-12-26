@@ -10,6 +10,9 @@ import httpx
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
+from artwall.adding.alike.making import PrintMaker
+from artwall.adding.alike.prints import PrintStore
+from artwall.adding.alike.recognizing import Recognizer
 from artwall.adding.art_folder import is_art_away
 from artwall.adding.router import create_adding_router
 from artwall.adding.saving import Saving
@@ -101,6 +104,7 @@ def create_app(
         thumbnails.files.request_cleanup()
         filter_options_task.request()
         queue.notice()
+        print_maker.request()
 
     scan_manager = ScanManager(settings, catalog, on_published=prepare_snapshot)
 
@@ -109,6 +113,11 @@ def create_app(
         scan_manager.announce_edit()
         filter_options_task.request()
         queue.notice()
+
+    def follow_art() -> None:
+        """Follow an edit after which other works hang, or are known."""
+        follow_edit()
+        print_maker.request()
 
     model_store = ModelStore(
         settings.data_dir, defaults=environment_connection(settings)
@@ -161,8 +170,13 @@ def create_app(
         pictures_to_add,
         scan_manager,
         recent,
-        follow_edit,
+        follow_art,
     )
+    prints = PrintStore(settings.data_dir)
+    print_maker = PrintMaker(
+        settings.data_dir, prints, catalog, thumbnails, saving.is_read_only
+    )
+    recognizer = Recognizer(prints, catalog, thumbnails, pictures_to_add)
 
     household = Household(
         settings.data_dir,
@@ -185,6 +199,7 @@ def create_app(
         filter_options_task.start()
         scan_manager.start()
         pictures_to_add.start()
+        print_maker.start()
         await queue.start()
         try:
             yield
@@ -192,6 +207,8 @@ def create_app(
             await household.close()
             await proposing.close()
             await queue.close()
+            recognizer.close()
+            print_maker.close()
             pictures_to_add.close()
             scan_manager.close()
             filter_options_task.close()
@@ -204,13 +221,13 @@ def create_app(
     # The wall's routes take any path under /api/art/ for an artwork's details, so
     # the thumbnail's and the original's come first.
     app.include_router(create_thumbnail_router(catalog, thumbnails))
-    app.include_router(create_scan_router(scan_manager, follow_edit))
+    app.include_router(create_scan_router(scan_manager, follow_art))
     app.include_router(create_wall_router(catalog))
     app.include_router(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)
     )
     app.include_router(
-        create_adding_router(pictures_to_add, saving, public_artwork_detail)
+        create_adding_router(pictures_to_add, saving, recognizer, public_artwork_detail)
     )
     app.include_router(create_saved_search_router(catalog.saved_searches))
     app.include_router(

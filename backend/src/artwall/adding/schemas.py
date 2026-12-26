@@ -77,6 +77,15 @@ class PictureToAddOut(BaseModel):
         )
 
 
+class WorksLikeOut(BaseModel):
+    """The works on the wall that show the same as a picture, the closest first."""
+
+    works: list[dict[str, Any]]
+    done: bool
+    """Artwall has looked at all works that have a print by now. Until then there are
+    none here."""
+
+
 class ArtFolderOut(BaseModel):
     """Whether pictures can be added to the art root at all."""
 

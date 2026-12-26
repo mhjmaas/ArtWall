@@ -2,19 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
+from dataclasses import dataclass, field
 from typing import get_args
 
 from pydantic import BaseModel, ConfigDict
+from pydantic_core import PydanticCustomError
 
-from artwall.artworks.origins import Origin, OriginField, Origins
+from artwall.artworks.origins import FILE, Origin, OriginField, Origins
+from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import name_key
 from artwall.catalog.edit import EditedFields
+from artwall.core.form_input import tidy_text
 from artwall.lookup.recent_results import FoundResult, RecentResults
 
 
 class FoundInput(BaseModel):
-    """The references of the results that values were taken from."""
+    """Where values were taken from: the reference of a result, or the Artwork ID of
+    another work."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -24,51 +29,145 @@ class FoundInput(BaseModel):
     style: str | None = None
     description: str | None = None
     tags: dict[str, str] = {}
+    collections: dict[str, str] = {}
+
+
+@dataclass(frozen=True)
+class _Values:
+    """What a result or another work has, with where each value came from."""
+
+    values: Mapping[OriginField, object]
+    origin_of: Callable[[OriginField], Origin]
+    tags: Mapping[str, Origin]
+    """By the key of the name."""
+    collections: Mapping[str, Origin] = field(default_factory=dict)
+
+    @classmethod
+    def by_result(cls, found: FoundResult) -> _Values:
+        """Return what a source told."""
+        result = found.result
+        return cls(
+            values={
+                "title": result.title,
+                "artist": result.artist,
+                "year": result.year,
+                "style": result.style,
+                "description": result.description,
+            },
+            origin_of=found.origin_of,
+            tags={name_key(tag): found.origin for tag in result.tags},
+        )
+
+    @classmethod
+    def by_work(cls, work: ArtworkRecord) -> _Values:
+        """Return what a work has now. What its own file told has no stored origin."""
+
+        def with_origins(
+            names: Iterable[str], origins: Mapping[str, Origin]
+        ) -> dict[str, Origin]:
+            return {name_key(name): origins.get(name, FILE) for name in names}
+
+        return cls(
+            values={
+                "title": work.title,
+                "artist": work.artist,
+                "year": work.year,
+                "style": work.style,
+                "description": _as_sent(work.description),
+            },
+            origin_of=lambda name: work.origins.fields.get(name, FILE),
+            tags=with_origins(work.tags, work.origins.tags),
+            collections=with_origins(work.collections, work.origins.collections),
+        )
 
 
 class FoundValues:
-    """Compares new values with the results that they are said to come from."""
+    """Compares new values with the results and works that they are said to come
+    from."""
 
-    def __init__(self, found: FoundInput, recent: RecentResults) -> None:
+    def __init__(
+        self,
+        found: FoundInput,
+        recent: RecentResults,
+        find_work: Callable[[str], ArtworkRecord | None],
+    ) -> None:
+        """Take also what returns the work on the wall with an Artwork ID."""
         self._found = found
         self._recent = recent
+        self._find_work = find_work
+        self._looked_up: dict[str, _Values | None] = {}
 
-    def result_for(self, field: OriginField) -> FoundResult | None:
-        """Return the result that a field is said to come from, if there is one."""
-        reference = getattr(self._found, field, None)
-        return self._recent.get(reference) if reference else None
+    def is_known(self, field: OriginField) -> bool:
+        """Tell whether what a field is said to come from is still there."""
+        return self._values_for(field) is not None
 
     def has(self, field: OriginField, value: object) -> bool:
-        """Tell whether the source has this value, with names in any letter case."""
-        found = self.result_for(field)
-        if found is None or value is None:
+        """Tell whether it has this value, with names in any letter case."""
+        told = self._values_for(field)
+        if told is None or value is None:
             return False
-        in_source = getattr(found.result, field)
+        there = told.values.get(field)
         if field in ("year", "description"):
-            return bool(value == in_source)
-        return in_source is not None and _same_name(str(value), in_source)
+            return bool(value == there)
+        return there is not None and name_key(str(value)) == name_key(str(there))
 
     def origins(self, changes: EditedFields) -> Origins:
         """Return the origins of the values that are still as they were found."""
         fields: dict[OriginField, Origin] = {}
-        for field in get_args(OriginField):
-            found = self.result_for(field)
-            if found and self.has(field, changes.get(field)):
-                fields[field] = found.origin_of(field)
-        return Origins(fields=fields, tags=self._tag_origins(changes.get("tags", ())))
+        for name in get_args(OriginField):
+            told = self._values_for(name)
+            if told and self.has(name, changes.get(name)):
+                fields[name] = told.origin_of(name)
+        return Origins(
+            fields=fields,
+            tags=self._origins_of(
+                changes.get("tags", ()), self._found.tags, lambda told: told.tags
+            ),
+            collections=self._origins_of(
+                changes.get("collections", ()),
+                self._found.collections,
+                lambda told: told.collections,
+            ),
+        )
 
-    def _tag_origins(self, tags: tuple[str, ...]) -> Mapping[str, Origin]:
+    def _origins_of(
+        self,
+        names: tuple[str, ...],
+        references: Mapping[str, str],
+        there: Callable[[_Values], Mapping[str, Origin]],
+    ) -> Mapping[str, Origin]:
         origins = {}
-        for tag, reference in self._found.tags.items():
-            found = self._recent.get(reference)
-            if (
-                found
-                and tag in tags
-                and any(_same_name(tag, one) for one in found.result.tags)
-            ):
-                origins[tag] = found.origin
+        for name, reference in references.items():
+            told = self._values_of(reference)
+            origin = there(told).get(name_key(name)) if told else None
+            if origin and name in names:
+                origins[name] = origin
         return origins
 
+    def _values_for(self, field: OriginField) -> _Values | None:
+        reference = getattr(self._found, field, None)
+        return self._values_of(reference) if reference else None
 
-def _same_name(name: str, other: str) -> bool:
-    return name_key(name) == name_key(other)
+    def _values_of(self, reference: str) -> _Values | None:
+        if reference not in self._looked_up:
+            self._looked_up[reference] = self._look_up(reference)
+        return self._looked_up[reference]
+
+    def _look_up(self, reference: str) -> _Values | None:
+        # A reference of a result never has a colon.
+        if reference.startswith(make_artwork_id("")):
+            work = self._find_work(reference)
+            return work and _Values.by_work(work)
+        found = self._recent.get(reference)
+        return found and _Values.by_result(found)
+
+
+def _as_sent(description: str | None) -> str | None:
+    """Return the description of a work as it is once a form has sent it, because one
+    from a file may have other spaces."""
+    if description is None:
+        return None
+    try:
+        return tidy_text(description, line_breaks=True)
+    except PydanticCustomError:
+        return None  # No form can send that.

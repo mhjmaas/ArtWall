@@ -12,7 +12,12 @@ import {
 import { withName, withoutName } from "./editRules";
 import type { ChangedElsewhere, Resumed } from "./editSession";
 import { draftOf, startOf, type Draft } from "./formStart";
-import { NO_FILLS, type Fill, type FormValues } from "./foundValues";
+import {
+  NO_FILLS,
+  type Fill,
+  type FormValues,
+  type FoundIn,
+} from "./foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 import { nameKey } from "@/lib/searchText";
 
@@ -80,7 +85,11 @@ export function writtenForm({ before, draft, fills }: StoredForm) {
   return {
     before,
     draft,
-    fills: { fields: fills.fields, tags: [...fills.tags] },
+    fills: {
+      fields: fills.fields,
+      tags: [...fills.tags],
+      collections: [...fills.collections],
+    },
   };
 }
 
@@ -250,17 +259,23 @@ function isDraft(value: unknown): value is Draft {
 }
 
 function fillsFrom(value: unknown): FormValues["fills"] {
+  if (!isRecord(value)) {
+    return NO_FILLS;
+  }
+  // An older Artwall found no collections.
+  const { fields, tags, collections = [] } = value;
   if (
-    !isRecord(value) ||
-    !isRecord(value.fields) ||
-    !Object.values(value.fields).every(isFill) ||
-    !Array.isArray(value.tags) ||
-    !value.tags.every(isTagFill)
+    !isRecord(fields) ||
+    !Object.values(fields).every(isFill) ||
+    !Array.isArray(tags) ||
+    !tags.every(isNameFill) ||
+    !Array.isArray(collections) ||
+    !collections.every(isNameFill)
   ) {
     // The values themselves are worth more than where they came from.
     return NO_FILLS;
   }
-  return { fields: value.fields, tags: new Map(value.tags) };
+  return { fields, tags: new Map(tags), collections: new Map(collections) };
 }
 
 function isFill(value: unknown): value is Fill {
@@ -273,9 +288,9 @@ function isFill(value: unknown): value is Fill {
   );
 }
 
-function isTagFill(
+function isNameFill(
   value: unknown,
-): value is [string, Pick<Fill, "reference" | "source">] {
+): value is [string, FoundIn] {
   return (
     Array.isArray(value) &&
     value.length === 2 &&
@@ -284,7 +299,7 @@ function isTagFill(
   );
 }
 
-function isFound(value: unknown): value is Pick<Fill, "reference" | "source"> {
+function isFound(value: unknown): value is FoundIn {
   return (
     isRecord(value) &&
     typeof value.reference === "string" &&

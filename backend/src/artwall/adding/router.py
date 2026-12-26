@@ -1,6 +1,6 @@
 """HTTP routes for the pictures to add: receiving one, asking about it again, its
-preview, dropping it, whether any can be added, the folders to choose from, the name of
-a new one, its own name there, and saving it."""
+preview, the works that it shows too, dropping it, whether any can be added, the folders
+to choose from, the name of a new one, its own name there, and saving it."""
 
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 from starlette.requests import ClientDisconnect
 
+from artwall.adding.alike.recognizing import Recognizer
 from artwall.adding.exceptions import (
     PICTURE_GONE,
     PictureGoneError,
@@ -30,6 +31,7 @@ from artwall.adding.schemas import (
     PictureToAddOut,
     SavedPictureOut,
     SaveInput,
+    WorksLikeOut,
 )
 from artwall.adding.waiting import PicturesToAdd, PictureToAdd
 from artwall.artworks.record import ArtworkRecord
@@ -78,6 +80,7 @@ def _problem(problem: SavingProblemError) -> HTTPException:
 def create_adding_router(
     pictures: PicturesToAdd,
     saving: Saving,
+    recognizer: Recognizer,
     serialize: Callable[[ArtworkRecord], dict[str, Any]],
 ) -> APIRouter:
     """Build the routes about the pictures to add, with the app's artwork serializer."""
@@ -112,7 +115,11 @@ def create_adding_router(
         if await request.is_disconnected():
             # The page was left before it heard the ID, so nobody could drop it.
             await run_in_threadpool(pictures.drop, picture.id)
-        return await run_in_threadpool(told, picture)
+        answer = await run_in_threadpool(told, picture)
+        if answer.known is None or answer.known.was_in is not None:
+            # The page asks for what comes of it later, so that nothing waits for it.
+            recognizer.begin(picture.id)
+        return answer
 
     @router.get("/{picture_id}/preview")
     def preview(picture_id: str) -> Response:
@@ -166,6 +173,19 @@ def create_adding_router(
             return told(pictures.waiting(picture_id))
         except PictureGoneError as error:
             raise _gone() from error
+
+    @router.get("/{picture_id}/alike")
+    async def alike(picture_id: str) -> WorksLikeOut:
+        """Tell which works on the wall show the same in another file. While that is not
+        known, the answer waits a while, and is then to be asked for again."""
+        try:
+            await run_in_threadpool(pictures.waiting, picture_id)
+        except PictureGoneError as error:
+            raise _gone() from error
+        works = await recognizer.works_like(picture_id)
+        return WorksLikeOut(
+            works=[serialize(work) for work in works or ()], done=works is not None
+        )
 
     @router.get("/{picture_id}/name")
     def name(

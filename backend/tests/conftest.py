@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.adding.alike import making
 from artwall.app import create_app
 from artwall.core.config import Settings
 from artwall.lookup.source import Limits
@@ -41,6 +42,13 @@ def isolate_curator_environment(monkeypatch: pytest.MonkeyPatch) -> Iterator[Non
 def short_quiet(monkeypatch: pytest.MonkeyPatch) -> None:
     """Let automatic scans follow soon, because tests do not copy slowly."""
     monkeypatch.setattr(changes, "QUIET_SECONDS", 0.25)
+
+
+@pytest.fixture(autouse=True)
+def no_prints(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Make no prints of the art, which starts with a hidden file in the art root. The
+    tests of them ask for prints_at_once."""
+    monkeypatch.setattr(making, "WAIT_SECONDS", 3600)
 
 
 @pytest.fixture

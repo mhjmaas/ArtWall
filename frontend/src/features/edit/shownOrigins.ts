@@ -6,18 +6,34 @@ import { nameKey } from "@/lib/searchText";
 import type { FormStart } from "./formStart";
 import type { Fills } from "./foundValues";
 
+const FILE = "Your file";
 const USER = "You";
+const CURATOR = "Curator";
 
-function originName(origin: Origin): string {
+export function originName(origin: Origin): string {
   switch (origin.type) {
     case "file":
-      return "Your file";
+      return FILE;
     case "user":
       return USER;
     case "curator":
-      return "Curator";
+      return CURATOR;
     case "source":
       return origin.name ?? "Another source";
+  }
+}
+
+/** Say where a value that was filled in came from. */
+export function fromWords(source: string): string {
+  switch (source) {
+    case USER:
+      return "From you";
+    case FILE:
+      return "From your file";
+    case CURATOR:
+      return "From the Curator";
+    default:
+      return `From ${source}`;
   }
 }
 

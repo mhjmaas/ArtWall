@@ -30,11 +30,17 @@ def checked_changes(
     touched. Raises HTTPException with what is wrong with each field.
 
     Only what differs from what the form started with counts as changed, whatever the
-    page says, and that may be anything, as after a scan."""
+    page says, and that may be anything, as after a scan. A value that is the same can
+    still have another origin, when the page says from where it was taken."""
+    found = details.get("found")
+    taken = found.keys() if isinstance(found, dict) else ()
     changed = {
         field: value
         for field, value in details.items()
-        if value is None or field not in _FIELDS or value != _value(start, field)
+        if value is None
+        or field not in _FIELDS
+        or field in taken
+        or value != _value(start, field)
     }
     return checked_details(
         catalog, recent, changed, stored=start, title_may_be_empty=True

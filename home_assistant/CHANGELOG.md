@@ -23,6 +23,11 @@ Added:
 - A picture that is on your wall already is never added twice: Artwall shows you the work, and
   you can add a crop of it. The file of a missing work brings that work back, with its
   details, favorite, and notes, and it does not become art because of its new folder.
+- When a picture that you add hangs already in another file, such as a smaller one or a
+  crop, Artwall says **You may have this already** and shows that work. You can open it,
+  take over its details, or just go on. For this Artwall looks at all your art once, in the
+  background. With a large collection on a network drive that can take hours, and until
+  then it only recognizes what it has looked at.
 
 Changed:
 

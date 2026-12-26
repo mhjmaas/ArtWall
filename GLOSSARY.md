@@ -205,11 +205,11 @@ The mark of a work whose details come from a match that no picture confirmed: Ar
 _Avoid_: uncertain, unverified, doubtful
 
 **Print**:
-A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself, because works that are only alike can be as close.
+A very small gray copy of a picture without its plain border, which Artwall keeps to tell how close pictures are, in place of the picture itself. The closest pictures among an artist's works help to find a work that its file calls by a wrong title. Closeness is never a match by itself, because works that are only alike can be as close. Artwall also keeps one of each of the user's own works, to notice when a picture to add is there already.
 _Avoid_: fingerprint, hash, embedding
 
 **Details of a picture**:
-Up to 500 small spots of a picture, such as the ends of strokes, by which Artwall recognizes the same work in another picture, also when a part was cut off, a frame is around it, or its colors differ. Another version of a painting does not share them. A soft picture has too few to tell. Not to be confused with the details of an artwork, such as its title and artist.
+Up to 500 small spots of a picture, such as the ends of strokes, by which Artwall recognizes the same work in another picture, also when a part was cut off, a frame is around it, or its colors differ. Another version of a painting does not share them. A soft picture has too few to tell. Not to be confused with the details of an artwork, such as its title and artist. When a picture to add shares them with a work, Artwall says that the user may have it already.
 _Avoid_: features, keypoints, descriptors
 
 **Trial of the Curator**:

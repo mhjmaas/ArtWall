@@ -11,10 +11,11 @@ import {
 import { searchWords } from "@/features/edit/foundValues";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
 import type { NewWork } from "@/features/adding/useNewWork";
-import KnownNote, {
-  type OpenWork,
-} from "@/features/adding/known/KnownNote";
-import type { KnownPicture } from "@/features/adding/known/known";
+import AlikeNote, {
+  type WorksAlike,
+} from "@/features/adding/known/AlikeNote";
+import KnownNote from "@/features/adding/known/KnownNote";
+import { hangs, type KnownPicture } from "@/features/adding/known/known";
 import { useSteadyField } from "@/features/adding/known/useSteadyField";
 import type { FormSlots } from "@/features/adding/WorkPage";
 import type { KindTold } from "@/lib/completeArtwork";
@@ -49,8 +50,7 @@ interface AddingDetailsProps {
   kindTold: KindTold;
   known: KnownPicture | null;
   isCropped: boolean;
-  /** The way to the work that is there already. */
-  way: OpenWork | null;
+  alike: WorksAlike;
   chosen: ChosenResult | null;
   lookup: Lookup;
   lookupButtonRef: Ref<HTMLButtonElement>;
@@ -68,7 +68,7 @@ export default function AddingDetails({
   kindTold,
   known,
   isCropped,
-  way,
+  alike,
   chosen,
   lookup,
   lookupButtonRef,
@@ -76,13 +76,24 @@ export default function AddingDetails({
   onEscape,
 }: AddingDetailsProps): ReactNode {
   // The answer can come while the user types, and the form follows it.
-  useSteadyField(known, form.start);
+  useSteadyField(known, form.start, alike.works);
+  const same = hangs(known) ? known.artwork : null;
   return (
     <DetailsCard
       id={id}
       heading="Details"
       note={null}
-      first={<KnownNote known={known} isCropped={isCropped} way={way} />}
+      first={
+        <>
+          <KnownNote
+            known={known}
+            isCropped={isCropped}
+            way={same && alike.wayTo(same)}
+            details={same && isCropped ? alike.detailsOf(same) : null}
+          />
+          <AlikeNote {...alike} />
+        </>
+      }
       form={form}
       folderKind={kindOf(work)}
       kindTold={kindTold}

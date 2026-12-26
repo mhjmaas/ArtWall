@@ -18,6 +18,7 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from typing import TypeVar
 
 from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
@@ -49,6 +50,8 @@ _ABOUT = "about.json"
 _ID = re.compile(r"[0-9a-f]{32}")
 # Requests come in small parts. Each write takes a turn on another thread.
 _WRITTEN_AT_ONCE = 1024 * 1024
+
+Looked = TypeVar("Looked")
 
 
 @dataclass(frozen=True)
@@ -156,6 +159,19 @@ class PicturesToAdd:
                 return make_preview(folder / _ORIGINAL)
         except FileNotFoundError as error:  # Dropped meanwhile.
             raise PictureGoneError(id_) from error
+
+    def look_at(self, id_: str, look: Callable[[Path], Looked]) -> Looked:
+        """Return what looking at the file of a picture gives, one at a time. It does
+        not count as using it. Raises PictureGoneError."""
+        try:
+            with self._reading:
+                return look(self._root / id_ / _ORIGINAL)
+        except FileNotFoundError as error:
+            raise PictureGoneError(id_) from error
+
+    def is_waiting(self, id_: str) -> bool:
+        """Tell whether a picture is still there, and did not become a work."""
+        return (self._root / id_ / _ORIGINAL).exists()
 
     def about(self, id_: str) -> StoredPicture:
         """Return what is known about a picture. Raises PictureGoneError."""

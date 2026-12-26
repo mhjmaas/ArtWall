@@ -18,6 +18,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `DATA_DIR/first_setup.json` | How far the first-time setup is |
 | `DATA_DIR/source-answers` | Answers of sources, which can be fetched again |
 | `DATA_DIR/pictures-to-add` | Pictures that a user chose to add and has not saved. Each goes a day after it was last used |
+| `DATA_DIR/prints.sqlite3` | A very small gray copy of each work, to notice that a picture to add hangs already. Artwall can make them again |
 | `DATA_DIR/files-being-added` | Notes about files that are being written in the art root, to take them away after a crash |
 | `DATA_DIR/curator_log` | The Curator's log, when it is on |
 
@@ -142,6 +143,19 @@ Saving looks again, in the transaction that brings the work back (`catalog/files
 - **Curation status:** the work gets the one that it had, and is Checked by you only when the user changed something and the artist, year, style, and description are all filled in. Art that is not curated goes in the queue like added art.
 - **A crop** is a work of its own, and the missing one stays missing. The very same crop can have been added before and be missing now. Then it comes back too, with what the user changed added to what is stored.
 - **The field that the user is in never moves** when the answer comes late (`features/adding/known/useSteadyField.ts`). The page scrolls along with what appears above it, and makes room at the end where it cannot scroll that far.
+
+### The same picture in another file
+
+As soon as a picture has arrived, Artwall looks for works on the wall that show the same (`adding/alike/`). It compares them [as it does for the Curator](#comparing-pictures): the prints of all works tell which 50 are the closest, and then the details of those pictures whether it is the same work. That takes at least 10 shared details, and being close alone is never enough. It looks at the whole picture, so a crop does not change the answer, and it sends nothing out.
+
+- **Prints of the user's works** are made in the background, one after the other, from 5 seconds after a start, a scan, or adding a picture. Artwall looks each time for what has none, so it goes on where it stopped. It takes the stored thumbnail where there is one, and else reads the original. That stores no thumbnail.
+- **They are in a file of their own**, by the hash of the content, about 2.6 KB each and so about 210 MB for 80,000 works. In the catalog, they would make each copy of it as much larger. A file that is damaged or from another version is made anew, also while Artwall runs. Starting over keeps them, and the print of a missing work stays until that work is removed.
+- **None are made** while Artwall cannot write in the art root, because nothing can be added then, or with less than 500 MB free in `DATA_DIR`. A picture that cannot be read is noted, and not tried again. One whose drive did not give it is tried again after the next scan.
+- **The user's own pictures** are opened in another way than those of sources (`own_pictures.py`), because they can be of all six formats and up to about 179 megapixels. The limit for pictures from elsewhere stays at 40.
+- **The details of the closest works** are made when they are needed, from their thumbnails. Works whose files cannot be opened are left out.
+- **How long it takes:** on an M4 Pro, comparing takes about 9 seconds for 10,000 works, and making a print about 20 ms without a network drive. Two pictures are looked at side by side at most. It stops once the picture is saved or cancelled.
+- **The page asks apart from sending the picture**, and again every 5 seconds until the answer is there. Once it saves, it does not ask any more.
+- **Taking over details:** the page only says which work a value came from. The server compares it with what that work has now, and gives it the origin that it has there. Any other value is the user's, as with [the results of a lookup](#sources).
 
 ## The wall and thumbnails
 

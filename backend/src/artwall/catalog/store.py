@@ -370,6 +370,15 @@ class Catalog:
             rows = connection.execute("SELECT DISTINCT sha256 FROM artworks")
             return {row["sha256"] for row in rows}
 
+    def known_hashes(self) -> set[str]:
+        """Return the content hash of every artwork, also of those that are missing."""
+        self.initialize()
+        with self.connect() as connection:
+            rows = connection.execute(
+                "SELECT sha256 FROM artworks UNION SELECT sha256 FROM missing_artworks"
+            )
+            return {row["sha256"] for row in rows}
+
     def set_favorite(self, artwork_id: str, favorite: bool) -> ArtworkRecord | None:
         """Persist one artwork's favorite attribute and return the updated record."""
         self.initialize()

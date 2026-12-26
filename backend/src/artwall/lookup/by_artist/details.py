@@ -71,11 +71,17 @@ def details_from(content: bytes) -> Details | None:
 
 
 def details_of(content: bytes) -> Details:
-    """Return the details of a picture. Raises UnusablePictureError."""
+    """Return the details of a picture from elsewhere. Raises
+    UnusablePictureError."""
     with opened_picture(content) as opened:
         opened.draft("L", (_EDGE, _EDGE))  # A JPEG loads faster.
-        gray = ImageOps.exif_transpose(opened).convert("L")
-        gray.thumbnail((_EDGE, _EDGE), Image.Resampling.LANCZOS)
+        return details_of_image(opened)
+
+
+def details_of_image(image: Image.Image) -> Details:
+    """Return the details of a picture that is open."""
+    gray = ImageOps.exif_transpose(image).convert("L")
+    gray.thumbnail((_EDGE, _EDGE), Image.Resampling.LANCZOS)
     finder = cv2.SIFT.create(nfeatures=_MOST, contrastThreshold=_LEAST_CONTRAST)
     spots, marks = finder.detectAndCompute(np.asarray(gray), None)
     if marks is None or not spots:

@@ -8,7 +8,8 @@ import { followInPage } from "@/lib/navigation/routing";
 import AddingLedge from "./AddingLedge";
 import CropFrame from "@/features/adding/crop/CropFrame";
 import DropOnStep from "@/features/adding/dropping/DropOnStep";
-import type { OpenWork } from "@/features/adding/known/KnownNote";
+import type { WorksAlike } from "@/features/adding/known/AlikeNote";
+import { hangs } from "@/features/adding/known/known";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import PictureLabel from "./PictureLabel";
 import type { PictureToAdd } from "./pictureToAdd";
@@ -27,8 +28,8 @@ interface AddingPageProps {
   /** Take a file that was dropped in its place. Null while the step cannot. */
   onDrop: ((file: File) => void) | null;
   onTryAgain: () => void;
-  /** The way to the work that is the very same file, if it hangs. */
-  way: OpenWork | null;
+  /** The works that the picture shows too. */
+  alike: WorksAlike;
   /** On to the folder and the rest. */
   onNext: () => void;
   /** Leave, or ask first. */
@@ -48,7 +49,7 @@ export default function AddingPage({
   onChoose,
   onDrop,
   onTryAgain,
-  way,
+  alike,
   onNext,
   onClose,
   question,
@@ -56,7 +57,7 @@ export default function AddingPage({
   const mainRef = useRef<HTMLElement>(null);
   const beside = useMediaQuery(BESIDE);
   const picker = useFilePicker({ choose: onChoose });
-  const { file, shown, problem } = picture;
+  const { file, shown, problem, known } = picture;
   usePageKeys(covered ? {} : { Escape: onClose });
   useEffect(() => {
     // What chose the file is gone, or about to go.
@@ -85,7 +86,9 @@ export default function AddingPage({
       {problem.about === "file" ? "Choose another" : "Try again"}
     </button>
   );
-  const toWork = way && !cropping.isOn && (
+  const way =
+    hangs(known) && !cropping.isOn ? alike.wayTo(known.artwork) : null;
+  const toWork = way && (
     <a
       className="button button-filled"
       href={way.href}
@@ -130,7 +133,7 @@ export default function AddingPage({
           picture={picture}
           cropping={cropping}
           offersMats={screen.color !== null}
-          way={way}
+          alike={alike}
           foot={
             beside && (
               <CardFoot>

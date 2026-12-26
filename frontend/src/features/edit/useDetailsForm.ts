@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
 import { reasonOf, RequestError } from "@/lib/api";
-import { refusedFields, type Problems } from "@/lib/completeArtwork";
+import {
+  refusedFields,
+  type CompleteArtwork,
+  type Problems,
+} from "@/lib/completeArtwork";
 import type { FoundResult } from "@/lib/lookupApi";
 import { nameKey } from "@/lib/searchText";
 import { addStyle } from "./api";
@@ -16,7 +20,7 @@ import {
 } from "./editSession";
 import type { Draft, FormStart } from "./formStart";
 import {
-  addFoundTag,
+  addFoundName,
   foundReferences,
   takeProposals,
   undoFill,
@@ -27,6 +31,7 @@ import {
   type FoundReferences,
   type Proposal,
 } from "./foundValues";
+import { fieldsOfWork, takeWork } from "./valuesOfWork";
 
 interface LitFields {
   fields: FoundField[];
@@ -55,8 +60,10 @@ export interface DetailsForm
   forgetLit: () => void;
   undo: (field: FoundField) => void;
   /** Take everything that came from a result out again. */
-  undoAll: (result: FoundResult) => void;
+  undoAll: (result: Pick<FoundResult, "reference">) => void;
   addTag: (result: FoundResult, tag: string) => void;
+  /** Fill in all that another work has. */
+  takeWork: (work: CompleteArtwork) => void;
   save: () => void;
 }
 
@@ -139,6 +146,9 @@ export function useDetailsForm<Saved>({
     () => session && reviewDraft(session.start, session, known),
     [session?.start, session?.draft, session?.fills, known],
   );
+
+  const light = (fields: FoundField[]) =>
+    setLit((latest) => ({ fields, turn: (latest?.turn ?? 0) + 1 }));
 
   const update = (changes: Partial<Session>) =>
     setSession((latest) => latest && { ...latest, ...changes });
@@ -231,10 +241,7 @@ export function useDetailsForm<Saved>({
         addStyle: (name) => void chooseNewStyle(name),
         take: (result, proposals) => {
           revise((values) => takeProposals(values, result, proposals));
-          setLit((latest) => ({
-            fields: proposals.map(({ field }) => field),
-            turn: (latest?.turn ?? 0) + 1,
-          }));
+          light(proposals.map(({ field }) => field));
         },
         lit,
         forgetLit: () => setLit(null),
@@ -242,7 +249,12 @@ export function useDetailsForm<Saved>({
         undoAll: ({ reference }) =>
           revise((values) => undoResult(values, reference)),
         addTag: (result, tag) =>
-          revise((values) => addFoundTag(values, result, tag, known)),
+          revise((values) => addFoundName(values, "tags", result, tag, known)),
+        takeWork: (work) => {
+          const { start } = session;
+          light(fieldsOfWork(work, session, known));
+          revise((values) => takeWork({ ...values, start }, work, known));
+        },
         save: () => void save(),
       },
     session,
