@@ -20,7 +20,7 @@ Artwall is free. If you enjoy it, you can support its development:
 - **Details for every work.** Look up a title, artist, year, and description in Wikidata, Wikipedia, and museum collections, or fill them in yourself. Artwall also reads the artist, title, and year from file names such as `Gustav Klimt - The Kiss (1908).jpg`.
 - **A Curator that does it for you**, if you like. It uses a language model of your choice, also one that runs at home, to find out what your art is, and tells where it found each detail. For works that no museum has, such as sketches and prints, it can search the web, once you set that up.
 - **Straight to your Frame.** Choose a mat, see how it looks, and send. It works with The Frame TVs from 2020 or later, and with more than one.
-- **Your files stay as they are.** Artwall never changes, moves, or deletes your art.
+- **Your files stay under your control.** Artwall never changes or moves your art while scanning or editing details. You can explicitly delete a whole work from the app, including its files and matching sidecars.
 
 [Using Artwall](docs/guide.md) shows all of it.
 
@@ -74,7 +74,7 @@ An empty art folder is fine. The first time that you open Artwall, it offers to 
 
 ## Good to know
 
-- **Your data** is in Artwall's data folder: your edits, favorites, settings, and keys. Back it up. In Home Assistant, it is part of the app's backup. In your art folder, Artwall only adds the pictures that you add yourself, and a folder `.artwall-data` with small copies.
+- **Your data** is in Artwall's data folder: your edits, favorites, settings, and keys. Back it up. In Home Assistant, it is part of the app's backup. In your art folder, Artwall adds the pictures you add and deletes only whole works you explicitly choose, plus a folder `.artwall-data` with small copies.
 - **Updates** keep all of it. When a new version has to change how it is stored, Artwall saves a copy first.
 - **What leaves your home:** when you or the Curator look something up, the search words go to the sources that you switched on. If you set up web search for the Curator, they also go to Tavily or to the search engines that your own SearXNG asks, and Artwall opens the websites that it finds. If you fill in a contact address, the sources that ask for one get it too. The Curator also sends details of your art to the model that you connect, and small copies of the pictures if you allow that. That stays at home when your model does.
 

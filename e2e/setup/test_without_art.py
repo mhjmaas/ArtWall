@@ -55,9 +55,9 @@ from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.server import running_server
 
-NEVER_CHANGED = (
-    "Artwall never changes, moves or deletes your files. It only adds the pictures "
-    "that you add yourself."
+FILE_HANDLING = (
+    "Artwall does not change or move your files while scanning or editing details. "
+    "You can explicitly delete a whole work from the app."
 )
 
 
@@ -97,7 +97,7 @@ def test_an_empty_art_root_offers_two_ways_to_a_first_picture(
                 "Your art folder is chosen where Artwall is installed, not here."
             )
         ).to_be_visible(visible=screen != PHONE)
-        expect(page.get_by_text(NEVER_CHANGED)).to_be_visible()
+        expect(page.get_by_text(FILE_HANDLING)).to_be_visible()
         expect(ways(page).get_by_role("listitem")).to_contain_text(
             [
                 "A photo or a picture that you have. You can crop it for your Frame, "

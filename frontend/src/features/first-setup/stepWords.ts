@@ -20,8 +20,8 @@ const NOTHING_LOST =
 // Where the art is comes from how Artwall was installed (ART_ROOT).
 const CHOSEN_ELSEWHERE =
   "Your art folder is chosen where Artwall is installed, not here.";
-const NEVER_CHANGED =
-  "Artwall never changes, moves or deletes your files. It only adds the pictures that you add yourself.";
+const FILE_HANDLING =
+  "Artwall does not change or move your files while scanning or editing details. You can explicitly delete a whole work from the app.";
 
 const works = (count: number) =>
   count === 1 ? "your work of art" : `${count.toLocaleString("en-GB")} works`;
@@ -73,7 +73,7 @@ export function stepWords(
           question: "Your art folder is empty",
           text: "That is fine. Add your first picture now, or go on and add art later.",
           more: CHOSEN_ELSEWHERE,
-          note: NEVER_CHANGED,
+          note: FILE_HANDLING,
         };
       }
       if (found.is === "first-picture") {
@@ -82,7 +82,7 @@ export function stepWords(
           text: found.folder
             ? "Its folder is marked, as you said while adding it. You can change that here, or add another picture."
             : "You can change what it is on its own page, or add another picture.",
-          note: NEVER_CHANGED,
+          note: FILE_HANDLING,
         };
       }
       return {
@@ -91,7 +91,7 @@ export function stepWords(
           ? "Artwall is looking through your art folder. Once it is done, you mark the folders with art, or the whole library at once."
           : `Artwall found ${pictures?.toLocaleString("en-GB") ?? "your"} pictures. Mark the folders with art, or the whole library at once.`,
         more: "Everything else counts as other. It hangs on your wall too, but the Curator never looks at it.",
-        note: `${CHOSEN_ELSEWHERE} ${NEVER_CHANGED}`,
+        note: `${CHOSEN_ELSEWHERE} ${FILE_HANDLING}`,
       };
     case "frame":
       return hasFrame

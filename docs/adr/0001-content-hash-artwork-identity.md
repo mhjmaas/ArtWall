@@ -2,7 +2,7 @@
 
 > **Status:** Accepted. Ticket #69 took the path out of the Artwork ID, so that identical files are one artwork. Until then, the ID was the hash with the path, and every file was an artwork of its own.
 
-An Artwork ID is the full-file SHA-256 hash: `sha256:<hash>`. Many people sort the same art more than once, by artist, by century, and by movement, and each copy then hung on the wall, was counted, and was curated by itself. Now identical files are one artwork that has several places. Moving, renaming, copying, or removing a file changes the places and not the ID.
+An Artwork ID is the full-file SHA-256 hash: `sha256:<hash>`. Many people sort the same art more than once, by artist, by century, and by movement, and each copy then hung on the wall, was counted, and was curated by itself. Now identical files are one artwork that has several places. Moving, renaming, copying, or removing a file changes the places and not the ID. A user-requested deletion of the whole artwork is the exception: it removes every place and the catalog entry, and a later identical file is a new artwork.
 
 An ID with a path, `sha256:<hash>:<path>`, is from before. Leaving out the path gives the present one, so old links work. A file that changed gives its artwork a new ID, and `former_ids` keeps the old one.
 
@@ -31,7 +31,7 @@ Network shares report no changes that other computers make, so a periodic check 
 
 ## Missing artwork
 
-Ticket #61 has the catalog keep an artwork whose file is gone, until the file returns or a user removes it.
+Ticket #61 has the catalog keep an artwork whose file is gone, until the file returns or a user removes it. A missing artwork can also be deleted individually for good. Every artwork, whether scanned or manually added, can be deleted; deletion is not limited to works added through the app. A present artwork with a missing place is refused until that place is available. See [ADR 0009](0009-delete-any-artwork-from-the-app.md).
 
 - **It is in a table of its own**, `missing_artworks`, with the columns of `artworks`. A mark on the artworks themselves would need a condition in every query of the wall, the filters, the options, the Curator, and the thumbnails, and one that is forgotten shows art that is not there.
 - **It only returns for the same content**, at any path, unlike an artwork that is there, which keeps its details when its only file changes.

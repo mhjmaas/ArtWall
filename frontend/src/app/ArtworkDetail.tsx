@@ -5,12 +5,13 @@ import type { AddedWords } from "@/features/adding/savingApi";
 import type { StartAdding } from "@/features/adding/useFilePicker";
 import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
-import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { isCompleteArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { DetailNavigation } from "@/features/detail/DetailNavigation";
 import CardFoot from "@/components/CardFoot";
 import DetailPage from "./DetailPage";
 import EditActions from "@/features/edit/EditActions";
 import EditPanels from "./EditPanels";
+import { forgetDraft } from "@/features/edit/drafts";
 import FavoriteButton from "@/features/detail/FavoriteButton";
 import OriginalProblem from "@/features/detail/OriginalProblem";
 import { wallPath } from "@/lib/navigation/routing";
@@ -362,6 +363,14 @@ export default function ArtworkDetail({
             artwork={shown}
             onOpenWall={onOpenWall}
             onEdit={sending.pending ? null : editing.start}
+            onDeleted={() => {
+              if (isCompleteArtwork(shown)) {
+                forgetDraft(shown);
+              }
+              onReload();
+              // closePage uses wallReturn's zoomOut, also used when leaving adding.
+              onClose();
+            }}
             editButtonRef={editFocus.sideButtonRef}
             curatorNotes={
               <CuratorNotes

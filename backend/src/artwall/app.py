@@ -42,6 +42,8 @@ from artwall.curator.store import ModelStore
 from artwall.curator.trial import try_model
 from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
+from artwall.deleting.router import create_deleting_router
+from artwall.deleting.service import ArtworkDeleter, DeletionRecoveryError
 from artwall.editing.router import create_edit_router
 from artwall.file_names.router import create_file_name_router
 from artwall.first_setup.router import create_first_setup_router
@@ -120,6 +122,9 @@ def create_app(
         # to check the drive.
         may_lose_all=setup.is_at_start,
     )
+    deleter = ArtworkDeleter(
+        settings.art_root, settings.data_dir, catalog, scan_manager
+    )
 
     def follow_edit() -> None:
         """Tell open windows about an edit, and prepare the next filter options."""
@@ -131,6 +136,11 @@ def create_app(
         """Follow an edit after which other works hang, or are known."""
         follow_edit()
         print_maker.request()
+
+    def follow_delete() -> None:
+        """Follow a deletion with cache, filter, queue, and status cleanup."""
+        prepare_snapshot()
+        scan_manager.announce_edit()
 
     model_store = ModelStore(
         settings.data_dir, defaults=environment_connection(settings)
@@ -215,6 +225,11 @@ def create_app(
     async def lifespan(_: FastAPI):
         # First, because everything else writes to the data directory.
         prepare_data(settings.data_dir)
+        try:
+            deleter.recover()
+        except (DeletionRecoveryError, ValueError, OSError):
+            # Keep the journal for the next start, when the drive or disk works again.
+            logger.exception("Artwall could not recover an interrupted deletion")
         # Before a scan finds what a crash left.
         saving.start()
         thumbnails.files.start()
@@ -244,6 +259,7 @@ def create_app(
     # the thumbnail's and the original's come first.
     app.include_router(create_thumbnail_router(catalog, thumbnails))
     app.include_router(create_scan_router(scan_manager, follow_art))
+    app.include_router(create_deleting_router(deleter, follow_delete))
     app.include_router(create_wall_router(catalog))
     app.include_router(
         create_edit_router(catalog, public_artwork_detail, follow_edit, recent)

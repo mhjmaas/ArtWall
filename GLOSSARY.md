@@ -21,7 +21,7 @@ A new or changed file whose picture is not all there yet, such as while it is co
 _Avoid_: partial, corrupt file
 
 **Artwork**:
-A picture in the art root, with one entry in the catalog. Identical files are one artwork, whatever they are called and wherever they are. Artwall never changes, moves, or deletes a file.
+A picture in the art root, with one entry in the catalog. Identical files are one artwork, whatever they are called and wherever they are. Scanning and editing details do not change or move a file. A user can explicitly delete the whole artwork from the app, including its files and matching sidecars.
 _Avoid_: asset, media item, duplicate
 
 **Place**:
@@ -33,8 +33,8 @@ A place whose file is gone while the artwork has another one. It counts for noth
 _Avoid_: deleted copy, broken link
 
 **Missing work**:
-An artwork without any file left, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when a file with the same content returns, anywhere. Adding that file from the app brings it back too. What a user changes in the lists meanwhile changes on it too. Only a user removes missing works for good, all at once and together with the missing copies.
-_Avoid_: deleted, orphaned, absent, archived
+An artwork without any file left, such as while a drive is not connected. It is in no wall, count, filter, or search. Everything that is stored about it is kept without a time limit, and it gets that back when a file with the same content returns, anywhere. Adding that file from the app brings it back too. What a user changes in the lists meanwhile changes on it too. A user can remove a missing work for good individually, or remove all missing works and copies together through the existing bulk action.
+_Avoid_: orphaned, absent, archived
 
 **Active result set**:
 The artworks matching the current text query and active filter groups, in deterministic catalog order.

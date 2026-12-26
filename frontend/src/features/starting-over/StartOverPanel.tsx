@@ -64,7 +64,7 @@ export default function StartOverPanel({ onDone }: { onDone: () => void }) {
         <section>
           <h3>What stays</h3>
           <ul>
-            <li>Your pictures, which Artwall never changes</li>
+            <li>Your pictures stay in place when you start over</li>
             <li>The small copies of them, so your wall is back sooner</li>
             <li>
               One copy of the old catalog, in Artwall’s data folder, in place of

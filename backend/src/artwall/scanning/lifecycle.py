@@ -171,6 +171,22 @@ class ScanManager:
                 self._added.append(work)
         return work
 
+    def delete_artwork(self, delete: Callable[[], None]) -> None:
+        """Delete a work without letting an older scan publish over it.
+
+        Even a failed attempt invalidates the scan: cleanup may have failed after
+        the catalog had already changed.
+        """
+        with self._publishing:
+            try:
+                delete()
+            finally:
+                self._times_emptied += 1
+                commit = self.catalog.last_commit()
+                with self._condition:
+                    self._keep_newer(commit)
+                    self._send_locked()
+
     def wait_for_execution(
         self, execution: ScanExecution, timeout: float | None = None
     ) -> dict[str, Any]:

@@ -6,10 +6,12 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import type { Artwork } from "@/lib/api";
+import { reasonOf, type Artwork } from "@/lib/api";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import FileDetails from "./FileDetails";
+import { requestDeleteArtwork } from "./api";
 import { PencilIcon } from "@/components/icons";
+import QuestionDialog from "@/components/QuestionDialog";
 import { nameKey } from "@/lib/searchText";
 import { UNKNOWN_ARTIST, type FilterState } from "@/lib/wallState";
 
@@ -19,6 +21,8 @@ interface ArtworkLabelProps {
   onOpenWall: (chosen: Partial<FilterState>) => void;
   /** Open the form. Null while that is not possible. */
   onEdit: (() => void) | null;
+  /** Return to the wall after the artwork has been deleted. */
+  onDeleted: () => void;
   editButtonRef?: Ref<HTMLButtonElement>;
   /** What the Curator did, above the file details. */
   curatorNotes?: ReactNode;
@@ -40,10 +44,14 @@ export default function ArtworkLabel({
   artwork,
   onOpenWall,
   onEdit,
+  onDeleted,
   editButtonRef,
   curatorNotes,
 }: ArtworkLabelProps) {
   const [fileOpen, setFileOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const fileDetailsId = useId();
   const fileDetailsRef = useRef<HTMLDivElement>(null);
   // They open at the label's foot, which is often the end of what is in view. They
@@ -71,6 +79,23 @@ export default function ArtworkLabel({
   const description = complete ? artwork.description : null;
   // Other pictures, such as photos of a family, have none to look for.
   const lacksArtist = !artist && complete && artwork.kind === "art";
+  const deletable = "places" in artwork ? artwork : null;
+  const remove = async () => {
+    if (!deletable) {
+      return;
+    }
+    setAsking(false);
+    setProblem(null);
+    setBusy(true);
+    try {
+      await requestDeleteArtwork(deletable);
+    } catch (reason: unknown) {
+      setProblem(reasonOf(reason));
+      setBusy(false);
+      return;
+    }
+    onDeleted();
+  };
 
   return (
     <section
@@ -199,6 +224,38 @@ export default function ArtworkLabel({
       >
         <div ref={fileDetailsRef} className="scroll-mb-2.5">
           <FileDetails artwork={artwork} />
+          {deletable && (
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                className="text-link"
+                aria-busy={busy}
+                aria-disabled={busy || undefined}
+                onClick={() => {
+                  if (!busy) {
+                    setAsking(true);
+                  }
+                }}
+              >
+                {busy ? "Deleting…" : "Delete"}
+              </button>
+            </div>
+          )}
+          {problem && (
+            <p role="alert" className="edit-problem">
+              {problem}
+            </p>
+          )}
+          {asking && deletable && (
+            <QuestionDialog
+              title={`Delete “${artwork.title}”?`}
+              text={`This permanently deletes ${deletable.places.map(({ relative_path }) => relative_path).join(", ")} and any matching sidecars from the art root, and removes the work and its details from Artwall. This cannot be undone.`}
+              keepLabel="Keep artwork"
+              onKeep={() => setAsking(false)}
+              confirmLabel="Delete"
+              onConfirm={() => void remove()}
+            />
+          )}
         </div>
       </div>
     </section>

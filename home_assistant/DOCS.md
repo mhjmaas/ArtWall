@@ -13,9 +13,10 @@
 | A large collection, or one on a computer or NAS | Share its folder |
 | On a disk of the machine that runs Home Assistant | Add the disk |
 
-Artwall never changes your art. It only adds a folder `.artwall-data` next to it, with
-small copies of the pictures, so that the wall opens fast. Pictures that you add in Artwall
-are saved in your art folder too.
+Artwall does not change your art while scanning or editing details. It adds a folder
+`.artwall-data` next to it, with small copies of the pictures, so that the wall opens fast.
+Pictures that you add in Artwall are saved in your art folder too. You can explicitly delete
+a whole work from the app, including its image files and matching sidecars.
 
 If Artwall says that your art folder is not there, check the name on the
 **Configuration** tab. Capitals count.

@@ -16,7 +16,7 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the
 # first release on, each change needs a step in upgrades.py and a recorded catalog.
-STRUCTURE_VERSION = 13
+STRUCTURE_VERSION = 14
 
 # Of the artworks, and of those that are missing, in the same order.
 _ARTWORK_COLUMNS = """\
@@ -114,6 +114,14 @@ CREATE INDEX IF NOT EXISTS former_ids_artwork_id
 CREATE TABLE IF NOT EXISTS catalog_commit (
     committed_at REAL NOT NULL,
     count INTEGER NOT NULL
+);
+-- A durable marker of a completed filesystem/catalog deletion. The row is inserted
+-- in the same transaction as the catalog deletion, so recovery never has to infer
+-- commitment from whether the artwork hash is visible now.
+CREATE TABLE IF NOT EXISTS deletion_commits (
+    id TEXT PRIMARY KEY,
+    artwork_id TEXT NOT NULL,
+    sha256 TEXT NOT NULL
 );
 -- What a user said a folder holds, by its path, "" for the art root. Kept while
 -- the folder is missing, for when it returns.

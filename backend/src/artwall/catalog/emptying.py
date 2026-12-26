@@ -59,6 +59,7 @@ def empty_database(data_dir: Path, db_path: Path) -> None:
             tables = connection.execute(
                 "SELECT name FROM sqlite_master"
                 " WHERE type = 'table' AND name NOT LIKE 'sqlite_%'"
+                " AND name != 'deletion_commits'"
             ).fetchall()
             create_tables(
                 connection,

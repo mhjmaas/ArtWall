@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef } from "react";
+import { milliseconds } from "@/lib/motion";
 import { placeOverFoot } from "@/lib/placeOverFoot";
 
 interface QuestionDialogProps {
@@ -14,7 +15,7 @@ interface QuestionDialogProps {
 
 /**
  * Asks before something is lost, on a small label above the ledge, or over the foot of
- * the card that it is in.
+ * the card that it is in. The dialog and its backdrop animate in and out together.
  */
 export default function QuestionDialog({
   className = "",
@@ -29,22 +30,65 @@ export default function QuestionDialog({
   const textId = useId();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
+  const closingRef = useRef(false);
+  const mountedRef = useRef(true);
+  const fallbackRef = useRef<number | null>(null);
+
   useLayoutEffect(() => {
     const dialog = dialogRef.current;
-    const stopPlacing = dialog ? placeOverFoot(dialog) : undefined;
-    dialog?.showModal();
+    if (!dialog) {
+      return;
+    }
+    mountedRef.current = true;
+    const stopPlacing = placeOverFoot(dialog);
+    dialog.showModal();
     keepRef.current?.focus();
     return () => {
+      if (fallbackRef.current !== null) {
+        window.clearTimeout(fallbackRef.current);
+      }
+      mountedRef.current = false;
       stopPlacing?.();
       // Gives the focus back to where it was, while it is still in the page.
-      dialog?.close();
+      dialog.close();
     };
   }, []);
+
+  const close = (action: () => void) => {
+    const dialog = dialogRef.current;
+    if (!dialog || closingRef.current) {
+      return;
+    }
+    closingRef.current = true;
+    dialog.dataset.state = "closing";
+    const style = getComputedStyle(dialog);
+    const duration =
+      milliseconds(style.animationDuration) + milliseconds(style.animationDelay);
+    const finish = () => {
+      if (fallbackRef.current !== null) {
+        window.clearTimeout(fallbackRef.current);
+        fallbackRef.current = null;
+      }
+      dialog.removeEventListener("animationend", finish);
+      if (!mountedRef.current) {
+        return;
+      }
+      dialog.close();
+      action();
+    };
+    if (duration <= 0) {
+      finish();
+      return;
+    }
+    dialog.addEventListener("animationend", finish);
+    fallbackRef.current = window.setTimeout(finish, duration + 50);
+  };
 
   return (
     <dialog
       ref={dialogRef}
       className={`question-dialog label-card ${className}`}
+      data-state="open"
       role="alertdialog"
       aria-labelledby={headingId}
       aria-describedby={textId}
@@ -53,12 +97,12 @@ export default function QuestionDialog({
           // The page has a meaning for this key too.
           event.preventDefault();
           event.stopPropagation();
-          onKeep();
+          close(onKeep);
         }
       }}
       onCancel={(event) => {
         event.preventDefault();
-        onKeep();
+        close(onKeep);
       }}
     >
       <div className="question-words">
@@ -73,7 +117,7 @@ export default function QuestionDialog({
             // It can be where the button was that asked, and be hit by the second
             // click of a double click.
             if (clicks <= 1) {
-              onConfirm();
+              close(onConfirm);
             } else {
               keepRef.current?.focus();
             }
@@ -85,7 +129,7 @@ export default function QuestionDialog({
           ref={keepRef}
           type="button"
           className="button button-filled"
-          onClick={onKeep}
+          onClick={() => close(onKeep)}
         >
           {keepLabel}
         </button>

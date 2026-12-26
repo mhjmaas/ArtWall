@@ -41,8 +41,76 @@
     border: 0;
   }
 
+  .question-dialog {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+
+  .question-dialog[data-state="open"] {
+    opacity: 1;
+    transform: none;
+    animation: question-in var(--duration-dialog) var(--ease-settle) both;
+  }
+
+  .question-dialog[data-state="closing"] {
+    opacity: 1;
+    transform: none;
+    animation: question-out var(--duration-dialog) var(--ease-glide) both;
+  }
+
   .question-dialog::backdrop {
     background: color-mix(in srgb, var(--color-shade) 28%, transparent);
+    opacity: 0;
+  }
+
+  .question-dialog[data-state="open"]::backdrop {
+    opacity: 1;
+    animation: backdrop-in var(--duration-dialog) ease-out both;
+  }
+
+  .question-dialog[data-state="closing"]::backdrop {
+    opacity: 1;
+    animation: backdrop-out var(--duration-dialog) ease-out both;
+  }
+
+  @keyframes question-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes question-out {
+    from {
+      opacity: 1;
+      transform: none;
+    }
+    to {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+
+  @keyframes backdrop-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes backdrop-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
 
   .question-dialog h2 {
@@ -71,6 +139,36 @@
     align-items: center;
     justify-content: flex-end;
     gap: 10px;
+  }
+
+  .question-dialog[data-over-foot] {
+    transform: none;
+  }
+
+  .question-dialog[data-over-foot][data-state="open"] {
+    animation-name: question-fade-in;
+  }
+
+  .question-dialog[data-over-foot][data-state="closing"] {
+    animation-name: question-fade-out;
+  }
+
+  @keyframes question-fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes question-fade-out {
+    from {
+      opacity: 1;
+    }
+    to {
+      opacity: 0;
+    }
   }
 
   .question-dialog[data-over-foot] .question-words {

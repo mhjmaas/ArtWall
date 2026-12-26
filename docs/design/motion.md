@@ -10,7 +10,7 @@ Frames settle in 350ms and controls change in 150ms.
 
 Opening an artwork from the wall zooms in on it in 800ms: its frame grows from its place into the middle while the wall moves with it like a camera, so the artworks around it go off at the sides, and its label grows out of the side towards it and fades in as it comes. Open filters go down behind the ledge meanwhile, in the time that they always take, while the zoom starts from the wall as it hangs above them. A sheet uncovers the artwork as it goes.
 
-Closing zooms out the same way, a moment after the label has started to shrink back into that side and fade, to the wall at the zoom level it had; when the artwork that was open is not on that part of the wall, the wall comes back with it in the middle.
+Closing zooms out the same way, a moment after the label has started to shrink back into that side and fade, to the wall at the zoom level it had; when the artwork that was open is not on that part of the wall, the wall comes back with it in the middle. Deleting a work uses this same zoom-out as leaving adding, so its frame recedes into the wall before the wall returns.
 
 Opening an artwork from its address brings its frame closer in 600ms, while its label is there to read at once.
 
@@ -97,6 +97,10 @@ The steps of the first-time setup go on in the same way: what a step sets up com
 ## Light and dark
 
 Changing the light fades the whole screen once in 400ms, like dimming a room, and the art does not change.
+
+## Confirmation dialogs
+
+`QuestionDialog` enters in 200ms with a slight rise and scale, while its backdrop fades in over the same time. Keeping, cancelling, or confirming plays the reverse animation before the action runs. Dialogs anchored over a card's foot fade only in opacity, so their measured place does not move. Reduced motion removes the duration.
 
 ## Reduced motion
 

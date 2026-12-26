@@ -6,7 +6,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 
 | Where | What |
 | --- | --- |
-| `ART_ROOT` | Your art. Artwall never changes, moves, or deletes it, and only adds the pictures that a user adds |
+| `ART_ROOT` | Your art. Scanning and editing details do not change or move it. A user can explicitly delete a whole work, including its image files and matching sidecars |
 | `ART_ROOT/.artwall-data/thumbnails` | Small copies of the pictures. Remove them whenever you like |
 | `DATA_DIR/catalog.sqlite3` | The catalog, with favorites, edits, lists, saved searches, the Curator's queue, and what is known about missing works |
 | `DATA_DIR/sources.json` | The sources and their keys |
@@ -20,6 +20,7 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `DATA_DIR/pictures-to-add` | Pictures that a user chose to add and has not saved. Each goes a day after it was last used |
 | `DATA_DIR/prints.sqlite3` | A very small gray copy of each work, to notice that a picture to add hangs already. Artwall can make them again |
 | `DATA_DIR/files-being-added` | Notes about files that are being written in the art root, to take them away after a crash |
+| `DATA_DIR/files-being-deleted` | Notes about staged files in an interrupted whole-work deletion, used to restore or finish it after a crash |
 | `DATA_DIR/curator_log` | The Curator's log, when it is on |
 
 Only the user who runs Artwall can read the files with settings. Keys are never sent back to the browser or logged. [ADR 5](adr/0005-updates-keep-the-users-data.md) tells how an update treats all this, and [ADR 3](adr/0003-thumbnails-in-the-art-root.md) why the thumbnails are with the art.
@@ -57,7 +58,7 @@ A work without any file left is missing. It leaves the wall and everything that 
 - **What cannot be told:** a file that was changed while it was away is new art.
 - **A missing copy** is a gone file of a work that has another one. A copy was moved, and is not missing, when the same scan finds a new identical file. But when its old folder is marked AI images or Other, and that wins over the mark of the new one, the old place stays as a missing copy. A missing copy only counts for the mark of its folder, so that no picture becomes art because a drive is not connected. That mark goes with the content of the missing file: when the other copies were edited meanwhile, and a file with the old content is found again, it counts for that one.
 - **Meanwhile** a missing work follows what happens to the lists, the Curator's suggestions, and the switch for file names. It leaves the Curator's queue.
-- **Only a user removes missing works and copies**, in the menu. The request tells how many of both the user was warned about, and nothing is removed when either number has changed.
+- **A user can delete any present whole work from its file details.** A present work with a missing place is refused until that place is available. The separate **Remove for good** menu action removes all missing works and copies after telling how many of both the user was warned about, and nothing is removed when either number has changed.
 
 A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall. Only while the first-time setup is at its first step (`SetupStore.is_at_start`), such a scan counts: all works go missing, and the step says that the art folder is empty and to check the drive. An art root that is not there fails then too.
 
