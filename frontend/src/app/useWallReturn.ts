@@ -93,7 +93,7 @@ export function useWallReturn(
   };
 
   /** The way out to the wall from the open artwork, before a trip along it to another
-   * one, or null when the wall cannot show where it hangs. */
+   * one or before it hangs something else, or null when the wall cannot show where it hangs. */
   const wayOut = () => {
     const artworkId = view.detail?.artworkId;
     const place = artworkId ? placeOf(artworkId) : null;
@@ -158,5 +158,5 @@ export function useWallReturn(
     }
   };
 
-  return { revealRef, wayOut, open, followHistory, close };
+  return { revealRef, wayOut, open, leave, followHistory, close };
 }

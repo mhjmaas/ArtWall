@@ -72,6 +72,8 @@ Grouping the wall by something else, picking filters, and searching rearrange th
 
 What hung before stays up while the new wall loads, for at most 700ms, and then makes room for the words about loading. Typing rearranges the art once it pauses for 200ms, and another change on the way goes on from where every work is.
 
+The artist, the style, a collection, or a tag on an artwork's label does the same to the wall that the artwork hangs on: it zooms out as [on the way to a random work](#a-random-work), in about 0.8 seconds, and then the art rearranges, with the artwork that was open among it. Any press on the way leaves out the rest of the zoom. An artwork that does not hang on the wall behind it, such as one opened by its address with filters that leave it out, zooms out to the new wall at once.
+
 ## Words that come and go
 
 What an empty wall says fades in over 350ms, 250ms after the art starts to go, and stays up while more letters match nothing either. It fades out in 250ms as the art comes back. Notices by the ledge, the words over the wall while a file is dragged over it, what Artwall says after each try while it can only read the art folder, and what the filter drawer and the lookup say when they find nothing or something went wrong, fade in over 350ms at once. Words about loading wait 400ms first (`appearing.css`).

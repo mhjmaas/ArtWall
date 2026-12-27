@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect
+from playwright.sync_api import Browser, Page, Request, Route, expect
 
 from pages.card_foot import page_ledge
 from pages.edit_form import button, question, text
@@ -265,7 +265,13 @@ def test_the_switch_of_web_search_waits_for_its_limits(
         per_work.press("Enter")
         wait_until(page, lambda: bool(held), "the answer about the limits")
         sent: list[str] = []
-        page.on("request", lambda request: sent.append(request.url))
+
+        def note(request: Request) -> None:
+            # The next random work may load its thumbnail meanwhile.
+            if "/api/web-search" in request.url:
+                sent.append(request.url)
+
+        page.on("request", note)
         web_switch(page).click()
         # Long enough for a request to have started, to show that none does.
         page.wait_for_timeout(200)

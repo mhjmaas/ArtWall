@@ -178,9 +178,18 @@ def test_a_frame_without_mats(
         expect(screen(page)).to_have_css("background-color", ground)
 
 
-# Where red is, in the picture as it is seen.
+# Where red is, in the picture as it is seen. Null when its preview takes its place
+# meanwhile, which ends the decoding.
 RED_AT = """async (image) => {
-    await image.decode();
+    const { src } = image;
+    try {
+        await image.decode();
+    } catch (error) {
+        if (image.src !== src) {
+            return null;
+        }
+        throw error;
+    }
     const canvas = document.createElement('canvas');
     [canvas.width, canvas.height] = [image.naturalWidth, image.naturalHeight];
     const context = canvas.getContext('2d');

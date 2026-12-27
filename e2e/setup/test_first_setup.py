@@ -24,7 +24,7 @@ from pages.wall import wait_for_artwork
 from pages.wall_menu import menu, open_menu
 from support.folder_walls import PHONE, TABLET
 from support.server import running_server
-from support.waiting import next_frames
+from support.waiting import next_frames, released, wait_until
 
 
 def test_a_first_visit_opens_the_setup_and_a_later_one_the_wall(
@@ -265,3 +265,29 @@ def test_on_phones_and_tablets_each_step_fits(
         more = page.get_by_text("You can change all of this later")
         expect(more).to_be_visible()
         expect(page.get_by_role("button", name="Go to the wall")).to_be_in_viewport()
+
+
+def test_a_late_answer_does_not_bring_back_an_earlier_step(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """The steps are saved one after the other, in the order of the presses."""
+    with first_visit(browser, art_root, tmp_path / "data") as page:
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        held: list[Route] = []
+        page.route("**/api/first-setup/step", held.append)
+        press(page, "Next")
+        expect(heading(page)).to_have_text("Do you have a Frame TV?")
+        press(page, "Skip for now")
+        expect(heading(page)).to_have_text("Who does the work?")
+        wait_until(page, lambda: bool(held), "the first step to be saved")
+        next_frames(page)
+        assert [route.request.post_data_json for route in held] == [{"step": "frame"}]
+
+        released(page, held[0])
+        expect(heading(page)).to_have_text("Who does the work?")
+        wait_until(page, lambda: len(held) == 2, "the second step to be saved")
+        released(page, held[1])
+        expect(heading(page)).to_have_text("Who does the work?")
+
+        page.reload(wait_until="domcontentloaded")
+        expect(heading(page)).to_have_text("Who does the work?")

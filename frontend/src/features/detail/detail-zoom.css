@@ -9,7 +9,8 @@
    follows a moment later, so that the artworks coming back do not pass over it. The
    ledge stays where it is. detailZoom.ts sets data-zoom for as long as the zoom lasts.
    On the way to a random work, useRandomTrip.ts sets data-trip, and both zooms have a
-   pace of their own. */
+   pace of their own. useOtherWall.ts sets it too, when the wall hangs something else
+   right after the zoom. */
 
 @layer components {
   :root[data-zoom] .detail-picture > .framed-picture {

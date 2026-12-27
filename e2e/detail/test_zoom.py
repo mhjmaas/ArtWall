@@ -186,3 +186,31 @@ def test_reduced_motion_opens_and_closes_at_once(
         page.keyboard.press("Escape")
         artwork_link(page, "Piece 003").wait_for()
         assert page.evaluate("window.zooms") == 0
+
+
+def test_opening_right_after_a_scroll_keeps_the_address_of_the_artwork(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """The wall keeps its place a moment after it scrolls, which may come too late."""
+    with numbered_wall(browser, tmp_path, 40, viewport=DESKTOP, **MOVING) as page:
+        artwork_link(page, "Piece 004").evaluate(
+            """(link) => {
+                // The wall scrolls while the browser gets ready for the zoom.
+                const start = document.startViewTransition.bind(document);
+                document.startViewTransition = (change) => start(async () => {
+                    const scroller = document.querySelector('.wall-scroller');
+                    const scrolled = new Promise((resolve) =>
+                        scroller.addEventListener('scroll', resolve, { once: true }));
+                    scroller.scrollLeft += 40;
+                    scroller.dispatchEvent(new Event('scroll', { bubbles: true }));
+                    await scrolled;
+                    return change();
+                });
+                link.click();
+            }"""
+        )
+        wait_for_detail(page, "Piece 004")
+        wait_for_zoom(page)
+        # Longer than the wall waits before it saves, to show that it does not.
+        page.wait_for_timeout(400)
+        assert urlsplit(page.url).path.startswith("/artwork/")

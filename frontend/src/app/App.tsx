@@ -48,6 +48,7 @@ export default function App() {
     moved,
     chosen,
     trip,
+    rearranging,
     finding,
   } = navigation.view;
   const firstTime = useFirstSetup();
@@ -80,7 +81,13 @@ export default function App() {
 
   // The setup opens by itself once, on the first visit to the wall.
   const atWall =
-    !detail && !setup && !curator && !firstSetup && !adding && !trip;
+    !detail &&
+    !setup &&
+    !curator &&
+    !firstSetup &&
+    !adding &&
+    !trip &&
+    !rearranging;
   useEffect(() => {
     if (neverOpened && atWall) {
       navigation.startFirstSetup();
@@ -235,6 +242,8 @@ export default function App() {
         revealRef={navigation.revealRef}
         glideRef={navigation.glideRef}
         trip={trip}
+        keepArtUpRef={navigation.keepArtUpRef}
+        rearranging={rearranging}
         onAnchor={navigation.saveWallSoon}
         closedNote={navigation.closedNote}
         onClosedNoteRead={navigation.forgetClosedNote}

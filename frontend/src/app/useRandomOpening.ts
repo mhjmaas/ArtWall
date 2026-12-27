@@ -41,6 +41,8 @@ interface RandomOpeningOptions {
     section: SectionId | undefined,
     chosen: RandomChoice,
   ) => void;
+  /** The artwork is being left for a wall with other filters. */
+  isLeaving: () => boolean;
 }
 
 /**
@@ -58,6 +60,7 @@ export function useRandomOpening({
   openFromWall,
   showDetail,
   goOnTo,
+  isLeaving,
 }: RandomOpeningOptions) {
   /** Open the work that the wall has come to. */
   const arrive = (
@@ -128,7 +131,7 @@ export function useRandomOpening({
 
   const openRandom = (choice: RandomChoice) => {
     // When editing, it was asked for before that, and would take the form away.
-    if (view.editing || trip.isUnderWay()) {
+    if (view.editing || trip.isUnderWay() || isLeaving()) {
       return;
     }
     if (view.detail) {
