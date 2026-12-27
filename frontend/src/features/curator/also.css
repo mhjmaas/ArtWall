@@ -1,0 +1,49 @@
+/* The other works that the Curator is at, under the first one. */
+@layer components {
+  .queue-also h3 {
+    margin: 0 0 4px;
+    font-size: 1.0625rem;
+  }
+
+  .queue-also ul {
+    position: relative;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .queue-also li {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: center;
+    gap: 12px;
+    padding: 7px 0;
+    border-top: 1px solid var(--color-label-line);
+    line-height: 1.3;
+  }
+
+  .queue-also img {
+    display: block;
+    width: 48px;
+    height: 32px;
+    object-fit: cover;
+  }
+
+  /* One line each, however long a title is, so that nothing below them moves. */
+  .queue-also b,
+  .queue-also span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-also b {
+    font-weight: 600;
+  }
+
+  .queue-also span {
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+  }
+}

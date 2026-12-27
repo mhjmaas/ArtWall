@@ -6,11 +6,15 @@ Changed:
 
 - Pressing an artist, style, collection, or tag on an artwork's label now zooms out to the
   wall, and then the art rearranges as it does for filters.
+- The Curator's page and "Watch it work" in the first-time setup go on smoothly from one
+  work to the next: pictures fade into each other, and "Also at work" and "Just done" move
+  as queues.
 
 Fixed:
 
 - Opening an artwork right after scrolling the wall keeps its address, so reloading and
   going back lead to that artwork again.
+- The Curator's page no longer makes room for a moment each time a work is done.
 - Going through the first-time setup quickly no longer jumps back to an earlier step.
 
 ## 0.5.1

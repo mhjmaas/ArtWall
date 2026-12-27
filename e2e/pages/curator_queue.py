@@ -122,3 +122,26 @@ def telling(page: Page, status: dict[str, Any]) -> None:
 
     page.unroute("**/api/curator/queue/events")
     page.route("**/api/curator/queue/events", answer)
+
+
+# Stands in for the events of the queue, so that a test says when each one comes.
+TOLD_BY_THE_TEST = """(() => {
+    const Real = window.EventSource;
+    window.EventSource = function (address, options) {
+        if (!String(address).endsWith("/api/curator/queue/events")) {
+            return new Real(address, options);
+        }
+        const source = { readyState: 1, close() {} };
+        window.tellQueue = (status) =>
+            source.onmessage({ data: JSON.stringify(status) });
+        return source;
+    };
+    window.EventSource.CLOSED = Real.CLOSED;
+})()"""
+
+
+def tell(page: Page, status: dict[str, Any]) -> None:
+    """Have the open page hear this status of the queue now. The page needs
+    TOLD_BY_THE_TEST as an init script."""
+    page.wait_for_function("window.tellQueue !== undefined")
+    page.evaluate("(status) => window.tellQueue(status)", status)

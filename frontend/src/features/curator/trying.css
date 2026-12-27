@@ -1,5 +1,10 @@
 /* The Curator at work on the first few works, in the first-time setup. */
 @layer components {
+  .trying,
+  .trying-done {
+    position: relative;
+  }
+
   .trying {
     display: flex;
     flex-direction: column;
@@ -77,31 +82,34 @@
     aspect-ratio: 4 / 3;
     object-fit: cover;
     background: var(--color-picture-loading);
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition:
+      opacity var(--duration-lift) ease-out,
+      outline-color var(--duration-lift) ease-out;
   }
 
   .trying-strip li::after {
     display: block;
     height: 6px;
     margin-top: 5px;
-    background: var(--color-label-line);
+    background: linear-gradient(var(--surface-ink), var(--surface-ink))
+      no-repeat var(--color-label-line);
+    background-size: 0 100%;
+    transition: background-size var(--duration-lift) var(--ease-settle);
     content: "";
   }
 
   .trying-strip [data-state="done"]::after {
-    background: var(--surface-ink);
+    background-size: 100% 100%;
   }
 
   .trying-strip [data-state="now"]::after {
-    background: linear-gradient(
-      90deg,
-      var(--surface-ink) 50%,
-      var(--color-label-line) 50%
-    );
+    background-size: 50% 100%;
   }
 
   .trying-strip [data-state="now"] img {
-    outline: 2px solid var(--surface-ink);
-    outline-offset: 2px;
+    outline-color: var(--surface-ink);
   }
 
   .trying-strip [data-state="waiting"] img {
@@ -180,8 +188,18 @@
       grid-template-columns: repeat(12, minmax(0, 1fr));
     }
 
+    /* The latest one beside those before it, which stay at the top. */
     .trying-done {
       grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+      grid-template-rows: auto auto 1fr;
+    }
+
+    .trying-done > :first-child {
+      grid-row: 1 / -1;
+    }
+
+    .trying-done > :not(:first-child) {
+      grid-column: 2;
     }
   }
 

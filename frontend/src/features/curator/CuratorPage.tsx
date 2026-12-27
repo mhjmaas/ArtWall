@@ -1,7 +1,10 @@
+import { useRef } from "react";
 import Logo from "@/components/Logo";
 import { WallWords } from "@/components/WallMessage";
 import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
+import { useItemsGlide } from "./motion/useItemsGlide";
+import { useSteadyStatus } from "./motion/useSteadyStatus";
 import NowCurating from "./NowCurating";
 import QueueProgress, { type QueueLinks } from "./QueueProgress";
 import type { QueueAction, QueueState } from "./queueApi";
@@ -52,7 +55,10 @@ export default function CuratorPage({
 }: CuratorPageProps) {
   const { model, error } = useStoredModel();
   const queue = useQueue();
-  const { status } = queue;
+  const status = useSteadyStatus(queue.status);
+  const pageRef = useRef<HTMLDivElement>(null);
+  // Where the works stand below how far it is, they make room for it.
+  useItemsGlide(pageRef, { duration: "--duration-part" });
   usePageKeys({ Escape: onClose });
   const noModel = model !== null && !model.connected;
   const shown =
@@ -124,7 +130,7 @@ export default function CuratorPage({
           />
         )}
         {shown && (
-          <div className="queue-page">
+          <div ref={pageRef} className="queue-page">
             <NowCurating status={shown} />
             <QueueProgress
               status={shown}
