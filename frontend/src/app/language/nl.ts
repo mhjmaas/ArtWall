@@ -1,0 +1,35 @@
+import type { en } from "./en";
+
+export const nl: typeof en = {
+  names: { curator: "Curator", settings: "Instellingen" },
+  wall: "Muur met kunst",
+  ledge: {
+    logo: "Artwall, terug naar het begin van de muur",
+    search: "Kunst zoeken",
+    searchWorks: (works) => `Zoek in ${works}`,
+    addWords: "Woorden toevoegen",
+    filters: (active) => (active > 0 ? `Filters, ${active} aan` : "Filters"),
+    show: (works) => `Toon ${works}`,
+  },
+  menu: {
+    outOfDate: "De catalogus is misschien niet bijgewerkt",
+    toStart: "Terug naar het begin",
+    settings: "Mappen, bronnen, Frames en model",
+    finishSetup: "Setup afmaken",
+  },
+  closed: {
+    gone: "Het werk dat je open had, zit niet meer in je kunstmap.",
+    unmatched:
+      "Het werk dat je open had, past niet meer bij je zoekwoorden en filters.",
+  },
+  notFound: {
+    title: "Dit werk is niet gevonden",
+    wrongAddress: "Het adres van dit werk klopt niet.",
+  },
+  back: {
+    toPicture: "Terug naar je afbeelding",
+    toWall: "Terug naar de muur",
+    toEditing: "Terug naar het bewerken",
+    toArtwork: "Terug naar het werk",
+  },
+};

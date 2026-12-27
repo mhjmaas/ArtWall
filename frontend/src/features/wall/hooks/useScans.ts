@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { openEvents } from "@/lib/api";
-import { errorMessage, RequestError } from "@/lib/requestErrors";
+import { asError, RequestError } from "@/lib/requestErrors";
 import { parseScanStatus, requestRescan, type ScanStatus } from "@/lib/scanApi";
-import { inPlainWords } from "@/lib/told";
-import { scanCompleteLabel, scanStatusLabel, type WallState } from "@/lib/wallState";
+import { isTold } from "@/lib/told";
+import {
+  scanStepOf,
+  type ScanProblem,
+  type WallState,
+} from "@/lib/wallState";
 
 const RECONNECT_MS = 3000;
 
@@ -12,6 +16,13 @@ function stalenessOf(status: ScanStatus): WallState["staleness"] {
     return null;
   }
   return status.watch_error === null ? "behind" : "unwatched";
+}
+
+/** Why a scan that was asked for failed. */
+function failedScan(error: RequestError): ScanProblem {
+  return isTold(error.detail)
+    ? { why: "told", told: error.detail }
+    : { why: "not-completed", error };
 }
 
 /**
@@ -51,8 +62,8 @@ export function useScans(
         scanning: status.status === "queued" || status.status === "scanning",
         changing: status.changing,
         scanned: status.scanned,
-        scanStatus: scanStatusLabel(status),
-        scanError: status.error && inPlainWords(status.error),
+        scanStep: scanStepOf(status),
+        scanProblem: status.error ? { why: "told", told: status.error } : null,
         staleness: stalenessOf(status),
         lastScan:
           committedAt === null ? null : { count, at: committedAt * 1000 },
@@ -67,10 +78,10 @@ export function useScans(
     const connect = () => {
       source = openEvents("/api/scan/events");
       source.onopen = () => {
-        const { disconnected, loadError, loading } = stateRef.current;
+        const { disconnected, loadProblem, loading } = stateRef.current;
         update({ disconnected: false });
         // What was asked for while nobody answered may still fail.
-        if (loadError || (disconnected && loading)) {
+        if (loadProblem || (disconnected && loading)) {
           void reload();
         }
       };
@@ -78,7 +89,7 @@ export function useScans(
         try {
           follow(event);
         } catch (error: unknown) {
-          update({ scanError: errorMessage(error) });
+          update({ scanProblem: { why: "unclear", error: asError(error) } });
         }
       };
       source.onerror = () => {
@@ -86,7 +97,7 @@ export function useScans(
           disconnected: true,
           scanning: false,
           changing: false,
-          scanStatus: "Artwall cannot be reached",
+          scanStep: { step: "unreachable" },
         });
         // Browsers try again by themselves, unless something else answered.
         if (source.readyState === EventSource.CLOSED) {
@@ -109,8 +120,8 @@ export function useScans(
     update({
       rescanning: true,
       scanned: 0,
-      scanStatus: "Scanning art root…",
-      scanError: null,
+      scanStep: { step: "scanning" },
+      scanProblem: null,
     });
     try {
       const {
@@ -119,7 +130,7 @@ export function useScans(
         snapshot,
       } = await requestRescan();
       update({
-        scanStatus: scanCompleteLabel(count),
+        scanStep: { step: "completed", count },
         lastScan: { count, at: committedAt * 1000 },
       });
       await showSnapshot(snapshot);
@@ -127,18 +138,15 @@ export function useScans(
       if (!(error instanceof RequestError)) {
         // Nobody answered, so the scan may go on. The events will tell.
         update({
-          scanStatus: "Artwall cannot be reached",
-          scanError: "Artwall cannot be reached, so the scan may not have started.",
+          scanStep: { step: "unreachable" },
+          scanProblem: { why: "not-started" },
         });
         return;
       }
       update({
-        scanStatus: "Scan failed",
+        scanStep: { step: "failed" },
         // The events may have said why already.
-        scanError:
-          stateRef.current.scanError ??
-          error.reason ??
-          `The scan could not be completed. ${errorMessage(error)}`,
+        scanProblem: stateRef.current.scanProblem ?? failedScan(error),
       });
     } finally {
       update({ rescanning: false });

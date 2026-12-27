@@ -1,15 +1,19 @@
 import { codes } from "./codes/en";
 import { en as headings } from "./headings/en";
 import { en as labels } from "./labels/en";
+import { en as wall } from "./wall/en";
 import { english } from "./writing";
 
-const { counted, number } = english;
+const { all, counted, number } = english;
 
 /** What the shared parts say. */
 export const en = {
   codes,
   labels,
   headings,
+  wall,
+  tryAgain: "Try again",
+  pictureUnavailable: "Picture unavailable",
   works: (count: number) => counted(count, { one: "work", other: "works" }),
   /** Where a work hangs among the others. */
   places: {
@@ -27,6 +31,8 @@ export const en = {
     /** Only the browser knows why, and tells it in its own words. */
     noAnswer: (browsersWords: string) => browsersWords,
   },
+  /** Frames by their names, inside a sentence. */
+  frames: (names: string[]) => all(names.map((name) => `the ${name}`)),
   markChoice: {
     folder: {
       kinds: labels.kinds,

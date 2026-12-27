@@ -1,5 +1,7 @@
 import { CLOSEST, FURTHEST, isRows, type Rows } from "@/lib/hangGroups";
 import IconButton from "@/components/IconButton";
+import { messages } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
 
 interface StepButtonsProps {
   rows: Rows;
@@ -8,6 +10,7 @@ interface StepButtonsProps {
 
 /** Change how much of the wall the screen shows, one row at a time. */
 export default function StepButtons({ rows, onStep }: StepButtonsProps) {
+  const { steps } = useMessages(messages);
   const step = (next: number) => {
     if (isRows(next)) {
       onStep(next);
@@ -16,7 +19,7 @@ export default function StepButtons({ rows, onStep }: StepButtonsProps) {
   return (
     <>
       <IconButton
-        name="Step closer"
+        name={steps.closer}
         unavailable={rows === CLOSEST}
         onPress={() => step(rows - 1)}
         size={22}
@@ -24,7 +27,7 @@ export default function StepButtons({ rows, onStep }: StepButtonsProps) {
         <path d="M2 4.5h18v13H2z" />
       </IconButton>
       <IconButton
-        name="Step back"
+        name={steps.back}
         unavailable={rows === FURTHEST}
         onPress={() => step(rows + 1)}
         size={22}

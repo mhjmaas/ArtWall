@@ -1,3 +1,5 @@
+import { messages } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
 import { GROUPINGS, type Grouping } from "@/lib/wallGroups";
 
 export interface GroupingChoice {
@@ -9,15 +11,16 @@ export interface GroupingChoice {
 
 /** Choose what the sections of the wall are. */
 export default function GroupChoice({ grouping }: { grouping: GroupingChoice }) {
+  const { title, names, byFilters } = useMessages(messages).groups;
   return (
     <section className="menu-section">
-      <h2>Group the wall by</h2>
+      <h2>{title}</h2>
       <div
         className="segments segments-in-rows"
         role="radiogroup"
-        aria-label="Group the wall by"
+        aria-label={title}
       >
-        {GROUPINGS.map(({ group, name }) => (
+        {GROUPINGS.map((group) => (
           <label key={group}>
             <input
               type="radio"
@@ -25,12 +28,12 @@ export default function GroupChoice({ grouping }: { grouping: GroupingChoice }) 
               checked={grouping.chosen === group}
               onChange={() => grouping.choose(group)}
             />
-            {name}
+            {names[group]}
           </label>
         ))}
       </div>
       {grouping.byFilters && (
-        <p className="menu-remark">Your filters make the groups now.</p>
+        <p className="menu-remark">{byFilters}</p>
       )}
     </section>
   );

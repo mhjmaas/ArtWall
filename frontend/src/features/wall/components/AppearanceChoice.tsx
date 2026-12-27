@@ -1,18 +1,17 @@
 import type { LightChoice, Lights } from "@/features/wall/hooks/useLights";
+import { messages } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
 
-const CHOICES: { choice: LightChoice; name: string }[] = [
-  { choice: "daylight", name: "Light" },
-  { choice: "evening", name: "Dark" },
-  { choice: "device", name: "Auto" },
-];
+const CHOICES: LightChoice[] = ["daylight", "evening", "device"];
 
 /** Choose whether the whole app is light or dark, or follows the device. */
 export default function AppearanceChoice({ lights }: { lights: Lights }) {
+  const { title, names } = useMessages(messages).appearance;
   return (
     <section className="menu-section menu-appearance">
-      <h2>Appearance</h2>
-      <div className="segments" role="radiogroup" aria-label="Appearance">
-        {CHOICES.map(({ choice, name }) => (
+      <h2>{title}</h2>
+      <div className="segments" role="radiogroup" aria-label={title}>
+        {CHOICES.map((choice) => (
           <label key={choice}>
             <input
               type="radio"
@@ -20,7 +19,7 @@ export default function AppearanceChoice({ lights }: { lights: Lights }) {
               checked={lights.choice === choice}
               onChange={() => lights.choose(choice)}
             />
-            {name}
+            {names[choice]}
           </label>
         ))}
       </div>

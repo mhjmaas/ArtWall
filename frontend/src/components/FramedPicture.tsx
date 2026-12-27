@@ -1,5 +1,7 @@
 import type { ComponentProps, CSSProperties, ReactNode, Ref } from "react";
 import type { Artwork } from "@/lib/api";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { displayedSize, type StoredShape } from "@/lib/artworkShape";
 
 export type PictureState = "loading" | "loaded" | "unavailable";
@@ -94,6 +96,7 @@ export default function FramedPicture({
   children,
   ref,
 }: FramedPictureProps) {
+  const words = useMessages(sharedMessages);
   const unavailable = state === "unavailable";
   const onScreen = screen && !unavailable;
   return (
@@ -111,7 +114,7 @@ export default function FramedPicture({
           style={onScreen ? screenStyle(artwork, screen) : undefined}
         >
           {unavailable ? (
-            "Picture unavailable"
+            words.pictureUnavailable
           ) : (
             <>
               {behind}

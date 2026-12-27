@@ -1,7 +1,9 @@
 import { useId, type ReactNode } from "react";
 import IconButton from "@/components/IconButton";
 import { useLingering } from "@/hooks/useLingering";
+import { useMessages } from "@/hooks/useMessages";
 import { usePopup } from "@/hooks/usePopup";
+import { messages } from "@/features/wall/messages";
 
 /** The button at the end of the ledge, with a panel of occasional controls that
  * grows out of it. */
@@ -13,6 +15,7 @@ export default function WallMenu({
   attention: string | null;
   children: (close: () => void) => ReactNode;
 }) {
+  const { menu } = useMessages(messages);
   const panelId = useId();
   const { open, toggle, close, areaRef, panelRef, buttonRef, closeOnBlur } =
     usePopup<HTMLDivElement>();
@@ -24,7 +27,7 @@ export default function WallMenu({
       <div ref={areaRef} onBlur={closeOnBlur}>
         <IconButton
           ref={buttonRef}
-          name="Menu"
+          name={menu}
           badge={attention}
           onPress={toggle}
           size={22}
@@ -44,7 +47,7 @@ export default function WallMenu({
             id={panelId}
             className="wall-menu menu-panel label-card"
             role="dialog"
-            aria-label="Menu"
+            aria-label={menu}
             tabIndex={-1}
             // Closed for the user already, while it is still seen to go: presses reach
             // what is under it.

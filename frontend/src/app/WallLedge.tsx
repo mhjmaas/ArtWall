@@ -18,6 +18,7 @@ import {
   type FilterState,
   type WallState,
 } from "@/lib/wallState";
+import { messages } from "./language/messages";
 
 interface WallLedgeProps {
   state: WallState;
@@ -56,13 +57,14 @@ export default function WallLedge({
   onStep,
   onAddPicture,
 }: WallLedgeProps) {
+  const { ledge } = useMessages(messages);
   const { works } = useMessages(sharedMessages);
   const active = activeFilterCount(filters);
-  let placeholder = "Search artwork";
+  let placeholder = ledge.search;
   if (active > 0) {
-    placeholder = "Add words";
+    placeholder = ledge.addWords;
   } else if (state.catalogTotal) {
-    placeholder = `Search ${state.catalogTotal.toLocaleString("en-GB")} works`;
+    placeholder = ledge.searchWorks(works(state.catalogTotal));
   }
 
   // While new results load, the number before them is closer than none.
@@ -82,7 +84,7 @@ export default function WallLedge({
         type="button"
         className="ledge-logo max-sm:hidden"
         data-away={logoOnWall || undefined}
-        aria-label="Artwall, back to the start of the wall"
+        aria-label={ledge.logo}
         onClick={onHome}
       >
         <Logo />
@@ -107,7 +109,7 @@ export default function WallLedge({
             aria-busy={state.loading}
             onClick={drawer.close}
           >
-            Show {matches}
+            {ledge.show(matches)}
           </button>
           <p className="sr-only" role="status">
             {matches}
@@ -123,7 +125,7 @@ export default function WallLedge({
             aria-controls={drawerId}
             onClick={drawer.openToChoose}
           >
-            {active > 0 ? `Filters, ${active} on` : "Filters"}
+            {ledge.filters(active)}
           </button>
           {scroll.hang && (
             <WallMap

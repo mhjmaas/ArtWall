@@ -34,7 +34,7 @@ import {
   stillAddingAfter,
 } from "./pageOpeners";
 import { useArtworkEntry } from "./useArtworkEntry";
-import { useDetailCheck } from "./useDetailCheck";
+import { useDetailCheck, type ClosedNote } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
 import { useChosenGroup } from "@/features/wall/hooks/useChosenGroup";
 import { useWallData } from "@/features/wall/hooks/useWallData";
@@ -67,7 +67,7 @@ export function useNavigation() {
   const wall = useWallData(startLocation.filters, chosenGroup, anchorRef);
   const { filters, state } = wall;
   // Why the detail page closed by itself.
-  const [closedNote, setClosedNote] = useState<string | null>(null);
+  const [closedNote, setClosedNote] = useState<ClosedNote | null>(null);
   const goingBackRef = useRef(false);
   // An edit may take its artwork out of the result set, which is no surprise then.
   const editedRef = useRef<string | null>(null);
@@ -232,7 +232,7 @@ export function useNavigation() {
     anchorRef.current = centered(artworkId, position, section);
     setView({
       ...WALL,
-      detail: { artworkId, error: null, section },
+      detail: { artworkId, section },
       moved,
       chosen,
       editing,
@@ -304,7 +304,7 @@ export function useNavigation() {
       initialFilters,
       centered(artworkId, positionOf(state, { artworkId })),
     );
-    setView({ ...WALL, detail: { artworkId, error: null } });
+    setView({ ...WALL, detail: { artworkId } });
   };
 
   /** Open the work that a picture became or was already, in the place of adding it. */

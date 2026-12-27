@@ -39,6 +39,7 @@ import { ErrorNotice, WallWords } from "@/components/WallMessage";
 import CuratorNotes from "@/features/curating/CuratorNotes";
 import { useCurating } from "@/features/curating/useCurating";
 import type { SectionId } from "@/lib/wallGroups";
+import { loadProblemText } from "@/lib/wallProblems";
 import { placeLabel } from "@/lib/wallPlaces";
 import type { FilterState, WallState } from "@/lib/wallState";
 
@@ -322,10 +323,10 @@ export default function ArtworkDetail({
       }
       formLedge={!lookup.beside && editActions}
       notice={
-        state.loadError && (
+        state.loadProblem && (
           <ErrorNotice
             className="detail-notice"
-            error={state.loadError}
+            error={loadProblemText(state.loadProblem, sharedWords)}
             retry={{ label: "Try again", run: onReload }}
           />
         )
@@ -339,7 +340,7 @@ export default function ArtworkDetail({
         original={original}
         moved={moved}
         screen={sending.screen}
-        onFrame={framesShowing(frames.frames, shown.id)}
+        onFrame={framesShowing(frames.frames, shown.id, sharedWords)}
         neighbors={form ? {} : neighbors}
         filters={filters}
         onMove={move}

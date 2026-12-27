@@ -1,4 +1,6 @@
 import FrameScreen from "@/components/FrameScreen";
+import { messages } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
 import type { Artwork } from "@/lib/api";
 import { detailPath, followInPage } from "@/lib/navigation/routing";
 import type { FilterState } from "@/lib/wallState";
@@ -17,7 +19,7 @@ export default function OnFrameLink({
   filters: FilterState;
   onOpen: (artworkId: string) => void;
 }) {
-  const label = `On the ${name}: ${artwork.title}. Open it`;
+  const label = useMessages(messages).onFrame(name, artwork.title);
   return (
     <a
       href={detailPath(artwork.id, filters)}

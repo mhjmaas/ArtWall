@@ -15,6 +15,8 @@ import type { Passing } from "@/features/wall/hooks/useWallGlide";
 import { frameOf, motionsOf } from "@/features/wall/lib/hangMotion";
 import { onDetour } from "@/features/wall/lib/glidePlan";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { framesShowing } from "@/lib/frameWords";
 import type { Frame } from "@/lib/framesApi";
 import { sizeInPlace } from "@/lib/thumbnailSize";
@@ -117,6 +119,7 @@ export default function HangingWall({
   onShow,
 }: HangingWallProps) {
   const { scroller, origin, firstGroup, lastGroup } = scroll;
+  const sharedWords = useMessages(sharedMessages);
   const [focused, setFocused] = useState<number | null>(null);
   const [label, setLabel] = useState<WallLabel | null>(null);
 
@@ -264,7 +267,11 @@ export default function HangingWall({
                     : "small"
                 }
                 soon={soon.has(hang.groupOf(place.position))}
-                onFrame={artwork ? framesShowing(frames, artwork.id) : null}
+                onFrame={
+                  artwork
+                    ? framesShowing(frames, artwork.id, sharedWords)
+                    : null
+                }
                 labelled={hang.labels}
                 filters={filters}
                 onOpen={open}

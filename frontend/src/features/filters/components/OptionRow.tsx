@@ -2,7 +2,8 @@ import { useId } from "react";
 import CoverPicture from "./CoverPicture";
 import type { Option } from "@/features/filters/lib/drawerOptions";
 import { ChevronIcon, HeartIcon, SearchIcon } from "@/components/icons";
-import { worksLabel } from "@/lib/wallState";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 interface OptionRowProps<T> {
   option: Option<T>;
@@ -30,6 +31,7 @@ export default function OptionRow<T>({
   onFocus,
 }: OptionRowProps<T>) {
   const { name, detail, count, mark, cover, icon, opens, value } = option;
+  const { works } = useMessages(sharedMessages);
   const countId = useId();
   const included = mark === "included";
   return (
@@ -85,7 +87,7 @@ export default function OptionRow<T>({
         <span className="option-count">{count.toLocaleString("en-GB")}</span>
         <span id={countId} hidden>
           {detail && `in ${detail}, `}
-          {worksLabel(count)}
+          {works(count)}
           {included && ", included with the folder around it"}
         </span>
       </label>

@@ -133,7 +133,7 @@ export function useRandomWork({
   };
 
   const nothing =
-    total === 0 && !loading && !state.loadError && !state.disconnected;
+    total === 0 && !loading && !state.loadProblem && !state.disconnected;
   return {
     open,
     reason: !nothing

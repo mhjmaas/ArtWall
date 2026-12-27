@@ -27,6 +27,8 @@ export interface Writing {
   /** A time of the day, such as 15:40, from seconds since 1970. Rounded up, so that
    * it is not too early. */
   clockTime: (seconds: number) => string;
+  /** How long ago something was, as in "12 minutes ago" and "yesterday". */
+  ago: (count: number, unit: "day" | "hour" | "minute") => string;
   /** A day such as 2027-01-01 as "1 January", in every time zone. */
   dayAndMonth: (day: string) => string;
 }
@@ -49,6 +51,8 @@ function writingIn(locale: string): Writing {
     timeZone: "UTC",
   });
 
+  const past = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+
   const number = (value: number) => numbers.format(value);
   const plural = (count: number, forms: Forms) =>
     forms[rules.select(count)] ?? forms.other;
@@ -69,6 +73,7 @@ function writingIn(locale: string): Writing {
     all: (names) => all.format(names),
     clockTime: (seconds) =>
       clock.format(new Date(Math.ceil(seconds / 60) * 60_000)),
+    ago: (count, unit) => past.format(-count, unit),
     dayAndMonth: (day) => days.format(new Date(`${day}T00:00:00Z`)),
   };
 }

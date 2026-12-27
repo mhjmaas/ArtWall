@@ -1,6 +1,7 @@
 /** What a Frame does, in a few words beside its name. */
 
 import type { Frame } from "./framesApi";
+import type { SharedMessages } from "./language/messages";
 
 /** Whether it is there. */
 export function frameState({ state }: Frame): string {
@@ -33,9 +34,10 @@ export function frameNote(frame: Frame): string {
 export function framesShowing(
   frames: Frame[],
   artworkId: string,
+  words: SharedMessages,
 ): string | null {
   const names = frames
     .filter(({ shows }) => shows?.id === artworkId)
-    .map(({ name }) => `the ${name}`);
-  return names.length > 0 ? names.join(" and ") : null;
+    .map(({ name }) => name);
+  return names.length > 0 ? words.frames(names) : null;
 }

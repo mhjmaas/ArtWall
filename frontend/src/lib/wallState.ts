@@ -6,6 +6,7 @@ import type {
 import type { Kind } from "./completeArtwork";
 import type { StatusFilter } from "./curation";
 import type { Missing, ScanStatus } from "./scanApi";
+import type { Told } from "./told";
 import type { Grouping } from "./wallGroups";
 
 export interface FilterState {
@@ -29,6 +30,33 @@ export type ChangeFilters = (filters: FilterState, typing?: boolean) => void;
 
 export const BATCH_SIZE = 48;
 
+/** What a scan does or did last, for the messages to tell. */
+export type ScanStep =
+  | {
+      step:
+        | "loading"
+        | "ready"
+        | "changing"
+        | "queued"
+        | "scanning"
+        | "failed"
+        | "unreachable";
+    }
+  | { step: "completed"; count: number };
+
+/** Why the last scan failed: what the server told, that nobody answered when it was
+ * asked for, or an error of the request or of what followed the scans. */
+export type ScanProblem =
+  | { why: "told"; told: Told }
+  | { why: "not-started" }
+  | { why: "not-completed" | "unclear"; error: Error };
+
+/** What of the wall could not be loaded, and why. */
+export interface LoadProblem {
+  of: "catalog" | "more";
+  error: Error;
+}
+
 /** What is known about scans of the art root. */
 export interface ScanState {
   scanning: boolean;
@@ -36,8 +64,8 @@ export interface ScanState {
   changing: boolean;
   /** How many artworks the running scan has read. */
   scanned: number;
-  scanStatus: string;
-  scanError: string | null;
+  scanStep: ScanStep;
+  scanProblem: ScanProblem | null;
   /** The last scan that published a snapshot, with its time in milliseconds. */
   lastScan: { count: number; at: number } | null;
   missing: Missing;
@@ -88,7 +116,7 @@ export interface WallState extends ScanState {
   catalogTotal: number | null;
   loading: boolean;
   rescanning: boolean;
-  loadError: string | null;
+  loadProblem: LoadProblem | null;
   /** Counts how often new artwork gave the anchored one another position. */
   anchorMoves: number;
   /** What the last load found out about the anchored artwork. */
@@ -121,9 +149,9 @@ export const initialWallState: WallState = {
   scanning: false,
   changing: false,
   scanned: 0,
-  scanStatus: "Loading catalog…",
-  loadError: null,
-  scanError: null,
+  scanStep: { step: "loading" },
+  loadProblem: null,
+  scanProblem: null,
   lastScan: null,
   missing: { works: 0, copies: 0 },
   staleness: null,
@@ -178,20 +206,6 @@ export function isFiltered(filters: FilterState): boolean {
   return filters.query.trim() !== "" || activeFilterCount(filters) > 0;
 }
 
-function countLabel(count: number): string {
-  return `${count.toLocaleString("en-GB")} ${count === 1 ? "artwork" : "artworks"}`;
-}
-
-/** A count with what is counted, in the singular for one. */
-export function counted(count: number, one: string, many: string): string {
-  return `${count.toLocaleString("en-GB")} ${count === 1 ? one : many}`;
-}
-
-/** A count in the few words that fit on the wall. */
-export function worksLabel(count: number): string {
-  return counted(count, "work", "works");
-}
-
 export function sameCollection(
   left: CollectionOption,
   right: CollectionOption,
@@ -199,34 +213,13 @@ export function sameCollection(
   return left.source === right.source && left.name === right.name;
 }
 
-export function scanCompleteLabel(count: number): string {
-  return `Scan complete — ${countLabel(count)}`;
-}
-
-/** How far a running scan is, or nothing before it has read any artwork. */
-export function scanProgress({ scanned }: ScanState): string {
-  return scanned > 0 ? `${worksLabel(scanned)} so far` : "";
-}
-
-export const CHANGING =
-  "Changes found in your art folder. The wall follows once they are complete.";
-
-export function scanStatusLabel(status: ScanStatus): string {
+export function scanStepOf({ status, changing, count }: ScanStatus): ScanStep {
   // Also during its scan, which is often too short to read other words.
-  if (status.changing) {
-    return CHANGING;
+  if (changing) {
+    return { step: "changing" };
   }
-  if (status.status === "queued") {
-    return "Changes detected — scan queued…";
+  if (status === "completed") {
+    return { step: "completed", count };
   }
-  if (status.status === "scanning") {
-    return "Scanning art root…";
-  }
-  if (status.status === "failed") {
-    return "Scan failed";
-  }
-  if (status.status === "completed") {
-    return scanCompleteLabel(status.count);
-  }
-  return "Catalog ready";
+  return { step: status === "idle" ? "ready" : status };
 }

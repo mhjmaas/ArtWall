@@ -1,48 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import QuestionDialog from "@/components/QuestionDialog";
-import { reasonOf } from "@/lib/requestErrors";
+import { messages } from "@/features/wall/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import { removeMissing, type Missing } from "@/lib/scanApi";
-import { counted, worksLabel } from "@/lib/wallState";
 
 const countOf = ({ works, copies }: Missing) => works + copies;
-
-/** Say what is missing, as in "2 works and 1 copy of another work are missing." */
-function missingLine(missing: Missing): string {
-  const { works, copies } = missing;
-  const ofWorks = works
-    ? counted(copies, "copy of another work", "copies of other works")
-    : counted(copies, "copy of a work", "copies of works");
-  const parts = [works && worksLabel(works), copies && ofWorks].filter(Boolean);
-  const verb = countOf(missing) === 1 ? "is" : "are";
-  return `${parts.join(" and ")} ${verb} missing.`;
-}
-
-function question({ works, copies }: Missing): { title: string; text: string } {
-  const what = [
-    works && counted(works, "missing work", "missing works"),
-    copies && counted(copies, "missing copy", "missing copies"),
-  ].filter(Boolean);
-  const lost =
-    works > 0 &&
-    `What you filled in, your favorites and what the Curator found for ${
-      works === 1 ? "this missing work" : "these missing works"
-    } go, for everybody who uses this Artwall.`;
-  const stays =
-    copies > 0 &&
-    (copies === 1
-      ? "The work of the missing copy stays, without the mark of that folder."
-      : "The works of the missing copies stay, without the marks of those folders.");
-  return {
-    title: `Remove ${what.join(" and ")} for good?`,
-    text: [
-      lost,
-      stays,
-      "This cannot be undone. If a drive is not connected, connect it instead.",
-    ]
-      .filter(Boolean)
-      .join(" "),
-  };
-}
 
 interface MissingWorksProps {
   missing: Missing;
@@ -59,10 +23,12 @@ export default function MissingWorks({
   disconnected,
   onGone,
 }: MissingWorksProps) {
+  const words = useMessages(messages).missing;
+  const sharedWords = useMessages(sharedMessages);
   // The numbers that the question tells, which stay while more go missing.
   const [asked, setAsked] = useState<Missing | null>(null);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
   const shownRef = useRef(false);
   const unavailable = busy || disconnected;
   const count = countOf(missing);
@@ -85,7 +51,7 @@ export default function MissingWorks({
     try {
       await removeMissing(told);
     } catch (reason: unknown) {
-      setProblem(reasonOf(reason));
+      setProblem(asError(reason));
     } finally {
       setBusy(false);
     }
@@ -95,11 +61,7 @@ export default function MissingWorks({
     <>
       {count > 0 && (
         <div className="menu-missing">
-          <p>
-            {missingLine(missing)} Artwall keeps what it knows about{" "}
-            {count === 1 ? "it" : "them"} for when{" "}
-            {count === 1 ? "it is" : "they are"} back.
-          </p>
+          <p>{words.told(missing)}</p>
           <button
             type="button"
             className="text-link"
@@ -111,21 +73,22 @@ export default function MissingWorks({
               }
             }}
           >
-            {busy ? "Removing…" : "Remove for good"}
+            {busy ? words.removing : words.remove}
           </button>
           {problem && (
             <p role="alert" className="menu-missing-problem">
-              {problem}
+              {reasonOf(problem, sharedWords)}
             </p>
           )}
         </div>
       )}
       {asked !== null && count > 0 && (
         <QuestionDialog
-          {...question(asked)}
-          keepLabel={countOf(asked) === 1 ? "Keep it" : "Keep them"}
+          title={words.question(asked)}
+          text={words.warning(asked)}
+          keepLabel={words.keep(countOf(asked))}
           onKeep={() => setAsked(null)}
-          confirmLabel="Remove for good"
+          confirmLabel={words.remove}
           onConfirm={() => void remove(asked)}
         />
       )}

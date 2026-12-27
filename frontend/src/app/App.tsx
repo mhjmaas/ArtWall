@@ -25,8 +25,10 @@ import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import { forgetEveryDraft } from "@/features/edit/drafts";
 import { useAdding } from "./useAdding";
+import { messages } from "./language/messages";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
+import { useMessages } from "@/hooks/useMessages";
 import { useFrames } from "@/hooks/useFrames";
 import { useChosenRows } from "@/features/wall/hooks/useChosenRows";
 import { useLights } from "@/features/wall/hooks/useLights";
@@ -35,6 +37,7 @@ import { useRandomWork } from "@/features/random-work/useRandomWork";
 import { initialFilters, type FilterState } from "@/lib/wallState";
 
 export default function App() {
+  const { back, menu, names, notFound } = useMessages(messages);
   const navigation = useNavigation();
   const { wall, changeFilters } = navigation;
   const { state, filters } = wall;
@@ -117,17 +120,17 @@ export default function App() {
         artworkId === null
           ? adding
             ? {
-                label: "Back to your picture",
+                label: back.toPicture,
                 href: addingInSetup
                   ? firstAddingPath(filters)
                   : addingPath(filters),
               }
-            : { label: "Back to the wall", href: wallPath(filters) }
+            : { label: back.toWall, href: wallPath(filters) }
           : {
               // After a reload, the form is not there any more.
               label: navigation.view.editing
-                ? "Back to editing"
-                : "Back to the artwork",
+                ? back.toEditing
+                : back.toArtwork,
               href: detailPath(artworkId, filters),
             }
       }
@@ -165,7 +168,7 @@ export default function App() {
   if (curator) {
     return (
       <CuratorPage
-        back={{ label: "Back to the wall", href: wallPath(filters) }}
+        back={{ label: back.toWall, href: wallPath(filters) }}
         onClose={navigation.closePage}
         onOpenModel={() => navigation.openSetupFromCurator(MODEL_PART)}
         onCurateAgain={() => {
@@ -254,21 +257,21 @@ export default function App() {
         curatingAgain={curatingAgain}
         onCuratingAgainChange={setCuratingAgain}
         curatorLink={{
-          name: "Curator",
+          name: names.curator,
           href: curatorPath(filters),
           onOpen: navigation.openCurator,
         }}
         finishLink={
           progress?.step && !progress.finished
             ? {
-                name: "Finish setting up",
+                name: menu.finishSetup,
                 href: firstSetupPath(filters),
                 onOpen: navigation.openFirstSetup,
               }
             : null
         }
         settingsLink={{
-          name: "Settings",
+          name: names.settings,
           href: setupPath(filters),
           onOpen: navigation.openSetup,
         }}
@@ -293,8 +296,8 @@ export default function App() {
         <WallWords
           heading="h1"
           role="alert"
-          title="This artwork could not be found"
-          text={detail.error ?? undefined}
+          title={notFound.title}
+          text={notFound.wrongAddress}
         />
       </DetailPage>
     );

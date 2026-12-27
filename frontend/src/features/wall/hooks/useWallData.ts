@@ -7,7 +7,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { requestArtworkPage, type Artwork } from "@/lib/api";
-import { errorMessage } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import { groupOfFilters } from "@/lib/filterGrouping";
 import type { Grouping } from "@/lib/wallGroups";
 import { filterSearch } from "@/lib/navigation/filterParameters";
@@ -163,7 +163,7 @@ export function useWallData(
         sections,
         catalogTotal: isFiltered(current.filters) ? catalogTotal : first.works,
         loading: false,
-        loadError: null,
+        loadProblem: null,
         anchorCheck: checkAnchor(stateRef.current, shift),
       };
       knownSectionsRef.current = sections;
@@ -188,7 +188,7 @@ export function useWallData(
         requestsRef.current = new AbortController();
         update({
           loading: false,
-          loadError: `The catalog could not be loaded. ${errorMessage(error)}`,
+          loadProblem: { of: "catalog", error: asError(error) },
         });
       }
     }
@@ -235,7 +235,7 @@ export function useWallData(
         return;
       }
       const batches = new Map(stateRef.current.batches).set(batch, page.items);
-      update({ batches, loadError: null });
+      update({ batches, loadProblem: null });
       fillRef.current();
     } catch (error: unknown) {
       if (!signal.aborted) {
@@ -245,7 +245,7 @@ export function useWallData(
           return;
         }
         update({
-          loadError: `More artwork could not be loaded. ${errorMessage(error)}`,
+          loadProblem: { of: "more", error: asError(error) },
         });
       }
     }
@@ -320,7 +320,7 @@ export function useWallData(
       works: 0,
       group: groupFor(next),
       sections: null,
-      loadError: null,
+      loadProblem: null,
     });
     if (typing) {
       // What is on its way is for other words.

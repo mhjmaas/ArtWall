@@ -7,6 +7,7 @@ import {
 import type { Hang } from "@/features/wall/lib/hang";
 import type { WallPosition } from "@/features/wall/lib/wallPosition";
 import type { WallSection } from "@/lib/wallSections";
+import { messages } from "@/features/wall/messages";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 
@@ -80,6 +81,7 @@ export default function WallMap({
   bySection,
   onJump,
 }: WallMapProps) {
+  const { map } = useMessages(messages);
   const { places } = useMessages(sharedMessages);
   const { sections, count } = hang;
   // A new hang may be shorter than the one before it.
@@ -136,8 +138,8 @@ export default function WallMap({
         min={1}
         max={count}
         value={current + 1}
-        aria-label="Position along the wall"
-        aria-valuetext={`${label}, ${name}`}
+        aria-label={map.name}
+        aria-valuetext={map.place(label, name)}
         onChange={(event) => onJump(event.target.valueAsNumber - 1)}
         onKeyDown={jumpByPage}
       />

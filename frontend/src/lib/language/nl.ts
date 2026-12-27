@@ -2,14 +2,18 @@ import { codes } from "./codes/nl";
 import type { en } from "./en";
 import { nl as headings } from "./headings/nl";
 import { nl as labels } from "./labels/nl";
+import { nl as wall } from "./wall/nl";
 import { dutch } from "./writing";
 
-const { counted, number, plural } = dutch;
+const { all, counted, number, plural } = dutch;
 
 export const nl: typeof en = {
   codes,
   labels,
   headings,
+  wall,
+  tryAgain: "Opnieuw proberen",
+  pictureUnavailable: "Afbeelding niet beschikbaar",
   works: (count) => counted(count, { one: "werk", other: "werken" }),
   places: {
     position: (place, total) => `${number(place)} van ${number(total)}`,
@@ -27,6 +31,7 @@ export const nl: typeof en = {
     failed: (status) => `Het verzoek is mislukt (${status}).`,
     noAnswer: () => "Er kwam geen bruikbaar antwoord van Artwall.",
   },
+  frames: (names) => all(names),
   markChoice: {
     folder: {
       kinds: labels.kinds,

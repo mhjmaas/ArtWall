@@ -44,11 +44,16 @@ What holds for every language comes first, and then what Dutch makes of it.
 | favorite | "**Favoriet**", "**Favorieten**" |
 | saved search | "**Opgeslagen zoekopdracht**", "Opslaan als collectie" |
 | Group the wall by | "**Muur indelen op**: Map, Stijl, Kunstenaar, Jaar, Tag, Collectie" |
+| Appearance | "**Weergave**: Licht, Donker, Auto" |
 | Step closer, Step back | "**Dichterbij**", "**Verder weg**" |
 | Random work | "**Willekeurig werk**" |
 | crop | "**Bijsnijden** tot 16:9", "Deze **uitsnede**" |
 | Frame | "**De Frame** geeft geen antwoord", "Kies **een andere** Frame", as "de tv" |
 | mat | "**Passe-partout**", "Zonder passe-partout" |
+| to scan, Rescan art | "Je kunst wordt **bekeken**…", "Kunst **opnieuw bekijken**". Never "scannen" |
+| missing work, missing copy | "2 **ontbrekende werken**", "1 **ontbrekende kopie**" |
+| Artwall cannot be reached | "Artwall is niet **bereikbaar**" |
+| Remove for good, This cannot be undone | "**Definitief verwijderen**", "Je kunt dit niet ongedaan maken." |
 | translation | "**Vertaling**", "Stoppen met vertalen" |
 | Settings, Start over | "**Instellingen**", "Opnieuw beginnen" |
 | catalog, keys | "Met een lege **catalogus**", "Je instellingen en **sleutels**" |

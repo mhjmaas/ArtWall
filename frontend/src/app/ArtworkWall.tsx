@@ -40,7 +40,12 @@ import Menu from "./Menu";
 import { useWallDrawer } from "./useWallDrawer";
 import WallLedge from "./WallLedge";
 import OnFrameLink from "@/features/wall/components/OnFrameLink";
-import { EmptyWallMessage, PassingNotice, WallNotice } from "@/components/WallMessage";
+import {
+  EmptyWallMessage,
+  PassingNotice,
+  ScanWords,
+  WallNotice,
+} from "@/components/WallMessage";
 import { sizeInPlace } from "@/lib/thumbnailSize";
 import type { Grouping } from "@/lib/wallGroups";
 import { wallSections, type WallSection } from "@/lib/wallSections";
@@ -52,6 +57,8 @@ import {
   type FilterState,
   type WallState,
 } from "@/lib/wallState";
+import { messages } from "./language/messages";
+import type { ClosedNote } from "./useDetailCheck";
 
 const DRAWER_ID = "filter-drawer";
 
@@ -77,7 +84,7 @@ interface ArtworkWallProps {
   rearranging: boolean;
   onAnchor: () => void;
   /** Why the detail page closed by itself, for a while after it did. */
-  closedNote: string | null;
+  closedNote: ClosedNote | null;
   onClosedNoteRead: () => void;
   /** Whether the filter drawer is open. */
   finding: boolean;
@@ -163,6 +170,7 @@ export default function ArtworkWall({
   };
   const loadedOptions = useFilterOptions(drawer.open, state.snapshot);
   const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
+  const { closed, wall } = useMessages(messages);
   const sharedWords = useMessages(sharedMessages);
   // Memoized, because hanging thousands of sections again takes a while.
   const sections = useMemo((): WallSection[] => {
@@ -227,7 +235,7 @@ export default function ArtworkWall({
   const wordsGoing = useLingering(empty !== null, wordsRef);
   const words = empty ?? (wordsGoing ? saidRef.current : null);
   // Then the words on the empty wall are about that already.
-  const unloaded = state.disconnected || state.loadError !== null;
+  const unloaded = state.disconnected || state.loadProblem !== null;
 
   const stepTo = (rows: Rows) => {
     glideToNewPlaces(pageRef.current, settling("--duration-lift"), () => {
@@ -338,14 +346,14 @@ export default function ArtworkWall({
       <main className="relative min-h-0 flex-1" inert={drawer.covering || goingHome}>
         <h1 className="sr-only">Artwall</h1>
         <p id="scan-status" role="status" className="sr-only">
-          {state.scanStatus}
+          <ScanWords step={state.scanStep} />
         </p>
         <section
           ref={scroll.setWall}
           id="wall"
           className={`absolute inset-0 ${drawer.besideWall ? "wall-beside-drawer" : ""}`}
           onClick={drawer.besideWall ? closeFromWall : undefined}
-          aria-label="Artwork wall"
+          aria-label={wall}
           aria-busy={state.loading || isScanning(state)}
         >
           {hang && (
@@ -384,7 +392,7 @@ export default function ArtworkWall({
         {drop.several > 0 ? (
           <SeveralNotice {...drop} />
         ) : closedNote ? (
-          <PassingNotice text={closedNote} onPassed={onClosedNoteRead} />
+          <PassingNotice text={closed[closedNote]} onPassed={onClosedNoteRead} />
         ) : random.error && !random.reason ? (
           <RandomNotice random={random} className="wall-notice" />
         ) : (
