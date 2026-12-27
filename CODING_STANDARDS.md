@@ -29,6 +29,31 @@ Where code lives, so that a file is found by its name and the folder it is in. T
 
 Code that was written before this section is brought into line one part at a time. Review a diff for what it adds or moves; do not move code in passing within an unrelated change.
 
+## Words for users
+
+Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-than-one-language.md)), so **no component and no server module has a sentence for users of its own.** That goes for names for screen readers too. The logs, and what goes to the Curator's model, are in English. Code from before this section moves one part at a time.
+
+### Messages
+
+- **A feature has its messages in `en.ts` and `nl.ts`**, and `messages.ts` puts them together, as in `features/folders/`. A large feature can have them for each of its subfolders. Shared parts have theirs in `lib/language/`.
+- **A component gets them with `useMessages(messages)`**, and the shared ones with `useMessages(sharedMessages)`. A module without React gets the words as a parameter, and does not keep them.
+- **A message is a text, or a function of its values.** It is a whole sentence: no component joins pieces, adds a full stop, or chooses between forms for a number. A message with a link gets a function that makes it, in `en.tsx`: `noSource: (link) => <>No source has it. {link("Add one")}.</>`.
+- **Numbers, plurals, times, days, and lists** are written by `english` and `dutch` of `lib/language/writing.ts`, inside the message. `en-GB` and `toLocaleString` are nowhere else.
+- **State keeps what happened, and not its words**, or they stay behind after a switch: keep an error with `asError`, and show it with `reasonOf(error, shared)`.
+- **Dutch follows [`docs/languages/nl.md`](docs/languages/nl.md).** A word that is missing there is added to it.
+
+### Codes
+
+What the server tells a user is a code with values, which the browser makes words of. To add one:
+
+1. Add it to `backend/src/artwall/core/codes.json`, in the group of its package, with an example of each of its values. The example tells what kind of value it is, also inside a list or an object, so a list has one thing in it. No two groups have the same code. Its name says what happened, in small letters with hyphens. A name of what was wrong lets the message say more than "invalid".
+2. Tell it: `raise refused(404, "folder-not-there", folder=folder)` in a router, `raise problem(told("…", most=200))` in the check of a field, `refused_field("title", told("…"))` for a field that only the stored data can refuse, or `told("…")` as a part of an answer. The code and the names of its values stand in the call itself, because `tests/core/test_codes_in_use.py` reads them there. Every value of a code is always told: when one can be missing, that is a code of its own.
+3. Give it words in `frontend/src/lib/language/codes/en.ts` and `nl.ts`. The type check fails until both have them. When a group gets long, it moves to `codes/<group>/en.ts` and `nl.ts`, as `export const lookup: WordsOf<"lookup"> = {…}`, and `codes/en.ts` names it: `{ lookup, folders: {…} }`. Never spread one group into another, because a code that is in both would be lost without a word.
+
+A form that has moved gives its messages to `fieldProblems(error, shared)`. It then shows the words of a code, and not the `msg` for programmers beside it.
+
+**A code of a release is never removed, and never gets another meaning or other values.** `tests/core/test_codes.py` compares those that a release recorded. A new meaning is a new code. Until its first release, a code can still change.
+
 ## Maximum file size
 
 There is no universal industry maximum source-file size. PEP 8 discusses line length, not file length; TypeScript does not impose a file-size limit. Artwall uses a two-level maintainability budget:
@@ -116,11 +141,11 @@ frontend/src/
   features/       one folder per feature (wall, filters, detail, edit, lookup, sending, …); the Layout table in AGENTS.md lists them
   components/     components that more than one feature uses
   hooks/          hooks that more than one feature uses
-  lib/            shared code without React: the API client and its types, the address and browser history, caches, text and keyboard helpers
+  lib/            shared code without React: the API client and its types, the languages, the address and browser history, caches, text and keyboard helpers
   styles/         global CSS: tokens, fonts, surfaces, and shared controls
 ```
 
-- **A feature folder holds everything that only that feature uses**: its components, hooks, plain modules, its `api.ts` for its requests, and its stylesheet (`wall.css`). Its files sit flat until there are about 20. Then it gets `components/`, `hooks/`, and `lib/` subfolders, and only the ones it needs.
+- **A feature folder holds everything that only that feature uses**: its components, hooks, plain modules, its `api.ts` for its requests, its messages, and its stylesheet (`wall.css`). Its files sit flat until there are about 20. Then it gets `components/`, `hooks/`, and `lib/` subfolders, and only the ones it needs.
 - **Imports point one way: shared → features → app.** `components/`, `hooks/`, `lib/`, and `styles/` import no feature. A feature imports no other feature. When two features need the same code, move it to the shared folders. When a screen combines features, compose them in `app/`. ESLint's `import/no-restricted-paths` enforces both rules, with one zone per feature.
 - **Imports use the `@/` alias** for `src/` (`@/lib/api`, `@/features/edit/useEditing`), configured in both `tsconfig.json` and `vite.config.ts`. Use a relative `./` import only within the same folder.
 - **No `index.ts` barrel files.** Bulletproof React has stopped recommending them, because they get in the way of Vite's tree-shaking. Import each file directly.

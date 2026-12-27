@@ -1,8 +1,7 @@
-/** The rows of the folder list, and what they say. */
+/** The rows of the folder list. */
 
 import { folderName, parentOf } from "@/lib/wallSections";
-import { counted } from "@/lib/wallState";
-import type { Folder, KindCounts } from "./api";
+import type { Folder } from "./api";
 
 /** A folder as the list shows it. */
 export interface FolderRow {
@@ -19,7 +18,8 @@ export interface FolderRow {
  */
 export function visibleRows(
   folders: Folder[],
-  root: string,
+  /** What the art root is called. */
+  artRoot: string,
   open: ReadonlySet<string>,
 ): FolderRow[] {
   const parents = new Set(
@@ -35,37 +35,9 @@ export function visibleRows(
       const { path } = folder;
       return {
         folder,
-        name: path ? folderName(path) : `All of ${root}`,
+        name: path ? folderName(path) : artRoot,
         depth: path ? path.split("/").length : 0,
         hasFolders: path !== "" && parents.has(path),
       };
     });
-}
-
-/** How many pictures a folder has, and how many of them are of another kind: by the
- * user's choice, or because of a copy in another folder. */
-export function countText(folder: Folder): string {
-  const { count, own, by_other_folder: byOthers } = folder;
-  return [
-    count.toLocaleString("en-GB"),
-    own && `${own.toLocaleString("en-GB")} set by you`,
-    byOthers && `${byOthers.toLocaleString("en-GB")} set by another folder`,
-  ]
-    .filter(Boolean)
-    .join(", ");
-}
-
-/** How many works are art, and that the rest is never sent to a model. */
-export function summaryText(summary: KindCounts): string {
-  const art = `${counted(summary.art, "work", "works")} of art for the Curator.`;
-  const rest = [
-    summary["ai-image"] &&
-      counted(summary["ai-image"], "AI image", "AI images"),
-    summary.other && counted(summary.other, "other picture", "other pictures"),
-  ].filter(Boolean);
-  if (rest.length === 0) {
-    return art;
-  }
-  const one = summary["ai-image"] + summary.other === 1;
-  return `${art} ${rest.join(" and ")} ${one ? "is" : "are"} never sent to a model.`;
 }

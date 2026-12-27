@@ -50,7 +50,7 @@ where = ["src"]
 include = ["artwall*"]
 
 [tool.setuptools.package-data]
-artwall = ["static/*", "static/assets/*", "artworks/*.toml", "sending/samsung/LICENSE"]
+artwall = ["static/*", "static/assets/*", "core/codes.json", "artworks/*.toml", "sending/samsung/LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

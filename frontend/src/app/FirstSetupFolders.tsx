@@ -1,7 +1,9 @@
 import FileNamesRow from "@/features/file-names/FileNamesRow";
 import FoldersPanel from "@/features/folders/FoldersPanel";
+import { messages } from "@/features/folders/messages";
 import { useFolders } from "@/features/folders/useFolders";
 import StepPanel from "@/features/first-setup/StepPanel";
+import { useMessages } from "@/hooks/useMessages";
 
 interface FirstSetupFoldersProps {
   /** The catalog's snapshot, which changes while art is copied. */
@@ -15,12 +17,10 @@ export default function FirstSetupFolders({
   snapshot,
   onAddAnother,
 }: FirstSetupFoldersProps) {
+  const { part } = useMessages(messages);
   const folders = useFolders(snapshot);
   return (
-    <StepPanel
-      title="What is in each folder"
-      hint="A folder follows the one around it until you mark it."
-    >
+    <StepPanel title={part.title} hint={part.hint}>
       <FoldersPanel marks={folders} />
       {onAddAnother && (
         <button

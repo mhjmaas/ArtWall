@@ -8,8 +8,15 @@ export default defineConfig(({ command }) => ({
   base: command === "build" ? "./" : "/",
   plugins: [react(), tailwindcss()],
   resolve: {
-    // "@/lib/api" is src/lib/api, as tsconfig.json's paths say.
-    alias: { "@": "/src" },
+    // As tsconfig.json's paths say.
+    alias: {
+      "@": "/src",
+      // The codes that the server tells, which the frontend has words for.
+      "@artwall/codes.json": decodeURIComponent(
+        new URL("../backend/src/artwall/core/codes.json", import.meta.url)
+          .pathname,
+      ),
+    },
   },
   server: {
     proxy: {

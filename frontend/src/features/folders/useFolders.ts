@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import type { Kind } from "@/lib/completeArtwork";
 import { markFolder, requestFolders, type Folders } from "./api";
 
 export interface FolderMarks {
   /** Null until they have loaded. */
   folders: Folders | null;
-  loadError: string | null;
+  loadError: Error | null;
   reload: () => void;
   /** Why the last mark was not saved. */
-  markError: string | null;
+  markError: Error | null;
   /** A mark is being saved. */
   marking: boolean;
   /** How many marks were saved, so that others can follow. */
@@ -24,8 +24,8 @@ export function useFolders(
   snapshot?: number | null,
 ): FolderMarks {
   const [folders, setFolders] = useState<Folders | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [markError, setMarkError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [markError, setMarkError] = useState<Error | null>(null);
   const [waiting, setWaiting] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const [marked, setMarked] = useState(0);
@@ -45,7 +45,7 @@ export function useFolders(
         }
       } catch (reason: unknown) {
         if (!signal.aborted) {
-          setLoadError(reasonOf(reason));
+          setLoadError(asError(reason));
         }
       }
     };
@@ -59,7 +59,7 @@ export function useFolders(
       setMarkError(null);
       setMarked((count) => count + 1);
     } catch (reason: unknown) {
-      setMarkError(`The mark could not be saved. ${reasonOf(reason)}`);
+      setMarkError(asError(reason));
     } finally {
       setWaiting((count) => count - 1);
     }

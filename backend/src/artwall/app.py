@@ -9,6 +9,7 @@ from functools import partial
 
 import httpx
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 
 from artwall.adding.alike.making import PrintMaker
@@ -23,6 +24,7 @@ from artwall.catalog.files.adding import ArtAdder
 from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
+from artwall.core.form_input import tell_wrong_request
 from artwall.core.server_log import show_server_log
 from artwall.core.settings_file import UnreadableSettingsError
 from artwall.curator.connection import Limits
@@ -252,6 +254,7 @@ def create_app(
             thumbnails.files.close()
 
     app = FastAPI(title="Artwall", lifespan=lifespan)
+    app.add_exception_handler(RequestValidationError, tell_wrong_request)
     app.state.settings = settings
     app.state.catalog = catalog
     app.state.scan_manager = scan_manager

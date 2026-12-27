@@ -1,23 +1,29 @@
 import { useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 import FolderItem from "./FolderItem";
-import { summaryText, visibleRows } from "./folderList";
+import { visibleRows } from "./folderList";
+import { messages } from "./messages";
 import type { FolderMarks } from "./useFolders";
 
 /** The folders of the art root, each marked as art, AI images, or other. */
 export default function FoldersPanel({ marks }: { marks: FolderMarks }) {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   const { folders } = marks;
 
   if (!folders) {
     return marks.loadError ? (
       <div className="folders-problem" role="alert">
-        <p>The folders could not be loaded. {marks.loadError}</p>
+        <p>{words.notLoaded(reasonOf(marks.loadError, shared))}</p>
         <button type="button" className="button" onClick={marks.reload}>
-          Try again
+          {words.tryAgain}
         </button>
       </div>
     ) : (
-      <p role="status">Loading folders…</p>
+      <p role="status">{words.loading}</p>
     );
   }
 
@@ -29,14 +35,19 @@ export default function FoldersPanel({ marks }: { marks: FolderMarks }) {
     setOpen(next);
   };
 
+  const rows = visibleRows(
+    folders.folders,
+    words.artRoot(folders.root),
+    open,
+  );
   return (
     <>
       <ul
         className="folder-list"
-        aria-label="Folders"
+        aria-label={words.list}
         aria-busy={marks.marking}
       >
-        {visibleRows(folders.folders, folders.root, open).map((row) => (
+        {rows.map((row) => (
           <FolderItem
             key={row.folder.path}
             row={row}
@@ -47,11 +58,11 @@ export default function FoldersPanel({ marks }: { marks: FolderMarks }) {
         ))}
       </ul>
       <p className="folders-summary" role="status">
-        {summaryText(folders.summary)}
+        {words.summary(folders.summary)}
       </p>
       {marks.markError && (
         <p className="folders-problem" role="alert">
-          {marks.markError}
+          {words.notMarked(reasonOf(marks.markError, shared))}
         </p>
       )}
     </>

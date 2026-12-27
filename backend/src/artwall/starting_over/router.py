@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body
 
 from artwall.catalog.emptying import CatalogNotEmptiedError
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
 from artwall.starting_over.schemas import StartOverInput
 from artwall.starting_over.starting_over import NotEverythingRemovedError, StartingOver
@@ -23,17 +24,8 @@ def create_starting_over_router(starting_over: StartingOver) -> APIRouter:
         try:
             await starting_over.start_over(settings_too=settings_too)
         except CatalogNotEmptiedError as error:
-            raise HTTPException(
-                500,
-                "Artwall could not save a copy of your catalog, so it did not start"
-                " over. Your catalog, settings and keys are as they were. The disk"
-                " may be full.",
-            ) from error
+            raise refused(500, "catalog-not-copied") from error
         except NotEverythingRemovedError as error:
-            raise HTTPException(
-                500,
-                "Your catalog is empty now, but Artwall could not remove everything"
-                " else. Try again.",
-            ) from error
+            raise refused(500, "not-everything-removed") from error
 
     return router

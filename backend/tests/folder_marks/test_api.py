@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
 from support.client import rescan
@@ -290,9 +291,34 @@ def test_a_mark_is_for_a_folder_with_art_and_one_of_three_kinds(
             "/api/folders/mark", json={"folder": folder, "kind": "art"}
         )
         assert response.status_code == 404, folder
+        assert response.json()["detail"] == {
+            "code": "folder-not-there",
+            "values": {"folder": folder},
+        }
     response = client.put("/api/folders/mark", json={"folder": "", "kind": "poster"})
     assert response.status_code == 422
+    [refused] = response.json()["detail"]
+    assert (refused["loc"], refused["code"]) == (["body", "kind"], "not-accepted")
     assert _folders(client)["summary"]["other"] == 3
+
+
+@pytest.mark.parametrize("body", ["", "{broken"], ids=["empty", "broken"])
+def test_a_request_that_cannot_be_read_is_told_as_any_other(
+    client: TestClient, body: str
+) -> None:
+    response = client.put(
+        "/api/folders/mark",
+        content=body,
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert response.status_code == 422
+    [refused] = response.json()["detail"]
+    assert (refused["loc"][0], refused["code"], refused["values"]) == (
+        "body",
+        "not-accepted",
+        {},
+    )
 
 
 def test_works_that_move_into_the_art_root_leave_it_other(

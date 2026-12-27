@@ -8,10 +8,12 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
+from artwall.catalog.emptying import COPY_NAME
 from artwall.lookup.contact import ContactStore
 from pages.first_setup import heading, step_count
 from pages.home_assistant import expect_heading, inside, opened_panel
-from pages.setup import holds, mark, opened_setup
+from pages.language import speak, words_in
+from pages.setup import holds, mark, opened_setup, part_card
 from pages.starting_over import (
     SETTINGS_TOO,
     ask_to_start_over,
@@ -134,3 +136,70 @@ def test_on_phones_and_tablets_it_fits(
 
         assert width <= screen["width"]
         expect(ask_to_start_over(page)).to_be_in_viewport(ratio=1)
+
+
+def test_in_dutch_no_english_is_left(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with opened_setup(browser, art_root, tmp_path / "data") as page:
+        open_start_over(page)
+        english = everything_said(page, "Start over")
+        speak(page, "nl")
+        page.reload()
+
+        dutch = everything_said(page, "Opnieuw beginnen")
+
+        assert english & dutch == set()
+        assert {
+            "Met een lege catalogus",
+            "Wat verdwijnt",
+            "Alles houden",
+            "Opnieuw beginnen met een lege catalogus?",
+            (
+                "Je catalogus is nu leeg, maar Artwall kon de rest niet verwijderen."
+                " Probeer het opnieuw."
+            ),
+        } <= dutch
+
+
+def everything_said(page: Page, start: str) -> set[str]:
+    """Return all words of Start over, with both questions and an error."""
+    card = part_card(page)
+    begin = card.get_by_role("button", name=start)
+    begin.wait_for()
+    said = words_in(card) | words_in(page.locator(".setup-pick[aria-current=page]"))
+    page.route(
+        "**/api/start-over",
+        lambda route: route.fulfill(
+            status=500,
+            json={"detail": {"code": "not-everything-removed", "values": {}}},
+        ),
+    )
+    for settings_too in (True, False):
+        card.get_by_role("checkbox").set_checked(settings_too)
+        begin.click()
+        question = page.get_by_role("alertdialog")
+        said |= words_in(question)
+        question.get_by_role("button", name=start).click()
+        expect(page.get_by_role("alert")).to_be_visible()
+        said |= words_in(card)
+    return said
+
+
+def test_the_servers_reason_shows_in_words(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    data_dir = tmp_path / "data"
+    with opened_setup(browser, art_root, data_dir) as page:
+        # As a disk that is full, it does not take the copy.
+        (data_dir / COPY_NAME).mkdir()
+        with page.expect_response("**/api/folders/mark"):
+            mark(page, "Albums", "Art")
+        open_start_over(page)
+
+        ask_to_start_over(page).get_by_role("button", name="Start over").click()
+
+        expect(page.get_by_role("alert")).to_have_text(
+            "Artwall could not save a copy of your catalog, so it did not start over."
+            " Your catalog, settings and keys are as they were. The disk may be full."
+        )

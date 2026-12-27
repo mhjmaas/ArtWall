@@ -1,0 +1,12 @@
+{
+  "requests": {
+    "not-accepted": {}
+  },
+  "folders": {
+    "folder-not-there": { "folder": "Albums/Nested" }
+  },
+  "starting-over": {
+    "catalog-not-copied": {},
+    "not-everything-removed": {}
+  }
+}

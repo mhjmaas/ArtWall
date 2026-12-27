@@ -18,7 +18,8 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@artwall/codes.json": ["../backend/src/artwall/core/codes.json"]
     }
   },
   "include": ["src", "vite.config.ts"]

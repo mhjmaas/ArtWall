@@ -12,7 +12,12 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const built = join(root, "backend", "src", "artwall", "static", "index.html");
-const sources = [join(root, "frontend"), join(root, "pnpm-lock.yaml")];
+const sources = [
+  join(root, "frontend"),
+  join(root, "pnpm-lock.yaml"),
+  // The frontend has words for every code of the server.
+  join(root, "backend", "src", "artwall", "core", "codes.json"),
+];
 
 function newest(path) {
   const stat = statSync(path, { throwIfNoEntry: false });

@@ -1,6 +1,6 @@
 # Adding a language
 
-What a language after English and Dutch brings, who reads it, and when it can be released. Nothing of this is built yet, so the files and commands follow later.
+What a language after English and Dutch brings, who reads it, and when it can be released. Only a first part of this is built, so most of the files and commands follow later.
 
 Any language in Latin letters can be added this way. Another script also needs a font, and a language without spaces between words needs other ways to compare titles and to tell which language a text is in. That is a project of its own.
 
@@ -9,7 +9,7 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Part | What it is |
 | --- | --- |
 | Its page | The rules and words of the language, with the same parts as [`nl.md`](nl.md). Start here |
-| The text | Every message of the interface and of Artwall's own sentences, the starter lists with their sentences, and the options page in Home Assistant |
+| The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, and the language in `lib/language/language.ts` and `writing.ts`. The type check names what is missing. Also the starter lists with their sentences, and the options page in Home Assistant |
 | Small words | About 30 of the most usual ones, such as "the", "and", and "is", by which Artwall tells the language of a text |
 | Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger" |
 | Words for nobody | "Unknown", "anonymous", and "unknown artist" |

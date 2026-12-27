@@ -4,6 +4,8 @@ The interface uses this API, and so can other programs. It has no login of its o
 
 An Artwork ID, or the name of a saved search, a style, a tag, a collection, or a file to add, can go into an address as it is, percent-encoded. The interface writes it as `~` with its UTF-8 bytes in base64url, because some proxies change an address on the way ([ADR 6](adr/0006-one-image-for-docker-and-home-assistant.md)).
 
+**What goes wrong** is told as a code with values, for a program to act on and for the interface to put into words: `detail` is `{"code": "folder-not-there", "values": {"folder": "Prints"}}`. When fields of a request are not right, or it cannot be read at all, the answer has status 422, and `detail` is a list with for each field its `loc`, such as `["body", "kind"]`, and its own `code` and `values`. `not-accepted` is a body that cannot be read, a value of the wrong kind, a field that is missing, or one that Artwall does not know, and the `type` and `msg` beside it tell a programmer which. [`codes.json`](../backend/src/artwall/core/codes.json) lists every code in groups, with an example of its values. A code keeps its meaning in later versions. Where this page still names a `msg`, a `message`, or words in `detail`, that part has not moved to codes yet.
+
 ## Scanning
 
 - `POST /api/rescan` reads every file and atomically replaces the catalog snapshot, but for files that are unfinished, and returns the status of the finished scan.
@@ -13,7 +15,7 @@ An Artwork ID, or the name of a saved search, a style, a tag, a collection, or a
 
 ## Starting over
 
-- `POST /api/start-over` accepts `{"settings_too": false}`, which has to be told. It empties the catalog and starts the first-time setup and a scan, without waiting for the scan. With `true`, the Curator's model, the sources, the contact address, and the Frames go too, with their keys. Pictures to add always go, but for one that is arriving or being saved right then. It first saves the catalog as `catalog-before-start-over.sqlite3` in the data folder, in place of an earlier copy, unless nobody did anything since the last time. Without that copy it returns status 500, and nothing has changed.
+- `POST /api/start-over` accepts `{"settings_too": false}`, which has to be told. It empties the catalog and starts the first-time setup and a scan, without waiting for the scan. With `true`, the Curator's model, the sources, the contact address, and the Frames go too, with their keys. Pictures to add always go, but for one that is arriving or being saved right then. It first saves the catalog as `catalog-before-start-over.sqlite3` in the data folder, in place of an earlier copy, unless nobody did anything since the last time. Without that copy it returns status 500 with the code `catalog-not-copied`, and nothing has changed. With `not-everything-removed` (500), the catalog is empty, but another file could not be removed.
 
 ## Finding artwork
 
@@ -60,7 +62,7 @@ An Artwork ID, or the name of a saved search, a style, a tag, a collection, or a
 ## Folders and lists
 
 - `GET /api/folders` lists the art root as `root` and its `folders` in wall order: the `path`, empty for the art root, the `count` of artworks with a file in it or below it, how many of them have a kind of their `own`, how many have another kind than the folder gives because of another folder (`by_other_folder`), its `mark` or `null`, and the `kind` that it gives, its mark or the one around it. `summary` counts the artworks by kind.
-- `PUT /api/folders/mark` accepts `{"folder": "Albums", "kind": "art"}`, with `ai-image`, `other`, or `null` to follow the folder around it, gives its artworks the kind at once, and answers like `GET`. A folder without artwork returns status 404.
+- `PUT /api/folders/mark` accepts `{"folder": "Albums", "kind": "art"}`, with `ai-image`, `other`, or `null` to follow the folder around it, gives its artworks the kind at once, and answers like `GET`. A folder without artwork returns status 404 with the code `folder-not-there`.
 - `GET /api/file-names` tells whether the artist, title, and year are `read` from file names, how many `pictures` there are, how many are `named` like `Artist - Title (Year)`, and the first such name as `example`, or `null`.
 - `PUT /api/file-names` accepts `{"read": true}` or `false` and answers like `GET`. Switching it on also fills in what the art in the catalog lacks, and switching it off keeps what was read. Anything else returns status 422.
 - `GET /api/lists` returns the `styles`, `tags`, and `collections` of the lists, each by name with its `description`, `curator_may_use`, `from_files`, the `count` of works that have it, and the number of saved `searches` that filter by it.

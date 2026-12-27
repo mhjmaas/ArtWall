@@ -1,5 +1,6 @@
 import FileNamesRow from "@/features/file-names/FileNamesRow";
 import FoldersPanel from "@/features/folders/FoldersPanel";
+import { messages as folderMessages } from "@/features/folders/messages";
 import { useFolders } from "@/features/folders/useFolders";
 import CurateMore from "@/features/curator/CurateMore";
 import ModelPanel from "@/features/curator/ModelPanel";
@@ -16,8 +17,10 @@ import {
 } from "@/features/lookup/sources/hooks/useSources";
 import SetupPage from "@/features/setup/SetupPage";
 import StartOverPanel from "@/features/starting-over/StartOverPanel";
+import { messages as startOverMessages } from "@/features/starting-over/messages";
 import FramesPanel from "@/features/frames/FramesPanel";
 import type { Frames } from "@/hooks/useFrames";
+import { useMessages } from "@/hooks/useMessages";
 import {
   SOURCES_PART,
   type SetupPlace,
@@ -78,6 +81,8 @@ export default function SetupScreen({
   onStartedOver,
   onClose,
 }: SetupScreenProps) {
+  const folderWords = useMessages(folderMessages);
+  const startOverWords = useMessages(startOverMessages);
   const folders = useFolders();
   const atSources = place.part === SOURCES_PART;
   const source = atSources ? place.level : null;
@@ -97,10 +102,7 @@ export default function SetupScreen({
       parts={[
         {
           id: "folders",
-          name: "Folders",
-          note: "What is art, and what is not",
-          title: "What is in each folder",
-          hint: "A folder follows the one around it until you mark it.",
+          ...folderWords.part,
           content: (
             <>
               <FoldersPanel marks={folders} />
@@ -170,10 +172,7 @@ export default function SetupScreen({
         },
         {
           id: "start-over",
-          name: "Start over",
-          note: "With an empty catalog",
-          title: "Start over",
-          hint: "Artwall forgets what it knows about your art, looks through it again, and opens the first-time setup.",
+          ...startOverWords.part,
           content: <StartOverPanel onDone={onStartedOver} />,
         },
       ]}

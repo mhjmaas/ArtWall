@@ -32,9 +32,17 @@ uv lock --check --project backend
 uv lock --check --project e2e
 ```
 
+Then record the codes that this version tells, which no later version may remove or change:
+
+```bash
+cd backend && uv run python -m tests.support.recorded_codes
+```
+
+It writes `backend/tests/core/codes/<version>.json`. Never record a version again once it is released.
+
 ## 3. Check it
 
-On the code that will be released, run `pnpm run typecheck`, `pnpm run test:backend`, and `pnpm run test:e2e`. GitHub Actions does not run these. `backend/tests/test_versions.py` is part of the backend tests, and compares the versions of the server, the app, and the changelog. It does not look at the `package.json` files, `e2e/`, or the lock files.
+On the code that will be released, run `pnpm run typecheck`, `pnpm run test:backend`, and `pnpm run test:e2e`. GitHub Actions does not run these. `backend/tests/test_versions.py` is part of the backend tests, and compares the versions of the server, the app, and the changelog, and `backend/tests/core/test_codes.py` fails without the recorded codes. It does not look at the `package.json` files, `e2e/`, or the lock files.
 
 Do not go on when something fails.
 

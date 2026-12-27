@@ -1,10 +1,6 @@
-/** Days as people write them. */
+/** Days as people write them, in English: the old way, for parts whose words have not
+ * moved yet. A message uses lib/language/writing.ts, and this goes with the last one. */
 
-/** Write a day such as 2027-01-01 as "1 January", in every time zone. */
-export function dayAndMonth(day: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
-}
+import { english } from "./language/writing";
+
+export const { dayAndMonth } = english;

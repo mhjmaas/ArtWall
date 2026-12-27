@@ -1,0 +1,39 @@
+# Artwall in more than one language
+
+> **Status:** Accepted, on 2026-12-27, for ticket #120. It is built in parts, and each part adds what it decided here.
+
+Artwall speaks one language for everybody who uses it, which a user can switch at any time without losing anything. English and Dutch come first. No rule is made for Dutch alone: what a language needs for itself is with that language. [`docs/languages/`](../languages/) tells what a language brings.
+
+## The words of the interface
+
+Artwall has typed messages of its own, without a library.
+
+- A message is a text or a small function. Each feature has `en.ts` and `nl.ts` beside its components, and `messages.ts`, which puts them together. The shared parts have theirs in `frontend/src/lib/language/`.
+- Dutch has the type of English, so a message that is missing, or that needs another value, fails the type check.
+- `lib/language/writing.ts` wraps the browser's `Intl` for numbers, plurals, times, days, and lists. English is `en-GB`.
+- A sentence is written whole for each language. A template with places to fill in cannot say "uit de jaren 1880" and "van vóór 1600" in one heading, and a function can.
+- Components get their messages through a React context, so everything follows a switch at once. A module without React gets them passed in. An error is kept as an error and gets its words when it shows, so that it follows too.
+- All languages are in the page. The page starts in the language that its `<html lang>` names, which also tells the browser and screen readers.
+
+## Codes in place of sentences
+
+The server sends and stores what it tells a user as a code with values, `{"code": "folder-not-there", "values": {"folder": "Prints"}}`, and the browser makes the words. So a stored text follows a later switch, an open page changes without asking again, and the server compares codes and not its own sentences.
+
+- `backend/src/artwall/core/codes.json` lists every code with its values, each with an example that tells what kind of value it is. The codes stand in groups, so that the words of each can have a file of their own. The server refuses to tell anything else, and the browser's words have the type of that list. So a code without words fails the type check.
+- A code is never removed once it was released, and never gets another meaning or other values, because a catalog can have it. A release records its codes in `backend/tests/core/codes/`, as each structure of the catalog is recorded ([ADR 5](0005-updates-keep-the-users-data.md)), and a test compares them.
+- The logs, and what Artwall tells the Curator's model, stay in English.
+
+Until every part has moved, the server also sends sentences, and the browser shows them as they are.
+
+## Considered options
+
+- **A library.** On one small page with both languages, FormatJS added 7.6 to 15 kB, i18next 25 kB, Lingui 4.4 kB, and Paraglide 3 kB, and messages of our own 0.6 kB. The sentences that code builds are the hard part, and each library needs a function of our own for them. Lingui is the better choice once translators from outside help, because translation tools cannot read TypeScript.
+- **Sentences from the server in the chosen language.** What is stored would stay in its first language, and the server would need tools for translating as well.
+- **One set of messages for both sides.** With codes, only the browser needs words, so they only share the list.
+
+## Consequences
+
+- Whoever translates edits TypeScript.
+- A message that forgets one of its values still passes the type check.
+- Nothing finds a sentence that somebody writes in a component. The coding standards forbid it, and a walk through every screen in both languages is to find what was left.
+- Other programs that use the API get codes where they got sentences.

@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-Nothing of this is built yet. The owner of the project reads all Dutch text before it is released.
+Only “Folders” and “Start over” in Settings are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -34,6 +34,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | styles, tags, collections | "**Stijlen**, **tags** en **collecties**" |
 | lists | "De Curator kiest alleen uit deze **lijsten**." |
 | folder, art folder | "Kies een **map**", "Je **kunstmap** is nog leeg" |
+| to mark a folder | "Hoe je je mappen **markeerde**", "De **markering** kon niet worden opgeslagen" |
 | Art, AI image, Other | **Kunst**, **AI-afbeelding**, **Overig** |
 | artist | **Kunstenaar** |
 | source, lookup | "Deze **bronnen** doorzoeken", "**Opzoeken**" |
@@ -50,6 +51,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | mat | "**Passe-partout**", "Zonder passe-partout" |
 | translation | "**Vertaling**", "Stoppen met vertalen" |
 | Settings, Start over | "**Instellingen**", "Opnieuw beginnen" |
+| catalog, keys | "Met een lege **catalogus**", "Je instellingen en **sleutels**" |
 | first-time setup | "**Setup** afmaken", "Setup aanpassen" |
 | label of an artwork, for screen readers | "**Bordje** bij het werk" |
 

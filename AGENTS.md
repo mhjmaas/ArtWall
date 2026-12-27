@@ -28,6 +28,10 @@ When the user asks for a pull request, follow `docs/agents/pull-requests.md` and
 
 Use the `impeccable` skill for frontend UI design, refinement, and review. Product context lives in `PRODUCT.md`; `DESIGN.md` has the design rules and tokens, and `docs/design/` the details of each part: read the page of the part you change, and keep it true to the app. Create `.impeccable/` artifacts when establishing or refining a visual surface.
 
+### Languages
+
+Artwall speaks English and Dutch. No sentence for users is written in a component or a server module: `CODING_STANDARDS.md` tells under "Words for users" where messages go and how a code is added. `docs/languages/nl.md` has the rules and words of Dutch: read it before writing any. `docs/languages/README.md` tells what another language brings, and `docs/adr/0010-artwall-in-more-than-one-language.md` why it works this way.
+
 ### Reference integration
 
 `reference/` contains `ha-framedeck`, a symlink to the sibling repository. Artwall sends to Frame TVs itself, with a copy of its TV code in `backend/src/artwall/sending/samsung/` (`docs/adr/0004-sending-directly-to-frame-tvs.md`). Do not change that copy: Artwall's own code around it is in `sending/frames/`.
@@ -41,7 +45,7 @@ Use the `impeccable` skill for frontend UI design, refinement, and review. Produ
 | `e2e/` | Browser tests that run the built frontend against a real server; a uv project of its own | Python (pytest, Playwright) |
 | `home_assistant/` | The Home Assistant app: its configuration, documentation, and changelog. `repository.yaml` at the root lets Home Assistant find it | YAML, Markdown |
 | `Dockerfile`, `compose.yaml` | The image that runs in Docker and as the app; `.github/workflows/` tries and publishes it | — |
-| `docs/` | How to use Artwall, how it works, developing it, its design by part, and its API; ADRs and agent docs. `README.md` only introduces and installs: details go here | Markdown |
+| `docs/` | How to use Artwall, how it works, developing it, its design by part, its languages, and its API; ADRs and agent docs. `README.md` only introduces and installs: details go here | Markdown |
 | `scripts/` | Development helpers, such as building the frontend only when it changed | JavaScript (Node) |
 | `reference/` | `ha-framedeck`, linked from the sibling repository; not part of Artwall | — |
 
@@ -62,9 +66,9 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | `catalog/` | The SQLite catalog: schema, records, snapshots, order, sections, grouping the wall by more than folders, the Active result set with its filters and options, saved searches, folder marks and the kind they give artworks, whether file names are read and filling in what they tell, the lists of styles, tags, and collections in `catalog/lists/` with what renaming and removing them changes and the Curator's suggestions waiting for the user, what saving an edit or what the Curator found changes, which artists the art has and how it spells them, keeping the artwork whose files are missing until one returns, upgrading an older catalog step by step, what the Curator may know of the art, in `catalog/files/` the places of each artwork's identical files, telling which files moved, publishing a scan, adding one new work or bringing a missing one back without a scan, the folders with their counts, where the artwork hangs in chosen folders, and combining the copies of an older catalog, and in `catalog/queue/` the Curator's queue: the works that wait for it, in their order, as they follow scans, marks, and edits |
 | `art_root/` | Finding images in the art root, reading them, their sidecars, and what their names tell, telling changed files and unfinished ones, describing a picture that is added, and watching it |
 | `artworks/` | What an artwork is: its record, its places, the order of the wall, origins, the starter lists of styles and tags, how names and words are compared, and finding the artists with a name like another one |
-| `core/` | Settings, the files with settings and their upgrades, how addresses carry IDs and names, the database connection, background work, the status feed, logging, tidy text, and checking form input |
+| `core/` | Settings, the files with settings and their upgrades, how addresses carry IDs and names, the database connection, background work, the status feed, logging, tidy text, checking form input, and the codes that Artwall tells a user something with, listed in `codes.json` |
 
-The frontend's folders in `frontend/src/`. Shared folders import no feature, features import no other feature, and only `app/` puts features together.
+The frontend's folders in `frontend/src/`. Shared folders import no feature, features import no other feature, and only `app/` puts features together. A feature has its words in `en.ts` and `nl.ts`.
 
 | Folder | What it holds |
 | --- | --- |
@@ -87,7 +91,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/curator/` | The Curator's model in Settings and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
-| `lib/` | Shared code without React: the API client and its types, the wall's state and sections, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place, also for the next visit |
+| `lib/` | Shared code without React: the API client and its types, what a failed request tells, the wall's state and sections, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/language/` holds the languages, how each writes numbers, times, and lists, and the messages of the shared parts and of the server's codes; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place, also for the next visit |
 | `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, the motion in a card that shows something else, words that fade in, and frames |
 
 ## Coding standards

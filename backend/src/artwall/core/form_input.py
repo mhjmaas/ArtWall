@@ -1,14 +1,22 @@
-"""Checking what a user filled in, with words for whoever reads them by a field."""
+"""Checking what a user filled in, and telling what is wrong with each field.
+
+A problem is a code with values. Those of parts that have not moved to codes yet are
+words, which are shown as they are.
+"""
 
 from __future__ import annotations
 
 import unicodedata
-from typing import TypeVar
+from collections.abc import Sequence
+from typing import Any, TypeVar
 
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
-from pydantic_core import PydanticCustomError
+from pydantic_core import ErrorDetails, PydanticCustomError
 
+from artwall.core.codes import ToldCode, told
 from artwall.core.text import tidy_name
 
 _Input = TypeVar("_Input", bound=BaseModel)
@@ -25,8 +33,8 @@ def validated(
         raise refusal(error) from None
 
 
-def problem(message: str) -> PydanticCustomError:
-    """Make an error with words for the person who filled in the form."""
+def problem(message: str | ToldCode) -> PydanticCustomError:
+    """Make an error for the person who filled in the form."""
     return PydanticCustomError("details", "{message}", {"message": message})
 
 
@@ -49,18 +57,39 @@ def refusal(error: ValidationError) -> HTTPException:
 
     Without the input, which may be text that no answer can hold, or a key.
     """
-    return HTTPException(
-        status_code=422,
-        detail=[
-            {"loc": ["body", *one["loc"]], "msg": one["msg"], "type": one["type"]}
-            for one in error.errors()
-        ],
-    )
+    detail = [
+        {**one, "loc": ["body", *one["loc"]]} for one in wrong_fields(error.errors())
+    ]
+    return HTTPException(status_code=422, detail=detail)
 
 
-def refused_field(field: str, message: str) -> HTTPException:
+def wrong_fields(errors: Sequence[ErrorDetails]) -> list[dict[str, Any]]:
+    """Return what is wrong with each field, without the input."""
+    return [{"loc": one["loc"], "type": one["type"], **_wrong(one)} for one in errors]
+
+
+async def tell_wrong_request(_: Request, error: Exception) -> JSONResponse:
+    """Tell what is wrong with a request that FastAPI itself refused, as with one that
+    a router checked."""
+    if not isinstance(error, RequestValidationError):
+        raise error
+    return JSONResponse({"detail": wrong_fields(error.errors())}, status_code=422)
+
+
+def refused_field(field: str, message: str | ToldCode) -> HTTPException:
     """Tell what is wrong with one field, when only the stored data can tell."""
     return HTTPException(
         status_code=422,
-        detail=[{"loc": ["body", field], "msg": message, "type": "details"}],
+        detail=[{"loc": ["body", field], "type": "details", **_told_or_words(message)}],
     )
+
+
+def _wrong(one: ErrorDetails) -> dict[str, object]:
+    if one["type"] == "details":
+        return _told_or_words(one["ctx"]["message"])
+    # Pydantic's own words are for whoever writes a program that uses the API.
+    return {"msg": one["msg"], **told("not-accepted")}
+
+
+def _told_or_words(message: str | ToldCode) -> dict[str, object]:
+    return {"msg": message} if isinstance(message, str) else {**message}
