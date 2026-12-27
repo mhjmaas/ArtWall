@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import type { Artwork } from "@/lib/api";
 import type { Candidate, CompleteArtwork } from "@/lib/completeArtwork";
-import { statusName } from "@/lib/curation";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { originRows, sourceLinks } from "./origins";
 import type { Curating } from "./useCurating";
 
@@ -148,6 +149,7 @@ function NotesBody({
 
 /** The Curator's notes on the label: the curation status, and what it did. */
 export default function CuratorNotes(props: CuratorNotesProps) {
+  const { statuses } = useMessages(sharedMessages).labels;
   const [open, setOpen] = useState(false);
   const notesId = useId();
   const { artwork } = props;
@@ -184,11 +186,11 @@ export default function CuratorNotes(props: CuratorNotesProps) {
           <span
             className={`curation-status ${status === "unable-to-match" ? "curation-status-unmatched" : ""}`}
           >
-            {statusName(status)}
+            {statuses[status]}
           </span>
           {artwork.match_not_confirmed && (
             <span className="match-not-confirmed">
-              {statusName("match-not-confirmed")}
+              {statuses["match-not-confirmed"]}
             </span>
           )}
         </div>

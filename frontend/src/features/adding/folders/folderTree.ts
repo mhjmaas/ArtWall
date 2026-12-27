@@ -1,7 +1,7 @@
 /** The rows of the list of folders to choose from, and what they say. */
 
 import type { Kind } from "@/lib/completeArtwork";
-import { kindName } from "@/lib/curation";
+import { sharedMessages } from "@/lib/language/messages";
 import { wordFinder } from "@/lib/searchText";
 import { folderName, parentOf, pathLabel } from "@/lib/folderPaths";
 import type { FolderToChoose } from "@/features/adding/savingApi";
@@ -13,7 +13,7 @@ export const folderLabel = (path: string) =>
   path ? pathLabel(path) : ART_ROOT;
 
 export const markName = (kind: Kind | null) =>
-  kind ? kindName(kind) : "No mark";
+  kind ? sharedMessages.en.labels.kinds[kind] : "No mark";
 
 export interface FolderRow {
   folder: FolderToChoose;

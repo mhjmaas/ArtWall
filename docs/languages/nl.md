@@ -69,14 +69,14 @@ The ledge has no Dutch word, because the interface never names it.
 
 ### Curation status
 
-| English | Dutch |
-| --- | --- |
-| Not curated | Niet gecureerd |
-| Waiting | Wacht |
-| Curated | Gecureerd |
-| Unable to match | Geen match gevonden |
-| Match not confirmed | Match niet bevestigd |
-| Checked by you | Door jou nagekeken |
+| English | Dutch | In a sentence |
+| --- | --- | --- |
+| Not curated | Niet gecureerd | "niet gecureerd" |
+| Waiting | Wacht | "in de wachtrij" |
+| Curated | Gecureerd | "gecureerd" |
+| Unable to match | Geen match gevonden | "zonder match" |
+| Match not confirmed | Match niet bevestigd | "met een match die niet bevestigd is" |
+| Checked by you | Door jou nagekeken | "door jou nagekeken" |
 
 ### Periods, and what is missing
 
@@ -92,6 +92,21 @@ The ledge has no Dutch word, because the interface never names it.
 | No style yet | Nog geen stijl | "nog zonder stijl" |
 | No tags yet | Nog geen tags | |
 | In no collection | In geen collectie | |
+
+### Headings of the wall
+
+The first filter is the title, and the others stand below it. Only the first word of a title starts with a capital, but names keep theirs: "Vóór 1600 of jaren 1880".
+
+| English | Dutch |
+| --- | --- |
+| by Klimt, Monet or 4 others | van Klimt, Monet of 4 **anderen**, with an n for people |
+| in Boats, Harbors or 4 others | in Boten, Havens of 4 **andere** |
+| from before 1600, the 1600s or 4 others | van vóór 1600, uit 1600–1699 of uit 4 andere periodes |
+| tagged boats | met tag boten |
+| only art, AI images or other pictures | alleen kunst, AI-afbeeldingen of overige afbeeldingen |
+| favorites only | alleen favorieten |
+| matching “sea” | met “zee” |
+| Art root, on the map of the wall | Kunstmap |
 
 ### Origins
 

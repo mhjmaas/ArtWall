@@ -9,10 +9,11 @@ import type { FilterDrawerControls } from "@/features/filters/hooks/useFilterDra
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import type { WallScroll } from "@/features/wall/hooks/useWallScroll";
 import WallMap from "@/features/wall/components/WallMap";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { hangsInSeveral } from "@/lib/wallPlaces";
 import {
   activeFilterCount,
-  worksLabel,
   type ChangeFilters,
   type FilterState,
   type WallState,
@@ -55,6 +56,7 @@ export default function WallLedge({
   onStep,
   onAddPicture,
 }: WallLedgeProps) {
+  const { works } = useMessages(sharedMessages);
   const active = activeFilterCount(filters);
   let placeholder = "Search artwork";
   if (active > 0) {
@@ -72,7 +74,7 @@ export default function WallLedge({
   const logoOnWall = scroll.showsLogo && (scroll.hang !== null || state.loading);
   // Then there is nothing to step closer to or to choose from.
   const hasNoArt = state.catalogTotal === 0;
-  const matches = worksLabel(matchesRef.current);
+  const matches = works(matchesRef.current);
 
   return (
     <div className={`wall-ledge ledge ${drawer.open ? "wall-ledge-finding" : ""}`}>

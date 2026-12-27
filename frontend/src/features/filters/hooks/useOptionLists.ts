@@ -16,8 +16,8 @@ import {
 import { useMessages } from "@/hooks/useMessages";
 import type { Kind } from "@/lib/completeArtwork";
 import {
-  KIND_CHOICES,
-  STATUS_CHOICES,
+  KIND_FILTERS,
+  STATUS_FILTERS,
   type StatusFilter,
 } from "@/lib/curation";
 import type { Labels } from "@/lib/labels";
@@ -94,13 +94,15 @@ export function useOptionLists(
         tags: nameOptions("tags", ordered.tags, filters),
         kinds: valueOptions(
           "kind",
-          KIND_CHOICES,
+          KIND_FILTERS,
+          labels.kinds,
           ordered.kinds,
           filters.selectedKinds,
         ),
         statuses: valueOptions(
           "status",
-          STATUS_CHOICES,
+          STATUS_FILTERS,
+          labels.statuses,
           ordered.statuses,
           filters.selectedStatuses,
         ),

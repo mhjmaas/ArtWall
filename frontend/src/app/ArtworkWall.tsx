@@ -163,15 +163,15 @@ export default function ArtworkWall({
   };
   const loadedOptions = useFilterOptions(drawer.open, state.snapshot);
   const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
-  const { labels } = useMessages(sharedMessages);
+  const sharedWords = useMessages(sharedMessages);
   // Memoized, because hanging thousands of sections again takes a while.
   const sections = useMemo((): WallSection[] => {
     if (!fontsReady || total === 0 || !loadedSections) {
       return [];
     }
     const { sections: hung, group: hungBy } = loadedSections;
-    return wallSections(hung, { filters, group: hungBy }, labels);
-  }, [fontsReady, filters, total, loadedSections, labels]);
+    return wallSections(hung, { filters, group: hungBy }, sharedWords);
+  }, [fontsReady, filters, total, loadedSections, sharedWords]);
   const scroll = useWallScroll(
     sections,
     chosenRows,

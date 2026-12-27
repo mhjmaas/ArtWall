@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
-import { statusName } from "@/lib/curation";
+import { useMessages } from "@/hooks/useMessages";
+import type { Labels } from "@/lib/labels";
+import { sharedMessages } from "@/lib/language/messages";
 import { withPrefix } from "@/lib/navigation/prefix";
 import { sizedAddress } from "@/lib/thumbnailSize";
 import { curatedRows } from "./origins";
@@ -24,12 +26,15 @@ function summary(works: CompleteArtwork[]): string {
 }
 
 /** What it says of a work besides what changed, by its status. */
-function statusWords(work: CompleteArtwork): string | null {
+function statusWords(
+  work: CompleteArtwork,
+  { statuses }: Labels,
+): string | null {
   if (work.match_not_confirmed) {
-    return statusName("match-not-confirmed");
+    return statuses["match-not-confirmed"];
   }
   return ["not-curated", "unable-to-match"].includes(work.curation_status)
-    ? statusName(work.curation_status)
+    ? statuses[work.curation_status]
     : null;
 }
 
@@ -40,6 +45,7 @@ export default function TriedWorks({
   problem,
   children,
 }: TriedWorksProps) {
+  const { labels } = useMessages(sharedMessages);
   return (
     <section
       className="first-setup-panel"
@@ -62,8 +68,10 @@ export default function TriedWorks({
             <div>
               <b>{work.title}</b>
               {work.artist && <span>{work.artist}</span>}
-              {statusWords(work) && (
-                <span className="tried-status">{statusWords(work)}</span>
+              {statusWords(work, labels) && (
+                <span className="tried-status">
+                  {statusWords(work, labels)}
+                </span>
               )}
               {curatedRows(work).map(({ who, what }) => (
                 <span key={`${who} ${what}`}>

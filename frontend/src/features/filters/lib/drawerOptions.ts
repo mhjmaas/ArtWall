@@ -108,16 +108,17 @@ export function nameOptions(
     });
 }
 
-/** The options of a kind that has a few fixed values, each with its name. */
+/** The options of a kind that has a few fixed values, in their own order. */
 export function valueOptions<T extends string>(
   idPrefix: string,
-  names: readonly { id: T; name: string }[],
+  values: readonly T[],
+  names: Record<T, string>,
   choices: ValueChoice<T>[],
   selected: T[],
 ): Option<T>[] {
-  return names.map(({ id, name }) => ({
+  return values.map((id) => ({
     id: `${idPrefix}:${id}`,
-    name,
+    name: names[id],
     count: choices.find((choice) => choice.name === id)?.count ?? 0,
     mark: selected.includes(id) ? "on" : "off",
     value: id,

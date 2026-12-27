@@ -118,7 +118,7 @@ export default function ArtworkDetail({
   sourcesHref,
   onOpenSources,
 }: ArtworkDetailProps) {
-  const { labels } = useMessages(sharedMessages);
+  const sharedWords = useMessages(sharedMessages);
   const mainRef = useRef<HTMLElement>(null);
   // A text that comes with the page, as after a trip along the wall, is not announced.
   const [settled, setSettled] = useState(false);
@@ -278,11 +278,11 @@ export default function ArtworkDetail({
     position,
     gap,
     section,
-    labels,
+    sharedWords,
   );
   const announcement = [
     shown.title,
-    shown.artist ?? labels.withoutArtist,
+    shown.artist ?? sharedWords.labels.withoutArtist,
     ...(positionText ? [positionText] : []),
   ].join(", ");
   const favoriteError = favorite.error && (

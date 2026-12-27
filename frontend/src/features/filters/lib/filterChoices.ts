@@ -2,7 +2,7 @@
 
 import type { CollectionOption } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
-import { kindName, statusName, type StatusFilter } from "@/lib/curation";
+import type { StatusFilter } from "@/lib/curation";
 import { filterName, periodName, type Labels } from "@/lib/labels";
 import { filterKey, filterValue, type NameField } from "@/lib/nameFilters";
 import { nameKey } from "@/lib/searchText";
@@ -210,12 +210,12 @@ export function activeFilterList(
     without,
   });
   const kinds = filters.selectedKinds.map((kind) =>
-    valueFilter(`kind:${kind}`, kindName(kind), toggleKind(filters, kind)),
+    valueFilter(`kind:${kind}`, labels.kinds[kind], toggleKind(filters, kind)),
   );
   const statuses = filters.selectedStatuses.map((status) =>
     valueFilter(
       `status:${status}`,
-      statusName(status),
+      labels.statuses[status],
       toggleStatus(filters, status),
     ),
   );

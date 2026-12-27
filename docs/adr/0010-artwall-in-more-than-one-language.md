@@ -11,7 +11,7 @@ Artwall has typed messages of its own, without a library.
 - A message is a text or a small function. Each feature has `en.ts` and `nl.ts` beside its components, and `messages.ts`, which puts them together. The shared parts have theirs in `frontend/src/lib/language/`.
 - Dutch has the type of English, so a message that is missing, or that needs another value, fails the type check.
 - `lib/language/writing.ts` wraps the browser's `Intl` for numbers, plurals, times, days, and lists. English is `en-GB`.
-- A sentence is written whole for each language. A template with places to fill in cannot say "uit de jaren 1880" and "van vóór 1600" in one heading, and a function can.
+- A sentence is written whole for each language. A template with places to fill in cannot say "uit de jaren 1880" and "van vóór 1600" in one heading, and a function can. The headings get the filters as data (`lib/headingFilters.ts`), and each language makes its own title and the line below it.
 - Components get their messages through a React context, so everything follows a switch at once. A module without React gets them passed in. An error is kept as an error and gets its words when it shows, so that it follows too.
 - All languages are in the page. The page starts in the language that its `<html lang>` names, which also tells the browser and screen readers.
 

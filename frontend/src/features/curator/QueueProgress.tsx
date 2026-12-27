@@ -1,6 +1,8 @@
 import { dayAndMonth } from "@/lib/dates";
 import { followInPage } from "@/lib/navigation/routing";
-import { statusName, type CurationStatus } from "@/lib/curation";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import type { CurationStatus } from "@/lib/curation";
 import QueueBar from "./QueueBar";
 import {
   COUNTED,
@@ -42,6 +44,7 @@ export default function QueueProgress({
   /** Ask what to curate again in all art. */
   onCurateAgain: () => void;
 }) {
+  const { statuses } = useMessages(sharedMessages).labels;
   const waits = wikiArtWait(status);
   return (
     <section
@@ -73,7 +76,7 @@ export default function QueueProgress({
           const link = links.status(id);
           return (
             <a key={id} href={link.href} onClick={followInPage(link.onOpen)}>
-              {statusName(id)}
+              {statuses[id]}
               <b>{count(status.counts[id])}</b>
             </a>
           );

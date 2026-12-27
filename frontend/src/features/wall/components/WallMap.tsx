@@ -7,7 +7,8 @@ import {
 import type { Hang } from "@/features/wall/lib/hang";
 import type { WallPosition } from "@/features/wall/lib/wallPosition";
 import type { WallSection } from "@/lib/wallSections";
-import { positionLabel } from "@/lib/wallPlaces";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 // A run of folders too small to see is drawn as segments of about this share.
 const MIN_SHARE = 1 / 80;
@@ -79,6 +80,7 @@ export default function WallMap({
   bySection,
   onJump,
 }: WallMapProps) {
+  const { places } = useMessages(sharedMessages);
   const { sections, count } = hang;
   // A new hang may be shorter than the one before it.
   const current = Math.min(
@@ -93,8 +95,8 @@ export default function WallMap({
     size: sectionCount / count,
   };
   const label = bySection
-    ? positionLabel(current - sectionStart, sectionCount)
-    : positionLabel(current, count);
+    ? places.position(current - sectionStart + 1, sectionCount)
+    : places.position(current + 1, count);
 
   const jumpByPage = (event: KeyboardEvent) => {
     const step = { PageDown: 1, PageUp: -1 }[event.key];

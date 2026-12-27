@@ -1,17 +1,35 @@
 import { codes } from "./codes/nl";
 import type { en } from "./en";
+import { nl as headings } from "./headings/nl";
 import { nl as labels } from "./labels/nl";
+import { dutch } from "./writing";
+
+const { counted, number, plural } = dutch;
 
 export const nl: typeof en = {
   codes,
   labels,
+  headings,
+  works: (count) => counted(count, { one: "werk", other: "werken" }),
+  places: {
+    position: (place, total) => `${number(place)} van ${number(total)}`,
+    inSection: (section, position) => `${section}, ${position}`,
+    noOthers: "Er zijn geen andere werken over",
+    noLongerAmong: (works) =>
+      plural(works, {
+        one: "Niet meer bij het andere werk",
+        other: `Niet meer bij de ${number(works)} werken`,
+      }),
+    noLongerIn: (section) => `Niet meer in ${section}`,
+    noLongerInGroup: "Niet meer in deze groep",
+  },
   requests: {
     failed: (status) => `Het verzoek is mislukt (${status}).`,
     noAnswer: () => "Er kwam geen bruikbaar antwoord van Artwall.",
   },
   markChoice: {
     folder: {
-      kinds: { art: "Kunst", "ai-image": "AI-afbeeldingen", other: "Overig" },
+      kinds: labels.kinds,
       follows: (kind) => `${kind}, zoals de map eromheen`,
     },
     picture: {

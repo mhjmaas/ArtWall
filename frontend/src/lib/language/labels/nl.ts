@@ -1,26 +1,10 @@
-import type { Period } from "@/lib/periods";
 import type { en } from "./en";
 
-const isDecade = (from: number, to: number) => to - from === 9;
-
-/** Each with its own preposition, because they differ. */
-function periodInSentence(period: Period | null): string {
-  if (!period) {
-    return "zonder jaar";
-  }
-  if ("before" in period) {
-    return `van vóór ${period.before}`;
-  }
-  const { from } = period;
-  if (!("to" in period)) {
-    return `uit ${from} of later`;
-  }
-  const { to } = period;
-  return isDecade(from, to) ? `uit de jaren ${from}` : `uit ${from}–${to}`;
-}
+export const isDecade = (from: number, to: number) => to - from === 9;
 
 export const nl: typeof en = {
   favorites: "Favorieten",
+  artRoot: "Kunstmap",
   withoutArtist: "kunstenaar onbekend",
   none: {
     artist: "Kunstenaar onbekend",
@@ -40,11 +24,13 @@ export const nl: typeof en = {
     const { to } = period;
     return isDecade(from, to) ? `Jaren ${from}` : `${from}–${to}`;
   },
-  inSentence: {
-    artists: (names, join) =>
-      `van ${join(names.map((name) => name ?? "een onbekende kunstenaar"))}`,
-    styles: (names, join) =>
-      join(names.map((name) => name ?? "nog zonder stijl")),
-    periods: (periods, join) => join(periods.map(periodInSentence)),
+  kinds: { art: "Kunst", "ai-image": "AI-afbeeldingen", other: "Overig" },
+  statuses: {
+    curated: "Gecureerd",
+    "match-not-confirmed": "Match niet bevestigd",
+    "unable-to-match": "Geen match gevonden",
+    "checked-by-you": "Door jou nagekeken",
+    waiting: "Wacht",
+    "not-curated": "Niet gecureerd",
   },
 };

@@ -15,6 +15,13 @@ export interface Writing {
   counted: (count: number, forms: Forms) => string;
   /** As in "Klimt, Monet or Degas". */
   either: (names: string[]) => string;
+  /** The same for any number of names, each only once. When there are more than fit, the
+   * last one tells how many others there are, as in "Klimt, Monet or 4 others". */
+  eitherOf: (
+    names: string[],
+    others: (count: string) => string,
+    most?: number,
+  ) => string;
   /** As in "Klimt, Monet and Degas". */
   all: (names: string[]) => string;
   /** A time of the day, such as 15:40, from seconds since 1970. Rounded up, so that
@@ -23,6 +30,9 @@ export interface Writing {
   /** A day such as 2027-01-01 as "1 January", in every time zone. */
   dayAndMonth: (day: string) => string;
 }
+
+/** How many names fit in a heading, with the one that stands for the others. */
+const MOST_NAMES = 3;
 
 function writingIn(locale: string): Writing {
   const numbers = new Intl.NumberFormat(locale);
@@ -47,6 +57,15 @@ function writingIn(locale: string): Writing {
     plural,
     counted: (count, forms) => `${number(count)} ${plural(count, forms)}`,
     either: (names) => either.format(names),
+    eitherOf: (names, others, most = MOST_NAMES) => {
+      const different = [...new Set(names)];
+      const left = different.length - most + 1;
+      return either.format(
+        left > 1
+          ? [...different.slice(0, most - 1), others(number(left))]
+          : different,
+      );
+    },
     all: (names) => all.format(names),
     clockTime: (seconds) =>
       clock.format(new Date(Math.ceil(seconds / 60) * 60_000)),
