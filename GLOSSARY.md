@@ -181,7 +181,7 @@ Searching the sources for the details of the artwork in the edit form, or of a p
 _Avoid_: match, import, autofill
 
 **Curator's model**:
-The language model that does all of the Curator's work, reached at an address that speaks the OpenAI chat completions format, on the user's own network or online. Artwall connects to the address first, and the user chooses from the models that it lists. Testing it tells in plain words what it can do; the test advises and never blocks.
+The language model that does all of the Curator's work, reached at an address that speaks the OpenAI chat completions format, on the user's own network or online. Artwall connects to the address first, and the user chooses from the models that it lists. Testing it tells in plain words what it can do; the test advises and never blocks. When Artwall is not in English, the test also translates a made-up text and shows it, because only a reader can tell whether it is good.
 _Avoid_: LLM, provider, endpoint (in the interface)
 
 **Curator's task**:
