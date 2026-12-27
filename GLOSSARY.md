@@ -89,7 +89,7 @@ A JSON metadata file associated with an artwork, optionally defining its title, 
 _Avoid_: metadata file
 
 **Curator**:
-The optional language model that a user connects to fill in the details of artworks. It looks them up in the sources, and on the web as well when the user set up web search. It never changes what a user filled in, cleared, or removed.
+The optional language model that a user connects to fill in the details of artworks. It looks them up in the sources, and on the web as well when the user set up web search. It writes in the chosen language, so that a work has all of its texts in that language once it is curated. It never changes what a user filled in, cleared, or removed.
 _Avoid_: AI, assistant, bot
 
 **Artist**:
@@ -205,7 +205,7 @@ The complete lists of styles, tags, and collections that the Curator proposes af
 _Avoid_: taxonomy, generated lists
 
 **Suggestion**:
-An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used, or that the Curator offers for the works it curates, with the number of those works. It waits on the lists until the user adds it, which gives it to those works, or dismisses it, and a dismissed one is not offered again.
+An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used, or that the Curator offers for the works it curates, with the number of those works. It waits on the lists until the user adds it, which gives it to those works, or dismisses it, and a dismissed one is not offered again, also not in another language as far as Artwall can tell.
 _Avoid_: recommendation
 
 **Curator's log**:
@@ -217,7 +217,7 @@ The Curator's short explanation of what it found and why, in plain text.
 _Avoid_: comments, log
 
 **Match**:
-A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin, but an artist that the art has already keeps the name that it has there. Without a match, the work is "Unable to match", and the results that the Curator considered are kept with it. When the match names no year, that can come from another result in which Artwall recognized the work, by the same artist and with the same title. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say. A result under another artist's name than the file's needs one of the two as well: the Curator has looked at both pictures, or Artwall recognized the work.
+A result that a source returned in the Curator's task and that the Curator says is the same work as the user's. Its title, artist, and year are saved with the source as their origin, but an artist that the art has already keeps the name that it has there. Without a match, the work is "Unable to match", and the results that the Curator considered are kept with it. When the match names no year, that can come from another result in which Artwall recognized the work, by the same artist and with the same title. A title is the same when a source, the file, or the user gave it, in any language. One that only the Curator translated counts as another title. A result with another title than the file's, also one that only says more, is only a match once the Curator has looked at both pictures. When its model sees no pictures, it is a match only by the same artist and when Artwall recognized the work by its details, which the notes say. A result under another artist's name than the file's needs one of the two as well: the Curator has looked at both pictures, or Artwall recognized the work.
 _Avoid_: hit, identification
 
 **Match not confirmed**:
@@ -233,7 +233,7 @@ Up to 500 small spots of a picture, such as the ends of strokes, by which Artwal
 _Avoid_: features, keypoints, descriptors
 
 **Trial of the Curator**:
-Curating many works with the connected model in each way of working, into a report page that the owner marks right or wrong, without changing the catalog.
+Curating many works with the connected model in each way of working, into a report page on which the owner marks what it found, and how it wrote it in the chosen language, right or wrong, without changing the catalog.
 _Avoid_: benchmark, evaluation
 
 **Favorite**:
