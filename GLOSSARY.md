@@ -156,6 +156,10 @@ _Avoid_: localization, localized version
 A translation that was made from a text that has changed since, or that belongs to an earlier match. It is still shown until the Curator makes it again. What a user typed is never outdated.
 _Avoid_: stale, invalid
 
+**Order for translations**:
+What a user asks for to get what is missing or outdated in the chosen language: for everything, the works on the wall, or one work. It takes art that was curated or checked, also without a match. First Artwall reads the names from the pages of the matches, then the Curator translates the names of artists and in the lists, and then the texts of each work. It never looks for another match. It keeps its own language after a switch, until it is done or the user stops it.
+_Avoid_: translation job, batch, retranslation
+
 **Language not known**:
 What Artwall keeps about a text when nobody told its language, such as one from a sidecar. It counts as missing in every language until the Curator tells which one it is.
 _Avoid_: neutral, default language
@@ -193,7 +197,7 @@ What a task tells the Curator to do in a situation that a tool names, such as th
 _Avoid_: hint, prompt
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose or added, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work also joins it by itself to replace its outdated translations after it got another match. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose or added, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work also joins it by itself to replace its outdated translations after it got another match. An order for translations waits in it too, among what a user chose, and a work that only waits for a translation keeps its curation status. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:
