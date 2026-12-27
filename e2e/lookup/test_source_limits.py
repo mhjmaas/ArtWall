@@ -70,12 +70,16 @@ def test_limits_are_saved_by_leaving_them_and_restored(
         met = stored_source(page, "The Met")
         assert (met["per_minute"], met["at_once"]) == (100, 3)
 
-        with page.expect_response("**/api/sources/the-met"):
-            button(page, "Restore the defaults").click()
+        button(page, "Restore the defaults").click()
         expect(per_minute).to_have_value("4800")
         expect(at_once).to_have_value("1")
         expect(problems(page)).to_have_count(0)
-        assert stored_source(page, "The Met")["per_minute"] == 4800
+        # Leaving the number that is not accepted is answered before this.
+        wait_until(
+            page,
+            lambda: stored_source(page, "The Met")["per_minute"] == 4800,
+            "the defaults to be stored",
+        )
 
 
 def test_a_limit_leaves_a_half_typed_address_alone(
@@ -100,9 +104,13 @@ def test_a_limit_leaves_a_half_typed_address_alone(
         address.fill("https://museum.example/?q={query}")
         button(page, "Save source").click()
         expect(button(page, "Save source")).to_have_count(0)
-        chicago = stored_source(page, CHICAGO)
-        assert chicago["per_minute"] == 30
-        assert chicago["search_address"] == "https://museum.example/?q={query}"
+        saved = "https://museum.example/?q={query}"
+        wait_until(
+            page,
+            lambda: stored_source(page, CHICAGO)["search_address"] == saved,
+            "the address to be stored",
+        )
+        assert stored_source(page, CHICAGO)["per_minute"] == 30
 
 
 @pytest.mark.parametrize("way", ["escape", "back"])

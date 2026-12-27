@@ -11,6 +11,7 @@ Fixed:
 
 - Opening an artwork right after scrolling the wall keeps its address, so reloading and
   going back lead to that artwork again.
+- Going through the first-time setup quickly no longer jumps back to an earlier step.
 
 ## 0.5.1
 

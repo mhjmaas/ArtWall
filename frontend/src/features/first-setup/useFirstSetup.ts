@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { reasonOf } from "@/lib/api";
 import {
   finishSetup,
@@ -29,6 +29,8 @@ export function useFirstSetup(): FirstSetup {
   const [progress, setProgress] = useState<SetupProgress | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [waiting, setWaiting] = useState(0);
+  // Settles once every change before the next one has its answer.
+  const lastRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     const controller = new AbortController();
@@ -42,8 +44,16 @@ export function useFirstSetup(): FirstSetup {
 
   const change = async (request: () => Promise<SetupProgress>) => {
     setWaiting((count) => count + 1);
+    // One after the other, or an earlier step could be the one that is kept.
+    const answer = lastRef.current.then(request);
+    const settled = answer.catch(() => undefined);
+    lastRef.current = settled;
     try {
-      setProgress(await request());
+      const saved = await answer;
+      // The page may be at a later step already.
+      if (lastRef.current === settled) {
+        setProgress(saved);
+      }
       setProblem(null);
       return true;
     } catch (reason: unknown) {
