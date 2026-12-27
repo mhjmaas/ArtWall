@@ -5,6 +5,7 @@ import { smallTextWidth } from "@/lib/headingFit";
 import { SearchIcon } from "@/components/icons";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "@/features/filters/messages";
 import { useElementSize } from "@/hooks/useElementSize";
 import type { ChangeFilters, FilterState } from "@/lib/wallState";
 
@@ -68,6 +69,7 @@ export default function SearchField({
 }: SearchFieldProps) {
   const [field, setField] = useState<HTMLElement | null>(null);
   const { width } = useElementSize(field);
+  const words = useMessages(messages);
   const { labels } = useMessages(sharedMessages);
   const active = activeFilterList(filters, labels);
   const fitting = fontsReady ? fittingTokens(active, width) : 0;
@@ -102,13 +104,11 @@ export default function SearchField({
         <button
           type="button"
           className="filter-token"
-          aria-label={`Show all ${active.length} filters`}
+          aria-label={words.active.showAll(active.length)}
           onClick={onShowAll}
         >
           <span>
-            {fitting > 0
-              ? `+${others}`
-              : `${others} ${others === 1 ? "filter" : "filters"}`}
+            {fitting > 0 ? `+${others}` : words.active.count(others)}
           </span>
         </button>
       )}
@@ -118,7 +118,7 @@ export default function SearchField({
         type="search"
         enterKeyHint="search"
         autoComplete="off"
-        aria-label="Search artwork by title, artist, or path"
+        aria-label={words.search}
         value={filters.query}
         onFocus={onUse}
         onKeyDown={handleKey}

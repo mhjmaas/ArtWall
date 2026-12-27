@@ -1,19 +1,11 @@
 import { useEffect, useRef, type KeyboardEvent } from "react";
+import { messages } from "@/features/filters/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import type { FilterKind } from "@/features/filters/lib/filterChoices";
 
 /** While there are words to look for, what they find has a tab of its own. */
 export type TabId = FilterKind | "matches";
-
-export const TAB_NAMES: Record<TabId, string> = {
-  matches: "Matches",
-  collections: "Collections",
-  folders: "Folders",
-  artists: "Artists",
-  styles: "Styles",
-  years: "Years",
-  tags: "Tags",
-  status: "Kind and status",
-};
 
 export interface TabSummary {
   id: TabId;
@@ -45,6 +37,8 @@ export default function DrawerTabs({
   narrow,
   onOpen,
 }: DrawerTabsProps) {
+  const { tabs: words } = useMessages(messages);
+  const { number } = useMessages(sharedMessages);
   const currentRef = useRef<HTMLButtonElement>(null);
   // The row of tabs on a narrow screen goes on beyond its edge.
   useEffect(() => {
@@ -66,7 +60,7 @@ export default function DrawerTabs({
   return (
     <div
       role="tablist"
-      aria-label="Kind of filter"
+      aria-label={words.name}
       aria-orientation={narrow ? "horizontal" : "vertical"}
       className="drawer-tabs"
       onKeyDown={moveTab}
@@ -84,8 +78,8 @@ export default function DrawerTabs({
           tabIndex={tab.id === current ? 0 : -1}
           onClick={() => onOpen(tab.id)}
         >
-          {TAB_NAMES[tab.id]}
-          <span>{tab.count.toLocaleString("en-GB")}</span>
+          {words.names[tab.id]}
+          <span>{number(tab.count)}</span>
         </button>
       ))}
     </div>

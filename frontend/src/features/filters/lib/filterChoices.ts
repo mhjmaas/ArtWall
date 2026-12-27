@@ -18,6 +18,9 @@ export type FilterKind =
   | "tags"
   | "status";
 
+/** The kinds that have a list of options, and not a few that are always the same. */
+export type ListedKind = Exclude<FilterKind, "status">;
+
 /** The kinds whose options are only names, which differ by more than letter case. */
 const NAMED = {
   artists: "selectedArtists",
@@ -167,7 +170,7 @@ export function activeFilterList(
     name: collection.name,
     fullName:
       collection.source === "saved-search"
-        ? `${collection.name}, saved search`
+        ? labels.savedSearch(collection.name)
         : collection.name,
     without: toggleCollection(filters, collection),
   }));

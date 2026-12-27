@@ -6,6 +6,7 @@ export const isDecadeOrCentury = (from: number, to: number) =>
 /** What filters and groups works, and is no name that a user gave. */
 export const en = {
   favorites: "Favorites",
+  savedSearch: (name: string) => `${name}, saved search`,
   /** The folder with all art. */
   artRoot: "Art root",
   /** In the name of a work for screen readers, after its title. */

@@ -14,6 +14,7 @@ export const en = {
   wall,
   tryAgain: "Try again",
   pictureUnavailable: "Picture unavailable",
+  number,
   works: (count: number) => counted(count, { one: "work", other: "works" }),
   /** Where a work hangs among the others. */
   places: {

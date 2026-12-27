@@ -230,7 +230,9 @@ export function useDetailsForm<Saved>({
         saving: session.saving,
         error: session.error,
         known,
-        namesError: loadedNames.error,
+        namesError:
+          loadedNames.error &&
+          `The filters could not be loaded. ${reasonOf(loadedNames.error)}`,
         retryNames: loadedNames.reload,
         review,
         problems: {

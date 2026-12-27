@@ -96,9 +96,9 @@ def test_every_label_has_words_in_another_language(
     with open_library(browser, tmp_path, {}) as page:
         speak(page, "nl")
         page.reload()
-        open_filters(page)
-        open_tab(page, "Years")
-        assert option_names(page, "Years") == [
+        page.get_by_role("button", name="Filters").click()
+        open_tab(page, "Jaren")
+        assert option_names(page, "Jaren") == [
             "Vóór 1600",
             "1600–1699",
             "1800–1849",
@@ -109,10 +109,10 @@ def test_every_label_has_words_in_another_language(
         search = page.get_by_role("searchbox")
         search.fill("onbekend")
         expect(page.get_by_role("checkbox", name="Kunstenaar onbekend")).to_be_visible()
-        assert matches(page, "Artists") == ["Kunstenaar onbekend"]
-        assert matches(page, "Years") == ["Jaar onbekend"]
+        assert matches(page, "Kunstenaars") == ["Kunstenaar onbekend"]
+        assert matches(page, "Jaren") == ["Jaar onbekend"]
         search.fill("unknown")
-        expect(page.get_by_text("Nothing is called “unknown”")).to_be_visible()
+        expect(page.get_by_text("Niets heet “unknown”")).to_be_visible()
 
         page.goto("/?artist=~none&artist=Anna Ode&style=~none")
         wait_for_headings(page)

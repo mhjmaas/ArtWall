@@ -1,13 +1,13 @@
 import { useEffect, useState } from "react";
 import { requestArtworkPage, type Artwork } from "@/lib/api";
-import { errorMessage } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import type { FilterState } from "@/lib/wallState";
 
 export interface TitleMatches {
   items: Artwork[];
   total: number;
-  error: string | null;
+  error: Error | null;
   /** The titles that the words ask for are not here yet. */
   loading: boolean;
   reload: () => void;
@@ -55,7 +55,7 @@ export function useTitleMatches(
       },
       (reason: unknown) => {
         if (!request.signal.aborted) {
-          setAnswer({ ...NONE, url, error: errorMessage(reason) });
+          setAnswer({ ...NONE, url, error: asError(reason) });
         }
       },
     );

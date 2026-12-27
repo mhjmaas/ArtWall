@@ -1,4 +1,7 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { messages } from "@/features/filters/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 /** How many matches of one kind there is room for. */
 export const MATCH_LIMIT = 7;
@@ -17,6 +20,8 @@ export interface MatchColumn {
   rows: { id: string; content: (focus: RowFocus) => ReactNode }[];
   /** Go on to all of them. */
   onShowAll?: () => void;
+  /** Names the way there. */
+  showAll?: string;
   /** Takes more room than the others. */
   wide?: boolean;
   /** Says why there are no rows. */
@@ -65,7 +70,7 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
 
   return (
     <div ref={listRef} className="match-columns" onKeyDown={handleKey}>
-      {columns.map(({ title, total, rows, onShowAll, wide, error }) => (
+      {columns.map(({ title, total, rows, onShowAll, showAll, wide, error }) => (
         <section
           key={title}
           className="match-column"
@@ -75,7 +80,7 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
             <h3>{title}</h3>
             {total !== undefined && (
               <MatchTotal
-                title={title}
+                name={showAll}
                 total={total}
                 shown={rows.length}
                 onShowAll={onShowAll}
@@ -100,25 +105,27 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
 }
 
 interface MatchTotalProps {
-  title: string;
+  /** What the way to all of them is called. */
+  name?: string;
   total: number;
   shown: number;
   onShowAll?: () => void;
 }
 
 /** How many a column has, which leads to all of them when they do not fit. */
-function MatchTotal({ title, total, shown, onShowAll }: MatchTotalProps) {
-  const count = total.toLocaleString("en-GB");
+function MatchTotal({ name, total, shown, onShowAll }: MatchTotalProps) {
+  const { matches } = useMessages(messages);
+  const { number } = useMessages(sharedMessages);
   return total > shown && onShowAll ? (
     <button
       type="button"
       className="text-link"
-      aria-label={`Show all ${count} ${title.toLowerCase()}`}
+      aria-label={name}
       onClick={onShowAll}
     >
-      All {count}
+      {matches.all(total)}
     </button>
   ) : (
-    <span>{count}</span>
+    <span>{number(total)}</span>
   );
 }

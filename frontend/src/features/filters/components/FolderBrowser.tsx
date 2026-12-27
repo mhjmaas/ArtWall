@@ -3,6 +3,9 @@ import { flushSync } from "react-dom";
 import { folderMark, folderOptions, foldersByParent } from "@/features/filters/lib/drawerOptions";
 import type { FolderChoice } from "@/lib/filterOptions";
 import { ChevronIcon } from "@/components/icons";
+import { messages } from "@/features/filters/messages";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import OptionList from "./OptionList";
 import { folderName, parentOf } from "@/lib/folderPaths";
 
@@ -20,9 +23,6 @@ interface FolderBrowserProps {
   onToggle: (folder: string) => void;
 }
 
-const columnName = (folder: string) =>
-  folder ? folderName(folder) : "Art root";
-
 /** A folder and everything around it, from the art root. */
 function levelsOf(folder: string): string[] {
   return folder ? [...levelsOf(parentOf(folder)), folder] : [""];
@@ -39,6 +39,10 @@ export default function FolderBrowser({
   onOpenFolder,
   onToggle,
 }: FolderBrowserProps) {
+  const words = useMessages(messages).folders;
+  const { artRoot } = useMessages(sharedMessages).labels;
+  const columnName = (folder: string) =>
+    folder ? folderName(folder) : artRoot;
   const columnsRef = useRef<HTMLDivElement>(null);
   // The folder that was just gone back from, to go on from there.
   const [left, setLeft] = useState<string>();
@@ -104,10 +108,10 @@ export default function FolderBrowser({
                 </button>
               )}
               <h3 title={level}>{columnName(level)}</h3>
-              {allIncluded && <p>All included</p>}
+              {allIncluded && <p>{words.allIncluded}</p>}
             </header>
             <OptionList
-              label={`Folders in ${columnName(level)}`}
+              label={words.inside(columnName(level))}
               options={folderOptions(
                 children.get(level) ?? [],
                 selected,

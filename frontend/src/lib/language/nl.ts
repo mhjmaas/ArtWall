@@ -14,6 +14,7 @@ export const nl: typeof en = {
   wall,
   tryAgain: "Opnieuw proberen",
   pictureUnavailable: "Afbeelding niet beschikbaar",
+  number,
   works: (count) => counted(count, { one: "werk", other: "werken" }),
   places: {
     position: (place, total) => `${number(place)} van ${number(total)}`,

@@ -9,13 +9,15 @@ const ADDRESS = "/api/saved-searches";
 
 const addressOf = (name: string) => `${ADDRESS}/${toAddress(name)}`;
 
-/** Why some of the filters that are on cannot be saved, or null when all can. */
-export function savingObstacle(filters: FilterState): string | null {
+export type SavingObstacle = "favorites" | "saved-search";
+
+/** What of the filters that are on cannot be saved, or null when all can. */
+export function savingObstacle(filters: FilterState): SavingObstacle | null {
   if (filters.favoritesOnly) {
-    return "Favorites cannot be part of a saved collection.";
+    return "favorites";
   }
   if (filters.selectedCollections.some(({ source }) => source === "saved-search")) {
-    return "A saved search cannot be part of another one.";
+    return "saved-search";
   }
   return null;
 }

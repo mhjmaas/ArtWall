@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { errorMessage } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import { requestFilterOptions, type FilterOptions } from "@/lib/filterOptions";
 
 export interface LoadedOptions {
   /** Null until they are loaded for the first time. */
   options: FilterOptions | null;
-  error: string | null;
+  error: Error | null;
   reload: () => void;
 }
 
@@ -18,7 +18,7 @@ export function useFilterOptions(
   snapshot: number | null,
 ): LoadedOptions {
   const [options, setOptions] = useState<FilterOptions | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<Error | null>(null);
   const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
@@ -33,7 +33,7 @@ export function useFilterOptions(
       },
       (reason: unknown) => {
         if (!request.signal.aborted) {
-          setError(`The filters could not be loaded. ${errorMessage(reason)}`);
+          setError(asError(reason));
         }
       },
     );

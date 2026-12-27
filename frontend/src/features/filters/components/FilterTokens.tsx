@@ -1,4 +1,6 @@
 import type { ActiveFilter } from "@/features/filters/lib/filterChoices";
+import { messages } from "@/features/filters/messages";
+import { useMessages } from "@/hooks/useMessages";
 import type { FilterState } from "@/lib/wallState";
 
 interface FilterTokensProps {
@@ -14,12 +16,13 @@ export default function FilterTokens({
   onFiltersChange,
   onLastRemoved,
 }: FilterTokensProps) {
+  const words = useMessages(messages).active;
   return active.map(({ id, name, fullName, without }) => (
     <button
       key={id}
       type="button"
       className="filter-token"
-      aria-label={`Remove filter ${fullName}`}
+      aria-label={words.remove(fullName)}
       title={fullName}
       onClick={({ currentTarget }) => {
         // This token goes, so the keyboard moves on to the one beside it.

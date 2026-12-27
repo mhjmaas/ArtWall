@@ -4,6 +4,7 @@ export const isDecade = (from: number, to: number) => to - from === 9;
 
 export const nl: typeof en = {
   favorites: "Favorieten",
+  savedSearch: (name) => `${name}, opgeslagen zoekopdracht`,
   artRoot: "Kunstmap",
   withoutArtist: "kunstenaar onbekend",
   none: {

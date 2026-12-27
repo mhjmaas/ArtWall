@@ -43,6 +43,10 @@ What holds for every language comes first, and then what Dutch makes of it.
 | suggestion | "**Suggesties** van de Curator" |
 | favorite | "**Favoriet**", "**Favorieten**" |
 | saved search | "**Opgeslagen zoekopdracht**", "Opslaan als collectie" |
+| Matches, in the filters | "**Gevonden**", "Alles met “zee”" |
+| to remove a filter, Clear | "Filter Kubisme **weghalen**", "**Wissen**" |
+| Delete saved search | "**Zoekopdracht verwijderen**", because the full name does not fit on a button |
+| to keep, to delete | "**Bewaren**", "**Verwijderen**" |
 | Group the wall by | "**Muur indelen op**: Map, Stijl, Kunstenaar, Jaar, Tag, Collectie" |
 | Appearance | "**Weergave**: Licht, Donker, Auto" |
 | Step closer, Step back | "**Dichterbij**", "**Verder weg**" |
