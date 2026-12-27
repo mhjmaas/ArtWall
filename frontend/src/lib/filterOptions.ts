@@ -23,9 +23,15 @@ export interface FolderChoice {
   count: number;
 }
 
-/** An artist, a period, a tag, or a style. */
+/** A tag by its name, or a period by its code. */
 export interface NameChoice {
   name: string;
+  count: number;
+}
+
+/** An artist or a style, or the works without one, which have no name. */
+export interface OptionalNameChoice {
+  name: string | null;
   count: number;
 }
 
@@ -36,12 +42,12 @@ export interface FilterOptions {
   /** In the order of the wall, so a folder comes before those inside it. */
   folders: FolderChoice[];
   collections: CollectionChoice[];
-  artists: NameChoice[];
+  artists: OptionalNameChoice[];
   /** From the earliest period to the latest. */
   years: NameChoice[];
   tags: NameChoice[];
-  /** Those that artworks have, and "No style yet". */
-  styles: NameChoice[];
+  /** Those that artworks have. */
+  styles: OptionalNameChoice[];
   /** Every style of the lists, also those that no artwork has yet, by name. */
   style_choices: string[];
   /** Every tag and collection of the lists, the most used first. */
@@ -99,6 +105,18 @@ function isNameChoice(value: unknown): value is NameChoice {
   );
 }
 
+function isOptionalNameChoices(value: unknown): value is OptionalNameChoice[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (choice) =>
+        isRecord(choice) &&
+        (choice.name === null || typeof choice.name === "string") &&
+        isFiniteNumber(choice.count),
+    )
+  );
+}
+
 function isNameChoices(value: unknown): value is NameChoice[] {
   return Array.isArray(value) && value.every(isNameChoice);
 }
@@ -127,10 +145,10 @@ function isToldOptions(value: unknown): value is ToldOptions {
     value.folders.every(isFolderChoice) &&
     Array.isArray(value.collections) &&
     value.collections.every(isCollectionChoice) &&
-    isNameChoices(value.artists) &&
+    isOptionalNameChoices(value.artists) &&
     isNameChoices(value.years) &&
     isNameChoices(value.tags) &&
-    isNameChoices(value.styles) &&
+    isOptionalNameChoices(value.styles) &&
     isStringArray(value.style_choices) &&
     isStringArray(value.tag_choices) &&
     isStringArray(value.collection_choices) &&

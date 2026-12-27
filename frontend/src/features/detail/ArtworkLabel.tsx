@@ -7,6 +7,8 @@ import {
   type Ref,
 } from "react";
 import { type Artwork } from "@/lib/api";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { reasonOf } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import FileDetails from "./FileDetails";
@@ -14,7 +16,8 @@ import { requestDeleteArtwork } from "./api";
 import { PencilIcon } from "@/components/icons";
 import QuestionDialog from "@/components/QuestionDialog";
 import { nameKey } from "@/lib/searchText";
-import { UNKNOWN_ARTIST, type FilterState } from "@/lib/wallState";
+import { filterValue } from "@/lib/nameFilters";
+import type { FilterState } from "@/lib/wallState";
 
 interface ArtworkLabelProps {
   artwork: Artwork | CompleteArtwork;
@@ -71,6 +74,7 @@ export default function ArtworkLabel({
     observer.observe(details);
     return () => observer.disconnect();
   }, [fileOpen]);
+  const { labels } = useMessages(sharedMessages);
   const { artist } = artwork;
   const collections = distinct(artwork.collections);
   const tags = distinctTags(artwork.tags);
@@ -113,12 +117,14 @@ export default function ArtworkLabel({
             <button
               type="button"
               className="label-link label-link-quiet"
-              onClick={() => onOpenWall({ selectedArtists: [artist] })}
+              onClick={() =>
+                onOpenWall({ selectedArtists: [filterValue("artist", artist)] })
+              }
             >
               {artist}
             </button>
           ) : (
-            UNKNOWN_ARTIST
+            labels.none.artist
           )}
         </p>
       )}
@@ -130,7 +136,9 @@ export default function ArtworkLabel({
           <button
             type="button"
             className="label-link label-link-quiet"
-            onClick={() => onOpenWall({ selectedStyles: [style] })}
+            onClick={() =>
+              onOpenWall({ selectedStyles: [filterValue("style", style)] })
+            }
           >
             {style}
           </button>

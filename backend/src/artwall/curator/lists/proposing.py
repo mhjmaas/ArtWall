@@ -133,7 +133,7 @@ class ListProposing:
     def _hand_on(self, accepted: Accepted, outcome: TaskOutcome) -> dict[str, str]:
         """Keep what the Curator proposed for the user, and say how it ended."""
         if accepted.proposal is None:
-            why = "It ended" if outcome.result == "Done" else outcome.result
+            why = "It ended" if outcome.done else outcome.result
             return _ended("nothing", f"{why} without a suggestion. {STAY}")
         suggested = self._lists.keep_proposal(accepted.proposal)
         if suggested is None:

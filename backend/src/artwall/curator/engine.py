@@ -114,7 +114,7 @@ async def run_task(
         # answer, or a work that is gone, says nothing about WikiArt.
         if workbench.without_wikiart and problem not in ("unreachable", "gone"):
             found = replace(found, waits=task.needs_wikiart())
-        if found.result != "Done":
+        if not found.done:
             workbench.entries.append(why_stopped(found.result))
         return replace(found, entries=tuple(workbench.entries))
 

@@ -6,6 +6,7 @@ import sqlite3
 from collections import Counter
 from collections.abc import Iterable
 
+from artwall.artworks.name_filters import filtered_name
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.codec import string_list
@@ -33,7 +34,8 @@ def count_names(connection: sqlite3.Connection) -> NameCounts:
 def saved_search_names(search: SavedSearch, list_name: ListName) -> list[str]:
     """Return the names of one list that a saved search filters by."""
     if list_name == "style":
-        return search["styles"]
+        names = map(filtered_name, search["styles"])
+        return [name for name in names if name is not None]
     if list_name == "tag":
         return search["tags"]
     values = search["collections"]

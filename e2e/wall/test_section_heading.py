@@ -108,7 +108,7 @@ def test_names_of_any_length_stay_clear_of_the_artwork(
             ["Seascapes", "favorites only, matching “etching”", "1 work"],
         ),
         (
-            "artist=Artist unknown&folder=Monet/Sketches",
+            "artist=~none&folder=Monet/Sketches",
             ["Sketches", "Monet, by an unknown artist", "1 work"],
         ),
         ("favorite=true&q=etching", ["Favorites", "matching “etching”", "1 work"]),

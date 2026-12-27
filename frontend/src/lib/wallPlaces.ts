@@ -1,6 +1,7 @@
 /** Where works hang on the wall, also when they hang in several sections. */
 
-import type { SectionList } from "./api";
+import type { SectionList, SectionSummary } from "./api";
+import { sectionName, type Labels } from "./labels";
 import { repeatsWorks, type SectionId } from "./wallGroups";
 import { BATCH_SIZE, worksLabel, type WallState } from "./wallState";
 
@@ -14,9 +15,7 @@ export interface HungWork {
 export type HungWall = Pick<WallState, "batches" | "sections" | "group">;
 
 /** A section with the positions it has, up to but not including the end. */
-interface SectionRange {
-  key: string;
-  name: string;
+interface SectionRange extends Pick<SectionSummary, "key" | "name"> {
   start: number;
   end: number;
 }
@@ -112,11 +111,12 @@ export function placeLabel(
   position: number | null,
   gap: number | null,
   section: SectionId | undefined,
+  labels: Labels,
 ): string | null {
   const range = repeatingRangeAt(wall, position);
   if (position !== null) {
     return range
-      ? `${range.name}, ${positionLabel(position - range.start, range.end - range.start)}`
+      ? `${sectionName(range, wall.group, labels)}, ${positionLabel(position - range.start, range.end - range.start)}`
       : positionLabel(position, wall.total);
   }
   if (gap === null) {
@@ -129,5 +129,6 @@ export function placeLabel(
     return `No longer among ${worksLabel(wall.works)}`;
   }
   const left = findRange(wall.sections, ({ key }) => key === section.key);
-  return `No longer in ${left?.name ?? "this group"}`;
+  const name = left ? sectionName(left, wall.group, labels) : "this group";
+  return `No longer in ${name}`;
 }

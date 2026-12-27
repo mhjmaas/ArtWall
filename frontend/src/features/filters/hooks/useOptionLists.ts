@@ -5,19 +5,29 @@ import {
   foundFolders,
   nameOptions,
   valueOptions,
+  type NamedChoice,
   type Option,
 } from "@/features/filters/lib/drawerOptions";
+import {
+  shownName,
+  valueOf,
+  type NamedKind,
+} from "@/features/filters/lib/filterChoices";
+import { useMessages } from "@/hooks/useMessages";
 import type { Kind } from "@/lib/completeArtwork";
 import {
   KIND_CHOICES,
   STATUS_CHOICES,
   type StatusFilter,
 } from "@/lib/curation";
+import type { Labels } from "@/lib/labels";
+import { sharedMessages } from "@/lib/language/messages";
 import { inOrder, type SortOrder } from "@/lib/sortOrder";
 import type {
   CollectionChoice,
   FilterOptions,
   FolderChoice,
+  OptionalNameChoice,
 } from "@/lib/filterOptions";
 import { wordFinder } from "@/lib/searchText";
 import type { FilterState } from "@/lib/wallState";
@@ -37,12 +47,25 @@ export interface OptionLists {
   statuses: Option<StatusFilter>[];
 }
 
+/** Give names the words that the screen has for them, to look through and sort by. */
+function named(
+  kind: NamedKind,
+  choices: OptionalNameChoice[],
+  labels: Labels,
+): NamedChoice[] {
+  return choices.map(({ name, count }) => {
+    const value = valueOf(kind, name);
+    return { value, name: shownName(kind, value, labels), count };
+  });
+}
+
 /** Narrow and order the options. Null until they are loaded. */
 export function useOptionLists(
   options: FilterOptions | null,
   filters: FilterState,
   order: SortOrder,
 ): OptionLists | null {
+  const { labels } = useMessages(sharedMessages);
   // Apart from the rest, because sorting thousands of names again for every key
   // that is pressed takes a while.
   const ordered = useMemo(
@@ -50,17 +73,18 @@ export function useOptionLists(
       options && {
         ...options,
         collections: inOrder(options.collections, order),
-        artists: inOrder(options.artists, order),
-        styles: inOrder(options.styles, order),
-        tags: inOrder(options.tags, order),
+        artists: inOrder(named("artists", options.artists, labels), order),
+        styles: inOrder(named("styles", options.styles, labels), order),
+        years: named("years", options.years, labels),
+        tags: inOrder(named("tags", options.tags, labels), order),
       },
-    [options, order],
+    [options, order, labels],
   );
   return useMemo(
     () =>
       ordered && {
-        favorites: wordFinder(filters.query)("Favorites")
-          ? favoritesOption(ordered.favorites, filters)
+        favorites: wordFinder(filters.query)(labels.favorites)
+          ? favoritesOption(ordered.favorites, filters, labels)
           : null,
         collections: collectionOptions(ordered.collections, filters),
         folders: foundFolders(ordered.folders, filters.query),
@@ -81,6 +105,6 @@ export function useOptionLists(
           filters.selectedStatuses,
         ),
       },
-    [ordered, filters],
+    [ordered, filters, labels],
   );
 }

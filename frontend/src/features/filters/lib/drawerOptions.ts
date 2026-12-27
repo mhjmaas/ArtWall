@@ -5,7 +5,6 @@ import type {
   Cover,
   FilterOptions,
   FolderChoice,
-  NameChoice,
   ValueChoice,
 } from "@/lib/filterOptions";
 import {
@@ -14,6 +13,7 @@ import {
   selectedNames,
   type NamedKind,
 } from "./filterChoices";
+import type { Labels } from "@/lib/labels";
 import { wordFinder } from "@/lib/searchText";
 import { folderName, parentOf, pathLabel } from "@/lib/wallSections";
 import { sameCollection, type FilterState } from "@/lib/wallState";
@@ -42,10 +42,11 @@ export interface Option<T> {
 export function favoritesOption(
   favorites: FilterOptions["favorites"],
   { favoritesOnly }: FilterState,
+  labels: Labels,
 ): Option<null> {
   return {
     id: "favorites",
-    name: "Favorites",
+    name: labels.favorites,
     ...favorites,
     mark: favoritesOnly ? "on" : "off",
     icon: "favorite",
@@ -75,26 +76,34 @@ export function collectionOptions(
     }));
 }
 
+/** An option of a kind that only has names, with what it is called on the screen. */
+export interface NamedChoice {
+  /** What filters by it. */
+  value: string;
+  name: string;
+  count: number;
+}
+
 /** The options of a kind that only has names. */
 export function nameOptions(
   kind: NamedKind,
-  choices: NameChoice[],
+  choices: NamedChoice[],
   filters: FilterState,
 ): Option<string>[] {
   const hasWords = wordFinder(filters.query);
   const selected = new Set(
-    selectedNames(filters, kind).map((name) => nameId(kind, name)),
+    selectedNames(filters, kind).map((value) => nameId(kind, value)),
   );
   return choices
     .filter(({ name }) => hasWords(name))
-    .map(({ name, count }) => {
-      const id = nameId(kind, name);
+    .map(({ value, name, count }) => {
+      const id = nameId(kind, value);
       return {
         id,
         name,
         count,
         mark: selected.has(id) ? "on" : "off",
-        value: name,
+        value,
       };
     });
 }

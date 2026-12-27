@@ -28,6 +28,8 @@ import type { Frames } from "@/hooks/useFrames";
 import type { Lights } from "@/features/wall/hooks/useLights";
 import { useArrivalPreload } from "@/features/random-work/useArrivalPreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { useLingering } from "@/hooks/useLingering";
 import { useRehang, type KeepArtUp } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
@@ -161,14 +163,15 @@ export default function ArtworkWall({
   };
   const loadedOptions = useFilterOptions(drawer.open, state.snapshot);
   const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
+  const { labels } = useMessages(sharedMessages);
   // Memoized, because hanging thousands of sections again takes a while.
   const sections = useMemo((): WallSection[] => {
     if (!fontsReady || total === 0 || !loadedSections) {
       return [];
     }
     const { sections: hung, group: hungBy } = loadedSections;
-    return wallSections(hung, { filters, group: hungBy });
-  }, [fontsReady, filters, total, loadedSections]);
+    return wallSections(hung, { filters, group: hungBy }, labels);
+  }, [fontsReady, filters, total, loadedSections, labels]);
   const scroll = useWallScroll(
     sections,
     chosenRows,

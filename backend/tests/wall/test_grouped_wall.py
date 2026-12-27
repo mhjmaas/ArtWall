@@ -28,6 +28,9 @@ WORKS: dict[str, dict[str, Any]] = {
 
 Sections = list[tuple[str, int]]
 
+# How sections_of tells a section that has a code and no name.
+NONE, FAVORITES = "code ", "code favorites"
+
 
 @pytest.fixture
 def wall(art_root: Path, client_factory: ClientFactory) -> Iterator[TestClient]:
@@ -43,10 +46,13 @@ def wall(art_root: Path, client_factory: ClientFactory) -> Iterator[TestClient]:
 
 
 def sections_of(client: TestClient, **params: Any) -> Sections:
-    """Return the name and size of every section."""
+    """Return the name, or else the code, and the size of every section."""
     response = client.get("/api/art/sections", params=params)
     assert response.status_code == 200
-    return [(one["name"], one["count"]) for one in response.json()["sections"]]
+    return [
+        (f"code {one['key']}" if one["name"] is None else one["name"], one["count"])
+        for one in response.json()["sections"]
+    ]
 
 
 def titles_of(client: TestClient, **params: Any) -> list[str]:
@@ -75,7 +81,7 @@ def test_artists_go_by_name_and_the_unknown_one_comes_last(wall: TestClient) -> 
     assert sections_of(wall, group="artist") == [
         ("Anna Ode", 3),
         ("Émile Zed", 1),
-        ("Artist unknown", 1),
+        (NONE, 1),
     ]
     assert titles_of(wall, group="artist") == ["Cliff", "Dune", "Elm", "Beach", "Fog"]
 
@@ -83,20 +89,20 @@ def test_artists_go_by_name_and_the_unknown_one_comes_last(wall: TestClient) -> 
 def test_years_go_by_time(wall: TestClient) -> None:
     """The oldest works come first, and those without a year last."""
     assert sections_of(wall, group="year") == [
-        ("Before 1600", 1),
-        ("1600s", 1),
-        ("1880s", 1),
-        ("Year unknown", 2),
+        ("code before-1600", 1),
+        ("code 1600-1699", 1),
+        ("code 1880-1889", 1),
+        ("code no-year", 2),
     ]
 
 
 def test_works_without_a_style_come_last(wall: TestClient) -> None:
     """A style that was given makes a section before the works without one."""
-    assert sections_of(wall, group="style") == [("No style yet", 5)]
+    assert sections_of(wall, group="style") == [(NONE, 5)]
     style = wall.get("/api/art/options").json()["style_choices"][0]
     edited = wall.patch(f"/api/art/{id_of(wall, 'Fog')}", json={"style": style})
     assert edited.status_code == 200
-    assert sections_of(wall, group="style") == [(style, 1), ("No style yet", 4)]
+    assert sections_of(wall, group="style") == [(style, 1), (NONE, 4)]
 
 
 def test_a_work_hangs_with_each_of_its_tags(wall: TestClient) -> None:
@@ -105,7 +111,7 @@ def test_a_work_hangs_with_each_of_its_tags(wall: TestClient) -> None:
         ("evening", 1),
         ("sea", 3),
         ("trees", 1),
-        ("No tags yet", 1),
+        (NONE, 1),
     ]
     assert titles_of(wall, group="tag") == [
         "Beach",
@@ -124,11 +130,11 @@ def test_collections_include_favorites_and_saved_searches(wall: TestClient) -> N
     assert wall.post("/api/saved-searches", json=search).status_code == 201
 
     assert sections_of(wall, group="collection") == [
-        ("Favorites", 1),
+        (FAVORITES, 1),
         ("Boats", 2),
         ("By Anna", 2),
         ("Guest Room", 1),
-        ("In no collection", 1),
+        (NONE, 1),
     ]
     assert titles_of(wall, group="collection") == [
         "Elm",
@@ -146,7 +152,7 @@ def test_favorites_and_saved_searches_change_the_groups_at_once(
     before = sections_of(wall, group="collection")
     like(wall, "Fog")
     liked = sections_of(wall, group="collection")
-    assert liked == [("Favorites", 1), *before[:-1], ("In no collection", 2)]
+    assert liked == [(FAVORITES, 1), *before[:-1], (NONE, 2)]
 
     wall.post("/api/saved-searches", json={"name": "Elms", "query": "elm"})
     assert ("Elms", 1) in sections_of(wall, group="collection")
@@ -182,7 +188,7 @@ def test_favorites_alone_are_one_group(wall: TestClient) -> None:
     """They do not hang in their other collections too."""
     like(wall, "Beach")
     params = {"group": "collection", "favorite": "true"}
-    assert sections_of(wall, **params) == [("Favorites", 1)]
+    assert sections_of(wall, **params) == [(FAVORITES, 1)]
 
 
 @pytest.mark.parametrize("group", ["folder", "artist", "year", "tag", "collection"])

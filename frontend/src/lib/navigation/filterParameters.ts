@@ -1,6 +1,8 @@
 import type { CollectionOption } from "@/lib/api";
 import { isKind } from "@/lib/completeArtwork";
 import { isStatusFilter } from "@/lib/curation";
+import { filterKey, type NameField } from "@/lib/nameFilters";
+import { periodsInAddress } from "@/lib/periods";
 import { nameKey } from "@/lib/searchText";
 import type { FilterState } from "@/lib/wallState";
 
@@ -54,10 +56,12 @@ export function filtersFromParameters(
     selectedCollections: distinctValues(parameters, "collection").flatMap(
       parseCollection,
     ),
-    selectedArtists: distinctNames(parameters, "artist"),
-    selectedYears: distinctValues(parameters, "year"),
-    selectedTags: distinctNames(parameters, "tag"),
-    selectedStyles: distinctNames(parameters, "style"),
+    selectedArtists: distinctFilters(parameters, "artist"),
+    selectedYears: [
+      ...new Set(distinctValues(parameters, "year").flatMap(periodsInAddress)),
+    ],
+    selectedTags: distinct(parameters, "tag", nameKey),
+    selectedStyles: distinctFilters(parameters, "style"),
     selectedKinds: distinctValues(parameters, "kind").filter(isKind),
     selectedStatuses: distinctValues(parameters, "status").filter(isStatusFilter),
   };
@@ -73,16 +77,28 @@ function distinctValues(parameters: URLSearchParams, name: string): string[] {
   return [...new Set(parameters.getAll(name).filter(Boolean))];
 }
 
-/** Read artists, tags, or styles, leaving out other spellings of the same one. */
-function distinctNames(parameters: URLSearchParams, name: string): string[] {
-  const names = new Map<string, string>();
+/** Read names, leaving out empty ones and other spellings of the same one. */
+function distinct(
+  parameters: URLSearchParams,
+  name: string,
+  keyOf: (value: string) => string | null,
+): string[] {
+  const names = new Map<string | null, string>();
   for (const value of distinctValues(parameters, name)) {
-    const key = nameKey(value);
-    if (key && !names.has(key)) {
+    const key = keyOf(value);
+    if (key !== "" && !names.has(key)) {
       names.set(key, value);
     }
   }
   return [...names.values()];
+}
+
+/** Read artists or styles. Works without one have the key null. */
+function distinctFilters(
+  parameters: URLSearchParams,
+  field: NameField,
+): string[] {
+  return distinct(parameters, field, (value) => filterKey(field, value));
 }
 
 function parseCollection(value: string): CollectionOption[] {

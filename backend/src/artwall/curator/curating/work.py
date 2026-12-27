@@ -79,7 +79,7 @@ async def curate_work(
             "waits",
             "This work waits until WikiArt can be asked again.",
         )
-    if outcome.result != "Done":
+    if not outcome.done:
         return WorkResult(
             "failed", f"{outcome.result}. {NOTHING_CHANGED}", _failure_of(outcome)
         )

@@ -12,10 +12,12 @@ export interface FilterState {
   query: string;
   selectedFolders: string[];
   selectedCollections: CollectionOption[];
+  /** As addresses have them, which filteredName reads. */
   selectedArtists: string[];
-  /** Periods, such as "1880s". */
+  /** The codes of periods. */
   selectedYears: string[];
   selectedTags: string[];
+  /** As the artists. */
   selectedStyles: string[];
   selectedKinds: Kind[];
   selectedStatuses: StatusFilter[];
@@ -24,10 +26,6 @@ export interface FilterState {
 
 /** Change the filters. Typing tells that more words may follow. */
 export type ChangeFilters = (filters: FilterState, typing?: boolean) => void;
-
-/** What an artwork without an artist has instead, also as a filter. */
-export const UNKNOWN_ARTIST = "Artist unknown";
-export const UNKNOWN_YEAR = "Year unknown";
 
 export const BATCH_SIZE = 48;
 

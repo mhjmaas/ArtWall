@@ -127,6 +127,54 @@ def test_every_released_catalog_keeps_what_a_user_did(
     assert tables(data_dir / "catalog.sqlite3") == tables(data_dir / "new.sqlite3")
 
 
+@pytest.mark.parametrize("structure", [one for one in recorded() if one < 15])
+def test_labels_that_were_words_become_codes(
+    recorded_settings: Settings, structure: int
+) -> None:
+    """Saved searches find what they found: with the old words, the works without an
+    artist and those whose artist has these very words."""
+    data_dir = recorded_settings.data_dir
+    put_back(structure, data_dir)
+    with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
+        connection.execute(
+            "UPDATE artworks SET artist = 'Artist unknown',"
+            " artist_key = 'artist unknown' WHERE relative_path = ?",
+            (TREES,),
+        )
+        connection.execute(
+            "INSERT INTO saved_searches (name, artists, styles, years) VALUES (?,?,?,?)",
+            (
+                "Old",
+                '["Artist unknown", "~none"]',
+                '["No style yet"]',
+                '["Year unknown"]',
+            ),
+        )
+        connection.execute(
+            "INSERT INTO saved_searches (name, years) VALUES (?, ?)",
+            ("Eighties", '["1880s", "Before 1600"]'),
+        )
+        connection.commit()
+
+    with TestClient(create_app(recorded_settings)) as client:
+
+        def found(**filters: str) -> set[str]:
+            items = client.get("/api/art", params=filters).json()["items"]
+            return {one["relative_path"] for one in items}
+
+        old = saved_search(client, "Old")
+        assert old["artists"] == ["~none", "~~Artist unknown", "~~~none"]
+        assert old["styles"] == ["~none", "~~No style yet"]
+        assert old["years"] == ["no-year"]
+        eighties = saved_search(client, "Eighties")
+        assert eighties["years"] == ["1880-1889", "before-1600"]
+        assert found(collection="saved-search:Old") == {SKY, TREES}
+        assert found(collection="saved-search:Eighties") == {SEA}
+        assert found(artist="~none") == {SKY}
+        assert found(artist="Artist unknown") == {SKY, TREES}
+        assert found(year="no-year") == found(year="Year unknown") == {SKY, TREES}
+
+
 def add_frame(connection: sqlite3.Connection) -> None:
     connection.execute("ALTER TABLE artworks ADD COLUMN wood TEXT")
     connection.execute("UPDATE artworks SET wood = 'oak'")

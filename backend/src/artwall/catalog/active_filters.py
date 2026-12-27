@@ -6,6 +6,8 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from artwall.artworks.name_filters import filtered_keys
+from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key, search_terms, tag_entry
 from artwall.catalog.collection_filters import parse_collection_filters
@@ -78,11 +80,11 @@ def filter_condition(
             for search in saved_searches.named(connection, searches)
         ]
 
-    artists = [key for key in map(name_key, filters.artists) if key]
-    periods = [period for period in filters.years if period]
+    artists = filtered_keys("artist", filters.artists)
+    periods = [period for period in present_periods(filters.years) if period]
     tags = [tag_entry(tag) for tag in filters.tags if name_key(tag)]
     folders = [folder for folder in filters.folders if folder]
-    styles = [key for key in map(name_key, filters.styles) if key]
+    styles = filtered_keys("style", filters.styles)
     # The quickest come first, because SQLite stops at one that does not match.
     conditions = []
     if filters.favorite is not None:

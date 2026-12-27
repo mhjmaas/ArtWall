@@ -26,7 +26,9 @@ class WallSection:
     """A stretch of the wall, with what tells it apart from the others."""
 
     key: str
-    name: str
+    # None for what no user named: the periods, the Favorites, and the works without an
+    # artist, a style, a tag, or a collection. Their key is a code.
+    name: str | None
     count: int
 
 

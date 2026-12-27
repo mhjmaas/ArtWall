@@ -26,6 +26,8 @@ import { useEditing } from "@/features/edit/useEditing";
 import { useFavorite } from "@/features/detail/useFavorite";
 import { useLookup } from "@/features/lookup/useLookup";
 import { useOriginal } from "@/features/detail/useOriginal";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
 import { forDetail, usePreload } from "@/features/random-work/usePreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
@@ -116,6 +118,7 @@ export default function ArtworkDetail({
   sourcesHref,
   onOpenSources,
 }: ArtworkDetailProps) {
+  const { labels } = useMessages(sharedMessages);
   const mainRef = useRef<HTMLElement>(null);
   // A text that comes with the page, as after a trip along the wall, is not announced.
   const [settled, setSettled] = useState(false);
@@ -270,10 +273,16 @@ export default function ArtworkDetail({
     );
   }
 
-  const positionText = placeLabel(state, position, gap, section);
+  const positionText = placeLabel(
+    state,
+    position,
+    gap,
+    section,
+    labels,
+  );
   const announcement = [
     shown.title,
-    shown.artist ?? "artist unknown",
+    shown.artist ?? labels.withoutArtist,
     ...(positionText ? [positionText] : []),
   ].join(", ");
   const favoriteError = favorite.error && (

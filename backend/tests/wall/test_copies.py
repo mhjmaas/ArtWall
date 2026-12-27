@@ -128,7 +128,7 @@ def test_several_collections_hang_in_the_normal_places(wall: TestClient) -> None
 def test_other_groups_follow_the_chosen_folders_too(wall: TestClient) -> None:
     """In the order of the places there, with which position and random work agree."""
     params = {"folder": "By Movement", "group": "artist"}
-    assert hung(wall, **params) == [("Artist unknown", ["Dune", "Boat", "Fog"])]
+    assert hung(wall, **params) == [(None, ["Dune", "Boat", "Fog"])]
 
 
 @pytest.mark.parametrize(
@@ -174,7 +174,7 @@ def test_every_total_counts_a_work_once(wall: TestClient) -> None:
     for one in options["folders"]:
         found = wall.get("/api/art", params={"folder": one["folder"]}).json()
         assert found["total"] == one["count"]
-    assert options["artists"] == [{"name": "Artist unknown", "count": 4}]
+    assert options["artists"] == [{"name": None, "count": 4}]
     assert sum(kind["count"] for kind in options["kinds"]) == 4
     folders = wall.get("/api/folders").json()["folders"]
     counts = {one["path"]: one["count"] for one in folders}

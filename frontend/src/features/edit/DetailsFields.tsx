@@ -1,4 +1,6 @@
 import { useId, type Ref } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import type { KindTold, SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
 import { nameKey } from "@/lib/searchText";
@@ -39,6 +41,7 @@ export default function DetailsFields({
   kindRef,
   chosen,
 }: DetailsFieldsProps) {
+  const { labels } = useMessages(sharedMessages);
   const toldId = useId();
   const { start, draft, fills, known, saving, review, problems, change } = form;
   const about = (field: SingleField) => {
@@ -166,7 +169,7 @@ export default function DetailsFields({
             <SuggestField
               {...control}
               className="edit-input select-field"
-              placeholder="No style yet"
+              placeholder={labels.none.style}
               autoCapitalize="words"
               closed
               addLabel={addStyle}

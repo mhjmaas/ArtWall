@@ -7,7 +7,7 @@ import { draftOf, type Draft, type FormStart } from "./formStart";
 import { NO_FILLS, type Fill, type FormValues } from "./foundValues";
 import { nameKey } from "@/lib/searchText";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
-import { UNKNOWN_ARTIST } from "@/lib/wallState";
+import type { OptionalNameChoice } from "@/lib/filterOptions";
 
 /** What somebody else changed, in a field that the user changed too. */
 export type ChangedElsewhere = Partial<Record<SingleField, string>>;
@@ -130,16 +130,19 @@ export function withStart(session: Session, start: FormStart): Session {
 
 /** The names that a user may choose from, by how often they are used. */
 export function knownNames({ options }: LoadedOptions): KnownNames {
-  const names = (choices: { name: string; count: number }[] = []) => {
+  const names = (choices: OptionalNameChoice[] = []) => {
+    const named = choices.flatMap(({ name, count }) =>
+      name === null ? [] : { name, count },
+    );
     const byKey = new Map<string, string>();
-    for (const { name } of inOrder(choices, "count")) {
+    for (const { name } of inOrder(named, "count")) {
       const key = nameKey(name);
       byKey.set(key, byKey.get(key) ?? name);
     }
     return [...byKey.values()];
   };
   return {
-    artists: names(options?.artists).filter((name) => name !== UNKNOWN_ARTIST),
+    artists: names(options?.artists),
     styles: options?.style_choices ?? [],
     tags: options?.tag_choices ?? [],
     collections: options?.collection_choices ?? [],

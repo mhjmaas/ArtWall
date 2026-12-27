@@ -61,7 +61,7 @@ def found(client: TestClient, **params: object) -> set[str]:
     return names
 
 
-def named_counts(client: TestClient, kind: str) -> dict[str, int]:
+def named_counts(client: TestClient, kind: str) -> dict[str | None, int]:
     """Return the options of a kind with their counts, in the order they came."""
     options = client.get("/api/art/options").json()[kind]
     return {option["name"]: option["count"] for option in options}
@@ -70,17 +70,15 @@ def named_counts(client: TestClient, kind: str) -> dict[str, int]:
 def test_artists_differ_by_more_than_case_and_spaces(gallery: TestClient) -> None:
     """One artist has one option, in the spelling that most artworks use."""
     assert named_counts(gallery, "artists") == {
-        "Artist unknown": 1,
         "Claude Monet": 3,
         "Vincent van Gogh": 2,
+        None: 1,
     }
     monet = {"Cliffs", "Garden", "Night"}
     for spelling in ("Claude Monet", "CLAUDE monet", "  claude   monet"):
         assert found(gallery, artist=spelling) == monet
-    assert found(gallery, artist="Artist unknown") == {"Found"}
-    assert found(gallery, artist=["Artist unknown", "Claude Monet"]) == monet | {
-        "Found"
-    }
+    assert found(gallery, artist="~none") == {"Found"}
+    assert found(gallery, artist=["~none", "Claude Monet"]) == monet | {"Found"}
     assert found(gallery, artist="Monet") == set()
     assert len(found(gallery, artist="")) == len(ARTWORKS)
 
@@ -102,21 +100,21 @@ def test_tags_differ_by_more_than_case_and_spaces(gallery: TestClient) -> None:
 def test_years_are_grouped_into_periods(client: TestClient, art_root: Path) -> None:
     """Early periods are long, and only those with artworks are options."""
     years = {
-        -50: "Before 1600",
-        1599: "Before 1600",
-        1600: "1600s",
-        1699: "1600s",
-        1700: "1700s",
-        1799: "1700s",
-        1800: "1800 to 1849",
-        1849: "1800 to 1849",
-        1850: "1850s",
-        1889: "1880s",
-        1890: "1890s",
-        1949: "1940s",
-        1950: "1950 and later",
-        2024: "1950 and later",
-        0: "Year unknown",
+        -50: "before-1600",
+        1599: "before-1600",
+        1600: "1600-1699",
+        1699: "1600-1699",
+        1700: "1700-1799",
+        1799: "1700-1799",
+        1800: "1800-1849",
+        1849: "1800-1849",
+        1850: "1850-1859",
+        1889: "1880-1889",
+        1890: "1890-1899",
+        1949: "1940-1949",
+        1950: "from-1950",
+        2024: "from-1950",
+        0: "no-year",
     }
     for index, year in enumerate(years):
         make_image(art_root / "Years" / f"{index}.png", (index, 8, 8))
@@ -125,31 +123,33 @@ def test_years_are_grouped_into_periods(client: TestClient, art_root: Path) -> N
 
     # The three artworks of the fixture have no year.
     assert list(named_counts(client, "years").items()) == [
-        ("Before 1600", 2),
-        ("1600s", 2),
-        ("1700s", 2),
-        ("1800 to 1849", 2),
-        ("1850s", 1),
-        ("1880s", 1),
-        ("1890s", 1),
-        ("1940s", 1),
-        ("1950 and later", 2),
-        ("Year unknown", 4),
+        ("before-1600", 2),
+        ("1600-1699", 2),
+        ("1700-1799", 2),
+        ("1800-1849", 2),
+        ("1850-1859", 1),
+        ("1880-1889", 1),
+        ("1890-1899", 1),
+        ("1940-1949", 1),
+        ("from-1950", 2),
+        ("no-year", 4),
     ]
     for index, period in enumerate(years.values()):
         assert str(index) in found(client, year=period)
-    assert len(found(client, year=["1850s", "1600s"])) == 3
+    assert len(found(client, year=["1850-1859", "1600-1699"])) == 3
     assert found(client, year="1620s") == set()
 
 
 def test_each_kind_of_filter_narrows_the_others(gallery: TestClient) -> None:
     """Values of one kind are alternatives, and every kind has to match."""
     assert found(gallery, artist="Claude Monet", tag="sea") == {"Cliffs", "Night"}
-    assert found(gallery, artist="Claude Monet", tag="sea", year="1880s") == {"Cliffs"}
+    assert found(gallery, artist="Claude Monet", tag="sea", year="1880-1889") == {
+        "Cliffs"
+    }
     assert found(
         gallery,
         artist=["Claude Monet", "Vincent van Gogh"],
-        year=["1880s", "Year unknown"],
+        year=["1880-1889", "no-year"],
         tag=["sea", "garden"],
         collection="sidecar:Coast",
         folder="Works",
@@ -160,7 +160,7 @@ def test_each_kind_of_filter_narrows_the_others(gallery: TestClient) -> None:
         "/api/art/position", params={"id": artwork["id"], "artist": "Claude Monet"}
     ).json()
     assert place["position"] is None
-    assert found(gallery, year="Year unknown", favorite="true") == set()
+    assert found(gallery, year="no-year", favorite="true") == set()
 
 
 def test_words_match_without_case_or_accents(gallery: TestClient) -> None:
@@ -195,7 +195,7 @@ def test_saved_searches_keep_the_new_filters(gallery: TestClient) -> None:
         "folders": [],
         "collections": [],
         "artists": ["claude monet", "Vincent van Gogh"],
-        "years": ["1880s"],
+        "years": ["1880-1889"],
         "tags": ["Sea"],
         "styles": [],
         "kinds": [],
@@ -216,7 +216,7 @@ def test_saved_searches_keep_the_new_filters(gallery: TestClient) -> None:
 
     gallery.put(
         "/api/saved-searches/Coast of the eighties",
-        json={**predicate, "artists": ["Artist unknown"], "years": [], "tags": []},
+        json={**predicate, "artists": ["~none"], "years": [], "tags": []},
     )
     assert found(gallery, collection=saved) == {"Found"}
     gallery.post("/api/saved-searches", json={"name": "Words", "query": "ETRETAT"})

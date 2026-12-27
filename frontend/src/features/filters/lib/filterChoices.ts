@@ -3,6 +3,8 @@
 import type { CollectionOption } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
 import { kindName, statusName, type StatusFilter } from "@/lib/curation";
+import { filterName, periodName, type Labels } from "@/lib/labels";
+import { filterKey, filterValue, type NameField } from "@/lib/nameFilters";
 import { nameKey } from "@/lib/searchText";
 import { folderName, pathLabel } from "@/lib/wallSections";
 import { sameCollection, type FilterState } from "@/lib/wallState";
@@ -26,26 +28,55 @@ const NAMED = {
 export type NamedKind = keyof typeof NAMED;
 const NAMED_KINDS: NamedKind[] = ["artists", "styles", "years", "tags"];
 
+/** The kinds that also find works without a name. The names of the others are what
+ * filters by them. */
+const FIELDS: Partial<Record<NamedKind, NameField>> = {
+  artists: "artist",
+  styles: "style",
+};
+
 export function selectedNames(filters: FilterState, kind: NamedKind): string[] {
   return filters[NAMED[kind]];
 }
 
-export function nameId(kind: NamedKind, name: string): string {
-  return `${kind}:${nameKey(name)}`;
+/** What filters by a name that the server lists, or by the works without one. */
+export function valueOf(kind: NamedKind, name: string | null): string {
+  const field = FIELDS[kind];
+  return field ? filterValue(field, name) : (name ?? "");
+}
+
+/** Tell the values of a kind apart. Works without a name have none in it. */
+export function nameId(kind: NamedKind, value: string): string {
+  const field = FIELDS[kind];
+  const key = field ? filterKey(field, value) : nameKey(value);
+  return `${kind}:${key ?? ""}`;
+}
+
+/** What the screen calls a value of a kind. */
+export function shownName(
+  kind: NamedKind,
+  value: string,
+  labels: Labels,
+): string {
+  const field = FIELDS[kind];
+  if (field) {
+    return filterName(field, value, labels);
+  }
+  return kind === "years" ? periodName(value, labels) : value;
 }
 
 export function toggleName(
   filters: FilterState,
   kind: NamedKind,
-  name: string,
+  value: string,
 ): FilterState {
   const selected = selectedNames(filters, kind);
-  const key = nameKey(name);
-  const others = selected.filter((other) => nameKey(other) !== key);
+  const id = nameId(kind, value);
+  const others = selected.filter((other) => nameId(kind, other) !== id);
   return {
     ...filters,
     [NAMED[kind]]:
-      others.length < selected.length ? others : [...selected, name],
+      others.length < selected.length ? others : [...selected, value],
   };
 }
 
@@ -126,7 +157,10 @@ export interface ActiveFilter {
 }
 
 /** List every filter that is on. A new kind of filter needs one entry here. */
-export function activeFilterList(filters: FilterState): ActiveFilter[] {
+export function activeFilterList(
+  filters: FilterState,
+  labels: Labels,
+): ActiveFilter[] {
   const collections = filters.selectedCollections.map((collection) => ({
     kind: "collections" as const,
     id: `${collection.source}:${collection.name}`,
@@ -149,20 +183,23 @@ export function activeFilterList(filters: FilterState): ActiveFilter[] {
         {
           id: "favorites",
           kind: "collections" as const,
-          name: "Favorites",
-          fullName: "Favorites",
+          name: labels.favorites,
+          fullName: labels.favorites,
           without: toggleFavorites(filters),
         },
       ]
     : [];
   const named = NAMED_KINDS.flatMap((kind) =>
-    selectedNames(filters, kind).map((name) => ({
-      kind,
-      id: nameId(kind, name),
-      name,
-      fullName: name,
-      without: toggleName(filters, kind, name),
-    })),
+    selectedNames(filters, kind).map((value) => {
+      const name = shownName(kind, value, labels);
+      return {
+        kind,
+        id: nameId(kind, value),
+        name,
+        fullName: name,
+        without: toggleName(filters, kind, value),
+      };
+    }),
   );
   // Both are in the "Kind and status" tab.
   const valueFilter = (id: string, name: string, without: FilterState) => ({

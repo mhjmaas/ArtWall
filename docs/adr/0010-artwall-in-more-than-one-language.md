@@ -21,6 +21,7 @@ The server sends and stores what it tells a user as a code with values, `{"code"
 
 - `backend/src/artwall/core/codes.json` lists every code with its values, each with an example that tells what kind of value it is. The codes stand in groups, so that the words of each can have a file of their own. The server refuses to tell anything else, and the browser's words have the type of that list. So a code without words fails the type check.
 - A code is never removed once it was released, and never gets another meaning or other values, because a catalog can have it. A release records its codes in `backend/tests/core/codes/`, as each structure of the catalog is recorded ([ADR 5](0005-updates-keep-the-users-data.md)), and a test compares them.
+- What filters and groups works without being a name of a user's is a code too: the periods, the Favorites, and the works without an artist, a style, a year, a tag, or a collection. An artist can have any name, so an address has `~none` for the works without one, and `~~` before a name that would mean something else. The words that addresses had before stay readable for good, on the server and in the browser.
 - The logs, and what Artwall tells the Curator's model, stay in English.
 
 Until every part has moved, the server also sends sentences, and the browser shows them as they are.

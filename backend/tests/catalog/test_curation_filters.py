@@ -66,8 +66,8 @@ def test_a_style_filter_ignores_letter_case_and_spaces(client: TestClient) -> No
     store(client, BLUE_RAY, {"style": " impressionism  "})
 
     assert found(client, style="IMPRESSIONISM") == {SUNSET, BLUE_RAY}
-    assert found(client, style="No style yet") == {DAWN}
-    assert found(client, style=["Cubism", "No style yet"]) == {DAWN}
+    assert found(client, style="~none") == {DAWN}
+    assert found(client, style=["Cubism", "~none"]) == {DAWN}
     assert found(client, style="Cubism") == set()
 
 
@@ -75,7 +75,7 @@ def test_styles_are_listed_only_with_works(client: TestClient) -> None:
     """Spellings of one style are one option. The edit form has every style."""
     every_style = options(client)["style_choices"]
     assert "Impressionism" in every_style
-    assert options(client)["styles"] == [{"name": "No style yet", "count": 3}]
+    assert options(client)["styles"] == [{"name": None, "count": 3}]
 
     store(client, SUNSET, {"style": "Impressionism"})
     store(client, DAWN, {"style": "impressionism "})

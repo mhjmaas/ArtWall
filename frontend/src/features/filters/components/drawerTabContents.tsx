@@ -23,6 +23,7 @@ import OptionList from "./OptionList";
 import OptionRow from "./OptionRow";
 import type { OptionLists } from "@/features/filters/hooks/useOptionLists";
 import type { TitleMatches } from "@/features/filters/hooks/useTitleMatches";
+import type { Labels } from "@/lib/labels";
 import { parentOf } from "@/lib/wallSections";
 import type { FilterState } from "@/lib/wallState";
 
@@ -37,6 +38,7 @@ interface TabsProps {
   lists: OptionLists;
   titles: TitleMatches;
   filters: FilterState;
+  labels: Labels;
   view: DrawerView;
   sheet: boolean;
   narrow: boolean;
@@ -54,6 +56,7 @@ export function drawerTabs({
   lists,
   titles,
   filters,
+  labels,
   view,
   sheet,
   narrow,
@@ -64,12 +67,12 @@ export function drawerTabs({
   onOpenDetail,
 }: TabsProps): DrawerTab[] {
   const query = filters.query.trim();
-  const active = activeFilterList(filters);
+  const active = activeFilterList(filters, labels);
   const rowHeight = sheet ? 48 : 44;
 
   /** Change a filter. Words that found an option have done their work then. */
   const choose = (next: FilterState, change?: Partial<DrawerView>) => {
-    const chosen = activeFilterList(next).find((filter) =>
+    const chosen = activeFilterList(next, labels).find((filter) =>
       active.every((other) => other.id !== filter.id),
     );
     if (!query || !chosen) {

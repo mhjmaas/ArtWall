@@ -50,7 +50,8 @@ export interface ArtworkPage {
  * art root is empty. */
 export interface SectionSummary {
   key: string;
-  name: string;
+  /** Null when only the key tells what it is, for which sectionName has the words. */
+  name: string | null;
   count: number;
 }
 
@@ -134,7 +135,7 @@ function isSectionSummary(value: unknown): value is SectionSummary {
   return (
     isRecord(value) &&
     typeof value.key === "string" &&
-    typeof value.name === "string" &&
+    (value.name === null || typeof value.name === "string") &&
     isFiniteNumber(value.count) &&
     value.count > 0
   );

@@ -144,6 +144,11 @@ class TaskOutcome:
     entries: tuple[Entry, ...] = ()
 
     @property
+    def done(self) -> bool:
+        """Whether the task came to its end, and nothing stopped it."""
+        return not self.waits and self.stopped is None and self.problem is None
+
+    @property
     def result(self) -> str:
         """What came of it, in plain words."""
         if self.waits:

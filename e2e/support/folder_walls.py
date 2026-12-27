@@ -70,6 +70,11 @@ def open_folders(
         yield page
 
 
+def wait_for_headings(page: Page) -> None:
+    """Wait until the wall has a heading."""
+    page.locator(".hung-heading").first.wait_for()
+
+
 def heading_words(page: Page) -> list[list[str]]:
     """Return the lines of every heading in the page, in document order."""
     return [

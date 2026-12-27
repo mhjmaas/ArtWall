@@ -8,6 +8,7 @@ import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import replace
 
+from artwall.artworks.name_filters import filter_value, filtered_name
 from artwall.artworks.origins import NameOrigins, Origins
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key, tag_entry
@@ -123,13 +124,22 @@ def _rename_in_saved_searches(
     connection: sqlite3.Connection, list_name: ListName, rename: Rename
 ) -> None:
     column = _SEARCH_COLUMNS[list_name]
-    prefix = COLLECTION_SOURCE if list_name == "collection" else ""
 
-    def rename_value(value: str) -> str | None:
-        if not value.startswith(prefix):
+    def rename_collection(value: str) -> str | None:
+        if not value.startswith(COLLECTION_SOURCE):
             return value
-        new = rename(value.removeprefix(prefix))
-        return None if new is None else prefix + new
+        new = rename(value.removeprefix(COLLECTION_SOURCE))
+        return None if new is None else COLLECTION_SOURCE + new
+
+    def rename_style(value: str) -> str | None:
+        name = filtered_name(value)
+        if name is None:
+            return value
+        new = rename(name)
+        return None if new is None else filter_value("style", new)
+
+    renames = {"collection": rename_collection, "style": rename_style, "tag": rename}
+    rename_value = renames[list_name]
 
     for name, values in connection.execute(
         f"SELECT name, {column} FROM saved_searches"

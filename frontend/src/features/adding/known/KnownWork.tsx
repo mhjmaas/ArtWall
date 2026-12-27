@@ -1,8 +1,9 @@
 import { useId } from "react";
+import { useMessages } from "@/hooks/useMessages";
 import { useThumbnail } from "@/hooks/useThumbnail";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { sharedMessages } from "@/lib/language/messages";
 import { followInPage } from "@/lib/navigation/routing";
-import { UNKNOWN_ARTIST } from "@/lib/wallState";
 import { folderLabel } from "@/features/adding/folders/folderTree";
 
 /** The way to the page of a work that hangs. */
@@ -31,6 +32,7 @@ interface KnownWorkProps {
 
 /** A work that hangs already, with what can be done with it. */
 export default function KnownWork({ artwork, way, details }: KnownWorkProps) {
+  const { labels } = useMessages(sharedMessages);
   const titleId = useId();
   const { placeRef, image } = useThumbnail(artwork, "small", true);
   const { title, artist, year, folder } = artwork;
@@ -41,7 +43,7 @@ export default function KnownWork({ artwork, way, details }: KnownWorkProps) {
       </div>
       <div>
         <b id={titleId}>{title}</b>
-        <small>{[artist ?? UNKNOWN_ARTIST, year].filter(Boolean).join(", ")}</small>
+        <small>{[artist ?? labels.none.artist, year].filter(Boolean).join(", ")}</small>
         <small>{folderLabel(folder)}</small>
       </div>
       {(way || details) && (

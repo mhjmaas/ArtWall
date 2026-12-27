@@ -65,7 +65,7 @@ def test_typing_lists_matches_of_every_kind(
         page.wait_for_url("**year=*")
         assert filters_in_address(page) == {
             "artist": ["Claude Monet", "Paul Signac"],
-            "year": ["1880s"],
+            "year": ["1880-1889"],
             "tag": ["Sea"],
         }
         page.reload()

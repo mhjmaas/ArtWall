@@ -1,8 +1,10 @@
 import { codes } from "./codes/en";
+import { en as labels } from "./labels/en";
 
 /** What the shared parts say. */
 export const en = {
   codes,
+  labels,
   requests: {
     failed: (status: number) => `Request failed (${status})`,
     /** Only the browser knows why, and tells it in its own words. */

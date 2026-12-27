@@ -8,6 +8,8 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict, TypeVar, get_args
 
+from artwall.artworks.name_filters import present_values
+from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.catalog.schema import initialize_database
 from artwall.core.database import connect_database
@@ -75,6 +77,16 @@ def _record_from_row(row: sqlite3.Row) -> SavedSearch:
     )
 
 
+def _in_present_words(search: SavedSearch) -> SavedSearch:
+    """Return a search with codes for what an old address has words for."""
+    return {
+        **search,
+        "artists": present_values("artist", search["artists"]),
+        "styles": present_values("style", search["styles"]),
+        "years": present_periods(search["years"]),
+    }
+
+
 def _row_values(search: SavedSearch) -> dict[str, str]:
     """Return what is bound to the columns of one row."""
     return {
@@ -118,6 +130,7 @@ class SavedSearchStore:
 
     def create(self, search: SavedSearch) -> SavedSearch:
         """Create a uniquely named saved search."""
+        search = _in_present_words(search)
         self.initialize()
         with connect_database(self.data_dir, self.db_path) as connection:
             try:
@@ -139,6 +152,7 @@ class SavedSearchStore:
 
     def update(self, name: str, search: SavedSearch) -> SavedSearch:
         """Replace an existing saved search's predicate."""
+        search = _in_present_words(search)
         self.initialize()
         with connect_database(self.data_dir, self.db_path) as connection:
             cursor = connection.execute(

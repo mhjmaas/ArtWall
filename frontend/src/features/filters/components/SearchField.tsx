@@ -3,6 +3,8 @@ import { activeFilterList, type ActiveFilter } from "@/features/filters/lib/filt
 import FilterTokens from "./FilterTokens";
 import { smallTextWidth } from "@/lib/headingFit";
 import { SearchIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { useElementSize } from "@/hooks/useElementSize";
 import type { ChangeFilters, FilterState } from "@/lib/wallState";
 
@@ -66,7 +68,8 @@ export default function SearchField({
 }: SearchFieldProps) {
   const [field, setField] = useState<HTMLElement | null>(null);
   const { width } = useElementSize(field);
-  const active = activeFilterList(filters);
+  const { labels } = useMessages(sharedMessages);
+  const active = activeFilterList(filters, labels);
   const fitting = fontsReady ? fittingTokens(active, width) : 0;
   const others = active.length - fitting;
 

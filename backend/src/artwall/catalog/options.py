@@ -8,12 +8,18 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from artwall.artworks.search_text import PERIODS, UNKNOWN_ARTIST, name_key
+from artwall.artworks.periods import PERIODS
+from artwall.artworks.search_text import name_key
 from artwall.catalog.active_filters import filter_condition, saved_filters
 from artwall.catalog.codec import string_list
 from artwall.catalog.files.folders import count_folders
 from artwall.catalog.lists.entries import entry_names
-from artwall.catalog.name_options import NameOption, count_curation, style_options
+from artwall.catalog.name_options import (
+    NameOption,
+    count_curation,
+    style_options,
+    without_name,
+)
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
 from artwall.catalog.snapshot import snapshot_version
@@ -184,8 +190,12 @@ class _NameTally:
 
     def options(self) -> list[NameOption]:
         """Return every name by its most common spelling, in order of the names."""
+        return [NameOption(name, count) for name, count in self.counts()]
+
+    def counts(self) -> list[tuple[str, int]]:
+        """Return the same names, each with how many artworks have it."""
         return [
-            NameOption(spellings.most_common(1)[0][0], spellings.total())
+            (spellings.most_common(1)[0][0], spellings.total())
             for _, spellings in sorted(self._spellings.items())
         ]
 
@@ -193,6 +203,7 @@ class _NameTally:
 def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
     """Count what is stored with the artworks, mostly in a single pass over them."""
     artists = _NameTally()
+    without_artist = 0
     tags = _NameTally()
     periods: Counter[str] = Counter()
     # Artworks share their sets of collections, so each set is parsed once. The first
@@ -203,39 +214,41 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
         "SELECT catalog_order, artist, period, tags, collections"
         " FROM artworks ORDER BY catalog_order"
     ):
-        artists.add([artist or UNKNOWN_ARTIST])
+        if artist:
+            artists.add([artist])
+        else:
+            without_artist += 1
         tags.add(string_list(artwork_tags))
         periods[period] += 1
         set_counts[collections] += 1
         set_starts.setdefault(collections, order)
     curation = count_curation(connection)
-    tag_options = tags.options()
     collections = _sidecar_collections(connection, set_counts, set_starts)
     return _StoredOptions(
         folders=[FolderOption(*one) for one in count_folders(connection)],
         collections=collections,
-        artists=artists.options(),
+        artists=[*artists.options(), *without_name(without_artist)],
         years=[
             NameOption(period, periods[period]) for period in PERIODS if periods[period]
         ],
-        tags=tag_options,
+        tags=tags.options(),
         styles=style_options(connection, curation.unstyled),
         style_choices=entry_names(connection, "style"),
-        tag_choices=_most_used_first(entry_names(connection, "tag"), tag_options),
+        tag_choices=_most_used_first(entry_names(connection, "tag"), tags.counts()),
         collection_choices=_most_used_first(
             entry_names(connection, "collection"),
-            [NameOption(one.name, one.count) for one in collections],
+            [(one.name, one.count) for one in collections],
         ),
         kinds=curation.kinds,
         statuses=curation.statuses,
     )
 
 
-def _most_used_first(names: list[str], used: list[NameOption]) -> list[str]:
+def _most_used_first(names: list[str], used: Iterable[tuple[str, int]]) -> list[str]:
     """Order the names of a list by how many artworks have them."""
     counts: Counter[str] = Counter()
-    for option in used:
-        counts[name_key(option.name)] += option.count
+    for name, count in used:
+        counts[name_key(name)] += count
     return sorted(names, key=lambda name: -counts[name_key(name)])
 
 

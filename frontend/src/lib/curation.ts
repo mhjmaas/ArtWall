@@ -2,8 +2,6 @@
 
 import type { Kind } from "./completeArtwork";
 
-export const NO_STYLE = "No style yet";
-
 /** In the order of the drawer. */
 export const KIND_CHOICES: { id: Kind; name: string; phrase: string }[] = [
   { id: "art", name: "Art", phrase: "art" },

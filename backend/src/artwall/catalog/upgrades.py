@@ -11,6 +11,7 @@ from contextlib import closing
 from pathlib import Path
 
 from artwall.catalog.files.upgrade import combine_copies
+from artwall.catalog.label_codes import make_labels_codes
 from artwall.core.database import save_copy
 from artwall.core.exceptions import StartError
 
@@ -99,6 +100,7 @@ STEPS: Mapping[int, Step] = {
     11: combine_copies,
     12: _add_match_not_confirmed,
     13: _add_deletion_commits,
+    14: make_labels_codes,
 }
 """The step away from each structure since the oldest."""
 

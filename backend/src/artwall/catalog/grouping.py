@@ -5,18 +5,14 @@ from __future__ import annotations
 import sqlite3
 from array import array
 from collections import Counter, defaultdict
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
 from functools import lru_cache
 from itertools import chain
 from typing import Literal
 
-from artwall.artworks.search_text import (
-    NO_STYLE,
-    PERIODS,
-    UNKNOWN_ARTIST,
-    name_key,
-    searchable,
-)
+from artwall.artworks.name_filters import filtered_keys
+from artwall.artworks.periods import PERIODS
+from artwall.artworks.search_text import name_key, searchable
 from artwall.artworks.wall_order import folder_key, natural_key
 from artwall.catalog.active_filters import (
     ActiveFilters,
@@ -36,14 +32,15 @@ Grouping = Literal["folder", "style", "artist", "year", "tag", "collection"]
 REPEATING: frozenset[Grouping] = frozenset({"tag", "collection"})
 """The groupings in which a work hangs in every section that it belongs to."""
 
-NO_TAGS = "No tags yet"
-NO_COLLECTION = "In no collection"
-FAVORITES = "Favorites"
-# No tag or collection has an empty key.
+# Of the Favorites, which is no source of a collection with a name.
+_FAVORITES_KEY = "favorites"
+# Of the works without an artist, a style, a tag, or a collection. No name has it.
 _NONE_KEY = ""
 
-# The names that one work has, each with the key that its spellings share.
-_Names = Sequence[tuple[str, str]]
+# The names that one work has, each with the key that its spellings share. Groups that
+# are the same in every language have None, and the browser has words for their key.
+_Names = Sequence[tuple[str, str | None]]
+_WITHOUT: _Names = ((_NONE_KEY, None),)
 
 
 class Group:
@@ -51,11 +48,11 @@ class Group:
 
     def __init__(self) -> None:
         self.orders: array[int] = array("i")
-        self.spellings: Counter[str] = Counter()
+        self.spellings: Counter[str | None] = Counter()
 
     @property
-    def name(self) -> str:
-        """The most common spelling."""
+    def name(self) -> str | None:
+        """The most common spelling, or None when only its key tells what it is."""
         return self.spellings.most_common(1)[0][0]
 
 
@@ -129,35 +126,33 @@ def _by_details(
     the filters pick some."""
     if grouping == "year":
         groups = _gather(
-            connection, matching, "period", lambda one: ((one or "", one or ""),)
+            connection, matching, "period", lambda one: ((one or "", None),)
         )
         return {period: groups[period] for period in PERIODS if period in groups}
     if grouping == "tag":
         groups = _gather(connection, matching, "tags", _tag_names)
-        return _in_order(groups, filters.tags, last=_NONE_KEY)
+        return _in_order(groups, [key for key in map(name_key, filters.tags) if key])
     if grouping == "artist":
-        groups = _gather(
-            connection, matching, "artist", lambda name: _one(name or UNKNOWN_ARTIST)
-        )
-        return _in_order(groups, filters.artists, last=name_key(UNKNOWN_ARTIST))
-    groups = _gather(connection, matching, "style", lambda name: _one(name or NO_STYLE))
-    return _in_order(groups, filters.styles, last=name_key(NO_STYLE))
+        groups = _gather(connection, matching, "artist", _one)
+        return _in_order(groups, filtered_keys("artist", filters.artists))
+    groups = _gather(connection, matching, "style", _one)
+    return _in_order(groups, filtered_keys("style", filters.styles))
 
 
-def _one(name: str) -> _Names:
-    return ((name_key(name), tidy_name(name)),)
+def _one(name: str | None) -> _Names:
+    return ((name_key(name), tidy_name(name)),) if name else _WITHOUT
 
 
 def _tag_names(tags: str | None) -> _Names:
     names = {name_key(tag): tidy_name(tag) for tag in string_list(tags or "[]")}
-    return tuple(names.items()) or ((_NONE_KEY, NO_TAGS),)
+    return tuple(names.items()) or _WITHOUT
 
 
-def _in_order(groups: Groups, picked: Iterable[str], last: str) -> Groups:
-    """Order the groups by name, with those of works without one at the end."""
-    only = {key for key in map(name_key, picked) if key}
-    keys = [key for key in groups if not only or key in only]
-    keys.sort(key=lambda key: (key == last, _name_order(groups[key].name)))
+def _in_order(groups: Groups, picked: Collection[str]) -> Groups:
+    """Order the groups by name, with the works without one at the end. When some are
+    picked by their keys, only those."""
+    keys = [key for key in groups if not picked or key in picked]
+    keys.sort(key=lambda key: (key == _NONE_KEY, _name_order(groups[key].name or "")))
     return {key: groups[key] for key in keys}
 
 
@@ -201,7 +196,9 @@ def _by_collection(
     }
     groups = {key: one for key, one in (stored | searches).items() if one.orders}
     named = dict(
-        sorted(groups.items(), key=lambda item: (_name_order(item[1].name), item[0]))
+        sorted(
+            groups.items(), key=lambda item: (_name_order(item[1].name or ""), item[0])
+        )
     )
     picked = {
         f"{one['source']}:{one['name']}"
@@ -212,19 +209,19 @@ def _by_collection(
     if picked:
         return {key: group for key, group in named.items() if key in picked}
     liked = _group_of(
-        FAVORITES,
+        None,
         matching_orders(connection, all_of([matching, Condition("favorite = 1")])),
     )
-    favorites = {"favorites": liked} if liked.orders else {}
+    favorites = {_FAVORITES_KEY: liked} if liked.orders else {}
     if filters.favorite:
         return favorites
     hung = set(chain.from_iterable(one.orders for one in (*groups.values(), liked)))
     others = [one for one in matching_orders(connection, matching) if one not in hung]
-    rest = {_NONE_KEY: _group_of(NO_COLLECTION, others)} if others else {}
+    rest = {_NONE_KEY: _group_of(None, others)} if others else {}
     return favorites | named | rest
 
 
-def _group_of(name: str, orders: list[int]) -> Group:
+def _group_of(name: str | None, orders: list[int]) -> Group:
     group = Group()
     group.orders.extend(orders)
     group.spellings[name] = 1

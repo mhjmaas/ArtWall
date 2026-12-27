@@ -12,14 +12,8 @@ from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 
 from artwall.art_root.file_names import read_file_name, title_fallback
-from artwall.artworks.search_text import (
-    NO_STYLE,
-    UNKNOWN_ARTIST,
-    name_key,
-    period_of,
-    searchable,
-    tag_entry,
-)
+from artwall.artworks.periods import period_of
+from artwall.artworks.search_text import name_key, searchable, tag_entry
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.files.combining import Copy, Row, combine, status_rank
 
@@ -176,10 +170,11 @@ def _combined(
     if "kind" not in json.loads(row["origins"]).get("fields", {}):
         row["kind"] = row["folder_kind"]
     row["catalog_order"] = order.get(row["relative_path"], 0)
-    row["artist_key"] = name_key(row["artist"] or UNKNOWN_ARTIST)
+    # As structure 15 has these keys and periods, whose step leaves them as they are.
+    row["artist_key"] = name_key(row["artist"] or "")
     row["period"] = period_of(row["year"])
     row["tag_keys"] = "".join(dict.fromkeys(map(tag_entry, json.loads(row["tags"]))))
-    row["style_key"] = name_key(row["style"] or NO_STYLE)
+    row["style_key"] = name_key(row["style"] or "")
     row["search_text"] = _search_lines([row["title"], row["artist"] or ""])
     row["search_paths"] = _search_lines(
         copy.row["relative_path"] for copy in copies if not copy.missing

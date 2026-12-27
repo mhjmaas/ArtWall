@@ -10,6 +10,8 @@ import { MATCH_LIMIT } from "./MatchList";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
 import { useOptionLists } from "@/features/filters/hooks/useOptionLists";
 import { useTitleMatches } from "@/features/filters/hooks/useTitleMatches";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { parentOf } from "@/lib/wallSections";
 import type { FilterState } from "@/lib/wallState";
 
@@ -60,7 +62,8 @@ export default function FilterDrawer({
 }: FilterDrawerProps) {
   const { options, error, reload } = loaded;
   const query = filters.query.trim();
-  const active = activeFilterList(filters);
+  const { labels } = useMessages(sharedMessages);
+  const active = activeFilterList(filters, labels);
   // Only where to start: what is chosen after that must not move the folders.
   const [startFolder] = useState(() =>
     parentOf(filters.selectedFolders[0] ?? ""),
@@ -75,6 +78,7 @@ export default function FilterDrawer({
           lists,
           titles,
           filters,
+          labels,
           view,
           sheet,
           narrow,

@@ -6,6 +6,8 @@ import type { Place } from "@/lib/hangGroups";
 import { detailPath, isPlainLeftClick } from "@/lib/navigation/routing";
 import ThumbnailPicture from "@/components/ThumbnailPicture";
 import { useOpeningAhead } from "@/features/wall/hooks/useOpeningAhead";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import type { ThumbnailSize } from "@/lib/thumbnailSize";
 import type { FilterState } from "@/lib/wallState";
 
@@ -57,13 +59,14 @@ export default memo(function HungArtwork({
   onLeave,
   onFocus,
 }: HungArtworkProps) {
+  const { labels } = useMessages(sharedMessages);
   const opening = useOpeningAhead(artwork);
   const link = artwork
     ? {
         href: detailPath(artwork.id, filters),
         "aria-label": [
           artwork.title,
-          artwork.artist ?? "artist unknown",
+          artwork.artist ?? labels.withoutArtist,
           ...(onFrame ? [`on ${onFrame}`] : []),
         ].join(", "),
         "data-artwork-id": artwork.id,

@@ -5,14 +5,14 @@ import type { Kind } from "./completeArtwork";
 import {
   kindName,
   kindPhrase,
-  NO_STYLE,
   statusName,
   type StatusFilter,
 } from "./curation";
+import { filterName, periodName, sectionName, type Labels } from "./labels";
+import { filteredName } from "./nameFilters";
+import { byTime, periodOf } from "./periods";
 import type { Grouping } from "./wallGroups";
 import {
-  UNKNOWN_ARTIST,
-  UNKNOWN_YEAR,
   worksLabel,
   type FilterState,
   type WallQuery,
@@ -82,11 +82,12 @@ function tagWords(tags: string[]): FilterWords {
   return { title: names, phrase: `tagged ${names}` };
 }
 
-function styleWords(styles: string[]): FilterWords {
-  const names = styles.map((name) =>
-    name === NO_STYLE ? "no style yet" : name,
-  );
-  return { title: eitherOf(styles), phrase: eitherOf(names) };
+function styleWords(styles: string[], labels: Labels): FilterWords {
+  const names = styles.map((style) => filteredName("style", style));
+  return {
+    title: eitherOf(styles.map((style) => filterName("style", style, labels))),
+    phrase: labels.inSentence.styles(names, eitherOf),
+  };
 }
 
 function kindWords(kinds: Kind[]): FilterWords {
@@ -105,39 +106,36 @@ function statusWords(statuses: StatusFilter[]): FilterWords {
   };
 }
 
-function artistWords(artists: string[]): FilterWords {
-  const names = artists.map((name) =>
-    name === UNKNOWN_ARTIST ? "an unknown artist" : name,
-  );
-  // Four names still fit in the lines under a title.
-  return { title: eitherOf(artists), phrase: `by ${eitherOf(names, 4)}` };
-}
-
-/** A period as it follows "from". */
-function periodWords(period: string): string {
-  if (period === UNKNOWN_YEAR) {
-    return "an unknown year";
-  }
-  return /^\d+s$/.test(period)
-    ? `the ${period}`
-    : period.replace("Before", "before").replace(" and later", " or later");
-}
-
-function yearWords(years: string[]): FilterWords {
-  // These names sort by time, but for "Before 1600".
-  const sorted = [...years].sort(
-    (a, b) =>
-      Number(b.startsWith("Before")) - Number(a.startsWith("Before")) ||
-      a.localeCompare(b, "en"),
-  );
+function artistWords(artists: string[], labels: Labels): FilterWords {
+  const names = artists.map((artist) => filteredName("artist", artist));
   return {
-    title: eitherOf(sorted),
-    phrase: `from ${eitherOf(sorted.map(periodWords))}`,
+    title: eitherOf(
+      artists.map((artist) => filterName("artist", artist, labels)),
+    ),
+    // Four names still fit in the lines under a title.
+    phrase: labels.inSentence.artists(names, (all) => eitherOf(all, 4)),
+  };
+}
+
+function yearWords(years: string[], labels: Labels): FilterWords {
+  const periods = years
+    .map((code) => ({ code, period: periodOf(code) ?? null }))
+    .sort((one, other) => byTime(one.period, other.period));
+  return {
+    title: eitherOf(periods.map(({ code }) => periodName(code, labels))),
+    phrase: labels.inSentence.periods(
+      periods.map(({ period }) => period),
+      eitherOf,
+    ),
   };
 }
 
 /** Describe the search and the filters, except those that make the groups. */
-function filterWords(filters: FilterState, group: Grouping | null): FilterWords[] {
+function filterWords(
+  filters: FilterState,
+  group: Grouping | null,
+  labels: Labels,
+): FilterWords[] {
   const {
     selectedCollections,
     selectedFolders,
@@ -159,7 +157,7 @@ function filterWords(filters: FilterState, group: Grouping | null): FilterWords[
     words.push(collectionWords(selectedCollections));
   }
   if (selectedStyles.length > 0 && group !== "style") {
-    words.push(styleWords(selectedStyles));
+    words.push(styleWords(selectedStyles, labels));
   }
   if (selectedFolders.length > 0 && group !== "folder") {
     words.push(folderWords(selectedFolders));
@@ -171,15 +169,15 @@ function filterWords(filters: FilterState, group: Grouping | null): FilterWords[
     words.push(kindWords(selectedKinds));
   }
   if (selectedArtists.length > 0 && group !== "artist") {
-    words.push(artistWords(selectedArtists));
+    words.push(artistWords(selectedArtists, labels));
   }
   if (selectedYears.length > 0 && group !== "year") {
-    words.push(yearWords(selectedYears));
+    words.push(yearWords(selectedYears, labels));
   }
   // By themselves, they are the group.
   const areGroup = group === "collection" && selectedCollections.length === 0;
   if (favoritesOnly && !areGroup) {
-    words.push({ title: "Favorites", phrase: "favorites only" });
+    words.push({ title: labels.favorites, phrase: "favorites only" });
   }
   if (query) {
     words.push({ title: `“${query}”`, phrase: `matching “${query}”` });
@@ -189,8 +187,11 @@ function filterWords(filters: FilterState, group: Grouping | null): FilterWords[
 
 /** Give the art root's own artwork, which no folder names, the words of the filters.
  * The first kind that is on gives the title and the others follow under it. */
-function rootHeading(filters: FilterState): Omit<WallHeading, "note"> | null {
-  const [first, ...others] = filterWords(filters, null);
+function rootHeading(
+  filters: FilterState,
+  labels: Labels,
+): Omit<WallHeading, "note"> | null {
+  const [first, ...others] = filterWords(filters, null, labels);
   return first
     ? {
         title: first.title,
@@ -205,11 +206,13 @@ function rootHeading(filters: FilterState): Omit<WallHeading, "note"> | null {
 export function wallSections(
   sections: SectionSummary[],
   { filters, group }: WallQuery,
+  labels: Labels,
 ): WallSection[] {
-  const others = filterWords(filters, group).map(({ phrase }) => phrase);
+  const others = filterWords(filters, group, labels).map(({ phrase }) => phrase);
   const inFolders = group === "folder";
-  const atRoot = inFolders ? rootHeading(filters) : null;
-  return sections.map(({ name, count }) => {
+  const atRoot = inFolders ? rootHeading(filters, labels) : null;
+  return sections.map(({ key, name: ownName, count }) => {
+    const name = sectionName({ key, name: ownName }, group, labels);
     const note = worksLabel(count);
     if (inFolders && !name) {
       return {

@@ -91,7 +91,7 @@ async def _found_picture(library: Library, curation: Curation | None) -> bytes |
 
 
 def _result(outcome: TaskOutcome, curation: Curation | None) -> str:
-    if outcome.result != "Done":
+    if not outcome.done:
         return outcome.result
     if curation is None:
         return "Ended without saving details"
@@ -109,7 +109,7 @@ async def _tried(
     library = curator.library
     # The report is for the user, who can see all of it.
     record = await run_in_threadpool(library.catalog.find, known.id) or known
-    saved = curation if outcome.result == "Done" else None
+    saved = curation if outcome.done else None
     return Tried(
         before=record,
         after=apply_curation(record, saved) if saved else None,

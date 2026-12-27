@@ -8,15 +8,17 @@ from dataclasses import dataclass
 from typing import get_args
 
 from artwall.artworks.record import ArtworkKind, StatusFilter
-from artwall.artworks.search_text import NO_STYLE, name_key
+from artwall.artworks.search_text import name_key
 from artwall.catalog.conditions import has_status
 
 
 @dataclass(frozen=True)
 class NameOption:
-    """A name to filter by, with the number of artworks."""
+    """A name to filter by, with the number of artworks.
 
-    name: str
+    It is None for the artworks without one. Periods, kinds, and statuses are codes."""
+
+    name: str | None
     count: int
 
 
@@ -61,7 +63,7 @@ def count_curation(connection: sqlite3.Connection) -> CurationCounts:
 
 
 def style_options(connection: sqlite3.Connection, unstyled: int) -> list[NameOption]:
-    """Return the styles that artworks have, with those without one as one more.
+    """Return the styles that artworks have, with those without one as the last.
 
     Those that only differ in letter case or spaces are one, by their most common
     spelling.
@@ -74,6 +76,10 @@ def style_options(connection: sqlite3.Connection, unstyled: int) -> list[NameOpt
     ):
         spelling = spellings.setdefault(name_key(name), name)
         counts[spelling] = counts.get(spelling, 0) + count
-    if unstyled:
-        counts[NO_STYLE] = unstyled
-    return [NameOption(name, counts[name]) for name in sorted(counts, key=name_key)]
+    options = [NameOption(name, counts[name]) for name in sorted(counts, key=name_key)]
+    return [*options, *without_name(unstyled)]
+
+
+def without_name(count: int) -> list[NameOption]:
+    """Return the option for the artworks without a name, if there are any."""
+    return [NameOption(None, count)] if count else []

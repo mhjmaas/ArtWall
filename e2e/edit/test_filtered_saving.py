@@ -43,7 +43,7 @@ def save(page: Page, change: Callable[[Page, int], str], number: int) -> None:
 
 @pytest.mark.parametrize(
     ("address", "change"),
-    [("/?status=not-curated", retitle), ("/?artist=Artist+unknown", give_artist)],
+    [("/?status=not-curated", retitle), ("/?artist=~none", give_artist)],
 )
 def test_previous_and_next_go_on_from_where_a_saved_work_was(
     browser: Browser,

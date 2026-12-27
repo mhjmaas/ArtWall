@@ -65,7 +65,7 @@ The surface that opens above the ledge to find and choose filters, with one tab 
 _Avoid_: filter panel, sidebar
 
 **Period**:
-A stretch of years that filters artwork as one option, such as "1600s" or "1880s": longer for early art and a decade from 1850 to 1949. Artwork without a year is in "Year unknown".
+A stretch of years that filters artwork as one option, such as "1600s" or "1880s": longer for early art and a decade from 1850 to 1949. It covers the same years in every language, and only its words differ. Artwork without a year is in "Year unknown".
 _Avoid_: era, date range
 
 **Matches**:
