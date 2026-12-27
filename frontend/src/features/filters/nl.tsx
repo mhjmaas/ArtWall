@@ -31,7 +31,8 @@ export const nl: typeof en = {
       status: "Soort en status",
     },
   },
-  order: { count: "Meeste werken eerst", name: "Van A tot Z" },
+  // On a phone, there are two more actions beside it.
+  order: { count: "Meeste eerst", name: "Van A tot Z" },
   active: {
     title: "Filters die aan staan",
     remove: (name) => `Filter ${name} weghalen`,

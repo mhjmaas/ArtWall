@@ -35,7 +35,7 @@ Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-th
 
 ### Messages
 
-- **A feature has its messages in `en.ts` and `nl.ts`**, and `messages.ts` puts them together, as in `features/folders/`. A large feature can have them for each of its subfolders. Shared parts have theirs in `lib/language/`.
+- **A feature has its messages in `en.ts` and `nl.ts`**, and `messages.ts` puts them together, as in `features/folders/`. A large feature can have them for each of its subfolders. Shared parts have theirs in `lib/language/`, and the screens of `app/` in `app/language/`.
 - **A component gets them with `useMessages(messages)`**, and the shared ones with `useMessages(sharedMessages)`. A module without React gets the words as a parameter, and does not keep them.
 - **A message is a text, or a function of its values.** It is a whole sentence: no component joins pieces, adds a full stop, or chooses between forms for a number. A message with a link gets a function that makes it, in `en.tsx`: `noSource: (link) => <>No source has it. {link("Add one")}.</>`.
 - **Numbers, plurals, times, days, and lists** are written by `english` and `dutch` of `lib/language/writing.ts`, inside the message. `en-GB` and `toLocaleString` are nowhere else.

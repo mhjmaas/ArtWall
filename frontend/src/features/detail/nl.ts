@@ -14,7 +14,8 @@ export const nl: typeof en = {
   collections: "Collecties",
   tags: "Tags",
   edit: "Bewerken",
-  addDetails: "Gegevens toevoegen",
+  // Short, because it stands beside the button for the file.
+  addDetails: "Aanvullen",
   favorite: {
     add: "Favoriet",
     added: "Favoriet",

@@ -68,7 +68,7 @@ The backend's packages in `backend/src/artwall/`, from top to bottom. A package 
 | `artworks/` | What an artwork is: its record, its places, the order of the wall, origins, the starter lists of styles and tags, the periods, how names and words are compared and how filters write them, and finding the artists with a name like another one |
 | `core/` | Settings, the files with settings and their upgrades, how addresses carry IDs and names, the database connection, background work, the status feed, logging, tidy text, checking form input, and the codes that Artwall tells a user something with, listed in `codes.json` |
 
-The frontend's folders in `frontend/src/`. Shared folders import no feature, features import no other feature, and only `app/` puts features together. A feature has its words in `en.ts` and `nl.ts`.
+The frontend's folders in `frontend/src/`. Shared folders import no feature, features import no other feature, and only `app/` puts features together. A feature has its words in `en.ts` and `nl.ts`, and the screens of `app/` have theirs in `app/language/`.
 
 | Folder | What it holds |
 | --- | --- |
@@ -91,7 +91,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/curator/` | The Curator's model in Settings and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
-| `lib/` | Shared code without React: the API client and its types, what a failed request tells, the wall's state and sections, the periods and the words for what has no name, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/language/` holds the languages, how each writes numbers, times, and lists, and the messages of the shared parts and of the server's codes; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place, also for the next visit |
+| `lib/` | Shared code without React: the API client and its types, what a failed request tells, the wall's state, its sections, and its filters as its headings tell them, the periods and the words for what has no name, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/language/` holds the languages, how each writes numbers, times, and lists, and the messages of the shared parts and of the server's codes; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place, also for the next visit |
 | `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, the motion in a card that shows something else, words that fade in, and frames |
 
 ## Coding standards

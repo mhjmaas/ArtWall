@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-Only “Folders” and “Start over” in Settings are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
+The wall, the filters, the menu, an artwork's page, and “Folders” and “Start over” in Settings are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -38,12 +38,16 @@ What holds for every language comes first, and then what Dutch makes of it.
 | Art, AI image, Other | **Kunst**, **AI-afbeelding**, **Overig** |
 | artist | **Kunstenaar** |
 | source, lookup | "Deze **bronnen** doorzoeken", "**Opzoeken**" |
+| File details, Hide file details | "**Over het bestand**", "**Bestand verbergen**" |
+| Add details, on a label | "**Aanvullen**", because "Gegevens toevoegen" does not fit beside the file |
 | Curator's notes, What it did | "**Notities van de Curator**", and only "Notities" on a label, where there is no room for more. "Wat de Curator deed" |
 | Curator's model, log, queue | "**Model** van de Curator", "**Logboek** van de Curator", "In de **wachtrij**" |
 | suggestion | "**Suggesties** van de Curator" |
 | favorite | "**Favoriet**", "**Favorieten**" |
 | saved search | "**Opgeslagen zoekopdracht**", "Opslaan als collectie" |
 | Matches, in the filters | "**Gevonden**", "Alles met “zee”" |
+| Most works first, Sorted A to Z | "**Meeste eerst**", "**Van A tot Z**". There is no room for "werken" on a phone |
+| Add words, beside the filters that are on | "**Zoek…**", because longer words are cut off there |
 | to remove a filter, Clear | "Filter Kubisme **weghalen**", "**Wissen**" |
 | Delete saved search | "**Zoekopdracht verwijderen**", because the full name does not fit on a button |
 | to keep, to delete | "**Bewaren**", "**Verwijderen**" |

@@ -6,9 +6,13 @@ Changed:
 
 - Pressing an artist, style, collection, or tag on an artwork's label now zooms out to the
   wall, and then the art rearranges as it does for filters.
+- When something on the wall, in the filters, or on an artwork's page could not be loaded or
+  saved, Artwall says why when it knows, and not only the number of the error. When looking
+  through your art folder fails for a reason that only the system knows, it points to its log.
 
 Fixed:
 
+- "Favorites" no longer breaks in the middle of the word in the narrow column of the matches.
 - Opening an artwork right after scrolling the wall keeps its address, so reloading and
   going back lead to that artwork again.
 - Going through the first-time setup quickly no longer jumps back to an earlier step.

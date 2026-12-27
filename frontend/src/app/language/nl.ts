@@ -7,7 +7,8 @@ export const nl: typeof en = {
     logo: "Artwall, terug naar het begin van de muur",
     search: "Kunst zoeken",
     searchWorks: (works) => `Zoek in ${works}`,
-    addWords: "Woorden toevoegen",
+    // There is only room for a short word beside the filters.
+    addWords: "Zoek…",
     filters: (active) => (active > 0 ? `Filters, ${active} aan` : "Filters"),
     show: (works) => `Toon ${works}`,
   },
