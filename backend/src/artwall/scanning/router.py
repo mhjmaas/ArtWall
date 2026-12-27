@@ -10,6 +10,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import StreamingResponse
 
 from artwall.catalog.missing import Missing, OtherWorksMissingError
+from artwall.core.codes import told
 from artwall.core.status_feed import EVENT_HEADERS, events
 from artwall.scanning.lifecycle import ScanManager
 
@@ -40,8 +41,7 @@ def create_scan_router(
         scan_status = scan_manager.wait_for_execution(execution)
         if scan_status["status"] == "failed":
             raise HTTPException(
-                status_code=400,
-                detail=scan_status["error"] or "Scan failed",
+                status_code=400, detail=scan_status["error"] or told("scan-failed")
             )
         return scan_status
 
@@ -54,7 +54,7 @@ def create_scan_router(
         try:
             scan_manager.remove_missing(Missing(works, copies))
         except OtherWorksMissingError as error:
-            raise HTTPException(status_code=409, detail=str(error)) from error
+            raise HTTPException(status_code=409, detail=error.reason) from error
         on_removed()
 
     return router

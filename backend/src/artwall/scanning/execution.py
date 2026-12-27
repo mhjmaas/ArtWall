@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from artwall.catalog.snapshot import CatalogCommit
+from artwall.core.codes import ToldCode
 
 
 @dataclass
@@ -17,7 +18,7 @@ class ScanExecution:
     trigger: str | None
     done: threading.Event = field(default_factory=threading.Event)
     status: str = "queued"
-    error: str | None = None
+    error: ToldCode | None = None
     scanned: int = 0
     # Whether every file is to be read, also those that look the same.
     thorough: bool = False

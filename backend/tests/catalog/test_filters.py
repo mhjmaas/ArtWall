@@ -89,7 +89,10 @@ def test_collection_filter_input_validation(client: TestClient) -> None:
     for value in ("Favorites", "sidecar:", "folder:Favorites"):
         response = client.get("/api/art", params={"collection": value})
         assert response.status_code == 422
-        assert "collection" in response.json()["detail"].lower()
+        assert response.json()["detail"] == {
+            "code": "collections-not-accepted",
+            "values": {},
+        }
 
 
 def test_sidecar_collection_filters_are_source_qualified(

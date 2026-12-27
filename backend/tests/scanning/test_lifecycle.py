@@ -101,7 +101,10 @@ def test_root_deletion_retains_catalog_until_manual_retry(
         client, lambda payload: payload["status"] == "failed"
     )
     assert status["status"] == "failed", status
-    assert status["error"]
+    assert status["error"] == {
+        "code": "art-folder-missing",
+        "values": {"folder": str(art_root.resolve())},
+    }
     assert status["committed_at"] == initial_status["committed_at"]
     assert status["count"] == initial_status["count"]
 

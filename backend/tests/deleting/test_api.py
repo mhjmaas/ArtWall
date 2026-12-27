@@ -67,6 +67,7 @@ def test_delete_filesystem_failure_returns_a_conflict(
         )
 
         assert response.status_code == 409, response.text
+        assert response.json()["detail"] == {"code": "files-not-deleted", "values": {}}
         assert (art_root / "Albums" / "Sunset_One.jpg").exists()
 
 

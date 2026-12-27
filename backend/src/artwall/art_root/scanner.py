@@ -22,6 +22,7 @@ from artwall.art_root.metadata import (
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.wall_order import wall_key
+from artwall.core.codes import ToldError, told
 
 logger = logging.getLogger(__name__)
 
@@ -258,13 +259,14 @@ def scan_art_root(
     """
     root = art_root.resolve()
     if not root.exists():
-        raise FileNotFoundError(
-            f"Your art folder {root} is not there. Check that its drive or network"
-            " share is connected, and that Artwall is set to the right folder."
+        raise ToldError(
+            told("art-folder-missing", folder=str(root)),
+            f"The art root {root} is not there",
         )
     if not root.is_dir():
-        raise NotADirectoryError(
-            f"Your art folder {root} is a file. Set Artwall to the folder it is in."
+        raise ToldError(
+            told("art-folder-is-file", folder=str(root)),
+            f"The art root {root} is a file",
         )
 
     records: list[ArtworkRecord] = []

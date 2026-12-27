@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { openEvents } from "@/lib/api";
 import { errorMessage, RequestError } from "@/lib/requestErrors";
 import { parseScanStatus, requestRescan, type ScanStatus } from "@/lib/scanApi";
+import { inPlainWords } from "@/lib/told";
 import { scanCompleteLabel, scanStatusLabel, type WallState } from "@/lib/wallState";
 
 const RECONNECT_MS = 3000;
@@ -51,7 +52,7 @@ export function useScans(
         changing: status.changing,
         scanned: status.scanned,
         scanStatus: scanStatusLabel(status),
-        scanError: status.error,
+        scanError: status.error && inPlainWords(status.error),
         staleness: stalenessOf(status),
         lastScan:
           committedAt === null ? null : { count, at: committedAt * 1000 },

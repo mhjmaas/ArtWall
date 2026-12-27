@@ -74,6 +74,14 @@ def told(code: str, /, **values: object) -> ToldCode:
     return {"code": code, "values": dict(values)}
 
 
+class ToldError(Exception):
+    """What went wrong somewhere without a request, for whoever tells a user of it."""
+
+    def __init__(self, reason: ToldCode, for_the_log: str) -> None:
+        super().__init__(for_the_log)
+        self.reason = reason
+
+
 def refused(status: int, code: str, /, **values: object) -> HTTPException:
     """Answer a request with why it was refused."""
     return HTTPException(status, detail=told(code, **values))

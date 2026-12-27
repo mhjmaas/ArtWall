@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
 
 from artwall.artworks.record import ArtworkKind, StatusFilter
@@ -17,6 +17,8 @@ from artwall.catalog.saved_searches import (
     SavedSearchStore,
 )
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused, told
+from artwall.core.form_input import problem, refused_field
 
 
 class SavedSearchInput(BaseModel):
@@ -39,7 +41,7 @@ class SavedSearchInput(BaseModel):
         """Normalize and validate the public saved-search name."""
         name = value.strip()
         if not name:
-            raise ValueError("Saved search name must not be empty")
+            raise problem(told("saved-search-name-missing"))
         return name
 
     @field_validator("collections")
@@ -49,7 +51,7 @@ class SavedSearchInput(BaseModel):
         try:
             parse_collection_filters(values, frozenset({"sidecar"}))
         except InvalidCollectionFilter as error:
-            raise ValueError(str(error)) from error
+            raise problem(told("collections-not-accepted")) from error
         return values
 
 
@@ -84,23 +86,17 @@ def create_saved_search_router(saved_searches: SavedSearchStore) -> APIRouter:
         try:
             return saved_searches.create(saved_search_record(search))
         except DuplicateSavedSearchError as error:
-            raise HTTPException(
-                status_code=409, detail="Saved search already exists"
-            ) from error
+            raise refused(409, "saved-search-exists", name=search.name) from error
 
     @router.put("/api/saved-searches/{name:path}")
     def update_saved_search(name: Addressed, search: SavedSearchInput) -> SavedSearch:
         """Replace an existing saved-search predicate."""
         if search.name != name:
-            raise HTTPException(
-                status_code=422, detail="Saved search name must match the URL"
-            )
+            raise refused_field("name", told("not-accepted"))
         try:
             return saved_searches.update(name, saved_search_record(search))
         except SavedSearchNotFoundError as error:
-            raise HTTPException(
-                status_code=404, detail="Saved search not found"
-            ) from error
+            raise refused(404, "saved-search-not-found", name=name) from error
 
     @router.delete("/api/saved-searches/{name:path}", status_code=204)
     def delete_saved_search(name: Addressed) -> None:
@@ -108,8 +104,6 @@ def create_saved_search_router(saved_searches: SavedSearchStore) -> APIRouter:
         try:
             saved_searches.delete(name)
         except SavedSearchNotFoundError as error:
-            raise HTTPException(
-                status_code=404, detail="Saved search not found"
-            ) from error
+            raise refused(404, "saved-search-not-found", name=name) from error
 
     return router

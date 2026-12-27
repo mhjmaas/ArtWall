@@ -16,6 +16,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.missing import Missing
 from artwall.catalog.snapshot import CatalogCommit
 from artwall.catalog.store import Catalog
+from artwall.core.codes import ToldError, told
 from artwall.core.config import Settings
 from artwall.core.status_feed import Status, StatusFeed
 from artwall.scanning import changes
@@ -110,7 +111,7 @@ class ScanManager:
             for execution in (self._pending, self._active):
                 if execution is not None:
                     execution.status = "failed"
-                    execution.error = "Scan cancelled"
+                    execution.error = told("scan-cancelled")
                     execution.done.set()
             self._feed.send(None)
             self._condition.notify_all()
@@ -445,7 +446,12 @@ class ScanManager:
                 execution.status = "completed"
             else:
                 execution.status = "failed"
-                execution.error = str(error) or "Scan failed"
+                # Words of the system are only in the log.
+                execution.error = (
+                    error.reason
+                    if isinstance(error, ToldError)
+                    else told("scan-failed")
+                )
             self._behind = error is not None
             self._keep_newer(commit)
             self._active = None

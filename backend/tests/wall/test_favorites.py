@@ -158,7 +158,7 @@ def test_favorite_toggle_rejects_unknown_artwork(client: TestClient) -> None:
     response = client.put(_favorite_url("missing"), json={"favorite": True})
 
     assert response.status_code == 404
-    assert response.json()["detail"] == "Artwork not found"
+    assert response.json()["detail"] == {"code": "artwork-not-found", "values": {}}
 
 
 def test_favorite_input_validation(client: TestClient) -> None:

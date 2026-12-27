@@ -69,6 +69,11 @@ from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.core.database import connect_database
 
 
+class AfterNotOnWallError(ValueError):
+    """Raised when a page cannot start after an artwork, because that hangs nowhere, or
+    can hang in several places."""
+
+
 @dataclass(frozen=True)
 class CatalogPage:
     """One bounded page of the wall, and the size of the whole wall."""
@@ -214,9 +219,12 @@ class Catalog:
         after: str | None = None,
         grouping: Grouping = "folder",
     ) -> CatalogPage:
-        """Return a page that starts at an offset, or after a given Artwork ID."""
+        """Return a page that starts at an offset, or after a given Artwork ID.
+
+        Raises AfterNotOnWallError unless that one hangs there, in a single place.
+        """
         if after is not None and grouping in REPEATING:
-            raise ValueError("A work can hang in several places here, so use an offset")
+            raise AfterNotOnWallError
         self.initialize()
         with self.connect() as connection:
             connection.execute("BEGIN")
@@ -224,9 +232,7 @@ class Catalog:
             if after is not None:
                 after_order = self._order_of(connection, after)
                 if after_order is None:
-                    raise ValueError(
-                        "The artwork to continue after is not in the catalog"
-                    )
+                    raise AfterNotOnWallError
             snapshot = snapshot_version(connection)
             wall = self._grouped.read(connection, filters, grouping)
             if wall is None:
@@ -240,7 +246,7 @@ class Catalog:
                 if after_order is not None:
                     place = wall.place_of(after_order)
                     if place is None:
-                        raise ValueError("The artwork to continue after does not match")
+                        raise AfterNotOnWallError
                     start = place + 1
                 total, works = len(wall.orders), wall.works
                 rows = select_places(connection, wall.orders[start : start + limit])

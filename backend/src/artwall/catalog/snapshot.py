@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.codec import ARTWORK_TABLES, detail_from_row, row_from_record
 from artwall.catalog.missing import Missing, count_missing
+from artwall.core.codes import ToldError, told
 
 
 @dataclass(frozen=True)
@@ -23,12 +24,12 @@ class CatalogCommit:
     snapshot: int
 
 
-class NoArtFoundError(RuntimeError):
+class NoArtFoundError(ToldError):
     """Raised instead of replacing a catalog with artwork by an empty one."""
 
     def __init__(self) -> None:
         super().__init__(
-            "No art was found in your art folder, so the last catalog is kept."
+            told("no-art-found"), "No art was found, so the last catalog is kept"
         )
 
 

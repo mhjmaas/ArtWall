@@ -17,6 +17,7 @@ from artwall.catalog.files.moves import Move, still_counts
 from artwall.catalog.files.table import read_places
 from artwall.catalog.folder_marks import mark_of, read_marks
 from artwall.catalog.matcher import Matches
+from artwall.core.codes import ToldError, told
 
 _COLUMNS = ", ".join(ARTWORK_COLUMNS)
 _MISSING_COPIES = "missing = 1 AND artwork_id IN (SELECT id FROM artworks)"
@@ -30,29 +31,17 @@ class Missing(NamedTuple):
     # Of the works that are there, the files that are gone.
     copies: int
 
-    def __str__(self) -> str:
-        """Name both numbers, or the one that is not 0."""
-        parts = [
-            f"{count:,} {one if count == 1 else many}"
-            for count, one, many in (
-                (self.works, "work", "works"),
-                (self.copies, "copy", "copies"),
-            )
-            if count
-        ]
-        return " and ".join(parts) or "nothing"
 
-
-class OtherWorksMissingError(ValueError):
+class OtherWorksMissingError(ToldError):
     """Raised when something else is missing than a user was told."""
 
     def __init__(self, found: Missing) -> None:
-        if not any(found):
-            message = "Nothing is missing any more, so nothing was removed."
-        else:
-            verb = "is" if sum(found) == 1 else "are"
-            message = f"{found} {verb} missing now, so nothing was removed."
-        super().__init__(message)
+        super().__init__(
+            told("other-works-missing", works=found.works, copies=found.copies)
+            if any(found)
+            else told("nothing-missing"),
+            f"{found.works} works and {found.copies} copies are missing",
+        )
 
 
 def count_missing(connection: sqlite3.Connection) -> Missing:

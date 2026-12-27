@@ -6,15 +6,16 @@ from __future__ import annotations
 from dataclasses import asdict
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from artwall.catalog.active_filters import ActiveFilters
 from artwall.catalog.collection_filters import InvalidCollectionFilter
 from artwall.catalog.grouping import Grouping
-from artwall.catalog.store import Catalog
+from artwall.catalog.store import AfterNotOnWallError, Catalog
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused
 from artwall.wall.dependencies import active_filters
 from artwall.wall.pages import (
     options_payload,
@@ -43,7 +44,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
     def set_favorite(artwork_id: Addressed, payload: FavoriteInput) -> dict[str, Any]:
         record = catalog.set_favorite(artwork_id, payload.favorite)
         if record is None:
-            raise HTTPException(status_code=404, detail="Artwork not found")
+            raise refused(404, "artwork-not-found")
         return public_artwork_detail(record)
 
     @router.get("/api/art")
@@ -55,14 +56,13 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         group: Grouping = "folder",
     ) -> dict[str, Any]:
         if offset is not None and after is not None:
-            raise HTTPException(
-                status_code=422,
-                detail="Offset and after are mutually exclusive",
-            )
+            raise refused(422, "after-not-accepted")
         try:
             page = catalog.snapshot_page(limit, offset, filters, after, group)
-        except ValueError as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
+        except InvalidCollectionFilter as error:
+            raise refused(422, "collections-not-accepted") from error
+        except AfterNotOnWallError as error:
+            raise refused(422, "after-not-accepted") from error
         return page_payload(page)
 
     @router.get("/api/art/options")
@@ -82,7 +82,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         try:
             return asdict(catalog.place_of(id, filters, group, section))
         except InvalidCollectionFilter as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
+            raise refused(422, "collections-not-accepted") from error
 
     @router.get("/api/art/random")
     def random_artwork(
@@ -94,7 +94,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         try:
             return random_payload(catalog.choose_random(filters, leave_out, group))
         except InvalidCollectionFilter as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
+            raise refused(422, "collections-not-accepted") from error
 
     @router.get("/api/art/sections")
     def artwork_sections(
@@ -105,7 +105,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         try:
             sections = catalog.sections(filters, group)
         except InvalidCollectionFilter as error:
-            raise HTTPException(status_code=422, detail=str(error)) from error
+            raise refused(422, "collections-not-accepted") from error
         # Skips FastAPI's encoder, which is slow for thousands of sections.
         return JSONResponse(asdict(sections))
 
@@ -113,7 +113,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
     def artwork_detail(artwork_id: Addressed) -> dict[str, Any]:
         record = catalog.get(artwork_id)
         if record is None:
-            raise HTTPException(status_code=404, detail="Artwork not found")
+            raise refused(404, "artwork-not-found")
         return public_artwork_detail(record)
 
     return router

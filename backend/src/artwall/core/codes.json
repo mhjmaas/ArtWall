@@ -2,6 +2,33 @@
   "requests": {
     "not-accepted": {}
   },
+  "wall": {
+    "artwork-not-found": {},
+    "after-not-accepted": {},
+    "collections-not-accepted": {}
+  },
+  "thumbnails": {
+    "picture-file-missing": {},
+    "thumbnail-not-made": {}
+  },
+  "scanning": {
+    "art-folder-missing": { "folder": "/media/art" },
+    "art-folder-is-file": { "folder": "/media/art" },
+    "no-art-found": {},
+    "scan-failed": {},
+    "scan-cancelled": {},
+    "nothing-missing": {},
+    "other-works-missing": { "works": 214, "copies": 3 }
+  },
+  "saved-searches": {
+    "saved-search-name-missing": {},
+    "saved-search-exists": { "name": "Evening" },
+    "saved-search-not-found": { "name": "Evening" }
+  },
+  "deleting": {
+    "artwork-changed": {},
+    "files-not-deleted": {}
+  },
   "folders": {
     "folder-not-there": { "folder": "Albums/Nested" }
   },
