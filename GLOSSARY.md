@@ -92,12 +92,16 @@ _Avoid_: metadata file
 The optional language model that a user connects to fill in the details of artworks. It looks them up in the sources, and on the web as well when the user set up web search. It never changes what a user filled in, cleared, or removed.
 _Avoid_: AI, assistant, bot
 
+**Artist**:
+Who made an artwork, as one entry for all of their works, with a name for each language, such as Hieronymus Bosch and Jheronimus Bosch. Another artist for a work counts in every language, and another name for the artist in one. An artist is not in the lists.
+_Avoid_: painter, creator, maker
+
 **Style**:
 The one art style of an artwork, such as "Impressionism", or none. Anything more is a tag.
 _Avoid_: movement, genre
 
 **Lists**:
-The styles, tags, and collections that a user sorts their art into, each entry with a sentence about what belongs there and whether the Curator may use it. Artwall starts with the starter lists of styles and tags. Saved searches and folders are not in them.
+The styles, tags, and collections that a user sorts their art into, each entry with a name and a sentence about what belongs there for each language, and whether the Curator may use it. An entry stays the same one whatever it is called, and Artwall understands its name in any language. Artwall starts with the starter lists of styles and tags. Saved searches and folders are not in them.
 _Avoid_: vocabulary, taxonomy, categories
 
 **Picture to add**:
@@ -141,11 +145,11 @@ How far an artwork's details have come: Not curated, Waiting, Curated, Unable to
 _Avoid_: state, progress
 
 **Origin**:
-Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin for each language, not a value for each origin.
+Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin for each language, not a value for each origin. Who said that a work is by an artist is apart from who gave each name of that artist.
 _Avoid_: provenance, override
 
 **Translation**:
-What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them. A detail without one in the chosen language shows another one.
+What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them, and so do the entries of the lists. The names of an artist and of an entry are kept once, for all of the works that have it. A detail without one in the chosen language shows another one.
 _Avoid_: localization, localized version
 
 **Outdated translation**:
