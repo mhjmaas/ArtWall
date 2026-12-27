@@ -5,8 +5,8 @@ import {
   useState,
   type CSSProperties,
 } from "react";
-import type { Hang, HungHeading } from "@/features/wall/lib/hang";
-import type { Place } from "@/lib/hangGroups";
+import type { Hang } from "@/features/wall/lib/hang";
+import { headingsNear, hungPlaces } from "@/features/wall/lib/hungParts";
 import HangingLabel from "./HangingLabel";
 import HungArtwork from "./HungArtwork";
 import PaintedLogo from "./PaintedLogo";
@@ -44,10 +44,6 @@ interface HangingWallProps {
   onShow: (start: number, end: number) => void;
 }
 
-interface HungPlace extends Place {
-  position: number;
-}
-
 /** The label of an artwork, as it was placed on one particular hang. */
 interface WallLabel {
   position: number;
@@ -59,51 +55,6 @@ interface WallLabel {
   indent: number;
   /** The label's top, or null to rest it on the wall's bottom edge. */
   top: number | null;
-}
-
-function hungPlaces(hang: Hang, groups: Iterable<number>): HungPlace[] {
-  return [...groups].flatMap((group) =>
-    hang.places(group).map((place, index) => ({
-      ...place,
-      position: hang.firstPosition(group) + index,
-    })),
-  );
-}
-
-/**
- * The headings near the screen, with one more on either side, so that a screen
- * reader always finds the next one.
- */
-function headingsNear(
-  hang: Hang,
-  { firstGroup, lastGroup, origin, runWidth }: WallScroll,
-  passing: Passing | null,
-) {
-  const sections = new Set<number>();
-  const ranges = [[firstGroup, lastGroup], ...(passing?.groups ?? [])];
-  for (const [firstNear, lastNear] of ranges) {
-    const first = hang.sectionOf(hang.firstPosition(firstNear)) - 1;
-    const last = hang.sectionOf(hang.firstPosition(lastNear)) + 1;
-    for (let section = Math.max(0, first); section <= last; section += 1) {
-      sections.add(section);
-    }
-  }
-  return [...sections].flatMap((section) => {
-    const hung = hang.headingOf(section);
-    const x =
-      hung && passing?.detour ? onDetour(passing.detour, hung.x) : hung?.x;
-    // One beyond the run would make it longer.
-    const inRun =
-      hung &&
-      typeof x === "number" &&
-      x >= origin &&
-      x + hung.width <= origin + runWidth;
-    if (!inRun) {
-      return [];
-    }
-    const heading: HungHeading = x === hung.x ? hung : { ...hung, x };
-    return [{ position: hang.sectionStart(section), heading }];
-  });
 }
 
 export default function HangingWall({
