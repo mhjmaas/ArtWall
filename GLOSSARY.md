@@ -93,7 +93,7 @@ The optional language model that a user connects to fill in the details of artwo
 _Avoid_: AI, assistant, bot
 
 **Artist**:
-Who made an artwork, as one entry for all of their works, with a name for each language, such as Hieronymus Bosch and Jheronimus Bosch. Another artist for a work counts in every language, and another name for the artist in one. Where Wikidata knows who they are, Artwall keeps that too: two artists who are the same person there become one, and two who are not stay apart, also with the same name. An artist is not in the lists.
+Who made an artwork, as one entry for all of their works, with a name for each language, such as Hieronymus Bosch and Jheronimus Bosch. Another artist for a work counts in every language, and another name for the artist in one. Where Wikidata knows who they are, Artwall keeps that too: two artists who are the same person there become one, and two who are not stay apart, also with the same name. When a user gives a work an artist of another name, Artwall asks whether it is the same artist, and only a yes changes their other works. An artist is not in the lists.
 _Avoid_: painter, creator, maker
 
 **Style**:
@@ -149,7 +149,7 @@ Where the stored value of a field, or a single tag or collection, came from: the
 _Avoid_: provenance, override
 
 **Translation**:
-What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them, and so do the entries of the lists. The names of an artist and of an entry are kept once, for all of the works that have it. A detail without one in the chosen language shows another one. What a user typed goes before what a source gives, and that before what the Curator makes of it.
+What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them, and so do the entries of the lists. The names of an artist and of an entry are kept once, for all of the works that have it. A detail without one in the chosen language shows another one, and the form says in which language that is. What a user types or clears counts for the chosen language only, but another artist, or none, for every language. A title that is cleared in a language shows the one of another language there. What a user typed goes before what a source gives, and that before what the Curator makes of it.
 _Avoid_: localization, localized version
 
 **Outdated translation**:
@@ -161,7 +161,7 @@ What a user asks for to get what is missing or outdated in the chosen language: 
 _Avoid_: translation job, batch, retranslation
 
 **Language not known**:
-What Artwall keeps about a text when nobody told its language, such as one from a sidecar. It counts as missing in every language until the Curator tells which one it is.
+What Artwall keeps about a text when nobody told its language, such as one from a sidecar. It counts as missing in every language until the Curator tells which one it is. A user who clears such a text removes it for every language.
 _Avoid_: neutral, default language
 
 **Source**:
@@ -177,7 +177,7 @@ A page or a picture that a web search found. It is never a match by itself, beca
 _Avoid_: hit, search result, candidate
 
 **Lookup**:
-Searching the sources for the details of the artwork in the edit form, or of a picture to add, for the user to pick a result and to choose which of its values to use.
+Searching the sources for the details of the artwork in the edit form, or of a picture to add, for the user to pick a result and to choose which of its values to use. A title that they use comes in every language that the source has, but never replaces what they typed in another one.
 _Avoid_: match, import, autofill
 
 **Curator's model**:
@@ -261,7 +261,7 @@ A send that contacts no TV, for development and tests. Its result always says so
 _Avoid_: demo, dry run
 
 **Draft**:
-Unsaved edits of an artwork, kept in the browser where they were made until they are saved or dropped. The form offers them when it opens again.
+Unsaved edits of an artwork, kept in the browser where they were made until they are saved or dropped. The form offers them when it opens again, and saves them in the language that Artwall had when they were made.
 _Avoid_: autosave, revision
 
 **Collection**:
