@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+Changed:
+
+- Pressing an artist, style, collection, or tag on an artwork's label now zooms out to the
+  wall, and then the art rearranges as it does for filters.
+
+Fixed:
+
+- Opening an artwork right after scrolling the wall keeps its address, so reloading and
+  going back lead to that artwork again.
+
 ## 0.5.1
 
 Added:

@@ -36,6 +36,8 @@ interface HangingWallProps {
   /** How far glides have moved the art along the plaster that it hangs on. */
   plasterShift: number;
   frames: Frame[];
+  /** Its art is about to move in from where other art hung. */
+  arriving: boolean;
   onOpenDetail: (artworkId: string, position: number) => void;
   onShow: (start: number, end: number) => void;
 }
@@ -110,6 +112,7 @@ export default function HangingWall({
   passing,
   plasterShift,
   frames,
+  arriving,
   onOpenDetail,
   onShow,
 }: HangingWallProps) {
@@ -167,7 +170,7 @@ export default function HangingWall({
       scroll.reveal(position);
     }
     // The label would hang where a frame only passes.
-    if (hang.labels || motionsOf(link).length > 0) {
+    if (hang.labels || arriving || motionsOf(link).length > 0) {
       return;
     }
     const wall = scroller.getBoundingClientRect();

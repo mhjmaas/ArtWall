@@ -29,7 +29,7 @@ import type { Lights } from "@/features/wall/hooks/useLights";
 import { useArrivalPreload } from "@/features/random-work/useArrivalPreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useLingering } from "@/hooks/useLingering";
-import { useRehang } from "@/features/wall/hooks/useRehang";
+import { useRehang, type KeepArtUp } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
 import { useWallHome } from "@/features/wall/hooks/useWallHome";
@@ -69,6 +69,10 @@ interface ArtworkWallProps {
   glideRef: RefObject<WallGlide | null>;
   /** The wall glides to a random work, and nothing on it can be used meanwhile. */
   trip: RandomTrip | null;
+  /** Keeps the art up before the page above has the wall hang something else. */
+  keepArtUpRef: RefObject<KeepArtUp | null>;
+  /** That comes soon, and nothing on the wall can be used until then. */
+  rearranging: boolean;
   onAnchor: () => void;
   /** Why the detail page closed by itself, for a while after it did. */
   closedNote: string | null;
@@ -109,6 +113,8 @@ export default function ArtworkWall({
   revealRef,
   glideRef,
   trip,
+  keepArtUpRef,
+  rearranging,
   onAnchor,
   closedNote,
   onClosedNoteRead,
@@ -130,7 +136,7 @@ export default function ArtworkWall({
   onReload,
 }: ArtworkWallProps) {
   const { total, sections: loadedSections } = state;
-  const travelling = trip !== null;
+  const travelling = trip !== null || rearranging;
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
   const queue = useQueue();
@@ -180,7 +186,11 @@ export default function ArtworkWall({
       ? sizeInPlace(artwork, hang.placeOf(position), hang.frameWidth)
       : "small",
   );
-  const { layerRef, begin, standing } = useRehang(scroller, state.loading);
+  const { layerRef, begin, standing } = useRehang(
+    scroller,
+    state.loading,
+    keepArtUpRef,
+  );
   const changeFilters: ChangeFilters = (next, typing) => {
     // Nobody would see it behind the drawer.
     if (!drawer.covering) {
@@ -344,6 +354,7 @@ export default function ArtworkWall({
               passing={passing}
               plasterShift={plasterShift}
               frames={frames.frames}
+              arriving={standing}
               onOpenDetail={onOpenDetail}
               onShow={onShow}
             />

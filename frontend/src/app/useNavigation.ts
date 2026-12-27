@@ -38,17 +38,14 @@ import { useDetailCheck } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
 import { useChosenGroup } from "@/features/wall/hooks/useChosenGroup";
 import { useWallData } from "@/features/wall/hooks/useWallData";
+import { useOtherWall } from "./useOtherWall";
 import { useRandomOpening } from "./useRandomOpening";
 import { useWallEntry } from "./useWallEntry";
 import { useWallReturn } from "./useWallReturn";
 import { groupOfFilters } from "@/lib/filterGrouping";
 import type { Grouping, SectionId } from "@/lib/wallGroups";
 import { positionOf, sectionAt } from "@/lib/wallPlaces";
-import {
-  initialFilters,
-  type ChangeFilters,
-  type FilterState,
-} from "@/lib/wallState";
+import { initialFilters, type ChangeFilters } from "@/lib/wallState";
 
 /**
  * Move between the wall and its artworks, and keep the browser's history in step.
@@ -163,6 +160,7 @@ export function useNavigation() {
       if (!isMoveHeld()) {
         // At once, and not only when the zoom that may follow changes the page.
         stopTrip();
+        otherWall.stop();
         wallReturnRef.current.followHistory(event, () =>
           followHistoryRef.current(),
         );
@@ -256,6 +254,8 @@ export function useNavigation() {
     // Now, as a key may still move the wall while the zoom starts.
     saveWall();
     const open = () => {
+      // What the wall still had to save would go over the address of the artwork.
+      wallEntry.cancel();
       pairRef.current = {};
       pushEntry(
         { openedFromWall: true, section },
@@ -365,6 +365,7 @@ export function useNavigation() {
     }));
   };
 
+  const otherWall = useOtherWall({ view, setView, wall, anchorRef, wallReturn });
   const { openRandom, glideRef, stopTrip } = useRandomOpening({
     view,
     setView,
@@ -376,6 +377,7 @@ export function useNavigation() {
     openFromWall,
     showDetail,
     goOnTo,
+    isLeaving: otherWall.isUnderWay,
   });
 
   /** Leave a page for the one it was opened from, or else for the wall. */
@@ -441,13 +443,6 @@ export function useNavigation() {
     },
   });
 
-  /** Leave an artwork for the start of a wall with other filters. */
-  const openWall = (next: FilterState) => {
-    pushEntry({ anchor: null }, wallPath(next));
-    wall.restart(next, null);
-    setView(WALL);
-  };
-
   /** Load the page anew at the wall, without anything that it has now. */
   const loadAnew = () => {
     wallEntry.cancel();
@@ -468,8 +463,8 @@ export function useNavigation() {
     forgetClosedNote: useCallback(() => setClosedNote(null), []),
     glideRef,
     saveWallSoon: () => {
-      // Not over the address of the work that the wall is on its way to.
-      if (!view.trip?.fromDetail) {
+      // Not over the address of what the wall is on its way to.
+      if (!view.trip?.fromDetail && !view.rearranging) {
         wallEntry.movedOnWall();
       }
     },
@@ -492,7 +487,8 @@ export function useNavigation() {
     setupWays: setupEntries.ways,
     openDetailFromCurator,
     openAdded,
-    openWall,
+    openWall: otherWall.openWall,
+    keepArtUpRef: otherWall.keepArtUpRef,
     loadAnew,
   };
 }

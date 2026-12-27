@@ -45,6 +45,9 @@ export interface View {
   chosen: RandomChoice | null;
   /** The wall shows only until the random work that it glides to opens. */
   trip: RandomTrip | null;
+  /** The wall shows after an artwork only until it hangs something else, and the address
+   * is already that of the next wall. */
+  rearranging: boolean;
   /** The artwork came after such a trip, and its button takes the focus. */
   randomFocused: boolean;
   /** The filters are open on the wall. */
@@ -63,6 +66,7 @@ export const WALL: View = {
   moved: false,
   chosen: null,
   trip: null,
+  rearranging: false,
   randomFocused: false,
   finding: false,
   editing: false,
