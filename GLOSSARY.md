@@ -93,7 +93,7 @@ The optional language model that a user connects to fill in the details of artwo
 _Avoid_: AI, assistant, bot
 
 **Artist**:
-Who made an artwork, as one entry for all of their works, with a name for each language, such as Hieronymus Bosch and Jheronimus Bosch. Another artist for a work counts in every language, and another name for the artist in one. An artist is not in the lists.
+Who made an artwork, as one entry for all of their works, with a name for each language, such as Hieronymus Bosch and Jheronimus Bosch. Another artist for a work counts in every language, and another name for the artist in one. Where Wikidata knows who they are, Artwall keeps that too: two artists who are the same person there become one, and two who are not stay apart, also with the same name. An artist is not in the lists.
 _Avoid_: painter, creator, maker
 
 **Style**:
@@ -149,7 +149,7 @@ Where the stored value of a field, or a single tag or collection, came from: the
 _Avoid_: provenance, override
 
 **Translation**:
-What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them, and so do the entries of the lists. The names of an artist and of an entry are kept once, for all of the works that have it. A detail without one in the chosen language shows another one.
+What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them, and so do the entries of the lists. The names of an artist and of an entry are kept once, for all of the works that have it. A detail without one in the chosen language shows another one. What a user typed goes before what a source gives, and that before what the Curator makes of it.
 _Avoid_: localization, localized version
 
 **Outdated translation**:
