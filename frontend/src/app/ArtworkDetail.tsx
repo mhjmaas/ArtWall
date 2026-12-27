@@ -13,6 +13,7 @@ import EditActions from "@/features/edit/EditActions";
 import EditPanels from "./EditPanels";
 import { forgetDraft } from "@/features/edit/drafts";
 import FavoriteButton from "@/features/detail/FavoriteButton";
+import FavoriteProblem from "@/features/detail/FavoriteProblem";
 import OriginalProblem from "@/features/detail/OriginalProblem";
 import { wallPath } from "@/lib/navigation/routing";
 import StartSending from "@/features/sending/StartSending";
@@ -27,6 +28,8 @@ import { useFavorite } from "@/features/detail/useFavorite";
 import { useLookup } from "@/features/lookup/useLookup";
 import { useOriginal } from "@/features/detail/useOriginal";
 import { useMessages } from "@/hooks/useMessages";
+import { reasonOf } from "@/lib/requestErrors";
+import { messages } from "./language/messages";
 import { sharedMessages } from "@/lib/language/messages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
 import { forDetail, usePreload } from "@/features/random-work/usePreload";
@@ -119,6 +122,7 @@ export default function ArtworkDetail({
   sourcesHref,
   onOpenSources,
 }: ArtworkDetailProps) {
+  const words = useMessages(messages).artwork;
   const sharedWords = useMessages(sharedMessages);
   const mainRef = useRef<HTMLElement>(null);
   // A text that comes with the page, as after a trip along the wall, is not announced.
@@ -259,14 +263,14 @@ export default function ArtworkDetail({
           <WallWords
             heading="h1"
             role="alert"
-            title="The artwork details could not be loaded"
-            text={error}
+            title={words.notLoaded}
+            text={reasonOf(error, sharedWords)}
           />
         ) : (
           <WallWords
             heading="h1"
             role="status"
-            title="Loading artwork…"
+            title={words.loading}
             delayed
           />
         )}
@@ -281,15 +285,10 @@ export default function ArtworkDetail({
     section,
     sharedWords,
   );
-  const announcement = [
+  const announcement = words.announced(
     shown.title,
-    shown.artist ?? sharedWords.labels.withoutArtist,
-    ...(positionText ? [positionText] : []),
-  ].join(", ");
-  const favoriteError = favorite.error && (
-    <p role="alert" className="detail-notice label-card">
-      {favorite.error}
-    </p>
+    shown.artist,
+    positionText,
   );
   return (
     <DetailPage
@@ -307,7 +306,7 @@ export default function ArtworkDetail({
       ledgeActions={
         <>
           <FavoriteButton favorite={favorite} compact />
-          {favoriteError}
+          <FavoriteProblem favorite={favorite} />
           <StartSending
             ref={sendFocus.ledgeButtonRef}
             artworkId={artworkId}
@@ -327,7 +326,7 @@ export default function ArtworkDetail({
           <ErrorNotice
             className="detail-notice"
             error={loadProblemText(state.loadProblem, sharedWords)}
-            retry={{ label: "Try again", run: onReload }}
+            retry={{ label: sharedWords.tryAgain, run: onReload }}
           />
         )
       }
@@ -416,7 +415,7 @@ export default function ArtworkDetail({
               className="label-card"
               compact={several}
             />
-            {favoriteError}
+            <FavoriteProblem favorite={favorite} />
           </div>
         )}
         {added && !sending.open && !form && (

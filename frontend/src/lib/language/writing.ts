@@ -27,11 +27,17 @@ export interface Writing {
   /** A time of the day, such as 15:40, from seconds since 1970. Rounded up, so that
    * it is not too early. */
   clockTime: (seconds: number) => string;
+  /** A day and a time such as "28 Dec 2026, 15:40", from seconds since 1970. */
+  dateAndTime: (seconds: number) => string;
+  /** As in "3.42 MB". */
+  fileSize: (bytes: number) => string;
   /** How long ago something was, as in "12 minutes ago" and "yesterday". */
   ago: (count: number, unit: "day" | "hour" | "minute") => string;
   /** A day such as 2027-01-01 as "1 January", in every time zone. */
   dayAndMonth: (day: string) => string;
 }
+
+const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"];
 
 /** How many names fit in a heading, with the one that stands for the others. */
 const MOST_NAMES = 3;
@@ -51,6 +57,10 @@ function writingIn(locale: string): Writing {
     timeZone: "UTC",
   });
 
+  const moments = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
   const past = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
   const number = (value: number) => numbers.format(value);
@@ -73,6 +83,22 @@ function writingIn(locale: string): Writing {
     all: (names) => all.format(names),
     clockTime: (seconds) =>
       clock.format(new Date(Math.ceil(seconds / 60) * 60_000)),
+    dateAndTime: (seconds) => moments.format(new Date(seconds * 1000)),
+    fileSize: (bytes) => {
+      let size = bytes;
+      let unit = 0;
+      while (size >= 1024 && unit < SIZE_UNITS.length - 1) {
+        size /= 1024;
+        unit += 1;
+      }
+      const digits = unit === 0 ? 0 : size >= 10 ? 1 : 2;
+      const written = size.toLocaleString(locale, {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+        useGrouping: false,
+      });
+      return `${written} ${SIZE_UNITS[unit]}`;
+    },
     ago: (count, unit) => past.format(-count, unit),
     dayAndMonth: (day) => days.format(new Date(`${day}T00:00:00Z`)),
   };

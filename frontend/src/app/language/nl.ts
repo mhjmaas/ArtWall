@@ -17,6 +17,16 @@ export const nl: typeof en = {
     settings: "Mappen, bronnen, Frames en model",
     finishSetup: "Setup afmaken",
   },
+  artwork: {
+    loading: "Het werk wordt geladen…",
+    notLoaded: "De gegevens van dit werk konden niet worden geladen",
+    announced: (title, artist, place) =>
+      [title, artist ?? "kunstenaar onbekend", place]
+        .filter(Boolean)
+        .join(", "),
+    toWall: "Terug naar de muur",
+    wall: "Muur",
+  },
   closed: {
     gone: "Het werk dat je open had, zit niet meer in je kunstmap.",
     unmatched:

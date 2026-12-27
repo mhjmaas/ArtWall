@@ -1,4 +1,7 @@
 import type { RefObject } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "./messages";
 import type { Original } from "./useOriginal";
 
 interface OriginalProblemProps {
@@ -12,15 +15,14 @@ export default function OriginalProblem({
   original,
   mainRef,
 }: OriginalProblemProps) {
+  const { originalNotLoaded } = useMessages(messages);
+  const { tryAgain } = useMessages(sharedMessages);
   if (original.state !== "unavailable") {
     return null;
   }
   return (
     <div role="alert" className="label-card flex-none px-6.5 py-4">
-      <p className="m-0">
-        The original could not be loaded. It may be too large, unsupported, or
-        corrupt.
-      </p>
+      <p className="m-0">{originalNotLoaded}</p>
       <button
         type="button"
         className="text-link"
@@ -30,7 +32,7 @@ export default function OriginalProblem({
           original.retry();
         }}
       >
-        Try again
+        {tryAgain}
       </button>
     </div>
   );

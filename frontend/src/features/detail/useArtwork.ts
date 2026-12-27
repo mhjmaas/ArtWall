@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { type Artwork } from "@/lib/api";
-import { errorMessage } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 
 interface LoadedArtwork {
   /** Only what the wall knows until the artwork's own response arrives. */
   artwork: Artwork | CompleteArtwork | null;
-  error: string | null;
+  error: Error | null;
   replace: (artwork: CompleteArtwork) => void;
 }
 
@@ -32,7 +32,7 @@ export function useArtwork(
   snapshot: number | null,
 ): LoadedArtwork {
   const [loaded, setLoaded] = useState<CompleteArtwork | null>(null);
-  const [failure, setFailure] = useState<{ id: string; text: string } | null>(
+  const [failure, setFailure] = useState<{ id: string; error: Error } | null>(
     null,
   );
   const laterSnapshots = useLaterSnapshots(snapshot);
@@ -55,7 +55,7 @@ export function useArtwork(
       })
       .catch((error: unknown) => {
         if (!controller.signal.aborted) {
-          setFailure({ id: artworkId, text: errorMessage(error) });
+          setFailure({ id: artworkId, error: asError(error) });
         }
       });
     return () => {
@@ -69,7 +69,7 @@ export function useArtwork(
   return {
     artwork: current ?? known ?? null,
     // What has loaded before stays. Whether the artwork is gone is told elsewhere.
-    error: !current && failure?.id === artworkId ? failure.text : null,
+    error: !current && failure?.id === artworkId ? failure.error : null,
     replace: (updated) => {
       if (updated.id === shownIdRef.current) {
         replacedRef.current += 1;

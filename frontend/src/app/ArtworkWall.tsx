@@ -393,7 +393,7 @@ export default function ArtworkWall({
           <SeveralNotice {...drop} />
         ) : closedNote ? (
           <PassingNotice text={closed[closedNote]} onPassed={onClosedNoteRead} />
-        ) : random.error && !random.reason ? (
+        ) : random.problem && !random.reason ? (
           <RandomNotice random={random} className="wall-notice" />
         ) : (
           (state.total > 0 || (isFiltered(filters) && !unloaded)) && (

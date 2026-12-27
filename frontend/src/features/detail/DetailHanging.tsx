@@ -7,19 +7,17 @@ import FramedPicture, {
   pictureRatio,
   type ScreenView,
 } from "@/components/FramedPicture";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 import type { Original } from "./useOriginal";
 import { useThumbnail } from "@/hooks/useThumbnail";
 import type { FilterState } from "@/lib/wallState";
 
 /** The gallery's sticker, by the artwork that is on a Frame now. */
 function OnFrameDot({ frames }: { frames: string }) {
+  const words = useMessages(messages).onFrames(frames);
   return (
-    <i
-      className="frame-dot"
-      role="img"
-      aria-label={`On ${frames}`}
-      title={`On ${frames}`}
-    />
+    <i className="frame-dot" role="img" aria-label={words} title={words} />
   );
 }
 

@@ -6,7 +6,6 @@ export const nl: typeof en = {
   favorites: "Favorieten",
   savedSearch: (name) => `${name}, opgeslagen zoekopdracht`,
   artRoot: "Kunstmap",
-  withoutArtist: "kunstenaar onbekend",
   none: {
     artist: "Kunstenaar onbekend",
     style: "Nog geen stijl",

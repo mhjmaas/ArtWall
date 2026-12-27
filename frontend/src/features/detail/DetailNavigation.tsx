@@ -4,13 +4,15 @@ import { pictureRatio } from "@/components/FramedPicture";
 import IconButton from "@/components/IconButton";
 import { detailPath, isPlainLeftClick } from "@/lib/navigation/routing";
 import ThumbnailPicture from "@/components/ThumbnailPicture";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 import type { FilterState } from "@/lib/wallState";
 
 export type Side = "previous" | "next";
 
-const SIDES = {
-  previous: { name: "Previous", arrow: "M18 10H3M9 4l-6 6 6 6" },
-  next: { name: "Next", arrow: "M2 10h15M11 4l6 6-6 6" },
+const ARROWS = {
+  previous: "M18 10H3M9 4l-6 6 6 6",
+  next: "M2 10h15M11 4l6 6-6 6",
 };
 
 interface MoveButtonProps {
@@ -20,15 +22,15 @@ interface MoveButtonProps {
 }
 
 function MoveButton({ side, atEnd, onMove }: MoveButtonProps) {
-  const { name, arrow } = SIDES[side];
+  const { beside } = useMessages(messages);
   return (
     <IconButton
-      name={`${name} artwork`}
+      name={beside[side]}
       unavailable={atEnd}
       onPress={() => onMove(side)}
       size={20}
     >
-      <path d={arrow} />
+      <path d={ARROWS[side]} />
     </IconButton>
   );
 }
@@ -49,13 +51,14 @@ export function DetailNavigation({
   isLast,
   onMove,
 }: DetailNavigationProps) {
+  const { beside } = useMessages(messages);
   if (!onMove) {
     return (
       <p className="detail-navigation detail-position m-0">{positionText}</p>
     );
   }
   return (
-    <nav className="detail-navigation" aria-label="Artworks beside this one">
+    <nav className="detail-navigation" aria-label={beside.name}>
       <MoveButton side="previous" atEnd={isFirst} onMove={onMove} />
       <span className="detail-position">{positionText}</span>
       <MoveButton side="next" atEnd={isLast} onMove={onMove} />
@@ -80,9 +83,11 @@ export function Neighbor({
   filters,
   onMove,
 }: NeighborProps) {
+  const { beside } = useMessages(messages);
   if (!artwork) {
     return null;
   }
+  const nameOf = side === "previous" ? beside.previousIs : beside.nextIs;
   return (
     <a
       href={detailPath(artwork.id, filters)}
@@ -91,7 +96,7 @@ export function Neighbor({
         ...pictureRatio(artwork),
         ...(repeated ? { viewTransitionName: "none" } : slideName(artwork)),
       }}
-      aria-label={`${SIDES[side].name}: ${artwork.title}`}
+      aria-label={nameOf(artwork.title)}
       draggable={false}
       onClick={(event) => {
         if (isPlainLeftClick(event)) {

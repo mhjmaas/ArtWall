@@ -5,6 +5,8 @@ import { RandomLedgeButton, RandomNotice } from "@/features/random-work/RandomWo
 import { isPlainLeftClick } from "@/lib/navigation/routing";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import type { SwipeHandlers } from "@/features/detail/useSwipe";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./language/messages";
 
 interface DetailPageProps {
   /** The address of the wall with the active filters. */
@@ -53,6 +55,7 @@ export default function DetailPage({
   swipe,
   children,
 }: DetailPageProps) {
+  const words = useMessages(messages).artwork;
   const ownMainRef = useRef<HTMLElement>(null);
   const shownRef = mainRef ?? ownMainRef;
   const windowRef = useRef<HTMLDivElement>(null);
@@ -78,7 +81,7 @@ export default function DetailPage({
             <a
               href={wallHref}
               className="button justify-self-start"
-              aria-label="Back to wall"
+              aria-label={words.toWall}
               aria-disabled={saving}
               onClick={(event) => {
                 if (isPlainLeftClick(event)) {
@@ -97,7 +100,7 @@ export default function DetailPage({
               >
                 <path d="M10 2L4 8l6 6" />
               </svg>
-              <span className="ledge-back-word">Wall</span>
+              <span className="ledge-back-word">{words.wall}</span>
             </a>
             {navigation}
             <div className="detail-ledge-end">
@@ -107,7 +110,7 @@ export default function DetailPage({
               {!editing && <RandomLedgeButton random={random} />}
             </div>
           </div>
-          {random.error && !editing ? (
+          {random.problem && !editing ? (
             <RandomNotice
               random={random}
               className="detail-notice"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { requestRandomChoice, type RandomChoice } from "@/lib/api";
-import { errorMessage } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import type { View } from "@/lib/navigation/navigationView";
 import { forDetail, usePreload } from "./usePreload";
 import { randomUrl } from "@/lib/navigation/wallRequest";
@@ -8,11 +8,14 @@ import { isFiltered, type FilterState, type WallState } from "@/lib/wallState";
 
 const TIMEOUT_MS = 15_000;
 
+export type RandomProblem = Error | "none-left";
+
 export interface RandomWork {
   open: () => void;
   /** Why there is nothing to choose from, or null when there is. */
-  reason: string | null;
-  error: string | null;
+  reason: "no-match" | "no-art" | null;
+  /** Why the last one could not be chosen: an error, or that nothing is left. */
+  problem: RandomProblem | null;
   /** The button on the detail page takes the focus when it comes. */
   takesFocus: boolean;
 }
@@ -56,7 +59,10 @@ export function useRandomWork({
   const version = `${snapshot} ${total} ${place}`;
 
   const [next, setNext] = useState<{ version: string; choice: RandomChoice }>();
-  const [failure, setFailure] = useState<{ place: string; text: string }>();
+  const [failure, setFailure] = useState<{
+    place: string;
+    problem: RandomProblem;
+  }>();
   const requestRef = useRef<AbortController | null>(null);
   const wantedRef = useRef(false);
   const handlersRef = useRef({ onOpen, onChosen, onNothingLeft });
@@ -67,7 +73,7 @@ export function useRandomWork({
     const controller = new AbortController();
     const { signal } = controller;
     requestRef.current = controller;
-    const finish = (choice: RandomChoice | null, problem: string) => {
+    const finish = (choice: RandomChoice | null, problem: RandomProblem) => {
       requestRef.current = null;
       const wanted = wantedRef.current;
       wantedRef.current = false;
@@ -79,7 +85,7 @@ export function useRandomWork({
           handlersRef.current.onOpen(choice);
         }
       } else if (wanted) {
-        setFailure({ place, text: problem });
+        setFailure({ place, problem });
       }
       return wanted;
     };
@@ -90,16 +96,13 @@ export function useRandomWork({
       if (signal.aborted) {
         return;
       }
-      const wanted = finish(choice, "There is no work to choose from any more.");
+      const wanted = finish(choice, "none-left");
       if (wanted && !choice) {
         handlersRef.current.onNothingLeft();
       }
     } catch (error: unknown) {
       if (!signal.aborted) {
-        finish(
-          null,
-          `A random work could not be chosen. ${errorMessage(error)}`,
-        );
+        finish(null, asError(error));
       }
     }
   };
@@ -139,9 +142,9 @@ export function useRandomWork({
     reason: !nothing
       ? null
       : isFiltered(filters)
-        ? "Nothing matches the search and filters"
-        : "There is no artwork yet",
-    error: failure?.place === place ? failure.text : null,
+        ? "no-match"
+        : "no-art",
+    problem: failure?.place === place ? failure.problem : null,
     takesFocus: randomFocused,
   };
 }

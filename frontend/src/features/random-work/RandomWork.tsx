@@ -1,19 +1,34 @@
 import { useLayoutEffect, useRef } from "react";
 import IconButton from "@/components/IconButton";
-import type { RandomWork } from "./useRandomWork";
+import { messages } from "./messages";
+import type { RandomProblem, RandomWork } from "./useRandomWork";
 import { ErrorNotice } from "@/components/WallMessage";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 
 interface RandomProps {
   random: RandomWork;
 }
 
+function problemWords(
+  problem: RandomProblem,
+  { noneLeft, notChosen }: (typeof messages)["en"],
+  sharedWords: SharedMessages,
+): string {
+  return problem === "none-left"
+    ? noneLeft
+    : notChosen(reasonOf(problem, sharedWords));
+}
+
 /** Open a random work, as an icon on the ledge. */
 export function RandomIconButton({ random }: RandomProps) {
+  const words = useMessages(messages);
   return (
     <IconButton
-      name="Random work"
+      name={words.random}
       unavailable={random.reason !== null}
-      reason={random.reason}
+      reason={random.reason && words.unavailable[random.reason]}
       onPress={random.open}
       size={22}
     >
@@ -27,13 +42,14 @@ function RandomTextButton({
   label,
   className,
 }: RandomProps & { label: string; className: string }) {
+  const words = useMessages(messages);
   const unavailable = random.reason !== null;
   return (
     <button
       type="button"
       className={`button ${className}`}
       aria-disabled={unavailable}
-      title={random.reason ?? undefined}
+      title={random.reason ? words.unavailable[random.reason] : undefined}
       onClick={() => {
         if (!unavailable) {
           random.open();
@@ -47,6 +63,7 @@ function RandomTextButton({
 
 /** At the end of the detail page's ledge: an icon on tablets, words from 1200px. */
 export function RandomLedgeButton({ random }: RandomProps) {
+  const words = useMessages(messages);
   const areaRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (random.takesFocus) {
@@ -63,7 +80,7 @@ export function RandomLedgeButton({ random }: RandomProps) {
       </span>
       <RandomTextButton
         random={random}
-        label="Random work"
+        label={words.random}
         className="max-[75rem]:hidden"
       />
     </div>
@@ -72,13 +89,18 @@ export function RandomLedgeButton({ random }: RandomProps) {
 
 /** In the menu, where the ledge has no room. */
 export function RandomMenuSection({ random }: RandomProps) {
-  const note = random.reason ?? random.error;
+  const words = useMessages(messages);
+  const sharedWords = useMessages(sharedMessages);
+  let note = random.problem && problemWords(random.problem, words, sharedWords);
+  if (random.reason) {
+    note = words.unavailable[random.reason];
+  }
   return (
     <div className="menu-section">
       {note && <p className="menu-note">{note}</p>}
       <RandomTextButton
         random={random}
-        label="Open a random work"
+        label={words.open}
         className="w-full"
       />
     </div>
@@ -91,12 +113,14 @@ export function RandomNotice({
   className,
   onRetry,
 }: RandomProps & { className: string; onRetry?: () => void }) {
+  const words = useMessages(messages);
+  const sharedWords = useMessages(sharedMessages);
   return (
-    random.error && (
+    random.problem && (
       <ErrorNotice
         className={className}
-        error={random.error}
-        retry={{ label: "Try again", run: onRetry ?? random.open }}
+        error={problemWords(random.problem, words, sharedWords)}
+        retry={{ label: sharedWords.tryAgain, run: onRetry ?? random.open }}
       />
     )
   );

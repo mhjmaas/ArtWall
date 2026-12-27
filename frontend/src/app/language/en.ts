@@ -17,6 +17,16 @@ export const en = {
     settings: "Folders, sources, Frames and model",
     finishSetup: "Finish setting up",
   },
+  artwork: {
+    loading: "Loading artwork…",
+    notLoaded: "The artwork details could not be loaded",
+    /** For screen readers, when another one takes its place. */
+    announced: (title: string, artist: string | null, place: string | null) =>
+      [title, artist ?? "artist unknown", place].filter(Boolean).join(", "),
+    /** The way back, whose word is only seen where there is room. */
+    toWall: "Back to wall",
+    wall: "Wall",
+  },
   /** Why an artwork closed by itself. */
   closed: {
     gone: "The artwork you had open is no longer in your art folder.",

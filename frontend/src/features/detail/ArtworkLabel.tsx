@@ -9,8 +9,9 @@ import {
 import { type Artwork } from "@/lib/api";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { messages } from "./messages";
 import FileDetails from "./FileDetails";
 import { requestDeleteArtwork } from "./api";
 import { PencilIcon } from "@/components/icons";
@@ -55,7 +56,7 @@ export default function ArtworkLabel({
   const [fileOpen, setFileOpen] = useState(false);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
   const fileDetailsId = useId();
   const fileDetailsRef = useRef<HTMLDivElement>(null);
   // They open at the label's foot, which is often the end of what is in view. They
@@ -74,7 +75,8 @@ export default function ArtworkLabel({
     observer.observe(details);
     return () => observer.disconnect();
   }, [fileOpen]);
-  const { labels } = useMessages(sharedMessages);
+  const words = useMessages(messages);
+  const sharedWords = useMessages(sharedMessages);
   const { artist } = artwork;
   const collections = distinct(artwork.collections);
   const tags = distinctTags(artwork.tags);
@@ -95,7 +97,7 @@ export default function ArtworkLabel({
     try {
       await requestDeleteArtwork(deletable);
     } catch (reason: unknown) {
-      setProblem(reasonOf(reason));
+      setProblem(asError(reason));
       setBusy(false);
       return;
     }
@@ -105,7 +107,7 @@ export default function ArtworkLabel({
   return (
     <section
       className="detail-label label-card"
-      aria-label="Artwork label"
+      aria-label={words.label}
       aria-busy={!complete}
     >
       <h1 className="m-0 text-[1.6875rem] font-bold leading-[1.12] tracking-[-0.015em] text-balance">
@@ -124,7 +126,7 @@ export default function ArtworkLabel({
               {artist}
             </button>
           ) : (
-            labels.none.artist
+            sharedWords.labels.none.artist
           )}
         </p>
       )}
@@ -152,7 +154,7 @@ export default function ArtworkLabel({
       {collections.length > 0 && (
         <ul
           className="mb-0 mt-2.5 flex list-none flex-wrap gap-x-4 p-0"
-          aria-label="Collections"
+          aria-label={words.collections}
         >
           {collections.map((name) => (
             <li key={name} className="min-w-0">
@@ -175,7 +177,7 @@ export default function ArtworkLabel({
       {tags.length > 0 && (
         <ul
           className="mb-0 mt-2 flex list-none flex-wrap gap-x-3.5 gap-y-0.5 p-0 text-[0.9375rem] text-(--surface-soft)"
-          aria-label="Tags"
+          aria-label={words.tags}
         >
           {tags.map((tag) => (
             <li key={tag} className="min-w-0">
@@ -201,7 +203,7 @@ export default function ArtworkLabel({
           aria-controls={fileDetailsId}
           onClick={() => setFileOpen(!fileOpen)}
         >
-          {fileOpen ? "Hide file details" : "File details"}
+          {fileOpen ? words.file.hide : words.file.show}
           <svg
             viewBox="0 0 16 16"
             className={`size-3.5 ${fileOpen ? "rotate-180" : ""}`}
@@ -222,7 +224,7 @@ export default function ArtworkLabel({
           onClick={() => onEdit?.()}
         >
           <PencilIcon />
-          {lacksArtist ? "Add details" : "Edit"}
+          {lacksArtist ? words.addDetails : words.edit}
         </button>
       </div>
       <div
@@ -246,22 +248,24 @@ export default function ArtworkLabel({
                   }
                 }}
               >
-                {busy ? "Deleting…" : "Delete"}
+                {busy ? words.deleting.busy : words.deleting.start}
               </button>
             </div>
           )}
           {problem && (
             <p role="alert" className="edit-problem">
-              {problem}
+              {reasonOf(problem, sharedWords)}
             </p>
           )}
           {asking && deletable && (
             <QuestionDialog
-              title={`Delete “${artwork.title}”?`}
-              text={`This permanently deletes ${deletable.places.map(({ relative_path }) => relative_path).join(", ")} and any matching sidecars from the art root, and removes the work and its details from Artwall. This cannot be undone.`}
-              keepLabel="Keep artwork"
+              title={words.deleting.question(artwork.title)}
+              text={words.deleting.warning(
+                deletable.places.map(({ relative_path }) => relative_path),
+              )}
+              keepLabel={words.deleting.keep}
               onKeep={() => setAsking(false)}
-              confirmLabel="Delete"
+              confirmLabel={words.deleting.start}
               onConfirm={() => void remove()}
             />
           )}

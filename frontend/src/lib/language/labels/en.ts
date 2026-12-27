@@ -9,8 +9,6 @@ export const en = {
   savedSearch: (name: string) => `${name}, saved search`,
   /** The folder with all art. */
   artRoot: "Art root",
-  /** In the name of a work for screen readers, after its title. */
-  withoutArtist: "artist unknown",
   /** Works without one of these. */
   none: {
     artist: "Artist unknown",

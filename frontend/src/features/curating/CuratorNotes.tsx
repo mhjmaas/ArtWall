@@ -3,6 +3,7 @@ import type { Artwork } from "@/lib/api";
 import type { Candidate, CompleteArtwork } from "@/lib/completeArtwork";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "./messages";
 import { originRows, sourceLinks } from "./origins";
 import type { Curating } from "./useCurating";
 
@@ -63,6 +64,7 @@ function NotesBody({
   curating,
   onLookItUp,
 }: CuratorNotesProps & { id: string; artwork: CompleteArtwork }) {
+  const { notes } = useMessages(messages);
   const { status, problem } = curating;
   const unmatched = artwork.curation_status === "unable-to-match";
   const note = artwork.curators_notes ?? standingNote(artwork);
@@ -73,7 +75,7 @@ function NotesBody({
     (status?.waiting ?? false) || artwork.curation_status === "waiting";
   const latest = status?.steps.at(-1);
   return (
-    <section id={id} className="curator-notes" aria-label="Curator’s notes">
+    <section id={id} className="curator-notes" aria-label={notes.name}>
       {note && <p>{note}</p>}
       {rows.length > 0 && (
         <dl>
@@ -149,6 +151,7 @@ function NotesBody({
 
 /** The Curator's notes on the label: the curation status, and what it did. */
 export default function CuratorNotes(props: CuratorNotesProps) {
+  const { notes } = useMessages(messages);
   const { statuses } = useMessages(sharedMessages).labels;
   const [open, setOpen] = useState(false);
   const notesId = useId();
@@ -170,7 +173,7 @@ export default function CuratorNotes(props: CuratorNotesProps) {
           aria-controls={notesId}
           onClick={() => setOpen(!open)}
         >
-          Curator’s notes
+          {notes.button}
           <svg
             viewBox="0 0 16 16"
             className={`size-3.5 ${open ? "rotate-180" : ""}`}
