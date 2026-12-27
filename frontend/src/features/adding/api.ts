@@ -1,13 +1,12 @@
+import { requestResponse, requestValidated } from "@/lib/api";
 import {
   isFiniteNumber,
   isNullableNumber,
   isNullableString,
   isRecord,
   isStringArray,
-  RequestError,
-  requestResponse,
-  requestValidated,
-} from "@/lib/api";
+} from "@/lib/guards";
+import { RequestError } from "@/lib/requestErrors";
 import type { ToldDetails } from "@/lib/completeArtwork";
 import { isKnownPicture, type KnownPicture } from "@/features/adding/known/known";
 import { toAddress } from "@/lib/navigation/addressText";

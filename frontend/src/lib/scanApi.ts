@@ -1,11 +1,10 @@
+import { requestResponse, requestValidated } from "./api";
 import {
   isFiniteNumber,
   isNullableNumber,
   isNullableString,
   isRecord,
-  requestResponse,
-  requestValidated,
-} from "./api";
+} from "./guards";
 
 /** What was in the art root before, and is kept for when it returns. */
 export interface Missing {

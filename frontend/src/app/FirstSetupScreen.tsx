@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import PassingFrames from "@/components/PassingFrames";
 import Logo from "@/components/Logo";
 import { askQueue } from "@/features/curator/queueApi";

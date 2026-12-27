@@ -1,14 +1,13 @@
 /** The Curator's model: its settings, the names of models, and testing it; and
 the Curator's log: whether it is on, the tasks it kept, and one in full. */
 
+import { requestResponse, requestValidated } from "@/lib/api";
 import {
   isFiniteNumber,
   isNullableNumber,
   isRecord,
   isStringArray,
-  requestResponse,
-  requestValidated,
-} from "@/lib/api";
+} from "@/lib/guards";
 
 const ADDRESS = "/api/curator/model";
 const LOG_ADDRESS = "/api/curator/log";

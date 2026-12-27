@@ -1,12 +1,8 @@
 /** The Curator's suggestion of the lists: proposing it, following it, and what
  * waits for the user. */
 
-import {
-  isCount,
-  isRecord,
-  requestResponse,
-  requestValidated,
-} from "@/lib/api";
+import { requestResponse, requestValidated } from "@/lib/api";
+import { isCount, isRecord } from "@/lib/guards";
 import { isSteps, type Step } from "@/lib/curatorStep";
 import { toAddress } from "@/lib/navigation/addressText";
 import { isLists, LIST_NAMES, type ListName, type Lists } from "./api";

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
-import { errorMessage, RequestError, type Artwork } from "@/lib/api";
+import { type Artwork } from "@/lib/api";
+import { errorMessage, RequestError } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import { saveDetails } from "./api";
 import { startOf } from "./formStart";

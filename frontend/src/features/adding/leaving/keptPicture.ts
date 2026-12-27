@@ -4,7 +4,7 @@
  * itself is only on the server.
  */
 
-import { isFiniteNumber, isRecord } from "@/lib/api";
+import { isFiniteNumber, isRecord } from "@/lib/guards";
 import { isKind, type Kind } from "@/lib/completeArtwork";
 import {
   isFolderToChoose,

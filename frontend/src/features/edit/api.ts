@@ -5,12 +5,8 @@ import {
   type CompleteArtwork,
   type DetailChanges,
 } from "@/lib/completeArtwork";
-import {
-  isRecord,
-  isStringArray,
-  requestResponse,
-  requestValidated,
-} from "@/lib/api";
+import { requestResponse, requestValidated } from "@/lib/api";
+import { isRecord, isStringArray } from "@/lib/guards";
 import type { FoundReferences } from "./foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 

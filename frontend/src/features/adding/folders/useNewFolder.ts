@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { RequestError } from "@/lib/api";
+import { RequestError } from "@/lib/requestErrors";
 import { folderName } from "@/lib/wallSections";
 import { NO_ANSWER } from "@/features/adding/problems";
 import {

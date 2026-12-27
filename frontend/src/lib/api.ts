@@ -1,5 +1,12 @@
+import {
+  isFiniteNumber,
+  isNullableNumber,
+  isNullableString,
+  isRecord,
+  isStringArray,
+} from "./guards";
 import { requestAddress } from "./navigation/prefix";
-import { inPlainWords, isTold } from "./told";
+import { RequestError } from "./requestErrors";
 import { isGroup, type Grouping } from "./wallGroups";
 
 export interface Artwork {
@@ -71,25 +78,6 @@ export interface ArtworkPlace {
 export interface RandomChoice {
   artwork: Artwork;
   position: number;
-}
-
-export function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
-export function isFiniteNumber(value: unknown): value is number {
-  return typeof value === "number" && Number.isFinite(value);
-}
-
-export function isNullableNumber(value: unknown): value is number | null {
-  return value === null || isFiniteNumber(value);
-}
-
-export function isStringArray(value: unknown): value is string[] {
-  return (
-    Array.isArray(value) &&
-    value.every((item: unknown) => typeof item === "string")
-  );
 }
 
 const STRING_FIELDS = [
@@ -181,47 +169,6 @@ function isRandomChoice(value: unknown): value is RandomChoice | null {
   );
 }
 
-/** A whole number that is not negative. */
-export function isCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-
-export function isNullableString(value: unknown): value is string | null {
-  return value === null || typeof value === "string";
-}
-
-/** A request that the server answered with an error. */
-export class RequestError extends Error {
-  constructor(
-    readonly status: number,
-    /** What the server told about it: words, or a list of problems. */
-    readonly detail: unknown,
-  ) {
-    super(`Request failed (${status})`);
-  }
-
-  /** Why, in the server's words, if it told. */
-  get reason(): string | null {
-    return isTold(this.detail) ? inPlainWords(this.detail) : null;
-  }
-}
-
-/** Read what the server told about each field of a form that it did not accept. */
-export function fieldProblems(error: unknown): Partial<Record<string, string>> {
-  const problems: Partial<Record<string, string>> = {};
-  if (error instanceof RequestError && Array.isArray(error.detail)) {
-    for (const problem of error.detail as unknown[]) {
-      if (isRecord(problem) && Array.isArray(problem.loc)) {
-        const field: unknown = problem.loc.at(-1);
-        if (typeof field === "string" && typeof problem.msg === "string") {
-          problems[field] = problem.msg;
-        }
-      }
-    }
-  }
-  return problems;
-}
-
 async function failureDetail(response: Response): Promise<unknown> {
   try {
     const payload: unknown = await response.json();
@@ -288,13 +235,4 @@ export function requestRandomChoice(
   options?: RequestInit,
 ): Promise<RandomChoice | null> {
   return requestValidated(url, options, isRandomChoice);
-}
-
-export function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** Why a request failed, in the server's words if it told. */
-export function reasonOf(error: unknown): string {
-  return (error instanceof RequestError && error.reason) || errorMessage(error);
 }

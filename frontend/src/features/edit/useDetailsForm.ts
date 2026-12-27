@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
-import { reasonOf, RequestError } from "@/lib/api";
+import { reasonOf, RequestError } from "@/lib/requestErrors";
 import {
   refusedFields,
   type CompleteArtwork,

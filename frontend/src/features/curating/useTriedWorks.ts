@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import { requestWork } from "./api";
 

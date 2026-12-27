@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import { requestFileNames, switchFileNames, type FileNames } from "./api";
 
 export interface FileNamesState {

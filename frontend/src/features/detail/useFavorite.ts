@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
-import { errorMessage, type Artwork } from "@/lib/api";
+import { type Artwork } from "@/lib/api";
+import { errorMessage } from "@/lib/requestErrors";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 

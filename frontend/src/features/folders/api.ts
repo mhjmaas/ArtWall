@@ -1,6 +1,7 @@
 /** The folders of the art root, and what each one holds. */
 
-import { isCount, isRecord, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isCount, isRecord } from "@/lib/guards";
 import { isKind, KINDS, type Kind } from "@/lib/completeArtwork";
 
 const ADDRESS = "/api/folders";

@@ -3,7 +3,8 @@
  * without asking. Home Assistant's sidebar does that.
  */
 
-import { isRecord, isStringArray, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isRecord, isStringArray } from "@/lib/guards";
 import {
   isKind,
   type CompleteArtwork,

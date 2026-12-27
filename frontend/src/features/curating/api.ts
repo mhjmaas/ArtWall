@@ -1,7 +1,8 @@
 /** Having the Curator curate one artwork again, first in its queue, and following
 how it goes. */
 
-import { isRecord, isStringArray, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isRecord, isStringArray } from "@/lib/guards";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 

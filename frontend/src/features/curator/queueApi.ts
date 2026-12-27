@@ -1,12 +1,12 @@
 /** The Curator's queue: how far it is, and starting, pausing, and going on. */
 
+import { requestValidated } from "@/lib/api";
 import {
   isFiniteNumber,
   isNullableNumber,
   isNullableString,
   isRecord,
-  requestValidated,
-} from "@/lib/api";
+} from "@/lib/guards";
 import { isStatus, type CurationStatus } from "@/lib/curation";
 import { isSteps, type Step } from "@/lib/curatorStep";
 import { toAddress } from "@/lib/navigation/addressText";

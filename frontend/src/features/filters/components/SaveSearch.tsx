@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { errorMessage, RequestError } from "@/lib/api";
+import { errorMessage, RequestError } from "@/lib/requestErrors";
 import { saveSearch, savingObstacle } from "@/features/filters/lib/savedSearches";
 import type { FilterState } from "@/lib/wallState";
 

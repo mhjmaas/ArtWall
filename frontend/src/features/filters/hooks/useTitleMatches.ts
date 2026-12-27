@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { errorMessage, requestArtworkPage, type Artwork } from "@/lib/api";
+import { requestArtworkPage, type Artwork } from "@/lib/api";
+import { errorMessage } from "@/lib/requestErrors";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import type { FilterState } from "@/lib/wallState";
 

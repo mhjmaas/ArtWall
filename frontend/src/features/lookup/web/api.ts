@@ -1,11 +1,7 @@
 /** Web search, which only the Curator uses. The Artwall server keeps the key. */
 
-import {
-  isCount,
-  isNullableNumber,
-  isRecord,
-  requestValidated,
-} from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isCount, isNullableNumber, isRecord } from "@/lib/guards";
 
 const ADDRESS = "/api/web-search";
 /** Where Tavily shows a user their key, once they signed up. */

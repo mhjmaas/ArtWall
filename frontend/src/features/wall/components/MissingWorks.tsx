@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import QuestionDialog from "@/components/QuestionDialog";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import { removeMissing, type Missing } from "@/lib/scanApi";
 import { counted, worksLabel } from "@/lib/wallState";
 

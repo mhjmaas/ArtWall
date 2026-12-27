@@ -1,12 +1,8 @@
 /** The folders to choose from, the name that a picture gets there, and saving it. */
 
-import {
-  isCount,
-  isNullableString,
-  isRecord,
-  RequestError,
-  requestValidated,
-} from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isCount, isNullableString, isRecord } from "@/lib/guards";
+import { RequestError } from "@/lib/requestErrors";
 import {
   isCompleteArtwork,
   isKind,

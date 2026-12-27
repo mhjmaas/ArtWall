@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import ConnectionBox from "@/components/ConnectionBox";
 import EditField from "@/components/EditField";
 import type { Frames } from "@/hooks/useFrames";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { fieldProblems, reasonOf } from "@/lib/requestErrors";
 import { renameFrame, type Frame } from "@/lib/framesApi";
 import FrameTrial from "./FrameTrial";
 import { linkWords } from "./linkWords";

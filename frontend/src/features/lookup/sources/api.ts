@@ -1,6 +1,7 @@
 /** The metadata sources, which only the Artwall server contacts. */
 
-import { isRecord, requestResponse, requestValidated } from "@/lib/api";
+import { requestResponse, requestValidated } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import { inPlainWords, isTold, type Told } from "@/lib/told";
 
 const ADDRESS = "/api/sources";

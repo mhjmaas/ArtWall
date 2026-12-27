@@ -6,7 +6,8 @@ import {
   type ReactNode,
   type Ref,
 } from "react";
-import { reasonOf, type Artwork } from "@/lib/api";
+import { type Artwork } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import FileDetails from "./FileDetails";
 import { requestDeleteArtwork } from "./api";

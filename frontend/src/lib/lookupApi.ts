@@ -1,12 +1,12 @@
 /** Looking up an artwork in the metadata sources, through the Artwall server. */
 
+import { requestValidated } from "./api";
 import {
   isNullableNumber,
   isNullableString,
   isRecord,
   isStringArray,
-  requestValidated,
-} from "./api";
+} from "./guards";
 
 /** What a source tells about an artwork that may be the right one. */
 interface SourceResult {

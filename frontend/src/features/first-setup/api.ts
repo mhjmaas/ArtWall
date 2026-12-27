@@ -1,11 +1,7 @@
 /** How far the first-time setup is, which the server keeps. */
 
-import {
-  isNullableString,
-  isRecord,
-  isStringArray,
-  requestValidated,
-} from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isNullableString, isRecord, isStringArray } from "@/lib/guards";
 
 const ADDRESS = "/api/first-setup";
 

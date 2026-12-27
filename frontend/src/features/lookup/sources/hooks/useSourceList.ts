@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useSaveQueue } from "@/features/lookup/useSaveQueue";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import { requestSources, switchSource, type Source } from "@/features/lookup/sources/api";
 
 export interface SourceListState {

@@ -1,4 +1,5 @@
-import { isRecord, RequestError } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
+import { RequestError } from "@/lib/requestErrors";
 import { isUnanswered, refusedKind } from "@/features/adding/sending/refusals";
 
 /** Why a picture cannot be added, in words for the user. */

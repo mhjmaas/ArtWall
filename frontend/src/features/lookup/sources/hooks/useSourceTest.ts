@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { fieldProblems, reasonOf } from "@/lib/requestErrors";
 import { testSource } from "@/features/lookup/sources/api";
 import type { SourceForm } from "./useSourceForm";
 

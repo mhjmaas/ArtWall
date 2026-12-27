@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { errorMessage, requestRandomChoice, type RandomChoice } from "@/lib/api";
+import { requestRandomChoice, type RandomChoice } from "@/lib/api";
+import { errorMessage } from "@/lib/requestErrors";
 import type { View } from "@/lib/navigation/navigationView";
 import { forDetail, usePreload } from "./usePreload";
 import { randomUrl } from "@/lib/navigation/wallRequest";

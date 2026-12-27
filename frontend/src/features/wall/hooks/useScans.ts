@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
-import { errorMessage, openEvents, RequestError } from "@/lib/api";
+import { openEvents } from "@/lib/api";
+import { errorMessage, RequestError } from "@/lib/requestErrors";
 import { parseScanStatus, requestRescan, type ScanStatus } from "@/lib/scanApi";
 import { scanCompleteLabel, scanStatusLabel, type WallState } from "@/lib/wallState";
 

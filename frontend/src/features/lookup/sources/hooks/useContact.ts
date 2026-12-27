@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { requestContact, saveContact } from "@/features/lookup/sources/contactApi";
 import { useSaveQueue } from "@/features/lookup/useSaveQueue";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 
 export interface Contact {
   /** Empty when there is none, and null until it is known. */

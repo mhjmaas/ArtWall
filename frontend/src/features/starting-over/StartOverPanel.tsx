@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PickRow from "@/components/PickRow";
 import QuestionDialog from "@/components/QuestionDialog";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import { requestStartOver } from "./api";
 
 const LOST = {

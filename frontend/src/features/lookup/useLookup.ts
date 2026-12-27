@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf, RequestError } from "@/lib/api";
+import { reasonOf, RequestError } from "@/lib/requestErrors";
 import {
   completeResult,
   requestConsidered,

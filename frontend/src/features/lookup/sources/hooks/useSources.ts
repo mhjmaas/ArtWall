@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { reasonOf, RequestError } from "@/lib/api";
+import { reasonOf, RequestError } from "@/lib/requestErrors";
 import type { SavedFields } from "@/features/lookup/useSavedFields";
 import { useWebSearch, type WebSearchState } from "@/features/lookup/web/useWebSearch";
 import { removeSource, type Source } from "@/features/lookup/sources/api";

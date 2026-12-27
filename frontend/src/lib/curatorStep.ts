@@ -1,6 +1,6 @@
 /** What the Curator did, one step at a time. */
 
-import { isRecord } from "./api";
+import { isRecord } from "./guards";
 
 export interface Step {
   /** In plain words, such as "Read the lists". */

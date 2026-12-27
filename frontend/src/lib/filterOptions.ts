@@ -1,12 +1,7 @@
 /** Everything that can filter the wall, with how much of the catalog it holds. */
 
-import {
-  isFiniteNumber,
-  isRecord,
-  isStringArray,
-  requestValidated,
-  type CollectionOption,
-} from "./api";
+import { requestValidated, type CollectionOption } from "./api";
+import { isFiniteNumber, isRecord, isStringArray } from "./guards";
 import { isKind, type Kind } from "./completeArtwork";
 import { isStatusFilter, type StatusFilter } from "./curation";
 

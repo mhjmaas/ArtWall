@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/requestErrors";
 import { requestFilterOptions, type FilterOptions } from "@/lib/filterOptions";
 
 export interface LoadedOptions {

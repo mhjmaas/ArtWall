@@ -1,6 +1,6 @@
 /** What Artwall knows of a picture that it had before. */
 
-import { isRecord } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import {
   isCompleteArtwork,
   isKind,

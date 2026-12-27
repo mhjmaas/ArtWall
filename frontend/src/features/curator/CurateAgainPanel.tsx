@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import PickRow from "@/components/PickRow";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import type { FilterState } from "@/lib/wallState";
 import {
   addSelection,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { isRecord, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import { isCompleteArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { ADDRESS } from "@/features/adding/api";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";

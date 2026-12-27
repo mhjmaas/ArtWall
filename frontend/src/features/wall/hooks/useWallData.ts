@@ -6,11 +6,8 @@ import {
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import {
-  errorMessage,
-  requestArtworkPage,
-  type Artwork,
-} from "@/lib/api";
+import { requestArtworkPage, type Artwork } from "@/lib/api";
+import { errorMessage } from "@/lib/requestErrors";
 import { groupOfFilters } from "@/lib/filterGrouping";
 import type { Grouping } from "@/lib/wallGroups";
 import { filterSearch } from "@/lib/navigation/filterParameters";

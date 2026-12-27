@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { openEvents, reasonOf } from "@/lib/api";
+import { openEvents } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import {
   askQueue,
   isQueueStatus,

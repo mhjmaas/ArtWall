@@ -1,6 +1,7 @@
 /** The user's keys of WikiArt, which only the Artwall server keeps. */
 
-import { isRecord, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import { inPlainWords, isTold, type Told } from "@/lib/told";
 import { isSource, type Source } from "./api";
 

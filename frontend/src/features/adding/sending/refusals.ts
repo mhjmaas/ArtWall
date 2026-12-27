@@ -1,4 +1,5 @@
-import { isRecord, RequestError } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
+import { RequestError } from "@/lib/requestErrors";
 
 /** What a proxy or Home Assistant answers while Artwall itself does not. */
 const NOBODY_BEHIND_IT = [502, 503, 504];

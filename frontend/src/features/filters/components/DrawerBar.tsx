@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { errorMessage } from "@/lib/api";
+import { errorMessage } from "@/lib/requestErrors";
 import { toggleCollection } from "@/features/filters/lib/filterChoices";
 import { deleteSearch, savingObstacle } from "@/features/filters/lib/savedSearches";
 import SaveSearch from "./SaveSearch";

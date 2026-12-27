@@ -1,16 +1,13 @@
 /** The user's Frames: what the server knows about them, and changing them. */
 
+import { isArtwork, requestValidated, type Artwork } from "./api";
 import {
-  isArtwork,
   isFiniteNumber,
   isNullableNumber,
   isNullableString,
   isRecord,
-  reasonOf,
-  RequestError,
-  requestValidated,
-  type Artwork,
-} from "./api";
+} from "./guards";
+import { reasonOf, RequestError } from "./requestErrors";
 
 const ADDRESS = "/api/frames";
 

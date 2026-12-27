@@ -1,6 +1,7 @@
 /** The lists of styles, tags, and collections that a user sorts their art into. */
 
-import { isCount, isRecord, requestValidated } from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isCount, isRecord } from "@/lib/guards";
 import { toAddress } from "@/lib/navigation/addressText";
 
 const ADDRESS = "/api/lists";

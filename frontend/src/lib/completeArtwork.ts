@@ -1,15 +1,13 @@
 /** Everything that is stored about one artwork. */
 
+import { isArtwork, requestValidated, type Artwork } from "./api";
 import {
-  fieldProblems,
-  isArtwork,
   isNullableNumber,
   isNullableString,
   isRecord,
   isStringArray,
-  requestValidated,
-  type Artwork,
-} from "./api";
+} from "./guards";
+import { fieldProblems } from "./requestErrors";
 import { isStatus, type CurationStatus } from "./curation";
 
 export const KINDS = [

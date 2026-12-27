@@ -1,11 +1,6 @@
-import {
-  errorMessage,
-  isFiniteNumber,
-  isNullableString,
-  isRecord,
-  RequestError,
-  requestValidated,
-} from "@/lib/api";
+import { requestValidated } from "@/lib/api";
+import { isFiniteNumber, isNullableString, isRecord } from "@/lib/guards";
+import { errorMessage, RequestError } from "@/lib/requestErrors";
 import { toAddress } from "@/lib/navigation/addressText";
 
 export interface MatType {

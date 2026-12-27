@@ -1,4 +1,4 @@
-import { isRecord } from "@/lib/api";
+import { isRecord } from "@/lib/guards";
 import { isGroup, type SectionId } from "@/lib/wallGroups";
 import { tellAddress } from "./homeAssistantFrame";
 import type { ArtworkAnchor } from "./wallAnchor";

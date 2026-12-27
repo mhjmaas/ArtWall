@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { reasonOf } from "@/lib/api";
+import { reasonOf } from "@/lib/requestErrors";
 import { requestModel, type CuratorModel } from "./api";
 
 /** The Curator's model as it is stored, once it has loaded, or why it did not. */

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Frames } from "@/hooks/useFrames";
-import { fieldProblems } from "@/lib/api";
+import { fieldProblems } from "@/lib/requestErrors";
 import {
   checkFrame,
   connectFrame,

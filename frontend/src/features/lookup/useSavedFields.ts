@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { fieldProblems, reasonOf } from "@/lib/requestErrors";
 
 /** Texts by the name of their field, for those that have one. */
 export type FieldTexts = Record<string, string>;

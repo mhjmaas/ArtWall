@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { fieldProblems, reasonOf } from "@/lib/requestErrors";
 import type { Source } from "@/features/lookup/sources/api";
 import { checkCodes, removeCodes, type Codes } from "@/features/lookup/sources/wikiArtApi";
 

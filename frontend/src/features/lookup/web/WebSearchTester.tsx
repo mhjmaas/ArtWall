@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/api";
+import { fieldProblems, reasonOf } from "@/lib/requestErrors";
 import { isStored, testWebSearch, type Engine, type WebSearch } from "./api";
 
 interface WebSearchTesterProps {
