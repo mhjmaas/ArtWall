@@ -137,12 +137,24 @@ Emptying the catalog on a user's request, so that Artwall scans the art and open
 _Avoid_: reset, wipe, factory reset
 
 **Curation status**:
-How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status. Filling in details while adding art only counts as checking when the artist, year, style, and description are all there.
+How far an artwork's details have come: Not curated, Waiting, Curated, Unable to match, or Checked by you. It is about the work, not about a language. A user who saves details has checked them. The filters also list Match not confirmed beside these, which is a mark of the match and no status. Filling in details while adding art only counts as checking when the artist, year, style, and description are all there.
 _Avoid_: state, progress
 
 **Origin**:
-Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin, not a value for each origin.
+Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin for each language, not a value for each origin.
 _Avoid_: provenance, override
+
+**Translation**:
+What a detail of an artwork says in one language, including the name that is usual there. The title, the artist, the description, and the Curator's notes have them. A detail without one in the chosen language shows another one.
+_Avoid_: localization, localized version
+
+**Outdated translation**:
+A translation that was made from a text that has changed since, or that belongs to an earlier match. It is still shown until the Curator makes it again. What a user typed is never outdated.
+_Avoid_: stale, invalid
+
+**Language not known**:
+What Artwall keeps about a text when nobody told its language, such as one from a sidecar. It counts as missing in every language until the Curator tells which one it is.
+_Avoid_: neutral, default language
 
 **Source**:
 A public or local API that Artwall may search for the details of an artwork, as the user set it up: its addresses, and which of its fields to use. Wikidata, the Rijksmuseum, WikiArt, and Wikipedia are the built-in sources, which Artwall knows how to search without such settings. WikiArt needs two free keys of the user, and is off without them. The Curator asks it only for works that no other source has. Wikipedia is mainly for more accurate descriptions of works that another source found. Its results only may be the right artwork. Web search is not a source, but each website on which the Curator found a work is named like one, as the origin of what it gave.
@@ -177,7 +189,7 @@ What a task tells the Curator to do in a situation that a tool names, such as th
 _Avoid_: hint, prompt
 
 **Curator's queue**:
-The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose or added, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
+The works of art that wait for the Curator, stored in the catalog: first those for which a user pressed Curate again, then those a user chose or added, then the rest folder by folder in the order of the wall. Each waits with what the Curator is to look at (the details from the sources, style, tags, collections), each only where it is missing or all of it again, and with the status that it had before, which it keeps when a new run finds no match. A work leaves it once the Curator saved what it found, gave up after three tries, or the work is missing or no art any more. A work without a match joins it again when its picture changes. A missing work gets the status back that it had before it waited, and joins the queue as new art does when it returns and is Not curated. A work also joins it by itself to replace its outdated translations after it got another match. While WikiArt was asked as often as it allows in an hour, the Curator goes on without it, and a work for which it then has no confirmed match stays in the queue until WikiArt can be asked again, while the others go on, which is no try. Its first run starts only when the user starts it, and it can be paused.
 _Avoid_: job queue, batch (in the interface)
 
 **Proposal of the lists**:
