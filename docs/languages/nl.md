@@ -37,7 +37,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | Art, AI image, Other | **Kunst**, **AI-afbeelding**, **Overig** |
 | artist | **Kunstenaar** |
 | source, lookup | "Deze **bronnen** doorzoeken", "**Opzoeken**" |
-| Curator's notes, What it did | "**Notities van de Curator**", "Wat de Curator deed" |
+| Curator's notes, What it did | "**Notities van de Curator**", and only "Notities" on a label, where there is no room for more. "Wat de Curator deed" |
 | Curator's model, log, queue | "**Model** van de Curator", "**Logboek** van de Curator", "In de **wachtrij**" |
 | suggestion | "**Suggesties** van de Curator" |
 | favorite | "**Favoriet**", "**Favorieten**" |
@@ -50,6 +50,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | mat | "**Passe-partout**", "Zonder passe-partout" |
 | translation | "**Vertaling**", "Stoppen met vertalen" |
 | Settings, Start over | "**Instellingen**", "Opnieuw beginnen" |
+| first-time setup | "**Setup** afmaken", "Setup aanpassen" |
 | label of an artwork, for screen readers | "**Bordje** bij het werk" |
 
 The ledge has no Dutch word, because the interface never names it.
