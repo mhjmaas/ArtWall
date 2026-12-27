@@ -37,7 +37,7 @@ An artwork without any file left, such as while a drive is not connected. It is 
 _Avoid_: orphaned, absent, archived
 
 **Active result set**:
-The artworks matching the current text query and active filter groups, in deterministic catalog order.
+The artworks matching the current text query and active filter groups, in deterministic catalog order. The words of a query are looked for in every language that an artwork has, so the same query finds the same artworks after a switch to another language.
 _Avoid_: current page
 
 **Random work**:
@@ -49,7 +49,7 @@ A continuously loaded browsing surface for an active result set, rather than a f
 _Avoid_: infinite feed
 
 **Section**:
-A stretch of the wall with a heading at its start: a folder in which artwork hangs, or a style, artist, year, tag, or collection, by the Grouping. With a folder filter, or one saved search that has folders, it is one of those folders. The art root's own artwork has no heading, unless a search or filters give it one. Works without a style, artist, year, tag, or collection are the last section. The interface says "group".
+A stretch of the wall with a heading at its start: a folder in which artwork hangs, or a style, artist, year, tag, or collection, by the Grouping. With a folder filter, or one saved search that has folders, it is one of those folders. The art root's own artwork has no heading, unless a search or filters give it one. Works without a style, artist, year, tag, or collection are the last section. Two entries that have the same name in the chosen language are still two sections, and say what tells them apart. The interface says "group".
 _Avoid_: room
 
 **Grouping**:
@@ -69,7 +69,7 @@ A stretch of years that filters artwork as one option, such as "1600s" or "1880s
 _Avoid_: era, date range
 
 **Matches**:
-Everything that has the words of a search in its name, of every kind: artists, styles, titles, collections, folders, years, and tags. Kinds and curation statuses are not among them. The wall shows the Active result set for the same words.
+Everything that has the words of a search in its name, in any language, of every kind: artists, styles, titles, collections, folders, years, and tags. Those with the words in the name on the screen come first, and the others show the name that matched as well. Kinds and curation statuses are not among them. The wall shows the Active result set for the same words.
 _Avoid_: suggestions, results
 
 **Cover**:
