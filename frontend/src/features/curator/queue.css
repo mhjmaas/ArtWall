@@ -42,6 +42,13 @@
     font-size: 1.0625rem;
   }
 
+  .queue-page,
+  .queue-now,
+  .queue-done,
+  .queue-picture {
+    position: relative;
+  }
+
   .queue-now {
     --steps-label-height: 22rem;
 
@@ -67,6 +74,19 @@
     aspect-ratio: 16 / 9;
   }
 
+  /* The next one fades in over the one before. */
+  .queue-picture {
+    isolation: isolate;
+  }
+
+  .queue-picture > * {
+    grid-area: 1 / 1;
+  }
+
+  .queue-picture > [data-leaving] {
+    z-index: -1;
+  }
+
   .queue-frame {
     padding: var(--frame-width);
     background: var(--color-frame-black);
@@ -85,53 +105,6 @@
     height: auto;
     max-height: calc(100cqb - 2 * var(--frame-width));
     background: var(--color-label);
-  }
-
-  .queue-also h3 {
-    margin: 0 0 4px;
-    font-size: 1.0625rem;
-  }
-
-  .queue-also ul {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-
-  .queue-also li {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
-    padding: 7px 0;
-    border-top: 1px solid var(--color-label-line);
-    line-height: 1.3;
-  }
-
-  .queue-also img,
-  .queue-done img {
-    display: block;
-    width: 48px;
-    height: 32px;
-    object-fit: cover;
-  }
-
-  /* One line each, however long a title is, so that nothing below them moves. */
-  .queue-also b,
-  .queue-also span {
-    display: block;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .queue-also b {
-    font-weight: 600;
-  }
-
-  .queue-also span {
-    color: var(--surface-soft);
-    font-size: 0.9375rem;
   }
 
   .queue-waits {
@@ -164,6 +137,7 @@
     display: block;
     height: 100%;
     background: var(--surface-ink);
+    transition: width var(--duration-lift) var(--ease-settle);
   }
 
   .queue-tally {
@@ -223,8 +197,10 @@
   }
 
   .queue-done img {
+    display: block;
     width: 72px;
     height: 48px;
+    object-fit: cover;
   }
 
   .queue-done b {
@@ -254,7 +230,7 @@
 
   /* Phones show the three latest. */
   @media (width < 40rem) {
-    .queue-done li:nth-child(n + 4) {
+    .queue-done li:nth-child(n + 4):not([data-leaving]) {
       display: none;
     }
 

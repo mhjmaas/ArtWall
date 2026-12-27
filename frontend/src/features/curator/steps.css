@@ -3,9 +3,13 @@
   /* A label of one height, whatever the steps are. The title takes what it needs,
      and the steps get the rest. */
   .queue-steps-label {
+    height: var(--steps-label-height);
+  }
+
+  .queue-steps-label .queue-words {
     display: flex;
     flex-direction: column;
-    height: var(--steps-label-height);
+    height: 100%;
   }
 
   /* Steps start at the top. Once there are more than fit, the last one stays at the
@@ -13,6 +17,7 @@
   .queue-steps-room {
     --fade: 24px;
 
+    position: relative;
     display: flex;
     flex: 1 1 0;
     flex-direction: column;

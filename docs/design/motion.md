@@ -96,6 +96,16 @@ A level deeper comes 44px from the right in 350ms, and the way up from the left,
 
 The steps of the first-time setup go on in the same way: what a step sets up comes 44px from the right on the way on and from the left on the way back, while the label glides to its new height. The label hangs in the middle there, so its top glides too, with the words in it. The question beside it fades out where it was in 150ms, and then the next one fades in within 250ms.
 
+## The Curator at work
+
+A work that is done stays on the Curator's page until the next one takes its place and its picture is there, for at most 700ms, so that nothing makes room for a moment and takes it back. Then the next picture fades in over the last one in its own frame, which fades out once it is mostly covered, in 500ms together. The words on the label fade out in 150ms, and then the next ones fade in within 250ms.
+
+"Also at work" and "Just done" move as the queues they are, in 350ms. Under "Also at work" the first row goes up and fades out as its work comes on the label, the others follow, and a new one comes in from below. Under "Just done" a new one comes in at the top, the others go down, and the last one goes out at the bottom. One that leaves from the middle fades out where it is. In the first-time setup, the latest work glides to the works beside it.
+
+A new step fades in where the current one was, which goes down, or the older ones up, in 350ms. The bars glide to their new width in the same time, and the numbers just change.
+
+The cards glide to another height in 300ms, and what is below or above them goes along: when there are more or fewer works, when a notice comes, and when the Curator stops. Another change on the way goes on from where everything is, and nothing moves when the page opens.
+
 ## Light and dark
 
 Changing the light fades the whole screen once in 400ms, like dimming a room, and the art does not change.

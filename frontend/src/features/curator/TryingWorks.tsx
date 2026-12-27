@@ -1,6 +1,11 @@
+import { useRef } from "react";
 import ConnectionBox from "@/components/ConnectionBox";
+import { useCardGlide } from "@/hooks/useCardGlide";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import CuratorSteps from "./CuratorSteps";
+import Fading from "./motion/Fading";
+import { useItemsGlide } from "./motion/useItemsGlide";
+import { useSteadyStatus } from "./motion/useSteadyStatus";
 import {
   thumbnailOf,
   type BusyWork,
@@ -69,30 +74,37 @@ function Now({
   more: number;
   stopped: boolean;
 }) {
+  const about = `${work.id} ${busy ? "now" : "still"}`;
   return (
     <section
-      className={`label-card trying-now ${stopped ? "" : "trying-now-steady"}`}
+      data-item="now"
+      className={`label-card gliding-card trying-now ${stopped ? "" : "trying-now-steady"}`}
       aria-label="What the Curator looks at"
     >
       <WorkPicture work={work} />
-      <div className="trying-now-words">
+      <Fading about={about} className="trying-now-words">
         <p className="queue-soft queue-head trying-head">
           <span>{busy ? lookingAt(busy) : stopped ? "Stopped at" : "Next"}</span>
           {more > 0 && <span>and {more} more at the same time</span>}
         </p>
         <h2 className="queue-title">{work.title}</h2>
         {work.artist && <p className="queue-artist">{work.artist}</p>}
-      </div>
-      <div className="trying-now-steps">
+      </Fading>
+      <Fading about={about} className="trying-now-steps">
         {busy && <CuratorSteps work={busy} />}
-      </div>
+      </Fading>
     </section>
   );
 }
 
 /** The Curator at work on the first few works, for a user who meets it now: what it
  * does, how far it is, and why it decided what it did. */
-export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) {
+export default function TryingWorks({
+  works,
+  status: told,
+  onAsk,
+}: TryingWorksProps) {
+  const status = useSteadyStatus(told);
   const tried = new Set(works.map(({ id }) => id));
   const busy = status.busy.filter(({ id }) => tried.has(id));
   const busyIds = new Set(busy.map(({ id }) => id));
@@ -101,13 +113,22 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
   const now = busy[0] ?? waiting[0];
   const stopped = STOPPED[status.state];
   const { action } = stopped ?? {};
-  const [latest, ...before] = status.finished
+  const finished = status.finished
     .filter(({ id }) => tried.has(id))
     .slice(0, JUST_DONE);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLElement>(null);
+  const wordsRef = useRef<HTMLDivElement>(null);
+  const doneRef = useRef<HTMLDivElement>(null);
+  // Whatever can give the card another height, or another place.
+  const shown = JSON.stringify([status.state, finished.map(({ id }) => id)]);
+  useItemsGlide(pageRef, { duration: "--duration-part" });
+  useCardGlide(cardRef, wordsRef, shown, true);
+  useItemsGlide(doneRef, { duration: "--duration-lift", clipped: true });
   return (
-    <div className="trying">
+    <div ref={pageRef} className="trying">
       {stopped && (
-        <div className="label-card trying-stopped">
+        <div className="label-card trying-stopped" data-item="stopped">
           <ConnectionBox
             state="trouble"
             title={heading(status.state)}
@@ -126,53 +147,53 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
         />
       )}
       <section
-        className="label-card queue-label"
+        ref={cardRef}
+        className="label-card gliding-card queue-label"
         aria-label="How far the Curator is"
       >
-        <div className="trying-far">
-          <p className="queue-count" role="status">
-            {done}{" "}
-            <span>
-              of {works.length} {works.length === 1 ? "work" : "works"} done
-            </span>
-          </p>
-          {!stopped && <p className="queue-soft">{timeLeft(status)}</p>}
-        </div>
-        <ul className="trying-strip" aria-label="The works it tries">
-          {works.map((work) => {
-            const state = busyIds.has(work.id)
-              ? "now"
-              : isWaiting(work)
-                ? "waiting"
-                : "done";
-            return (
-              <li key={work.id} data-state={state}>
-                <img
-                  src={thumbnailOf(work.id)}
-                  alt={`${work.title}, ${state}`}
-                />
-              </li>
-            );
-          })}
-        </ul>
-        {latest && (
-          <>
-            <h3 className="queue-subhead">Just done</h3>
-            <div className="trying-done">
-              <div>
-                <DoneWork work={latest} />
-                {latest.notes && <p className="trying-notes">{latest.notes}</p>}
+        <div ref={wordsRef}>
+          <div className="trying-far">
+            <p className="queue-count" role="status">
+              {done}{" "}
+              <span>
+                of {works.length} {works.length === 1 ? "work" : "works"} done
+              </span>
+            </p>
+            {!stopped && <p className="queue-soft">{timeLeft(status)}</p>}
+          </div>
+          <ul className="trying-strip" aria-label="The works it tries">
+            {works.map((work) => {
+              const state = busyIds.has(work.id)
+                ? "now"
+                : isWaiting(work)
+                  ? "waiting"
+                  : "done";
+              return (
+                <li key={work.id} data-state={state}>
+                  <img
+                    src={thumbnailOf(work.id)}
+                    alt={`${work.title}, ${state}`}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+          {finished.length > 0 && (
+            <>
+              <h3 className="queue-subhead">Just done</h3>
+              <div ref={doneRef} className="trying-done">
+                {finished.map((work, index) => (
+                  <div key={work.id} data-item={work.id}>
+                    <DoneWork work={work} />
+                    {index === 0 && work.notes && (
+                      <p className="trying-notes">{work.notes}</p>
+                    )}
+                  </div>
+                ))}
               </div>
-              {before.length > 0 && (
-                <div>
-                  {before.map((work) => (
-                    <DoneWork key={work.id} work={work} />
-                  ))}
-                </div>
-              )}
-            </div>
-          </>
-        )}
+            </>
+          )}
+        </div>
       </section>
     </div>
   );
