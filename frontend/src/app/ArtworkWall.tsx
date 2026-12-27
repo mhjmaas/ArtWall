@@ -1,4 +1,4 @@
-import { useMemo, useRef, type MouseEvent, type RefObject } from "react";
+import { useRef, type MouseEvent, type RefObject } from "react";
 import FilterDrawer from "@/features/filters/components/FilterDrawer";
 import type { RandomTrip } from "@/lib/navigation/navigationView";
 import type { WallAnchor } from "@/lib/navigation/wallAnchor";
@@ -29,12 +29,12 @@ import type { Lights } from "@/features/wall/hooks/useLights";
 import { useArrivalPreload } from "@/features/random-work/useArrivalPreload";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
 import { useMessages } from "@/hooks/useMessages";
-import { sharedMessages } from "@/lib/language/messages";
 import { useLingering } from "@/hooks/useLingering";
 import { useRehang, type KeepArtUp } from "@/features/wall/hooks/useRehang";
 import { useWallGlide, type WallGlide } from "@/features/wall/hooks/useWallGlide";
 import { useWallFonts } from "@/features/wall/hooks/useWallFonts";
 import { useWallHome } from "@/features/wall/hooks/useWallHome";
+import { useWallSections } from "@/features/wall/hooks/useWallSections";
 import { useWallScroll } from "@/features/wall/hooks/useWallScroll";
 import Menu from "./Menu";
 import { useWallDrawer } from "./useWallDrawer";
@@ -48,7 +48,6 @@ import {
 } from "@/components/WallMessage";
 import { sizeInPlace } from "@/lib/thumbnailSize";
 import type { Grouping } from "@/lib/wallGroups";
-import { wallSections, type WallSection } from "@/lib/wallSections";
 import {
   initialFilters,
   isFiltered,
@@ -144,7 +143,7 @@ export default function ArtworkWall({
   onRescan,
   onReload,
 }: ArtworkWallProps) {
-  const { total, sections: loadedSections } = state;
+  const { total } = state;
   const travelling = trip !== null || rearranging;
   const fontsReady = useWallFonts();
   const pageRef = useRef<HTMLDivElement>(null);
@@ -171,15 +170,7 @@ export default function ArtworkWall({
   const loadedOptions = useFilterOptions(drawer.open, state.snapshot);
   const keyboardSpace = useKeyboardSpace(drawer.open, pageRef);
   const { closed, wall } = useMessages(messages);
-  const sharedWords = useMessages(sharedMessages);
-  // Memoized, because hanging thousands of sections again takes a while.
-  const sections = useMemo((): WallSection[] => {
-    if (!fontsReady || total === 0 || !loadedSections) {
-      return [];
-    }
-    const { sections: hung, group: hungBy } = loadedSections;
-    return wallSections(hung, { filters, group: hungBy }, sharedWords);
-  }, [fontsReady, filters, total, loadedSections, sharedWords]);
+  const sections = useWallSections(state, filters, fontsReady);
   const scroll = useWallScroll(
     sections,
     chosenRows,
