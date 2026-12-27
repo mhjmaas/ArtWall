@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { PlusIcon } from "@/components/icons";
-import { folderName } from "@/lib/wallSections";
+import { folderName } from "@/lib/folderPaths";
 import type { NewFolder } from "./useNewFolder";
 
 interface NewFolderEntryProps {

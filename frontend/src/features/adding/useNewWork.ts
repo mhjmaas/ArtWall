@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Kind } from "@/lib/completeArtwork";
 import { useStoredChoice } from "@/hooks/useStoredChoice";
-import { parentOf } from "@/lib/wallSections";
+import { parentOf } from "@/lib/folderPaths";
 import { thumbnailCache } from "@/lib/thumbnailCache";
 import type { CropParts } from "@/features/adding/crop/geometry";
 import { refusedKind } from "@/features/adding/sending/refusals";

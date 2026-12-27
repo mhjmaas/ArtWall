@@ -12,7 +12,7 @@ import { useOptionLists } from "@/features/filters/hooks/useOptionLists";
 import { useTitleMatches } from "@/features/filters/hooks/useTitleMatches";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { parentOf } from "@/lib/wallSections";
+import { parentOf } from "@/lib/folderPaths";
 import type { FilterState } from "@/lib/wallState";
 
 interface FilterDrawerProps {

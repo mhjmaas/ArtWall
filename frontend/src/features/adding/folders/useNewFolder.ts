@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RequestError } from "@/lib/requestErrors";
-import { folderName } from "@/lib/wallSections";
+import { folderName } from "@/lib/folderPaths";
 import { NO_ANSWER } from "@/features/adding/problems";
 import {
   requestNamedFolder,

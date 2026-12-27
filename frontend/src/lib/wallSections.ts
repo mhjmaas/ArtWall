@@ -8,6 +8,7 @@ import {
   statusName,
   type StatusFilter,
 } from "./curation";
+import { folderName, parentOf, pathLabel } from "./folderPaths";
 import { filterName, periodName, sectionName, type Labels } from "./labels";
 import { filteredName } from "./nameFilters";
 import { byTime, periodOf } from "./periods";
@@ -43,12 +44,6 @@ interface FilterWords {
 }
 
 const MAX_NAMES = 3;
-
-export const pathLabel = (folder: string) => folder.split("/").join(" / ");
-export const folderName = (folder: string) =>
-  folder.slice(folder.lastIndexOf("/") + 1);
-export const parentOf = (folder: string) =>
-  folder.slice(0, Math.max(0, folder.lastIndexOf("/")));
 
 /** Join names as in "Boats, Harbors or 4 others", each only once. */
 function eitherOf(all: string[], most = MAX_NAMES): string {

@@ -12,7 +12,7 @@ import {
 } from "@/lib/completeArtwork";
 import { isUnanswered, refusedKind } from "@/features/adding/sending/refusals";
 import { toAddress } from "@/lib/navigation/addressText";
-import { folderName, parentOf } from "@/lib/wallSections";
+import { folderName, parentOf } from "@/lib/folderPaths";
 import { ADDRESS } from "./api";
 import type { CropParts } from "@/features/adding/crop/geometry";
 

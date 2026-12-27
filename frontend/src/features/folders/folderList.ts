@@ -1,6 +1,6 @@
 /** The rows of the folder list. */
 
-import { folderName, parentOf } from "@/lib/wallSections";
+import { folderName, parentOf } from "@/lib/folderPaths";
 import type { Folder } from "./api";
 
 /** A folder as the list shows it. */

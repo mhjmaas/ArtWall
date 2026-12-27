@@ -4,7 +4,7 @@ import { folderMark, folderOptions, foldersByParent } from "@/features/filters/l
 import type { FolderChoice } from "@/lib/filterOptions";
 import { ChevronIcon } from "@/components/icons";
 import OptionList from "./OptionList";
-import { folderName, parentOf } from "@/lib/wallSections";
+import { folderName, parentOf } from "@/lib/folderPaths";
 
 interface FolderBrowserProps {
   folders: FolderChoice[];

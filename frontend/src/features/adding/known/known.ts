@@ -7,7 +7,7 @@ import {
   type CompleteArtwork,
   type Kind,
 } from "@/lib/completeArtwork";
-import { folderName } from "@/lib/wallSections";
+import { folderName } from "@/lib/folderPaths";
 
 /** Where a missing work was. */
 interface EarlierFolder {

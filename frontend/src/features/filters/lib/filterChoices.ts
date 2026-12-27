@@ -6,7 +6,7 @@ import { kindName, statusName, type StatusFilter } from "@/lib/curation";
 import { filterName, periodName, type Labels } from "@/lib/labels";
 import { filterKey, filterValue, type NameField } from "@/lib/nameFilters";
 import { nameKey } from "@/lib/searchText";
-import { folderName, pathLabel } from "@/lib/wallSections";
+import { folderName, pathLabel } from "@/lib/folderPaths";
 import { sameCollection, type FilterState } from "@/lib/wallState";
 
 export type FilterKind =

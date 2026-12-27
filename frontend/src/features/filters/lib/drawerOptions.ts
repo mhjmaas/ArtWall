@@ -15,7 +15,7 @@ import {
 } from "./filterChoices";
 import type { Labels } from "@/lib/labels";
 import { wordFinder } from "@/lib/searchText";
-import { folderName, parentOf, pathLabel } from "@/lib/wallSections";
+import { folderName, parentOf, pathLabel } from "@/lib/folderPaths";
 import { sameCollection, type FilterState } from "@/lib/wallState";
 
 /**

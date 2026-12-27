@@ -24,7 +24,7 @@ import OptionRow from "./OptionRow";
 import type { OptionLists } from "@/features/filters/hooks/useOptionLists";
 import type { TitleMatches } from "@/features/filters/hooks/useTitleMatches";
 import type { Labels } from "@/lib/labels";
-import { parentOf } from "@/lib/wallSections";
+import { parentOf } from "@/lib/folderPaths";
 import type { FilterState } from "@/lib/wallState";
 
 /** One kind of filter. Another kind needs one more of these. */

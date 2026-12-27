@@ -1,6 +1,6 @@
 import { useId, type Ref } from "react";
 import MarkChoice from "@/components/MarkChoice";
-import { folderName, parentOf } from "@/lib/wallSections";
+import { folderName, parentOf } from "@/lib/folderPaths";
 import type { NewWork } from "@/features/adding/useNewWork";
 
 /** Say where the answer comes from, or that there is none. */

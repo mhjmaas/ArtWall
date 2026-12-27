@@ -3,7 +3,7 @@
 import type { Kind } from "@/lib/completeArtwork";
 import { kindName } from "@/lib/curation";
 import { wordFinder } from "@/lib/searchText";
-import { folderName, parentOf, pathLabel } from "@/lib/wallSections";
+import { folderName, parentOf, pathLabel } from "@/lib/folderPaths";
 import type { FolderToChoose } from "@/features/adding/savingApi";
 
 export const ART_ROOT = "Your art folder itself";
