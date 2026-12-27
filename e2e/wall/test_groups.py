@@ -21,7 +21,13 @@ from pages.wall import (
 )
 from pages.wall_menu import group_choice, menu, menu_button, open_menu
 from support.described_works import filters_in_address, hang_works
-from support.folder_walls import DESKTOP, PHONE, heading_words, slider
+from support.folder_walls import (
+    DESKTOP,
+    PHONE,
+    heading_words,
+    slider,
+    wait_for_headings,
+)
 from support.server import running_server
 
 WORKS: dict[str, dict[str, Any]] = {
@@ -97,11 +103,14 @@ def test_a_work_hangs_in_each_of_its_collections(
     with open_works(browser, tmp_path) as page:
         group_by(page, "Collection")
         wait_for_titles(page, BY_COLLECTION)
-        assert heading_words(page) == [
-            ["Boats", "2 works"],
-            ["Guest Room", "1 work"],
-            ["In no collection", "2 works"],
-        ]
+        wait_for_headings(
+            page,
+            [
+                ["Boats", "2 works"],
+                ["Guest Room", "1 work"],
+                ["In no collection", "2 works"],
+            ],
+        )
         control = slider(page)
         expect(control).to_have_attribute("aria-valuetext", "1 of 2, Boats")
         control.focus()
@@ -194,7 +203,7 @@ def test_picked_filters_make_the_groups(
 ) -> None:
     """The kind with the most picks does, and the rest stands under each heading."""
     with open_works(browser, tmp_path, f"/?{search}") as page:
-        assert heading_words(page) == expected
+        wait_for_headings(page, expected)
         open_menu(page)
         note = menu(page).get_by_text("Your filters make the groups now.")
         expect(note).to_be_visible(visible="q=" not in search)
@@ -238,7 +247,14 @@ def test_choosing_a_group_keeps_the_filters(browser: Browser, tmp_path: Path) ->
     with open_works(browser, tmp_path, "/?q=monet") as page:
         group_by(page, "Tag")
         expect(first_heading(page)).to_have_text("evening")
-        assert heading_words(page)[1] == ["sea", "matching “monet”", "3 works"]
+        wait_for_headings(
+            page,
+            [
+                ["evening", "matching “monet”", "1 work"],
+                ["sea", "matching “monet”", "3 works"],
+                ["trees", "matching “monet”", "1 work"],
+            ],
+        )
         assert filters_in_address(page) == {"q": ["monet"]}
 
 

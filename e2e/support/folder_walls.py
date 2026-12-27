@@ -81,6 +81,19 @@ def heading_words(page: Page) -> list[list[str]]:
     ]
 
 
+def wait_for_headings(page: Page, expected: list[list[str]]) -> None:
+    """Wait until the headings have exactly these lines, in document order."""
+    page.wait_for_function(
+        """(expected) => {
+            const headings = [...document.querySelectorAll('.hung-heading')]
+                .map((one) => [...one.children]
+                    .map((line) => line.textContent).join('\\n').split('\\n'));
+            return JSON.stringify(headings) === JSON.stringify(expected);
+        }""",
+        arg=expected,
+    )
+
+
 def slider(page: Page) -> Locator:
     """Return the wall map's control."""
     return page.get_by_role("slider", name="Position along the wall")
