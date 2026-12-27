@@ -1,6 +1,6 @@
 # How Artwall speaks Dutch
 
-The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts.
+The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
 Nothing of this is built yet. The owner of the project reads all Dutch text before it is released.
 
@@ -16,7 +16,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | The usual form for buttons | The whole verb: "Opslaan", "Annuleren", "Opnieuw proberen" |
 | English stays only for names, and for words that the language itself uses | Artwall, The Frame, Frame, Art Mode, the names of the sources, and "match" and "tag" |
 | One kind of quotation marks for everything | High double ones: “De Nachtwacht”. Not single ones, because an apostrophe as in "Foto’s" looks like the end of one |
-| A sentence is written whole and never joined from parts, with a form for one and for more | "gaf geen antwoord", "gaven geen antwoord" |
+| A sentence is written whole and never joined from parts, with the forms that the language needs for a number. Dutch has two, and Polish has others for 2 and for 5 | "gaf geen antwoord", "gaven geen antwoord" |
 | A language is named by one phrase that needs no grammar around it | "in het Engels", never "de Engelse tekst" |
 | Built-in sources are written as the language says them. A source that a user added keeps its bare name | "van het Rijksmuseum" |
 | A Frame's own name has no article, because Artwall cannot know its gender | "Naar Woonkamer sturen", "Nu op Woonkamer" |
