@@ -157,7 +157,7 @@ A translation that was made from a text that has changed since, or that belongs 
 _Avoid_: stale, invalid
 
 **Order for translations**:
-What a user asks for to get what is missing or outdated in the chosen language: for everything, the works on the wall, or one work. It takes art that was curated or checked, also without a match. First Artwall reads the names from the pages of the matches, then the Curator translates the names of artists and in the lists, and then the texts of each work. It never looks for another match. It keeps its own language after a switch, until it is done or the user stops it.
+What a user asks for to get what is missing or outdated in the chosen language: for everything, the works on the wall, or one work. It takes art that was curated or checked, also without a match. First Artwall reads the names from the pages of the matches, then the Curator translates the names of artists and in the lists, and then the texts of each work. An order for everything also takes the suggestions for the lists that wait, and a proposal that is not decided on. It never looks for another match. It keeps its own language after a switch, until it is done or the user stops it.
 _Avoid_: translation job, batch, retranslation
 
 **Language not known**:
@@ -205,7 +205,7 @@ The complete lists of styles, tags, and collections that the Curator proposes af
 _Avoid_: taxonomy, generated lists
 
 **Suggestion**:
-An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used, or that the Curator offers for the works it curates, with the number of those works. It waits on the lists until the user adds it, which gives it to those works, or dismisses it, and a dismissed one is not offered again, also not in another language as far as Artwall can tell.
+An entry that a later proposal of the lists offers because the lists lack it, once a proposal was used, or that the Curator offers for the works it curates, with the number of those works. It waits on the lists until the user adds it, which gives it to those works, or dismisses it, and a dismissed one is not offered again, also not in another language as far as Artwall can tell. It shows in the language in which the Curator wrote it, until an order for translations.
 _Avoid_: recommendation
 
 **Curator's log**:
@@ -213,7 +213,7 @@ The full record of the 100 latest tasks, which a user can switch on in Settings 
 _Avoid_: trace, debug log
 
 **Curator's notes**:
-The Curator's short explanation of what it found and why, in plain text.
+The Curator's short explanation of what it found and why, in plain text, with its short reasons, such as why a result was another work. Below it stand sentences of Artwall's own about the latest run, such as that the match is not confirmed. Those are always in the chosen language, while the Curator's words wait for an order for translations. When the Curator gives up on a work, its notes stay, and Artwall tells why below them.
 _Avoid_: comments, log
 
 **Match**:
