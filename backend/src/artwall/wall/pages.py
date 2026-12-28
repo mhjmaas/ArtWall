@@ -12,6 +12,7 @@ from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.work_texts import WORK_PARTS, lacks, shown_of, texts_of
 from artwall.catalog.filters.options import FilterOptions
 from artwall.catalog.filters.title_matches import TitleMatches
+from artwall.catalog.saving.texts import next_title
 from artwall.catalog.store import CatalogPage, RandomChoice
 from artwall.core.addresses import to_address
 
@@ -62,7 +63,10 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
             for one in record.curator_candidates
         ],
         "origins": origins_payload(record),
-        "texts": {part: _text_payload(record, part) for part in WORK_PARTS},
+        "texts": {
+            **{part: _text_payload(record, part) for part in WORK_PARTS},
+            "title": {**_text_payload(record, "title"), "next": _next_title(record)},
+        },
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
         "names_in_other_languages": dict(record.names_in_other_languages),
@@ -88,6 +92,14 @@ def _text_payload(record: ArtworkRecord, part: WorkPart) -> dict[str, Any]:
         "outdated": shown is not None and shown.text.outdated,
         "missing": lacks(record, part),
     }
+
+
+def _next_title(record: ArtworkRecord) -> dict[str, str] | None:
+    """Tell the title that shows once a user empties the one that does, if any."""
+    following = next_title(record)
+    if following is None:
+        return None
+    return {"text": following.text.text, "language": following.language}
 
 
 def origins_payload(record: ArtworkRecord) -> dict[str, Any]:

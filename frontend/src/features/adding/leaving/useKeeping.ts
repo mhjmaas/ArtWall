@@ -10,8 +10,8 @@ const SOON_MS = 200;
  * before all of it arrived, because without the picture there is nothing to go on with.
  */
 export function useKeeping(
-  { id, chosenAt }: PictureToAdd,
-  values: Omit<KeptPicture, "id" | "chosenAt">,
+  { id, chosenAt, language }: PictureToAdd,
+  values: Omit<KeptPicture, "id" | "chosenAt" | "language">,
   options: {
     /** The user has not said yet whether to go on with what is kept. */
     asks: boolean;
@@ -20,7 +20,9 @@ export function useKeeping(
 ): void {
   const { asks, saving } = options;
   const written =
-    id === null || asks ? null : JSON.stringify({ id, chosenAt, ...values });
+    id === null || asks
+      ? null
+      : JSON.stringify({ id, chosenAt, language, ...values });
   useEffect(() => {
     if (written === null) {
       return;

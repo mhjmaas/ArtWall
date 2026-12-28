@@ -71,14 +71,33 @@ export interface Place {
   missing: boolean;
 }
 
-/** What can have a text in each language. */
-const TEXT_PARTS = ["title", "description", "notes"] as const;
-type TextPart = (typeof TEXT_PARTS)[number];
+const TEXT_PARTS = ["title", "description", "notes"];
 
+/** What there is to know about the text of a detail that shows. */
 export interface ShownText {
   /** The language of the text that shows, "und" when nobody told it, or null without a
    * text. */
   language: string | null;
+  /** The other languages that have a text, "und" too. */
+  others: string[];
+  /** The language that the Curator made it from, by translating it or by keeping it. */
+  made_from: string | null;
+  kept: boolean;
+  /** It is from before what it is about changed. */
+  outdated: boolean;
+}
+
+export interface ShownTitle extends ShownText {
+  /** The title that shows once a user empties this one, or null when it is the only
+   * one. */
+  next: { text: string; language: string } | null;
+}
+
+/** By what can have a text in each language. */
+export interface ShownTexts {
+  title: ShownTitle;
+  description: ShownText;
+  notes: ShownText;
 }
 
 /** A single artwork, as returned by the detail, edit, and favorite endpoints. */
@@ -95,7 +114,7 @@ export interface CompleteArtwork extends Artwork {
   /** What filters by the artist, style, tags, and collections, by the parameter and the
    * name, where that is more than the name. */
   filter_values: Record<string, Record<string, string>>;
-  texts: Record<TextPart, ShownText>;
+  texts: ShownTexts;
   curation_status: CurationStatus;
   /** Its details come from a match that no picture confirmed. */
   match_not_confirmed: boolean;
@@ -185,12 +204,25 @@ function isPlace(value: unknown): value is Place {
   );
 }
 
-const isTexts = (value: unknown): value is Record<TextPart, ShownText> =>
+const isShownText = (value: unknown): value is ShownText =>
   isRecord(value) &&
-  TEXT_PARTS.every((part) => {
-    const text = value[part];
-    return isRecord(text) && isNullableString(text.language);
-  });
+  isNullableString(value.language) &&
+  isStringArray(value.others) &&
+  isNullableString(value.made_from) &&
+  typeof value.kept === "boolean" &&
+  typeof value.outdated === "boolean";
+
+const isNextTitle = (value: unknown): value is ShownTitle["next"] =>
+  value === null ||
+  (isRecord(value) &&
+    typeof value.text === "string" &&
+    typeof value.language === "string");
+
+const isTexts = (value: unknown): value is ShownTexts =>
+  isRecord(value) &&
+  TEXT_PARTS.every((part) => isShownText(value[part])) &&
+  isRecord(value.title) &&
+  isNextTitle(value.title.next);
 
 export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (

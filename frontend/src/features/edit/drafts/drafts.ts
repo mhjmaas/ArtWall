@@ -5,7 +5,12 @@
 
 import { requestValidated } from "@/lib/api";
 import { isRecord, isStringArray } from "@/lib/guards";
-import type { CompleteArtwork, SingleField } from "@/lib/completeArtwork";
+import {
+  requestArtwork,
+  type CompleteArtwork,
+  type SingleField,
+} from "@/lib/completeArtwork";
+import { languageKept, type Language } from "@/lib/language/language";
 import { withName, withoutName, type KnownNames } from "@/features/edit/editRules";
 import type { ChangedElsewhere, Resumed } from "@/features/edit/editSession";
 import { draftOf, startOf, type Draft } from "@/features/edit/formStart";
@@ -17,8 +22,11 @@ import { readForm, writtenForm, type StoredForm } from "./writtenForm";
 const KEY_START = "artwall-draft:";
 /** The oldest ones go, so that the browser's storage does not fill up. */
 const MOST = 50;
+const TIMEOUT_MS = 10_000;
 
 export interface StoredDraft extends StoredForm {
+  /** That of the form in which it was typed. */
+  language: Language;
   /** Where the browser keeps it. */
   key: string;
   /** Where the files of the artwork were. */
@@ -72,8 +80,10 @@ export function keepDraft(
   original: CompleteArtwork,
   before: Draft,
   { draft, fills }: FormValues,
+  language: Language,
 ): void {
   const stored = {
+    language,
     paths: original.places.map(({ relative_path: path }) => path),
     savedAt: Date.now(),
     ...writtenForm({ before, draft, fills }),
@@ -98,6 +108,16 @@ export function forgetDraft({ id }: CompleteArtwork): void {
   storedDrafts()
     .filter(({ key }) => key === KEY_START + id)
     .forEach(dropDraft);
+}
+
+/** Ask for the artwork as a form in the language of a draft starts with it. */
+export function requestIn(
+  language: Language,
+  { id }: CompleteArtwork,
+): Promise<CompleteArtwork> {
+  return requestArtwork(`/api/art/${toAddress(id)}?language=${language}`, {
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+  });
 }
 
 /**
@@ -139,6 +159,25 @@ function calledNow(draft: Draft, known: KnownNames): Draft {
     tags: draft.tags.map(now("tags")),
     collections: draft.collections.map(now("collections")),
   };
+}
+
+/** Return what is in a form that went on with one from before, once the names of the lists
+ * are there. What was taken off under the name of another language goes only then. */
+export function withNamesNow(
+  draft: Draft,
+  from: StoredForm,
+  known: KnownNames,
+): Draft {
+  const now = calledNow(draft, known);
+  const before = calledNow(from.before, known);
+  const left = calledNow(from.draft, known);
+  const without = (field: "tags" | "collections") => {
+    const kept = new Set(left[field].map(nameKey));
+    return before[field]
+      .filter((name) => !kept.has(nameKey(name)))
+      .reduce(withoutName, now[field]);
+  };
+  return { ...now, tags: without("tags"), collections: without("collections") };
 }
 
 /** Put what the user changed before in a form that starts with these values now. */
@@ -216,11 +255,13 @@ function readDraft(key: string): StoredDraft | null {
     const { savedAt } = stored;
     // An older Artwall kept the one path that the artwork had.
     const { paths = [stored.path] } = stored;
-    if (!isStringArray(paths)) {
+    const language = languageKept(stored.language);
+    if (!isStringArray(paths) || !language) {
       return null;
     }
     return {
       key,
+      language,
       paths,
       savedAt,
       ...form,

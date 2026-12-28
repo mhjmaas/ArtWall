@@ -46,6 +46,17 @@ def origin(page: Page, field: str) -> str | None:
     return names[0].replace("From:", "").strip() if names else None
 
 
+def origin_of_title(page: Page) -> Locator:
+    """Return the words beside the title about where it came from, in any language."""
+    return page.locator(".edit-row-title .edit-field").first.locator(origins(page))
+
+
+def origin_of_description(page: Page) -> Locator:
+    """Return the same for the description."""
+    described = page.locator(".edit-field", has=page.locator("textarea"))
+    return described.locator(origins(page))
+
+
 def form(page: Page) -> Locator:
     """Return the form with its heading."""
     return page.get_by_role("region", name="Edit details")

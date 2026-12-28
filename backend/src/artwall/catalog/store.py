@@ -40,7 +40,7 @@ from artwall.catalog.queue.entries import (
     tidy,
 )
 from artwall.catalog.queue.store import CuratorQueueStore
-from artwall.catalog.records import wall_records
+from artwall.catalog.records import as_in, wall_records
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.saving.artists import read_alike_artists
 from artwall.catalog.saving.choices import EVERYTHING, Choices
@@ -374,11 +374,14 @@ class Catalog:
         row = find_row(connection, artwork_id)
         return None if row is None else row["catalog_order"]
 
-    def get(self, artwork_id: str) -> ArtworkRecord | None:
-        """Return one artwork with everything that is stored about it."""
+    def get(self, artwork_id: str, language: str | None = None) -> ArtworkRecord | None:
+        """Return one artwork with everything that is stored about it, as it shows in the
+        chosen language or in another one."""
         self.initialize()
         with self.connect() as connection:
-            return read_artwork(connection, without_path(artwork_id))
+            connection.execute("BEGIN")
+            record = read_artwork(connection, without_path(artwork_id))
+            return record and as_in(connection, record, language)
 
     def find(self, artwork_id: str) -> ArtworkRecord | None:
         """Return one artwork like get, also by an Artwork ID that it had before."""

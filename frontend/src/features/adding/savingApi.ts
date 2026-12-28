@@ -128,12 +128,14 @@ export interface TypedName {
   year: string;
 }
 
-/** Ask what a picture would be called in a folder, or without one, in any. */
+/** Ask what a picture would be called in a folder, or without one, in any. The language is
+ * that of the form. */
 export function requestName(
   id: string,
   folder: string | null,
   typed: TypedName,
   cropped: boolean,
+  language: Language,
   signal: AbortSignal,
 ): Promise<NameToGet> {
   const told = Object.entries({ ...typed, ...(folder !== null && { folder }) })
@@ -143,7 +145,7 @@ export function requestName(
     })
     .join("&");
   return requestValidated(
-    `${ADDRESS}/${id}/name?cropped=${cropped}&${told}`,
+    `${ADDRESS}/${id}/name?cropped=${cropped}&language=${language}&${told}`,
     { signal },
     isNameToGet,
   );

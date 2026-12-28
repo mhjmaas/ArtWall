@@ -17,7 +17,13 @@ from artwall.artworks.texts import (
     with_shown,
     with_text,
 )
-from artwall.artworks.work_texts import shown_of, texts_of, values_of, with_texts
+from artwall.artworks.work_texts import (
+    Shown,
+    shown_of,
+    texts_of,
+    values_of,
+    with_texts,
+)
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 TextField = Literal["title", "description"]
@@ -66,16 +72,24 @@ def _cleared(part: TextField, texts: Texts, language: str) -> dict[str, Text]:
     language, also for the Curator. One whose language is not known goes completely,
     because nobody can tell in which language it was meant to stay."""
     shown = shown_of(part, texts, language)
+    known = {one: text for one, text in texts.items() if one != NOT_KNOWN}
     if shown is not None and shown.language == NOT_KNOWN:
-        texts = {one: text for one, text in texts.items() if one != NOT_KNOWN}
+        texts = known
+    elif part == "title" and language == ENGLISH:
+        # It is from when Artwall was only in English, so what a user typed over it since
+        # is a correction, and the wrong title does not come back. In another language
+        # that is a translation, and the original shows again.
+        others = [one for one, text in known.items() if text.text and one != language]
+        texts = texts if others else known
     return with_text(texts, language, Text("", USER))
 
 
-def has_another_title(record: ArtworkRecord) -> bool:
-    """Tell whether a title is left once a user empties the one that shows. The name of
-    a file is none."""
+def next_title(record: ArtworkRecord) -> Shown | None:
+    """Return the title that shows once a user empties the one that does, or None when
+    that is the only one. The name of a file is none."""
     left = _cleared("title", texts_of(record, "title"), record.shown_in)
-    return any(one.text and not one.from_name for one in left.values())
+    shown = shown_of("title", left, record.shown_in)
+    return None if shown is None or shown.text.from_name else shown
 
 
 def curated(

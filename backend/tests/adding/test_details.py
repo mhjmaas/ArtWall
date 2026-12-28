@@ -10,6 +10,8 @@ from fastapi.testclient import TestClient
 from artwall.core.codes import ToldCode, told
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan
+from support.edit_requests import detail
+from support.edit_requests import save as save_edit
 from support.fake_source import Museum
 from support.file_name_requests import switch
 from support.files import file_snapshot
@@ -145,6 +147,16 @@ def test_what_a_user_types_is_in_the_language_of_the_form(client: TestClient) ->
     path = work["relative_path"]
     assert titled(client, path) == {"nl": "Op zee", "und": "At Sea"}
     assert work["texts"]["description"]["language"] == "nl"
+
+
+def test_the_file_is_named_in_the_language_of_the_form_for_good(
+    client: TestClient,
+) -> None:
+    id = sent(client, described("At Sea", "Ada Painter"))["id"]
+    work = saved(client, id, title="Op zee", language="nl")["artwork"]
+    assert work["filename"] == "Ada Painter - Op zee.jpg"
+    save_edit(client, {"title": "At the sea"}, work["relative_path"])
+    assert detail(client, work["relative_path"])["title"] == "At the sea"
 
 
 def test_reading_names_later_can_still_give_an_empty_title(client: TestClient) -> None:

@@ -71,12 +71,13 @@ class ArtAdder:
             row = connection.execute("SELECT 1 FROM artworks LIMIT 1").fetchone()
             return row is not None
 
-    def known(self, sha256: str) -> KnownWork | None:
-        """Return the work that a file with this content is of, if there is one."""
+    def known(self, sha256: str, language: str | None = None) -> KnownWork | None:
+        """Return the work that a file with this content is of, if there is one, as it
+        shows in the chosen language or in another one."""
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN")
-            return find_known(connection, self.art_root, sha256)
+            return find_known(connection, self.art_root, sha256, language)
 
     def known_names(self, folder: str, returning: KnownWork | None) -> set[str]:
         """Return the names of the files that the catalog knows in a folder, but not of

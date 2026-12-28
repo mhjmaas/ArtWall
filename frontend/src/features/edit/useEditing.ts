@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useUnsavedGuard, type UnsavedGuard } from "@/hooks/useUnsavedGuard";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { type Artwork } from "@/lib/api";
 import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
@@ -88,6 +89,7 @@ export function useEditing({
   onSaved,
   onFollow,
 }: EditingOptions): Editing {
+  const { served } = useLanguage();
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const [opened, setOpened] = useState<CompleteArtwork | null>(null);
@@ -155,8 +157,8 @@ export function useEditing({
       complete &&
       (() => {
         setOpened(complete);
-        begin(startOf(complete));
-        drafts.lookFor(complete);
+        begin(startOf(complete), served);
+        drafts.lookFor(complete, served);
         setSaved(null);
         onOpenChange(true);
       }),

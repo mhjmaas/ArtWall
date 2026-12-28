@@ -53,13 +53,6 @@ export const nl: typeof en = {
     name: "Naam",
     description: "Wat hier hoort",
     descriptionExample: "Zeg het in een zin, zoals tegen een mens.",
-    emptied: (language, others) => {
-      const where =
-        others.length === 1
-          ? `In het ${languageName(others[0])}`
-          : "In andere talen";
-      return `Alleen leeg in het ${languageName(language)}. ${where} blijft de tekst staan.`;
-    },
     curatorMayUse: "De Curator mag dit gebruiken",
     switched: ({ curator_may_use, from_files }) => {
       if (curator_may_use) {

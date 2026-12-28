@@ -14,7 +14,15 @@ from artwall.catalog.files.returning import KnownWork
 from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.editing.details import checked_details
+from artwall.languages.offered import OFFERED
 from artwall.lookup.recent_results import RecentResults
+
+
+def language_of(details: dict[str, Any]) -> str | None:
+    """Return the language of the form that sends the details. One that Artwall does not
+    have is refused with the fields that are not right."""
+    language = details.get("language")
+    return language if isinstance(language, str) and language in OFFERED else None
 
 
 def before_the_form(told: ToldDetails) -> ArtworkRecord:

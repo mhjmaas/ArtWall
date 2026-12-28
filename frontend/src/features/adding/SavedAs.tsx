@@ -47,7 +47,7 @@ export default function SavedAs({
   const { folder, problem } = work;
   // In a new folder, every name is free.
   const inFolder = folder && !folder.isNew ? folder.path : null;
-  const name = useNameToGet(picture.id, inFolder, typed, crop !== null);
+  const name = useNameToGet(picture, inFolder, typed, crop !== null);
   const { shown, problem: notSent } = picture;
   const fileProblem =
     // That it may hang already matters more than what became of the picture since.

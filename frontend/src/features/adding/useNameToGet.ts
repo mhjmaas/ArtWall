@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { PictureToAdd } from "./pictureToAdd";
 import { requestName, type NameToGet, type TypedName } from "./savingApi";
 
 const WHILE_TYPING_MS = 250;
@@ -6,7 +7,7 @@ const WHILE_TYPING_MS = 250;
 /** Ask the server what the picture or its crop would be called in a folder, with what is typed in
  * the form. Null until it told, and when it cannot tell: saving it says why. */
 export function useNameToGet(
-  id: string | null,
+  { id, language }: Pick<PictureToAdd, "id" | "language">,
   folder: string | null,
   { title, artist, year }: TypedName,
   cropped: boolean,
@@ -30,6 +31,7 @@ export function useNameToGet(
         folder,
         { title, artist, year },
         cropped,
+        language,
         controller.signal,
       ).then(
         (name) => setFound({ id, folder, cropped, name }),

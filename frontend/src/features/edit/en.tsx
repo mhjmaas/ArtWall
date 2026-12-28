@@ -1,8 +1,9 @@
+import type { ReactNode } from "react";
 import type { Origin } from "@/lib/completeArtwork";
 import { named, opening } from "@/lib/language/sources/en";
 import { english } from "@/lib/language/writing";
 
-const { all, counted, number, plural } = english;
+const { all, counted, languageName, number, plural } = english;
 
 /** What the form took from a result. */
 export interface TakenCounts {
@@ -55,6 +56,22 @@ export const en = {
         return origin.name ?? "Another source";
     }
   },
+  /** Where a text came from that the Curator made from the one in another language. */
+  translated: "Translated by the Curator",
+  /** The same, for one that is right in this language too. */
+  kept: "Kept by the Curator",
+  /** Where a text came from, when it is not in the language of the form. A narrow field
+   * cuts off the origin, and never the language. */
+  inLanguage: (
+    language: string,
+    origin: string,
+    cutOff: (origin: string) => ReactNode,
+  ) => (
+    <>
+      {cutOff(origin)}
+      <span>, in {languageName(language)}</span>
+    </>
+  ),
   /** Of the tags or collections, each origin once. */
   origins: (names: string[]) => names.join(", "),
   /** Under a field that was filled in. */
@@ -153,6 +170,9 @@ export const en = {
     title: "Go on with your changes?",
     text: (count: number) =>
       `You made ${counted(count, { one: "change", other: "changes" })} here before, and did not save ${plural(count, { one: "it", other: "them" })}.`,
+    /** When Artwall was in another language then. */
+    textIn: (count: number, language: string) =>
+      `You made ${counted(count, { one: "change", other: "changes" })} here before, in ${languageName(language)}, and did not save ${plural(count, { one: "it", other: "them" })}.`,
     goOn: "Go on",
     drop: (count: number) =>
       plural(count, { one: "Drop it", other: "Drop them" }),

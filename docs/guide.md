@@ -113,6 +113,14 @@ Two people can edit the same artwork at once. Only the fields that you changed a
 
 **Look it up** searches your sources with the title and the artist. Pick a result, and use what you like from it. "Picture not shared" means that the source only shows the picture on its own page, such as The Met for works that may still be under copyright: follow the link to see it. Nothing is filled in by itself: the green box tells what you took from the result, and **Undo all** takes it out again. Nothing is stored until you save. When the source knows an artist that you use as another one in your art, the two become one artist, and Artwall says so after saving. Check a source's license before you share its descriptions outside your household.
 
+### Titles and descriptions in your language
+
+When Artwall is not in English, the form shows what the wall shows. "Wikidata, in English" beside a title or a description means that Artwall has none in your language. What you type is saved in your language, and the text in the other one stays. What you leave alone is not saved, so it can still be translated later.
+
+Is a title in your language wrong? Empty the field, and the one in the other language, which shows in grey, comes back. The Curator adds no other one after that. An emptied description stays empty in your language only.
+
+The form stays in the language in which you opened it, also when somebody switches Artwall meanwhile. So do edits that you did not save, and a picture that you were adding. To correct a text in another language, switch Artwall to that language first.
+
 ## Marking what your folders hold
 
 Under **Folders** in Settings, mark each folder as Art, AI images, or Other. A folder without a mark follows the one around it. Everything counts as Other until you mark it. A picture that you move from an AI images or Other folder to an Art folder keeps its old kind, and the menu counts its old place as a missing copy. To make it art, choose its kind while you edit it.

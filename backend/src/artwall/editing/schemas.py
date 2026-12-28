@@ -10,10 +10,10 @@ from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.work_texts import showing_in
 from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR, MAX_LENGTHS
-from artwall.catalog.saving.texts import has_another_title
+from artwall.catalog.saving.texts import next_title
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
-from artwall.languages.offered import OFFERED
+from artwall.languages.asked import AskedLanguage
 from artwall.lookup.found_values import FoundInput
 
 MAX_NAMES = 100
@@ -32,7 +32,7 @@ class Terms:
         if self.title_may_be_empty or self.stored is None:
             return self.title_may_be_empty
         stored = showing_in(self.stored, language or self.stored.shown_in)
-        return has_another_title(stored)
+        return next_title(stored) is not None
 
     def kept_names(self, field: str) -> tuple[str, ...]:
         """Return the tags or collections that are there already."""
@@ -48,7 +48,7 @@ class DetailsInput(BaseModel):
 
     # That of the form. Without it, it is the chosen one. It is first, because the check
     # of the title needs it.
-    language: str | None = None
+    language: AskedLanguage | None = None
     title: str = ""
     artist: str | None = None
     year: int | None = None
@@ -75,13 +75,6 @@ class DetailsInput(BaseModel):
         if limit and len(text) > limit:
             raise problem(told("text-too-long", most=limit))
         return text
-
-    @field_validator("language")
-    @classmethod
-    def _check_language(cls, value: str | None) -> str | None:
-        if value is not None and value not in OFFERED:
-            raise problem(told("language-not-offered"))
-        return value
 
     @field_validator("year", mode="before")
     @classmethod

@@ -7,6 +7,8 @@ export interface ShownOrigin {
   name: string;
   /** The source's own page about the artwork. */
   link?: string;
+  /** The name with the language of the text, when that is worth telling. */
+  inLanguage?: (cutOff: (name: string) => ReactNode) => ReactNode;
   /** It already stands under the field, so it is only for a screen reader. */
   hidden?: boolean;
 }
@@ -32,6 +34,18 @@ interface EditFieldProps {
   /** What a source has for it, right under the control. */
   found?: ReactNode;
   children: (control: FieldControl) => ReactNode;
+}
+
+function OriginName({ name, inLanguage }: ShownOrigin) {
+  return inLanguage ? (
+    <span className="edit-origin-in-language">
+      {inLanguage((cut) => (
+        <span className="truncate">{cut}</span>
+      ))}
+    </span>
+  ) : (
+    name
+  );
 }
 
 /** One field of the form, with its label, the origin of its value, and a problem. */
@@ -74,10 +88,10 @@ export default function EditField({
                 rel="noopener noreferrer"
                 title={opensInNewTab(origin.name)}
               >
-                {origin.name}
+                <OriginName {...origin} />
               </a>
             ) : (
-              origin.name
+              <OriginName {...origin} />
             )}
           </span>
         )}

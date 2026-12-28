@@ -153,7 +153,7 @@ export default function EntryForm({
       <div role="status">
         {emptiedHere && (
           <p className="list-emptied">
-            {words.emptied(served, entry.other_descriptions)}
+            {shared.forms.emptied(served, entry.other_descriptions)}
           </p>
         )}
       </div>

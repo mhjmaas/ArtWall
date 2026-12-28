@@ -119,7 +119,7 @@ function sameNames(left: string[], right: string[]): boolean {
 
 /** Compare the form with what it started with. */
 export function reviewDraft(
-  { values: original, titleMayBeEmpty }: FormStart,
+  { values: original, texts, titleMayBeEmpty }: FormStart,
   { draft, fills }: FormValues,
   known: KnownNames,
 ): Review {
@@ -142,7 +142,7 @@ export function reviewDraft(
   if (title !== tidyName(original.title) || isTaken("title")) {
     changes.title = title;
     checkLength("title", title);
-    if (!title && !titleMayBeEmpty) {
+    if (!title && !titleMayBeEmpty && !texts.title.next) {
       problems.title = { code: "title-missing", values: {} };
     }
   }

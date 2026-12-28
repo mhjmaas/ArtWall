@@ -2,7 +2,7 @@ import { named, opening } from "@/lib/language/sources/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { all, counted, number } = dutch;
+const { all, counted, languageName, number } = dutch;
 
 export const nl: typeof en = {
   lookItUp: "Opzoeken",
@@ -46,6 +46,14 @@ export const nl: typeof en = {
         return origin.name ?? "Een andere bron";
     }
   },
+  translated: "Vertaald door de Curator",
+  kept: "Zo gelaten door de Curator",
+  inLanguage: (language, origin, cutOff) => (
+    <>
+      {cutOff(origin)}
+      <span>, in het {languageName(language)}</span>
+    </>
+  ),
   origins: (names) => names.join(", "),
   from: (origin) => {
     switch (origin.type) {
@@ -140,6 +148,8 @@ export const nl: typeof en = {
     title: "Verdergaan met je wijzigingen?",
     text: (count) =>
       `Je hebt hier eerder ${counted(count, { one: "wijziging", other: "wijzigingen" })} gemaakt, en die niet opgeslagen.`,
+    textIn: (count, language) =>
+      `Je hebt hier eerder ${counted(count, { one: "wijziging", other: "wijzigingen" })} gemaakt, in het ${languageName(language)}, en die niet opgeslagen.`,
     goOn: "Verdergaan",
     drop: () => "Niet bewaren",
   },

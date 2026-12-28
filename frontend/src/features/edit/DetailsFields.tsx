@@ -1,4 +1,6 @@
 import { useId, type Ref } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import type { KindTold, SingleField } from "@/lib/completeArtwork";
@@ -16,6 +18,7 @@ import SuggestField from "@/features/edit/fields/SuggestField";
 import { kindText, type FolderKind } from "./folderKind";
 import { messages } from "./messages";
 import { fieldOrigin, namesOrigin } from "./shownOrigins";
+import { languageOf, languagesThatStay } from "./textLanguages";
 import type { DetailsForm } from "./useDetailsForm";
 
 interface DetailsFieldsProps {
@@ -40,11 +43,18 @@ export default function DetailsFields({
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const toldId = useId();
+  const { language: page } = useLanguage();
+  const langOf = useLangOf();
+  const emptiedId = useId();
   const { start, draft, fills, known, saving, review, problems, change } = form;
+  const nextTitle = start.texts.title.next;
+  const stays = draft.description.trim()
+    ? []
+    : languagesThatStay(start.texts.description, form.language);
   const about = (field: SingleField) => {
     const elsewhere = form.elsewhere[field];
     return {
-      origin: fieldOrigin(start, field, review.changed.has(field), words),
+      origin: fieldOrigin(form, field, page, words),
       problem: problems[field],
       found: elsewhere !== undefined && review.changed.has(field) && (
         <ElsewhereRow
@@ -124,9 +134,13 @@ export default function DetailsFields({
             <input
               {...control}
               className="edit-input"
-              required={!start.titleMayBeEmpty}
+              lang={langOf(
+                draft.title ? languageOf(form, "title") : nextTitle?.language,
+              )}
+              required={!start.titleMayBeEmpty && !nextTitle}
               placeholder={
-                start.titleMayBeEmpty ? words.empty.title : undefined
+                nextTitle?.text ??
+                (start.titleMayBeEmpty ? words.empty.title : undefined)
               }
               autoComplete="off"
               readOnly={saving}
@@ -193,11 +207,17 @@ export default function DetailsFields({
       <EditField
         label={words.fields.description}
         {...aboutFound("description")}
+        noteId={stays.length > 0 ? emptiedId : undefined}
       >
         {(control) => (
           <textarea
             {...control}
             className="edit-input"
+            lang={
+              draft.description
+                ? langOf(languageOf(form, "description"))
+                : undefined
+            }
             rows={chosen && !draft.description ? 2 : 4}
             placeholder={words.empty.description}
             readOnly={saving}
@@ -206,6 +226,13 @@ export default function DetailsFields({
           />
         )}
       </EditField>
+      <div id={emptiedId} role="status">
+        {stays.length > 0 && (
+          <p className="edit-told">
+            {shared.forms.emptied(form.language, stays)}
+          </p>
+        )}
+      </div>
       <NamesField
         label={words.fields.tags}
         origin={namesOrigin(start, "tags", tags, fills.tags, words)}

@@ -76,14 +76,6 @@ export const en = {
     name: "Name",
     description: "What belongs here",
     descriptionExample: "Say it in a sentence, as you would to a person.",
-    /** After emptying "What belongs here", which is a text for each language. */
-    emptied: (language: string, others: string[]) => {
-      const stays =
-        others.length === 1
-          ? `The text in ${languageName(others[0])} stays.`
-          : "The texts in other languages stay.";
-      return `Empty in ${languageName(language)} only. ${stays}`;
-    },
     curatorMayUse: "The Curator may use it",
     /** What the switch of an entry does. */
     switched: ({ curator_may_use, from_files }: ToldEntry): string => {

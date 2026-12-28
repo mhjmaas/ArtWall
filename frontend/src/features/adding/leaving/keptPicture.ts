@@ -5,6 +5,7 @@
  */
 
 import { isFiniteNumber, isRecord } from "@/lib/guards";
+import { languageKept, type Language } from "@/lib/language/language";
 import { isKind, type Kind } from "@/lib/completeArtwork";
 import {
   isFolderToChoose,
@@ -22,6 +23,8 @@ export interface KeptPicture {
   id: string;
   /** When the user chose the file. */
   chosenAt: number;
+  /** That of its form. */
+  language: Language;
   /** The second step was open. */
   atWork: boolean;
   crop: CropChoice;
@@ -64,9 +67,11 @@ export function readKept(): KeptPicture | null {
     return null;
   }
   const { id, chosenAt, atWork, crop, folder, holds, form } = stored;
-  return {
+  const language = languageKept(stored.language);
+  return language && {
     id,
     chosenAt,
+    language,
     atWork: atWork === true,
     crop: cropFrom(crop),
     folder: isFolderToChoose(folder) ? folder : null,
@@ -109,7 +114,7 @@ export async function checkKept(): Promise<void> {
   const kept = readKept();
   if (kept) {
     try {
-      await requestPicture(kept.id);
+      await requestPicture(kept.id, kept.language);
     } catch (error: unknown) {
       // Without an answer it stays, because the page asks again.
       if (isGone(error)) {

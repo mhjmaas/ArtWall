@@ -7,8 +7,10 @@ import type {
   NameField,
   Origin,
   Origins,
+  ShownTexts,
   ToldDetails,
 } from "@/lib/completeArtwork";
+import { NOT_KNOWN } from "@/lib/language/language";
 
 /** A value for every field. */
 export type DetailValues = Required<DetailChanges>;
@@ -18,9 +20,13 @@ export interface FormStart {
   values: DetailValues;
   /** Where each value came from. */
   origins: Origins;
+  /** What there is to know about the texts that it starts with, and what shows once one
+   * of them is empty. */
+  texts: Pick<ShownTexts, "title" | "description">;
   /** Tags and collections that a user took off before. */
   removed: Record<NameField, string[]>;
-  /** Not for an artwork. Without a title, a new one is called after its file. */
+  /** Not for an artwork, which keeps its only title. Without one, a new one is called
+   * after its file. */
   titleMayBeEmpty: boolean;
 }
 
@@ -57,6 +63,7 @@ export function startOf(artwork: CompleteArtwork): FormStart {
       collections,
     },
     origins: artwork.origins,
+    texts: artwork.texts,
     removed: {
       tags: artwork.removed_tags,
       collections: artwork.removed_collections,
@@ -76,6 +83,15 @@ const NOTHING: ToldDetails = {
 export const startOfReturning = (artwork: CompleteArtwork): FormStart => ({
   ...startOf(artwork),
   titleMayBeEmpty: true,
+});
+
+/** What is known about a text that a file told, or about none. */
+const textOfFile = (text: string | null) => ({
+  language: text === null ? null : NOT_KNOWN,
+  others: [],
+  made_from: null,
+  kept: false,
+  outdated: false,
 });
 
 /** Start from what the file of a picture to add tells, which is not known at first. */
@@ -103,6 +119,10 @@ export function startOfFile(told: ToldDetails | null): FormStart {
       description: null,
       tags: Object.fromEntries(tags.map((name) => [name, { type: "file" }])),
       collections: {},
+    },
+    texts: {
+      title: { ...textOfFile(title), next: null },
+      description: textOfFile(null),
     },
     removed: { tags: [], collections: [] },
     titleMayBeEmpty: true,

@@ -16,6 +16,7 @@ from artwall.art_root.new_picture import NewPicture
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR
+from artwall.catalog.saving.texts import next_title
 
 
 @dataclass(frozen=True)
@@ -36,15 +37,20 @@ class TypedName:
 
     def name_of(self, stored: StoredPicture, start: ArtworkRecord) -> FileName:
         """Return the name for a picture of which the form started with these details.
-        A year that is not right is left out."""
+        A year that is not right is left out, and where the title was emptied, the one
+        that shows then counts."""
         year = start.year
         if self.year is not None:
             typed = self.year.strip()
             known = typed.isascii() and typed.isdigit() and len(typed) <= 4
             year = int(typed) if known else 0
+        title = start.title if self.title is None else self.title
+        if not title.strip():
+            following = next_title(start)
+            title = "" if following is None else following.text.text
         return name_of_work(
             start.artist if self.artist is None else self.artist,
-            start.title if self.title is None else self.title,
+            title,
             year if year and FIRST_YEAR <= year <= LAST_YEAR else None,
             stored.name,
             stored.facts.format,

@@ -6,6 +6,7 @@ import {
   isRecord,
   isStringArray,
 } from "@/lib/guards";
+import type { Language } from "@/lib/language/language";
 import { RequestError } from "@/lib/requestErrors";
 import type { ToldDetails } from "@/lib/completeArtwork";
 import { isKnownPicture, type KnownPicture } from "@/features/adding/known/known";
@@ -73,9 +74,17 @@ export async function requestIsReadOnly(): Promise<boolean> {
   return answer.read_only;
 }
 
-/** Ask again about a picture that arrived. Asking keeps it there for another day. */
-export function requestPicture(id: string): Promise<ReceivedPicture> {
-  return requestValidated(`${ADDRESS}/${id}`, undefined, isReceivedPicture);
+/** Ask again about a picture that arrived, for a form in this language. Asking keeps it
+ * there for another day. */
+export function requestPicture(
+  id: string,
+  language: Language,
+): Promise<ReceivedPicture> {
+  return requestValidated(
+    `${ADDRESS}/${id}?language=${language}`,
+    undefined,
+    isReceivedPicture,
+  );
 }
 
 /** Get a picture as every browser shows it. */
@@ -121,6 +130,8 @@ export interface PictureSending {
  */
 export function sendPicture(
   file: File,
+  /** That of the form. */
+  language: Language,
   onSent: (share: number) => void,
 ): PictureSending {
   const request = new XMLHttpRequest();
@@ -134,7 +145,9 @@ export function sendPicture(
   const received = new Promise<ReceivedPicture>((resolve, reject) => {
     request.open(
       "POST",
-      requestAddress(`${ADDRESS}?name=${toAddress(file.name)}`),
+      requestAddress(
+        `${ADDRESS}?name=${toAddress(file.name)}&language=${language}`,
+      ),
     );
     request.setRequestHeader("Content-Type", "application/octet-stream");
     let stalled = 0;

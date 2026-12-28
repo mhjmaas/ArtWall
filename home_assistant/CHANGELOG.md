@@ -19,6 +19,9 @@ Added:
 - When a tag of yours gets the same name as another one because Artwall is in another language,
   the filters and the wall tell them apart by their name in the other language. The lists in
   Settings offer to combine them, or to keep both. Styles and collections have the same.
+- The edit form tells when a title or a description is in another language than Artwall, as in
+  "Wikidata, in English". What you type is saved in your language, and the other text stays.
+  When you empty a title that is wrong, the one in the other language comes back.
 - The lists in Settings say "In English" below a name that has none in the language you chose.
 
 Changed:
@@ -64,6 +67,8 @@ Fixed:
 - Opening an artwork right after scrolling the wall keeps its address, so reloading and
   going back lead to that artwork again.
 - Going through the first-time setup quickly no longer jumps back to an earlier step.
+- A picture that you mark as an AI image while Artwall looks it up for the Curator no longer
+  goes to the model.
 
 ## 0.5.1
 

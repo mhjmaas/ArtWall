@@ -151,7 +151,7 @@ With both a crop and details, it tells of the step that shows. Below 360px wide,
 
 ### Going on later
 
-When the page went away by itself, the next "Add a picture" opens the page where it was, with everything as it was, and asks "Go on with it?" in the same place. Under it is when the picture was chosen (`chosenWhen.ts`): "You chose it just now.", "… 10 minutes ago.", "… 3 hours ago.", "… yesterday.", or "… 2 days ago." "Go on" is the main button. "Drop it" removes the picture, and opens the choice of a file. Leaving without an answer keeps it for the next time. Loading the page anew at its address asks the same.
+When the page went away by itself, the next "Add a picture" opens the page where it was, with everything as it was, and asks "Go on with it?" in the same place. Under it is when the picture was chosen (`chosenWhen.ts`): "You chose it just now.", "… 10 minutes ago.", "… 3 hours ago.", "… yesterday.", or "… 2 days ago." "Go on" is the main button. "Drop it" removes the picture, and opens the choice of a file. Leaving without an answer keeps it for the next time. Loading the page anew at its address asks the same. The form goes on in the language in which it was begun, also when Artwall is in another one by now.
 
 While the server is asked for the picture, and when it is gone by the time of the answer, the page has an empty Frame (`ChoosePage`). The label then says "Choose the picture that you want to add.", with "Choose a picture" as the main button. While Artwall does not answer, it says "Artwall does not answer. Trying again…", and the button is there too. Where only the address led there, it goes on to the wall instead, or to the first-time setup, unless Artwall does not answer.
 
@@ -170,6 +170,7 @@ The form is that of "Edit details" (`DetailsCard`), with the same fields, origin
 
 - It starts empty, and with what the picture tells once that has arrived, as "Your file". That never replaces what the user typed meanwhile.
 - For a missing work that comes back, it starts with what is stored instead, with its own origins, and that is no change either. A crop starts with what the picture tells.
+- The languages are as in [an artwork's form](artwork.md#editing). What the user types is in the language of the form, and nobody knows that of what the file tells. The file is named after what is in the form, and is not renamed after a switch.
 - "Back" keeps the details, the folder, and the kind.
 - "Sources" in the lookup opens Settings over the page, which waits as it is.
 - Escape closes the lookup or the list of folders first. Then it leaves the page, and does nothing while the picture is saved.

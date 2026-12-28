@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import type { Language } from "@/lib/language/language";
 import { sharedMessages } from "@/lib/language/messages";
@@ -16,6 +15,7 @@ import {
   newSession,
   withStart,
   type Resumed,
+  type ResumedForm,
   type Session,
 } from "./editSession";
 import type { Draft, FormStart } from "./formStart";
@@ -44,10 +44,7 @@ interface LitFields {
 
 /** What is in the form, and what can be done with it. */
 export interface DetailsForm
-  extends Omit<
-    Session,
-    "tried" | "refused" | "styleError" | "before" | "language"
-  > {
+  extends Omit<Session, "tried" | "refused" | "styleError" | "before"> {
   known: KnownNames;
   namesLoaded: boolean;
   /** There is nothing to choose from, because it could not be loaded. */
@@ -105,13 +102,14 @@ export interface DetailsFormState {
   session: Session | null;
   /** Counts how often saving was held up by a field that is not right. */
   stops: number;
-  begin: (start: FormStart) => void;
+  /** Open it in a language, which it keeps. */
+  begin: (start: FormStart, language: Language) => void;
   /** Go on from another start, and keep what the user filled in. */
   follow: (start: FormStart) => void;
   /** Go back to the form, and hear nothing more of the save that it waits for. */
   stopSaving: () => void;
   /** Go on with what was in the form before. */
-  resume: (resumed: Resumed) => void;
+  resume: (resumed: Resumed | ResumedForm) => void;
 }
 
 /**
@@ -126,7 +124,6 @@ export function useDetailsForm<Saved>({
   onSaved,
   onFailed,
 }: DetailsFormOptions<Saved>): DetailsFormState {
-  const { served } = useLanguage();
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const [kept, setSession] = useState<Session | null>(null);
@@ -232,6 +229,7 @@ export function useDetailsForm<Saved>({
   return {
     form: session &&
       review && {
+        language: session.language,
         start: session.start,
         draft: session.draft,
         fills: session.fills,
@@ -277,7 +275,7 @@ export function useDetailsForm<Saved>({
       },
     session,
     stops,
-    begin: (start) => setSession(newSession(start, served)),
+    begin: (start, language) => setSession(newSession(start, language)),
     follow: (start) =>
       setSession((latest) => latest && withStart(latest, start)),
     stopSaving: () => {

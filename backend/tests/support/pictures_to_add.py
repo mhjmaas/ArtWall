@@ -182,6 +182,7 @@ def name_for(
     id: str,
     folder: str | None = "Albums",
     cropped: bool = False,
+    language: str | None = None,
     **typed: str,
 ) -> Any:
     """Return the name that a picture or its crop would get in a folder, or in any, with
@@ -189,6 +190,8 @@ def name_for(
     params = {} if folder is None else {"folder": folder and to_address(folder)}
     if cropped:
         params["cropped"] = "true"
+    if language is not None:
+        params["language"] = language
     params |= {field: text and to_address(text) for field, text in typed.items()}
     answer = client.get(f"{ADDRESS}/{id}/name", params=params)
     assert answer.status_code == 200, answer.text

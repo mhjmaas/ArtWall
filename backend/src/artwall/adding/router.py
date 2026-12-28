@@ -35,6 +35,7 @@ from artwall.adding.waiting import PicturesToAdd, PictureToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.addresses import Addressed
 from artwall.core.codes import by_code, refused
+from artwall.languages.asked import AskedLanguage
 
 _STATUS = by_code(
     {
@@ -84,14 +85,18 @@ def create_adding_router(
     """Build the routes about the pictures to add, with the app's artwork serializer."""
     router = APIRouter(prefix="/api/pictures-to-add", tags=["adding"])
 
-    def told(picture: PictureToAdd) -> PictureToAddOut:
-        return PictureToAddOut.of(picture, saving.known(picture.stored), serialize)
+    def told(picture: PictureToAdd, language: str | None) -> PictureToAddOut:
+        known = saving.known(picture.stored, language)
+        return PictureToAddOut.of(picture, known, serialize)
 
     @router.post("", status_code=201)
     async def receive(
-        request: Request, name: Annotated[Addressed, Query(max_length=4096)]
+        request: Request,
+        name: Annotated[Addressed, Query(max_length=4096)],
+        language: AskedLanguage | None = None,
     ) -> PictureToAddOut:
-        """Receive a file, which is the body as it is."""
+        """Receive a file, which is the body as it is. The language is that of the form
+        that is to show what is stored of a missing work."""
         try:
             picture = await pictures.receive(
                 request.stream(), name, _told_size(request)
@@ -104,7 +109,7 @@ def create_adding_router(
         if await request.is_disconnected():
             # The page was left before it heard the ID, so nobody could drop it.
             await run_in_threadpool(pictures.drop, picture.id)
-        answer = await run_in_threadpool(told, picture)
+        answer = await run_in_threadpool(told, picture, language)
         if answer.known is None or answer.known.was_in is not None:
             # The page asks for what comes of it later, so that nothing waits for it.
             recognizer.begin(picture.id)
@@ -156,10 +161,12 @@ def create_adding_router(
 
     # After the addresses above, which it would take for an ID.
     @router.get("/{picture_id}")
-    def waiting(picture_id: str) -> PictureToAddOut:
+    def waiting(
+        picture_id: str, language: AskedLanguage | None = None
+    ) -> PictureToAddOut:
         """Tell again what was told when the picture arrived. It counts as using it."""
         try:
-            return told(pictures.waiting(picture_id))
+            return told(pictures.waiting(picture_id), language)
         except PictureGoneError as error:
             raise _gone() from error
 
@@ -184,13 +191,14 @@ def create_adding_router(
         artist: Annotated[Addressed | None, Query(max_length=4096)] = None,
         year: Annotated[Addressed | None, Query(max_length=100)] = None,
         cropped: bool = False,
+        language: AskedLanguage | None = None,
     ) -> NameToGetOut:
         """Tell the name that a picture would get in a folder, or in any without one,
-        with these details, whole or cropped. One that is left out is as the picture
-        came."""
+        with these details, whole or cropped. One that is left out is as the form started
+        in its language."""
         try:
             found = saving.name_in(
-                picture_id, folder, TypedName(title, artist, year), cropped
+                picture_id, folder, TypedName(title, artist, year), cropped, language
             )
         except PictureGoneError as error:
             raise _gone() from error

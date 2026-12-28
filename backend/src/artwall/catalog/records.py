@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import replace
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.texts import text_to_show
+from artwall.artworks.work_texts import showing_in
 from artwall.catalog.codec import (
     ArtworkTable,
     detail_from_row,
@@ -22,6 +25,7 @@ from artwall.catalog.lists.on_works import (
     names_on_wall,
     update_names,
 )
+from artwall.catalog.lists.texts import read_texts as read_entry_texts
 from artwall.catalog.texts.language import shown_language
 from artwall.catalog.texts.works import read_texts, titles_to_show, update_texts
 
@@ -66,6 +70,25 @@ def detailed_record(
 ) -> ArtworkRecord:
     """Return one artwork by its row, as detailed_records does."""
     return detailed_records(connection, [row], language)[0]
+
+
+def as_in(
+    connection: sqlite3.Connection, record: ArtworkRecord, language: str | None
+) -> ArtworkRecord:
+    """Return a work, also a missing one, as a form in a language has it: with its texts
+    and the name of its artist in that. Its style, tags, and collections keep the names
+    that show, which are for choosing from the lists."""
+    if language is None or language == record.shown_in:
+        return record
+    [artist_id] = connection.execute(
+        "SELECT artist_id FROM artworks WHERE id = :id"
+        " UNION ALL SELECT artist_id FROM missing_artworks WHERE id = :id",
+        {"id": record.id},
+    ).fetchone()
+    if artist_id is not None:
+        names = read_entry_texts(connection, [artist_id])[artist_id].names
+        record = replace(record, artist=text_to_show(names, language))
+    return showing_in(record, language)
 
 
 def update_record(

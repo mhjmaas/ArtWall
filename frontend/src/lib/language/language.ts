@@ -9,6 +9,9 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   nl: "Nederlands",
 };
 
+/** Stands for the language of a text that nobody told, as the server has it. */
+export const NOT_KNOWN = "und";
+
 /** The same messages in every language. */
 export type InEveryLanguage<Messages> = Record<Language, Messages>;
 
@@ -16,6 +19,15 @@ export type InEveryLanguage<Messages> = Record<Language, Messages>;
  * no words in. */
 export function isLanguage(value: unknown): value is Language {
   return LANGUAGES.some((language) => language === value);
+}
+
+/** Read the language of a form that this browser kept, or null for one that the page has no
+ * words in. An older Artwall told none, because it was only in English. */
+export function languageKept(value: unknown): Language | null {
+  if (value === undefined) {
+    return "en";
+  }
+  return isLanguage(value) ? value : null;
 }
 
 /** The language that the page tells the browser that it is in. */

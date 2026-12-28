@@ -37,6 +37,10 @@ export interface Session extends FormValues {
 /** What goes into the form to go on with what was in it before. */
 export type Resumed = Pick<Session, "draft" | "fills" | "before" | "elsewhere">;
 
+/** The same, with the language in which it was typed, and what a form in that starts
+ * from. */
+export type ResumedForm = Resumed & Pick<Session, "language" | "start">;
+
 export function newSession(start: FormStart, language: Language): Session {
   return {
     language,

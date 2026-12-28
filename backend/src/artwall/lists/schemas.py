@@ -16,7 +16,7 @@ from pydantic import (
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
-from artwall.languages.offered import OFFERED
+from artwall.languages.asked import AskedLanguage
 
 MAX_NAME = MAX_LENGTHS["tags"]
 MAX_DESCRIPTION = 2000
@@ -65,14 +65,7 @@ class TypedInput(EntryInput):
     """What a user typed about an entry, in the language that the page was in then.
     Without one, it is the chosen one."""
 
-    language: str | None = None
-
-    @field_validator("language")
-    @classmethod
-    def _check_language(cls, value: str | None) -> str | None:
-        if value is not None and value not in OFFERED:
-            raise problem(told("language-not-offered"))
-        return value
+    language: AskedLanguage | None = None
 
 
 class AboutInput(TypedInput):

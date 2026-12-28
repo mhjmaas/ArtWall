@@ -13,6 +13,7 @@ from artwall.adding.cropping import Crop
 from artwall.adding.details import (
     before_the_form,
     checked_changes,
+    language_of,
     on_top_of,
     start_of,
 )
@@ -98,9 +99,12 @@ class Saving:
         """Tell whether Artwall can only read the art root, by trying."""
         return is_read_only(self._art_root, self._catalog.data_dir, self._adder)
 
-    def known(self, stored: StoredPicture) -> KnownPicture | None:
-        """Tell which work a picture is the very same file of, if there is one now."""
-        known = self._adder.known(stored.sha256)
+    def known(
+        self, stored: StoredPicture, language: str | None = None
+    ) -> KnownPicture | None:
+        """Tell which work a picture is the very same file of, if there is one now, as a
+        form in this language has it."""
+        known = self._adder.known(stored.sha256, language)
         return known and known_picture(self._art_root, known)
 
     def folders(self) -> list[FolderToChoose]:
@@ -115,12 +119,18 @@ class Saving:
             return folder_named(self._art_root, marks, folder, typed)
 
     def name_in(
-        self, id_: str, folder: str | None, typed: TypedName, cropped: bool
+        self,
+        id_: str,
+        folder: str | None,
+        typed: TypedName,
+        cropped: bool,
+        language: str | None = None,
     ) -> NameToGet:
         """Return the name that a picture or its crop would get in a folder now, or in
-        any without one. Raises PictureGoneError and SavingProblemError."""
+        any without one. The language is that of the form. Raises PictureGoneError and
+        SavingProblemError."""
         stored = self._pictures.about(id_)
-        known = None if cropped else self._adder.known(stored.sha256)
+        known = None if cropped else self._adder.known(stored.sha256, language)
         # The page also asks about a picture that hangs, which gets no name.
         returning = known if known and known.is_missing else None
         name = typed.name_of(stored, start_of(stored, returning))
@@ -183,7 +193,7 @@ class Saving:
         returns: bool | None,
     ) -> SavedPicture:
         sha256 = _hash_of(original)
-        returning = self._returning(sha256)
+        returning = self._returning(sha256, language_of(details))
         if returns is not None and returns != (returning is not None):
             raise known_otherwise()
         return self._write(
@@ -205,7 +215,7 @@ class Saving:
         form never tells that, so what the user changed goes on top of what is
         stored."""
         sha256 = _hash_of(part)
-        returning = self._returning(sha256)
+        returning = self._returning(sha256, language_of(details))
         start = start_of(stored, returning)
         if returning is not None:
             details = on_top_of(start, before_the_form(stored.told), details)
@@ -213,9 +223,10 @@ class Saving:
         picture = NewPicture(part, sha256, stored.told)
         return self._write(picture, part, wanted, returning, edit, name_of_crop(name))
 
-    def _returning(self, sha256: str) -> KnownWork | None:
-        """Return the missing work of a file. Raises AlreadyThereError when it hangs."""
-        known = self._adder.known(sha256)
+    def _returning(self, sha256: str, language: str | None) -> KnownWork | None:
+        """Return the missing work of a file, as a form in this language has it. Raises
+        AlreadyThereError when it hangs."""
+        known = self._adder.known(sha256, language)
         if known is not None and not known.is_missing:
             raise AlreadyThereError(known.work.id)
         return known

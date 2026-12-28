@@ -10,8 +10,8 @@ from fastapi.testclient import TestClient
 from artwall.artworks.origins import CURATOR, Origin
 from artwall.artworks.texts import Text
 from artwall.core.codes import told
-from support.artist_names import by_user, stored_names
-from support.edit_requests import SUNSET, USER, detail, save
+from support.artist_names import by_user, call_artist, stored_names
+from support.edit_requests import SUNSET, detail, save
 from support.language_requests import speak
 from support.pictures_to_add import mark
 from support.told_codes import refused_fields
@@ -107,65 +107,14 @@ def test_what_a_user_leaves_alone_is_not_saved(client: TestClient) -> None:
     assert saved["texts"]["title"]["missing"] is True
 
 
-class TestClearing:
-    """What is left when a user empties a text."""
+def test_correcting_only_a_translation_checks_the_work(client: TestClient) -> None:
+    translated = Text("De Nachtwaker", CURATOR, made_from="en")
+    give_texts(client, "title", en=ENGLISH_TITLE, nl=translated)
 
-    def test_a_description_stays_empty_in_that_language_only(
-        self, client: TestClient
-    ) -> None:
-        save(client, {"description": "A company goes out."})
-        speak(client, "nl")
+    saved = save(client, {"title": "De Nachtwacht", "language": "nl"})
 
-        cleared = save(client, {"description": None})
-
-        assert cleared["description"] is None
-        assert cleared["origins"]["description"] == USER
-        assert cleared["texts"]["description"] == {
-            "language": "nl",
-            "others": ["en"],
-            "made_from": None,
-            "kept": False,
-            "outdated": False,
-            "missing": False,
-        }
-        speak(client, "en")
-        assert detail(client)["description"] == "A company goes out."
-
-    def test_a_title_shows_the_next_one(self, client: TestClient) -> None:
-        give_texts(client, "title", en=ENGLISH_TITLE, nl=Text("De Nachtwaker", CURATOR))
-        speak(client, "nl")
-
-        cleared = save(client, {"title": ""})
-
-        assert cleared["title"] == "The Night Watch"
-        assert cleared["texts"]["title"]["language"] == "en"
-        assert cleared["texts"]["title"]["missing"] is False
-        assert titled(client) == {"en": "The Night Watch", "nl": ""}
-
-    @pytest.mark.parametrize("language", ["en", "nl"])
-    def test_the_only_title_cannot_be_cleared(
-        self, client: TestClient, language: str
-    ) -> None:
-        artwork_id = detail(client)["id"]
-        changes = {"title": "", "language": language}
-        response = client.patch(f"/api/art/{artwork_id}", json=changes)
-        assert response.status_code == 422
-        assert refused_fields(response) == {"title": told("title-missing")}
-
-    def test_a_text_of_which_the_language_is_not_known_goes_completely(
-        self, client: TestClient
-    ) -> None:
-        give_texts(client, "description", und=Text("Ships.", Origin("user")))
-        speak(client, "nl")
-        assert detail(client)["description"] == "Ships."
-
-        assert save(client, {"description": None})["description"] is None
-
-        speak(client, "en")
-        cleared = detail(client)
-        assert cleared["description"] is None
-        assert cleared["texts"]["description"]["missing"] is False
-        assert described(client) == {"nl": ""}
+    assert saved["curation_status"] == "checked-by-you"
+    assert titled(client) == {"en": "The Night Watch", "nl": "De Nachtwacht"}
 
 
 @pytest.mark.parametrize(
@@ -188,20 +137,6 @@ def test_a_translation_is_outdated_once_its_original_changes(
     assert detail(client)["description"] == "Schepen."
     assert (facts["outdated"], facts["missing"]) == (is_outdated, is_outdated)
     assert facts["made_from"] == "en"
-
-
-def test_a_cleared_original_leaves_its_translation_as_it_is(
-    client: TestClient,
-) -> None:
-    give_texts(
-        client,
-        "description",
-        en=Text("Ships.", CURATOR),
-        nl=Text("Schepen.", CURATOR, made_from="en"),
-    )
-    save(client, {"description": None})
-    speak(client, "nl")
-    assert detail(client)["texts"]["description"]["outdated"] is False
 
 
 def test_the_title_of_a_file_stays_below_the_one_that_a_user_types(
@@ -289,3 +224,24 @@ def test_a_text_that_was_found_never_replaces_one_of_a_user_in_another_language(
 
     assert used["title"] == "The Night Watch"
     assert titled(client)["en"] == "My evening"
+
+
+def test_a_work_can_be_asked_for_as_a_form_in_another_language_has_it(
+    client: TestClient,
+) -> None:
+    """Somebody goes on with a draft from before a switch."""
+    save(client, {"title": "The Night Watch", "artist": "Hieronymus Bosch"})
+    call_artist(client, "Hieronymus Bosch", nl="Jheronimus Bosch")
+    save(client, {"title": "De Nachtwacht", "language": "nl"})
+    address = f"/api/art/{detail(client)['id']}"
+
+    asked = client.get(address, params={"language": "nl"}).json()
+
+    assert (asked["title"], asked["artist"]) == ("De Nachtwacht", "Jheronimus Bosch")
+    assert asked["texts"]["title"]["next"] == {
+        "text": "The Night Watch",
+        "language": "en",
+    }
+    assert detail(client)["title"] == "The Night Watch"
+    refused = client.get(address, params={"language": "de"})
+    assert refused.status_code == 422

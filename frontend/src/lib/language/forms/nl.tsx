@@ -1,11 +1,18 @@
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { counted } = dutch;
+const { counted, languageName } = dutch;
 
 export const nl: typeof en = {
   from: "Van:",
   opensInNewTab: (name) => `${name}, opent in een nieuw tabblad`,
+  emptied: (language, others) => {
+    const where =
+      others.length === 1
+        ? `In het ${languageName(others[0])}`
+        : "In andere talen";
+    return `Alleen leeg in het ${languageName(language)}. ${where} blijft de tekst staan.`;
+  },
   unsaved: (count, rest) => (
     <>
       {counted(count, { one: "wijziging", other: "wijzigingen" })}

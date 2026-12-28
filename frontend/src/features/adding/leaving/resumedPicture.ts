@@ -12,7 +12,7 @@ import {
 import { loadPicture } from "@/features/adding/arriving/loadPicture";
 import { problemOf, SENT_AWAY } from "@/features/adding/problems";
 import { patiently } from "@/features/adding/sending/patience";
-import { isGone } from "./keptPicture";
+import { isGone, type KeptPicture } from "./keptPicture";
 
 /**
  * Go on with a picture that only the server has. The page lost the file, so it shows the
@@ -20,12 +20,13 @@ import { isGone } from "./keptPicture";
  */
 export function resumePicture(
   received: ReceivedPicture,
-  chosenAt: number,
+  { chosenAt, language }: Pick<KeptPicture, "chosenAt" | "language">,
   tell: (picture: PictureToAdd) => void,
 ): PictureTask {
   let latest: PictureToAdd = {
     file: { name: received.name },
     chosenAt,
+    language,
     ...arrivedFacts(received),
     shown: null,
     needsPreview: false,
@@ -82,7 +83,7 @@ export function resumePicture(
     },
     lost: () => change({ problem: SENT_AWAY, shown: null }),
     lookAgain: async () => {
-      told = await requestPicture(received.id);
+      told = await requestPicture(received.id, language);
       change(arrivedFacts(told));
     },
     drop: (staysThere) => {

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect } from "react";
 import { returningWork } from "@/features/adding/known/known";
 import type { KeptPicture } from "@/features/adding/leaving/keptPicture";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
-import { resumedFrom } from "@/features/edit/drafts/drafts";
+import { resumedFrom, withNamesNow } from "@/features/edit/drafts/drafts";
 import {
   draftOf,
   startOfFile,
@@ -30,12 +30,12 @@ export function usePictureForm(
   picture: PictureToAdd,
   isCropped: boolean,
   kept: KeptPicture | null,
-  { begin, follow, resume }: DetailsFormState,
+  { form, session, begin, follow, resume }: DetailsFormState,
 ): void {
   // Before it is drawn, so that the right step shows from the start.
   useLayoutEffect(() => {
     const start = startOfPicture(picture, isCropped);
-    begin(start);
+    begin(start, picture.language);
     const before = readForm(kept?.form);
     if (before) {
       resume(resumedFrom(draftOf(start), before));
@@ -46,4 +46,17 @@ export function usePictureForm(
     () => follow(startOfPicture(picture, isCropped)),
     [picture.details, picture.known, isCropped],
   );
+  const names = form?.namesLoaded ? form.known : null;
+  useEffect(() => {
+    const before = readForm(kept?.form);
+    if (before && names && session) {
+      const { draft, fills, elsewhere } = session;
+      resume({
+        draft: withNamesNow(draft, before, names),
+        fills,
+        before: session.before,
+        elsewhere,
+      });
+    }
+  }, [names !== null]);
 }

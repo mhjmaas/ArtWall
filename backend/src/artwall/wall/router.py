@@ -17,6 +17,7 @@ from artwall.catalog.store import Catalog
 from artwall.catalog.wall.grouping import Grouping
 from artwall.core.addresses import Addressed
 from artwall.core.codes import refused
+from artwall.languages.asked import AskedLanguage
 from artwall.wall.dependencies import active_filters
 from artwall.wall.pages import (
     options_payload,
@@ -124,8 +125,12 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         return JSONResponse(asdict(sections))
 
     @router.get("/api/art/{artwork_id:path}")
-    def artwork_detail(artwork_id: Addressed) -> dict[str, Any]:
-        record = catalog.get(artwork_id)
+    def artwork_detail(
+        artwork_id: Addressed, language: AskedLanguage | None = None
+    ) -> dict[str, Any]:
+        """Return everything about an artwork. With a language, its texts and its artist
+        are as they show in that, for a form that was begun in it."""
+        record = catalog.get(artwork_id, language)
         if record is None:
             raise refused(404, "artwork-not-found")
         return public_artwork_detail(record)
