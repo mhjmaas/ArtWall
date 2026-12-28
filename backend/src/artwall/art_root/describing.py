@@ -3,31 +3,64 @@ and their names."""
 
 from __future__ import annotations
 
-import logging
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import replace
-from pathlib import Path
 from typing import TypeVar
 
 from artwall.art_root.file_names import read_file_names, title_fallback
-from artwall.art_root.metadata import read_sidecar
+from artwall.art_root.sidecars import SidecarReader
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.sidecar import Sidecar
 from artwall.languages.offered import NOT_KNOWN
 
 T = TypeVar("T")
-SidecarPaths = Mapping[str, Path]
-"""Where the sidecars are of the pictures that have one, by the paths of those in the art
-root."""
 
 
 def _first(values: Iterable[T | None]) -> T | None:
     return next((value for value in values if value is not None), None)
 
 
-def described(
-    copies: Sequence[ArtworkRecord], sidecar_paths: SidecarPaths, reads_names: bool
+def with_details(
+    records: Sequence[ArtworkRecord],
+    previous_ids: Sequence[str | None],
+    reader: SidecarReader,
+    reads_names: bool,
+) -> list[ArtworkRecord]:
+    """Return the records of all files of a scan with what the files tell. Those of new
+    artwork, which goes on with no other one, get all details. The others only get the
+    sidecars that tell their language, for what the catalog has from them."""
+    copies: dict[str, list[ArtworkRecord]] = {}
+    for record in records:
+        copies.setdefault(record.id, []).append(record)
+    new = {
+        record.id
+        for record, previous_id in zip(records, previous_ids, strict=True)
+        if previous_id is None
+    }
+    new_art = {one: _described(copies[one], reader, reads_names) for one in new}
+    sidecars = {
+        one: _with_language(reader.of_known(copy.relative_path for copy in those))
+        for one, those in copies.items()
+        if one not in new
+    }
+    found = []
+    for record in records:
+        if record.id in new:
+            record = replace(
+                new_art[record.id],
+                relative_path=record.relative_path,
+                file_size=record.file_size,
+                modified_at=record.modified_at,
+            )
+        elif sidecars[record.id]:
+            record = replace(record, sidecars=sidecars[record.id])
+        found.append(record)
+    return found
+
+
+def _described(
+    copies: Sequence[ArtworkRecord], reader: SidecarReader, reads_names: bool
 ) -> ArtworkRecord:
     """Return new artwork with what its files tell, which are in the order of the wall.
 
@@ -38,7 +71,7 @@ def described(
     """
     record = copies[0]
     paths = [copy.relative_path for copy in copies]
-    sidecars = _sidecars_of(copies, sidecar_paths, problems=logging.WARNING)
+    sidecars = reader.of_new(paths)
     named = read_file_names(paths) if reads_names else None
     title = _first(sidecar.title for sidecar in sidecars) or record.title
     year = _first(sidecar.year for sidecar in sidecars)
@@ -60,22 +93,6 @@ def described(
         description=_first(sidecar.description for sidecar in sidecars),
         sidecars=_with_language(sidecars),
     )
-
-
-def sidecars_in_a_language(
-    copies: Sequence[ArtworkRecord], sidecar_paths: SidecarPaths
-) -> tuple[Sidecar, ...]:
-    """Return the sidecars of artwork that the catalog has, of which only the language
-    still counts. What is wrong with one was reported when the art was new."""
-    return _with_language(_sidecars_of(copies, sidecar_paths, problems=logging.DEBUG))
-
-
-def _sidecars_of(
-    copies: Iterable[ArtworkRecord], sidecar_paths: SidecarPaths, *, problems: int
-) -> list[Sidecar]:
-    """Read the sidecars of identical files, each once: a stem can have two pictures."""
-    paths = (sidecar_paths.get(copy.relative_path) for copy in copies)
-    return [read_sidecar(path, problems) for path in dict.fromkeys(paths) if path]
 
 
 def _with_language(sidecars: Iterable[Sidecar]) -> tuple[Sidecar, ...]:

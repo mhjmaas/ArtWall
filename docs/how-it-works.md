@@ -47,7 +47,7 @@ Identical files are one artwork, by the hash of their content. The catalog keeps
 - **A folder counts every artwork that has a file in it or below it.** An artwork in two folders counts in both, and once in every total. Search finds it by the names and folders of all its files.
 - **A file that changes** while another copy stays the same becomes an artwork of its own. It starts with the same details, and waits for the Curator if the other one does. When all copies change into different files, the one in the first folder keeps the artwork. A path that still has a file was edited, and did not move, unless its whole folder has another place now or nothing else tells where the new file is from.
 - **A file that gets the content of another artwork** becomes a place of that one.
-- **Sidecars** only give details to new art, from the copies in the order of the wall. Each fills in what the ones before it lack. Of art that is known, a scan only reads [the language](#the-language-of-a-sidecar) in them.
+- **Sidecars** only give details to new art, from the copies in the order of the wall. Each fills in what the ones before it lack. Of art that is known, a scan only takes [the language](#the-language-of-a-sidecar) in them.
 - **When a file cannot be opened**, the thumbnail, the original, and what is sent to a Frame come from the next copy.
 
 ### Missing works and copies
@@ -115,7 +115,7 @@ The details of new art come from its sidecar file, then from the picture itself,
 
 A sidecar can tell the language of all its texts and names, with a line such as `"language": "nl"`. Only the part before the hyphen counts, and only a code that is a language (`languages/codes.py`): one of two letters, or one of three for a language without a shorter one. Anything else is ignored, which the log tells for new art. What the picture itself or the name of its file tells has no language, also beside a sidecar.
 
-Every scan reads the sidecars, also of works that are known or returned, and gives what came from them the language that they tell now (`catalog/files/sidecars.py`):
+Every scan looks at the sidecars, also of works that are known or returned, and gives what came from them the language that they tell now (`catalog/files/sidecars.py`):
 
 - **Only the same words count**, and only while the file is their origin. The catalog can have others, because a sidecar is imported once.
 - **Of a name** nobody knows which file had it first. So a tag, collection, or artist whose name came from any file gets the language of a sidecar that has that name. An entry that has the name from a user, a source, or the starter lists stays as it is.
@@ -123,7 +123,7 @@ Every scan reads the sidecars, also of works that are known or returned, and giv
 - **A text stays** when the work or the entry has another one in that language, or when a user emptied it there.
 - **Without the line**, or without the sidecar, nothing changes.
 
-A scan knows from the list of the files which pictures have a sidecar, and opens nothing for the others.
+A scan knows from the list of the files which pictures have a sidecar, and asks nothing of the disk for the others. Of known works it opens only the sidecars that are new, that have another size or modified time, or that changed less than an hour before they were last read (`art_root/sidecars.py`). What the others told is kept in memory, so the first scan after a start opens all of them once. **Rescan art** opens all of them too, and so finds a change that kept the size and the time.
 
 The marks of folders follow a folder that was renamed or moved, when all its files are found in one other folder that has no mark of its own, also when copies of them are elsewhere. The marks of a folder also stay as long as files of it are missing, or when they still count for a file that moved. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark. A new copy of a work that is there never carries the mark of a missing one.
 

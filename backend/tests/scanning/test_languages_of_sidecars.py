@@ -171,6 +171,18 @@ def test_a_missing_work_that_returns_follows_its_sidecar(
         assert called(client, name) == {"nl": name}
 
 
+def test_a_sidecar_that_is_nested_too_deeply_stops_no_scan(
+    client: TestClient, art_root: Path
+) -> None:
+    hang(client, art_root, language="nl")
+    (art_root / HARBOR).with_suffix(".json").write_text("[" * 200_000)
+
+    rescan(client)
+
+    assert client.get("/api/scan/status").json()["status"] == "completed"
+    assert titled(client, HARBOR) == {"nl": "De haven"}
+
+
 def test_a_late_sidecar_tells_nothing_new_and_is_not_reported(
     art_root: Path, client_factory: ClientFactory, caplog: pytest.LogCaptureFixture
 ) -> None:

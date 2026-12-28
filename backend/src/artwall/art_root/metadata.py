@@ -179,16 +179,27 @@ def _sidecar_list(value: object, field: str) -> tuple[str, ...]:
     return tuple(item.strip() for item in value if item.strip())
 
 
-def read_sidecar(path: Path, problems: int = logging.WARNING) -> Sidecar:
+def read_sidecar(path: Path, log_level: int) -> Sidecar | None:
     """Read one sidecar, reporting and ignoring invalid JSON or field types. A language
-    that is none is ignored by itself. Problems is the level of what is logged."""
+    that is none is ignored by itself. Return None when the file cannot be read, which
+    may pass without a change of the file."""
     try:
-        value = json.loads(path.read_text(encoding="utf-8"))
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except OSError as error:
+        logger.log(log_level, "Ignoring sidecar %s: %s", path, error)
+        return None
+    except ValueError as error:
+        logger.log(log_level, "Ignoring sidecar %s: %s", path, error)
+        return Sidecar()
+    try:
+        value = json.loads(text)
         if not isinstance(value, dict):
             raise ValueError("expected one JSON object")
         language = language_from(value.get("language"))
         if language == NOT_KNOWN and value.get("language") is not None:
-            logger.log(problems, "Ignoring the language of %s, which is none", path)
+            logger.log(log_level, "Ignoring the language of %s, which is none", path)
         return Sidecar(
             title=_sidecar_text(value.get("title"), "title"),
             artist=_sidecar_text(value.get("artist"), "artist"),
@@ -198,8 +209,7 @@ def read_sidecar(path: Path, problems: int = logging.WARNING) -> Sidecar:
             description=_sidecar_text(value.get("description"), "description"),
             language=language,
         )
-    except FileNotFoundError:
-        return Sidecar()
-    except (OSError, ValueError) as error:
-        logger.log(problems, "Ignoring sidecar %s: %s", path, error)
+    # Nested too deeply for the reader of JSON is the last one.
+    except (ValueError, RecursionError) as error:
+        logger.log(log_level, "Ignoring sidecar %s: %s", path, error)
         return Sidecar()

@@ -146,7 +146,7 @@ A picture can have its details in a file beside it, with the same name and the e
 
 Artwall reads the details once, when the picture is new. After that you change them in Artwall.
 
-**`language`** tells which language the title, artist, description, tags, and collections of that file are in, with a code such as `en`, `nl`, or `de`. For `nl-BE`, that is Dutch. It can be a language that Artwall itself is not offered in. Without the line, or with a code that is no language, Artwall does not know the language, and reads the rest all the same.
+**`language`** tells which language the title, artist, description, tags, and collections of that file are in, with a code of two letters, such as `en`, `nl`, or `de`. For `nl-BE`, that is Dutch. Only a language without such a code has one of three letters, so `eng` and `nld` do not count. It can be a language that Artwall itself is not offered in. Without the line, or with a code that is no language, Artwall does not know the language, and reads the rest all the same.
 
 You can add or correct the line later. The next scan, such as with **Rescan art**, then gives that language to what still has the words of the file. What you, a source, or the Curator filled in stays as it is.
 

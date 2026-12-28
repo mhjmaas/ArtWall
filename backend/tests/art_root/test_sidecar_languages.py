@@ -44,17 +44,9 @@ def test_a_sidecar_tells_the_language_of_all_its_texts(
     ("told", "expected"),
     [
         ("nl-BE", "nl"),
-        (" NL ", "nl"),
         ("de", "de"),
-        ("nds", "nds"),
         ("xx", "und"),
-        ("und", "und"),
-        ("mul", "und"),
-        ("Dutch", "und"),
-        ("", "und"),
         (42, "und"),
-        (["nl"], "und"),
-        (None, "und"),
     ],
 )
 def test_only_the_code_of_a_language_counts_and_the_rest_is_read_all_the_same(

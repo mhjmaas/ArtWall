@@ -161,7 +161,7 @@ What a user asks for to get what is missing or outdated in the chosen language: 
 _Avoid_: translation job, batch, retranslation
 
 **Language not known**:
-What Artwall keeps about a text when nobody told its language, such as one from a file name, or from a sidecar that does not say it. It counts as missing in every language until the Curator tells which one it is. A user who clears such a text removes it for every language.
+What Artwall keeps about a text when nobody told its language, such as one from a file name, or from a sidecar that does not say it. It counts as missing in every language until the Curator tells which one it is, or a line that is added to the sidecar does. A user who clears such a text removes it for every language.
 _Avoid_: neutral, default language
 
 **Source**:

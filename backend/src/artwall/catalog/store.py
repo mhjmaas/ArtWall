@@ -10,7 +10,8 @@ from pathlib import Path
 from artwall.art_root.file_names import title_fallback
 from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
-from artwall.art_root.stored_records import StoredRecords, is_settled
+from artwall.art_root.settled import is_settled
+from artwall.art_root.stored_records import StoredRecords
 from artwall.artworks.record import ArtworkRecord, without_path
 from artwall.catalog.curators_art import CuratorsArt
 from artwall.catalog.emptying import empty_database

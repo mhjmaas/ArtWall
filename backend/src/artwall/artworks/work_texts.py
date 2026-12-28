@@ -18,7 +18,7 @@ from artwall.artworks.texts import (
     Texts,
     is_missing,
     language_shown,
-    with_languages_told,
+    in_languages_of_sidecars,
 )
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
@@ -99,7 +99,7 @@ def with_title_of_file(
     return with_texts(record, "title", titles)
 
 
-def in_languages_told(
+def with_languages_of_sidecars(
     record: ArtworkRecord, sidecars: Sequence[Sidecar]
 ) -> ArtworkRecord:
     """Return a work with its texts from a file in the languages that sidecars tell. Only
@@ -111,7 +111,7 @@ def in_languages_told(
             return [one.language for one in sidecars if getattr(one, field) == text]
 
         texts = texts_of(record, part)
-        told = with_languages_told(texts, languages_of)
+        told = in_languages_of_sidecars(texts, languages_of)
         if told != texts:
             record = with_texts(record, part, told)
     return record

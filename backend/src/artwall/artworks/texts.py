@@ -76,7 +76,7 @@ def with_language_told(texts: Texts, language: str) -> dict[str, Text]:
     return _in_another(texts, NOT_KNOWN, language)
 
 
-def with_languages_told(
+def in_languages_of_sidecars(
     texts: Texts, languages_of: Callable[[str], Sequence[str]]
 ) -> dict[str, Text]:
     """Return the texts with those from a file in the language that a sidecar tells of

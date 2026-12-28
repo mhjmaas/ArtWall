@@ -26,6 +26,11 @@ def write_sidecar(art_root: Path, picture: str, fields: object) -> None:
     sidecar.write_text(json.dumps(fields), encoding="utf-8")
 
 
+def describe(art_root: Path, picture: str, **fields: object) -> None:
+    """Give a picture a sidecar with these fields."""
+    write_sidecar(art_root, picture, fields)
+
+
 def called(client: TestClient, name: str) -> dict[str, str]:
     """Return the names of the one artist, tag, or collection that has this name in any
     language, by language."""

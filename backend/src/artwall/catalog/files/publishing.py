@@ -7,7 +7,7 @@ from collections.abc import Callable, Sequence
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.wall_order import wall_key
-from artwall.artworks.work_texts import in_languages_told
+from artwall.artworks.work_texts import with_languages_of_sidecars
 from artwall.catalog.file_names import NamesToRead
 from artwall.catalog.files.sidecars import follow_sidecars
 from artwall.catalog.files.table import StoredFile, store_files
@@ -67,7 +67,7 @@ def publish_scan(
 
     def completed(new: ArtworkRecord) -> ArtworkRecord:
         # First, because a title that a sidecar tells is more than the name of a file.
-        new = in_languages_told(new, new.sidecars)
+        new = with_languages_of_sidecars(new, new.sidecars)
         return without_removed_names(names.fill_in(new))
 
     staged = stage_records(connection, first.values(), matches, completed)
