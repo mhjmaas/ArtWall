@@ -116,6 +116,18 @@ export function resumeDraft(
   });
 }
 
+/** Whether a tag or collection that was taken off is not on the artwork by that name.
+ * Only the names of the lists tell whether it is called something else now. */
+export function missesTakenOff(
+  artwork: CompleteArtwork,
+  { before, draft }: StoredDraft,
+): boolean {
+  return (["tags", "collections"] as const).some((field) => {
+    const known = new Set([...draft[field], ...artwork[field]].map(nameKey));
+    return before[field].some((name) => !known.has(nameKey(name)));
+  });
+}
+
 /** Give the style, tags, and collections of a draft the names that they show now. In
  * another language, the ones from before would be taken for others. */
 function calledNow(draft: Draft, known: KnownNames): Draft {

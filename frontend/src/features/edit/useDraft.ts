@@ -6,6 +6,7 @@ import {
   findFormerDraft,
   forgetDraft,
   keepDraft,
+  missesTakenOff,
   resumeDraft,
   type StoredDraft,
 } from "./drafts";
@@ -64,14 +65,15 @@ export function useDraft(
     }
   }, [waiting, original, before, draft, fills, changes]);
 
-  // Without the names, a draft still counts by its own.
+  // The question comes with the form, and not after a slow answer, unless the draft
+  // needs the names. Without them, it still counts by its own.
   const ready = names !== null && (names.namesLoaded || names.namesFailed);
   const resumed =
-    original && found && ready
+    names && original && found && (ready || !missesTakenOff(original, found))
       ? resumeDraft(original, found, names.known)
       : null;
   const count = original && resumed ? changesIn(original, resumed) : 0;
-  const isDone = resumed !== null && count === 0;
+  const isDone = ready && resumed !== null && count === 0;
   useEffect(() => {
     if (isDone && found) {
       if (names?.namesLoaded) {
