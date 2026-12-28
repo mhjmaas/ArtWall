@@ -57,6 +57,36 @@ def origin_of_description(page: Page) -> Locator:
     return described.locator(origins(page))
 
 
+def any_form(page: Page) -> Locator:
+    """Return the form for details, in any language."""
+    return page.locator(".edit-form")
+
+
+def title_field(page: Page) -> Locator:
+    """Return the field of the title, in any language."""
+    return page.locator(".edit-row-title input").first
+
+
+def description_field(page: Page) -> Locator:
+    """Return the field of the description, in any language."""
+    return any_form(page).locator("textarea")
+
+
+def told_languages(page: Page) -> Locator:
+    """Return what tells a screen reader that it is in another language."""
+    return any_form(page).locator("[lang]")
+
+
+def saved_elsewhere(page: Page) -> Locator:
+    """Return what somebody else saved in a field, or what was found for it."""
+    return page.locator(".found-value")
+
+
+def wait_until_draft_is_kept(page: Page) -> None:
+    """Wait until the browser keeps the edits for when the page goes away."""
+    page.wait_for_function("Object.keys(localStorage).some(key => /draft/.test(key))")
+
+
 def form(page: Page) -> Locator:
     """Return the form with its heading."""
     return page.get_by_role("region", name="Edit details")

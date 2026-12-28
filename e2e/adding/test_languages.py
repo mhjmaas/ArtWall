@@ -16,6 +16,7 @@ from pages.adding import (
     go_on,
     mark,
     plus,
+    saved_as,
     told_picture,
     wall_to_add_to,
 )
@@ -67,7 +68,7 @@ def test_a_picture_that_was_begun_in_dutch_is_saved_as_dutch(
 
         expect(text(page, "Title")).to_have_value("Op zee")
         expect(origin_of_title(page)).to_have_text("From: You, in Dutch")
-        expect(page.locator(".file-to-be")).to_have_text("Ada Painter - Op zee.jpg")
+        expect(saved_as(page)).to_have_text("Ada Painter - Op zee.jpg")
         choose_folder(page, "Albums")
         add_button(page).click()
         expect(page.get_by_text("Added to “Albums”")).to_be_visible()

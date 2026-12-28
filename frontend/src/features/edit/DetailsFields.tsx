@@ -15,6 +15,7 @@ import FoundTags from "@/features/edit/fields/FoundTags";
 import KindField from "@/features/edit/fields/KindField";
 import NamesField from "@/features/edit/fields/NamesField";
 import SuggestField from "@/features/edit/fields/SuggestField";
+import { mayLackTitle } from "./formStart";
 import { kindText, type FolderKind } from "./folderKind";
 import { messages } from "./messages";
 import { fieldOrigin, namesOrigin } from "./shownOrigins";
@@ -137,7 +138,7 @@ export default function DetailsFields({
               lang={langOf(
                 draft.title ? languageOf(form, "title") : nextTitle?.language,
               )}
-              required={!start.titleMayBeEmpty && !nextTitle}
+              required={!mayLackTitle(start)}
               placeholder={
                 nextTitle?.text ??
                 (start.titleMayBeEmpty ? words.empty.title : undefined)

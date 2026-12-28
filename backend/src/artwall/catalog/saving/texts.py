@@ -75,10 +75,10 @@ def _cleared(part: TextField, texts: Texts, language: str) -> dict[str, Text]:
     known = {one: text for one, text in texts.items() if one != NOT_KNOWN}
     if shown is not None and shown.language == NOT_KNOWN:
         texts = known
-    elif part == "title" and language == ENGLISH:
+    elif language == ENGLISH:
         # It is from when Artwall was only in English, so what a user typed over it since
-        # is a correction, and the wrong title does not come back. In another language
-        # that is a translation, and the original shows again.
+        # is a correction, and the wrong text does not come back, nor after a switch. In
+        # another language that is a translation, and the original shows again.
         others = [one for one, text in known.items() if text.text and one != language]
         texts = texts if others else known
     return with_text(texts, language, Text("", USER))

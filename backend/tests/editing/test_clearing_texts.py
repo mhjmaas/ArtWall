@@ -141,3 +141,31 @@ def test_a_cleared_original_leaves_its_translation_as_it_is(
     save(client, {"description": None})
     speak(client, "nl")
     assert detail(client)["texts"]["description"]["outdated"] is False
+
+
+def test_a_description_that_was_corrected_in_english_does_not_come_back(
+    client: TestClient,
+) -> None:
+    """It was emptied without a word, so it is not to show after a switch either."""
+    give_texts(client, "description", und=Text("Old wrong boats.", Origin("file")))
+    save(client, {"description": "Boats."})
+
+    save(client, {"description": None})
+
+    assert detail(client)["description"] is None
+    speak(client, "nl")
+    assert detail(client)["description"] is None
+
+
+def test_an_old_description_stays_below_one_in_another_language(
+    client: TestClient,
+) -> None:
+    """The Dutch one is a translation, and not a correction."""
+    give_texts(client, "description", und=Text("Boats.", USER_TYPED))
+    save(client, {"description": "Boten.", "language": "nl"})
+
+    save(client, {"description": None, "language": "nl"})
+
+    assert detail(client)["description"] == "Boats."
+    speak(client, "nl")
+    assert detail(client)["description"] is None

@@ -5,7 +5,14 @@ from __future__ import annotations
 from playwright.sync_api import Page
 
 from pages.detail import edit_button, label_of, wait_for_details
-from pages.edit_form import box, button, open_form, question, text
+from pages.edit_form import (
+    box,
+    button,
+    open_form,
+    question,
+    text,
+    wait_until_draft_is_kept,
+)
 from pages.lookup_panel import (
     fill_box,
     look_up_bedroom,
@@ -178,7 +185,7 @@ def leaving_the_edit_form(visit: Visit) -> None:
 def edits_from_before(visit: Visit) -> None:
     edit_form_with_a_change(visit)
     page = visit.page
-    page.wait_for_function("Object.keys(localStorage).some(key => /draft/.test(key))")
+    wait_until_draft_is_kept(page)
     page.once("dialog", lambda dialog: dialog.accept())
     page.reload(wait_until="domcontentloaded")
     button(page, "Edit").click()

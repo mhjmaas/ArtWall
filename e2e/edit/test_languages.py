@@ -4,55 +4,26 @@ language than the one that Artwall is in."""
 from __future__ import annotations
 
 import json
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
 
 import pytest
-from playwright.sync_api import Browser, Page, Route, expect
+from playwright.sync_api import Browser, Route, expect
 
 from pages.detail import opened_artwork
 from pages.edit_form import (
     box,
     button,
+    count,
     origin_of_description,
     origin_of_title,
     origins,
     text,
+    told_languages,
 )
+from pages.edit_languages import IN_DUTCH, IN_ENGLISH, edit, opened_work, title
 from pages.language import speak
+from pages.sources import problems
 from support.files import describe_sunset
-
-IN_ENGLISH = {"title": "The Sunset", "description": "A red sky.", "language": "en"}
-IN_DUTCH = "De zonsondergang"
-
-
-@contextmanager
-def opened_work(
-    browser: Browser, art_root: Path, tmp_path: Path, *edits: dict[str, Any]
-) -> Iterator[tuple[Page, str]]:
-    """Open Sunset One after these edits, with its address in the API."""
-    with opened_artwork(
-        browser, art_root, tmp_path / "data", reduced_motion="reduce"
-    ) as page:
-        works = page.request.get("/api/art").json()["items"]
-        [id] = [one["id"] for one in works if one["title"] == "Sunset One"]
-        address = f"/api/art/{id}"
-        for edit in edits:
-            assert page.request.patch(address, data=edit).ok
-        yield page, address
-
-
-def title(page: Page) -> str:
-    """Return the title that the label shows, once the form is closed."""
-    expect(page.locator(".edit-form")).to_have_count(0)
-    return page.get_by_role("heading", level=1).inner_text()
-
-
-def edit(page: Page, name: str = "Bewerken") -> None:
-    page.reload(wait_until="domcontentloaded")
-    button(page, name).click()
 
 
 def test_a_text_in_another_language_tells_so_and_stays_as_it_is(
@@ -70,7 +41,7 @@ def test_a_text_in_another_language_tells_so_and_stays_as_it_is(
         assert text(page, "Titel").get_attribute("lang") is None
         text(page, "Titel").fill("The Sunset")
         text(page, "Jaar").fill("1901")
-        expect(page.locator(".edit-count")).to_contain_text("1 wijziging")
+        expect(count(page)).to_contain_text("1 wijziging")
         button(page, "Opslaan").click()
 
         assert title(page) == "The Sunset"
@@ -166,113 +137,6 @@ def test_the_form_keeps_the_language_that_it_was_opened_in(
         assert page.request.get(address).json()["description"] is None
 
 
-def leave(page: Page) -> None:
-    """Load the page anew, once the edits are kept."""
-    page.wait_for_function("Object.keys(localStorage).some(key => /draft/.test(key))")
-    page.once("dialog", lambda dialog: dialog.accept())
-    page.reload(wait_until="domcontentloaded")
-
-
-def test_a_draft_from_before_a_switch_is_saved_in_its_own_language(
-    browser: Browser, art_root: Path, tmp_path: Path
-) -> None:
-    dutch = {"title": IN_DUTCH, "language": "nl"}
-    with opened_work(browser, art_root, tmp_path, IN_ENGLISH, dutch) as (page, address):
-        speak(page, "nl")
-        edit(page)
-        text(page, "Titel").fill("De avondzon")
-        text(page, "Jaar").fill("1901")
-        leave(page)
-        button(page, "Bewerken").click()
-        question = page.get_by_role("alertdialog")
-        expect(question).to_contain_text(
-            "Je hebt hier eerder 2 wijzigingen gemaakt, en die niet opgeslagen."
-        )
-
-        speak(page, "en")
-        page.reload(wait_until="domcontentloaded")
-        button(page, "Edit").click()
-        expect(question).to_contain_text(
-            "You made 2 changes here before, in Dutch, and did not save them."
-        )
-        button(page, "Go on").click()
-        expect(text(page, "Title")).to_have_value("De avondzon")
-        # Nobody changed the title since, so there is none to choose instead.
-        expect(page.locator(".found-value")).to_have_count(0)
-        # It is still a draft in Dutch when the page goes away once more.
-        leave(page)
-        button(page, "Edit").click()
-        expect(question).to_contain_text("in Dutch")
-        button(page, "Go on").click()
-        expect(origin_of_title(page)).to_have_text("From: You, in Dutch")
-        button(page, "Save details").click()
-
-        assert title(page) == "The Sunset"
-        assert page.request.get(address).json()["year"] == 1901
-        speak(page, "nl")
-        expect(page.get_by_role("heading", level=1)).to_have_text("De avondzon")
-
-
-@pytest.mark.parametrize("answers", [True, False])
-def test_a_draft_waits_for_the_work_in_its_language(
-    browser: Browser, art_root: Path, tmp_path: Path, answers: bool
-) -> None:
-    """What was typed is not lost while Artwall is asked, nor when it does not answer."""
-    with opened_work(browser, art_root, tmp_path, IN_ENGLISH) as (page, _):
-        speak(page, "nl")
-        edit(page)
-        text(page, "Titel").fill(IN_DUTCH)
-        leave(page)
-        speak(page, "en")
-        page.reload(wait_until="domcontentloaded")
-        held: list[Route] = []
-        page.route("**/api/art/*language=nl", held.append)
-        button(page, "Edit").click()
-        text(page, "Year").fill("1901")
-        expect(page.get_by_role("alertdialog")).to_have_count(0)
-        if answers:
-            held[0].continue_()
-        else:
-            held[0].abort()
-
-        button(page, "Go on").click()
-        expect(text(page, "Title")).to_have_value(IN_DUTCH)
-        button(page, "Save details").click()
-        assert title(page) == "The Sunset"
-        speak(page, "nl")
-        expect(page.get_by_role("heading", level=1)).to_have_text(IN_DUTCH)
-
-
-def test_a_draft_of_an_older_artwall_is_in_english(
-    browser: Browser, art_root: Path, tmp_path: Path
-) -> None:
-    """It had no other language, so it did not tell."""
-    with opened_work(browser, art_root, tmp_path) as (page, address):
-        edit(page, "Edit")
-        text(page, "Title").fill("The Sunset")
-        leave(page)
-        page.evaluate(
-            """() => {
-                const [key] = Object.keys(localStorage).filter((one) => /draft/.test(one));
-                const { language, ...older } = JSON.parse(localStorage.getItem(key));
-                if (language !== "en") throw new Error(language);
-                localStorage.setItem(key, JSON.stringify(older));
-            }"""
-        )
-        speak(page, "nl")
-        page.reload(wait_until="domcontentloaded")
-        button(page, "Bewerken").click()
-        expect(page.get_by_role("alertdialog")).to_contain_text(
-            "Je hebt hier eerder 1 wijziging gemaakt, in het Engels, en die niet"
-            " opgeslagen."
-        )
-        button(page, "Verdergaan").click()
-        button(page, "Opslaan").click()
-        assert title(page) == "The Sunset"
-        texts = page.request.get(address).json()["texts"]
-        assert texts["title"]["language"] == "en"
-
-
 def test_who_never_switched_sees_the_form_as_it_was(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
@@ -295,11 +159,11 @@ def test_who_never_switched_sees_the_form_as_it_was(
         assert title(page) == "Sunset at the sea"
 
         button(page, "Edit").click()
-        assert page.locator(".edit-form [lang]").count() == 0
+        assert told_languages(page).count() == 0
         text(page, "Title").fill("")
         assert text(page, "Title").get_attribute("placeholder") is None
         button(page, "Save details").click()
-        expect(page.locator(".edit-problem")).to_have_text("Enter a title.")
+        expect(problems(page)).to_have_text("Enter a title.")
 
 
 @pytest.mark.parametrize(

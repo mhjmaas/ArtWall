@@ -84,10 +84,6 @@ async def gathered(workbench: Workbench, artwork_id: str, choices: Choices) -> E
         await gathering.get_picture()
     if looks_up:
         await gathering.look_up(describe="description" in changing)
-    # That can have taken a minute, in which a user marked it as something else. Then
-    # neither its picture nor its names go to the model.
-    if await run_in_threadpool(catalog.curators_art.find, record.id) is None:
-        raise NoArtworkError(artwork_id)
     return gathering.evidence()
 
 

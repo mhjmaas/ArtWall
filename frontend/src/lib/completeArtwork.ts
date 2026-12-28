@@ -71,7 +71,8 @@ export interface Place {
   missing: boolean;
 }
 
-const TEXT_PARTS = ["title", "description", "notes"];
+const TEXT_PARTS = ["title", "description", "notes"] as const;
+type TextPart = (typeof TEXT_PARTS)[number];
 
 /** What there is to know about the text of a detail that shows. */
 export interface ShownText {
@@ -94,11 +95,7 @@ export interface ShownTitle extends ShownText {
 }
 
 /** By what can have a text in each language. */
-export interface ShownTexts {
-  title: ShownTitle;
-  description: ShownText;
-  notes: ShownText;
-}
+export type ShownTexts = Record<TextPart, ShownText> & { title: ShownTitle };
 
 /** A single artwork, as returned by the detail, edit, and favorite endpoints. */
 export interface CompleteArtwork extends Artwork {

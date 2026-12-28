@@ -30,6 +30,11 @@ export interface FormStart {
   titleMayBeEmpty: boolean;
 }
 
+/** Whether the title may be left empty: when another one shows then, or when the work can
+ * be called after its file. */
+export const mayLackTitle = ({ texts, titleMayBeEmpty }: FormStart): boolean =>
+  titleMayBeEmpty || texts.title.next !== null;
+
 /** What is in the form, as it was typed. */
 export interface Draft {
   title: string;

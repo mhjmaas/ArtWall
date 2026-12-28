@@ -13,7 +13,15 @@ from playwright.sync_api import Page, Route
 
 from pages.adding import add, go_on, told_picture
 from pages.detail import edit_button
-from pages.edit_form import button, open_form, text
+from pages.edit_form import (
+    any_form,
+    button,
+    description_field,
+    open_form,
+    text,
+    title_field,
+    wait_until_draft_is_kept,
+)
 from walk.place import Place, Stage, Visit
 from walk.screens.artwork import to_artwork
 from walk.screens.wall import to_wall
@@ -76,7 +84,7 @@ def _again(
         visit.page.once("dialog", lambda dialog: dialog.accept())
         visit.page.reload(wait_until="domcontentloaded")
         edit_button(visit.page).click()
-        visit.page.locator(".edit-form").wait_for()
+        any_form(visit.page).wait_for()
         then()
 
     visit.again = open_again
@@ -129,8 +137,8 @@ def emptied_texts(visit: Visit) -> None:
     description stays."""
 
     def empty() -> None:
-        visit.page.locator(".edit-row-title input").first.fill("")
-        visit.page.locator(".edit-form textarea").fill("")
+        title_field(visit.page).fill("")
+        description_field(visit.page).fill("")
 
     open_form(_to_boats(visit))
     empty()
@@ -151,7 +159,7 @@ def draft_from_before_a_switch(visit: Visit) -> None:
     """The question names the language in which the changes were made."""
     typed_before_a_switch(visit)
     page = visit.page
-    page.wait_for_function("Object.keys(localStorage).some(key => /draft/.test(key))")
+    wait_until_draft_is_kept(page)
 
     def ask() -> None:
         page.once("dialog", lambda dialog: dialog.accept())
@@ -182,7 +190,7 @@ def several_languages_stay(visit: Visit) -> None:
     button(page, "Edit").click()
 
     def empty() -> None:
-        page.locator(".edit-form textarea").fill("")
+        description_field(page).fill("")
 
     empty()
     _again(visit, empty)

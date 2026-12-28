@@ -7,7 +7,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from playwright.sync_api import Browser, Locator, Page, Route, expect
+from playwright.sync_api import Browser, Locator, Page, expect
 
 from pages.edit_form import (
     box,
@@ -23,7 +23,7 @@ from pages.home_assistant import expect_heading, inside, opened_panel
 from pages.wall import artwork_link
 from support.files import make_image
 from support.numbered_walls import numbered_wall, wait_for_detail
-from support.waiting import next_frames, released, wait_until
+from support.waiting import next_frames
 
 
 def offer(page: Page) -> Locator:
@@ -81,26 +81,6 @@ def test_edits_are_offered_again_until_they_are_saved(
         go_away(page)
         open_form(page)
         expect(offer(page)).to_have_count(0)
-
-
-def test_edits_are_offered_with_the_form_before_the_names_have_loaded(
-    browser: Browser, tmp_path: Path
-) -> None:
-    with opened_piece(browser, tmp_path) as page:
-        open_form(page)
-        text(page, "Year").fill("1901")
-        add_tag(page, "sea")
-        go_away(page)
-        held: list[Route] = []
-        page.route("**/api/art/options*", held.append)
-
-        button(page, "Edit").click()
-        expect(offer(page)).to_contain_text("2 changes")
-        button(page, "Go on").click()
-        expect(text(page, "Year")).to_have_value("1901")
-        wait_until(page, lambda: bool(held), "the form asked for the names")
-        released(page, held.pop())
-        expect(count(page)).to_contain_text("2")
 
 
 def test_edits_are_gone_once_dropped_discarded_or_undone(

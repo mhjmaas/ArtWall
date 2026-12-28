@@ -11,7 +11,11 @@ import {
   type SingleField,
 } from "@/lib/completeArtwork";
 import { languageKept, type Language } from "@/lib/language/language";
-import { withName, withoutName, type KnownNames } from "@/features/edit/editRules";
+import {
+  withName,
+  withoutName,
+  type KnownNames,
+} from "@/features/edit/editRules";
 import type { ChangedElsewhere, Resumed } from "@/features/edit/editSession";
 import { draftOf, startOf, type Draft } from "@/features/edit/formStart";
 import type { FormValues } from "@/features/edit/found/foundValues";

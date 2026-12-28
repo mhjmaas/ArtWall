@@ -7,8 +7,12 @@ import type {
 } from "@/lib/completeArtwork";
 import type { AlsoCalled } from "@/lib/nameMatches";
 import { nameKey, tidyName } from "@/lib/searchText";
-import type { DetailValues, FormStart } from "./formStart";
-import { isFromWork, type FormValues, type FoundField } from "@/features/edit/found/foundValues";
+import { mayLackTitle, type DetailValues, type FormStart } from "./formStart";
+import {
+  isFromWork,
+  type FormValues,
+  type FoundField,
+} from "@/features/edit/found/foundValues";
 
 const FIRST_YEAR = 1;
 const LAST_YEAR = 2100;
@@ -119,10 +123,11 @@ function sameNames(left: string[], right: string[]): boolean {
 
 /** Compare the form with what it started with. */
 export function reviewDraft(
-  { values: original, texts, titleMayBeEmpty }: FormStart,
+  start: FormStart,
   { draft, fills }: FormValues,
   known: KnownNames,
 ): Review {
+  const { values: original } = start;
   const changes: DetailChanges = {};
   const problems: Problems = {};
   const checkLength = (
@@ -142,7 +147,7 @@ export function reviewDraft(
   if (title !== tidyName(original.title) || isTaken("title")) {
     changes.title = title;
     checkLength("title", title);
-    if (!title && !titleMayBeEmpty && !texts.title.next) {
+    if (!title && !mayLackTitle(start)) {
       problems.title = { code: "title-missing", values: {} };
     }
   }

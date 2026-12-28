@@ -1,4 +1,5 @@
-"""A missing work that comes back by a form in another language than Artwall is in."""
+"""A picture whose form is in another language than Artwall: a new one, and one of a
+missing work that comes back."""
 
 from __future__ import annotations
 
@@ -12,7 +13,41 @@ from support.client import rescan
 from support.edit_requests import BLUE_RAY, detail
 from support.edit_requests import save as edit
 from support.language_requests import speak
-from support.pictures_to_add import ADDRESS, lose, mark, name_for, picture, put, sent
+from support.pictures_to_add import (
+    ADDRESS,
+    described,
+    lose,
+    mark,
+    name_for,
+    picture,
+    put,
+    saved,
+    sent,
+)
+from support.work_texts import titled
+
+
+def test_what_a_user_types_is_in_the_language_of_the_form(client: TestClient) -> None:
+    """What the picture told is in one that nobody knows, and stays below it."""
+    id = sent(client, described("At Sea", "Ada Painter"))["id"]
+    typed = {"title": "Op zee", "description": "Een vuurtoren.", "language": "nl"}
+
+    work = saved(client, id, **typed)["artwork"]
+
+    assert (work["title"], work["description"]) == ("Op zee", "Een vuurtoren.")
+    path = work["relative_path"]
+    assert titled(client, path) == {"nl": "Op zee", "und": "At Sea"}
+    assert work["texts"]["description"]["language"] == "nl"
+
+
+def test_the_file_is_named_in_the_language_of_the_form_for_good(
+    client: TestClient,
+) -> None:
+    id = sent(client, described("At Sea", "Ada Painter"))["id"]
+    work = saved(client, id, title="Op zee", language="nl")["artwork"]
+    assert work["filename"] == "Ada Painter - Op zee.jpg"
+    edit(client, {"title": "At the sea"}, work["relative_path"])
+    assert detail(client, work["relative_path"])["title"] == "At the sea"
 
 
 @pytest.fixture

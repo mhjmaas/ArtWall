@@ -5,7 +5,7 @@ import { NOT_KNOWN, type Language } from "@/lib/language/language";
 import type { ShownText } from "@/lib/completeArtwork";
 import type { Review } from "./editRules";
 import type { FormStart } from "./formStart";
-import type { Fills } from "./found/foundValues";
+import type { Fills } from "@/features/edit/found/foundValues";
 
 export const TEXT_FIELDS = ["title", "description"] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
