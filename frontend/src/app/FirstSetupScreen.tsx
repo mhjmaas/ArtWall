@@ -44,7 +44,7 @@ interface FirstSetupScreenProps {
   onLater: () => void;
   /** Leave for the Curator's page, once it has started. */
   onCurating: () => void;
-  /** Add a picture from the first step, and come back to it. */
+  /** Add a picture from the folders, and come back to it. */
   addInStep: StartAdding;
   /** Finish the setup, and add a picture as from the wall. */
   addAtEnd: StartAdding;
@@ -86,7 +86,10 @@ export default function FirstSetupScreen({
   const { progress, goTo } = setup;
   const step = progress?.step ?? "folders";
   const asksLanguage = progress?.asks_language ?? false;
-  const starting = useStartingLanguage(progress !== null && step === "language");
+  const starting = useStartingLanguage(
+    progress !== null && step === "language",
+    progress?.step === "language" && !setup.busy && !setup.problem,
+  );
   const from = useStepSide(progress && step);
   // Here, so that a choice of a file stays open when copied art changes the step.
   const picker = useFilePicker(step === "ready" ? addAtEnd : addInStep);
@@ -118,13 +121,10 @@ export default function FirstSetupScreen({
   };
 
   const failed = startProblem ?? setup.problem;
-  const problem = failed
-    ? reasonOf(failed, shared)
-    : starting.problem &&
-      languageWords.notChosen(reasonOf(starting.problem, shared));
+  const problem = failed ? reasonOf(failed, shared) : starting.problem;
   const needsArt = step === "folders" || step === "ready";
   const waits =
-    (needsArt && !found) || (step === "language" && !starting.isKnown);
+    (needsArt && !found) || (step === "language" && !starting.isKnown && !failed);
   if (!progress || waits) {
     // Until it is known which step the user was at, and what that says.
     return (
@@ -155,7 +155,7 @@ export default function FirstSetupScreen({
           title={languageWords.part.title}
           hint={languageWords.part.hint}
         >
-          <LanguagePanel />
+          <LanguagePanel onChosen={starting.onChosen} />
         </StepPanel>
       );
       ways = { next: "folders" };

@@ -148,7 +148,8 @@ def go_to(page: Page, step: str) -> None:
 
 
 def summary_row(page: Page, name: str) -> Locator:
-    """Return one row of what the last step sums up: Language, Art, Frame, Model, Lists, Sources."""
+    """Return one row of what the last step sums up: Language, Art, Frame, Model,
+    Lists, Sources."""
     return (
         page.get_by_role("list", name="Your setup")
         .get_by_role("listitem")

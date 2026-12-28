@@ -7,7 +7,7 @@ interface ScanProgressProps {
   onFrame: () => void;
 }
 
-/** The first scan as it goes on, which step 1 waits for. */
+/** The first scan as it goes on, which the folders wait for. */
 export default function ScanProgress({ found, onFrame }: ScanProgressProps) {
   const { scan } = useMessages(messages);
   return (

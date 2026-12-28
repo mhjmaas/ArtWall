@@ -7,5 +7,8 @@ export const en = {
     title: "Language",
     hint: "For everything in Artwall, and for what the Curator writes.",
   },
+  /** In the first step of the first-time setup, before a language could be found. */
+  noAnswer:
+    "Artwall does not answer yet. You can go on, and change the language later.",
   notChosen: (why: string) => `The language could not be changed. ${why}`,
 };

@@ -83,6 +83,13 @@ def step_language_not_kept(visit: Visit) -> None:
 
 
 @SETUP.screen
+def step_language_without_an_answer(visit: Visit) -> None:
+    visit.hold("**/api/language")
+    _step(visit, "language")
+    visit.page.get_by_role("alert").wait_for()
+
+
+@SETUP.screen
 def step_folders(visit: Visit) -> None:
     _step(visit, "folders")
 

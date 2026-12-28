@@ -123,7 +123,7 @@ export const en = {
   skip: "Skip for now",
   next: "Next",
   later: "Finish later",
-  /** The first step without any art. */
+  /** The step with the folders without any art. */
   firstPicture: {
     title: "Start with your first picture",
     fromDevice: {

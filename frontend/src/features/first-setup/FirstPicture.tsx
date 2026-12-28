@@ -3,7 +3,7 @@ import { sharedMessages } from "@/lib/language/messages";
 import { messages } from "./messages";
 import StepPanel from "./StepPanel";
 
-/** The first step without any art: the two ways to get the first picture. */
+/** The step with the folders without any art: the two ways to get the first picture. */
 export default function FirstPicture({ onAdd }: { onAdd: () => void }) {
   const { addPicture } = useMessages(sharedMessages).wall;
   const { firstPicture, noPictures } = useMessages(messages);

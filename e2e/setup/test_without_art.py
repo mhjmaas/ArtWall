@@ -71,7 +71,7 @@ def art_root(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def page(browser: Browser, art_root: Path, tmp_path: Path) -> Iterator[Page]:
-    """The first step on a computer, with an empty art root."""
+    """The step with the folders on a computer, with an empty art root."""
     with first_visit(browser, art_root, tmp_path / "data") as page:
         expect(heading(page)).to_have_text("Your art folder is empty")
         yield page

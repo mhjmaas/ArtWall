@@ -10,14 +10,20 @@ import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
 import { messages } from "./messages";
 
+interface LanguagePanelProps {
+  /** The user pressed one, also when it cannot be kept. */
+  onChosen?: () => void;
+}
+
 /** The choice of the language, which is saved for everybody as soon as it is made. */
-export default function LanguagePanel() {
+export default function LanguagePanel({ onChosen }: LanguagePanelProps) {
   const { language, choose } = useLanguage();
   const { part, notChosen } = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const [problem, setProblem] = useState<Error | null>(null);
   const change = (next: Language) => {
     setProblem(null);
+    onChosen?.();
     choose(next).catch((reason: unknown) => setProblem(asError(reason)));
   };
   return (

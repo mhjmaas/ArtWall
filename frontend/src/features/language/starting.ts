@@ -1,4 +1,4 @@
-import { isLanguage, type Language } from "./language";
+import { isLanguage, type Language } from "@/lib/language/language";
 
 export interface FoundLanguage {
   language: Language;

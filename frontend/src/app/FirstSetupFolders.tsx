@@ -13,7 +13,7 @@ interface FirstSetupFoldersProps {
   onAddAnother: (() => void) | null;
 }
 
-/** The folders to mark in the first step, loaded once the first scan is done. */
+/** The folders to mark in their step, loaded once the first scan is done. */
 export default function FirstSetupFolders({
   snapshot,
   onAddAnother,

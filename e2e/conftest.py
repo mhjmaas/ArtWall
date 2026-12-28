@@ -77,10 +77,10 @@ def searxng() -> Iterator[SearXNG]:
         yield searxng
 
 
-LIKE_EVERYBODY = {"reduced_motion": "reduce", "locale": "en-GB"}
+PAGE_DEFAULTS = {"reduced_motion": "reduce", "locale": "en-GB"}
 
 
-def hold_still(browser: Browser) -> None:
+def set_defaults(browser: Browser) -> None:
     """Make the browser's new pages and contexts speak English, ask for reduced motion,
     and wait at most WAIT_MS.
 
@@ -94,13 +94,13 @@ def hold_still(browser: Browser) -> None:
     make_page, make_context = browser.new_page, browser.new_context
 
     def new_page(*args: Any, **options: Any) -> Page:
-        options = LIKE_EVERYBODY | options
+        options = PAGE_DEFAULTS | options
         page = make_page(*args, **options)
         page.context.set_default_timeout(WAIT_MS)
         return page
 
     def new_context(*args: Any, **options: Any) -> BrowserContext:
-        options = LIKE_EVERYBODY | options
+        options = PAGE_DEFAULTS | options
         context = make_context(*args, **options)
         context.set_default_timeout(WAIT_MS)
         return context
@@ -118,7 +118,7 @@ def browser() -> Iterator[Browser]:
         except PlaywrightError as error:
             pytest.skip(f"Chromium is not available: {error}")
         else:
-            hold_still(browser)
+            set_defaults(browser)
             yield browser
             browser.close()
 

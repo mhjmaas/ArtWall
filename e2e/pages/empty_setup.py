@@ -12,7 +12,7 @@ from pages.first_setup import heading, press, step_count, summary_row
 
 
 def choose_first(page: Page, chosen: FilePayload | None = None) -> None:
-    """Choose a picture in the first step or the last one."""
+    """Choose a picture in the step with the folders or the last one."""
     button = page.get_by_role("button", name="Add a picture")
     choose(page, button, chosen or picture(800, 600))
     label(page).wait_for()

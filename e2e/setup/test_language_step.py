@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
-from playwright.sync_api import Browser, Page, expect
+from playwright.sync_api import Browser, Page, Route, expect
 
 from pages.first_setup import (
     go_to,
@@ -29,6 +29,7 @@ from pages.wall_menu import open_menu
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.server import running_server
 from support.told import refusal
+from support.waiting import released
 
 IN_ENGLISH = "Which language do you want?"
 IN_DUTCH = "Welke taal wil je gebruiken?"
@@ -218,3 +219,78 @@ def test_a_language_that_could_not_be_kept_is_told_and_can_be_chosen(
 
         expect(heading(page)).to_have_text(IN_DUTCH)
         expect(problem).to_have_count(0)
+
+
+def test_when_choosing_fails_too_it_is_told_once(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
+        page = browser.new_page(base_url=url, locale="nl-NL")
+        for address in ("**/api/language", "**/api/language/start"):
+            page.route(address, lambda route: route.abort())
+        page.goto("/", wait_until="domcontentloaded")
+        problem = page.get_by_role("alert")
+        expect(problem).to_have_count(1)
+
+        choice_of(page, "Nederlands").check(force=True)
+
+        expect(panel(page).get_by_role("alert")).to_be_visible()
+        expect(problem).to_have_count(1)
+
+
+def test_the_language_is_asked_again_when_the_step_was_not_kept(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """And not found meanwhile, or the step would be left out."""
+    with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
+        page = browser.new_page(base_url=url, locale="nl-NL")
+        page.route("**/api/first-setup/step", lambda route: route.abort())
+        page.goto("/", wait_until="domcontentloaded")
+        expect(heading(page)).to_have_text(IN_ENGLISH)
+        expect(page.get_by_role("alert")).to_be_visible()
+        assert page.request.get("/api/language").json()["is_chosen"] is False
+
+        page.unroute("**/api/first-setup/step")
+        page.reload(wait_until="domcontentloaded")
+        expect(heading(page)).to_have_text(IN_DUTCH)
+        expect(step_count(page)).to_have_text("Stap 1 van 7")
+
+
+@pytest.mark.parametrize(
+    "silent", ["**/api/language", "**/api/language/start", "**/api/first-setup/step"]
+)
+def test_without_an_answer_the_user_can_go_on(
+    browser: Browser, art_root: Path, tmp_path: Path, silent: str
+) -> None:
+    with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
+        page = browser.new_page(base_url=url, locale="nl-NL")
+        held: list[Route] = []
+        page.route(silent, held.append)
+        page.goto("/", wait_until="domcontentloaded")
+
+        expect(page.get_by_role("alert")).to_have_text(
+            "Artwall does not answer yet. You can go on, and change the language later."
+        )
+        expect(heading(page)).to_have_text(IN_ENGLISH)
+        press(page, "Next")
+        expect(heading(page)).to_have_text("Which folders hold art?")
+        expect(page.get_by_role("alert")).to_have_count(0)
+        press(page, "Back")
+        page.get_by_role("button", name="Finish later").click()
+        wait_for_artwork(page)
+
+
+def test_an_answer_that_comes_late_counts(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
+        page = browser.new_page(base_url=url, locale="nl-NL")
+        held: list[Route] = []
+        page.route("**/api/language/start", held.append)
+        page.goto("/", wait_until="domcontentloaded")
+        expect(page.get_by_role("alert")).to_be_visible()
+
+        released(page, held[0])
+
+        expect(heading(page)).to_have_text(IN_DUTCH)
+        expect(page.get_by_role("alert")).to_have_count(0)

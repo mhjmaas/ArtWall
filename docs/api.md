@@ -17,12 +17,12 @@ An Artwork ID, or the name of a saved search, a style, a tag, a collection, or a
 
 - `GET /api/language` returns the `chosen` language, which is `en` until somebody chooses, and those that are `offered`, each with its `code` and its own `name`, such as `{"code": "nl", "name": "Nederlands"}`. `is_chosen` is false until then, and `because_of_home_assistant` is the language that Artwall started in because Home Assistant was in it, or null. `works_lacking` is how many works of art have a title, a description, or notes, but not in the chosen language. An outdated one counts as none, there and in the others.
 - `PUT /api/language` accepts `{"language": "nl"}`, switches Artwall for everybody, and answers like `GET`. Another language than those returns status 422 with `language-not-offered`. The styles, tags, and collections then have their names in that language everywhere, also as options and sections, and are sorted by them. A switch is a new `snapshot`, which the events of the scan tell with the `language`.
+- `POST /api/language/start` accepts `{"language": "nl", "because_of_home_assistant": false}`, with the language that the first-time setup found, and answers like `GET`. It changes nothing when there is a choice already.
 
 **Names of styles, tags, and collections** come in the chosen language, or else in English, in any other one, or as a file told them. A name in a request can be in any language: with Dutch chosen, `tag=harbour` finds what `tag=haven` finds. When a name means two entries, it is the one that has it in the chosen language, then one that shows it for want of another, and then the older one.
 
 ## Starting over
 
-- `POST /api/language/start` accepts `{"language": "nl", "because_of_home_assistant": false}`, with the language that the first-time setup found, and answers like `GET`. It changes nothing when there is a choice already.
 - `POST /api/start-over` accepts `{"settings_too": false}`, which has to be told. It empties the catalog and starts the first-time setup and a scan, without waiting for the scan. With `true`, the Curator's model, the sources, the contact address, the language, and the Frames go too, with their keys. Pictures to add always go, but for one that is arriving or being saved right then. It first saves the catalog as `catalog-before-start-over.sqlite3` in the data folder, in place of an earlier copy, unless nobody did anything since the last time. Without that copy it returns status 500 with the code `catalog-not-copied`, and nothing has changed. With `not-everything-removed` (500), the catalog is empty, but another file could not be removed.
 
 ## Finding artwork

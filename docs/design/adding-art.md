@@ -6,7 +6,7 @@ It always starts with "Add a picture": the plus on [the ledge](ledge-and-menu.md
 
 ### In the first-time setup
 
-Adding has no step of its own there. The setup keeps its seven, and starting over opens the same ones. What they say follows from what there is (`useArtFound`):
+Adding has no step of its own there. The setup keeps its seven, and starting over opens the same ones, but for the language when the settings stay. What they say follows from what there is (`useArtFound`):
 
 | The folders | Question | Label |
 | --- | --- | --- |

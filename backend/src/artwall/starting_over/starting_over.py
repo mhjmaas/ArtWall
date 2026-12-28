@@ -1,5 +1,5 @@
 """Starting over: an empty catalog that the art is scanned into, and the first-time
-setup from its first step.
+setup from its beginning.
 
 The art is never touched, and neither are the thumbnails, which are named by what is in
 a picture and so fit the new catalog as well.

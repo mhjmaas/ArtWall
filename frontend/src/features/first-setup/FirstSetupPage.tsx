@@ -6,6 +6,7 @@ import { useRoomForCardFoot } from "@/hooks/useRoomForCardFoot";
 import type { Side } from "@/lib/motion";
 import StepCard from "./StepCard";
 import { messages } from "./messages";
+import type { StepPlace } from "./stepOrder";
 import type { StepWords } from "./stepWords";
 import { useWordsLeaving } from "./useWordsLeaving";
 
@@ -15,8 +16,8 @@ interface FirstSetupPageProps {
   /** The side that it comes from. Null when nothing is to move. */
   from: Side | null;
   words: StepWords;
-  /** Which step it is, and of how many. Null for a page between the steps. */
-  place: { number: number; count: number } | null;
+  /** Null for a page between the steps. */
+  place: StepPlace | null;
   /** The ways back and on. Without one, it is not offered. */
   onBack?: () => void;
   onSkip?: () => void;

@@ -1,5 +1,5 @@
-"""Art that leaves the art root again while the first-time setup is at its first step,
-which then starts from nothing, and later, when its drive may be away."""
+"""Art that leaves the art root again before the user is past the folders in the first-time
+setup, which then starts from nothing, and later, when its drive may be away."""
 
 from __future__ import annotations
 
@@ -42,10 +42,10 @@ def _failed(status: dict[str, Any]) -> bool:
 
 
 @pytest.mark.parametrize("opened", [True, False])
-def test_art_that_goes_at_the_first_step_leaves_nothing(
+def test_art_that_goes_before_the_folders_are_marked_leaves_nothing(
     client: TestClient, art_root: Path, opened: bool
 ) -> None:
-    """The address of the setup opens its first step without keeping that."""
+    """Also before anybody opened the setup."""
     if opened:
         _go_to(client, "folders")
 
@@ -55,7 +55,7 @@ def test_art_that_goes_at_the_first_step_leaves_nothing(
     assert (status["missing"], status["stale"]) == (2, False)
 
 
-def test_a_restart_at_the_first_step_finds_that_the_art_is_gone(
+def test_a_restart_before_that_finds_that_the_art_is_gone(
     client_factory: ClientFactory, settings: Settings, art_root: Path
 ) -> None:
     with client_factory() as client:

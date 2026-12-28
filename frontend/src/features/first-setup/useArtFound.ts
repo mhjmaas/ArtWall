@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { requestAddedTo } from "./api";
 import type { FirstScan } from "./useFirstScan";
 
-/** What there is to set up, which the first step and the last one tell about. */
+/** What there is to set up, which the step with the folders and the last one tell about. */
 export type ArtFound =
   /** The first scan goes on. */
   | { is: "scanning" }
