@@ -24,7 +24,7 @@ export const nl: typeof en = {
     artist: "Onbekend",
     description: "Wat is het weten waard over dit werk?",
     tags: "Tag toevoegen",
-    collections: "Aan een collectie toevoegen",
+    collections: "Collectie toevoegen",
   },
   suggestions: "Suggesties",
   addTag: (name) => `Tag “${name}” toevoegen`,

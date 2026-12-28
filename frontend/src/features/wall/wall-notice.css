@@ -13,4 +13,18 @@
     padding: 8px 14px 9px;
     overflow-wrap: anywhere;
   }
+
+  /* What to do about it goes below words that it would leave too little room. */
+  .wall-notice:has(> .text-link) {
+    flex-wrap: wrap;
+    row-gap: 0;
+
+    & > p {
+      flex: 1 1 12rem;
+    }
+
+    & > .text-link {
+      margin-inline-start: auto;
+    }
+  }
 }

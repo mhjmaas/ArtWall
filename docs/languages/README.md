@@ -34,6 +34,10 @@ So add names and titles with such words to `backend/tests/support/names_in_langu
 
 Try them on about 20 texts of Wikipedia, together with the lists of all other languages, because one can be taken for another. Every whole text has to be recognized. A rough list did that for eight languages, but not for Polish, Czech, and Hungarian, which needed a better one.
 
+## Whether it fits
+
+[The walk](../development.md#walk-through-every-screen) goes through every screen in a language as soon as it is offered. It finds English that was left behind and words that do not fit, and keeps a picture of each screen. A word that is the same as in English goes in `e2e/walk/same_words.py` with the reason, and a new language starts without any. No layout has a rule for one language: where words are longer, a button goes below the text beside it.
+
 ## Who reads it
 
 - **Somebody who speaks it natively reads all of it** before its first release, in [a spreadsheet](#reading-it-in-a-spreadsheet) with the English, the translation, where it appears, and an empty column for a better one. They also click through a trial version, because a word can be right in a table and wrong on a button.

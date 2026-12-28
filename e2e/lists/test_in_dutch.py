@@ -65,7 +65,7 @@ def test_in_dutch_the_lists_leave_no_english(
         question(page).get_by_role("button", name="Annuleren").click()
         page.get_by_role("button", name="Leeg beginnen").click()
         expect(question(page)).to_contain_text(
-            "stijlen verwijderen die geen werk heeft?"
+            "stijlen verwijderen die bij geen werk horen?"
         )
         page.get_by_role("button", name="Collecties", exact=True).click()
         expect(page.locator(".list-empty")).to_have_text(

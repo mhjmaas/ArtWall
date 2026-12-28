@@ -50,7 +50,7 @@ Only groups within a screen's width of the window are in the page. A place whose
 
 ## Labels and notices on the wall
 
-On the wall, `HangingLabel` shows the title and artist under an artwork that is pointed at or focused, and stays inside the screen. At the closest distance every artwork has one, at most as wide as its place, and pointing adds no other. `.wall-notice` is a small label by the ledge for changes in the art folder, a running scan, or an error while artwork hangs. For changes it keeps the same words from the first one until they are on the wall, because the scan itself is often too short to read. It also tells why an open artwork closed by itself, for 12 seconds, and as long "Artwall adds one picture at a time. Drop just one."
+On the wall, `HangingLabel` shows the title and artist under an artwork that is pointed at or focused, and stays inside the screen. At the closest distance every artwork has one, at most as wide as its place, and pointing adds no other. `.wall-notice` is a small label by the ledge for changes in the art folder, a running scan, or an error while artwork hangs, whose button goes below the words where it leaves less than 12rem beside it. For changes it keeps the same words from the first one until they are on the wall, because the scan itself is often too short to read. It also tells why an open artwork closed by itself, for 12 seconds, and as long "Artwall adds one picture at a time. Drop just one."
 
 ## Words on an empty wall
 

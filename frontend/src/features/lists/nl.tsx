@@ -103,13 +103,13 @@ export const nl: typeof en = {
     fromScratch: (list, unused) =>
       unused > 0
         ? {
-            title: `De ${counted(unused, nouns[list])} verwijderen die geen werk heeft?`,
+            title: `De ${counted(unused, nouns[list])} verwijderen die bij geen werk ${plural(unused, { one: "hoort", other: "horen" })}?`,
             text: "Die bij je werken horen, blijven. Je kunt dit niet ongedaan maken, maar je kunt de beginlijsten wel terughalen.",
             confirm: "Verwijderen",
             cancel: "Annuleren",
           }
         : {
-            title: `Elke ${nouns[list].one} heeft een werk.`,
+            title: `Elke ${nouns[list].one} hoort bij een werk.`,
             text: "Verwijder ze één voor één als je ze weg wilt hebben.",
             confirm: null,
             cancel: "Sluiten",

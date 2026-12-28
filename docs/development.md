@@ -81,6 +81,37 @@ uv run --project backend pytest backend/tests/lookup
 uv run --project e2e pytest e2e/detail/test_favorites.py
 ```
 
+## Walk through every screen
+
+One of the browser tests opens every screen in English and in each other language, with the same art, 390 and 1440 pixels wide. It finds English that was left behind, words that are cut off where the English is not, and buttons with more lines than in English. It takes about half a minute by itself:
+
+```bash
+node scripts/build-frontend-if-changed.mjs
+```
+
+```bash
+uv run --project e2e pytest e2e/walk
+```
+
+It tells all that it found at once, by the name of the screen, and keeps going when a screen cannot be reached. `e2e/walk/pictures/` has a picture of each, such as `wall/menu-390-nl.jpg` beside `wall/menu-390-en.jpg`. Look through them after changing words or a layout, because a word can fit and still read badly.
+
+**A new screen goes in the walk**, also a new message for what goes wrong. The screens are in `e2e/walk/screens/`, by the place where they are: an Artwall with some art, which its screens share. Write how to get there, in English, and end by waiting for what the screen is about:
+
+```python
+@WALL.screen
+def nothing_matches(visit: Visit) -> None:
+    visit.page.goto("/?q=nowhere", wait_until="domcontentloaded")
+    visit.page.get_by_role("button", name="Clear search and filters").wait_for()
+```
+
+- **The page is a new one each time**, and speaks English. The walk switches the language while the screen is open, so what the page does not say anew is found too.
+- **`@WALL.screen_on_a_phone`** is for what only a phone has, and for what closes when the window gets another width.
+- **What a screen changes in Artwall stays for the screens after it** in the same place. `visit.stage` has the art root, the museum, the model, and the TVs around it.
+- **A screen that needs another Artwall** gets a place of its own, `Place("name", …)`, which is added to `every_place.py`. Places run at the same time, so a place with more than about 30 screens is better split.
+- **Names** of works, folders, lists, sources, and Frames are left alone, because the walk asks Artwall for them. Others that are only on the screen go in the `names` of the place. A word that the other language has as well goes in `same_words.py`, with the reason.
+
+A new language is walked through as soon as it is offered.
+
 ## Read a translation
 
 `pnpm run translations nl` makes a spreadsheet with every text in English and in Dutch, for somebody who reads them. [Adding a language](languages/README.md#reading-it-in-a-spreadsheet) tells what to do with the answers.

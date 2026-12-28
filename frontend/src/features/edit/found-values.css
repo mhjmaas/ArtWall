@@ -77,6 +77,7 @@
 
   .found-from {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0 10px;
@@ -89,19 +90,19 @@
     align-items: center;
     gap: 5px;
     min-width: 0;
+    min-height: 24px;
   }
 
   /* The button goes below a name of which it would leave hardly anything. */
-  .found-from:has(.truncate) {
-    flex-wrap: wrap;
-
-    & .found-source {
-      flex: 1 1 5.5rem;
-    }
+  .found-from:has(.truncate) .found-source {
+    flex: 1 1 5.5rem;
   }
 
+  /* Whole below a small field, whose name is only a mark. */
   .found-from .found-action {
+    max-width: none;
     margin-inline: auto -8px;
+    white-space: nowrap;
   }
 
   .found-tags {

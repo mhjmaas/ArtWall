@@ -43,6 +43,7 @@ Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-th
 - **A comment above a message tells where it shows**, when its name does not. Whoever reads the translation sees that comment in [the spreadsheet](docs/languages/README.md#reading-it-in-a-spreadsheet), which has every message by itself.
 - **State keeps what happened, and not its words**, or they stay behind after a switch: keep an error with `asError`, and show it with `reasonOf(error, shared)`.
 - **A text from the server that is not in the language of the page** gets the `lang` of its own, by `useLangOf()`: `<h1 lang={langOf(artwork.title_language)}>`. What is loaded by name loads again when `useLanguage().served` changes, unless it follows the snapshot already.
+- **A new screen goes in the walk**, and so does a new message for what goes wrong. It opens each screen in every language, and finds words that were left in English or do not fit. [Developing Artwall](docs/development.md#walk-through-every-screen) tells how to add one.
 - **Dutch follows [`docs/languages/nl.md`](docs/languages/nl.md).** A word that is missing there is added to it.
 
 ### Codes
@@ -193,6 +194,7 @@ e2e/
   pages/          helpers for one part of the screen each, named as a user sees it (filter_drawer, wall_menu, lookup_panel, edit_form)
   support/        the art that tests hang: numbered walls, folder walls, described works; waiting for what a page does
   <feature>/      tests per frontend feature, mirroring frontend/src/features/ (wall/, filters/, detail/, edit/, …)
+  walk/           every screen in every language: their list, and what is wrong with them
   home_assistant/ behind a stand-in for Home Assistant: the prefix, and the address of the frame
   image/          the built image, only when ARTWALL_IMAGE names one
 ```

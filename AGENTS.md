@@ -109,7 +109,7 @@ uv run --project backend pytest backend/tests/<package>
 uv run --project e2e pytest e2e/<feature>
 ```
 
-Add `--lf` to rerun only what failed last time, and `-x` to stop at the first failure. `e2e/home_assistant/` runs Artwall behind a stand-in for Home Assistant, and `e2e/image/` tests a built image when `ARTWALL_IMAGE` names one. Browser tests use the built frontend: after changing `frontend/`, run `node scripts/build-frontend-if-changed.mjs` first. Run both full suites once before handing the work over, with `pnpm run test:backend` and `pnpm run test:e2e`, in the background so other work can go on. Both suites already use several cores, so run only one of them at a time.
+Add `--lf` to rerun only what failed last time, and `-x` to stop at the first failure. `e2e/walk/` opens every screen in every language, so a new screen goes in it (`docs/development.md`). `e2e/home_assistant/` runs Artwall behind a stand-in for Home Assistant, and `e2e/image/` tests a built image when `ARTWALL_IMAGE` names one. Browser tests use the built frontend: after changing `frontend/`, run `node scripts/build-frontend-if-changed.mjs` first. Run both full suites once before handing the work over, with `pnpm run test:backend` and `pnpm run test:e2e`, in the background so other work can go on. Both suites already use several cores, so run only one of them at a time.
 
 ## Version control
 

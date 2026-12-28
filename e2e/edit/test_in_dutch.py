@@ -136,7 +136,7 @@ def test_in_dutch_no_english_is_left(
             "Tags",
             "Tag toevoegen",
             "Collecties",
-            "Aan een collectie toevoegen",
+            "Collectie toevoegen",
             "Alleen in Artwall opgeslagen. Je bestand verandert nooit.",
             "Annuleren",
             "Opslaan",

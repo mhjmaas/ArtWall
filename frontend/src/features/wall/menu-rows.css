@@ -6,6 +6,21 @@
     flex: none;
   }
 
+  /* Words that say what is wrong are long. "Rescan" goes below them where it would leave
+     them too little room. */
+  .menu-row:has(small[data-trouble]) {
+    flex-wrap: wrap;
+    row-gap: 0;
+
+    & > .menu-words {
+      flex-basis: 12rem;
+    }
+
+    & > :last-child {
+      margin-inline-start: auto;
+    }
+  }
+
   /* The icon stands in line with the chevrons, and its square reaches further. */
   .menu-rescan {
     width: 44px;
