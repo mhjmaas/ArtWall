@@ -22,9 +22,7 @@ from artwall.core.text import tidy_name
 _Input = TypeVar("_Input", bound=BaseModel)
 
 
-def validated(
-    model: type[_Input], payload: object, context: object = None
-) -> _Input:
+def validated(model: type[_Input], payload: object, context: object = None) -> _Input:
     """Check a payload, telling what is wrong with each field."""
     try:
         return model.model_validate(payload, context=context)
@@ -41,14 +39,14 @@ def problem(message: str | ToldCode) -> PydanticCustomError:
 def tidy_text(value: object, line_breaks: bool = False) -> str:
     """Return text in the form that is stored, without surrounding spaces."""
     if not isinstance(value, str):
-        raise problem("Enter text.")
+        raise problem(told("text-expected"))
     text = value.replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
     for character in text:
         # Control characters, and halves of characters that cannot be stored.
         if unicodedata.category(character) in ("Cc", "Cs") and not (
             line_breaks and character == "\n"
         ):
-            raise problem("Remove the characters that cannot be shown.")
+            raise problem(told("characters-not-shown"))
     return text.strip() if line_breaks else tidy_name(text)
 
 

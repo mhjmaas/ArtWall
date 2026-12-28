@@ -12,10 +12,12 @@ from fastapi import HTTPException
 from artwall.artworks.origins import Origin
 from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
+from artwall.core.codes import ToldCode, told
 from artwall.editing.details import checked_details
 from artwall.lookup.recent_results import RecentResults
 from artwall.lookup.search import SourceResult
 from artwall.lookup.source import FieldMapping, Source
+from support.told_codes import told_of_fields
 
 LINK = "https://museum.example/harbor"
 FOUND = SourceResult(
@@ -62,10 +64,11 @@ def check(tmp_path: Path, recent: RecentResults) -> DetailsCheck:
     return partial(checked_details, catalog, recent)
 
 
-def problems(error: HTTPException) -> dict[str, str]:
+def problems(error: HTTPException) -> dict[str, ToldCode]:
     """Return what was wrong with each field."""
     assert error.status_code == 422
-    return {one["loc"][1]: one["msg"] for one in error.detail}  # type: ignore[index]
+    detail: Any = error.detail
+    return told_of_fields(detail)
 
 
 def test_details_are_tidied_without_an_artwork(check: DetailsCheck) -> None:
@@ -89,17 +92,17 @@ def test_details_are_tidied_without_an_artwork(check: DetailsCheck) -> None:
 @pytest.mark.parametrize(
     ("details", "expected"),
     [
-        ({"title": "x" * 501}, {"title": "Use at most 500 characters."}),
-        ({"year": 3000}, {"year": "Use a whole number from 1 to 2100."}),
-        ({"style": "Doodles"}, {"style": "Choose a style from the list, or none."}),
-        ({"tags": ["x" * 101]}, {"tags": "Use at most 100 characters for a name."}),
+        ({"title": "x" * 501}, {"title": told("text-too-long", most=500)}),
+        ({"year": 3000}, {"year": told("year-not-accepted", first=1, last=2100)}),
+        ({"style": "Doodles"}, {"style": told("style-not-in-list")}),
+        ({"tags": ["x" * 101]}, {"tags": told("name-too-long", most=100)}),
         (
             {"collections": ["bell\u0007"]},
-            {"collections": "Remove the characters that cannot be shown."},
+            {"collections": told("characters-not-shown")},
         ),
         (
             {"collections": [str(n) for n in range(101)]},
-            {"collections": "Use at most 100 names."},
+            {"collections": told("too-many-names", most=100)},
         ),
     ],
 )
@@ -107,7 +110,7 @@ def test_details_are_tidied_without_an_artwork(check: DetailsCheck) -> None:
 def test_problems_are_the_same_without_an_artwork(
     check: DetailsCheck,
     details: dict[str, Any],
-    expected: dict[str, str],
+    expected: dict[str, ToldCode],
     title_may_be_empty: bool,
 ) -> None:
     """No name is there already, so none may be anything."""
@@ -124,7 +127,7 @@ def test_only_who_allows_it_gets_an_empty_title(
     assert check({"title": title}, title_may_be_empty=True).changes == {"title": ""}
     with pytest.raises(HTTPException) as refused:
         check({"title": title})
-    assert problems(refused.value) == {"title": "Enter a title."}
+    assert problems(refused.value) == {"title": told("title-missing")}
 
 
 def test_found_values_have_their_source_without_an_artwork(

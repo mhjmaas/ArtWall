@@ -1,12 +1,16 @@
 import { useRef, type MouseEvent } from "react";
-import type { Fill, Proposal } from "@/features/edit/foundValues";
+import { useMessages } from "@/hooks/useMessages";
+import type {
+  Fill,
+  FoundField,
+  Proposal,
+} from "@/features/edit/foundValues";
+import { messages } from "@/features/edit/messages";
 import { CheckIcon } from "@/components/icons";
-import { fromWords } from "@/features/edit/shownOrigins";
 import { pressAway } from "@/lib/pressAway";
 
 interface FoundRowsProps {
-  /** The name of the field, as in "title". */
-  field: string;
+  field: FoundField;
   /** What the chosen result has instead. */
   proposal: Proposal | undefined;
   onUse: (proposal: Proposal) => void;
@@ -33,6 +37,7 @@ export default function FoundRows({
   narrow = false,
   saving,
 }: FoundRowsProps) {
+  const words = useMessages(messages);
   const rowsRef = useRef<HTMLDivElement>(null);
   const act =
     (action: () => void) => (event: MouseEvent<HTMLButtonElement>) =>
@@ -57,16 +62,18 @@ export default function FoundRows({
           {/* The field itself tells it to a screen reader. */}
           <span className="found-source" aria-hidden="true">
             <CheckIcon />
-            {!narrow && <span className="truncate">{fromWords(fill.source)}</span>}
+            {!narrow && (
+              <span className="truncate">{words.from(fill.origin)}</span>
+            )}
           </span>
           <button
             type="button"
             className="found-action"
-            aria-label={`Undo ${field}`}
+            aria-label={words.undoField[field]}
             aria-disabled={saving}
             onClick={act(onUndo)}
           >
-            Undo
+            {words.undo}
           </button>
         </div>
       )}
@@ -75,19 +82,17 @@ export default function FoundRows({
           <div className="found-text">
             {proposal.text}
             {proposal.isNewStyle && (
-              <span className="found-hint">
-                Not in your styles yet. Using it adds it.
-              </span>
+              <span className="found-hint">{words.newStyle}</span>
             )}
           </div>
           <button
             type="button"
             className="found-action"
-            aria-label={`Use this ${field}`}
+            aria-label={words.useFound[field]}
             aria-disabled={saving}
             onClick={act(() => onUse(proposal))}
           >
-            Use
+            {words.use}
           </button>
         </div>
       )}

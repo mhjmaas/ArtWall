@@ -1,9 +1,10 @@
 /** What is in a form with details, as this browser keeps it. */
 
-import { isKind } from "@/lib/completeArtwork";
+import { isKind, isOrigin, type Origin } from "@/lib/completeArtwork";
 import { isRecord, isStringArray } from "@/lib/guards";
 import type { Draft } from "./formStart";
 import {
+  isWork,
   NO_FILLS,
   type Fill,
   type FormValues,
@@ -68,43 +69,82 @@ function fillsFrom(value: unknown): FormValues["fills"] {
   const { fields, tags, collections = [] } = value;
   if (
     !isRecord(fields) ||
-    !Object.values(fields).every(isFill) ||
     !Array.isArray(tags) ||
-    !tags.every(isNameFill) ||
-    !Array.isArray(collections) ||
-    !collections.every(isNameFill)
+    !Array.isArray(collections)
   ) {
+    return NO_FILLS;
+  }
+  const fills = allOf(
+    Object.entries(fields).map(([field, one]) => {
+      const fill = fillFrom(one);
+      return fill && ([field, fill] as const);
+    }),
+  );
+  const tagFills = allOf(tags.map(nameFillFrom));
+  const collectionFills = allOf(collections.map(nameFillFrom));
+  if (!fills || !tagFills || !collectionFills) {
     // The values themselves are worth more than where they came from.
     return NO_FILLS;
   }
-  return { fields, tags: new Map(tags), collections: new Map(collections) };
+  return {
+    fields: Object.fromEntries(fills),
+    tags: new Map(tagFills),
+    collections: new Map(collectionFills),
+  };
 }
 
-function isFill(value: unknown): value is Fill {
-  return (
-    isFound(value) &&
-    "before" in value &&
-    isRecord(value.before) &&
-    typeof value.before.text === "string" &&
-    (value.before.fill === undefined || isFill(value.before.fill))
-  );
+function fillFrom(value: unknown): Fill | null {
+  const found = foundIn(value);
+  if (
+    !found ||
+    !isRecord(value) ||
+    !isRecord(value.before) ||
+    typeof value.before.text !== "string"
+  ) {
+    return null;
+  }
+  const { text, fill } = value.before;
+  const earlier = fill === undefined ? undefined : fillFrom(fill);
+  return earlier === null
+    ? null
+    : { ...found, before: { text, fill: earlier } };
 }
 
-function isNameFill(
-  value: unknown,
-): value is [string, FoundIn] {
-  return (
-    Array.isArray(value) &&
-    value.length === 2 &&
-    typeof value[0] === "string" &&
-    isFound(value[1])
-  );
+function nameFillFrom(value: unknown): [string, FoundIn] | null {
+  if (!Array.isArray(value) || typeof value[0] !== "string") {
+    return null;
+  }
+  const found = foundIn(value[1]);
+  return found && [value[0], found];
 }
 
-function isFound(value: unknown): value is FoundIn {
-  return (
-    isRecord(value) &&
-    typeof value.reference === "string" &&
-    typeof value.source === "string"
-  );
+function foundIn(value: unknown): FoundIn | null {
+  if (!isRecord(value) || typeof value.reference !== "string") {
+    return null;
+  }
+  const { reference, origin, source } = value;
+  if (isOrigin(origin)) {
+    return { reference, origin };
+  }
+  return typeof source === "string"
+    ? { reference, origin: olderOrigin(reference, source) }
+    : null;
+}
+
+/** An older Artwall kept the words that the form shows, which were in English. Only
+ * another work can have a value from its file, a user, or the Curator. */
+function olderOrigin(reference: string, source: string): Origin {
+  const types: Partial<Record<string, Origin["type"]>> = {
+    "Your file": "file",
+    You: "user",
+    Curator: "curator",
+  };
+  const type = isWork(reference) ? types[source] : undefined;
+  return type ? { type } : { type: "source", name: source };
+}
+
+/** Every value that can be read, or null when there is one that cannot. */
+function allOf<T>(values: (T | null)[]): T[] | null {
+  const read = values.filter((value) => value !== null);
+  return read.length === values.length ? read : null;
 }

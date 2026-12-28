@@ -1,11 +1,20 @@
 import { dutch } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 
-const { allCounted, plural } = dutch;
+const { allCounted, number, plural } = dutch;
 
 export const codes: CodeWords = {
   requests: {
     "not-accepted": "Dit kan Artwall niet gebruiken.",
+  },
+  forms: {
+    "text-expected": "Vul tekst in.",
+    "characters-not-shown":
+      "Haal de tekens weg die niet getoond kunnen worden.",
+    "text-too-long": ({ most }) => `Gebruik hoogstens ${number(most)} tekens.`,
+    "name-missing": "Vul een naam in.",
+    "key-not-accepted":
+      "Een sleutel heeft alleen letters, cijfers en leestekens, zonder spaties.",
   },
   wall: {
     "artwork-not-found": "Artwall heeft dit werk niet meer.",
@@ -52,6 +61,20 @@ export const codes: CodeWords = {
       "Het werk of een bestand ervan is veranderd, dus er is niets verwijderd. Probeer het opnieuw.",
     "files-not-deleted":
       "Artwall kon het werk niet verwijderen, omdat de bestanden niet gewijzigd konden worden.",
+  },
+  editing: {
+    "title-missing": "Vul een titel in.",
+    "year-not-accepted": ({ first, last }) =>
+      `Gebruik een heel getal van ${first} tot en met ${last}.`,
+    "kind-not-accepted": "Kies Kunst, AI-afbeelding of Overig.",
+    "names-expected": "Vul een lijst met namen in.",
+    "name-too-long": ({ most }) =>
+      `Gebruik hoogstens ${number(most)} tekens voor een naam.`,
+    "too-many-names": ({ most }) => `Gebruik hoogstens ${number(most)} namen.`,
+    "style-not-in-list": "Kies een stijl uit de lijst, of geen.",
+    "style-found-too-long-ago":
+      "Deze stijl is te lang geleden gevonden. Zoek hem opnieuw op, of kies er een uit de lijst.",
+    "nothing-to-save": "Er is niets om op te slaan.",
   },
   folders: {
     "folder-not-there": () => "Deze map zit niet in je kunstmap.",

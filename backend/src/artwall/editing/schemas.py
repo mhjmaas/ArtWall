@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.catalog.edit import FIRST_YEAR, LAST_YEAR, MAX_LENGTHS
+from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 from artwall.lookup.found_values import FoundInput
 
@@ -55,10 +56,10 @@ class DetailsInput(BaseModel):
                 return None
             terms: Terms = info.context
             if not terms.title_may_be_empty:
-                raise problem("Enter a title.")
+                raise problem(told("title-missing"))
         limit = MAX_LENGTHS.get(field)
         if limit and len(text) > limit:
-            raise problem(f"Use at most {limit:,} characters.")
+            raise problem(told("text-too-long", most=limit))
         return text
 
     @field_validator("year", mode="before")
@@ -68,14 +69,14 @@ class DetailsInput(BaseModel):
             return None
         # Python counts True as a whole number.
         if type(value) is not int or not FIRST_YEAR <= value <= LAST_YEAR:
-            raise problem(f"Use a whole number from {FIRST_YEAR} to {LAST_YEAR}.")
+            raise problem(told("year-not-accepted", first=FIRST_YEAR, last=LAST_YEAR))
         return value
 
     @field_validator("kind", mode="before")
     @classmethod
     def _check_kind(cls, value: object) -> object:
         if value is not None and value not in get_args(ArtworkKind):
-            raise problem("Choose Art, AI image, or Other.")
+            raise problem(told("kind-not-accepted"))
         return value
 
     @field_validator("tags", "collections", mode="before")
@@ -83,14 +84,14 @@ class DetailsInput(BaseModel):
     def _check_names(cls, value: object, info: ValidationInfo) -> tuple[str, ...]:
         """Check new names. Those that the artwork has already may be anything."""
         if not isinstance(value, list):
-            raise problem("Enter a list of names.")
+            raise problem(told("names-expected"))
         terms: Terms = info.context
         field = info.field_name or ""
         kept = terms.kept_names(field)
         names = [name if name in kept else tidy_text(name) for name in value]
         limit = MAX_LENGTHS[field]
         if any(len(name) > limit and name not in kept for name in names):
-            raise problem(f"Use at most {limit} characters for a name.")
+            raise problem(told("name-too-long", most=limit))
         if len(names) > max(MAX_NAMES, len(kept)):
-            raise problem(f"Use at most {MAX_NAMES} names.")
+            raise problem(told("too-many-names", most=MAX_NAMES))
         return tuple(name for name in names if name)

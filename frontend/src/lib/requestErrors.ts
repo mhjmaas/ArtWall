@@ -3,7 +3,7 @@
 import { isRecord } from "./guards";
 import { isToldCode } from "./language/codes/list";
 import { sharedMessages, type SharedMessages } from "./language/messages";
-import { inPlainWords, isTold } from "./told";
+import { inPlainWords, isTold, type Told } from "./told";
 
 // Without messages, these are in English, for parts whose words have not moved yet.
 
@@ -23,14 +23,14 @@ export class RequestError extends Error {
   }
 }
 
-/** Read what the server told about each field of a form that it did not accept. A
- * field can have words beside its code, for programmers. Only a form whose words have
- * not moved yet shows those. */
-export function fieldProblems(
+/** Read what the server told about each field of a form that it did not accept, to keep
+ * until it is shown. A field can have words beside its code, for programmers. */
+export function refusedFields(
   error: unknown,
-  messages?: SharedMessages,
-): Partial<Record<string, string>> {
-  const problems: Partial<Record<string, string>> = {};
+  /** Only for a form whose words have not moved yet, which shows those. */
+  wordsFirst = false,
+): Partial<Record<string, Told>> {
+  const refused: Partial<Record<string, Told>> = {};
   if (error instanceof RequestError && Array.isArray(error.detail)) {
     for (const problem of error.detail as unknown[]) {
       if (isRecord(problem) && Array.isArray(problem.loc)) {
@@ -39,16 +39,35 @@ export function fieldProblems(
           continue;
         }
         const oldWords = typeof problem.msg === "string" ? problem.msg : null;
-        if (isToldCode(problem) && (messages || oldWords === null)) {
-          problems[field] = inPlainWords(problem, messages);
+        if (isToldCode(problem) && !(wordsFirst && oldWords !== null)) {
+          refused[field] = problem;
         } else if (oldWords !== null) {
-          problems[field] = oldWords;
+          refused[field] = oldWords;
         }
       }
     }
   }
-  return problems;
+  return refused;
 }
+
+/** The same in words for the user. */
+export function fieldProblems(
+  error: unknown,
+  messages?: SharedMessages,
+): Partial<Record<string, string>> {
+  return inWords(refusedFields(error, messages === undefined), messages);
+}
+
+/** Say what was told about each field. */
+export const inWords = (
+  told: Partial<Record<string, Told>>,
+  messages?: SharedMessages,
+): Partial<Record<string, string>> =>
+  Object.fromEntries(
+    Object.entries(told).flatMap(([field, one]) =>
+      one === undefined ? [] : [[field, inPlainWords(one, messages)]],
+    ),
+  );
 
 export function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);

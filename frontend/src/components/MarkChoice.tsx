@@ -40,7 +40,7 @@ export default function MarkChoice({
       role="group"
       data-wrong={wrong || undefined}
     >
-      {KINDS.map(({ id: kind }) => {
+      {KINDS.map((kind) => {
         const chosen = held === kind;
         const followed = chosen && follows;
         return (

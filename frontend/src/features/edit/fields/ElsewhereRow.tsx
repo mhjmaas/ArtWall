@@ -1,8 +1,10 @@
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "@/features/edit/messages";
+import type { SingleField } from "@/lib/completeArtwork";
 import { pressAway } from "@/lib/pressAway";
 
 interface ElsewhereRowProps {
-  /** The name of the field, as in "title". */
-  field: string;
+  field: SingleField;
   /** What is stored now. Empty when it was cleared. */
   text: string;
   onUse: () => void;
@@ -16,18 +18,17 @@ export default function ElsewhereRow({
   onUse,
   saving,
 }: ElsewhereRowProps) {
+  const { elsewhere, use } = useMessages(messages);
   return (
     <div className="found-value">
       <div className="found-text">
-        {text || "Empty"}
-        <span className="found-hint">
-          Changed since your edit. Saving replaces it with yours.
-        </span>
+        {text || elsewhere.empty}
+        <span className="found-hint">{elsewhere.note}</span>
       </div>
       <button
         type="button"
         className="found-action"
-        aria-label={`Use the saved ${field}`}
+        aria-label={elsewhere.use[field]}
         aria-disabled={saving}
         onClick={(event) => {
           // The row goes away, so the keyboard goes on in the field.
@@ -37,7 +38,7 @@ export default function ElsewhereRow({
           pressAway(event, onUse, () => control);
         }}
       >
-        Use
+        {use}
       </button>
     </div>
   );

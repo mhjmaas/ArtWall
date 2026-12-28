@@ -15,12 +15,9 @@ import KindField from "@/features/edit/fields/KindField";
 import NamesField from "@/features/edit/fields/NamesField";
 import SuggestField from "@/features/edit/fields/SuggestField";
 import { kindText, type FolderKind } from "./folderKind";
+import { messages } from "./messages";
 import { fieldOrigin, namesOrigin } from "./shownOrigins";
 import type { DetailsForm } from "./useDetailsForm";
-
-const addTag = (name: string) => `Add tag “${name}”`;
-const addCollection = (name: string) => `Add collection “${name}”`;
-const addStyle = (name: string) => `Add style “${name}”`;
 
 interface DetailsFieldsProps {
   form: DetailsForm;
@@ -41,20 +38,21 @@ export default function DetailsFields({
   kindRef,
   chosen,
 }: DetailsFieldsProps) {
-  const { labels } = useMessages(sharedMessages);
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const toldId = useId();
   const { start, draft, fills, known, saving, review, problems, change } = form;
   const about = (field: SingleField) => {
     const elsewhere = form.elsewhere[field];
     return {
-      origin: fieldOrigin(start, field, review.changed.has(field)),
+      origin: fieldOrigin(start, field, review.changed.has(field), words),
       problem: problems[field],
       found: elsewhere !== undefined && review.changed.has(field) && (
         <ElsewhereRow
           field={field}
           text={
             field === "kind"
-              ? kindText(start.values.kind, folderKind)
+              ? kindText(start.values.kind, folderKind, words, shared)
               : elsewhere
           }
           onUse={() => change({ [field]: elsewhere })}
@@ -68,7 +66,7 @@ export default function DetailsFields({
     const shown = about(field);
     return {
       ...shown,
-      origin: fill ? { name: fill.source, hidden: true } : shown.origin,
+      origin: fill ? { name: words.origin(fill.origin), hidden: true } : shown.origin,
       found: (
         <>
           {shown.found}
@@ -120,13 +118,13 @@ export default function DetailsFields({
         )}
       </div>
       <div className="edit-row edit-row-title">
-        <EditField label="Title" {...aboutFound("title")}>
+        <EditField label={words.fields.title} {...aboutFound("title")}>
           {(control) => (
             <input
               {...control}
               className="edit-input"
               required={!start.titleMayBeEmpty}
-              placeholder={start.titleMayBeEmpty ? "No title yet" : undefined}
+              placeholder={start.titleMayBeEmpty ? words.empty.title : undefined}
               autoComplete="off"
               readOnly={saving}
               value={draft.title}
@@ -134,13 +132,13 @@ export default function DetailsFields({
             />
           )}
         </EditField>
-        <EditField label="Year" {...aboutFound("year", true)}>
+        <EditField label={words.fields.year} {...aboutFound("year", true)}>
           {(control) => (
             <input
               {...control}
               className="edit-input"
               inputMode="numeric"
-              placeholder="Unknown"
+              placeholder={words.empty.year}
               autoComplete="off"
               readOnly={saving}
               value={draft.year}
@@ -150,12 +148,12 @@ export default function DetailsFields({
         </EditField>
       </div>
       <div className="edit-row edit-row-artist">
-        <EditField label="Artist" {...aboutFound("artist")}>
+        <EditField label={words.fields.artist} {...aboutFound("artist")}>
           {(control) => (
             <ArtistField
               {...control}
               className="edit-input"
-              placeholder="Unknown"
+              placeholder={words.empty.artist}
               autoCapitalize="words"
               readOnly={saving}
               value={draft.artist}
@@ -164,15 +162,15 @@ export default function DetailsFields({
             />
           )}
         </EditField>
-        <EditField label="Style" {...aboutFound("style")}>
+        <EditField label={words.fields.style} {...aboutFound("style")}>
           {(control) => (
             <SuggestField
               {...control}
               className="edit-input select-field"
-              placeholder={labels.none.style}
+              placeholder={shared.labels.none.style}
               autoCapitalize="words"
               closed
-              addLabel={addStyle}
+              addLabel={words.addStyle}
               readOnly={saving}
               value={draft.style}
               names={known.styles}
@@ -191,13 +189,13 @@ export default function DetailsFields({
           )}
         </EditField>
       </div>
-      <EditField label="Description" {...aboutFound("description")}>
+      <EditField label={words.fields.description} {...aboutFound("description")}>
         {(control) => (
           <textarea
             {...control}
             className="edit-input"
             rows={chosen && !draft.description ? 2 : 4}
-            placeholder="What is worth knowing about this picture?"
+            placeholder={words.empty.description}
             readOnly={saving}
             value={draft.description}
             onChange={(event) => change({ description: event.target.value })}
@@ -205,15 +203,15 @@ export default function DetailsFields({
         )}
       </EditField>
       <NamesField
-        label="Tags"
-        origin={namesOrigin(start, "tags", tags, fills.tags)}
+        label={words.fields.tags}
+        origin={namesOrigin(start, "tags", tags, fills.tags, words)}
         problem={problems.tags}
         names={draft.tags}
         typed={draft.newTag}
         known={known.tags}
-        placeholder="Add a tag"
-        addLabel={addTag}
-        removeLabel={(name) => `Remove tag ${name}`}
+        placeholder={words.empty.tags}
+        addLabel={words.addTag}
+        removeLabel={words.removeTag}
         readOnly={saving}
         onChange={(names, newTag) => change({ tags: names, newTag })}
         found={
@@ -228,20 +226,21 @@ export default function DetailsFields({
         }
       />
       <NamesField
-        label="Collections"
+        label={words.fields.collections}
         origin={namesOrigin(
           start,
           "collections",
           collections,
           fills.collections,
+          words,
         )}
         problem={problems.collections}
         names={draft.collections}
         typed={draft.newCollection}
         known={known.collections}
-        placeholder="Add to a collection"
-        addLabel={addCollection}
-        removeLabel={(name) => `Remove from ${name}`}
+        placeholder={words.empty.collections}
+        addLabel={words.addCollection}
+        removeLabel={words.removeCollection}
         readOnly={saving}
         onChange={(names, newCollection) =>
           change({ collections: names, newCollection })

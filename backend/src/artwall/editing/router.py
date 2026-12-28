@@ -6,12 +6,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException, Query
+from fastapi import APIRouter, Body, Query
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.edit import MAX_LENGTHS
 from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused
 from artwall.editing.details import checked_details
 from artwall.lookup.recent_results import RecentResults
 
@@ -41,13 +42,13 @@ def create_edit_router(
         file changed."""
         stored = catalog.find(artwork_id)
         if stored is None:
-            raise HTTPException(status_code=404, detail="Artwork not found")
+            raise refused(404, "artwork-not-found")
         edit = checked_details(catalog, recent, payload, stored=stored)
         if not edit.changes:
-            raise HTTPException(status_code=422, detail="There is nothing to save")
+            raise refused(422, "nothing-to-save")
         record = catalog.save_edit(stored.id, edit)
         if record is None:
-            raise HTTPException(status_code=404, detail="Artwork not found")
+            raise refused(404, "artwork-not-found")
         on_saved()
         return serialize(record)
 

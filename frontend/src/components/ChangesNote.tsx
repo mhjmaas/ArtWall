@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 interface ChangesNoteProps {
   count: number;
@@ -8,13 +10,11 @@ interface ChangesNoteProps {
 
 /** Counts the unsaved changes, between the two buttons on a form's ledge. */
 export default function ChangesNote({ count, children }: ChangesNoteProps) {
+  const { unsaved } = useMessages(sharedMessages).forms;
   if (count === 0) {
     return <span className="max-sm:sr-only">{children}</span>;
   }
-  return (
-    <>
-      {count} {count === 1 ? "change" : "changes"}
-      <span className="max-sm:sr-only">, not saved yet</span>
-    </>
-  );
+  return unsaved(count, (words) => (
+    <span className="max-sm:sr-only">{words}</span>
+  ));
 }

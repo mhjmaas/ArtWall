@@ -7,10 +7,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from artwall.lookup import recent_results
 from support.edit_requests import SUNSET, USER, detail, save
 from support.fake_source import Museum
 from support.lookup_requests import find_bedroom, look_up
+from support.told_codes import refused_fields
 
 MUSEUM = {
     "type": "source",
@@ -76,18 +78,16 @@ def test_found_style_joins_the_list(client: TestClient, museum: Museum) -> None:
     found = find_bedroom(client, museum, style_title="Rinpa")
     artwork_id = detail(client)["id"]
 
-    def refusal(**changes: Any) -> str:
+    def refusal(**changes: Any) -> ToldCode:
         response = client.patch(f"/api/art/{artwork_id}", json=changes)
-        assert response.status_code == 422
-        message: str = response.json()["detail"][0]["msg"]
-        return message
+        return refused_fields(response)["style"]
 
     reference = {"style": found["reference"]}
-    from_list = "Choose a style from the list, or none."
+    from_list = told("style-not-in-list")
     assert refusal(style="Rinpa") == from_list
     assert refusal(style="Other", found=reference) == from_list
-    assert refusal(style="Rinpa", found={"style": "made-up"}).startswith(
-        "This style was found too long ago."
+    assert refusal(style="Rinpa", found={"style": "made-up"}) == told(
+        "style-found-too-long-ago"
     )
 
     saved = save(client, {"style": "Rinpa", "found": reference})

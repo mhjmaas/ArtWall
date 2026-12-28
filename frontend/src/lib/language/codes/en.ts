@@ -1,12 +1,20 @@
 import { english } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 
-const { allCounted, plural } = english;
+const { allCounted, number, plural } = english;
 
 /** What each code of the server says. */
 export const codes: CodeWords = {
   requests: {
     "not-accepted": "This is not something that Artwall can use.",
+  },
+  forms: {
+    "text-expected": "Enter text.",
+    "characters-not-shown": "Remove the characters that cannot be shown.",
+    "text-too-long": ({ most }) => `Use at most ${number(most)} characters.`,
+    "name-missing": "Enter a name.",
+    "key-not-accepted":
+      "A key has only letters, digits, and signs, without spaces.",
   },
   wall: {
     "artwork-not-found": "Artwall does not have this artwork any more.",
@@ -49,6 +57,20 @@ export const codes: CodeWords = {
       "The artwork or its files changed, so nothing was deleted. Try again.",
     "files-not-deleted":
       "Artwall could not delete the artwork because its files could not be changed.",
+  },
+  editing: {
+    "title-missing": "Enter a title.",
+    "year-not-accepted": ({ first, last }) =>
+      `Use a whole number from ${first} to ${last}.`,
+    "kind-not-accepted": "Choose Art, AI image, or Other.",
+    "names-expected": "Enter a list of names.",
+    "name-too-long": ({ most }) =>
+      `Use at most ${number(most)} characters for a name.`,
+    "too-many-names": ({ most }) => `Use at most ${number(most)} names.`,
+    "style-not-in-list": "Choose a style from the list, or none.",
+    "style-found-too-long-ago":
+      "This style was found too long ago. Look it up again, or choose one from the list.",
+    "nothing-to-save": "There is nothing to save.",
   },
   folders: {
     "folder-not-there": () => "This folder is not in your art folder.",

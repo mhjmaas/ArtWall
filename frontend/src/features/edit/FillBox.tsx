@@ -1,40 +1,34 @@
 import { useRef, type MouseEvent } from "react";
+import { useMessages } from "@/hooks/useMessages";
 import type { ChosenResult } from "./chosenResult";
+import { messages, type EditWords } from "./messages";
 import { pressAway } from "@/lib/pressAway";
 
-const counted = (count: number, one: string) =>
-  `${count} ${count === 1 ? one : `${one}s`}`;
-
 /** Tell first whether the form has anything of the result yet. */
-function outcomeOf({ result, proposals, tags, filled, othersFilled }: ChosenResult) {
-  const parts = [
-    filled.fields.length > 0 &&
-      `${counted(filled.fields.length, "field")} filled in`,
-    filled.tags.length > 0 && `${counted(filled.tags.length, "tag")} added`,
-  ].filter(Boolean);
-  if (parts.length > 0) {
-    return `${parts.join(" and ")} from ${result.source}.`;
+function outcomeOf(
+  { result, proposals, tags, filled, othersFilled }: ChosenResult,
+  words: EditWords["result"],
+): string | null {
+  const taken = { fields: filled.fields.length, tags: filled.tags.length };
+  if (taken.fields + taken.tags > 0) {
+    return words.taken(taken, result.source);
   }
   if (proposals.length === 0 && tags.length === 0) {
     return null;
   }
-  return othersFilled
-    ? "Nothing of this result filled in yet."
-    : "Nothing filled in yet.";
+  return othersFilled ? words.nothingOfThisTaken : words.nothingTaken;
 }
 
-function differencesOf({ result, proposals, tags, filled }: ChosenResult): string {
-  const count = proposals.length;
-  if (count > 0) {
-    const values =
-      count === 1 ? "one value that differs" : `${count} values that differ`;
-    return `${result.source} has ${values} from yours.`;
+function differencesOf(
+  { result, proposals, filled }: ChosenResult,
+  words: EditWords["result"],
+): string {
+  if (proposals.length > 0) {
+    return words.differs(proposals.length, result.source);
   }
-  const rest =
-    tags.length > 0 ? " Its tags are under Tags, to add one at a time." : "";
   return filled.fields.length > 0
-    ? `Your details now match ${result.source}.${rest}`
-    : `${result.source} has nothing that differs from yours.${rest}`;
+    ? words.matches(result.source)
+    : words.nothingDiffers(result.source);
 }
 
 interface FillBoxProps {
@@ -45,10 +39,11 @@ interface FillBoxProps {
 
 /** What the chosen result has, and the ways to use more than one value at once. */
 export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
-  const { proposals, use, undoAll, filled, unsaved, saving } = chosen;
+  const words = useMessages(messages).result;
+  const { proposals, tags, use, undoAll, filled, unsaved, saving } = chosen;
   const boxRef = useRef<HTMLDivElement>(null);
   const empty = proposals.filter(({ fillsEmpty }) => fillsEmpty);
-  const outcome = outcomeOf(chosen);
+  const outcome = outcomeOf(chosen, words);
   const act = (action: () => void) => (event: MouseEvent<HTMLButtonElement>) =>
     pressAway(event, action, () => boxRef.current);
 
@@ -56,8 +51,10 @@ export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
     <div ref={boxRef} className="fill-box outline-none" tabIndex={-1}>
       <p role="status">
         {outcome && <b className="fill-outcome">{outcome}</b>}{" "}
-        {unsaved && !besideForm && "Not saved yet. "}
-        {differencesOf(chosen)} {chosen.note}
+        {unsaved && !besideForm && `${words.notSaved} `}
+        {differencesOf(chosen, words)}{" "}
+        {proposals.length === 0 && tags.length > 0 && `${words.tagsLeft} `}
+        {chosen.note}
       </p>
       {empty.length > 0 && (
         <button
@@ -66,9 +63,7 @@ export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
           aria-disabled={saving}
           onClick={act(() => use(empty))}
         >
-          {empty.length === 1
-            ? "Fill the empty field"
-            : `Fill the ${empty.length} empty fields`}
+          {words.fillEmpty(empty.length)}
         </button>
       )}
       {proposals.length > empty.length && (
@@ -78,7 +73,7 @@ export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
           aria-disabled={saving}
           onClick={act(() => use(proposals))}
         >
-          Use everything found
+          {words.useAll}
         </button>
       )}
       {/* A single one has its own way back in the form. */}
@@ -89,7 +84,7 @@ export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
           aria-disabled={saving}
           onClick={act(undoAll)}
         >
-          Undo all
+          {words.undoAll}
         </button>
       )}
     </div>

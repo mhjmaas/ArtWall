@@ -22,8 +22,11 @@ export interface Session extends FormValues {
   tried: boolean;
   /** What the server did not accept, until the field changes. */
   refused: Problems;
+  /** Why a new style could not join the list, until another is chosen. */
+  styleError: Error | null;
   saving: boolean;
-  error: string | null;
+  /** Why it was not saved, when no field tells it. */
+  failure: Error | null;
 }
 
 /** What goes into the form to go on with what was in it before. */
@@ -38,8 +41,9 @@ export function newSession(start: FormStart): Session {
     elsewhere: {},
     tried: false,
     refused: {},
+    styleError: null,
     saving: false,
-    error: null,
+    failure: null,
   };
 }
 
@@ -72,7 +76,14 @@ export function changeSession(
   const refused: Problems = Object.fromEntries(
     Object.entries(session.refused).filter(([field]) => !changed.has(field)),
   );
-  return { ...session, draft, fills, refused, error: null };
+  return {
+    ...session,
+    draft,
+    fills,
+    refused,
+    styleError: changed.has("style") ? null : session.styleError,
+    failure: null,
+  };
 }
 
 /** Put another start under what a found value replaced, when that was the start. */

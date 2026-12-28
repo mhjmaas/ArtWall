@@ -33,6 +33,11 @@ export const en = {
     toWall: "Back to wall",
     wall: "Wall",
   },
+  /** The form with the details of an artwork. */
+  editing: {
+    title: "Edit details",
+    note: "Saved in Artwall only. Your picture file never changes.",
+  },
   /** Why an artwork closed by itself. */
   closed: {
     gone: "The artwork you had open is no longer in your art folder.",

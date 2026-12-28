@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan
 from support.fake_source import Museum
@@ -15,6 +16,7 @@ from support.files import file_snapshot
 from support.list_requests import add, remove, rename
 from support.lookup_requests import find_bedroom
 from support.pictures_to_add import described, name_for, picture, save, saved, sent
+from support.told_codes import refused_fields
 
 USER = {"type": "user"}
 FILE = {"type": "file"}
@@ -169,12 +171,12 @@ def test_a_value_has_the_source_that_really_told_it(
 
 
 @pytest.mark.parametrize(
-    ("details", "field", "message"),
+    ("details", "field", "problem"),
     [
-        ({"year": 3000}, "year", "Use a whole number from 1 to 2100."),
-        ({"title": "x" * 501}, "title", "Use at most 500 characters."),
-        ({"style": "Doodles"}, "style", "Choose a style from the list, or none."),
-        ({"tags": ["x" * 101]}, "tags", "Use at most 100 characters for a name."),
+        ({"year": 3000}, "year", told("year-not-accepted", first=1, last=2100)),
+        ({"title": "x" * 501}, "title", told("text-too-long", most=500)),
+        ({"style": "Doodles"}, "style", told("style-not-in-list")),
+        ({"tags": ["x" * 101]}, "tags", told("name-too-long", most=100)),
     ],
 )
 def test_nothing_is_added_when_a_field_is_not_right(
@@ -182,14 +184,12 @@ def test_nothing_is_added_when_a_field_is_not_right(
     settings: Settings,
     details: dict[str, Any],
     field: str,
-    message: str,
+    problem: ToldCode,
 ) -> None:
     before = file_snapshot(settings.art_root)
     id = sent(client, picture())["id"]
     answer = save(client, id, **details)
-    assert answer.status_code == 422
-    [problem] = answer.json()["detail"]
-    assert (problem["loc"], problem["msg"]) == (["body", field], message)
+    assert refused_fields(answer) == {field: problem}
     assert file_snapshot(settings.art_root) == before
     assert client.get("/api/art").json()["total"] == 3
     saved(client, id)

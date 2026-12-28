@@ -155,10 +155,7 @@ export default function AddingScreen({
           }
         });
       },
-      problemOf: (error) => {
-        work.failed(error);
-        return null;
-      },
+      onFailed: (error) => work.failed(error),
     });
   const ownKind = form?.draft.kind || null;
   const saving = form?.saving ?? false;

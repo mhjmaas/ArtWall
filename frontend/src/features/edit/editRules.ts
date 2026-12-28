@@ -34,6 +34,7 @@ export interface Review {
   /** Every field, also those that were left as they came. */
   values: DetailValues;
   changed: ReadonlySet<DetailField>;
+  /** The same as the server would tell. */
   problems: Problems;
 }
 
@@ -94,7 +95,7 @@ export function reviewDraft(
   ) => {
     const limit = MAX_LENGTHS[field];
     if (tooLong(text, limit)) {
-      problems[field] = `Use at most ${limit.toLocaleString("en-GB")} characters.`;
+      problems[field] = { code: "text-too-long", values: { most: limit } };
     }
   };
 
@@ -106,7 +107,7 @@ export function reviewDraft(
     changes.title = title;
     checkLength("title", title);
     if (!title && !titleMayBeEmpty) {
-      problems.title = "Enter a title.";
+      problems.title = { code: "title-missing", values: {} };
     }
   }
   const artist = tidyName(draft.artist);
@@ -118,7 +119,10 @@ export function reviewDraft(
   if (year !== String(original.year ?? "") || isTaken("year")) {
     changes.year = yearOf(year);
     if (year && changes.year === null) {
-      problems.year = `Use a whole number from ${FIRST_YEAR} to ${LAST_YEAR}.`;
+      problems.year = {
+        code: "year-not-accepted",
+        values: { first: FIRST_YEAR, last: LAST_YEAR },
+      };
     }
   }
   if (
@@ -130,7 +134,7 @@ export function reviewDraft(
     changes.style = listed ?? (style || null);
     // One from a source joins the list. While that has not loaded, the server tells.
     if (style && !listed && !fills.fields.style && known.styles.length > 0) {
-      problems.style = "Choose a style from the list, or none.";
+      problems.style = { code: "style-not-in-list", values: {} };
     }
   }
   if (draft.kind !== (original.kind ?? "")) {
@@ -159,8 +163,10 @@ export function reviewDraft(
         (name) => !original[field].includes(name),
       );
       if (added.some((name) => tooLong(name, MAX_LENGTHS[field]))) {
-        problems[field] =
-          `Use at most ${MAX_LENGTHS[field]} characters for a name.`;
+        problems[field] = {
+          code: "name-too-long",
+          values: { most: MAX_LENGTHS[field] },
+        };
       }
     }
   }

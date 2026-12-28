@@ -2,6 +2,13 @@
   "requests": {
     "not-accepted": {}
   },
+  "forms": {
+    "text-expected": {},
+    "characters-not-shown": {},
+    "text-too-long": { "most": 200 },
+    "name-missing": {},
+    "key-not-accepted": {}
+  },
   "wall": {
     "artwork-not-found": {},
     "after-not-accepted": {},
@@ -28,6 +35,17 @@
   "deleting": {
     "artwork-changed": {},
     "files-not-deleted": {}
+  },
+  "editing": {
+    "title-missing": {},
+    "year-not-accepted": { "first": 1, "last": 2100 },
+    "kind-not-accepted": {},
+    "names-expected": {},
+    "name-too-long": { "most": 100 },
+    "too-many-names": { "most": 100 },
+    "style-not-in-list": {},
+    "style-found-too-long-ago": {},
+    "nothing-to-save": {}
   },
   "folders": {
     "folder-not-there": { "folder": "Albums/Nested" }

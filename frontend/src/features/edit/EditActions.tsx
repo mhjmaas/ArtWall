@@ -1,6 +1,8 @@
 import ChangesNote from "@/components/ChangesNote";
 import LeaveQuestion from "@/components/LeaveQuestion";
+import { useMessages } from "@/hooks/useMessages";
 import DraftQuestion from "./DraftQuestion";
+import { messages } from "./messages";
 import type { EditForm } from "./useEditing";
 
 interface EditActionsProps {
@@ -15,13 +17,14 @@ interface EditActionsProps {
  * form, or are the whole ledge in smaller windows.
  */
 export default function EditActions({ formId, form, onBack }: EditActionsProps) {
+  const words = useMessages(messages);
   const { saving, guard, error } = form;
   const count = form.review.changed.size;
   return (
     <>
       {onBack ? (
         <button type="button" className="button" onClick={onBack}>
-          Back
+          {words.back}
         </button>
       ) : (
         <>
@@ -31,10 +34,10 @@ export default function EditActions({ formId, form, onBack }: EditActionsProps) 
             aria-disabled={saving}
             onClick={guard.requestLeave}
           >
-            Cancel
+            {words.cancel}
           </button>
           <p role="status" className="edit-count">
-            <ChangesNote count={count}>No changes yet</ChangesNote>
+            <ChangesNote count={count}>{words.noChanges}</ChangesNote>
           </p>
           <button
             type="submit"
@@ -43,7 +46,7 @@ export default function EditActions({ formId, form, onBack }: EditActionsProps) 
             disabled={count === 0}
             aria-busy={saving}
           >
-            {saving ? "Saving…" : "Save details"}
+            {saving ? words.saving : words.save}
           </button>
         </>
       )}

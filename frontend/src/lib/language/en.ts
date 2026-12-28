@@ -1,4 +1,5 @@
 import { codes } from "./codes/en";
+import { en as forms } from "./forms/en";
 import { en as headings } from "./headings/en";
 import { en as labels } from "./labels/en";
 import { en as wall } from "./wall/en";
@@ -11,6 +12,7 @@ export const en = {
   codes,
   labels,
   headings,
+  forms,
   wall,
   tryAgain: "Try again",
   pictureUnavailable: "Picture unavailable",

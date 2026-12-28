@@ -7,18 +7,15 @@ import {
   isRecord,
   isStringArray,
 } from "./guards";
-import { fieldProblems } from "./requestErrors";
+import { refusedFields } from "./requestErrors";
+import type { Told } from "./told";
 import { isStatus, type CurationStatus } from "./curation";
 
-export const KINDS = [
-  { id: "art", name: "Art" },
-  { id: "ai-image", name: "AI image" },
-  { id: "other", name: "Other" },
-] as const;
-export type Kind = (typeof KINDS)[number]["id"];
+export const KINDS = ["art", "ai-image", "other"] as const;
+export type Kind = (typeof KINDS)[number];
 
 export const isKind = (value: unknown): value is Kind =>
-  KINDS.some(({ id }) => id === value);
+  KINDS.some((kind) => kind === value);
 
 /** Where a stored value came from. A source has a name and a link, and so has the
  * Curator for a description that it rewrote from a source's. */
@@ -116,7 +113,7 @@ export interface KindTold {
   wrong: boolean;
 }
 
-function isOrigin(value: unknown): value is Origin {
+export function isOrigin(value: unknown): value is Origin {
   return (
     isRecord(value) &&
     ORIGIN_TYPES.some((type) => type === value.type) &&
@@ -193,11 +190,11 @@ export function requestArtwork(
 }
 
 /** What is wrong with the value of each field. */
-export type Problems = Partial<Record<DetailField, string>>;
+export type Problems = Partial<Record<DetailField, Told>>;
 
-/** Read which fields the server did not accept, and why. */
-export function refusedFields(error: unknown): Problems {
-  const refused = fieldProblems(error);
+/** Read which details the server did not accept, and why. */
+export function refusedDetails(error: unknown): Problems {
+  const refused = refusedFields(error);
   return Object.fromEntries(
     [...SINGLE_FIELDS, ...NAME_FIELDS]
       .filter((field) => refused[field])

@@ -1,4 +1,6 @@
 import { useRef, useState, type MouseEvent } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "@/features/edit/messages";
 import { pressAway } from "@/lib/pressAway";
 
 // Sources can have dozens, the most useful ones first.
@@ -12,6 +14,7 @@ interface FoundTagsProps {
 
 /** The tags of the chosen result, to add one at a time. */
 export default function FoundTags({ tags, saving, onAdd }: FoundTagsProps) {
+  const words = useMessages(messages).foundTags;
   const [all, setAll] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
   const shown = all ? tags : tags.slice(0, FIRST_SHOWN);
@@ -28,7 +31,7 @@ export default function FoundTags({ tags, saving, onAdd }: FoundTagsProps) {
       ref={boxRef}
       className="outline-none"
       role="group"
-      aria-label="Found tags"
+      aria-label={words.name}
       tabIndex={-1}
     >
       {tags.length > 0 && (
@@ -38,7 +41,7 @@ export default function FoundTags({ tags, saving, onAdd }: FoundTagsProps) {
               key={tag}
               type="button"
               className="found-action"
-              aria-label={`Add tag ${tag}`}
+              aria-label={words.add(tag)}
               aria-disabled={saving}
               onClick={act(index, () => onAdd(tag))}
             >
@@ -51,7 +54,7 @@ export default function FoundTags({ tags, saving, onAdd }: FoundTagsProps) {
               className="found-action"
               onClick={act(FIRST_SHOWN, () => setAll(true))}
             >
-              Show all {tags.length}
+              {words.showAll(tags.length)}
             </button>
           )}
         </div>

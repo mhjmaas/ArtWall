@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 /** Where a value came from, as the form shows it. */
 export interface ShownOrigin {
@@ -43,6 +45,7 @@ export default function EditField({
   found,
   children,
 }: EditFieldProps) {
+  const { from, opensInNewTab } = useMessages(sharedMessages).forms;
   const id = useId();
   const originId = `${id}-origin`;
   const problemId = `${id}-problem`;
@@ -63,13 +66,13 @@ export default function EditField({
         </label>
         {origin && (
           <span id={originId} className={origin.hidden ? "sr-only" : "edit-origin"}>
-            <span className="sr-only">From: </span>
+            <span className="sr-only">{from} </span>
             {origin.link ? (
               <a
                 href={origin.link}
                 target="_blank"
                 rel="noopener noreferrer"
-                title={`${origin.name}, opens in a new tab`}
+                title={opensInNewTab(origin.name)}
               >
                 {origin.name}
               </a>

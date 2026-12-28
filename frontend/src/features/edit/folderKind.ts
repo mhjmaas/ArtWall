@@ -1,35 +1,38 @@
 /** What the field Kind shows while nobody chose a kind for the picture itself. */
 
-import { KINDS, type Kind } from "@/lib/completeArtwork";
+import type { Kind } from "@/lib/completeArtwork";
+import type { SharedMessages } from "@/lib/language/messages";
+import type { EditWords } from "./messages";
 
 export interface FolderKind {
   /** Null while no folder tells it. */
   kind: Kind | null;
-  /** Who tells it, as the field names where a value came from. */
-  from: string;
+  /** Who tells it. */
+  from: "folder" | "earlier-folder";
 }
 
 export const asItsFolder = (kind: Kind | null): FolderKind => ({
   kind,
-  from: "Its folder",
+  from: "folder",
 });
 
 /** An earlier folder says more than the one that a picture goes to. */
 export const asBefore = (kind: Kind): FolderKind => ({
   kind,
-  from: "Its earlier folder",
+  from: "earlier-folder",
 });
 
-/** The kind of one picture, and not of many as the filters name it. */
-const kindName = (kind: Kind) =>
-  KINDS.find(({ id }) => id === kind)?.name ?? kind;
-
 /** Say in words which kind it is. */
-export function kindText(own: Kind | null, folder: FolderKind | null): string {
+export function kindText(
+  own: Kind | null,
+  folder: FolderKind | null,
+  words: EditWords,
+  { markChoice: { picture } }: SharedMessages,
+): string {
   if (own) {
-    return kindName(own);
+    return picture.kinds[own];
   }
   return folder?.kind
-    ? `${kindName(folder.kind)}, as its folder`
-    : "As its folder";
+    ? picture.follows(picture.kinds[folder.kind])
+    : words.asItsFolder;
 }

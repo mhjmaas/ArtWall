@@ -1,7 +1,9 @@
 import type { ReactNode, Ref } from "react";
 import EditField, { type ShownOrigin } from "@/components/EditField";
 import MarkChoice from "@/components/MarkChoice";
+import { useMessages } from "@/hooks/useMessages";
 import type { FolderKind } from "@/features/edit/folderKind";
+import { messages } from "@/features/edit/messages";
 import type { Kind, KindTold } from "@/lib/completeArtwork";
 
 interface KindFieldProps {
@@ -32,11 +34,14 @@ export default function KindField({
   ref,
   onChange,
 }: KindFieldProps) {
+  const words = useMessages(messages);
   const follows = value === "";
-  const itsFolder = folderKind.kind && { name: folderKind.from };
+  const itsFolder = folderKind.kind && {
+    name: words.kindFrom[folderKind.from],
+  };
   return (
     <EditField
-      label="Kind"
+      label={words.fields.kind}
       {...about}
       origin={follows ? itsFolder : about.origin}
       noteId={told?.words ? toldId : undefined}

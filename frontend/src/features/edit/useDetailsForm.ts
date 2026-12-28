@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
-import { reasonOf, RequestError } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import {
-  refusedFields,
+  asError,
+  inWords,
+  reasonOf,
+  RequestError,
+} from "@/lib/requestErrors";
+import {
+  refusedDetails,
   type CompleteArtwork,
-  type Problems,
+  type DetailField,
 } from "@/lib/completeArtwork";
 import type { FoundResult } from "@/lib/lookupApi";
 import { nameKey } from "@/lib/searchText";
@@ -22,6 +29,7 @@ import type { Draft, FormStart } from "./formStart";
 import {
   addFoundName,
   foundReferences,
+  fromResult,
   takeProposals,
   undoFill,
   undoResult,
@@ -31,6 +39,7 @@ import {
   type FoundReferences,
   type Proposal,
 } from "./foundValues";
+import { messages } from "./messages";
 import { fieldsOfWork, takeWork } from "./valuesOfWork";
 
 interface LitFields {
@@ -41,14 +50,14 @@ interface LitFields {
 
 /** What is in the form, and what can be done with it. */
 export interface DetailsForm
-  extends Omit<Session, "tried" | "refused" | "before"> {
+  extends Omit<Session, "tried" | "refused" | "styleError" | "before"> {
   known: KnownNames;
-  /** Why there is nothing to choose from. */
-  namesError: string | null;
+  /** There is nothing to choose from, because it could not be loaded. */
+  namesFailed: boolean;
   retryNames: () => void;
   review: Review;
-  /** The problems to show. */
-  problems: Problems;
+  /** The problems to show, in words. */
+  problems: Partial<Record<DetailField, string>>;
   /** Take over what the user typed. */
   change: (changes: Partial<Draft>) => void;
   /** Add a style to the list, and choose it. */
@@ -85,9 +94,9 @@ interface DetailsFormOptions<Saved> {
   ) => Promise<Saved>;
   /** Saved, also when the user has left the form meanwhile. Then it is not open. */
   onSaved: (saved: Saved, stillOpen: boolean) => void;
-  /** Say why it was not saved, unless the fields tell it. Null when something else on
-   * the page does. */
-  problemOf: (error: unknown) => string | null;
+  /** Not saved, for a reason that no field tells. Without this, it is the failure of
+   * the form. */
+  onFailed?: (error: unknown) => void;
 }
 
 export interface DetailsFormState {
@@ -115,8 +124,10 @@ export function useDetailsForm<Saved>({
   savesUnchanged,
   save: saveIt,
   onSaved,
-  problemOf,
+  onFailed,
 }: DetailsFormOptions<Saved>): DetailsFormState {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [kept, setSession] = useState<Session | null>(null);
   const session = open ? kept : null;
   const [stops, setStops] = useState(0);
@@ -176,7 +187,13 @@ export function useDetailsForm<Saved>({
     }
     const attempt = {};
     attemptRef.current = attempt;
-    update({ tried: true, saving: true, error: null, refused: {} });
+    update({
+      tried: true,
+      saving: true,
+      failure: null,
+      refused: {},
+      styleError: null,
+    });
     try {
       const saved = await saveIt(detailsOf(session), (start) =>
         detailsOf(withStart(session, start)),
@@ -184,13 +201,16 @@ export function useDetailsForm<Saved>({
       onSaved(saved, attemptRef.current === attempt);
     } catch (error: unknown) {
       if (attemptRef.current === attempt) {
-        const refused = refusedFields(error);
+        const refused = refusedDetails(error);
         const told = Object.keys(refused).length > 0;
         update({
           saving: false,
           refused,
-          error: told ? null : problemOf(error),
+          failure: told || onFailed ? null : asError(error),
         });
+        if (!told) {
+          onFailed?.(error);
+        }
         setStops((count) => count + 1);
       }
     }
@@ -207,11 +227,7 @@ export function useDetailsForm<Saved>({
       // Someone else added it meanwhile, which is as good.
       if (!(error instanceof RequestError && error.status === 409)) {
         if (addingRef.current === attempt) {
-          update({
-            refused: {
-              style: `The style could not be added. ${reasonOf(error)}`,
-            },
-          });
+          update({ styleError: asError(error) });
         }
         return;
       }
@@ -228,21 +244,27 @@ export function useDetailsForm<Saved>({
         fills: session.fills,
         elsewhere: session.elsewhere,
         saving: session.saving,
-        error: session.error,
+        failure: session.failure,
         known,
-        namesError:
-          loadedNames.error &&
-          `The filters could not be loaded. ${reasonOf(loadedNames.error)}`,
+        namesFailed: loadedNames.error !== null,
         retryNames: loadedNames.reload,
         review,
         problems: {
-          ...(session.tried ? review.problems : {}),
-          ...session.refused,
+          ...inWords(
+            {
+              ...(session.tried ? review.problems : {}),
+              ...session.refused,
+            },
+            shared,
+          ),
+          ...(session.styleError && {
+            style: words.styleNotAdded(reasonOf(session.styleError, shared)),
+          }),
         },
         change: (changes) => revise((values) => withTyped(values, changes)),
         addStyle: (name) => void chooseNewStyle(name),
         take: (result, proposals) => {
-          revise((values) => takeProposals(values, result, proposals));
+          revise((values) => takeProposals(values, fromResult(result), proposals));
           light(proposals.map(({ field }) => field));
         },
         lit,
@@ -251,7 +273,7 @@ export function useDetailsForm<Saved>({
         undoAll: ({ reference }) =>
           revise((values) => undoResult(values, reference)),
         addTag: (result, tag) =>
-          revise((values) => addFoundName(values, "tags", result, tag, known)),
+          revise((values) => addFoundName(values, "tags", fromResult(result), tag, known)),
         takeWork: (work) => {
           const { start } = session;
           light(fieldsOfWork(work, session, known));

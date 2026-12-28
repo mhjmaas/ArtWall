@@ -7,10 +7,12 @@ import {
   type Ref,
 } from "react";
 import { SearchIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
 import type { ChosenResult } from "./chosenResult";
 import DetailsFields from "./DetailsFields";
 import EditNotes from "./EditNotes";
 import FillBox from "./FillBox";
+import { messages } from "./messages";
 import type { KindTold } from "@/lib/completeArtwork";
 import type { FolderKind } from "./folderKind";
 import type { DetailsForm } from "./useDetailsForm";
@@ -69,6 +71,7 @@ export default function DetailsCard({
   foot,
   ref,
 }: DetailsCardProps) {
+  const words = useMessages(messages);
   const headingId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const { saving } = form;
@@ -111,7 +114,11 @@ export default function DetailsCard({
           onClick={onLookup}
         >
           <SearchIcon className="size-4.5" />
-          {lookupOpen ? "Close lookup" : chosen ? "Look again" : "Look it up"}
+          {lookupOpen
+            ? words.closeLookup
+            : chosen
+              ? words.lookAgain
+              : words.lookItUp}
         </button>
       </div>
       {first}

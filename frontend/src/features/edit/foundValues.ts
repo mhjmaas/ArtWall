@@ -1,6 +1,6 @@
 /** Taking values from a found result into the form, and back out of it. */
 
-import type { DetailChanges, NameField } from "@/lib/completeArtwork";
+import type { DetailChanges, NameField, Origin } from "@/lib/completeArtwork";
 import { spellingOf, withName, type KnownNames } from "./editRules";
 import type { Draft } from "./formStart";
 import type { FoundResult } from "@/lib/lookupApi";
@@ -15,11 +15,20 @@ export const FOUND_FIELDS = [
 ] as const;
 export type FoundField = (typeof FOUND_FIELDS)[number];
 
-/** The result or the work that has a value, with who told it. */
+/** The result or the work that has a value, with where it has that from. */
 export interface FoundIn {
   reference: string;
-  source: string;
+  origin: Origin;
 }
+
+/** What a result has comes from its source. */
+export const fromResult = ({
+  reference,
+  source,
+}: Pick<FoundResult, "reference" | "source">): FoundIn => ({
+  reference,
+  origin: { type: "source", name: source },
+});
 
 /** A found value in a field, with what was there before it. */
 export interface Fill extends FoundIn {
@@ -43,14 +52,18 @@ export const NO_FILLS: Fills = {
   collections: new Map(),
 };
 
-/** Whether a value is from another work, by its Artwork ID, and not from a result. */
-export const isFromWork = (fill: FoundIn | undefined): fill is FoundIn =>
-  fill?.reference.startsWith("sha256:") ?? false;
+/** Whether a reference is the Artwork ID of another work, and not that of a result. */
+export const isWork = (reference: string): boolean =>
+  reference.startsWith("sha256:");
 
-/** What there is to take values from: a result, or another work. */
-export type ValuesToTake = Pick<
+/** Whether a value is from another work, and not from a result. */
+export const isFromWork = (fill: FoundIn | undefined): fill is FoundIn =>
+  fill !== undefined && isWork(fill.reference);
+
+/** What there is to take from a result, or from another work. */
+type ValuesToTake = Pick<
   FoundResult,
-  "reference" | "source" | FoundField | "tags"
+  FoundField | "tags"
 >;
 
 /** What is typed, and what was found. */
@@ -77,7 +90,7 @@ export function searchWords({ title, artist }: Draft): string {
 
 /** List what a result has that the form does not, whatever the letter case. */
 export function proposalsFor(
-  result: Omit<ValuesToTake, "reference" | "source">,
+  result: ValuesToTake,
   draft: Draft,
   known: KnownNames,
 ): Proposal[] {
@@ -112,7 +125,7 @@ export function namesNotIn(names: string[], there: string[]): string[] {
 
 export function takeProposals(
   { draft, fills }: FormValues,
-  { reference, source }: FoundIn,
+  { reference, origin }: FoundIn,
   proposals: Proposal[],
 ): FormValues {
   const texts: Partial<Draft> = {};
@@ -120,7 +133,7 @@ export function takeProposals(
   for (const { field, text } of proposals) {
     const before = { text: draft[field], fill: fills.fields[field] };
     texts[field] = text;
-    fields[field] = { reference, source, before };
+    fields[field] = { reference, origin, before };
   }
   return { draft: { ...draft, ...texts }, fills: { ...fills, fields } };
 }
@@ -213,7 +226,7 @@ export function undoResult(
 export function addFoundName(
   { draft, fills }: FormValues,
   field: NameField,
-  { reference, source }: FoundIn,
+  { reference, origin }: FoundIn,
   name: string,
   known: KnownNames,
 ): FormValues {
@@ -221,7 +234,7 @@ export function addFoundName(
     draft: { ...draft, [field]: withName(draft[field], name, known[field]) },
     fills: {
       ...fills,
-      [field]: new Map(fills[field]).set(nameKey(name), { reference, source }),
+      [field]: new Map(fills[field]).set(nameKey(name), { reference, origin }),
     },
   };
 }

@@ -17,7 +17,6 @@ import {
   type Proposal,
 } from "./foundValues";
 import type { FormStart } from "./formStart";
-import { originName } from "./shownOrigins";
 
 /** What is in the form, with what it started from. */
 export type FormNow = FormValues & { start: FormStart };
@@ -89,7 +88,7 @@ export function takeWork(
   const { id: reference, origins } = work;
   const from = (origin: Origin | null | undefined) => ({
     reference,
-    source: originName(origin ?? { type: "file" }),
+    origin: origin ?? { type: "file" as const },
   });
   let next: FormValues = values;
   for (const proposal of proposals) {

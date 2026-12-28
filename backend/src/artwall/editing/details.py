@@ -8,6 +8,7 @@ from typing import Any
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.edit import ArtworkEdit, EditedFields
 from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 from artwall.core.form_input import refused_field, validated
 from artwall.editing.schemas import DetailsInput, Terms
 from artwall.lookup.found_values import FoundValues
@@ -46,9 +47,5 @@ def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput)
     if found.has("style", style):
         return style
     if details.found.style and not found.is_known("style"):
-        raise refused_field(
-            "style",
-            "This style was found too long ago. Look it up again, or choose one from "
-            "the list.",
-        )
-    raise refused_field("style", "Choose a style from the list, or none.")
+        raise refused_field("style", told("style-found-too-long-ago"))
+    raise refused_field("style", told("style-not-in-list"))

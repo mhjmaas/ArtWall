@@ -44,22 +44,25 @@
   }
 
   /* What was found for a field hangs right under its control. */
+  /* The button goes below the value where the longest word leaves no room for it. */
   .found-value {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
-    justify-content: space-between;
-    gap: 12px;
+    justify-content: flex-end;
+    gap: 0 12px;
     padding: 7px 4px 7px 12px;
     background: var(--color-note);
   }
 
   /* A long description scrolls, so that the form stays a form. */
   .found-text {
+    flex: 1 1 min-content;
     overflow-y: auto;
     min-width: 0;
     max-height: 9.5rem;
     padding: 3px 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     white-space: pre-line;
     scrollbar-color: var(--surface-soft) transparent;
     scrollbar-width: thin;

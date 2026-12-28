@@ -1,17 +1,18 @@
 import QuestionDialog from "@/components/QuestionDialog";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 import type { DraftOffer } from "./useDraft";
 
 /** Asks what to do with edits from before, once the form opens again. */
 export default function DraftQuestion({ count, goOn, drop }: DraftOffer) {
-  const [changes, them] =
-    count === 1 ? ["1 change", "it"] : [`${count} changes`, "them"];
+  const words = useMessages(messages).draft;
   return (
     <QuestionDialog
-      title="Go on with your changes?"
-      text={`You made ${changes} here before, and did not save ${them}.`}
-      keepLabel="Go on"
+      title={words.title}
+      text={words.text(count)}
+      keepLabel={words.goOn}
       onKeep={goOn}
-      confirmLabel={`Drop ${them}`}
+      confirmLabel={words.drop(count)}
       onConfirm={drop}
     />
   );

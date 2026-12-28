@@ -34,6 +34,10 @@ export const nl: typeof en = {
     toWall: "Terug naar de muur",
     wall: "Muur",
   },
+  editing: {
+    title: "Gegevens bewerken",
+    note: "Alleen in Artwall opgeslagen. Je bestand verandert nooit.",
+  },
   closed: {
     gone: "Het werk dat je open had, zit niet meer in je kunstmap.",
     unmatched:

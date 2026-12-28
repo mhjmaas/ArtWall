@@ -1,4 +1,6 @@
 import { useRef } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import CheckMark from "./CheckMark";
 
 interface ConnectionBoxProps {
@@ -9,7 +11,7 @@ interface ConnectionBoxProps {
   wordsId?: string;
   /** Offered while there is trouble. */
   onTryAgain?: () => void;
-  /** What the button for that says. */
+  /** What the button for that says, when it is more than to try again. */
   tryAgain?: string;
   /** Another thing to do about it, in any state. The next step is a button. */
   action?: { label: string; next?: boolean; onPress: () => void };
@@ -23,13 +25,17 @@ export default function ConnectionBox({
   more,
   wordsId,
   onTryAgain,
-  tryAgain = "Try again",
-  action = state === "trouble" && onTryAgain
-    ? { label: tryAgain, onPress: onTryAgain }
-    : undefined,
+  tryAgain,
+  action,
 }: ConnectionBoxProps) {
+  const shared = useMessages(sharedMessages);
   const boxRef = useRef<HTMLDivElement>(null);
   const trouble = state === "trouble";
+  const offered =
+    action ??
+    (trouble && onTryAgain
+      ? { label: tryAgain ?? shared.tryAgain, next: false, onPress: onTryAgain }
+      : null);
   return (
     <div
       ref={boxRef}
@@ -50,17 +56,17 @@ export default function ConnectionBox({
       <div id={wordsId} role="status" className="connection-words">
         <b>{title}</b> {more && <small>{more}</small>}
       </div>
-      {action && (
+      {offered && (
         <button
           type="button"
-          className={action.next ? "button button-filled" : "text-link"}
+          className={offered.next ? "button button-filled" : "text-link"}
           onClick={() => {
             // The button goes away while it tries.
             boxRef.current?.focus();
-            action.onPress();
+            offered.onPress();
           }}
         >
-          {action.label}
+          {offered.label}
         </button>
       )}
     </div>

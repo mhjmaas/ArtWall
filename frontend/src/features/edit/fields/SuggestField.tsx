@@ -7,6 +7,8 @@ import {
   type ComponentProps,
   type KeyboardEvent,
 } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "@/features/edit/messages";
 import { nameKey, searchable, tidyName, wordFinder } from "@/lib/searchText";
 
 // More than fit, and few enough to draw for every letter that is typed.
@@ -65,6 +67,7 @@ export default function SuggestField({
   readOnly,
   ...input
 }: SuggestFieldProps) {
+  const { suggestions } = useMessages(messages);
   const listId = useId();
   const listRef = useRef<HTMLUListElement>(null);
   // "all" was asked for without typing, whatever is in the field.
@@ -191,7 +194,7 @@ export default function SuggestField({
           ref={listRef}
           id={listId}
           role="listbox"
-          aria-label="Suggestions"
+          aria-label={suggestions}
           className="suggest-list"
           // The field keeps the focus, and an on-screen keyboard stays.
           onMouseDown={(event) => event.preventDefault()}

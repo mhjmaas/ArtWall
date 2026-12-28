@@ -7,7 +7,9 @@ import { searchWords } from "@/features/edit/foundValues";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import type { EditForm } from "@/features/edit/useEditing";
 import type { Lookup } from "@/features/lookup/useLookup";
+import { useMessages } from "@/hooks/useMessages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
+import { messages } from "./language/messages";
 
 interface EditPanelsProps {
   formId: string;
@@ -32,6 +34,7 @@ export default function EditPanels({
   sourcesHref,
   onOpenSources,
 }: EditPanelsProps) {
+  const words = useMessages(messages).editing;
   const { open, beside } = lookup;
   const focus = usePanelFocus(open, { startAtTop: true });
   const chosen = lookup.chosen && chosenResult(form, lookup.chosen, lookup.chosenNote);
@@ -41,8 +44,8 @@ export default function EditPanels({
         <DetailsCard
           ref={formRef}
           id={formId}
-          heading="Edit details"
-          note="Saved in Artwall only. Your picture file never changes."
+          heading={words.title}
+          note={words.note}
           form={form}
           folderKind={asItsFolder(form.original.folder_kind)}
           stops={stops}
