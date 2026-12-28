@@ -13,9 +13,9 @@ from urllib.parse import unquote
 
 from artwall.artworks.search_text import searchable
 from artwall.languages.words.together import in_all
-from artwall.lookup.found_text import clean_text, shortened
-from artwall.lookup.result import SourceResult
-from artwall.lookup.source import WikidataSites
+from artwall.lookup.results.found_text import clean_text, shortened
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     Fetch,
     answered,

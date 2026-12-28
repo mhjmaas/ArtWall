@@ -15,9 +15,9 @@ from fastapi.testclient import TestClient
 from artwall import __version__
 from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.search import search
-from artwall.lookup.source import STARTING_SOURCES, WIKIDATA, WikidataSites
+from artwall.lookup.sources.source import STARTING_SOURCES, WIKIDATA, WikidataSites
 from support.fake_source import BEDROOM, Museum, open_museum
 from support.fake_wikidata import open_wikidata
 from support.lookup_requests import (

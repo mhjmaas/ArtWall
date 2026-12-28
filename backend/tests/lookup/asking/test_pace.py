@@ -8,8 +8,8 @@ from itertools import pairwise
 
 import pytest
 
-from artwall.lookup.pace import BusyError, Pacer, Priority
-from artwall.lookup.source import Limits
+from artwall.lookup.asking.pace import BusyError, Pacer, Priority
+from artwall.lookup.sources.source import Limits
 
 
 async def starts(

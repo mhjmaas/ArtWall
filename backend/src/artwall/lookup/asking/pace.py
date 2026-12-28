@@ -14,7 +14,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from enum import IntEnum
 
-from artwall.lookup.source import Limits
+from artwall.lookup.sources.source import Limits
 
 FIRST_BUSY_SECONDS = 5.0
 """How long to wait after the first busy answer that does not say how long."""

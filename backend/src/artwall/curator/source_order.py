@@ -12,7 +12,7 @@ from artwall.core.codes import told
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import Step
 from artwall.lookup.by_artist.listed import artist_key
-from artwall.lookup.source import Source
+from artwall.lookup.sources.source import Source
 
 Where = Literal["sources", "wikiart", "wikipedia"]
 """Where a tool looks. The sources are those other than WikiArt and Wikipedia."""

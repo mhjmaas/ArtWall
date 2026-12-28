@@ -8,7 +8,7 @@ import pytest
 
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.source_order import SourceOrder, SwitchedOn
-from artwall.lookup.source import STARTING_SOURCES, WIKIART, WIKIPEDIA
+from artwall.lookup.sources.source import STARTING_SOURCES, WIKIART, WIKIPEDIA
 
 A_MUSEUM, ANOTHER, *_ = STARTING_SOURCES
 Ask = Callable[[SourceOrder, SwitchedOn], None]

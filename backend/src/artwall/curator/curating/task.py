@@ -23,7 +23,7 @@ from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
 from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
-from artwall.lookup.store import UnreadableSourcesError
+from artwall.lookup.sources.store import UnreadableSourcesError
 
 # The names and descriptions are the user's own words, or came from files.
 THE_LISTS = (

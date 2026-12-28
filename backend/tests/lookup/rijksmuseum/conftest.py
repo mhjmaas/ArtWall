@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.source import RIJKSMUSEUM, Limits, Source
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.sources.source import RIJKSMUSEUM, Limits, Source
 from support.fake_rijksmuseum import Rijksmuseum, open_rijksmuseum
 from support.lookup_requests import NO_WIKIDATA
 

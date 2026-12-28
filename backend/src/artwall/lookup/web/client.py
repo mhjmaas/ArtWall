@@ -6,10 +6,10 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
 
 from artwall.core.codes import told
-from artwall.lookup.client import HTML_TYPE, MAX_ANSWER_BYTES, SourceClient
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.client import HTML_TYPE, MAX_ANSWER_BYTES, SourceClient
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.pace import Priority
 from artwall.lookup.web.found import ReadPage
 from artwall.lookup.web.pages import decoded, read_html
 from artwall.lookup.web.sites import site_of, website

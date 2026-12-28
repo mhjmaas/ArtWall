@@ -17,7 +17,7 @@ from artwall.core.codes import refused
 from artwall.editing.details import checked_details, same_artist_changed
 from artwall.editing.schemas import SameArtistOut, SameArtistQuestionOut
 from artwall.languages.asked import AskedLanguage
-from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.results.recent import RecentResults
 
 
 def create_edit_router(

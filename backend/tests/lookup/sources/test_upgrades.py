@@ -9,10 +9,10 @@ from typing import Any
 
 import pytest
 
-from artwall.lookup.source import CLEVELAND_ID, RIJKSMUSEUM_ID, STARTING_SOURCES
-from artwall.lookup.store import SourceStore
+from artwall.lookup.sources.source import CLEVELAND_ID, RIJKSMUSEUM_ID, STARTING_SOURCES
+from artwall.lookup.sources.store import SourceStore
 
-RELEASED = Path(__file__).parents[1] / "settings" / "sources.json"
+RELEASED = Path(__file__).parents[2] / "settings" / "sources.json"
 MUSEUMS = ("art-institute-of-chicago", "the-met")
 COPY = "sources-before-upgrade.json"
 

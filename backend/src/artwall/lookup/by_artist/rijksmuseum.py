@@ -6,9 +6,9 @@ works only some are listed: the paintings first, because it has far more prints.
 
 from __future__ import annotations
 
+from artwall.lookup.asking.client import SourceClient
 from artwall.lookup.by_artist.listed import NOTHING, Listed, same_artist
 from artwall.lookup.by_artist.museums import MOST_DETAILED
-from artwall.lookup.client import SourceClient
 from artwall.lookup.rijksmuseum.search import (
     PAINTING,
     page_at,

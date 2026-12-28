@@ -32,7 +32,7 @@ from artwall.curator.curating.matching.overruled import (
 )
 from artwall.curator.curating.texts import plain
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 NO_STYLE = (
     "This work would have no style. Save the details again with everything else the"

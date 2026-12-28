@@ -6,9 +6,9 @@ from dataclasses import replace
 
 from artwall.core.codes import told
 from artwall.core.form_input import refused_field
-from artwall.lookup.etiquette import etiquette_of, limits_of
-from artwall.lookup.source import FieldMapping, Limits, Source
-from artwall.lookup.source_input import LimitsInput, TriedSourceInput
+from artwall.lookup.asking.etiquette import etiquette_of, limits_of
+from artwall.lookup.schemas import LimitsInput, TriedSourceInput
+from artwall.lookup.sources.source import FieldMapping, Limits, Source
 
 
 def paced(settings: LimitsInput, source: Source) -> Source:

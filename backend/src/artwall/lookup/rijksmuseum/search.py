@@ -22,8 +22,8 @@ from artwall.artworks.artist_names import JOINING_WORDS
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import SMALL_WORDS
 from artwall.core.codes import told
-from artwall.lookup.client import SourceClient
-from artwall.lookup.each import fetch_each
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.each import fetch_each
 from artwall.lookup.exceptions import SourceError
 from artwall.lookup.rijksmuseum.works import read_work
 

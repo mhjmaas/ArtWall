@@ -16,8 +16,8 @@ from artwall.curator.curating.texts import MAX_SOURCE_NAME
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.workbench import Workbench
-from artwall.lookup.found_text import shortened
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.found_text import shortened
+from artwall.lookup.results.recent import FoundResult
 
 LOOK_FIRST = f" {LOOK_AT_BOTH} Save only then."
 OTHER_ARTIST = (

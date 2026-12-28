@@ -14,7 +14,7 @@ from artwall.lookup.by_artist.details import (
     details_of,
     shared_details,
 )
-from artwall.lookup.picture import UnusablePictureError
+from artwall.lookup.results.picture import UnusablePictureError
 from support.paintings import as_file, brushwork
 
 Change = Callable[[Image.Image], Image.Image]

@@ -14,10 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.core.codes import ToldCode, told
-from artwall.lookup import client as source_client
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking import client as source_client
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.picture import fetch_small_picture
+from artwall.lookup.results.picture import fetch_small_picture
 from support.fake_source import BEDROOM, Answer, Museum, open_museum, run_test
 from support.lookup_requests import NO_WIKIDATA, museum_source
 

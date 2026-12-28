@@ -56,11 +56,11 @@ from artwall.language_choice.choice import LanguageChoice
 from artwall.language_choice.router import create_language_router
 from artwall.language_choice.store import LanguageStore
 from artwall.lists.router import create_list_router
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.results.recent import RecentResults
 from artwall.lookup.router import create_lookup_router, create_source_router
-from artwall.lookup.source import WikidataSites
-from artwall.lookup.store import SourceStore
+from artwall.lookup.sources.source import WikidataSites
+from artwall.lookup.sources.store import SourceStore
 from artwall.lookup.web.public_addresses import PublicOnly
 from artwall.lookup.web.router import create_web_search_router
 from artwall.lookup.web.search import WebSearch

@@ -13,7 +13,7 @@ from artwall.adding import waiting
 from artwall.adding.alike import making
 from artwall.core.config import Settings
 from artwall.lookup.by_artist.likeness import is_print, print_of
-from artwall.lookup.picture import UnusablePictureError
+from artwall.lookup.results.picture import UnusablePictureError
 from support.alike import hang, prints, prints_file, titles_like, wait_for_prints
 from support.client import ClientFactory, rescan
 from support.files import cache_files, make_huge_picture

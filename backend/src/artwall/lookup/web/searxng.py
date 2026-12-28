@@ -11,8 +11,8 @@ from itertools import zip_longest
 from typing import Any
 
 from artwall.core.codes import told
-from artwall.lookup.failing import TEMPORARY_STATUSES
-from artwall.lookup.source import Limits
+from artwall.lookup.asking.failing import TEMPORARY_STATUSES
+from artwall.lookup.sources.source import Limits
 from artwall.lookup.web.exceptions import (
     NothingThereError,
     NotJsonError,

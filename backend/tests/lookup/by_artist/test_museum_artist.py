@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from artwall.lookup.by_artist.listing import can_list
-from artwall.lookup.source import WIKIART, WIKIDATA, Source
+from artwall.lookup.sources.source import WIKIART, WIKIDATA, Source
 from support.artist_requests import Ask
 from support.fake_museums import (
     CHICAGO,

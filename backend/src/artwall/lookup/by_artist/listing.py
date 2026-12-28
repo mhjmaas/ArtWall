@@ -5,22 +5,27 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from artwall.core.text import tidy_name
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.by_artist.museums import is_known_museum, list_in_museum
 from artwall.lookup.by_artist.rijksmuseum import list_in_rijksmuseum
 from artwall.lookup.by_artist.wikiart import list_on_wikiart
 from artwall.lookup.by_artist.wikidata import list_on_wikidata
-from artwall.lookup.client import SourceClient
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
-from artwall.lookup.result import SourceResult
+from artwall.lookup.results.result import SourceResult
 from artwall.lookup.search import (
     read_from_rijksmuseum,
     read_from_wikiart,
     read_from_wikidata,
     read_result,
 )
-from artwall.lookup.source import RIJKSMUSEUM_ID, WIKIART_ID, WIKIDATA_ID, Source
+from artwall.lookup.sources.source import (
+    RIJKSMUSEUM_ID,
+    WIKIART_ID,
+    WIKIDATA_ID,
+    Source,
+)
 from artwall.lookup.wikiart.client import WikiArtClient
 
 _WHO = Priority.CURATOR

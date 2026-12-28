@@ -7,7 +7,7 @@ import unicodedata
 from html.parser import HTMLParser
 
 from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR
-from artwall.lookup.source import web_url
+from artwall.lookup.sources.source import web_url
 
 # More than any field takes, so that cleaning never has much to do.
 MAX_RAW_LENGTH = 50_000

@@ -14,8 +14,8 @@ from __future__ import annotations
 
 from typing import Any
 
-from artwall.lookup.result import NamedArtist
-from artwall.lookup.source import WikidataSites
+from artwall.lookup.results.result import NamedArtist
+from artwall.lookup.sources.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     Fetch,
     answered,

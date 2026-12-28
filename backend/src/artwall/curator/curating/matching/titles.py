@@ -32,8 +32,8 @@ from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.places import file_names_of
 from artwall.curator.workbench import Workbench
-from artwall.lookup.found_text import shortened
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.found_text import shortened
+from artwall.lookup.results.recent import FoundResult
 
 OTHER_TITLE = (
     "This result has another title than the file, which can be wrong, so only the"

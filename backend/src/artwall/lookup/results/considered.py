@@ -5,11 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from artwall.artworks.record import Candidate
-from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.result import SourceResult
-from artwall.lookup.settings import blank
-from artwall.lookup.source import Source
-from artwall.lookup.store import SourceNotFoundError, SourceStore
+from artwall.lookup.results.recent import RecentResults
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.settings import blank
+from artwall.lookup.sources.source import Source
+from artwall.lookup.sources.store import SourceNotFoundError, SourceStore
 
 
 @dataclass

@@ -27,8 +27,8 @@ from artwall.curator.tools.details import with_details, with_details_if_quick
 from artwall.curator.tools.references import reference_in
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.workbench import Workbench
-from artwall.lookup.in_languages import artist_told, titles_to_keep
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.in_languages import artist_told, titles_to_keep
+from artwall.lookup.results.recent import FoundResult
 
 ONLY_A_LEAD = (
     "This is a lead from the web, whose title is that of a page and not of the work."

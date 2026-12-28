@@ -11,7 +11,7 @@ from artwall.artworks.artist_names import same_artist
 from artwall.curator.curating.matching.confirmed import recognized_results
 from artwall.curator.curating.matching.titles import same_title
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 YEAR_FROM = (
     "This result names no year. Artwall saves the year {year}, which {source} has for the"

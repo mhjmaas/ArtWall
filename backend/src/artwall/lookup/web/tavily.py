@@ -9,9 +9,9 @@ from __future__ import annotations
 from typing import Any
 
 from artwall.core.codes import told
-from artwall.lookup.client import Answered
-from artwall.lookup.source import Limits
-from artwall.lookup.stored_key import StoredKey
+from artwall.lookup.asking.client import Answered
+from artwall.lookup.sources.source import Limits
+from artwall.lookup.sources.stored_key import StoredKey
 from artwall.lookup.web.exceptions import (
     CreditsSpentError,
     KeyRefusedError,

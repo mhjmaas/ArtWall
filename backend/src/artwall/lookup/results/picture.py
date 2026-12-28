@@ -10,10 +10,10 @@ from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 
 from artwall.core.codes import ToldError, told
-from artwall.lookup.client import SourceClient
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
-from artwall.lookup.source import Source
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
+from artwall.lookup.sources.source import Source
 from artwall.thumbnails.store import render_webp
 
 MAX_EDGE = 400

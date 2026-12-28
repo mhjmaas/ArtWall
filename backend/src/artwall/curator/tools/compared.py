@@ -15,9 +15,9 @@ from artwall.curator.steps import UNREADABLE, CouldNot, pictures_not_compared
 from artwall.curator.tools.art import ArtworkId, picture_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close, Compared, compare
-from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.result import SourceResult
-from artwall.lookup.source import Source
+from artwall.lookup.results.picture import UnusablePictureError
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import Source
 
 SEARCH_SECONDS = 20.0
 """How long the pictures of what one source found are compared, at most."""

@@ -20,10 +20,10 @@ from pydantic import TypeAdapter, ValidationError
 from typing_extensions import TypedDict
 
 from artwall.languages.offered import ENGLISH
+from artwall.lookup.asking.client import SourceClient
 from artwall.lookup.by_artist.listed import MAX_WORKS, NOTHING, Listed, same_artist
-from artwall.lookup.client import SourceClient
-from artwall.lookup.result import NamedArtist
-from artwall.lookup.source import WikidataSites
+from artwall.lookup.results.result import NamedArtist
+from artwall.lookup.sources.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     answered,
     api_address,

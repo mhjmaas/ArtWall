@@ -34,7 +34,7 @@ def language_told(origin: Origin, chosen: str, curators: str = NOT_KNOWN) -> str
     language that is told for it.
 
     A result of a source that marks its languages tells them itself, in
-    lookup/in_languages.py."""
+    lookup/results/in_languages.py."""
     if origin.type == "user":
         return chosen
     if origin.type == "curator":

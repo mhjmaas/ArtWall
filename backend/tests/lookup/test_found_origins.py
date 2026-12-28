@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.core.codes import ToldCode, told
-from artwall.lookup import recent_results
+from artwall.lookup.results import recent
 from support.edit_requests import SUNSET, USER, detail, save
 from support.fake_source import Museum
 from support.lookup_requests import find_bedroom, look_up
@@ -122,7 +122,7 @@ def test_references_do_not_last(
 ) -> None:
     """After a while, or many results, what was found counts as the user's."""
     found = find_bedroom(client, museum)
-    monkeypatch.setattr(recent_results, limit, value)
+    monkeypatch.setattr(recent, limit, value)
     source = client.get("/api/sources").json()["sources"][-1]
     look_up(client, source["id"])
     saved = save(

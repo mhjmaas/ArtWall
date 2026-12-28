@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from typing import Any
 from urllib.parse import quote
 
-from artwall.lookup.source import WikidataSites
+from artwall.lookup.sources.source import WikidataSites
 from artwall.lookup.wikidata.asking import value_at
 from artwall.lookup.wikidata.names import label_of, labels_of, titles_of
 

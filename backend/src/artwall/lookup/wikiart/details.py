@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
-from artwall.lookup.recent_results import FoundResult, RecentResults
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
+from artwall.lookup.results.recent import FoundResult, RecentResults
 from artwall.lookup.search import with_details
-from artwall.lookup.store import SourceStore
+from artwall.lookup.sources.store import SourceStore
 
 
 async def completed(

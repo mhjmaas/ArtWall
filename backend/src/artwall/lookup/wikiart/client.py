@@ -7,18 +7,18 @@ import json
 from urllib.parse import urlencode
 
 from artwall.core.codes import told
-from artwall.lookup.client import (
+from artwall.lookup.asking.client import (
     MAX_ANSWER_BYTES,
     Answered,
     SourceClient,
 )
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.etiquette import etiquette_of, limits_of
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.etiquette import etiquette_of, limits_of
+from artwall.lookup.asking.failing import TEMPORARY_STATUSES
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceBusyError, SourceError, SourceSpentError
-from artwall.lookup.failing import TEMPORARY_STATUSES
-from artwall.lookup.pace import Priority
-from artwall.lookup.source import Codes, Source
-from artwall.lookup.stored_key import StoredKey
+from artwall.lookup.sources.source import Codes, Source
+from artwall.lookup.sources.stored_key import StoredKey
 from artwall.lookup.wikiart.hours import HourSpentError
 from artwall.lookup.wikiart.sessions import KeysRefusedError
 

@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 
-from artwall.lookup import cache
-from artwall.lookup.cache import AnswerCache
+from artwall.lookup.asking import cache
+from artwall.lookup.asking.cache import AnswerCache
 
 DAY = 24 * 60 * 60
 

@@ -14,8 +14,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.lookup.result import SourceResult
-from artwall.lookup.source import Source
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import Source
 
 # For as long as somebody may have the form open, and for the lists of an artist's
 # works, of up to 2,000 each, of several tasks at the same time.

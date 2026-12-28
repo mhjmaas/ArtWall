@@ -16,26 +16,26 @@ from urllib.parse import quote
 import httpx
 
 from artwall.core.codes import told
-from artwall.lookup.answer_body import (
+from artwall.lookup.asking.answer_body import (
     GZIP,
     UNCOMPRESSED,
     RefusedAnswerError,
     read_body,
 )
-from artwall.lookup.cache import Kind
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.etiquette import PLAIN_USER_AGENT, etiquette_of
+from artwall.lookup.asking.cache import Kind
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.etiquette import PLAIN_USER_AGENT, etiquette_of
+from artwall.lookup.asking.failing import failed, refused_answer, refused_request
+from artwall.lookup.asking.pace import BusyError, Priority
 from artwall.lookup.exceptions import SourceBusyError
-from artwall.lookup.failing import failed, refused_answer, refused_request
-from artwall.lookup.pace import BusyError, Priority
-from artwall.lookup.source import (
+from artwall.lookup.sources.source import (
     KEY_HEADER,
     Source,
     is_website,
     server_of,
     web_url,
 )
-from artwall.lookup.stored_key import StoredKey
+from artwall.lookup.sources.stored_key import StoredKey
 
 REQUEST_SECONDS = 8.0
 """For one answer from beginning to end, with its redirects."""

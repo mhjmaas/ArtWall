@@ -1,4 +1,4 @@
-"""Checking the settings of a source as a user filled them in."""
+"""Checking what a user filled in to set up a source, and what a lookup asks for."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validat
 
 from artwall.core.codes import ToldCode, told
 from artwall.core.form_input import problem, tidy_text
-from artwall.lookup.contact import is_email_address
-from artwall.lookup.mapping import PLACE, is_mapping, is_path
-from artwall.lookup.source import KEY_HEADER, web_url
+from artwall.lookup.asking.contact import is_email_address
+from artwall.lookup.sources.mapping import PLACE, is_mapping, is_path
+from artwall.lookup.sources.source import KEY_HEADER, web_url
 
 MAX_NAME_LENGTH = 100
 MAX_SETTING_LENGTH = 2_000

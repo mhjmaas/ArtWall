@@ -6,9 +6,9 @@ from __future__ import annotations
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.curator.workbench import Library
-from artwall.lookup.etiquette import limits_of
-from artwall.lookup.source import Source
-from artwall.lookup.store import UnreadableSourcesError
+from artwall.lookup.asking.etiquette import limits_of
+from artwall.lookup.sources.source import Source
+from artwall.lookup.sources.store import UnreadableSourcesError
 from artwall.lookup.wikiart.client import WikiArtClient
 
 

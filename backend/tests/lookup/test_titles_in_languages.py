@@ -10,11 +10,11 @@ from typing import Any
 import pytest
 
 from artwall.languages.offered import NOT_KNOWN
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.in_languages import artist_told, titles_to_keep
-from artwall.lookup.recent_results import FoundResult, RecentResults
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.results.in_languages import artist_told, titles_to_keep
+from artwall.lookup.results.recent import FoundResult, RecentResults
 from artwall.lookup.search import search
-from artwall.lookup.source import WIKIDATA, WIKIPEDIA, Source, WikidataSites
+from artwall.lookup.sources.source import WIKIDATA, WIKIPEDIA, Source, WikidataSites
 from support.fake_wikidata import (
     Wikidata,
     in_wikipedia,

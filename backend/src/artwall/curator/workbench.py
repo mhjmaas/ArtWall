@@ -17,10 +17,10 @@ from artwall.curator.source_order import SourceOrder, SwitchedOn
 from artwall.curator.steps import Step
 from artwall.curator.unanswered import Unanswered
 from artwall.curator.web_task import WebTask
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.source import WIKIART_ID, WIKIPEDIA_ID
-from artwall.lookup.store import SourceStore
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.results.recent import RecentResults
+from artwall.lookup.sources.source import WIKIART_ID, WIKIPEDIA_ID
+from artwall.lookup.sources.store import SourceStore
 from artwall.lookup.web.search import WebSearch
 from artwall.thumbnails.store import ThumbnailStore
 

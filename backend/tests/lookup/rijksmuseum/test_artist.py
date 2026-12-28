@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import asyncio
 
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.by_artist.listing import ArtistWorks, can_list, works_by
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.source import Source
+from artwall.lookup.sources.source import Source
 from support.fake_rijksmuseum import Rijksmuseum, Work
 
 

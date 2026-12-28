@@ -24,7 +24,7 @@ from artwall.curator.tools.searching import Asked, answer_of, ask_each, identity
 from artwall.curator.unanswered import SECONDS_FOR_ANSWER, Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.exceptions import SourceSpentError
-from artwall.lookup.source import Source
+from artwall.lookup.sources.source import Source
 
 ROOM = MAX_ANSWER_CHARACTERS - 5_000
 """For what the sources have, beside what the answer to a save tells otherwise."""

@@ -15,7 +15,7 @@ from ipaddress import IPv4Address, IPv6Address, IPv6Network, ip_address
 
 import httpx
 
-from artwall.lookup.answer_body import RefusedAnswerError
+from artwall.lookup.asking.answer_body import RefusedAnswerError
 
 Resolve = Callable[[str, int], Awaitable[Sequence[str]]]
 """Returns the addresses of a name, for a port."""

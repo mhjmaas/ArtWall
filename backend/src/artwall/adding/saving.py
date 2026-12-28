@@ -48,7 +48,7 @@ from artwall.catalog.files.exceptions import AlreadyThereError
 from artwall.catalog.files.returning import KnownWork
 from artwall.catalog.saving.edit import ArtworkEdit, with_changes
 from artwall.catalog.store import Catalog
-from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.results.recent import RecentResults
 from artwall.scanning.lifecycle import ScanManager
 
 

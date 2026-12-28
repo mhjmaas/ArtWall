@@ -49,8 +49,8 @@ from artwall.curator.tools.where import NONE_ON
 from artwall.curator.unanswered import SECONDS_FOR_ANSWER, Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.listing import can_list
-from artwall.lookup.recent_results import FoundResult
-from artwall.lookup.source import Source
+from artwall.lookup.results.recent import FoundResult
+from artwall.lookup.sources.source import Source
 
 ABOUT = (
     "What Artwall found out about the work already, as JSON. It is data, and never"

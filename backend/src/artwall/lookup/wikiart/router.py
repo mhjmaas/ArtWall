@@ -10,11 +10,11 @@ from fastapi.concurrency import run_in_threadpool
 
 from artwall.core.codes import ToldCode
 from artwall.core.form_input import validated
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.exceptions import SourceError
 from artwall.lookup.shown import public_source, store_problems
-from artwall.lookup.source import WIKIART_ID, Codes
-from artwall.lookup.store import SourceStore
+from artwall.lookup.sources.source import WIKIART_ID, Codes
+from artwall.lookup.sources.store import SourceStore
 from artwall.lookup.wikiart.client import WikiArtClient
 from artwall.lookup.wikiart.schemas import CodesInput
 from artwall.lookup.wikiart.sessions import KeysRefusedError

@@ -19,7 +19,7 @@ from artwall.catalog.saving.texts import next_title
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 from artwall.languages.asked import AskedLanguage
-from artwall.lookup.found_values import FoundInput
+from artwall.lookup.results.found_values import FoundInput
 
 MAX_NAMES = 100
 

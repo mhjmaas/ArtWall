@@ -36,8 +36,8 @@ from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.web.reading import best_parts
 from artwall.curator.web_task import Lead, Named
 from artwall.curator.workbench import Workbench
-from artwall.lookup.found_text import clean_line, parse_year, shortened
-from artwall.lookup.result import SourceResult
+from artwall.lookup.results.found_text import clean_line, parse_year, shortened
+from artwall.lookup.results.result import SourceResult
 from artwall.lookup.web.found import ReadPage
 from artwall.lookup.web.sites import site_of, website
 from artwall.lookup.web.words import has_all_words, says, words_in

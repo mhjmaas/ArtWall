@@ -7,11 +7,11 @@ from typing import Any
 
 import pytest
 
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.result import SourceResult
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.results.result import SourceResult
 from artwall.lookup.rijksmuseum.works import read_work
 from artwall.lookup.search import search
-from artwall.lookup.source import Source
+from artwall.lookup.sources.source import Source
 from support.fake_rijksmuseum import Rijksmuseum, Work, concept, person, text
 
 

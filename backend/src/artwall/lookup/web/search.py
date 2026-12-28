@@ -15,8 +15,8 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
 
 from artwall.artworks.search_text import name_key
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.web import searxng, tavily
 from artwall.lookup.web.exceptions import (
     CreditsSpentError,

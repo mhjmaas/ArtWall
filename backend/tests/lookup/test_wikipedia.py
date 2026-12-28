@@ -16,11 +16,11 @@ from fastapi.testclient import TestClient
 from artwall.app import create_app
 from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.lookup.client import SourceClient
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.result import SourceResult
-from artwall.lookup.source import WIKIPEDIA, WikidataSites
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import WIKIPEDIA, WikidataSites
 from artwall.lookup.wikipedia.article import (
     MAX_TEXT,
     Article,

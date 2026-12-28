@@ -9,23 +9,23 @@ from typing import Any
 from artwall.artworks.search_text import name_key
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.each import fetch_each
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.cleveland import with_plain_artists
-from artwall.lookup.client import SourceClient
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.each import fetch_each
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.found_text import (
+from artwall.lookup.results.found_text import (
     clean_line,
     clean_text,
     parse_year,
     shortened,
     web_address,
 )
-from artwall.lookup.mapping import scalar_text, texts_for, values_at
-from artwall.lookup.pace import Priority
-from artwall.lookup.result import NamedArtist, SourceResult
+from artwall.lookup.results.result import NamedArtist, SourceResult
 from artwall.lookup.rijksmuseum.search import search_rijksmuseum
-from artwall.lookup.source import (
+from artwall.lookup.sources.mapping import scalar_text, texts_for, values_at
+from artwall.lookup.sources.source import (
     CLEVELAND_ID,
     RIJKSMUSEUM_ID,
     THE_MET_ID,

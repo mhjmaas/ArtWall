@@ -39,7 +39,7 @@ from artwall.curator.tools.lists import PLURALS
 from artwall.curator.tools.references import reference_in
 from artwall.curator.workbench import Workbench
 from artwall.languages.offered import ENGLISH
-from artwall.lookup.found_text import shortened
+from artwall.lookup.results.found_text import shortened
 
 TOO_LONG = (
     f"One of your texts is much too long. Each has at most {MAX_ACCEPTED:,} characters."

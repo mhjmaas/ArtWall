@@ -11,9 +11,9 @@ from weakref import WeakValueDictionary
 
 import httpx
 
-from artwall.lookup.cache import AnswerCache
-from artwall.lookup.contact import ContactStore
-from artwall.lookup.etiquette import (
+from artwall.lookup.asking.cache import AnswerCache
+from artwall.lookup.asking.contact import ContactStore
+from artwall.lookup.asking.etiquette import (
     PLAIN_USER_AGENT,
     WIKIDATA,
     etiquette_of,
@@ -22,8 +22,8 @@ from artwall.lookup.etiquette import (
     limits_of,
     pool_of,
 )
-from artwall.lookup.pace import Pacer, Pacers
-from artwall.lookup.source import (
+from artwall.lookup.asking.pace import Pacer, Pacers
+from artwall.lookup.sources.source import (
     WIKIART_ID,
     WIKIPEDIA_ID,
     Limits,
@@ -34,7 +34,7 @@ from artwall.lookup.source import (
     server_of,
     web_url,
 )
-from artwall.lookup.source import WIKIDATA as WIKIDATA_SOURCE
+from artwall.lookup.sources.source import WIKIDATA as WIKIDATA_SOURCE
 from artwall.lookup.web.public_addresses import PublicOnly
 from artwall.lookup.wikiart.hours import HourlyCount
 from artwall.lookup.wikiart.sessions import Sessions

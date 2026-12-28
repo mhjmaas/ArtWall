@@ -10,16 +10,20 @@ from typing import Any, Self
 import httpx
 
 from artwall.core.codes import ToldCode, told
-from artwall.lookup.answer_body import UNCOMPRESSED, RefusedAnswerError, read_body
-from artwall.lookup.client import (
+from artwall.lookup.asking.answer_body import (
+    UNCOMPRESSED,
+    RefusedAnswerError,
+    read_body,
+)
+from artwall.lookup.asking.client import (
     BUSY_STATUSES,
     JSON_TYPE,
     MAX_ANSWER_BYTES,
     Answered,
     seconds_until,
 )
-from artwall.lookup.etiquette import PLAIN_USER_AGENT
-from artwall.lookup.pace import BusyError, Pacer, Priority
+from artwall.lookup.asking.etiquette import PLAIN_USER_AGENT
+from artwall.lookup.asking.pace import BusyError, Pacer, Priority
 from artwall.lookup.web.exceptions import NotNowError
 from artwall.lookup.web.settings import Engine
 

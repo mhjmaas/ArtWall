@@ -7,9 +7,9 @@ from collections.abc import Iterable
 from typing import Any
 
 from artwall.core.codes import told
-from artwall.lookup.client import SourceClient
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.failing import failed
 from artwall.lookup.exceptions import SourceBusyError, SourceError
-from artwall.lookup.failing import failed
 
 
 async def fetch_each(client: SourceClient, addresses: Iterable[str]) -> list[Any]:

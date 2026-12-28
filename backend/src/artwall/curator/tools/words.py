@@ -13,7 +13,7 @@ from pydantic import Field, JsonValue
 from artwall.core.codes import told
 from artwall.curator.exceptions import CouldNotError
 from artwall.curator.steps import CouldNot, Why
-from artwall.lookup.found_text import shortened
+from artwall.lookup.results.found_text import shortened
 
 MAX_WORDS = 200
 NO_WORDS = Why(told("no-words"), "There are no words to look for.")

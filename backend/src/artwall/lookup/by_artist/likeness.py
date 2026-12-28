@@ -19,7 +19,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image, ImageOps
 
-from artwall.lookup.picture import opened_picture
+from artwall.lookup.results.picture import opened_picture
 
 PRINT_EDGE = 64
 """The longest edge of a print. Its sizes fit in a byte each."""

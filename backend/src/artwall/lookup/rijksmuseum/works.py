@@ -14,7 +14,7 @@ from typing import Any
 
 from artwall.artworks.artist_names import is_nobody
 from artwall.languages.offered import NOT_KNOWN, main_part
-from artwall.lookup.result import NamedArtist
+from artwall.lookup.results.result import NamedArtist
 
 PICTURE_EDGE = 843
 """As large as the pictures of other sources. The whole ones can be many megabytes."""

@@ -12,7 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from artwall.core.codes import ToldCode, refused, told
 from artwall.core.form_input import validated
-from artwall.lookup.leaving import unless_left
+from artwall.lookup.asking.leaving import unless_left
 from artwall.lookup.web.exceptions import (
     KeyRefusedError,
     NotConnectedError,

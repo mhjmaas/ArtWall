@@ -16,7 +16,7 @@ from pydantic import TypeAdapter
 from artwall.artworks.search_text import name_key
 from artwall.core.codes import ToldError, told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
-from artwall.lookup.source import (
+from artwall.lookup.sources.source import (
     RIJKSMUSEUM,
     RIJKSMUSEUM_ID,
     STARTING_SOURCES,
@@ -29,7 +29,7 @@ from artwall.lookup.source import (
     Codes,
     Source,
 )
-from artwall.lookup.upgrades import STEPS
+from artwall.lookup.sources.upgrades import STEPS
 
 _FORM = TypeAdapter(list[Source])
 

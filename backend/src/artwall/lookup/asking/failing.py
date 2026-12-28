@@ -4,7 +4,7 @@ and the Curator's model in English."""
 from __future__ import annotations
 
 from artwall.core.codes import ToldCode, told
-from artwall.lookup.answer_body import RefusedAnswerError
+from artwall.lookup.asking.answer_body import RefusedAnswerError
 from artwall.lookup.exceptions import SourceError, SourceRefusesError
 
 TEMPORARY_STATUSES = (408, *range(500, 600))

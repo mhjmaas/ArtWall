@@ -10,7 +10,7 @@ import asyncio
 import time
 from collections.abc import Awaitable, Callable
 
-from artwall.lookup.source import Codes
+from artwall.lookup.sources.source import Codes
 
 SignIn = Callable[[Codes], Awaitable[str]]
 """Signs in with the keys, and returns the session. Raises KeysRefusedError."""

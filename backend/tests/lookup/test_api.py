@@ -11,7 +11,7 @@ from PIL import Image
 
 from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.lookup import client as source_client
+from artwall.lookup.asking import client as source_client
 from support.fake_source import BEDROOM, Answer, Museum
 from support.lookup_requests import (
     PICTURE_PATH,

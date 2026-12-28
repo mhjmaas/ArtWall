@@ -14,7 +14,7 @@ from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 NOT_FOUND = (
     "There is no result with this reference in this task. A match must be a result"

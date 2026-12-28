@@ -17,12 +17,12 @@ from artwall.artworks.work_texts import shown_of, texts_of
 from artwall.catalog.saving.edit import EditedFields
 from artwall.catalog.saving.texts import TEXT_FIELDS, TextField
 from artwall.core.form_input import tidy_text
-from artwall.lookup.in_languages import (
+from artwall.lookup.results.in_languages import (
     artist_told,
     description_language,
     title_language,
 )
-from artwall.lookup.recent_results import FoundResult, RecentResults
+from artwall.lookup.results.recent import FoundResult, RecentResults
 
 
 class FoundInput(BaseModel):

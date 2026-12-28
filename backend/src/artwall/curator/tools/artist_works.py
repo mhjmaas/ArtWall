@@ -30,8 +30,8 @@ from artwall.curator.tools.words import Artist
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Compared, compare
 from artwall.lookup.by_artist.likely import likely_first
-from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.source import Source
+from artwall.lookup.results.picture import UnusablePictureError
+from artwall.lookup.sources.source import Source
 
 PAGE_SIZE = 50
 ON_A_PAGE = ("source", "reference", "title", "artist", "year", "has_picture")

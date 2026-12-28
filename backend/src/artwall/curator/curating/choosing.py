@@ -17,8 +17,8 @@ from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.lists import PLURALS
-from artwall.lookup.found_text import shortened
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.found_text import shortened
+from artwall.lookup.results.recent import FoundResult
 
 MAX_NAME = 100
 MAX_BELONGS = 300

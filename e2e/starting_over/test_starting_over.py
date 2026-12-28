@@ -9,7 +9,7 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 from artwall.catalog.emptying import COPY_NAME
-from artwall.lookup.contact import ContactStore
+from artwall.lookup.asking.contact import ContactStore
 from pages.first_setup import heading, pass_the_language, step_count
 from pages.home_assistant import expect_heading, inside, opened_panel
 from pages.language import speak, words_in

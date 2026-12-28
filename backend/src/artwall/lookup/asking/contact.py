@@ -16,7 +16,7 @@ from pydantic import TypeAdapter
 
 from artwall.core.codes import ToldError, told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
-from artwall.lookup.etiquette import PROJECT_PAGE
+from artwall.lookup.asking.etiquette import PROJECT_PAGE
 
 MAX_LENGTH = 254
 # What an email address looks like, without the rarities that no source needs.

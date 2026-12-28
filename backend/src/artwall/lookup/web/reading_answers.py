@@ -7,7 +7,12 @@ import unicodedata
 from collections.abc import Iterator
 from typing import Any
 
-from artwall.lookup.found_text import clean_line, clean_text, shortened, web_address
+from artwall.lookup.results.found_text import (
+    clean_line,
+    clean_text,
+    shortened,
+    web_address,
+)
 
 MAX_TITLE = 300
 MAX_CAPTION = 300

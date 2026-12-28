@@ -27,12 +27,12 @@ from artwall.curator.tools.details import with_details_if_quick
 from artwall.curator.tools.references import Reference, result_in_task
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.workbench import Workbench
-from artwall.lookup.client import SourceClient
+from artwall.lookup.asking.client import SourceClient
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.pace import Priority
-from artwall.lookup.recent_results import FoundResult
-from artwall.lookup.result import SourceResult
-from artwall.lookup.source import Source
+from artwall.lookup.results.recent import FoundResult
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import Source
 from artwall.lookup.wikipedia.article import article_about, item_of
 
 SECONDS_FOR_WIKIPEDIA = 60.0

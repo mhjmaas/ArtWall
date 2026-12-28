@@ -5,9 +5,9 @@ from __future__ import annotations
 import asyncio
 
 from artwall.curator.workbench import Workbench
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceError, SourceSpentError
-from artwall.lookup.pace import Priority
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 from artwall.lookup.wikiart.details import completed
 
 SECONDS_FOR_DETAILS = 20.0

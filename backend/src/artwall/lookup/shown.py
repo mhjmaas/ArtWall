@@ -13,16 +13,16 @@ from fastapi import HTTPException
 
 from artwall.core.codes import ToldCode, refused, told
 from artwall.core.form_input import refused_field
-from artwall.lookup.etiquette import (
+from artwall.lookup.asking.etiquette import (
     etiquette_of,
     is_known,
     limits_of,
     receives_contact,
 )
 from artwall.lookup.exceptions import SourceBusyError
-from artwall.lookup.result import SourceResult
-from artwall.lookup.source import FieldMapping, Source
-from artwall.lookup.store import (
+from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.source import FieldMapping, Source
+from artwall.lookup.sources.store import (
     BuiltInSourceError,
     DuplicateSourceNameError,
     NoKeysError,

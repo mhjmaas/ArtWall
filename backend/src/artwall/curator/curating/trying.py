@@ -39,13 +39,13 @@ from artwall.curator.task import TaskOutcome, Ways
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
 from artwall.curator.trial import try_model
 from artwall.curator.workbench import Library
-from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.pace import Priority
-from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
-from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.source import WikidataSites, is_website
-from artwall.lookup.store import SourceNotFoundError, SourceStore
+from artwall.lookup.results.picture import UnusablePictureError, fetch_small_picture
+from artwall.lookup.results.recent import RecentResults
+from artwall.lookup.sources.source import WikidataSites, is_website
+from artwall.lookup.sources.store import SourceNotFoundError, SourceStore
 from artwall.lookup.web.search import WebSearch
 from artwall.lookup.web.sites import website
 from artwall.thumbnails.store import ThumbnailStore

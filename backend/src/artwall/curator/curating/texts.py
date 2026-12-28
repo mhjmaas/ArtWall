@@ -7,7 +7,7 @@ import unicodedata
 from collections.abc import Sequence
 
 from artwall.core.sentences import sentence_ends
-from artwall.lookup.found_text import shortened
+from artwall.lookup.results.found_text import shortened
 
 MAX_REASON = 200
 """How long a reason may be, such as why a result is another work."""

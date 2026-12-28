@@ -8,7 +8,7 @@ from artwall.artworks.origins import Origin
 from artwall.artworks.text_languages import language_told
 from artwall.artworks.told_artist import ToldArtist
 from artwall.languages.offered import ENGLISH, NOT_KNOWN, OFFERED
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 _REPEATED_FROM = frozenset((*OFFERED, NOT_KNOWN, "de", "fr", "es", "it"))
 """The languages in which an original title is mostly found. That a smaller one has the

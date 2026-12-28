@@ -11,7 +11,7 @@ from typing import Literal, TypeVar
 from artwall.core.codes import ToldCode, told
 from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.exceptions import SourceError, SourceSpentError
-from artwall.lookup.source import Source
+from artwall.lookup.sources.source import Source
 
 T = TypeVar("T")
 SECONDS_FOR_ANSWER = 120.0

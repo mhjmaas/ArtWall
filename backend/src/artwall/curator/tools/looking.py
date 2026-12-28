@@ -26,10 +26,10 @@ from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
 from artwall.curator.tools.places import places_of
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.pace import Priority
-from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.picture import UnusablePictureError, fetch_small_picture
+from artwall.lookup.results.recent import FoundResult
 
 NO_PICTURE = Why(told("result-without-picture"), "This result has no picture.")
 NOTHING_THERE = "There is no work of art with this ID, and no result with it either."

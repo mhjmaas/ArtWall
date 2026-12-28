@@ -13,7 +13,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
-from artwall.lookup.source import WikidataSites
+from artwall.lookup.sources.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     Fetch,
     answered,

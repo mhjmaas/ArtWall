@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from artwall.artworks.search_text import name_key
-from artwall.lookup.source import server_of, web_url
+from artwall.lookup.sources.source import server_of, web_url
 
 _MUSEUMS_OF_FIRST = ("art-institute-of-chicago", "the-met")
 """The museums that the first structure started with."""

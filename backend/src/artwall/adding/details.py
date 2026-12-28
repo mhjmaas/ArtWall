@@ -15,7 +15,7 @@ from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.editing.details import checked_details
 from artwall.languages.offered import OFFERED
-from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.results.recent import RecentResults
 
 
 def language_of(details: dict[str, Any]) -> str | None:

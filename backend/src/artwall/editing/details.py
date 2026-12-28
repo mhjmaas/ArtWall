@@ -13,8 +13,8 @@ from artwall.catalog.store import Catalog
 from artwall.core.codes import told
 from artwall.core.form_input import refused_field, validated
 from artwall.editing.schemas import DetailsInput, Terms
-from artwall.lookup.found_values import FoundValues
-from artwall.lookup.recent_results import RecentResults
+from artwall.lookup.results.found_values import FoundValues
+from artwall.lookup.results.recent import RecentResults
 
 
 def checked_details(

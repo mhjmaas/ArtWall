@@ -12,11 +12,11 @@ from fastapi.testclient import TestClient
 
 from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
-from artwall.lookup.picture import fetch_small_picture
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
+from artwall.lookup.results.picture import fetch_small_picture
 from artwall.lookup.search import search
-from artwall.lookup.source import FieldMapping, Limits, Source
+from artwall.lookup.sources.source import FieldMapping, Limits, Source
 from support.fake_source import BEDROOM, Answer, InTurns, Museum
 from support.lookup_requests import (
     CHICAGO,

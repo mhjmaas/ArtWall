@@ -14,10 +14,10 @@ from fastapi.testclient import TestClient
 from artwall.app import create_app
 from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.lookup.courtesy import Courtesy
-from artwall.lookup.pace import Priority
+from artwall.lookup.asking.courtesy import Courtesy
+from artwall.lookup.asking.pace import Priority
 from artwall.lookup.search import search as search_source
-from artwall.lookup.source import WIKIDATA, WikidataSites
+from artwall.lookup.sources.source import WIKIDATA, WikidataSites
 from support.client import ClientFactory, wait_for_initial_scan
 from support.fake_wikidata import (
     HUMAN,

@@ -31,7 +31,7 @@ import httpx
 
 from artwall import __version__
 from artwall.core.codes import ToldCode, told
-from artwall.lookup.source import (
+from artwall.lookup.sources.source import (
     CLEVELAND_ID,
     RIJKSMUSEUM_ID,
     WIKIART_ID,

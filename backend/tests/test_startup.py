@@ -20,8 +20,8 @@ from artwall.curator.connection import Connection
 from artwall.curator.store import ModelStore
 from artwall.first_setup.store import SetupStore
 from artwall.language_choice.store import LanguageStore
-from artwall.lookup.contact import ContactStore
-from artwall.lookup.store import SourceStore
+from artwall.lookup.asking.contact import ContactStore
+from artwall.lookup.sources.store import SourceStore
 from artwall.sending.frames.store import FrameStore
 from artwall.startup import prepare_data
 from support.files import file_snapshot
@@ -132,7 +132,7 @@ def test_a_failed_upgrade_of_one_leaves_all_of_them_as_they_were(
         return SettingsFile(path, form, steps=[*steps, lambda holds: holds])
 
     monkeypatch.setattr("artwall.curator.store.SettingsFile", upgrading)
-    monkeypatch.setattr("artwall.lookup.store.SettingsFile", upgrading)
+    monkeypatch.setattr("artwall.lookup.sources.store.SettingsFile", upgrading)
     (data_dir / "catalog.sqlite3").write_bytes(b"")
     with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:
         connection.execute("CREATE TABLE artworks (id TEXT)")

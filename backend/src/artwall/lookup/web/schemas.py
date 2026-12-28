@@ -16,7 +16,7 @@ from pydantic import (
 
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
-from artwall.lookup.source import web_url
+from artwall.lookup.sources.source import web_url
 from artwall.lookup.web.settings import MOST_PER_WORK, Engine
 
 MOST_PER_MONTH = 1_000_000

@@ -20,7 +20,7 @@ from artwall.curator.curating.matching.confirmed import (
 from artwall.curator.curating.matching.match import Match
 from artwall.curator.curating.matching.titles import has_same_title
 from artwall.curator.workbench import Workbench
-from artwall.lookup.recent_results import FoundResult
+from artwall.lookup.results.recent import FoundResult
 
 MOST_TOLD = 3
 RECOGNIZED = (

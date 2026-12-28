@@ -10,8 +10,8 @@ from artwall.curator.store import ModelStore
 from artwall.first_setup.store import SetupStore
 from artwall.language_choice.store import LanguageStore
 from artwall.languages.offered import ENGLISH
-from artwall.lookup.contact import ContactStore
-from artwall.lookup.store import SourceStore
+from artwall.lookup.asking.contact import ContactStore
+from artwall.lookup.sources.store import SourceStore
 from artwall.lookup.web.settings import WebSettingsStore
 from artwall.sending.frames.store import FrameStore
 

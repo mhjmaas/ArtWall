@@ -18,8 +18,8 @@ from artwall.curator.steps import NOT_THERE, CouldNot, Why
 from artwall.curator.tools.answers import going_on_without_wikiart
 from artwall.curator.tools.words import usable
 from artwall.curator.workbench import Workbench
-from artwall.lookup.source import Source
-from artwall.lookup.store import UnreadableSourcesError
+from artwall.lookup.sources.source import Source
+from artwall.lookup.sources.store import UnreadableSourcesError
 
 ANYWHERE: tuple[Where, ...] = get_args(Where)
 WITH_ARTISTS: tuple[Where, ...] = ("sources", "wikiart")

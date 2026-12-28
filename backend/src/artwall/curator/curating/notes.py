@@ -9,7 +9,7 @@ from artwall.curator.curating.checking import Checked, Work
 from artwall.curator.curating.given import Given
 from artwall.curator.curating.questions import Unsettled
 from artwall.curator.curating.texts import MAX_REASON, MAX_SOURCE_NAME, fitted, plain
-from artwall.lookup.found_text import shortened
+from artwall.lookup.results.found_text import shortened
 
 # Of the sources that did not answer, so that the sentence stays short.
 MOST_SOURCES = 3

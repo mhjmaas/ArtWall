@@ -32,7 +32,9 @@ def values_at(data: object, path: str) -> list[object]:
             value[name] for value in found if isinstance(value, dict) and name in value
         ]
         if step.endswith("[]"):
-            found = [item for value in found if isinstance(value, list) for item in value]
+            found = [
+                item for value in found if isinstance(value, list) for item in value
+            ]
     return found
 
 

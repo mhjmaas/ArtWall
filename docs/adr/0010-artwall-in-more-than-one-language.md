@@ -100,7 +100,7 @@ The title, the description, and the Curator's notes of a work are rows by work a
 
 ## Names from the sources
 
-Wikidata and the Rijksmuseum answer with the names of most well-known works and artists in many languages. Artwall keeps them at a match for every language that it offers, whichever one is chosen, and no model decides about them (`lookup/in_languages.py`). That takes no more requests than before.
+Wikidata and the Rijksmuseum answer with the names of most well-known works and artists in many languages. Artwall keeps them at a match for every language that it offers, whichever one is chosen, and no model decides about them (`lookup/results/in_languages.py`). That takes no more requests than before.
 
 - **The title of the article in Wikipedia goes before the label in Wikidata**, without a last part in parentheses, because a label often repeats the English title or describes the painting: "Het slavenschip" and not "The Slave Ship". The same goes for the names of artists.
 - **English is the exception:** there the label counts, as it always did. So whoever only uses English sees the same titles and artists as before.
