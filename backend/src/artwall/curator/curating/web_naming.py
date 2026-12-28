@@ -8,15 +8,13 @@ source, for which the same rules hold.
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass
 from typing import Annotated
 
 from fastapi.concurrency import run_in_threadpool
-from pydantic import Field, JsonValue
+from pydantic import Field
 from pydantic_ai import RunContext
 
-from artwall.artworks.origins import Origin, OriginField
+from artwall.artworks.origins import OriginField
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
 from artwall.curator.curating.advice import LOOK_AT_BOTH, NOT_RECOGNIZED
@@ -24,6 +22,13 @@ from artwall.curator.curating.matching.confirmed import has_seen_both
 from artwall.curator.curating.matching.web_titles import is_proven
 from artwall.curator.curating.sources_of_title import search_named_title
 from artwall.curator.curating.texts import listed
+from artwall.curator.curating.web_facts import (
+    LONG_ENOUGH,
+    QUOTE_LENGTH,
+    Fact,
+    GivenFact,
+    checked_facts,
+)
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED, NOT_THERE, Step
 from artwall.curator.tools.answers import Answer
@@ -36,13 +41,11 @@ from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.web.reading import best_parts
 from artwall.curator.web_task import Lead, Named
 from artwall.curator.workbench import Workbench
-from artwall.lookup.results.found_text import clean_line, parse_year, shortened
+from artwall.lookup.results.found_text import parse_year, shortened
 from artwall.lookup.results.result import SourceResult
-from artwall.lookup.web.found import ReadPage
 from artwall.lookup.web.sites import site_of, website
-from artwall.lookup.web.words import has_all_words, says, words_in
+from artwall.lookup.web.words import says, words_in
 
-QUOTE_LENGTHS = range(3, 301)
 LOOK_FIRST = (
     f"Artwall did not recognize the user's work in this picture. {LOOK_AT_BOTH} Name"
     " the work only when it is the same."
@@ -82,45 +85,21 @@ Page = Annotated[
     Reference | None,
     Field(description="The page that says so. Leave it out for that of the title."),
 ]
-# The length is told, and checked by hand: Pydantic would use up the tries of the tool.
-_LENGTH: dict[str, JsonValue] = {"minLength": 3, "maxLength": 300}
-_LONG_ENOUGH = "3 to 300 characters"
 TitleQuote = Annotated[
     str,
     Field(
-        json_schema_extra=_LENGTH,
-        description=f"The exact words on that page that say so: {_LONG_ENOUGH}.",
+        json_schema_extra=QUOTE_LENGTH,
+        description=f"The exact words on that page that say so: {LONG_ENOUGH}.",
     ),
 ]
 Quote = Annotated[
     str | None,
     Field(
-        json_schema_extra=_LENGTH,
-        description=f"The exact words there: {_LONG_ENOUGH}. Leave them out when they"
+        json_schema_extra=QUOTE_LENGTH,
+        description=f"The exact words there: {LONG_ENOUGH}. Leave them out when they"
         " are those of the title.",
     ),
 ]
-
-
-@dataclass(frozen=True)
-class _Given:
-    """What the Curator says that a page tells about the work."""
-
-    value: str
-    page: str
-    quote: str
-
-
-@dataclass(frozen=True)
-class _Fact:
-    """What was checked: the value, and the page that says so."""
-
-    value: str
-    page: ReadPage
-
-    @property
-    def origin(self) -> Origin:
-        return Origin("source", site_of(self.page.address), self.page.address)
 
 
 async def name_web_work(
@@ -143,16 +122,18 @@ async def name_web_work(
     lead = workbench.web.leads.get(reference_in(workbench, picture))
     if lead is None:
         raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
-    given: dict[OriginField, _Given] = {"title": _Given(title, title_page, title_quote)}
+    given: dict[OriginField, GivenFact] = {
+        "title": GivenFact(title, title_page, title_quote)
+    }
     if artist:
-        given["artist"] = _Given(
+        given["artist"] = GivenFact(
             artist, artist_page or title_page, artist_quote or title_quote
         )
     if year:
-        given["year"] = _Given(
+        given["year"] = GivenFact(
             str(year), year_page or title_page, year_quote or title_quote
         )
-    facts, problems = _checked(workbench, given)
+    facts, problems = checked_facts(workbench, given)
     if problems:
         raise RefusedError(NOT_ACCEPTED, " ".join(problems))
     artwork_id = workbench.artwork_id
@@ -201,60 +182,6 @@ async def name_web_work(
     return Answer(value, steps)
 
 
-def _checked(
-    workbench: Workbench, given: dict[OriginField, _Given]
-) -> tuple[dict[OriginField, _Fact], list[str]]:
-    """Return what the pages say, and what is wrong with the rest, all at once."""
-    facts: dict[OriginField, _Fact] = {}
-    problems = []
-    for name, fact in given.items():
-        page = _page_read(workbench, fact.page)
-        value = clean_line(fact.value)
-        problem = _problem(name, value, fact.quote, page)
-        if problem:
-            problems.append(problem)
-        elif page is not None:
-            facts[name] = _Fact(value, page)
-    return facts, problems
-
-
-def _page_read(workbench: Workbench, reference: str) -> ReadPage | None:
-    web = workbench.web
-    lead = web.leads.get(reference_in(workbench, reference))
-    return web.read.get(lead.page.address) if lead and lead.page else None
-
-
-def _problem(name: OriginField, value: str, quote: str, page: ReadPage | None) -> str:
-    """Tell what is wrong with a value, or nothing."""
-    if page is None:
-        return (
-            f"The page of the {name} is none that you read in this task. Read it first,"
-            " with read_web_page."
-        )
-    if len(quote.strip()) not in QUOTE_LENGTHS:
-        return f"The quote for the {name} has to have {_LONG_ENOUGH}."
-    if not _is_on(page, quote):
-        return (
-            f"The quote for the {name} is not on that page. Give the exact words, as"
-            " they stand there one after the other."
-        )
-    if name == "year":
-        year = parse_year(value)
-        if year is None or not re.search(rf"(?<!\d){year:04d}(?!\d)", quote):
-            return "Give a year with four digits, which its quote has too."
-        return ""
-    if len(value) > MAX_LENGTHS[name]:
-        return f"The {name} is too long. Give only the {name} itself."
-    if not has_all_words(quote, value):
-        return f"Not every word of the {name} is in its quote."
-    return ""
-
-
-def _is_on(page: ReadPage, quote: str) -> bool:
-    captions = (one.caption for one in page.pictures if one.on_page)
-    return any(says(text, quote) for text in (page.text, page.title, *captions))
-
-
 def _refuse_unseen(workbench: Workbench, lead: Lead) -> None:
     """Refuse a picture in which Artwall did not recognize the work, unless the Curator
     looked at both."""
@@ -270,7 +197,7 @@ def _refuse_unseen(workbench: Workbench, lead: Lead) -> None:
 
 
 def _result(
-    lead: Lead, facts: dict[OriginField, _Fact], *, described: bool
+    lead: Lead, facts: dict[OriginField, Fact], *, described: bool
 ) -> SourceResult:
     """Return the work as a source would have it."""
     title, artist, year = (facts.get(name) for name in ("title", "artist", "year"))
@@ -292,7 +219,7 @@ def _result(
     )
 
 
-def _taken_from(facts: dict[OriginField, _Fact]) -> Step:
+def _taken_from(facts: dict[OriginField, Fact]) -> Step:
     """Tell which website gave what, as the step that it took."""
     by_site: dict[str, list[str]] = {}
     for name, fact in facts.items():
