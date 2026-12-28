@@ -9,10 +9,15 @@ export interface ListsState {
   reload: () => void;
   /** Why the last change was not saved. */
   changeError: Error | null;
+  /** Leave behind why the last change was not saved. */
+  forgetError: () => void;
   /** A change is being saved. */
   changing: boolean;
   /** Save a change, and tell whether it was saved. */
-  change: (request: () => Promise<Lists>) => Promise<boolean>;
+  change: (
+    request: () => Promise<Lists>,
+    onFailed?: (error: Error) => void,
+  ) => Promise<boolean>;
 }
 
 /** Load the lists, and save each change as soon as it is made. */
@@ -36,13 +41,15 @@ export function useLists(): ListsState {
     return () => controller.abort();
   }, [attempt]);
 
-  const save = async (request: () => Promise<Lists>) => {
+  const save: ListsState["change"] = async (request, onFailed) => {
     try {
       setLists(await request());
       setChangeError(null);
       return true;
     } catch (reason: unknown) {
-      setChangeError(asError(reason));
+      const error = asError(reason);
+      setChangeError(error);
+      onFailed?.(error);
       return false;
     } finally {
       setWaiting((count) => count - 1);
@@ -54,10 +61,11 @@ export function useLists(): ListsState {
     loadError,
     reload: () => setAttempt((count) => count + 1),
     changeError,
+    forgetError: () => setChangeError(null),
     changing: waiting > 0,
-    change: (request) => {
+    change: (request, onFailed) => {
       setWaiting((count) => count + 1);
-      const saved = changingRef.current.then(() => save(request));
+      const saved = changingRef.current.then(() => save(request, onFailed));
       changingRef.current = saved;
       return saved;
     },

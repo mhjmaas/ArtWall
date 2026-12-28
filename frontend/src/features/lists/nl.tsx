@@ -161,8 +161,12 @@ export const nl: typeof en = {
     title: "De Curator bekijkt je kunst",
     about:
       "De Curator bepaalt zelf hoeveel er bekeken wordt, en ziet het grootste deel van je kunst.",
-    lookedAt: "Bekeken:",
-    ofFolders: (folders) => `van ${number(folders)} mappen`,
+    folders: (seen, folders, unseen, small) => (
+      <>
+        {number(seen)} {small(`van ${number(folders)} mappen`)}
+        {unseen(" bekeken")}
+      </>
+    ),
     share: (percent) => `${percent} procent van de mappen`,
     works: (count, percent) =>
       `${counted(count, works)} bekeken, in mappen met ${percent}% van je kunst`,

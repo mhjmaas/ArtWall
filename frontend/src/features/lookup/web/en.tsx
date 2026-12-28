@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { Engine, WebSearch } from "./api";
 
@@ -38,8 +39,15 @@ export const en = {
     },
     signUp:
       "Sign up at Tavily, which is free and asks for no card, and copy your API key.",
-    getKey: "Get your key",
-    opensInNewTab: ", opens in a new tab",
+    /** A link. Only a screen reader tells the rest. */
+    getKey: (
+      unseen: (words: string) => ReactNode,
+    ) => (
+      <>
+        Get your key
+        {unseen(", opens in a new tab")}
+      </>
+    ),
     paste: "Paste it here.",
     aboutSearxng:
       "SearXNG is a search engine that you run yourself. It costs nothing and needs no key.",

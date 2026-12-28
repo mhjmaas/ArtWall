@@ -1,8 +1,12 @@
 import { useId, useState } from "react";
 import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { tidyName } from "@/lib/searchText";
+import { inPlainWords } from "@/lib/told";
 import type { ListEntry, ListName } from "./api";
+import FieldProblem, { withProblem } from "./FieldProblem";
 import { messages } from "./messages";
+import type { Refused, TypedField } from "./useRefused";
 
 interface EntryFormProps {
   list: ListName;
@@ -10,6 +14,10 @@ interface EntryFormProps {
   /** A new name, which may be one that the list has. */
   onRename: (name: string) => void;
   onDescribe: (description: string) => void;
+  /** What was typed and not accepted, for what is wrong with it. */
+  refused: Partial<Record<TypedField, Refused>>;
+  /** The field is as it is stored again. */
+  onForget: (field: TypedField) => void;
   onSwitch: (curatorMayUse: boolean) => void;
   onRemove: () => void;
 }
@@ -20,18 +28,37 @@ export default function EntryForm({
   entry,
   onRename,
   onDescribe,
+  refused,
+  onForget,
   onSwitch,
   onRemove,
 }: EntryFormProps) {
   const words = useMessages(messages).entry;
-  const [name, setName] = useState(entry.name);
-  const [description, setDescription] = useState(entry.description);
+  const shared = useMessages(sharedMessages);
+  const [name, setName] = useState(refused.name?.typed ?? entry.name);
+  const [description, setDescription] = useState(
+    refused.description?.typed ?? entry.description,
+  );
   const textId = useId();
+  const nameProblemId = useId();
+  const descriptionProblemId = useId();
+  /** What is wrong with a field, while it still has what was not accepted. */
+  const problemOf = (field: TypedField, typed: string) => {
+    const one = refused[field];
+    return one?.typed === typed ? inPlainWords(one.told, shared) : undefined;
+  };
+  const nameProblem = problemOf("name", tidyName(name));
+  const descriptionProblem = problemOf("description", description);
+
+  const resetName = () => {
+    setName(entry.name);
+    onForget("name");
+  };
 
   const rename = () => {
     const tidy = tidyName(name);
     if (!tidy || tidy === entry.name) {
-      setName(entry.name);
+      resetName();
     } else {
       onRename(tidy);
     }
@@ -42,6 +69,7 @@ export default function EntryForm({
       <label className="list-label">
         {words.name}
         <input
+          {...withProblem(nameProblemId, nameProblem)}
           className="input-field"
           autoComplete="off"
           enterKeyHint="done"
@@ -57,14 +85,16 @@ export default function EntryForm({
               rename();
             } else if (event.key === "Escape" && name !== entry.name) {
               event.stopPropagation();
-              setName(entry.name);
+              resetName();
             }
           }}
         />
       </label>
+      <FieldProblem id={nameProblemId} problem={nameProblem} />
       <label className="list-label">
         {words.description}
         <textarea
+          {...withProblem(descriptionProblemId, descriptionProblem)}
           className="input-field list-description"
           rows={4}
           placeholder={words.descriptionExample}
@@ -73,10 +103,13 @@ export default function EntryForm({
           onBlur={() => {
             if (description.trim() !== entry.description) {
               onDescribe(description);
+            } else {
+              onForget("description");
             }
           }}
         />
       </label>
+      <FieldProblem id={descriptionProblemId} problem={descriptionProblem} />
       <div className="switch-row">
         <span>
           <span>{words.curatorMayUse}</span>

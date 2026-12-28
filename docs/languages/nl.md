@@ -47,6 +47,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | busy, of a source | "WikiArt **heeft het druk**" |
 | did not answer as expected | "gaf een **onverwacht antwoord**" |
 | key, API key, search address | "**Sleutel**", "**API-sleutel**", "**Zoekadres**" |
+| details address | "**Adres voor details**", because it is a setting for programs, where "details" is the word |
 | Web search | "**Zoeken op het web**". One of them is a "**zoekopdracht**" |
 | Requests per minute | "**Vragen** per minuut" |
 | Untitled | "**Zonder titel**" |

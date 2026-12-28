@@ -55,6 +55,8 @@ export const en = {
         return origin.name ?? "Another source";
     }
   },
+  /** Of the tags or collections, each origin once. */
+  origins: (names: string[]) => names.join(", "),
   /** Under a field that was filled in. */
   from: (origin: Origin) => {
     switch (origin.type) {

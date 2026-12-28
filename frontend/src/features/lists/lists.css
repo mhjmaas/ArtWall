@@ -153,6 +153,18 @@
     margin: 6px 0;
   }
 
+  /* As the fields of the other forms. The padding makes room for the border. */
+  .lists-columns .input-field[aria-invalid="true"],
+  .proposal-edit .input-field[aria-invalid="true"] {
+    border-width: 3px;
+    padding-inline: 12.5px;
+  }
+
+  .lists-columns .list-description[aria-invalid="true"],
+  .proposal-edit .list-description[aria-invalid="true"] {
+    padding-block: 8.5px;
+  }
+
   .lists-problem {
     margin: 12px 0 0;
     font-weight: 600;

@@ -184,8 +184,12 @@ export const nl: typeof en = {
   keys: {
     add: "WikiArt toevoegen",
     signUp: "Maak een gratis account bij WikiArt en open de pagina met je sleutels.",
-    get: "Sleutels ophalen",
-    opensInNewTab: ", opent in een nieuw tabblad",
+    get: (unseen) => (
+      <>
+        Sleutels ophalen
+        {unseen(", opent in een nieuw tabblad")}
+      </>
+    ),
     copy: "Kopieer beide sleutels hierheen.",
     access: "Access code",
     secret: "Secret code",

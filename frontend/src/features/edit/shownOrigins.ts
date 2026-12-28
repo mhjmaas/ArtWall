@@ -35,7 +35,7 @@ export function namesOrigin(
     const from = names.map((name) =>
       words.origin(origins[name] ?? found.get(nameKey(name))?.origin ?? USER),
     );
-    return { name: [...new Set(from)].join(", ") };
+    return { name: words.origins([...new Set(from)]) };
   }
   const cleared =
     start.values[field].length > 0 || start.removed[field].length > 0;

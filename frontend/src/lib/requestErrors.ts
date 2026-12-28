@@ -23,31 +23,47 @@ export class RequestError extends Error {
   }
 }
 
-/** Read what the server told about each field of a form that it did not accept, to keep
- * until it is shown. A field can have words beside its code, for programmers. */
-export function refusedFields(
+/** What is wrong with one part of a request, and where that is. */
+export interface Refusal {
+  /** Such as ["body", "styles", 2, "name"]. */
+  place: unknown[];
+  told: Told;
+}
+
+/** Read what the server told about each part of a form that it did not accept, to keep
+ * until it is shown. A part can have words beside its code, for programmers. */
+export function refusals(
   error: unknown,
   /** Only for a form whose words have not moved yet, which shows those. */
   wordsFirst = false,
-): Partial<Record<string, Told>> {
-  const refused: Partial<Record<string, Told>> = {};
-  if (error instanceof RequestError && Array.isArray(error.detail)) {
-    for (const problem of error.detail as unknown[]) {
-      if (isRecord(problem) && Array.isArray(problem.loc)) {
-        const field: unknown = problem.loc.at(-1);
-        if (typeof field !== "string") {
-          continue;
-        }
-        const oldWords = typeof problem.msg === "string" ? problem.msg : null;
-        if (isToldCode(problem) && !(wordsFirst && oldWords !== null)) {
-          refused[field] = problem;
-        } else if (oldWords !== null) {
-          refused[field] = oldWords;
-        }
-      }
-    }
+): Refusal[] {
+  if (!(error instanceof RequestError) || !Array.isArray(error.detail)) {
+    return [];
   }
-  return refused;
+  return (error.detail as unknown[]).flatMap((problem): Refusal[] => {
+    if (!isRecord(problem) || !Array.isArray(problem.loc)) {
+      return [];
+    }
+    const place = problem.loc as unknown[];
+    const oldWords = typeof problem.msg === "string" ? problem.msg : null;
+    if (isToldCode(problem) && !(wordsFirst && oldWords !== null)) {
+      return [{ place, told: problem }];
+    }
+    return oldWords === null ? [] : [{ place, told: oldWords }];
+  });
+}
+
+/** The same by the name of each field. */
+export function refusedFields(
+  error: unknown,
+  wordsFirst = false,
+): Partial<Record<string, Told>> {
+  return Object.fromEntries(
+    refusals(error, wordsFirst).flatMap(({ place, told }) => {
+      const field = place.at(-1);
+      return typeof field === "string" ? [[field, told]] : [];
+    }),
+  );
 }
 
 /** The same in words for the user. */
@@ -91,6 +107,11 @@ export function reasonOf(
   }
   return messages.requests.noAnswer(errorMessage(error));
 }
+
+/** The same for a form that was refused, by the first field that is wrong. For where the
+ * problem of each field has no place. */
+export const whyRefused = (error: Error, messages: SharedMessages): string =>
+  Object.values(fieldProblems(error, messages))[0] ?? reasonOf(error, messages);
 
 /** The same for what can also be told in an answer to a request that went well. */
 export const whyOf = (reason: Told | Error, messages: SharedMessages): string =>

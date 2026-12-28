@@ -9,6 +9,8 @@ Changed:
 - When something on the wall, in the filters, or on an artwork's page could not be loaded or
   saved, Artwall says why when it knows, and not only the number of the error. When looking
   through your art folder fails for a reason that only the system knows, it points to its log.
+- A style, tag, or collection that cannot be saved as you typed it stays in its field, with
+  what is wrong right under it.
 
 Fixed:
 

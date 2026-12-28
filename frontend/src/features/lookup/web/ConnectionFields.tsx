@@ -56,9 +56,12 @@ export default function ConnectionFields({
               target="_blank"
               rel="noopener noreferrer"
             >
-              {words.getKey}
+              <span>
+                {words.getKey((unseen) => (
+                  <span className="sr-only">{unseen}</span>
+                ))}
+              </span>
               <ExternalIcon className="size-3.5" />
-              <span className="sr-only">{words.opensInNewTab}</span>
             </a>
           </li>
           <li>

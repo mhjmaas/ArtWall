@@ -1,4 +1,5 @@
 import { opening } from "@/lib/language/sources/en";
+import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { Detail } from "./api";
 
@@ -195,8 +196,15 @@ export const en = {
     add: "Add WikiArt",
     signUp:
       "Sign up at WikiArt, which is free, and open the page with your keys.",
-    get: "Get your keys",
-    opensInNewTab: ", opens in a new tab",
+    /** A link. Only a screen reader tells the rest. */
+    get: (
+      unseen: (words: string) => ReactNode,
+    ) => (
+      <>
+        Get your keys
+        {unseen(", opens in a new tab")}
+      </>
+    ),
     copy: "Copy both keys to here.",
     access: "Access code",
     secret: "Secret code",

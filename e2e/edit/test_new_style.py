@@ -39,6 +39,21 @@ def test_a_style_that_is_typed_but_not_chosen_is_no_new_style(
         assert "Tonalism" not in styles(page)
 
 
+def test_a_new_style_that_is_too_long_says_so_at_its_field(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    long = "x" * 101
+    with opened_artwork(browser, art_root, tmp_path / "data", **CALM) as page:
+        open_form(page)
+        box(page, "Style").fill(long)
+        page.get_by_role("option", name=f"Add style “{long}”").click()
+
+        expect(form(page).locator(".edit-problem")).to_have_text(
+            "The style could not be added. Use at most 100 characters."
+        )
+        expect(box(page, "Style")).to_have_value(long)
+
+
 def test_choosing_to_add_a_style_adds_it_to_the_list(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:

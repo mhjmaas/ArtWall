@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { asError, refusedFields, whyOf } from "@/lib/requestErrors";
+import { asError, refusedFields } from "@/lib/requestErrors";
 import { inPlainWords, type Told } from "@/lib/told";
 import {
   checkConnection,
@@ -11,6 +11,7 @@ import {
   type WebSearch,
 } from "./api";
 
+import { inWordsOf, type WentWrong } from "@/features/lookup/wentWrong";
 import { messages } from "./messages";
 
 /** After this long without typing, a key or an address is complete. */
@@ -25,11 +26,7 @@ type Check =
   | { state: Exclude<ConnectionCheck["result"], "accepted" | "unknown"> }
   | { state: "unknown"; reason: string };
 
-/** The same, with what went wrong as it was told. */
-type KeptCheck =
-  | Exclude<Check, { state: "unknown" }>
-  | { state: "unknown"; reason: Told | Error }
-  | { state: "not-removed"; reason: Error };
+type KeptCheck = Exclude<Check, { state: "unknown" }> | WentWrong;
 
 export interface WebConnection {
   /** The service that is shown, which is in use only once it works. */
@@ -147,20 +144,6 @@ export function useWebConnection(
     }
   };
 
-  const shownCheck = (): Check => {
-    switch (check.state) {
-      case "unknown":
-        return { state: "unknown", reason: whyOf(check.reason, shared) };
-      case "not-removed":
-        return {
-          state: "unknown",
-          reason: words.notRemoved(whyOf(check.reason, shared)),
-        };
-      default:
-        return check;
-    }
-  };
-
   return {
     engine,
     choose: (next) => {
@@ -172,7 +155,8 @@ export function useWebConnection(
     typed:
       typed ??
       (engine === "searxng" && web?.engine === engine ? web.address : ""),
-    check: shownCheck(),
+    check:
+      "reason" in check ? inWordsOf(check, words.notRemoved, shared) : check,
     problem: problem && inPlainWords(problem, shared),
     change: (text) => {
       begin(text);

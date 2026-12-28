@@ -1,8 +1,12 @@
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { nameKey, tidyName } from "@/lib/searchText";
+import { inPlainWords } from "@/lib/told";
 import type { ListEntry, ListName } from "./api";
+import FieldProblem, { withProblem } from "./FieldProblem";
 import { messages } from "./messages";
+import type { Refused } from "./useRefused";
 
 interface ListNamesProps {
   list: ListName;
@@ -10,8 +14,10 @@ interface ListNamesProps {
   /** The key of the name that is chosen. */
   chosen: string | null;
   onChoose: (entry: ListEntry) => void;
-  /** A name that the list does not have yet. */
-  onAdd: (name: string) => void;
+  /** Add a name that the list does not have yet, and tell whether it was added. */
+  onAdd: (name: string) => Promise<boolean>;
+  /** The last name that could not be added, for what is wrong with it. */
+  refused: Refused | undefined;
   onScratch: () => void;
   onStarter: () => void;
 }
@@ -23,24 +29,38 @@ export default function ListNames({
   chosen,
   onChoose,
   onAdd,
+  refused,
   onScratch,
   onStarter,
 }: ListNamesProps) {
-  const [typed, setTyped] = useState("");
+  const [typed, setTyped] = useState(refused?.typed ?? "");
+  const addingRef = useRef(false);
   const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const problemId = useId();
+  const problem =
+    refused && refused.typed === tidyName(typed)
+      ? inPlainWords(refused.told, shared)
+      : undefined;
 
-  const add = () => {
+  const add = async () => {
     const name = tidyName(typed);
-    if (!name) {
+    if (!name || addingRef.current) {
       return;
     }
     const listed = entries.find((entry) => nameKey(entry.name) === nameKey(name));
     if (listed) {
       onChoose(listed);
-    } else {
-      onAdd(name);
+      setTyped("");
+      return;
     }
-    setTyped("");
+    addingRef.current = true;
+    const added = await onAdd(name);
+    addingRef.current = false;
+    if (added) {
+      // What was typed since is for the next one.
+      setTyped((latest) => (tidyName(latest) === name ? "" : latest));
+    }
   };
 
   return (
@@ -67,6 +87,7 @@ export default function ListNames({
         <p className="list-empty">{words.empty[list]}</p>
       )}
       <input
+        {...withProblem(problemId, problem)}
         className="input-field list-add"
         aria-label={words.add[list]}
         placeholder={words.add[list]}
@@ -77,10 +98,11 @@ export default function ListNames({
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.nativeEvent.isComposing) {
             event.preventDefault();
-            add();
+            void add();
           }
         }}
       />
+      <FieldProblem id={problemId} problem={problem} />
       <div className="list-actions">
         <button type="button" className="text-link" onClick={onScratch}>
           {words.fromScratch}

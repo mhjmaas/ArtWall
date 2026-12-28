@@ -1,13 +1,12 @@
 import { useState } from "react";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { fieldProblems, reasonOf } from "@/lib/requestErrors";
+import { reasonOf, refusedFields, whyRefused } from "@/lib/requestErrors";
 import { nameKey } from "@/lib/searchText";
 import {
   addEntry,
   bringBackStarterLists,
   describeEntry,
-  LIST_NAMES,
   removeEntry,
   removeUnused,
   renameEntry,
@@ -19,6 +18,7 @@ import EntryForm from "./EntryForm";
 import ListNames from "./ListNames";
 import type { Question } from "./en";
 import ListQuestion from "./ListQuestion";
+import ListTabs from "./ListTabs";
 import { messages, type ListWords } from "./messages";
 import ProposalProgress from "./ProposalProgress";
 import ProposalReview from "./ProposalReview";
@@ -27,6 +27,7 @@ import { addSuggestion, confirmProposal } from "./proposalApi";
 import Suggestions from "./Suggestions";
 import { useLists } from "./useLists";
 import type { ProposingState } from "./useProposing";
+import { placeOf, placeToAdd, useRefused, type Typed } from "./useRefused";
 
 /** A question with what to do when the user says yes. */
 interface Asked {
@@ -68,6 +69,7 @@ export default function ListsPanel({
   const shared = useMessages(sharedMessages);
   const { offer, stop, keep } = proposalWords ?? words.asking;
   const state = useLists();
+  const refused = useRefused();
   const [list, setList] = useState<ListName>("styles");
   // The key of the chosen entry of each list; the first one until a user chooses.
   const [chosen, setChosen] = useState<Partial<Record<ListName, string>>>({});
@@ -90,11 +92,7 @@ export default function ListsPanel({
   }
 
   const problem = state.changeError
-    ? words.notSaved(
-        // The panel has one place for what is wrong with any of its fields.
-        Object.values(fieldProblems(state.changeError, shared))[0] ??
-          reasonOf(state.changeError, shared),
-      )
+    ? words.notSaved(whyRefused(state.changeError, shared))
     : proposing.problem;
   if (proposing.status?.running) {
     return (
@@ -134,13 +132,32 @@ export default function ListsPanel({
     setChosen((latest) => ({ ...latest, [list]: nameKey(name) }));
   const ask = (question: Asked["question"], confirm: () => void) =>
     setAsked({ question, confirm });
-  const change = (request: () => Promise<Lists>, then?: () => void) => {
+  const change = async (
+    request: () => Promise<Lists>,
+    { then, typed }: { then?: () => void; typed?: Typed } = {},
+  ) => {
     setAsked(null);
-    void state.change(request).then((saved) => {
-      if (saved) {
-        then?.();
+    const saved = await state.change(request, (error) => {
+      const told = typed && refusedFields(error)[typed.field];
+      if (told) {
+        refused.keep(typed.place, { typed: typed.text, told, error });
       }
     });
+    if (saved) {
+      if (typed) {
+        refused.forget(typed.place);
+      }
+      then?.();
+    }
+    return saved;
+  };
+
+  /** What was refused is not in its field any more, so nothing tells of it either. */
+  const forget = (place: string) => {
+    if (refused.at(place)?.error === state.changeError) {
+      state.forgetError();
+    }
+    refused.forget(place);
   };
 
   const rename = (from: ListEntry, to: string) => {
@@ -156,13 +173,29 @@ export default function ListsPanel({
           : latest,
       );
     if (!other) {
-      change(() => renameEntry(list, from.name, to, false), follow);
+      void change(() => renameEntry(list, from.name, to, false), {
+        then: follow,
+        typed: { text: to, place: placeOf(list, from, "name"), field: "to" },
+      });
       return;
     }
+    forget(placeOf(list, from, "name"));
     ask((questions) => questions.combine(from, other), () =>
-      change(() => renameEntry(list, from.name, other.name, true), follow),
+      void change(() => renameEntry(list, from.name, other.name, true), {
+        then: follow,
+      }),
     );
   };
+
+  const refusedHere = {
+    add: refused.at(placeToAdd(list)),
+    name: entry && refused.at(placeOf(list, entry, "name")),
+    description: entry && refused.at(placeOf(list, entry, "description")),
+  };
+  // Below everything stands only what no field tells.
+  const isTold = Object.values(refusedHere).some(
+    (one) => one !== undefined && one.error === state.changeError,
+  );
 
   return (
     <>
@@ -177,21 +210,14 @@ export default function ListsPanel({
           {proposing.ended.message}
         </p>
       )}
-      <div className="lists-tabs" role="group" aria-label={words.lists}>
-        {LIST_NAMES.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={name === list}
-            onClick={() => {
-              setList(name);
-              setAsked(null);
-            }}
-          >
-            {words.names[name]}
-          </button>
-        ))}
-      </div>
+      <ListTabs
+        label={words.lists}
+        shown={list}
+        onShow={(name) => {
+          setList(name);
+          setAsked(null);
+        }}
+      />
       <div className="lists-columns" aria-busy={state.changing}>
         <ListNames
           key={list}
@@ -199,7 +225,13 @@ export default function ListsPanel({
           entries={entries}
           chosen={entry ? nameKey(entry.name) : null}
           onChoose={({ name }) => choose(name)}
-          onAdd={(name) => change(() => addEntry(list, name), () => choose(name))}
+          onAdd={(name) =>
+            change(() => addEntry(list, name), {
+              then: () => choose(name),
+              typed: { text: name, place: placeToAdd(list), field: "name" },
+            })
+          }
+          refused={refusedHere.add}
           onScratch={() =>
             ask(
               (questions) =>
@@ -207,10 +239,10 @@ export default function ListsPanel({
                   list,
                   entries.filter(({ count }) => !count).length,
                 ),
-              () => change(() => removeUnused(list)),
+              () => void change(() => removeUnused(list)),
             )
           }
-          onStarter={() => change(bringBackStarterLists)}
+          onStarter={() => void change(bringBackStarterLists)}
         />
         {entry && (
           <EntryForm
@@ -219,10 +251,21 @@ export default function ListsPanel({
             entry={entry}
             onRename={(to) => rename(entry, to)}
             onDescribe={(description) =>
-              change(() => describeEntry(list, entry.name, { description }))
+              void change(
+                () => describeEntry(list, entry.name, { description }),
+                {
+                  typed: {
+                    text: description,
+                    place: placeOf(list, entry, "description"),
+                    field: "description",
+                  },
+                },
+              )
             }
+            refused={refusedHere}
+            onForget={(field) => forget(placeOf(list, entry, field))}
             onSwitch={(curatorMayUse) =>
-              change(() =>
+              void change(() =>
                 describeEntry(list, entry.name, {
                   curator_may_use: curatorMayUse,
                 }),
@@ -230,7 +273,7 @@ export default function ListsPanel({
             }
             onRemove={() =>
               ask((questions) => questions.remove(list, entry), () =>
-                change(() => removeEntry(list, entry.name)),
+                void change(() => removeEntry(list, entry.name)),
               )
             }
           />
@@ -240,10 +283,9 @@ export default function ListsPanel({
         list={list}
         suggestions={proposing.waiting?.suggestions[list] ?? []}
         onAdd={({ name }) =>
-          change(
-            () => addSuggestion(list, name),
-            () => proposing.added(list, name),
-          )
+          void change(() => addSuggestion(list, name), {
+            then: () => proposing.added(list, name),
+          })
         }
         onDismiss={({ name }) => proposing.dismissSuggestion(list, name)}
       />
@@ -257,7 +299,7 @@ export default function ListsPanel({
           }}
         />
       )}
-      {problem && (
+      {problem && !isTold && (
         <p className="lists-problem" role="alert">
           {problem}
         </p>

@@ -5,10 +5,10 @@ import {
   asError,
   inWords,
   refusedFields,
-  whyOf,
 } from "@/lib/requestErrors";
 import type { Told } from "@/lib/told";
 import type { Source } from "@/features/lookup/sources/api";
+import { inWordsOf, type WentWrong } from "@/features/lookup/wentWrong";
 import { messages } from "@/features/lookup/sources/messages";
 import { checkCodes, removeCodes, type Codes } from "@/features/lookup/sources/wikiArtApi";
 
@@ -24,11 +24,7 @@ type Check =
   | { state: "refused" }
   | { state: "unknown"; reason: string };
 
-/** The same, with what went wrong as it was told. */
-type KeptCheck =
-  | Exclude<Check, { state: "unknown" }>
-  | { state: "unknown"; reason: Told | Error }
-  | { state: "not-removed"; reason: Error };
+type KeptCheck = Exclude<Check, { state: "unknown" }> | WentWrong;
 
 export interface WikiArtKeysState {
   /** What is typed, which is emptied once it is stored. */
@@ -117,23 +113,10 @@ export function useWikiArtKeys(
     }
   };
 
-  const shownCheck = (): Check => {
-    switch (check.state) {
-      case "unknown":
-        return { state: "unknown", reason: whyOf(check.reason, shared) };
-      case "not-removed":
-        return {
-          state: "unknown",
-          reason: words.notRemoved(whyOf(check.reason, shared)),
-        };
-      default:
-        return check;
-    }
-  };
-
   return {
     codes,
-    check: shownCheck(),
+    check:
+      "reason" in check ? inWordsOf(check, words.notRemoved, shared) : check,
     problems: inWords(problems, shared),
     change: (name, value) => {
       window.clearTimeout(timerRef.current);

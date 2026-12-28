@@ -16,8 +16,7 @@ export default function ProposalProgress({
   stopLabel,
   onStop,
 }: ProposalProgressProps) {
-  const words = useMessages(messages);
-  const { progress } = words;
+  const { progress } = useMessages(messages);
   const { folders, folders_seen: seen, steps } = status;
   const share = folders ? Math.round((seen / folders) * 100) : 0;
   return (
@@ -26,8 +25,16 @@ export default function ProposalProgress({
       <p className="proposal-soft">{progress.about}</p>
       <div role="status">
         <p className="proposal-count">
-          <span className="sr-only">{progress.lookedAt} </span>
-          {words.count(seen)} <span>{progress.ofFolders(folders)}</span>
+          {progress.folders(
+            seen,
+            folders,
+            (unseen) => (
+              <span className="sr-only">{unseen}</span>
+            ),
+            (small) => (
+              <span>{small}</span>
+            ),
+          )}
         </p>
         <div
           className="proposal-bar"

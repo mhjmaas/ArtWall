@@ -76,9 +76,12 @@ export default function WikiArtKeys({
             target="_blank"
             rel="noopener noreferrer"
           >
-            {words.get}
+            <span>
+              {words.get((unseen) => (
+                <span className="sr-only">{unseen}</span>
+              ))}
+            </span>
             <ExternalIcon className="size-3.5" />
-            <span className="sr-only">{words.opensInNewTab}</span>
           </a>
         </li>
         <li>

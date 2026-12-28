@@ -33,8 +33,12 @@ export const nl: typeof en = {
     engines: { tavily: "Tavily", searxng: "Je eigen SearXNG" },
     signUp:
       "Maak een account bij Tavily, dat is gratis en zonder creditcard, en kopieer je API-sleutel.",
-    getKey: "Sleutel ophalen",
-    opensInNewTab: ", opent in een nieuw tabblad",
+    getKey: (unseen) => (
+      <>
+        Sleutel ophalen
+        {unseen(", opent in een nieuw tabblad")}
+      </>
+    ),
     paste: "Plak hem hier.",
     aboutSearxng:
       "SearXNG is een zoekmachine die je zelf draait. Het kost niets en heeft geen sleutel nodig.",

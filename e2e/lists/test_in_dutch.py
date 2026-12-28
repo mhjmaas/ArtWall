@@ -76,9 +76,7 @@ def test_in_dutch_the_lists_leave_no_english(
         name = page.get_by_role("textbox", name="Collectie toevoegen")
         name.fill("x" * 101)
         name.press("Enter")
-        expect(page.get_by_role("alert")).to_have_text(
-            "De wijziging kon niet worden opgeslagen. Gebruik hoogstens 100 tekens."
-        )
+        expect(name).to_have_accessible_description("Gebruik hoogstens 100 tekens.")
 
 
 def test_in_dutch_the_suggestion_of_the_curator_leaves_no_english(

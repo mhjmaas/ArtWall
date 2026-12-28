@@ -36,9 +36,11 @@ class NoAnswerError(NotNowError):
 class ServiceClient:
     """Sends requests to one service, and knows whether any got there."""
 
-    def __init__(self, engine: Engine, pacer: Pacer, priority: Priority) -> None:
+    def __init__(
+        self, engine: Engine, name: str, pacer: Pacer, priority: Priority
+    ) -> None:
         self._engine = engine
-        self._name = "Tavily" if engine == "tavily" else "Your SearXNG"
+        self._name = name
         self._pacer = pacer
         self._priority = priority
         self._client = httpx.AsyncClient(

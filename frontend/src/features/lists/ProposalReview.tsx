@@ -1,7 +1,10 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useMessages } from "@/hooks/useMessages";
+import { refusals } from "@/lib/requestErrors";
 import { nameKey, tidyName } from "@/lib/searchText";
-import { byList, LIST_NAMES, type ListName } from "./api";
+import { markedRows, refusedRows } from "./refusedRows";
+import { byList, type ListName } from "./api";
+import ListTabs from "./ListTabs";
 import ListQuestion from "./ListQuestion";
 import ProposalRow, { type ReviewedEntry } from "./ProposalRow";
 import {
@@ -38,6 +41,7 @@ function reviewed(
     description: proposed.description,
     keep: true,
     isPutBack,
+    refused: {},
   }));
 }
 
@@ -66,6 +70,16 @@ export default function ProposalReview({
     chosen: Chosen;
   } | null>(null);
   const [notCompared, setNotCompared] = useState(false);
+  // Counts how often an entry was not right, to go to the first field of it.
+  const [stops, setStops] = useState(0);
+  const sectionRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (stops > 0) {
+      sectionRef.current
+        ?.querySelector<HTMLElement>("[aria-invalid='true']")
+        ?.focus();
+    }
+  }, [stops]);
   // Only the answer to the latest question counts.
   const askedRef = useRef(0);
 
@@ -96,16 +110,29 @@ export default function ProposalReview({
           setAsked({ replacement, chosen });
         }
       },
-      () => {
-        if (asking === askedRef.current) {
-          setNotCompared(true);
+      (error: unknown) => {
+        if (asking !== askedRef.current) {
+          return;
         }
+        const wrong = refusedRows(refusals(error), rows);
+        if (!wrong) {
+          setNotCompared(true);
+          return;
+        }
+        setRows((latest) => markedRows(latest, wrong.refused));
+        setList(wrong.first.list);
+        setEditing(wrong.first.id);
+        setStops((count) => count + 1);
       },
     );
   };
 
   return (
-    <section className="proposal" aria-labelledby="proposal-review">
+    <section
+      ref={sectionRef}
+      className="proposal"
+      aria-labelledby="proposal-review"
+    >
       <h2 id="proposal-review">{review.title}</h2>
       <p className="proposal-soft">
         {review.about({
@@ -114,24 +141,17 @@ export default function ProposalReview({
           folders: proposal.folders,
         })}
       </p>
-      <div className="lists-tabs" role="group" aria-label={review.lists}>
-        {LIST_NAMES.map((name) => (
-          <button
-            key={name}
-            type="button"
-            aria-pressed={name === list}
-            onClick={() => {
-              setList(name);
-              setEditing(null);
-              // What it would change was asked for the entries as they were.
-              askedRef.current += 1;
-              setAsked(null);
-            }}
-          >
-            {words.names[name]}
-          </button>
-        ))}
-      </div>
+      <ListTabs
+        label={review.lists}
+        shown={list}
+        onShow={(name) => {
+          setList(name);
+          setEditing(null);
+          // What it would change was asked for the entries as they were.
+          askedRef.current += 1;
+          setAsked(null);
+        }}
+      />
       {rows[list].length ? (
         <ul className="proposal-rows" aria-label={review.entries}>
           {rows[list].map((entry) => (

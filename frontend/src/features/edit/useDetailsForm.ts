@@ -5,8 +5,8 @@ import { sharedMessages } from "@/lib/language/messages";
 import {
   asError,
   inWords,
-  reasonOf,
   RequestError,
+  whyRefused,
 } from "@/lib/requestErrors";
 import {
   refusedDetails,
@@ -258,7 +258,7 @@ export function useDetailsForm<Saved>({
             shared,
           ),
           ...(session.styleError && {
-            style: words.styleNotAdded(reasonOf(session.styleError, shared)),
+            style: words.styleNotAdded(whyRefused(session.styleError, shared)),
           }),
         },
         change: (changes) => revise((values) => withTyped(values, changes)),

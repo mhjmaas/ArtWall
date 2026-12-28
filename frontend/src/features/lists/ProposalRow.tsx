@@ -1,4 +1,9 @@
+import { useId } from "react";
 import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { inWords } from "@/lib/requestErrors";
+import type { Told } from "@/lib/told";
+import FieldProblem, { withProblem } from "./FieldProblem";
 import { messages } from "./messages";
 import type { ProposedEntry } from "./proposalApi";
 
@@ -11,6 +16,8 @@ export interface ReviewedEntry {
   keep: boolean;
   /** The Curator left it out, and the user wants it after all. */
   isPutBack: boolean;
+  /** What is wrong with its fields, until they change. */
+  refused: Partial<Record<string, Told>>;
 }
 
 interface ProposalRowProps {
@@ -28,6 +35,10 @@ export default function ProposalRow({
   onEdit,
 }: ProposalRowProps) {
   const { entry: entryWords, review } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const nameProblemId = useId();
+  const descriptionProblemId = useId();
+  const problems = inWords(entry.refused, shared);
   const { proposed } = entry;
   return (
     <li className="proposal-row" data-left={!entry.keep || undefined}>
@@ -62,22 +73,39 @@ export default function ProposalRow({
           <label className="list-label">
             {entryWords.name}
             <input
+              {...withProblem(nameProblemId, problems.name)}
               className="input-field"
               value={entry.name}
               autoComplete="off"
-              onChange={(event) => onChange({ name: event.target.value })}
+              onChange={(event) =>
+                onChange({
+                  name: event.target.value,
+                  refused: { ...entry.refused, name: undefined },
+                })
+              }
             />
           </label>
+          <FieldProblem id={nameProblemId} problem={problems.name} />
           <label className="list-label">
             {entryWords.description}
             <textarea
+              {...withProblem(descriptionProblemId, problems.description)}
               className="input-field list-description"
               rows={3}
               value={entry.description}
               placeholder={entryWords.descriptionExample}
-              onChange={(event) => onChange({ description: event.target.value })}
+              onChange={(event) =>
+                onChange({
+                  description: event.target.value,
+                  refused: { ...entry.refused, description: undefined },
+                })
+              }
             />
           </label>
+          <FieldProblem
+            id={descriptionProblemId}
+            problem={problems.description}
+          />
         </div>
       )}
     </li>

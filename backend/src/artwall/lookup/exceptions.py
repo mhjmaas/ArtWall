@@ -37,11 +37,17 @@ class SourceRefusesError(SourceError):
 class SourceBusyError(SourceError):
     """The source asked Artwall to wait."""
 
-    def __init__(self, name: str, seconds: float) -> None:
+    def __init__(
+        self, name: str, seconds: float, reason: ToldCode | None = None
+    ) -> None:
+        """Take a reason that says more than that the source is busy, if any."""
         whole = max(1, math.ceil(seconds))
-        reason = told("source-busy", source=name, seconds=whole)
-        message = f"{name} is busy. Try again in {_duration(whole)}."
-        super().__init__("busy", reason, message, temporary=True)
+        super().__init__(
+            "busy",
+            reason or told("source-busy", source=name, seconds=whole),
+            f"{name} is busy. Try again in {_duration(whole)}.",
+            temporary=True,
+        )
         self.seconds = seconds
 
 
@@ -51,14 +57,14 @@ class SourceSpentError(SourceBusyError):
     def __init__(
         self, name: str, again_at: float, *, checking_keys: bool = False
     ) -> None:
-        super().__init__(name, max(1.0, again_at - time.time()))
-        self.again_at = again_at
-        """When it can be asked again, in seconds since 1970."""
-        self.reason = (
+        reason = (
             told("keys-checks-spent", source=name, again_at=again_at)
             if checking_keys
             else told("source-spent", source=name, again_at=again_at)
         )
+        super().__init__(name, max(1.0, again_at - time.time()), reason)
+        self.again_at = again_at
+        """When it can be asked again, in seconds since 1970."""
 
 
 def _duration(seconds: int) -> str:

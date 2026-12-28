@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { ListEntry, ListName } from "./api";
 import type { Replacement } from "./proposalApi";
@@ -182,9 +183,18 @@ export const en = {
   progress: {
     title: "The Curator is studying your art",
     about: "It decides how much to look at, and covers most of your art.",
-    /** Before the numbers, for screen readers. */
-    lookedAt: "Looked at",
-    ofFolders: (folders: number) => `of ${number(folders)} folders`,
+    /** Only a screen reader tells the first words, and the last ones are smaller. */
+    folders: (
+      seen: number,
+      folders: number,
+      unseen: (words: string) => ReactNode,
+      small: (words: string) => ReactNode,
+    ) => (
+      <>
+        {unseen("Looked at ")}
+        {number(seen)} {small(`of ${number(folders)} folders`)}
+      </>
+    ),
     share: (percent: number) => `${percent} percent of the folders`,
     works: (count: number, percent: number) =>
       `${counted(count, works)} looked at, in folders that hold ${percent}% of your art`,

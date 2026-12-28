@@ -46,6 +46,7 @@ export const nl: typeof en = {
         return origin.name ?? "Een andere bron";
     }
   },
+  origins: (names) => names.join(", "),
   from: (origin) => {
     switch (origin.type) {
       case "file":
