@@ -30,6 +30,17 @@ LENT_OUT = "Lent out/Moon.png"
 MOON = STRUCTURES / "Moon.png"
 # What the Curator did with the trees, from structure 16 on.
 READ_TREES: ToldCode = {"code": "details-read", "values": {"title": "Trees"}}
+# What Artwall tells below the notes on the trees, from structure 17 on: about the title,
+# about the match, with a reason of the Curator, and that it gave up since.
+BELOW_TREES: tuple[ToldCode, ...] = (
+    {
+        "code": "file-calls-it-otherwise",
+        "values": {"own": "Trees", "other": "Bomen"},
+    },
+    {"code": "match-without-picture", "values": {"source": "Wikidata"}},
+    {"code": "no-style-fits", "values": {"why": "It is a photo."}},
+    {"code": "gave-up-after-time", "values": {}},
+)
 
 
 def recorded() -> list[int]:
@@ -113,7 +124,12 @@ def _record(folder: Path) -> None:
         catalog = app.state.catalog
         [trees] = [one["id"] for one in works if one["relative_path"] == TREES]
         # From structure 13 on. It waits again, because the queue holds one work.
-        found = Curation("curated", "Found it.", match_not_confirmed=True)
+        found = Curation(
+            "curated",
+            "Found it.",
+            match_not_confirmed=True,
+            artwalls_notes=BELOW_TREES,
+        )
         catalog.save_curation(trees, found)
         # From structure 16 on.
         catalog.keep_curator_steps(trees, [READ_TREES])

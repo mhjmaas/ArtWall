@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import { useMessages } from "@/hooks/useMessages";
 import type { Labels } from "@/lib/labels";
+import { notesInOneText } from "@/lib/curatorsNotes";
 import { sharedMessages } from "@/lib/language/messages";
 import { withPrefix } from "@/lib/navigation/prefix";
 import { sizedAddress } from "@/lib/thumbnailSize";
@@ -30,6 +31,34 @@ function statusWords(
     : null;
 }
 
+function TriedWork({ work }: { work: CompleteArtwork }) {
+  const { origins } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const status = statusWords(work, shared.labels);
+  const notes = notesInOneText(
+    work.curators_notes,
+    work.artwalls_notes,
+    shared,
+  );
+  return (
+    <li>
+      <img
+        src={withPrefix(sizedAddress(work.thumbnail_url, "small"))}
+        alt={work.title}
+      />
+      <div>
+        <b>{work.title}</b>
+        {work.artist && <span>{work.artist}</span>}
+        {status && <span className="tried-status">{status}</span>}
+        {curatedRows(work, origins).map(({ who, what }) => (
+          <span key={`${who} ${what}`}>{origins.line(who, what)}</span>
+        ))}
+        {notes && <span className="tried-notes">{notes}</span>}
+      </div>
+    </li>
+  );
+}
+
 /** The works that the Curator tried first, once it is done with them: each picture,
  * what changed and where it came from, and its notes. */
 export default function TriedWorks({
@@ -37,8 +66,7 @@ export default function TriedWorks({
   problem,
   children,
 }: TriedWorksProps) {
-  const { origins, tried } = useMessages(messages);
-  const { labels } = useMessages(sharedMessages);
+  const { tried } = useMessages(messages);
   const count = (status: CompleteArtwork["curation_status"]) =>
     works.filter(({ curation_status }) => curation_status === status).length;
   return (
@@ -55,29 +83,7 @@ export default function TriedWorks({
       {problem && <p role="alert">{problem}</p>}
       <ul className="tried-works" aria-label={tried.works}>
         {works.map((work) => (
-          <li key={work.id}>
-            <img
-              src={withPrefix(sizedAddress(work.thumbnail_url, "small"))}
-              alt={work.title}
-            />
-            <div>
-              <b>{work.title}</b>
-              {work.artist && <span>{work.artist}</span>}
-              {statusWords(work, labels) && (
-                <span className="tried-status">
-                  {statusWords(work, labels)}
-                </span>
-              )}
-              {curatedRows(work, origins).map(({ who, what }) => (
-                <span key={`${who} ${what}`}>
-                  {origins.line(who, what)}
-                </span>
-              ))}
-              {work.curators_notes && (
-                <span className="tried-notes">{work.curators_notes}</span>
-              )}
-            </div>
-          </li>
+          <TriedWork key={work.id} work={work} />
         ))}
       </ul>
       <div className="first-setup-actions">{children}</div>

@@ -23,7 +23,7 @@ from artwall.curator.curating.choosing import (
     usable,
 )
 from artwall.curator.curating.description import described
-from artwall.curator.curating.given import MOST_CONSIDERED, Given
+from artwall.curator.curating.given import MAX_NOTES, MOST_CONSIDERED, Given
 from artwall.curator.curating.matching.match import Match, match_of
 from artwall.curator.curating.matching.results import candidate, considered_in
 from artwall.curator.curating.staying import (
@@ -31,7 +31,7 @@ from artwall.curator.curating.staying import (
     about_those_that_stay,
     may_change,
 )
-from artwall.curator.curating.texts import MAX_ACCEPTED, listed, plain
+from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.lists import PLURALS
@@ -76,7 +76,7 @@ class Checked:
     """What of the details can be saved."""
 
     curation: Curation
-    """With the notes as the Curator wrote them."""
+    """Without what Artwall tells below the notes."""
     match: Match | None
     artist: WhichArtist
     changes: list[str] = field(default_factory=list)
@@ -143,7 +143,7 @@ class _Checking:
         collections = self._names("collection", given.collections)
         curation = Curation(
             status=status,
-            notes=plain(given.notes),
+            notes=fitted(plain(given.notes), MAX_NOTES),
             fields=fields,
             tags=dict.fromkeys(tags, CURATOR),
             collections=dict.fromkeys(collections, CURATOR),

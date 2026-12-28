@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.curating import curated, details, found, saving, searching
 from support.scripted_model import Calls, Script, Turn
 
@@ -79,14 +80,16 @@ def test_notes_of_the_full_length_stay_as_they_are(
     assert notes_of(client, scripts, signac, notes=notes) == notes
 
 
-def test_what_artwall_adds_is_never_cut_off(
+def test_what_artwall_tells_takes_no_room_of_the_notes(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
-    given = {"style": None, "why_no_style": "It is a letter.", "notes": SENTENCE * 40}
+    notes = (SENTENCE * 13).strip()
+    given = {"style": None, "why_no_style": "It is a letter.", "notes": notes}
 
-    kept = notes_of(client, scripts, signac, **given)
+    assert notes_of(client, scripts, signac, **given) == notes
 
-    assert kept.endswith("in small dots. No style: It is a letter.")
+    below = details(client, signac)["artwalls_notes"]
+    assert below == [told("no-style-fits", why="It is a letter.")]
 
 
 def test_a_reason_that_is_too_long_is_shortened(
@@ -94,11 +97,13 @@ def test_a_reason_that_is_too_long_is_shortened(
 ) -> None:
     given = {"style": None, "why_no_style": WORDS, "notes": "Nothing clear."}
 
-    kept = notes_of(client, scripts, signac, **given)
+    assert notes_of(client, scripts, signac, **given) == "Nothing clear."
 
-    assert kept.startswith("Nothing clear. No style: harbour")
-    assert kept.endswith("harbour…")
-    assert len(kept) <= len("Nothing clear. No style: ") + 200
+    [no_style] = details(client, signac)["artwalls_notes"]
+    why = no_style["values"]["why"]
+    assert why.startswith("harbour")
+    assert why.endswith("harbour…")
+    assert len(why) <= 200
 
 
 def test_why_a_result_is_another_work_is_shortened(

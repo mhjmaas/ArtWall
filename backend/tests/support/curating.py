@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.queue.entries import Queued
+from artwall.core.codes import ToldCode
 from artwall.curator.curating.work import curate_work
 from support.scripted_model import Calls, Script, Turn
 
@@ -163,6 +164,12 @@ def details(client: TestClient, artwork: str) -> dict[str, Any]:
     assert response.status_code == 200, response.text
     found: dict[str, Any] = response.json()
     return found
+
+
+def both_notes(client: TestClient, artwork: str) -> tuple[str | None, list[ToldCode]]:
+    """Return the Curator's notes on a work, and what Artwall tells below them."""
+    work = details(client, artwork)
+    return work["curators_notes"], work["artwalls_notes"]
 
 
 def edit(client: TestClient, artwork: str, changes: dict[str, Any]) -> None:

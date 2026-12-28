@@ -7,6 +7,7 @@ import {
   isRecord,
   isStringArray,
 } from "./guards";
+import { isToldCode, type ToldCode } from "./language/codes/list";
 import { refusedFields } from "./requestErrors";
 import { isTold, type Told } from "./told";
 import { isStatus, type CurationStatus } from "./curation";
@@ -77,7 +78,10 @@ export interface CompleteArtwork extends Artwork {
   curation_status: CurationStatus;
   /** Its details come from a match that no picture confirmed. */
   match_not_confirmed: boolean;
+  /** The Curator's own words. */
   curators_notes: string | null;
+  /** What Artwall tells below them. */
+  artwalls_notes: ToldCode[];
   /** What the Curator's latest task on it did, as codes, or in the words of an earlier Artwall. */
   curator_steps: Told[];
   curator_candidates: Candidate[];
@@ -166,6 +170,8 @@ export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
     isStatus(value.curation_status) &&
     typeof value.match_not_confirmed === "boolean" &&
     isNullableString(value.curators_notes) &&
+    Array.isArray(value.artwalls_notes) &&
+    value.artwalls_notes.every(isToldCode) &&
     Array.isArray(value.curator_steps) &&
     value.curator_steps.every(isTold) &&
     Array.isArray(value.curator_candidates) &&

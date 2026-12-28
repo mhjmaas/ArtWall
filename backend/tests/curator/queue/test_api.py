@@ -93,9 +93,8 @@ def test_a_work_that_reaches_a_limit_three_times_is_unable_to_match(
     }
     work = details(client, signac)
     assert work["curation_status"] == "unable-to-match"
-    assert work["curators_notes"] == (
-        "The Curator needed too many steps for this work three times."
-    )
+    assert work["curators_notes"] is None
+    assert work["artwalls_notes"] == [told("gave-up-after-requests")]
     assert scripts == []
 
 

@@ -9,16 +9,17 @@ from typing import Any, Literal
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.queue.progress import QueueProgress
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.work import Failure
 from artwall.curator.queue.works import Busy
 from artwall.curator.steps import as_shown
 
-# Why the Curator gave up on a work, in its notes.
-GAVE_UP: dict[Failure, str] = {
-    "time": "The Curator took too long on this work three times.",
-    "requests": "The Curator needed too many steps for this work three times.",
-    "answers": "The Curator’s answers about this work could not be used, three times.",
-    "error": "Something went wrong with this work three times.",
+# Why the Curator gave up on a work, below its notes.
+GAVE_UP: dict[Failure, ToldCode] = {
+    "time": told("gave-up-after-time"),
+    "requests": told("gave-up-after-requests"),
+    "answers": told("gave-up-after-answers"),
+    "error": told("gave-up-after-errors"),
 }
 
 State = Literal[
@@ -41,15 +42,19 @@ def _state(
     return "done" if progress.started else "not-started"
 
 
-def finished_work(record: ArtworkRecord) -> dict[str, Any]:
-    """Tell about a work that the Curator finished."""
+def finished_work(
+    record: ArtworkRecord, gave_up: ToldCode | None = None
+) -> dict[str, Any]:
+    """Tell about a work that the Curator finished. Of one that it gave up on, that is
+    why, and not the notes that stay from an earlier run."""
     return {
         "id": record.id,
         "title": record.title,
         "artist": record.artist,
         "style": record.style,
         "status": record.curation_status,
-        "notes": record.curators_notes,
+        "notes": None if gave_up else record.curators_notes,
+        "artwalls_notes": [gave_up] if gave_up else list(record.artwalls_notes),
     }
 
 

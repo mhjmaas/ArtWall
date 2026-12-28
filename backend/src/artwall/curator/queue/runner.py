@@ -376,16 +376,17 @@ class CuratorQueue:
             await run_in_threadpool(self._queue.leave, artwork_id)
             message = NOT_THERE if record is None else result.message
             return {"result": "failed", "message": message}, False
+        gave_up = None
         if result.result == "failed":
-            reason = GAVE_UP[result.failure or "error"]
-            if not await run_in_threadpool(self._queue.failed, artwork_id, reason):
+            gave_up = GAVE_UP[result.failure or "error"]
+            if not await run_in_threadpool(self._queue.failed, artwork_id, gave_up):
                 message = told("tries-again", why=result.message)
                 return {"result": "failed", "message": message}, True
             result = WorkResult("unable-to-match", told("no-match-found"))
             record = await run_in_threadpool(self._catalog.find, artwork_id)
         self._pace.count(artwork_id)
         if record is not None:
-            self._finished.appendleft(finished_work(record))
+            self._finished.appendleft(finished_work(record, gave_up))
         self._publishing.ask()
         return {"result": result.result, "message": result.message}, False
 

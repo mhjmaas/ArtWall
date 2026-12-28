@@ -1,6 +1,8 @@
 import { useMessages } from "@/hooks/useMessages";
 import ConnectionBox from "@/components/ConnectionBox";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { notesInOneText } from "@/lib/curatorsNotes";
+import { sharedMessages } from "@/lib/language/messages";
 import CuratorSteps from "./CuratorSteps";
 import { messages, type QueueWords } from "./language/queue/messages";
 import {
@@ -113,6 +115,7 @@ function Now({
  * does, how far it is, and why it decided what it did. */
 export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) {
   const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const tried = new Set(works.map(({ id }) => id));
   const busy = status.busy.filter(({ id }) => tried.has(id));
   const busyIds = new Set(busy.map(({ id }) => id));
@@ -124,6 +127,8 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
   const [latest, ...before] = status.finished
     .filter(({ id }) => tried.has(id))
     .slice(0, JUST_DONE);
+  const notes =
+    latest && notesInOneText(latest.notes, latest.artwalls_notes, shared);
   return (
     <div className="trying">
       {stopped && (
@@ -180,7 +185,7 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
             <div className="trying-done">
               <div>
                 <DoneWork work={latest} />
-                {latest.notes && <p className="trying-notes">{latest.notes}</p>}
+                {notes && <p className="trying-notes">{notes}</p>}
               </div>
               {before.length > 0 && (
                 <div>

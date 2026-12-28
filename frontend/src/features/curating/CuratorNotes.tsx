@@ -69,7 +69,11 @@ function NotesBody({
   const shared = useMessages(sharedMessages);
   const { status, problem } = curating;
   const unmatched = artwork.curation_status === "unable-to-match";
-  const note = artwork.curators_notes ?? standingNote(artwork, notes);
+  const said = artwork.artwalls_notes;
+  // Why the Curator gave up says enough where it wrote nothing.
+  const note =
+    artwork.curators_notes ??
+    (said.length > 0 ? null : standingNote(artwork, notes));
   const rows = originRows(artwork, origins);
   const candidates = unmatched ? artwork.curator_candidates : [];
   const running = status?.running ?? false;
@@ -80,6 +84,13 @@ function NotesBody({
   return (
     <section id={id} className="curator-notes" aria-label={notes.name}>
       {note && <p>{note}</p>}
+      {said.length > 0 && (
+        <div className="artwalls-notes">
+          {said.map((one) => (
+            <p key={one.code}>{inPlainWords(one, shared)}</p>
+          ))}
+        </div>
+      )}
       {rows.length > 0 && (
         <dl>
           {rows.map(({ who, what }) => (

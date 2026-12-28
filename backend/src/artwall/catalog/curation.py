@@ -12,6 +12,7 @@ from artwall.artworks.record import ArtworkRecord, Candidate, CurationStatus
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.choices import EVERYTHING, Choices, Part
+from artwall.core.codes import ToldCode
 
 Curated = Literal["curated", "unable-to-match"]
 # Why a field stays as it is: the Curator does not look at this part, the user filled
@@ -67,6 +68,8 @@ class Curation:
     match: Candidate | None = None
     # New entries for the lists.
     suggestions: tuple[Suggested, ...] = ()
+    # What Artwall tells below the notes.
+    artwalls_notes: tuple[ToldCode, ...] = ()
 
 
 def _users_value(record: ArtworkRecord, name: OriginField) -> bool:
@@ -277,6 +280,7 @@ def apply_curation(
         curation_status=status,
         match_not_confirmed=_match_not_confirmed(record, curation, choices, fields),
         curators_notes=curation.notes,
+        artwalls_notes=curation.artwalls_notes,
         # A work that keeps its match did not consider those results.
         curator_candidates=curation.candidates
         if status == curation.status

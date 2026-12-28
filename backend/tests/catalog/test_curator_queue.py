@@ -13,6 +13,7 @@ from artwall.catalog.curation import Curation
 from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 
 
 def _record(relative_path: str, sha256: str | None = None) -> ArtworkRecord:
@@ -142,7 +143,7 @@ def test_a_work_that_fails_three_times_is_unable_to_match_with_the_reason(
 ) -> None:
     catalog = _catalog(tmp_path, "A/1.png", "A/2.png")
     catalog.queue.start_run()
-    reason = "The Curator took too long on this work three times."
+    reason = told("gave-up-after-time")
 
     for tries in range(3):
         [work, _] = catalog.queue.take(2)
@@ -153,7 +154,8 @@ def test_a_work_that_fails_three_times_is_unable_to_match_with_the_reason(
 
     record = catalog.get(work.artwork_id)
     assert record.curation_status == "unable-to-match"
-    assert record.curators_notes == reason
+    assert record.curators_notes is None
+    assert record.artwalls_notes == (reason,)
     assert _paths(catalog, catalog.queue.take(2)) == ["A/2.png"]
 
 

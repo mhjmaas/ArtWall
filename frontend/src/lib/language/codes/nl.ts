@@ -7,6 +7,7 @@ import {
   curatorFailures,
   curatorReasons,
 } from "./curator-failures/nl";
+import { curatorGaveUp, curatorNotes } from "./curator-notes/nl";
 import { curatorNow, curatorSteps } from "./curator-steps/nl";
 import { lookup } from "./lookup/nl";
 import { sending } from "./sending/nl";
@@ -23,6 +24,8 @@ export const codes: CodeWords = {
   "curator-failures": curatorFailures,
   "curator-reasons": curatorReasons,
   "curator-endings": curatorEndings,
+  "curator-notes": curatorNotes,
+  "curator-gave-up": curatorGaveUp,
   lookup,
   sending,
   "web-search": webSearch,

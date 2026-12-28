@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.asking_again import DOWN, STILL_SILENT
 from support.by_artist import listing, saving_listed
 from support.curating import curated, details, saving, searching
@@ -65,10 +66,11 @@ def test_a_model_that_is_stubborn_everywhere_is_done_after_four_saves(
     assert "Winter Landscape" not in searches(wikidata)
     after = details(client, winter)
     assert (after["style"], after["tags"]) == (None, [])
-    assert after["curators_notes"] == (
-        "Nothing clear. Artwall recognized the work in a picture from Wikidata, but the"
-        f" Curator found no clear match and gave no reason. {STILL_SILENT}"
-    )
+    assert after["curators_notes"] == "Nothing clear."
+    assert after["artwalls_notes"] == [
+        told("curator-disagrees-without-reason", source="Wikidata"),
+        STILL_SILENT,
+    ]
 
 
 def test_a_match_that_was_kept_stays_when_giving_it_up_is_refused(

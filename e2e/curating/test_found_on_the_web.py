@@ -13,16 +13,13 @@ from playwright.sync_api import Browser, Page, expect
 from artwall.artworks.origins import Origin
 from artwall.catalog.curation import Curation
 from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 from pages.curator_notes import not_confirmed, open_notes, status
 from support.folder_walls import DESKTOP, PHONE
 from support.server import running_server
 
 ARTVEE = Origin("source", "artvee.com", "https://artvee.com/artist/karl-hagemeister/")
 MUTUAL = Origin("source", "mutualart.com", "https://mutualart.com/hagemeister")
-UNSURE = (
-    "None of your sources has this work. Match not confirmed: only artvee.com gives"
-    " this title."
-)
 
 
 @contextmanager
@@ -79,9 +76,10 @@ def test_a_match_that_is_not_confirmed_says_why(
 ) -> None:
     curation = Curation(
         "curated",
-        UNSURE,
+        "None of your sources has this work.",
         fields={"title": ("Die Welle", ARTVEE)},
         match_not_confirmed=True,
+        artwalls_notes=(told("title-of-one-website", site="artvee.com"),),
     )
     with found_on_the_web(browser, art_root, tmp_path / "data", curation) as page:
         expect(not_confirmed(page)).to_have_text("Match not confirmed")

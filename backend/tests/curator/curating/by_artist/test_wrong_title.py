@@ -11,7 +11,6 @@ from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import chosen
 from artwall.core.codes import told
-from artwall.curator.curating.matching.titles import COMPARED
 from artwall.curator.curator import PICTURES_OFF
 from artwall.curator.store import ModelStore
 from artwall.curator.trial import Line, TrialResult
@@ -19,6 +18,7 @@ from support.by_artist import (
     ARTIST,
     RIGHT,
     RIGHT_TITLE,
+    SEARCHED_TITLE,
     SISLEY,
     WRONG_TITLE,
     listed,
@@ -26,13 +26,18 @@ from support.by_artist import (
     looking,
     saving_listed,
 )
-from support.curating import curated, details, saving, searching
+from support.curating import both_notes, curated, details, saving, searching
 from support.fake_wikidata import Wikidata, item_id, name, work
 from support.giving_up import without_pictures
 from support.scripted_model import Calls, Script
 
 pytestmark = pytest.mark.usefixtures("nothing_to_go_by")
 
+OTHERWISE = told(
+    "file-calls-it-otherwise",
+    own=f"{ARTIST} {SEARCHED_TITLE}",
+    other=RIGHT_TITLE,
+)
 LOOK_FIRST = "Look at both pictures first"
 
 
@@ -69,10 +74,8 @@ def test_it_is_found_by_its_picture(
         "name": "Wikidata",
         "link": f"{wikidata.base}/wiki/Q{9_000 + RIGHT}",
     }
-    assert after["curators_notes"] == (
-        f"The file calls it “{details_before(WRONG_TITLE)}”, but the picture is"
-        f" “{RIGHT_TITLE}”. The pictures are the same."
-    )
+    assert after["curators_notes"] == "The pictures are the same."
+    assert after["artwalls_notes"] == [OTHERWISE]
     looked = told("artist-looked-through", works=20, artist=ARTIST, source="Wikidata")
     assert looked in after["curator_steps"]
 
@@ -214,10 +217,8 @@ def test_a_model_that_sees_no_pictures_can_save_a_recognized_one(
     assert script.pictures == []
     after = details(client, winter)
     assert after["title"] == RIGHT_TITLE
-    assert after["curators_notes"] == (
-        f"The file calls it “{details_before(WRONG_TITLE)}”, but the picture is"
-        f" “{RIGHT_TITLE}”. {COMPARED} Found it."
-    )
+    assert after["curators_notes"] == "Found it."
+    assert after["artwalls_notes"] == [OTHERWISE, told("only-artwall-compared")]
     assert PICTURES_OFF.told in after["curator_steps"]
 
 
@@ -360,10 +361,9 @@ def test_a_longer_title_of_the_source_needs_a_look_and_is_told(
     assert "says more than the file's" in script.answers[1]["problem"]
     after = details(client, winter)
     assert after["title"] == longer
-    assert after["curators_notes"].startswith(
-        f"The file calls it “{details_before(WRONG_TITLE)}”, and its full title is"
-        f" “{longer}”."
-    )
+    assert after["artwalls_notes"] == [
+        told("file-title-not-full", own=details_before(WRONG_TITLE), other=longer)
+    ]
 
 
 def test_a_title_of_the_user_stays_and_the_notes_do_not_say_otherwise(
@@ -377,7 +377,7 @@ def test_a_title_of_the_user_stays_and_the_notes_do_not_say_otherwise(
 
     after = details(client, winter)
     assert (after["title"], after["year"]) == ("My winter", 1878)
-    assert after["curators_notes"] == "The pictures are the same."
+    assert after["artwalls_notes"] == []
 
 
 def test_filling_in_only_what_is_missing_keeps_the_title(
@@ -390,10 +390,10 @@ def test_filling_in_only_what_is_missing_keeps_the_title(
     after = details(client, winter)
     assert after["title"] == details_before(WRONG_TITLE)
     assert after["year"] == 1878
-    assert after["curators_notes"] == "The pictures are the same."
+    assert after["artwalls_notes"] == []
 
 
-def test_long_notes_still_fit_with_what_the_file_calls_it(
+def test_what_the_file_calls_it_takes_no_room_of_the_notes(
     client: TestClient, scripts: list[Script], winter: str
 ) -> None:
     notes = ("word " * 120).strip()
@@ -409,28 +409,23 @@ def test_long_notes_still_fit_with_what_the_file_calls_it(
 
     curated(client, winter)
 
-    kept = details(client, winter)["curators_notes"]
-    told = f"The file calls it “{details_before(WRONG_TITLE)}”, but the picture is"
-    assert kept.startswith(f"{told} “{RIGHT_TITLE}”. word word")
-    assert kept.endswith("word…")
-    assert len(kept) <= 600
+    assert both_notes(client, winter) == (notes, [OTHERWISE])
 
 
-def test_a_very_long_title_leaves_room_for_the_notes(
+def test_a_very_long_title_is_shortened(
     client: TestClient, scripts: list[Script], winter: str, wikidata: Wikidata
 ) -> None:
     long = "Snow on the Road to Louveciennes " * 20
     wikidata.items[f"Q{9_000 + RIGHT}"]["labels"]["en"]["value"] = long
-    save = saving_listed(notes="The pictures are the same. " * 30)
-    scripts.append(Script([listing(like=winter), looking(winter), save]))
+    scripts.append(Script([listing(like=winter), looking(winter), saving_listed()]))
 
     curated(client, winter)
 
-    kept = details(client, winter)["curators_notes"]
-    assert "but the picture is “Snow on the Road" in kept
-    assert "…”. The pictures are the same." in kept
-    assert kept.endswith("The pictures are the same.")
-    assert len(kept) <= 600
+    [about_title] = details(client, winter)["artwalls_notes"]
+    title = about_title["values"]["other"]
+    assert title.startswith("Snow on the Road to Louveciennes Snow")
+    assert title.endswith("…")
+    assert len(title) <= 80
 
 
 def test_the_goal_says_that_a_title_can_be_wrong(

@@ -134,6 +134,7 @@ def test_reading_an_artwork_tells_everything_stored_about_it(
     assert answer["tags"] == ["harbour"]
     assert answer["origins"]["artist"] == {"type": "user"}
     assert answer["status"] == "checked-by-you"
+    assert answer["match_not_confirmed"] is False
     assert {"notes", "removed_tags", "removed_collections", "style"} <= set(answer)
 
 

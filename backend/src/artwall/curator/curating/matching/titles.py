@@ -14,6 +14,7 @@ from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import GENERAL_WORDS, has_word, share_most, words_of
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.advice import GIVE_UP, NOT_RECOGNIZED
 from artwall.curator.curating.matching.artists import is_by, told_artist
 from artwall.curator.curating.matching.confirmed import (
@@ -41,9 +42,6 @@ CANNOT_LOOK = (
     f" artist. A result by the same artist with same_picture is accepted. {GIVE_UP}"
 )
 MAX_TITLE_IN_NOTES = 80
-COMPARED = (
-    "Artwall’s comparison of the pictures confirmed it; the Curator did not see them."
-)
 # What says that it is another work than the one that is called the same.
 _OTHER_VERSIONS = frozenset(
     "copy replica reproduction sketch study variant version"
@@ -120,36 +118,35 @@ def _only_adds(
 
 def check_title(
     workbench: Workbench, record: ArtworkRecord, found: FoundResult, *, replaces: bool
-) -> str:
+) -> tuple[ToldCode, ...]:
     """Refuse a match that has another title than the file, unless the model has seen
     both pictures, or, when it sees none, Artwall recognized the work. Return what the
     notes have to tell about that, and nothing otherwise."""
     result = found.result
     if not result.title:
-        return ""  # Then it changes no title.
+        return ()  # Then it changes no title.
     titles = [result.title, *result.names]
     if has_same_title(record, titles, result.artist):
-        return ""
+        return ()
     longer = _only_adds(record, titles, result.artist)
     why = LONGER_TITLE if longer else OTHER_TITLE
-    told = []
+    compared: tuple[ToldCode, ...] = ()
     if workbench.sees_pictures:
         if not has_seen_both(workbench, record.id, found):
             raise RefusedError(NOT_ACCEPTED, why + LOOK_FIRST)
     elif is_recognized(workbench, record.id, found) and is_by(record, result.artist):
-        told.append(COMPARED)
+        compared = (told("only-artwall-compared"),)
     else:
         raise RefusedError(NOT_ACCEPTED, why + CANNOT_LOOK)
-    if replaces and record.title and record.origins.fields.get("title", FILE) == FILE:
-        # So that there is room for the notes themselves.
-        own, other = (
-            shortened(title, MAX_TITLE_IN_NOTES)
-            for title in (record.title, result.title)
-        )
-        told.insert(
-            0,
-            f"The file calls it “{own}”, and its full title is “{other}”."
-            if longer
-            else f"The file calls it “{own}”, but the picture is “{other}”.",
-        )
-    return " ".join(told)
+    is_from_file = record.origins.fields.get("title", FILE) == FILE
+    if not (replaces and record.title and is_from_file):
+        return compared
+    own, other = (
+        shortened(title, MAX_TITLE_IN_NOTES) for title in (record.title, result.title)
+    )
+    return (
+        told("file-title-not-full", own=own, other=other)
+        if longer
+        else told("file-calls-it-otherwise", own=own, other=other),
+        *compared,
+    )

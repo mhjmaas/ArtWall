@@ -3,6 +3,7 @@ was found before, and choosing the works on the wall."""
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 from artwall.artworks.origins import Origin
@@ -12,6 +13,7 @@ from artwall.catalog.curation import CURATOR, Curation
 from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.queue.selection import Selection
 from artwall.catalog.store import Catalog
+from artwall.core.codes import ToldCode, told
 from support.queue_runs import art_catalog
 
 DETAILS_AGAIN = Choices(frozenset({"details"}), again=frozenset({"details"}))
@@ -232,22 +234,53 @@ def test_a_tag_that_the_curator_may_not_use_any_more_stays(tmp_path: Path) -> No
     assert catalog.get(one).tags == ("harbour", "evening")
 
 
-def test_a_work_that_the_curator_gives_up_on_keeps_its_earlier_match(
+def give_up(catalog: Catalog, reason: ToldCode) -> None:
+    """Fail the one work that waits until the Curator gives up on it."""
+    for _ in range(3):
+        [work] = catalog.queue.take(1)
+        catalog.queue.failed(work.artwork_id, reason)
+
+
+def test_a_work_that_the_curator_gives_up_on_keeps_its_earlier_match_and_notes(
     tmp_path: Path,
 ) -> None:
     catalog = art_catalog(tmp_path, ["A/1.png"])
     one = _id(catalog, "A/1.png")
     catalog.save_curation(one, MATCH)
     catalog.queue.add([one], "chosen", EVERYTHING)
-    reason = "The Curator took too long on this work three times."
 
-    for _ in range(3):
-        [work] = catalog.queue.take(1)
-        catalog.queue.failed(work.artwork_id, reason)
+    give_up(catalog, told("gave-up-after-time"))
 
     record = catalog.get(one)
-    assert (record.curation_status, record.curators_notes) == ("curated", reason)
-    assert record.title == "La Rochelle"
+    assert (record.curation_status, record.title) == ("curated", "La Rochelle")
+    assert record.curators_notes == MATCH.notes
+    assert record.artwalls_notes == (told("gave-up-after-time"),)
+
+
+def test_why_the_curator_gave_up_stands_below_the_notes_until_a_run_succeeds(
+    tmp_path: Path,
+) -> None:
+    """Only the latest time counts, and all that Artwall told about the run before it
+    stays."""
+    catalog = art_catalog(tmp_path, ["A/1.png"])
+    one = _id(catalog, "A/1.png")
+    unconfirmed = told("match-without-picture", source="Museum")
+    found = replace(MATCH, artwalls_notes=(unconfirmed,), match_not_confirmed=True)
+    catalog.save_curation(one, found)
+    for reason in (told("gave-up-after-time"), told("gave-up-after-errors")):
+        catalog.queue.add([one], "chosen", EVERYTHING)
+        give_up(catalog, reason)
+
+    given_up = catalog.get(one)
+    assert given_up.curators_notes == MATCH.notes
+    assert given_up.artwalls_notes == (unconfirmed, told("gave-up-after-errors"))
+
+    catalog.queue.add([one], "chosen", EVERYTHING)
+    assert catalog.get(one).artwalls_notes == given_up.artwalls_notes
+    catalog.save_curation(one, Curation("curated", "Found it again."))
+
+    again = catalog.get(one)
+    assert (again.curators_notes, again.artwalls_notes) == ("Found it again.", ())
 
 
 def test_the_first_run_curates_in_full_what_waits_for_less(tmp_path: Path) -> None:

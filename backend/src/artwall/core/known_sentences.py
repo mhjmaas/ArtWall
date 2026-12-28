@@ -24,7 +24,8 @@ class Known:
     pattern: str
     """What it looks like, with a group by the name of each value. A group that is not in
     the sentence stands for an empty value, such as a work without a title. One that is
-    called minutes tells the seconds, and one that is called why is a sentence itself."""
+    called minutes tells the seconds, and one that is called why is a sentence itself,
+    unless the code has a text there."""
     fixed: Mapping[str, object] = field(default_factory=dict)
     """Values that the words tell without a group."""
     then_why: bool = False
@@ -80,7 +81,7 @@ class KnownSentences:
         least doubtful ones counts."""
         values = read["values"]
         why = values.get("why")
-        if why is None or why["code"] not in self._reasons.with_any_name:
+        if not isinstance(why, dict) or why["code"] not in self._reasons.with_any_name:
             return 0
         # Why a source did not answer has the name of that source again.
         return 1 if why["values"].get("source") == values.get("source") else 2

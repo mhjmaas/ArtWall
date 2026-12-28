@@ -16,6 +16,7 @@ from pathlib import PurePosixPath
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.curation import Curation
+from artwall.core.codes import ToldCode
 
 
 @dataclass(frozen=True)
@@ -110,6 +111,21 @@ def _text(value: object) -> str:
     return escape(str(value))
 
 
+def _codes(added: Sequence[ToldCode]) -> str:
+    """Return codes as they are, because only the browser app has words for them."""
+    return "<br>".join(
+        escape(
+            " ".join(
+                [
+                    one["code"],
+                    *(f"{name}: {one['values'][name]}" for name in one["values"]),
+                ]
+            )
+        )
+        for one in added
+    ) or _text(None)
+
+
 def _picture(content: bytes | None, caption: str) -> str:
     if content is None:
         return f"<figure><figcaption>{caption}: none</figcaption></figure>"
@@ -156,6 +172,7 @@ def _work(tried: Tried, way: int, number: int) -> str:
     path = PurePosixPath(record.relative_path)
     steps = "".join(f"<li>{escape(step)}</li>" for step in tried.steps)
     notes = tried.curation.notes if tried.curation else ""
+    added = tried.curation.artwalls_notes if tried.curation else ()
     name = f"way{way}-work{number}"
     return (
         '<section class="work">'
@@ -167,7 +184,8 @@ def _work(tried: Tried, way: int, number: int) -> str:
         f" <small>{tried.seconds:.1f} seconds</small></p>"
         "<table><tr><th></th><th>Before</th><th>After</th></tr>"
         f"{_rows(tried)}<tr><th>Source</th><td colspan=2>{_link(tried.curation)}"
-        f"</td></tr><tr><th>Notes</th><td colspan=2>{_text(notes)}</td></tr></table>"
+        f"</td></tr><tr><th>Notes</th><td colspan=2>{_text(notes)}</td></tr>"
+        f"<tr><th>Artwall adds</th><td colspan=2>{_codes(added)}</td></tr></table>"
         f"<details><summary>What it did</summary><ol>{steps}</ol></details>"
         '<div class="mark">'
         f'<label><input type="radio" name="{name}" value="right" data-way="{way}">'

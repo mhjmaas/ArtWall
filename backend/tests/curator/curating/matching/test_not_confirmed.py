@@ -10,11 +10,13 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import Choices, chosen
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.curator.store import ModelStore
 from support.curating import (
     LA_ROCHELLE,
     LA_ROCHELLE_PICTURE,
+    both_notes,
     curated,
     details,
     edit,
@@ -29,27 +31,13 @@ from support.paintings import as_file, brushwork
 from support.scripted_model import Calls, Script, Turn
 
 SEARCH = searching("La Rochelle")
-NO_PICTURE = "Match not confirmed: Museum 1 gave no picture to compare."
-NOT_RECOGNIZED = (
-    "Match not confirmed: Artwall did not recognize your work in the picture from"
-    " Museum 1, and the Curator did not look at both pictures."
-)
-NOT_COMPARED = (
-    "Match not confirmed: Artwall did not compare your work with the picture from"
-    " Museum 1, and the Curator did not look at both pictures."
-)
-ONLY_THE_CURATOR = (
-    "Match not confirmed: Artwall did not recognize your work in the picture from"
-    " Museum 1. The Curator looked at both pictures and found it the same."
-)
-ONLY_THE_CURATOR_COMPARED = (
-    "Match not confirmed: Artwall did not compare your work with the picture from"
-    " Museum 1. The Curator looked at both pictures and found it the same."
-)
-OTHERS_STAY = (
-    "A picture confirmed this match, but not the details that stay from an earlier one."
-)
-STILL = "The match from before stays, and is still not confirmed."
+NO_PICTURE = told("match-without-picture", source="Museum 1")
+NOT_RECOGNIZED = told("match-not-recognized", source="Museum 1")
+NOT_COMPARED = told("match-not-compared", source="Museum 1")
+SAW_BOTH = told("curator-saw-both-pictures")
+SAW_NOT_BOTH = told("curator-saw-not-both-pictures")
+OTHERS_STAY = told("earlier-details-not-confirmed")
+STILL = told("earlier-match-not-confirmed")
 WITHOUT_PICTURE = {**LA_ROCHELLE, "id": 3, "image_id": None}
 
 
@@ -104,7 +92,8 @@ def test_a_match_without_a_picture_is_kept_and_marked(
     )
     assert work["curation_status"] == "curated"
     assert work["match_not_confirmed"] is True
-    assert work["curators_notes"] == f"Found it. {NO_PICTURE}"
+    assert work["curators_notes"] == "Found it."
+    assert work["artwalls_notes"] == [NO_PICTURE]
 
 
 @pytest.fixture
@@ -122,7 +111,8 @@ def test_a_match_whose_picture_nobody_compared_says_that_instead(
 
     work = details(client, signac)
     assert work["match_not_confirmed"] is True
-    assert work["curators_notes"] == f"Found it. {NOT_COMPARED}"
+    assert work["curators_notes"] == "Found it."
+    assert work["artwalls_notes"] == [NOT_COMPARED, SAW_NOT_BOTH]
 
 
 def test_a_match_that_artwall_did_not_recognize_says_that_it_compared(
@@ -134,7 +124,8 @@ def test_a_match_that_artwall_did_not_recognize_says_that_it_compared(
 
     work = details(client, signac)
     assert work["match_not_confirmed"] is True
-    assert work["curators_notes"] == f"Found it. {NOT_RECOGNIZED}"
+    assert work["curators_notes"] == "Found it."
+    assert work["artwalls_notes"] == [NOT_RECOGNIZED, SAW_NOT_BOTH]
 
 
 def test_a_match_that_artwall_recognized_is_confirmed_without_a_look(
@@ -162,7 +153,8 @@ def test_a_look_of_the_curator_alone_does_not_confirm_a_match(
     assert (work["title"], work["year"]) == ("La Rochelle", 1912)
     assert work["curation_status"] == "curated"
     assert work["match_not_confirmed"] is True
-    assert work["curators_notes"] == f"Found it. {ONLY_THE_CURATOR}"
+    assert work["curators_notes"] == "Found it."
+    assert work["artwalls_notes"] == [NOT_RECOGNIZED, SAW_BOTH]
 
 
 @pytest.mark.usefixtures("sees_pictures")
@@ -190,7 +182,8 @@ def test_the_notes_do_not_say_that_artwall_compared_when_there_was_no_time(
     assert ("closeness" in found_first) is before
     work = details(client, signac)
     assert work["match_not_confirmed"] is True
-    assert work["curators_notes"] == f"Found it. {ONLY_THE_CURATOR_COMPARED}"
+    assert work["curators_notes"] == "Found it."
+    assert work["artwalls_notes"] == [NOT_COMPARED, SAW_BOTH]
 
 
 @pytest.mark.usefixtures("no_time_to_compare")
@@ -203,10 +196,12 @@ def test_that_a_match_is_not_confirmed_is_never_cut_off(
     save = saving(verdict="the same work", result=0, **long, **reason)
     run(client, scripts, signac, SEARCH, save)
 
-    notes = details(client, signac)["curators_notes"]
+    notes, below = both_notes(client, signac)
+    assert notes is not None
     assert len(notes) <= 600
     assert notes.startswith("The museum lists it. ")
-    assert f"{NOT_COMPARED} No style: None" in notes
+    assert below[:2] == [NOT_COMPARED, SAW_NOT_BOTH]
+    assert below[2]["code"] == "no-style-fits"
 
 
 def test_a_later_run_confirms_the_match(
@@ -241,7 +236,8 @@ def test_a_later_run_that_keeps_the_match_says_that_it_is_still_not_confirmed(
 
     work = details(client, signac)
     assert (work["title"], work["match_not_confirmed"]) == ("La Rochelle", True)
-    assert work["curators_notes"] == f"Nothing new. {STILL}"
+    assert work["curators_notes"] == "Nothing new."
+    assert work["artwalls_notes"] == [STILL]
 
 
 def test_it_is_asked_once_to_save_the_result_that_artwall_recognized(
@@ -260,7 +256,8 @@ def test_it_is_asked_once_to_save_the_result_that_artwall_recognized(
     assert "saved" in kept
     work = details(client, signac)
     assert work["match_not_confirmed"] is True
-    assert work["curators_notes"] == f"Found it. {NO_PICTURE}"
+    assert work["curators_notes"] == "Found it."
+    assert work["artwalls_notes"] == [NO_PICTURE]
 
 
 def test_saving_the_recognized_result_after_that_confirms_the_match(
@@ -316,7 +313,8 @@ def test_the_notes_tell_when_details_stay_that_the_match_does_not_confirm(
 
     work = details(client, signac)
     assert (work["year"], work["match_not_confirmed"]) == (1929, True)
-    assert work["curators_notes"] == f"Found it. {OTHERS_STAY}"
+    assert work["curators_notes"] == "Found it."
+    assert work["artwalls_notes"] == [OTHERS_STAY]
 
 
 def test_a_recognized_picture_by_another_artist_is_no_reason_to_ask(

@@ -148,7 +148,8 @@ def test_a_work_that_fails_three_times_is_unable_to_match_and_the_queue_goes_on(
         await settled(lambda: queue.status()["state"] == "done")
         [second, first] = queue.status()["finished"]
         assert (first["title"], first["status"]) == ("1", "unable-to-match")
-        assert first["notes"] == "The Curator took too long on this work three times."
+        assert first["notes"] is None
+        assert first["artwalls_notes"] == [told("gave-up-after-time")]
         assert (second["title"], second["status"]) == ("2", "curated")
         await queue.close()
 

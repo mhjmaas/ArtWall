@@ -75,13 +75,21 @@ def _decode_candidates(value: str) -> tuple[Candidate, ...]:
         raise ValueError("Invalid candidates in catalog") from error
 
 
+def _told(value: Any) -> ToldCode:
+    return ToldCode(code=value["code"], values=value["values"])
+
+
+def _decode_told(value: str) -> tuple[ToldCode, ...]:
+    try:
+        return tuple(_told(one) for one in json.loads(value))
+    except (TypeError, KeyError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid codes in catalog") from error
+
+
 def _decode_steps(value: str) -> tuple[ToldCode | str, ...]:
     try:
         return tuple(
-            one
-            if isinstance(one, str)
-            else ToldCode(code=one["code"], values=one["values"])
-            for one in json.loads(value)
+            one if isinstance(one, str) else _told(one) for one in json.loads(value)
         )
     except (TypeError, KeyError, json.JSONDecodeError) as error:
         raise ValueError("Invalid steps in catalog") from error
@@ -95,6 +103,7 @@ def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
         "collections": json.dumps(record.collections),
         "removed_tags": json.dumps(record.removed_tags),
         "removed_collections": json.dumps(record.removed_collections),
+        "artwalls_notes": json.dumps(record.artwalls_notes),
         "curator_steps": json.dumps(record.curator_steps),
         "curator_candidates": json.dumps(
             [asdict(one) for one in record.curator_candidates]
@@ -137,6 +146,7 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
         curation_status=row["curation_status"],
         match_not_confirmed=bool(row["match_not_confirmed"]),
         curators_notes=row["curators_notes"],
+        artwalls_notes=_decode_told(row["artwalls_notes"]),
         curator_steps=_decode_steps(row["curator_steps"]),
         curator_candidates=_decode_candidates(row["curator_candidates"]),
         origins=_decode_origins(row["origins"]),

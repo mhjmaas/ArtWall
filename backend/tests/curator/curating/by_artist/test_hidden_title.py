@@ -53,5 +53,6 @@ def test_a_title_from_a_name_outside_the_art_folders_is_not_told(
     curated(client, winter)
 
     assert "Look at both pictures first" in script.answers[1]["problem"]
-    notes = details(client, winter)["curators_notes"]
-    assert notes.startswith("The file calls it “IMG 5”, but the picture is")
+    [about_title] = details(client, winter)["artwalls_notes"]
+    assert about_title["code"] == "file-calls-it-otherwise"
+    assert about_title["values"]["own"] == "IMG 5"

@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, Settings, and all of the Curator but what Artwall adds to its notes are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
+The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, Settings, and all of the Curator are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -199,7 +199,7 @@ The voices are the same in every language. Artwall tells the model about them in
 
 ## Artwall's own sentences
 
-They stand in the Curator's notes and steps. All of the steps are in `lib/language/codes/curator-steps/` and `curator-failures/`, and these tables show how they sound: what it does now is in the present tense without a subject, and what it did ends in a past participle. A reason after a colon is a sentence of its own. Words between braces are values, and the bare name of a source stands for how Dutch says it.
+They stand in the Curator's notes and steps. What Artwall tells below the notes is in `lib/language/codes/curator-notes/`, and all of the steps are in `curator-steps/` and `curator-failures/`. These tables show how they sound: what it does now is in the present tense without a subject, and what it did ends in a past participle. A reason after a colon is a sentence of its own. Words between braces are values, and the bare name of a source stands for how Dutch says it.
 
 ### In the Curator's notes
 
@@ -218,7 +218,7 @@ They stand in the Curator's notes and steps. All of the steps are in `lib/langua
 | Artwall’s comparison of the pictures confirmed it; the Curator did not see them. | Artwall vergeleek de afbeeldingen, en dat bevestigde het. De Curator heeft ze niet gezien. |
 | Artwall recognized the work in a picture from {source}, but the Curator disagrees: {why} | Artwall herkende het werk in een afbeelding van {source}, maar de Curator is het daar niet mee eens: {why} |
 | Artwall recognized the work in a picture from {source}, but the Curator found no clear match and gave no reason. | Artwall herkende het werk in een afbeelding van {source}, maar de Curator vond geen duidelijke match en gaf geen reden. |
-| {sources} did not answer, so this work is worth curating again. | {sources} gaf geen antwoord. Het kan helpen om dit werk opnieuw te cureren. Of several: "gaven geen antwoord" |
+| {sources} did not answer, so this work is worth curating again. | {sources} gaf geen antwoord. Het kan helpen om dit werk opnieuw te cureren. Of several: "gaven geen antwoord". After three names: "en andere bronnen" |
 | The web searches for this month were used up, so this work is worth curating again. | De zoekopdrachten op het web waren op voor deze maand. Het kan helpen om dit werk later opnieuw te cureren. |
 | No style: {reason} | Geen stijl: {reason} |
 | The Curator took too long on this work three times. | De Curator deed drie keer te lang over dit werk. |

@@ -378,6 +378,37 @@
     "lists-nothing-new": {},
     "lists-additions": { "entries": 3 }
   },
+  "curator-notes": {
+    "match-without-picture": { "source": "Wikidata" },
+    "match-not-recognized": { "source": "Wikidata" },
+    "match-not-compared": { "source": "Wikidata" },
+    "curator-saw-both-pictures": {},
+    "curator-saw-not-both-pictures": {},
+    "title-of-one-website": { "site": "gallery.example" },
+    "earlier-details-not-confirmed": {},
+    "earlier-match-not-confirmed": {},
+    "file-calls-it-otherwise": {
+      "own": "Sunset One",
+      "other": "The Bedroom"
+    },
+    "file-title-not-full": { "own": "Winter", "other": "Winter in Pontoise" },
+    "only-artwall-compared": {},
+    "curator-disagrees": {
+      "source": "Wikidata",
+      "why": "The boats are on the other side"
+    },
+    "curator-disagrees-without-reason": { "source": "Wikidata" },
+    "sources-silent": { "sources": ["Wikidata"] },
+    "many-sources-silent": { "sources": ["Wikidata"] },
+    "web-searches-were-spent": {},
+    "no-style-fits": { "why": "It is a page of a letter" }
+  },
+  "curator-gave-up": {
+    "gave-up-after-time": {},
+    "gave-up-after-requests": {},
+    "gave-up-after-answers": {},
+    "gave-up-after-errors": {}
+  },
   "sending": {
     "practice-sent": {},
     "now-on-frame": { "frame": "Living Room" },

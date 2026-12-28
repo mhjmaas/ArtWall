@@ -40,13 +40,14 @@ LOOK = [
     ("look_at_picture", {"of": THIS_WORK}),
     ("look_at_picture", {"of": FOUND.format(0)}),
 ]
+FOUND_IT = "The file name gives the title, and the museum lists this work."
 MATCH = [
     SEARCH,
     LOOK,
     saving(
         verdict="the same work",
         result=FOUND.format(0),
-        notes="The file name gives the title, and the museum lists this work.",
+        notes=FOUND_IT,
         style="Post-Impressionism",
         style_from=FOUND.format(0),
         description="His room in Arles, with its bed. It is one of three.",
@@ -127,6 +128,24 @@ def open_notes(page: Page) -> Locator:
 def notes(page: Page) -> Locator:
     """Return the open notes."""
     return page.get_by_role("region", name=NOTES)
+
+
+def curators_words(page: Page) -> Locator:
+    """Return what the Curator wrote itself, above the line."""
+    return page.locator(".curator-notes > p:not([role=status])")
+
+
+def artwalls_notes(page: Page) -> Locator:
+    """Return the sentences that Artwall tells below the Curator's words."""
+    return page.locator(".artwalls-notes > p")
+
+
+def has_line_above(page: Page) -> bool:
+    """Tell whether a line sets what Artwall tells apart."""
+    width: str = page.locator(".artwalls-notes").evaluate(
+        "(part) => getComputedStyle(part).borderTopWidth"
+    )
+    return width != "0px"
 
 
 def status(page: Page) -> Locator:

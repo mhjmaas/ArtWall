@@ -10,7 +10,6 @@ from typing import Literal
 
 from artwall.artworks.record import CurationStatus
 from artwall.catalog.choices import EVERYTHING, FIRST_LOOK, Choices, from_words
-from artwall.catalog.curation import without_a_match
 
 Place = Literal["first", "chosen", "rest"]
 
@@ -24,8 +23,6 @@ _HAS_FOUND = (
     "EXISTS (SELECT 1 FROM json_each(origins, '$.fields')"
     " WHERE json_extract(value, '$.type') = 'source')"
 )
-# How often a work is tried before the Curator gives up on it.
-MOST_TRIES = 3
 
 
 @dataclass(frozen=True)
@@ -196,29 +193,6 @@ def release(connection: sqlite3.Connection, artwork_id: str) -> None:
         "UPDATE curator_queue SET busy = 0 WHERE artwork_id = ?",
         (current_id(connection, artwork_id),),
     )
-
-
-def fail(connection: sqlite3.Connection, artwork_id: str, reason: str) -> bool:
-    """Count a failed try. After the last one, the work leaves the queue as Unable
-    to match, with the reason as its notes. Return whether it left."""
-    artwork_id = current_id(connection, artwork_id)
-    cursor = connection.execute(
-        "UPDATE curator_queue SET busy = 0, tries = tries + 1 WHERE artwork_id = ?"
-        " RETURNING tries, earlier",
-        (artwork_id,),
-    )
-    row = cursor.fetchone()
-    cursor.close()
-    if row is None or row["tries"] < MOST_TRIES:
-        return False
-    status = without_a_match(row["earlier"])
-    connection.execute("DELETE FROM curator_queue WHERE artwork_id = ?", (artwork_id,))
-    connection.execute(
-        "UPDATE artworks SET curation_status = ?, curators_notes = ?"
-        " WHERE id = ? AND curation_status = 'waiting'",
-        (status, reason, artwork_id),
-    )
-    return True
 
 
 def earlier_status(

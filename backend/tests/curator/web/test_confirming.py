@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.client import rescan
 from support.curating import curated, details
 from support.curator_runs import artwork_id
@@ -30,7 +31,7 @@ from support.web_curating import (
 
 FROM_ARTVEE = (TITLE, "artvee.com", f"{ARTIST}, {TITLE}")
 SEA = ("The Restless Sea", "art.salon", "The Restless Sea by Karl")
-ONLY_SALON = "Match not confirmed: only art.salon gives this title."
+ONLY_SALON = told("title-of-one-website", site="art.salon")
 SAME = as_file(brushwork(7).resize((640, 480)))
 
 
@@ -39,7 +40,7 @@ def problem(answer: object) -> str:
     return str(answer.get("problem", ""))
 
 
-def told(answer: dict[str, Any]) -> tuple[bool, str | None]:
+def proof(answer: dict[str, Any]) -> tuple[bool, str | None]:
     return answer["confirmed"], answer.get("description")
 
 
@@ -60,11 +61,12 @@ def test_a_title_that_only_one_website_gives_is_not_confirmed(
     scripts.append(script)
     curated(client, welle)
 
-    assert told(named(script)) == (False, None)
+    assert proof(named(script)) == (False, None)
     assert "Another website" in named(script)["next"]
     found = details(client, welle)
     assert (found["title"], found["match_not_confirmed"]) == ("The Restless Sea", True)
-    assert found["curators_notes"].endswith(f"Found on the web. {ONLY_SALON}")
+    assert found["curators_notes"] == "Found on the web."
+    assert found["artwalls_notes"][-1] == ONLY_SALON
 
 
 @pytest.mark.usefixtures("salon")
@@ -207,13 +209,13 @@ def test_a_picture_that_only_the_curator_finds_the_same_is_not_confirmed(
     curated(client, welle)
 
     assert "Look at both pictures" in problem(script.answers[3])
-    assert told(named(script)) == (False, None)
+    assert proof(named(script)) == (False, None)
     found = details(client, welle)
     assert found["match_not_confirmed"] is True
-    assert found["curators_notes"].endswith(
-        "Match not confirmed: Artwall did not recognize your work in the picture from"
-        " art.salon. The Curator looked at both pictures and found it the same."
-    )
+    assert found["artwalls_notes"][-2:] == [
+        told("match-not-recognized", source="art.salon"),
+        told("curator-saw-both-pictures"),
+    ]
 
 
 def test_an_old_address_that_leads_to_the_same_page_is_no_other_website(
@@ -264,7 +266,7 @@ def test_a_picture_that_is_recognized_later_proves_no_title(
     curated(client, welle)
     found = details(client, welle)
     assert found["match_not_confirmed"] is True
-    assert found["curators_notes"].endswith(ONLY_SALON)
+    assert found["artwalls_notes"][-1] == ONLY_SALON
 
 
 @pytest.mark.usefixtures("salon")

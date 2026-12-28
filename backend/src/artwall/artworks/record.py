@@ -95,7 +95,11 @@ class ArtworkRecord:
     # Its details come from a match that no picture confirmed. False also says that
     # there is no match, that the user checked it, or that nothing is known about it.
     match_not_confirmed: bool = False
+    # What the Curator wrote, and nothing of Artwall's.
     curators_notes: str | None = None
+    # What Artwall tells below them: about the Curator's latest run, and why the Curator
+    # gave up on the work since.
+    artwalls_notes: tuple[ToldCode, ...] = ()
     # What the Curator's latest task on it did: codes, or the words of an earlier Artwall
     # that no code stands for.
     curator_steps: tuple[ToldCode | str, ...] = ()

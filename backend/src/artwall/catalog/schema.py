@@ -16,7 +16,7 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the
 # first release on, each change needs a step in upgrades.py and a recorded catalog.
-STRUCTURE_VERSION = 16
+STRUCTURE_VERSION = 17
 
 # Of the artworks, and of those that are missing, in the same order.
 _ARTWORK_COLUMNS = """\
@@ -55,6 +55,8 @@ _ARTWORK_COLUMNS = """\
     removed_collections TEXT NOT NULL,
     origins TEXT NOT NULL,
     curators_notes TEXT,
+    -- What Artwall tells below them, as a JSON list of codes.
+    artwalls_notes TEXT NOT NULL DEFAULT '[]',
     -- What the Curator's latest task on it did, as a JSON list of codes, or of
     -- sentences from before those.
     curator_steps TEXT NOT NULL DEFAULT '[]',

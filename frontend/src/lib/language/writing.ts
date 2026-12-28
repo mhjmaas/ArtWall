@@ -177,6 +177,11 @@ function writingIn(locale: string): Writing {
   };
 }
 
+/** What somebody else wrote, as the end of a sentence: with a full stop, unless it has an
+ * end of its own. */
+export const withFullStop = (text: string) =>
+  /[.!?…]$/.test(text) ? text : `${text}.`;
+
 /** Names come from everywhere, so they have one order in every language. */
 export const compareNames = new Intl.Collator("en-GB", {
   numeric: true,

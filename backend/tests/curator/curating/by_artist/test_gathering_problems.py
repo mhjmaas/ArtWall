@@ -19,7 +19,7 @@ from support.by_artist import (
     SEARCHED_TITLE,
     listing,
 )
-from support.curating import curated, details, saving
+from support.curating import both_notes, curated, details, saving
 from support.evidence import curate, evidence_of, shown_with
 from support.fake_source import NOTHING, Answer, InTurns, Museum
 from support.fake_wikidata import Wikidata
@@ -80,7 +80,7 @@ def test_a_source_that_stays_silent_is_asked_once_more_and_named(
     assert searches_in(museum_only) == [BOTH, BOTH]
     assert script.answers[0]["changed"] == [SILENT_AGAIN]
     assert list(script.answers[1]) == ["saved"]
-    assert details(client, winter)["curators_notes"] == f"Nothing clear. {STILL_SILENT}"
+    assert both_notes(client, winter) == ("Nothing clear.", [STILL_SILENT])
 
 
 def test_a_source_that_is_silent_for_a_later_search_is_asked_for_that_again(

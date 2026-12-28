@@ -122,3 +122,54 @@ def test_a_code_in_a_value_is_told_in_the_language_of_the_rest() -> None:
         "nl": "Kon niet zoeken in het Rijksmuseum:"
         " Het Rijksmuseum deed te lang over een antwoord.",
     }
+
+
+def test_the_sources_that_did_not_answer_are_told_for_any_number_of_them() -> None:
+    said = run_in_frontend(
+        """
+        const { codeWords } = await load("/src/lib/language/codes/list.ts");
+        const { sharedMessages: { en, nl } } =
+          await load("/src/lib/language/messages.ts");
+        const silent = [
+          ["sources-silent", ["Rijksmuseum"]],
+          ["sources-silent", ["Wikidata", "Rijksmuseum"]],
+          ["many-sources-silent", ["Wikidata", "WikiArt", "Rijksmuseum"]],
+        ].map(([code, sources]) => ({ code, values: { sources } }));
+        const all = (codes) => silent.map((told) => codeWords(told, codes));
+        return { en: all(en.codes), nl: all(nl.codes) };
+        """
+    )
+
+    again = "did not answer, so this work is worth curating again."
+    helps = "geen antwoord. Het kan helpen om dit werk opnieuw te cureren."
+    assert said == {
+        "en": [
+            f"Rijksmuseum {again}",
+            f"Wikidata and Rijksmuseum {again}",
+            f"Wikidata, WikiArt, Rijksmuseum and others {again}",
+        ],
+        "nl": [
+            f"Het Rijksmuseum gaf {helps}",
+            f"Wikidata en het Rijksmuseum gaven {helps}",
+            f"Wikidata, WikiArt, het Rijksmuseum en andere bronnen gaven {helps}",
+        ],
+    }
+
+
+def test_a_reason_of_the_curator_keeps_its_words_and_ends_once() -> None:
+    said = run_in_frontend(
+        """
+        const { codeWords } = await load("/src/lib/language/codes/list.ts");
+        const { sharedMessages: { nl } } =
+          await load("/src/lib/language/messages.ts");
+        return ["It is a letter", "It is a letter.", "Is it art?"].map((why) =>
+          codeWords({ code: "no-style-fits", values: { why } }, nl.codes),
+        );
+        """
+    )
+
+    assert said == [
+        "Geen stijl: It is a letter.",
+        "Geen stijl: It is a letter.",
+        "Geen stijl: Is it art?",
+    ]

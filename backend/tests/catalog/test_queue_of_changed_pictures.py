@@ -8,6 +8,7 @@ from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.catalog.curation import Curation
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 
 
 def _record(relative_path: str, sha256: str | None = None) -> ArtworkRecord:
@@ -49,7 +50,7 @@ def test_a_work_without_a_match_waits_again_when_its_picture_changes(
     catalog.queue.start_run()
     works = catalog.queue.take(2)
     for work in works * 3:
-        catalog.queue.failed(work.artwork_id, "No.")
+        catalog.queue.failed(work.artwork_id, told("gave-up-after-errors"))
     assert catalog.queue.take(2) == []
 
     catalog.replace_all([_record("A/1.png", "f" * 64), _record("A/2.png")])
@@ -65,7 +66,7 @@ def test_a_waiting_work_gets_new_tries_when_its_picture_changes(
     catalog = _catalog(tmp_path, "A/1.png")
     catalog.queue.start_run()
     [work] = catalog.queue.take(1)
-    catalog.queue.failed(work.artwork_id, "No.")
+    catalog.queue.failed(work.artwork_id, told("gave-up-after-errors"))
 
     catalog.replace_all([_record("A/1.png", "f" * 64)])
 
@@ -95,7 +96,7 @@ def test_copies_without_a_match_wait_again_when_each_becomes_another_picture(
     catalog.queue.start_run()
     [work] = catalog.queue.take(3)
     for _ in range(3):
-        catalog.queue.failed(work.artwork_id, "No.")
+        catalog.queue.failed(work.artwork_id, told("gave-up-after-errors"))
 
     catalog.replace_all([_record(name) for name in names])
 

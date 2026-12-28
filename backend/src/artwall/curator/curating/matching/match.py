@@ -8,6 +8,7 @@ from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.choices import Choices
 from artwall.catalog.curation import Value, why_it_stays
+from artwall.core.codes import ToldCode
 from artwall.curator.curating.matching.confirmed import (
     check_artist,
     was_not_recognized,
@@ -40,11 +41,11 @@ class Match:
     found: FoundResult
     fields: dict[OriginField, tuple[Value, Origin]]
     """The title, artist, and year that it gives the work."""
-    not_confirmed: str = ""
+    not_confirmed: tuple[ToldCode, ...] = ()
     """What the notes have to tell when Artwall did not recognize the work in it."""
     was_not_recognized: bool = False
     """Whether Artwall compared its picture with the work, and did not recognize it."""
-    other_title: str = ""
+    other_title: tuple[ToldCode, ...] = ()
     """What the notes have to tell about another title than the file's."""
     year_from: str = ""
     """Where a year came from that this result does not name."""

@@ -9,7 +9,7 @@ from pathlib import Path
 
 from artwall.catalog.active_filters import ActiveFilters, filter_condition
 from artwall.catalog.choices import Choices
-from artwall.catalog.queue import entries
+from artwall.catalog.queue import entries, giving_up
 from artwall.catalog.queue.entries import Place, Queued
 from artwall.catalog.queue.progress import QueueProgress, read_progress
 from artwall.catalog.queue.selection import (
@@ -21,6 +21,7 @@ from artwall.catalog.queue.selection import (
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
+from artwall.core.codes import ToldCode
 from artwall.core.database import connect_database
 
 
@@ -125,12 +126,12 @@ class CuratorQueueStore:
             connection.execute("BEGIN IMMEDIATE")
             entries.release(connection, artwork_id)
 
-    def failed(self, artwork_id: str, reason: str) -> bool:
+    def failed(self, artwork_id: str, reason: ToldCode) -> bool:
         """Count a failed try of a busy work. After three, it is Unable to match,
-        with the reason in plain words as its notes. Return whether it gave up."""
+        with the reason below its notes. Return whether it gave up."""
         with self._connect() as connection:
             connection.execute("BEGIN IMMEDIATE")
-            gave_up = entries.fail(connection, artwork_id, reason)
+            gave_up = giving_up.fail(connection, artwork_id, reason)
             if gave_up:
                 advance_snapshot(connection)
         return gave_up

@@ -1,6 +1,7 @@
 import { followInPage } from "@/lib/navigation/routing";
 import { useMessages } from "@/hooks/useMessages";
-import { sharedMessages } from "@/lib/language/messages";
+import { notesInOneText } from "@/lib/curatorsNotes";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
 import type { CurationStatus } from "@/lib/curation";
 import QueueBar from "./QueueBar";
 import {
@@ -25,9 +26,15 @@ export interface QueueLinks {
   work: (id: string) => QueueLink;
 }
 
-function about(work: FinishedWork, { progress }: QueueWords): string {
+function about(
+  work: FinishedWork,
+  { progress }: QueueWords,
+  shared: SharedMessages,
+): string {
   if (work.status === "unable-to-match") {
-    return progress.unmatched(work.notes);
+    return progress.unmatched(
+      notesInOneText(work.notes, work.artwalls_notes, shared),
+    );
   }
   return (
     [work.artist, work.style].filter(Boolean).join(", ") || progress.curated
@@ -48,7 +55,8 @@ export default function QueueProgress({
 }) {
   const words = useMessages(messages);
   const { progress } = words;
-  const { labels, number } = useMessages(sharedMessages);
+  const shared = useMessages(sharedMessages);
+  const { labels, number } = shared;
   const waits = wikiArtWait(status, words);
   return (
     <section
@@ -111,7 +119,7 @@ export default function QueueProgress({
                     <img src={thumbnailOf(work.id)} alt="" />
                     <span>
                       <b>{work.title}</b>
-                      <span>{about(work, words)}</span>
+                      <span>{about(work, words, shared)}</span>
                     </span>
                   </a>
                 </li>

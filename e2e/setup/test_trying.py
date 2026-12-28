@@ -265,3 +265,8 @@ def test_a_tried_work_tells_that_no_picture_confirmed_its_match(
         expect(
             tried(page).get_by_text("Match not confirmed", exact=True)
         ).to_be_visible()
+        # The notes are one text here.
+        expect(tried(page)).to_contain_text(
+            "The museum lists this work. Match not confirmed: Museum gave no picture"
+            " to compare."
+        )

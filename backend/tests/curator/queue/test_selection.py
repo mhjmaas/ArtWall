@@ -120,8 +120,8 @@ def test_a_new_run_without_a_match_keeps_the_earlier_match_and_says_what_it_trie
     assert (signac["title"], signac["artist"]) == ("La Rochelle", "Paul Signac")
     assert signac["curation_status"] == "curated"
     # Only the Curator looked at the pictures of the earlier match.
-    still = "The match from before stays, and is still not confirmed."
-    assert signac["curators_notes"] == f"{tried} {still}"
+    assert signac["curators_notes"] == tried
+    assert signac["artwalls_notes"] == [told("earlier-match-not-confirmed")]
 
 
 def test_works_that_the_user_checked_are_left_out_unless_asked_and_keep_their_values(

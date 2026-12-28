@@ -2,7 +2,8 @@
 rules of curating, so that no answer of the model gets around them.
 
 It only puts them together: checking.py has what is accepted, asking_again.py and
-questions.py what comes before a save is kept, and notes.py what the user reads.
+questions.py what comes before a save is kept, and notes.py what Artwall tells the user
+below the notes.
 """
 
 from __future__ import annotations
@@ -23,7 +24,7 @@ from artwall.curator.curating.asking_again import (
 )
 from artwall.curator.curating.checking import Work, checked, match_in
 from artwall.curator.curating.given import Given
-from artwall.curator.curating.notes import notes_of
+from artwall.curator.curating.notes import artwalls_notes
 from artwall.curator.curating.questions import Questions, unsettled
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED, details_saved, waits_for_wikiart
@@ -112,8 +113,8 @@ class _Saving:
                 {**question, **changed, **new},
                 (*again.steps, NOT_ACCEPTED),
             )
-        notes = notes_of(work, given, details, about)
-        self.saved.curation = replace(details.curation, notes=notes)
+        added = tuple(artwalls_notes(work, given, details, about))
+        self.saved.curation = replace(details.curation, artwalls_notes=added)
         if workbench.without_wikiart and self.saved.needs_wikiart(work.is_looked_up):
             workbench.is_over = True
             step = waits_for_wikiart(work.known.title)
