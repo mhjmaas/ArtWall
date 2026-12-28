@@ -15,9 +15,9 @@ import AlikeNote, {
 } from "@/features/adding/known/AlikeNote";
 import KnownNote from "@/features/adding/known/KnownNote";
 import { hangs, type KnownPicture } from "@/features/adding/known/known";
-import { useSteadyField } from "@/features/adding/known/useSteadyField";
 import type { FormSlots } from "@/features/adding/WorkPage";
 import { useMessages } from "@/hooks/useMessages";
+import { useSteadyField } from "@/hooks/useSteadyField";
 import type { KindTold } from "@/lib/completeArtwork";
 import type { Lookup } from "@/features/lookup/useLookup";
 

@@ -257,7 +257,7 @@ export default function WorkPage({
       </AddingLedge>
       <main
         ref={mainRef}
-        className="adding-work outline-none"
+        className="adding-work steady-fields outline-none"
         tabIndex={-1}
         aria-busy={saving}
       >

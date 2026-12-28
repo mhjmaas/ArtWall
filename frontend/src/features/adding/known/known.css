@@ -84,25 +84,4 @@
     gap: 0 20px;
     margin-bottom: -9px;
   }
-
-  /* What comes in late never moves the field that the user is in (useSteadyField.ts),
-     and not twice where the browser does the same. */
-  .adding-work,
-  :root:has(.adding-work) {
-    overflow-anchor: none;
-  }
-
-  .adding-work {
-    margin-block-end: var(--steady-room, 0);
-  }
-
-  @media (width >= 75rem) and (height >= 40rem) {
-    .adding-work {
-      margin-block-end: 0;
-    }
-
-    .adding-work > .edit-form > form {
-      padding-block-end: var(--steady-room, 0);
-    }
-  }
 }

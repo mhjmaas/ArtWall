@@ -1,0 +1,23 @@
+/* What comes in late never moves the field that the user is in (useSteadyField.ts), and
+   not twice where the browser does the same. */
+
+@layer components {
+  .steady-fields,
+  :root:has(.steady-fields) {
+    overflow-anchor: none;
+  }
+
+  .steady-fields {
+    margin-block-end: var(--steady-room, 0);
+  }
+
+  @media (width >= 75rem) and (height >= 40rem) {
+    .steady-fields {
+      margin-block-end: 0;
+    }
+
+    .steady-fields > .edit-form > form {
+      padding-block-end: var(--steady-room, 0);
+    }
+  }
+}

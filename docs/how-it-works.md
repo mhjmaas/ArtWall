@@ -220,7 +220,7 @@ Saving looks again, in the transaction that brings the work back (`catalog/files
 - **The form starts with what is stored**, and the page only sends what the user changed from that. It also says whether it started that way. When the work went missing or was removed since, or when the user pressed "Add picture" before the answer came, nothing is saved: the page asks again, the form follows, and the user looks at it before trying again.
 - **Curation status:** the work gets the one that it had, and is Checked by you only when the user changed something and the artist, year, style, and description are all filled in. Art that is not curated goes in the queue like added art.
 - **A crop** is a work of its own, and the missing one stays missing. The very same crop can have been added before and be missing now. Then it comes back too, with what the user changed added to what is stored.
-- **The field that the user is in never moves** when the answer comes late (`features/adding/known/useSteadyField.ts`). The page scrolls along with what appears above it, and makes room at the end where it cannot scroll that far.
+- **The field that the user is in never moves** when the answer comes late (`hooks/useSteadyField.ts`). The page scrolls along with what appears above it, and makes room at the end where it cannot scroll that far.
 
 ### The same picture in another file
 
