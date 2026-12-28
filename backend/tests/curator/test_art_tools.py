@@ -14,6 +14,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from artwall.catalog.curation import Curation
+from artwall.core.codes import told
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
 from artwall.curator.task import PLAIN, Task, Ways
@@ -134,8 +136,24 @@ def test_reading_an_artwork_tells_everything_stored_about_it(
     assert answer["tags"] == ["harbour"]
     assert answer["origins"]["artist"] == {"type": "user"}
     assert answer["status"] == "checked-by-you"
-    assert answer["match_not_confirmed"] is False
+    assert "match_not_confirmed" not in answer
     assert {"notes", "removed_tags", "removed_collections", "style"} <= set(answer)
+
+
+def test_reading_an_artwork_tells_when_its_match_is_not_confirmed(
+    client: TestClient, curator: Curator
+) -> None:
+    """Its notes are only the Curator's words, which can leave that out."""
+    signac = artwork_id(client, "Paul Signac - La Rochelle.jpg")
+    why = told("match-without-picture", source="Museum")
+    found = Curation(
+        "curated", "Found it.", match_not_confirmed=True, artwalls_notes=(why,)
+    )
+    curator.library.catalog.save_curation(signac, found)
+
+    [answer] = answers(curator, [("read_artwork", {"id": signac})])
+
+    assert (answer["notes"], answer["match_not_confirmed"]) == ("Found it.", True)
 
 
 def test_an_artwork_that_is_no_art_cannot_be_read(

@@ -213,7 +213,7 @@ The full record of the 100 latest tasks, which a user can switch on in Settings 
 _Avoid_: trace, debug log
 
 **Curator's notes**:
-The Curator's short explanation of what it found and why, in plain text, with its short reasons, such as why a result was another work. Below it stand sentences of Artwall's own about the latest run, such as that the match is not confirmed. Those are always in the chosen language, while the Curator's words wait for an order for translations. When the Curator gives up on a work, its notes stay, and Artwall tells why below them.
+The Curator's short explanation of what it found and why, in plain text, with its short reasons, such as why a result was another work. Below it stand sentences of Artwall's own about the latest run that succeeded, such as that the match is not confirmed. Those are always in the chosen language, while the Curator's words wait for an order for translations. When the Curator gives up on a work, its notes stay, and Artwall tells why below them.
 _Avoid_: comments, log
 
 **Match**:

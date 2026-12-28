@@ -13,8 +13,8 @@ from artwall.catalog.curation import CURATOR, Curation
 from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.queue.selection import Selection
 from artwall.catalog.store import Catalog
-from artwall.core.codes import ToldCode, told
-from support.queue_runs import art_catalog
+from artwall.core.codes import told
+from support.queue_runs import art_catalog, give_up
 
 DETAILS_AGAIN = Choices(frozenset({"details"}), again=frozenset({"details"}))
 ONLY_STYLE = Choices(frozenset({"style"}))
@@ -232,13 +232,6 @@ def test_a_tag_that_the_curator_may_not_use_any_more_stays(tmp_path: Path) -> No
     )
 
     assert catalog.get(one).tags == ("harbour", "evening")
-
-
-def give_up(catalog: Catalog, reason: ToldCode) -> None:
-    """Fail the one work that waits until the Curator gives up on it."""
-    for _ in range(3):
-        [work] = catalog.queue.take(1)
-        catalog.queue.failed(work.artwork_id, reason)
 
 
 def test_a_work_that_the_curator_gives_up_on_keeps_its_earlier_match_and_notes(

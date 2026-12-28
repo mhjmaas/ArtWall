@@ -31,6 +31,7 @@ from support.lookup_requests import NOWHERE
 from support.queue_requests import queue_status
 from support.recorded_catalog import (
     ART,
+    BELOW_TREES,
     GONE,
     LENT_OUT,
     MOON,
@@ -116,6 +117,8 @@ def test_every_released_catalog_keeps_what_a_user_did(
         assert paths == ([TREES] if structure >= 13 else [])
         steps = detail(client, TREES)["curator_steps"]
         assert steps == ([READ_TREES] if structure >= 16 else [])
+        below = detail(client, TREES)["artwalls_notes"]
+        assert below == ([*BELOW_TREES] if structure >= 17 else [])
         art_root = recorded_settings.art_root
         (art_root / GONE).parent.mkdir()
         shutil.copy(art_root / SKY, art_root / GONE)

@@ -14,15 +14,24 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
-from artwall.core.codes import codes_in
+from artwall.core.codes import codes_in, told
 from artwall.core.config import Settings
 from support.client import rescan
 from support.edit_requests import detail
 from support.files import make_image
-from support.old_notes import APART, OTHER_TITLE, OTHERWISE, SPENT, WHOLE, WORDS
+from support.old_notes import (
+    ADDED_SOURCE,
+    APART,
+    LONG_NAME,
+    OTHER_TITLE,
+    OTHERWISE,
+    SPENT,
+    WHOLE,
+    WORDS,
+)
 from support.recorded_catalog import ART, LENT_OUT, MOON, SEA, put_back, recorded
 
-FIRST_IN_TWO_PARTS = 17
+FIRST_WITH_CODES, FIRST_IN_TWO_PARTS = 16, 17
 OLDER = [one for one in recorded() if one < FIRST_IN_TWO_PARTS]
 
 
@@ -59,6 +68,20 @@ def add_work(connection: sqlite3.Connection, path: str, file: Path) -> None:
         connection.execute("DROP TABLE one")
 
 
+def name_sources(connection: sqlite3.Connection, structure: int, *sources: str) -> None:
+    """Have the steps of a work name sources, as an Artwall of that structure did."""
+    steps = [
+        told("source-searched", source=source, words="Winter")
+        if structure >= FIRST_WITH_CODES
+        else f"Searched {source} for “Winter”"
+        for source in sources
+    ]
+    connection.execute(
+        "UPDATE artworks SET curator_steps = ? WHERE relative_path = ?",
+        (json.dumps(steps), SEA),
+    )
+
+
 def kept(work: dict[str, Any]) -> tuple[str | None, list[dict[str, Any]]]:
     return work["curators_notes"], work["artwalls_notes"]
 
@@ -76,6 +99,7 @@ def test_what_artwall_told_comes_apart_and_what_looks_like_it_stays(
             make_image(art_root / path, (number, 0, 0))
             add_work(connection, path, art_root / path)
             keep_notes(connection, "artworks", path, text)
+        name_sources(connection, structure, ADDED_SOURCE, LONG_NAME)
         connection.commit()
 
     settings = Settings(art_root=art_root, data_dir=data_dir)
@@ -109,11 +133,11 @@ def test_the_notes_of_a_missing_work_come_apart_too(
         (art_root / LENT_OUT).parent.mkdir()
         shutil.copy(MOON, art_root / LENT_OUT)
         rescan(client)
-        words, told = kept(detail(client, LENT_OUT))
+        words, below = kept(detail(client, LENT_OUT))
 
     assert words == WORDS
-    assert told[0] == OTHERWISE
-    assert [one["code"] for one in told[1:]] == ["web-searches-were-spent"]
+    assert below[0] == OTHERWISE
+    assert [one["code"] for one in below[1:]] == ["web-searches-were-spent"]
 
 
 def test_no_sentence_of_a_release_was_forgotten_here() -> None:

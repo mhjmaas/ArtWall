@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 
 from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.core.codes import ToldCode, told
@@ -22,7 +22,6 @@ from artwall.core.sentences import sentence_ends
 # With quotation marks only in pairs, so that a title ends where Artwall ended it.
 _TITLE = r"(?:[^“”]|“[^“”]*”)*"
 _SOURCE = r"(?P<source>.{1,40})"
-# How long the reasons and the names could be.
 _WHY = r"(?P<why>.{1,200})"
 _LONGEST_NAME = 40
 
@@ -132,12 +131,27 @@ _SPENT = KnownSentences(
 )
 _NO_STYLE = KnownSentences([Known("no-style-fits", rf"No style: {_WHY}")])
 
-_DID_NOT_ANSWER = " did not answer, so this work is worth curating again."
+_CAME_WITH_ARTWALL = (
+    "Wikidata",
+    "WikiArt",
+    "Wikipedia",
+    "Rijksmuseum",
+    "Art Institute of Chicago",
+    "The Met",
+    "Cleveland Museum of Art",
+    "Tavily",
+    "SearXNG",
+)
+"""The names of the sources, and of what searches the web, in every release."""
+
+_Take = Callable[[str], tuple[str, list[ToldCode]]]
+"""Takes a sentence of Artwall off the end of a text. Returns the rest, and its codes."""
 
 
 def split_notes(connection: sqlite3.Connection) -> None:
     """Keep what Artwall told apart from the notes of every artwork, also of the missing
     ones."""
+    silent = silent_sentence(_sources_in(connection))
     for table in ARTWORK_TABLES:
         connection.execute(
             f"ALTER TABLE {table} ADD COLUMN artwalls_notes TEXT NOT NULL DEFAULT '[]'"
@@ -145,7 +159,7 @@ def split_notes(connection: sqlite3.Connection) -> None:
         kept = connection.execute(
             f"SELECT id, curators_notes FROM {table} WHERE curators_notes IS NOT NULL"
         ).fetchall()
-        apart = ((id_, *in_two_parts(notes)) for id_, notes in kept)
+        apart = ((id_, *in_two_parts(notes, silent)) for id_, notes in kept)
         connection.executemany(
             f"UPDATE {table} SET curators_notes = ?, artwalls_notes = ? WHERE id = ?",
             [
@@ -156,26 +170,42 @@ def split_notes(connection: sqlite3.Connection) -> None:
         )
 
 
-def in_two_parts(notes: str) -> tuple[str, list[ToldCode]]:
-    """Return the Curator's words of older notes, and what Artwall told around them."""
+def _sources_in(connection: sqlite3.Connection) -> set[str]:
+    """Return the names of the sources in what the Curator did and considered, because
+    a user can have added some."""
+    return {
+        name
+        for table in ARTWORK_TABLES
+        for column in ("curator_steps", "curator_candidates")
+        for (name,) in connection.execute(
+            f"SELECT DISTINCT tree.value FROM {table}, json_tree({table}.{column}) tree"
+            " WHERE tree.key = 'source' AND tree.type = 'text' AND tree.value != ''"
+        )
+    }
+
+
+def in_two_parts(notes: str, silent: re.Pattern[str]) -> tuple[str, list[ToldCode]]:
+    """Return the Curator's words of older notes, and what Artwall told around them,
+    given the silent_sentence for the sources that can be named."""
     if gave_up := _GAVE_UP.told(notes):
         return "", [gave_up]
-    rest, before = _without_start(notes)
-    after: list[ToldCode] = []
+    rest, codes = _without_start(notes)
     # The last one first, because each ends where the next one starts.
-    for sentences, starts in (
-        (_NO_STYLE.told, _after_sentences),
-        (_SPENT.told, _after_spaces),
-        (_silent, _after_sentences),
-        (_RECOGNIZED.told, _after_spaces),
-        (_NOT_CONFIRMED.told, _after_spaces),
-    ):
-        for start in starts(rest):
-            if code := sentences(rest[start:]):
-                after[:0] = [code, *_went_on(code, rest)]
-                rest = rest[:start].rstrip()
-                break
-    return rest, [*before, *after]
+    before_style: list[_Take] = [
+        lambda text: _without_end(text, _SPENT, _after_spaces),
+        lambda text: _without_silent(text, silent),
+        lambda text: _without_end(text, _RECOGNIZED, _after_spaces),
+        lambda text: _without_end(text, _NOT_CONFIRMED, _after_spaces),
+    ]
+    after: list[ToldCode] = []
+    words, style = _without_end(rest, _NO_STYLE, _after_sentences)
+    # Artwall told it last, so one that goes on with Artwall's words is the Curator's.
+    if not any(take(rest[len(words) :])[1] for take in before_style):
+        rest, after = words, style
+    for take in before_style:
+        rest, found = take(rest)
+        after[:0] = found
+    return rest, [*codes, *after]
 
 
 def _without_start(notes: str) -> tuple[str, list[ToldCode]]:
@@ -190,6 +220,16 @@ def _without_start(notes: str) -> tuple[str, list[ToldCode]]:
     return notes, codes
 
 
+def _without_end(
+    notes: str, sentences: KnownSentences, starts: Callable[[str], Iterator[int]]
+) -> tuple[str, list[ToldCode]]:
+    """Take off the shortest end that is one of the sentences."""
+    for start in starts(notes):
+        if code := sentences.told(notes[start:]):
+            return notes[:start].rstrip(), [code, *_went_on(code, notes)]
+    return notes, []
+
+
 def _after_spaces(notes: str) -> Iterator[int]:
     """Return where a sentence can start that nobody but Artwall writes, the last one
     first. The Curator's words before it can lack a full stop."""
@@ -199,8 +239,8 @@ def _after_spaces(notes: str) -> Iterator[int]:
 
 def _after_sentences(notes: str) -> Iterator[int]:
     """Return where a sentence can start that could also be a part of the Curator's:
-    only where another one ends. Artwall never told these without the Curator's words or
-    another sentence of its own before them."""
+    only where another one ends. Artwall never told it without the Curator's words or
+    another sentence of its own before it."""
     yield from (end + 1 for end in reversed(sentence_ends(notes)))
 
 
@@ -213,20 +253,44 @@ def _went_on(code: ToldCode, notes: str) -> list[ToldCode]:
     return [told("curator-saw-not-both-pictures")]
 
 
-def _silent(sentence: str) -> ToldCode | None:
-    """Read which sources did not answer: up to three, and then the others."""
-    names = sentence.removesuffix(_DID_NOT_ANSWER)
-    if names == sentence:
-        return None
-    first = names.removesuffix(", and others")
-    if first != names:
-        sources = first.split(", ")
-        can_be = len(sources) == 3
-        code = told("many-sources-silent", sources=sources)
-    else:
-        three = re.fullmatch(r"(.+), (.+), and (.+)", names)
-        sources = [*three.groups()] if three else names.split(" and ")
-        can_be = three is not None or len(sources) <= 2
-        code = told("sources-silent", sources=sources)
-    fit = all(0 < len(one) <= _LONGEST_NAME for one in sources)
-    return code if can_be and fit else None
+def _as_told(source: str) -> str:
+    """Return a name as the notes had it, where a long one was cut between words."""
+    if len(source) <= _LONGEST_NAME:
+        return source
+    cut = source[: _LONGEST_NAME - 1]
+    return (cut.rsplit(None, 1)[0] if " " in cut else cut).rstrip() + "…"
+
+
+def silent_sentence(sources: Iterable[str]) -> re.Pattern[str]:
+    """Return how Artwall told that sources did not answer: up to three of these or of
+    those that came with it, and then the others."""
+    known = {*map(_as_told, sources), *_CAME_WITH_ARTWALL}
+    # The longest first, so that no name is taken for the end of another one.
+    ordered = sorted(known, key=len, reverse=True)
+    name = "|".join(map(re.escape, ordered))
+    return re.compile(
+        rf"(?<= )({name})(?: and ({name})|, ({name}), and ({name})"
+        rf"|, ({name}), ({name})(?P<others>, and others))?"
+        r" did not answer, so this work is worth curating again\.\Z"
+    )
+
+
+def _without_silent(
+    notes: str, sentence: re.Pattern[str]
+) -> tuple[str, list[ToldCode]]:
+    """Take off which sources did not answer. A name that is not known could be the
+    Curator's words, so then nothing comes off."""
+    found = sentence.search(notes)
+    if found is None:
+        return notes, []
+    words = notes[: found.start()].rstrip()
+    if words.endswith((",", " and")):
+        return notes, []  # Another name stands before those.
+    others = found["others"]
+    names = [one for one in found.groups() if one and one != others]
+    code = (
+        told("many-sources-silent", sources=names)
+        if others
+        else told("sources-silent", sources=names)
+    )
+    return words, [code]

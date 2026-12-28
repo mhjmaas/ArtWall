@@ -11,7 +11,6 @@ Changed:
   through your art folder fails for a reason that only the system knows, it points to its log.
 - A style, tag, or collection that cannot be saved as you typed it stays in its field, with
   what is wrong right under it.
-
 - The Curator's notes on a label have two parts now: what the Curator wrote, and below a line
   what Artwall tells itself, such as why a match is not confirmed. Notes from before come
   apart too.

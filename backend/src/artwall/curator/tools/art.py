@@ -194,7 +194,7 @@ async def read_work(workbench: Workbench, artwork_id: str) -> Answer:
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
         "status": record.curation_status,
-        "match_not_confirmed": record.match_not_confirmed,
+        **({"match_not_confirmed": True} if record.match_not_confirmed else {}),
         "notes": record.curators_notes,
     }
     return Answer(value, (details_read(record.title),))

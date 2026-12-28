@@ -10,6 +10,12 @@ from artwall.core.codes import ToldCode, told
 
 Parts = tuple[str | None, list[ToldCode]]
 WORDS = "The file name gives the title, and the museum lists this work."
+THEIR_STYLE = "I looked at both. No style: all of them are later."
+# Sources that a user added, as the steps of the catalog name them. The notes cut the
+# second.
+ADDED_SOURCE = "Prints and Drawings, London"
+LONG_NAME = "The Collection of a Museum with a Name without End"
+CUT_NAME = "The Collection of a Museum with a…"
 SAW_BOTH = told("curator-saw-both-pictures")
 SAW_NOT_BOTH = told("curator-saw-not-both-pictures")
 FULL_TITLE = (
@@ -139,6 +145,40 @@ APART: dict[str, Parts] = {
         "It is by J. M. W. Turner",
         [told("web-searches-were-spent")],
     ),
+    f"Nothing matches. Only copies exist Wikidata {SILENT}": (
+        "Nothing matches. Only copies exist",
+        [told("sources-silent", sources=["Wikidata"])],
+    ),
+    # Names that only the user's catalog tells.
+    f"Nothing clear. {ADDED_SOURCE} {SILENT}": (
+        "Nothing clear.",
+        [told("sources-silent", sources=[ADDED_SOURCE])],
+    ),
+    f"Nothing clear {ADDED_SOURCE}, WikiArt, and {CUT_NAME} {SILENT}": (
+        "Nothing clear",
+        [told("sources-silent", sources=[ADDED_SOURCE, "WikiArt", CUT_NAME])],
+    ),
+    # The Curator said itself that there is no style, and Artwall went on.
+    f"{THEIR_STYLE} Match not confirmed: Museum gave no picture to compare.": (
+        THEIR_STYLE,
+        [told("match-without-picture", source="Museum")],
+    ),
+    f"{THEIR_STYLE} {STILL}": (THEIR_STYLE, [told("earlier-match-not-confirmed")]),
+    f"{THEIR_STYLE} {STILL} Wikidata {SILENT} {SPENT}": (
+        THEIR_STYLE,
+        [
+            told("earlier-match-not-confirmed"),
+            told("sources-silent", sources=["Wikidata"]),
+            told("web-searches-were-spent"),
+        ],
+    ),
+    f"{THEIR_STYLE} Wikidata {SILENT} No style: It is a letter.": (
+        THEIR_STYLE,
+        [
+            told("sources-silent", sources=["Wikidata"]),
+            told("no-style-fits", why="It is a letter."),
+        ],
+    ),
     # There was no room for the Curator's words.
     f"{OTHER_TITLE} {STILL}": (
         None,
@@ -155,9 +195,13 @@ WHOLE = [
     "The match from before stays, and is still not confirmed. I looked at it again.",
     "The file calls it “Winter”, but the picture is “Snow”, which is the same place.",
     "The file calls it “Winter” and it is.",
-    f"I searched for it everywhere Rijksmuseum {SILENT}",
-    f"I searched. {'The museum of a very long name ' * 2}{SILENT}",
-    f"I searched. A and B and C {SILENT}",
+    # Nobody knows where the name of a source starts that Artwall does not know.
+    f"Nothing matches. Only copies exist Gallery {SILENT}",
+    f"I searched. The Gallery {SILENT}",
+    f"I searched. Gallery and Wikidata {SILENT}",
+    f"I searched. Gallery, Wikidata, and WikiArt {SILENT}",
+    f"I searched. Gallery, Wikidata, WikiArt, and others {SILENT}",
+    f"I searched. Wikidata and WikiArt and Gallery {SILENT}",
     f"I searched. WikiArt {SILENT[:-1]} tomorrow.",
     "Nothing clear. The Curator took too long on this work three times.",
     "Nothing clear. The Curator looked at both pictures and found it the same.",

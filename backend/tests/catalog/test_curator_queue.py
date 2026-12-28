@@ -14,6 +14,7 @@ from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
+from support.queue_runs import give_up
 
 
 def _record(relative_path: str, sha256: str | None = None) -> ArtworkRecord:
@@ -208,7 +209,7 @@ def test_a_renamed_or_moved_work_keeps_its_place_and_its_tries(
     catalog = _catalog(tmp_path, "A/1.png", "A/2.png", "A/3.png")
     catalog.queue.add([_id(catalog, "A/3.png")], "first")
     [work] = catalog.queue.take(1)
-    catalog.queue.failed(work.artwork_id, "Too long.")
+    catalog.queue.failed(work.artwork_id, told("gave-up-after-time"))
     catalog.queue.start_run()
 
     catalog.replace_all(
@@ -364,7 +365,7 @@ def test_curating_again_starts_the_tries_over_and_new_art_keeps_the_wall_order(
     catalog = _catalog(tmp_path, "A/1.png", "B/1.png")
     catalog.queue.start_run()
     [work, _] = catalog.queue.take(2)
-    catalog.queue.failed(work.artwork_id, "Too long.")
+    catalog.queue.failed(work.artwork_id, told("gave-up-after-time"))
     catalog.queue.release_all()
     catalog.replace_all([_record(p) for p in ("A/1.png", "A/2.png", "B/1.png")])
 
@@ -382,10 +383,7 @@ def test_a_few_works_are_taken_from_each_folder_in_turn_and_only_they_wait(
     catalog = _catalog(tmp_path, "A/1.png", "A/2.png", "A/3.png", "B/1.png", "C/1.png")
     curated = _id(catalog, "C/1.png")
     catalog.queue.add([curated], "chosen")
-    catalog.queue.take(1)
-    catalog.queue.failed(curated, "No.")
-    catalog.queue.failed(curated, "No.")
-    catalog.queue.failed(curated, "No.")
+    give_up(catalog, told("gave-up-after-errors"))
 
     tried = catalog.queue.add_from_each_folder(4)
 

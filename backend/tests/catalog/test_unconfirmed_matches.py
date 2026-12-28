@@ -13,7 +13,7 @@ from artwall.catalog.curation import Curation
 from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
-from support.queue_runs import art_catalog
+from support.queue_runs import art_catalog, give_up
 
 MUSEUM = Origin("source", "Museum", "https://museum.example/works/1")
 OTHER = Origin("source", "Other museum", "https://other.example/works/1")
@@ -161,9 +161,7 @@ def test_giving_up_on_a_work_keeps_the_mark_of_its_match(
     catalog.save_curation(work, NOT_CONFIRMED)
     catalog.queue.add([work], "first")
 
-    for _ in range(3):
-        [taken] = catalog.queue.take(1)
-        catalog.queue.failed(taken.artwork_id, told("gave-up-after-time"))
+    give_up(catalog, told("gave-up-after-time"))
 
     assert is_marked(catalog, work)
 

@@ -42,11 +42,11 @@ class Match:
     fields: dict[OriginField, tuple[Value, Origin]]
     """The title, artist, and year that it gives the work."""
     not_confirmed: tuple[ToldCode, ...] = ()
-    """What the notes have to tell when Artwall did not recognize the work in it."""
+    """What Artwall has to tell when Artwall did not recognize the work in it."""
     was_not_recognized: bool = False
     """Whether Artwall compared its picture with the work, and did not recognize it."""
-    other_title: tuple[ToldCode, ...] = ()
-    """What the notes have to tell about another title than the file's."""
+    about_title: tuple[ToldCode, ...] = ()
+    """What Artwall has to tell when the title is another one than the file's."""
     year_from: str = ""
     """Where a year came from that this result does not name."""
     late: dict[str, object] = field(default_factory=dict)
@@ -68,7 +68,7 @@ async def match_of(
     if reference in workbench.web.leads:
         raise RefusedError(NOT_ACCEPTED, ONLY_A_LEAD)
     before = found_in_task(workbench, reference)
-    other_title = check_title(
+    about_title = check_title(
         workbench,
         record,
         before,
@@ -95,7 +95,7 @@ async def match_of(
         fields,
         not_confirmed=not_confirmed,
         was_not_recognized=was_not_recognized(workbench, record.id, (before, found)),
-        other_title=other_title,
+        about_title=about_title,
         year_from=year_from,
         late=late,
     )

@@ -14,7 +14,7 @@ from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.catalog.curation import Curation
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
-from artwall.core.codes import told
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.queue.runner import CuratorQueue
 from artwall.curator.steps import Step
@@ -89,6 +89,13 @@ class FakeCurating:
             return WorkResult("curated", told("curated"))
         finally:
             self.running -= 1
+
+
+def give_up(catalog: Catalog, reason: ToldCode) -> None:
+    """Fail the one work that is next until the Curator gives up on it."""
+    for _ in range(3):
+        [work] = catalog.queue.take(1)
+        catalog.queue.failed(work.artwork_id, reason)
 
 
 def new_queue(

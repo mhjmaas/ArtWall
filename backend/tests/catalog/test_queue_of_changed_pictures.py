@@ -9,6 +9,7 @@ from artwall.catalog.curation import Curation
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
+from support.queue_runs import give_up
 
 
 def _record(relative_path: str, sha256: str | None = None) -> ArtworkRecord:
@@ -94,9 +95,7 @@ def test_copies_without_a_match_wait_again_when_each_becomes_another_picture(
     catalog = _catalog(tmp_path)
     catalog.replace_all([_record(name, "e" * 64) for name in names])
     catalog.queue.start_run()
-    [work] = catalog.queue.take(3)
-    for _ in range(3):
-        catalog.queue.failed(work.artwork_id, told("gave-up-after-errors"))
+    give_up(catalog, told("gave-up-after-errors"))
 
     catalog.replace_all([_record(name) for name in names])
 

@@ -21,7 +21,7 @@ def artwalls_notes(
     """Return what Artwall tells, in this order. A reason of the Curator is a value of
     its own, in the words of the Curator."""
     if details.match:
-        yield from details.match.other_title
+        yield from details.match.about_title
     if about.not_confirmed and details.match and work.is_looked_up:
         yield from details.match.not_confirmed or (
             told("earlier-details-not-confirmed"),
