@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters
+from artwall.catalog.filters.active import NO_FILTERS, ActiveFilters
 from artwall.catalog.store import Catalog
 
 _CHOICES = 12

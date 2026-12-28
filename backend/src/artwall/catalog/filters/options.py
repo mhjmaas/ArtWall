@@ -9,22 +9,22 @@ from dataclasses import dataclass
 
 from artwall.artworks.periods import PERIODS
 from artwall.artworks.search_text import name_key
-from artwall.catalog.active_filters import filter_condition, saved_filters
 from artwall.catalog.files.folders import count_folders
-from artwall.catalog.lists.counts import count_works
-from artwall.catalog.lists.entries import entry_names
-from artwall.catalog.lists.on_works import all_names, entries_of_matches
-from artwall.catalog.name_options import (
+from artwall.catalog.filters.active import filter_condition, saved_filters
+from artwall.catalog.filters.name_options import (
     NameOption,
     count_curation,
     style_options,
     without_name,
 )
+from artwall.catalog.lists.counts import count_works
+from artwall.catalog.lists.entries import entry_names
+from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
-from artwall.catalog.sections import EVERY_WORK
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.wall.sections import EVERY_WORK
 from artwall.core.text import tidy_name
 
 

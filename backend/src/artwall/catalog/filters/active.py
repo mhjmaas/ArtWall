@@ -10,8 +10,8 @@ from artwall.artworks.name_filters import filtered_keys
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key, search_terms
-from artwall.catalog.collection_filters import parse_collection_filters
-from artwall.catalog.conditions import (
+from artwall.catalog.filters.collections import parse_collection_filters
+from artwall.catalog.filters.conditions import (
     Condition,
     all_of,
     any_of,

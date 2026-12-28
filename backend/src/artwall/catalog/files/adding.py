@@ -17,7 +17,6 @@ from artwall.art_root.file_names import title_fallback
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.catalog.conditions import Condition, file_is_inside
 from artwall.catalog.edit import (
     ArtworkEdit,
     add_to_lists,
@@ -29,6 +28,7 @@ from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.hanging import hang
 from artwall.catalog.files.returning import KnownWork, bring_back, find_known
 from artwall.catalog.files.table import read_places
+from artwall.catalog.filters.conditions import Condition, file_is_inside
 from artwall.catalog.folder_marks import (
     UNMARKED_ROOT,
     apply_folder_marks,

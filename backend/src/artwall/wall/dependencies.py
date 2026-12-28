@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi import Query
 
 from artwall.artworks.record import ArtworkKind, StatusFilter
-from artwall.catalog.active_filters import ActiveFilters
+from artwall.catalog.filters.active import ActiveFilters
 
 
 def active_filters(

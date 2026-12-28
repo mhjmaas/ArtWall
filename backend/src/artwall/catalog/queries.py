@@ -8,8 +8,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from artwall.artworks.record import ArtworkRecord, without_path
-from artwall.catalog.conditions import Condition
 from artwall.catalog.files.table import read_places
+from artwall.catalog.filters.conditions import Condition
 from artwall.catalog.records import detailed_records
 
 # What wall_records needs.

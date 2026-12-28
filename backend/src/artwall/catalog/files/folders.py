@@ -9,7 +9,7 @@ from itertools import groupby
 from operator import itemgetter
 
 from artwall.artworks.wall_order import folder_key
-from artwall.catalog.conditions import file_is_inside
+from artwall.catalog.filters.conditions import file_is_inside
 
 
 def parent_of(path: str) -> str:

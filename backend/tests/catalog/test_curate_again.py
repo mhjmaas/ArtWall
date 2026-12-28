@@ -7,10 +7,10 @@ from dataclasses import replace
 from pathlib import Path
 
 from artwall.artworks.origins import Origin
-from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters
 from artwall.catalog.choices import EVERYTHING, Choices, chosen
 from artwall.catalog.curation import CURATOR, Curation
 from artwall.catalog.edit import ArtworkEdit
+from artwall.catalog.filters.active import NO_FILTERS, ActiveFilters
 from artwall.catalog.queue.selection import Selection
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told

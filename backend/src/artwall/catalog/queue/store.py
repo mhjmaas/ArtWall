@@ -7,8 +7,8 @@ from collections.abc import Collection, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 
-from artwall.catalog.active_filters import ActiveFilters, filter_condition
 from artwall.catalog.choices import Choices
+from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.queue import entries, giving_up
 from artwall.catalog.queue.entries import Place, Queued
 from artwall.catalog.queue.progress import QueueProgress, read_progress

@@ -13,10 +13,10 @@ from typing import cast, get_args
 
 from artwall.artworks.record import ArtworkKind
 from artwall.artworks.wall_order import folder_key
-from artwall.catalog.conditions import file_is_inside
 from artwall.catalog.files.folders import parent_of, with_folders_around
 from artwall.catalog.files.moves import Move, still_counts, strongest
 from artwall.catalog.files.table import StoredFile, add_files
+from artwall.catalog.filters.conditions import file_is_inside
 from artwall.catalog.matcher import Matches
 
 # The art root is other until it is marked.

@@ -12,7 +12,6 @@ from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
 from artwall.art_root.stored_records import StoredRecords, is_settled
 from artwall.artworks.record import ArtworkRecord, without_path
-from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
 from artwall.catalog.artists import read_alike_artists, with_known_artist
 from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.curation import Curation, apply_curation
@@ -24,16 +23,15 @@ from artwall.catalog.exceptions import AfterNotOnWallError
 from artwall.catalog.file_names import FileNameStore
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.publishing import publish_scan
+from artwall.catalog.filters.active import NO_FILTERS, ActiveFilters, filter_condition
+from artwall.catalog.filters.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks
-from artwall.catalog.grouped_wall import GroupedWalls
-from artwall.catalog.grouping import REPEATING, Grouping
 from artwall.catalog.lists.entries import switched_off
 from artwall.catalog.lists.store import ListStore
 from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.matcher import match_files
 from artwall.catalog.missing import Missing, remove_missing
-from artwall.catalog.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.queries import (
     find_row,
     read_artworks,
@@ -53,12 +51,6 @@ from artwall.catalog.queue.store import CuratorQueueStore
 from artwall.catalog.records import detailed_record, update_record, wall_records
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
-from artwall.catalog.sections import (
-    EVERY_WORK,
-    WallSection,
-    WallSections,
-    folder_sections,
-)
 from artwall.catalog.snapshot import (
     CatalogCommit,
     advance_snapshot,
@@ -67,6 +59,14 @@ from artwall.catalog.snapshot import (
     snapshot_version,
 )
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.wall.grouped import GroupedWalls
+from artwall.catalog.wall.grouping import REPEATING, Grouping
+from artwall.catalog.wall.sections import (
+    EVERY_WORK,
+    WallSection,
+    WallSections,
+    folder_sections,
+)
 from artwall.core.codes import ToldCode
 from artwall.core.database import connect_database
 

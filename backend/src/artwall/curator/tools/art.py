@@ -11,7 +11,7 @@ from pydantic import Field
 from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord, CurationStatus
-from artwall.catalog.active_filters import ActiveFilters
+from artwall.catalog.filters.active import ActiveFilters
 from artwall.core.codes import told
 from artwall.curator.exceptions import CouldNotError, RefusedError
 from artwall.curator.steps import (

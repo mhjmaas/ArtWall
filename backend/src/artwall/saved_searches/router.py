@@ -6,7 +6,7 @@ from fastapi import APIRouter
 from pydantic import BaseModel, Field, field_validator
 
 from artwall.artworks.record import ArtworkKind, StatusFilter
-from artwall.catalog.collection_filters import (
+from artwall.catalog.filters.collections import (
     InvalidCollectionFilter,
     parse_collection_filters,
 )

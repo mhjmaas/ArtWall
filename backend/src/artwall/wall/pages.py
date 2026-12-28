@@ -8,7 +8,7 @@ from urllib.parse import urlencode
 
 from artwall.artworks.origins import FILE, NameOrigins, OriginField
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.options import FilterOptions
+from artwall.catalog.filters.options import FilterOptions
 from artwall.catalog.store import CatalogPage, RandomChoice
 from artwall.core.addresses import to_address
 

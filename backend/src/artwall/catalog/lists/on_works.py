@@ -18,7 +18,7 @@ from itertools import count
 from artwall.artworks.origins import NameOrigins, Origin
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.conditions import Condition
+from artwall.catalog.filters.conditions import Condition
 from artwall.catalog.lists.ids import EntryIds, names_of_entries
 
 _Row = tuple[int, int, bool, int, str | None]

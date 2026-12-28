@@ -19,11 +19,11 @@ from artwall.art_root.file_names import NamedWork, read_file_names, title_fallba
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import search_paths
-from artwall.catalog.active_filters import ActiveFilters, filter_condition
 from artwall.catalog.artists import KnownArtists, read_known_artists
 from artwall.catalog.codec import row_from_record
-from artwall.catalog.conditions import Condition, all_of, any_of
 from artwall.catalog.files.folders import parent_of
+from artwall.catalog.filters.active import ActiveFilters, filter_condition
+from artwall.catalog.filters.conditions import Condition, all_of, any_of
 from artwall.catalog.folder_marks import OWN_KIND, mark_of, read_marks
 from artwall.catalog.queries import (
     find_row,
@@ -33,8 +33,8 @@ from artwall.catalog.queries import (
 )
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
-from artwall.catalog.sections import FolderSection
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.wall.sections import FolderSection
 from artwall.core.database import connect_database
 
 MarkIn = Callable[[str], ArtworkKind | None]

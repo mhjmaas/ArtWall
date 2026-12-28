@@ -10,11 +10,11 @@ from fastapi import APIRouter, Depends, Query
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
-from artwall.catalog.active_filters import ActiveFilters
-from artwall.catalog.collection_filters import InvalidCollectionFilter
 from artwall.catalog.exceptions import AfterNotOnWallError
-from artwall.catalog.grouping import Grouping
+from artwall.catalog.filters.active import ActiveFilters
+from artwall.catalog.filters.collections import InvalidCollectionFilter
 from artwall.catalog.store import Catalog
+from artwall.catalog.wall.grouping import Grouping
 from artwall.core.addresses import Addressed
 from artwall.core.codes import refused
 from artwall.wall.dependencies import active_filters

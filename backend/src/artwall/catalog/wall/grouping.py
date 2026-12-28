@@ -15,14 +15,14 @@ from artwall.artworks.periods import PERIODS
 from artwall.artworks.search_text import name_key, searchable
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.wall_order import folder_key, natural_key
-from artwall.catalog.active_filters import (
+from artwall.catalog.files.chosen import first_places
+from artwall.catalog.filters.active import (
     ActiveFilters,
     filter_condition,
     saved_filters,
 )
-from artwall.catalog.collection_filters import parse_collection_filters
-from artwall.catalog.conditions import Condition, all_of
-from artwall.catalog.files.chosen import first_places
+from artwall.catalog.filters.collections import parse_collection_filters
+from artwall.catalog.filters.conditions import Condition, all_of
 from artwall.catalog.lists.ids import find_ids
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.saved_searches import SavedSearchStore

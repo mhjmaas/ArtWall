@@ -9,20 +9,20 @@ from collections import OrderedDict
 from dataclasses import dataclass
 from itertools import accumulate, chain
 
-from artwall.catalog.active_filters import (
+from artwall.catalog.files.chosen import chosen_folders, folders_of_search
+from artwall.catalog.filters.active import (
     ActiveFilters,
 )
-from artwall.catalog.conditions import Condition
-from artwall.catalog.files.chosen import chosen_folders, folders_of_search
-from artwall.catalog.grouping import (
+from artwall.catalog.filters.conditions import Condition
+from artwall.catalog.saved_searches import SavedSearchStore
+from artwall.catalog.snapshot import snapshot_version
+from artwall.catalog.wall.grouping import (
     Group,
     Grouping,
     group_works,
     matching_orders,
 )
-from artwall.catalog.saved_searches import SavedSearchStore
-from artwall.catalog.sections import WallSection
-from artwall.catalog.snapshot import snapshot_version
+from artwall.catalog.wall.sections import WallSection
 
 _KEPT_WALLS = 8
 

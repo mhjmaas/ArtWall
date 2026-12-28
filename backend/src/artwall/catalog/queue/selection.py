@@ -8,7 +8,7 @@ import sqlite3
 from collections import deque
 from dataclasses import dataclass
 
-from artwall.catalog.conditions import Condition
+from artwall.catalog.filters.conditions import Condition
 
 
 @dataclass(frozen=True)

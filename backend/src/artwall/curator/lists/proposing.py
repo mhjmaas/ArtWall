@@ -12,7 +12,7 @@ from typing import Any, Literal, TypedDict
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.catalog.sections import FolderSection
+from artwall.catalog.wall.sections import FolderSection
 from artwall.core.codes import ToldCode, told
 from artwall.core.status_feed import Status, StatusFeed
 from artwall.curator.curator import Curator

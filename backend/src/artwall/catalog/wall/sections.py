@@ -8,8 +8,8 @@ from dataclasses import dataclass
 from itertools import groupby
 from typing import TypedDict
 
-from artwall.catalog.conditions import Condition, all_of
 from artwall.catalog.files.folders import parent_of
+from artwall.catalog.filters.conditions import Condition, all_of
 
 EVERY_WORK = all_of([])
 

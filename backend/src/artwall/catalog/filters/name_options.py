@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import get_args
 
 from artwall.artworks.record import ArtworkKind, StatusFilter
-from artwall.catalog.conditions import has_status
+from artwall.catalog.filters.conditions import has_status
 
 
 @dataclass(frozen=True)
