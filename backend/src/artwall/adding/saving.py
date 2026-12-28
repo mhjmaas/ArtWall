@@ -23,6 +23,7 @@ from artwall.adding.exceptions import (
     folder_name_unusable,
     known_otherwise,
 )
+from artwall.adding.file_to_add import FileToAdd
 from artwall.adding.folders import (
     Destination,
     FolderPlace,
@@ -34,8 +35,8 @@ from artwall.adding.folders import (
     place_of,
 )
 from artwall.adding.known import KnownPicture, known_picture
+from artwall.adding.name_to_get import NameToGet, TypedName, taken_names
 from artwall.adding.names import FileName, first_free, name_of_crop, name_of_work
-from artwall.adding.naming import FileToAdd, NameToGet, TypedName, taken_names
 from artwall.adding.saving_problems import problems_with
 from artwall.adding.waiting import PicturesToAdd, StoredPicture
 from artwall.adding.writing import FileBeingAdded, take_away_unfinished

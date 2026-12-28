@@ -6,7 +6,7 @@ import {
   usePictureToAdd,
   type ChosenPicture,
 } from "@/features/adding/usePictureToAdd";
-import type { useNavigation } from "./useNavigation";
+import type { useNavigation } from "@/app/useNavigation";
 
 /** Adding has stopped before its first step, because Artwall can only read. */
 export interface StoppedAdding {

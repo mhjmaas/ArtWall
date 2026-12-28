@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
-import AddingPages from "./AddingPages";
+import AddingPages from "@/app/adding/AddingPages";
 import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
@@ -24,7 +24,7 @@ import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import { forgetEveryDraft } from "@/features/edit/drafts/drafts";
-import { useAdding } from "./useAdding";
+import { useAdding } from "@/app/adding/useAdding";
 import { messages } from "./language/messages";
 import { useFirstVisit } from "./useFirstVisit";
 import { useNavigation } from "./useNavigation";

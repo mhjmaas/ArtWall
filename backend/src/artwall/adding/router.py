@@ -19,7 +19,7 @@ from artwall.adding.exceptions import (
     SavingProblemError,
 )
 from artwall.adding.folders import Destination
-from artwall.adding.naming import TypedName
+from artwall.adding.name_to_get import TypedName
 from artwall.adding.saving import Saving
 from artwall.adding.schemas import (
     ArtFolderOut,

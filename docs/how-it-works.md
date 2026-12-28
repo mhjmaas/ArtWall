@@ -185,7 +185,7 @@ The page sends a picture with `XMLHttpRequest`, because only that tells in every
 
 ### Into the art root and the catalog
 
-Saving puts the file in the art root and the work in the catalog, both or neither (`adding/saving.py`; which name it gets is in `adding/naming.py`). It does not wait for a scan.
+Saving puts the file in the art root and the work in the catalog, both or neither (`adding/saving.py`; which name it gets is in `adding/name_to_get.py`). It does not wait for a scan.
 
 1. What is not valid is refused: a folder that is not there, or that scans skip, and a name that no new folder can have. So is every picture while the catalog has art and the art root has no picture at all, because its drive is probably away.
 2. A note in `DATA_DIR/files-being-added` tells what is about to be written, and which folder is about to be made for it. Then a new folder is made.
