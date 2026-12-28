@@ -1,29 +1,23 @@
-"""The entries of the lists, and how many artworks and saved searches use each."""
+"""Finding, adding, and describing the entries of the lists."""
 
 from __future__ import annotations
 
 import sqlite3
-from collections import Counter, defaultdict
-from collections.abc import Iterable
-from dataclasses import dataclass
 from typing import get_args
 
-from artwall.artworks.name_order import in_name_order, name_order
+from artwall.artworks.name_order import in_name_order
 from artwall.artworks.origins import USER, Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.texts import Text, combined, text_to_show, with_text
 from artwall.catalog.lists.ids import (
     Entry,
-    find_entries,
     find_one,
     find_shown,
     find_unlisted,
     go_on_as,
     insert_entry,
-    names_of_entries,
 )
-from artwall.catalog.lists.other_languages import other_languages
 from artwall.catalog.lists.texts import (
     EntryTexts,
     read_texts,
@@ -33,33 +27,6 @@ from artwall.catalog.texts.language import shown_language
 from artwall.core.text import tidy_name
 
 LIST_NAMES: tuple[ListName, ...] = get_args(ListName)
-
-
-@dataclass(frozen=True)
-class ListEntry:
-    """A style, tag, or collection to choose from, with how much uses it."""
-
-    id: int
-    name: str
-    # That of the name, when it has none in the language of the catalog.
-    language: str | None
-    # The keys of the names that mean it, in any language. None when the name that it
-    # shows means another entry, because then nobody can tell the two apart by name.
-    meant_by: tuple[str, ...]
-    # What belongs here, in a sentence; empty when the user has not said.
-    description: str
-    # That of the sentence, when it has none in the language of the catalog.
-    description_language: str | None
-    curator_may_use: bool
-    # It came from sidecars or keywords in the pictures.
-    from_files: bool
-    count: int
-    searches: int
-
-
-def by_any_name(entries: Iterable[ListEntry]) -> dict[str, ListEntry]:
-    """Return entries of one list by the keys of the names that mean them."""
-    return {key: entry for entry in entries for key in entry.meant_by}
 
 
 def forget_earlier_name(
@@ -146,56 +113,6 @@ def add_texts_to_list(
     if not from_files:
         for one in texts.names.values():
             forget_earlier_name(connection, list_name, one.text)
-
-
-def read_entries(
-    connection: sqlite3.Connection, works: Counter[int], searches: Counter[int]
-) -> dict[ListName, list[ListEntry]]:
-    """Return the entries of every list in the order of their names, with how many
-    artworks and saved searches have each, by its ID."""
-    lists: dict[ListName, list[ListEntry]] = {name: [] for name in LIST_NAMES}
-    meant_by = _names_that_mean(connection)
-    languages = other_languages(connection)
-    of_sentences = other_languages(connection, part="sentence")
-    rows = connection.execute("SELECT * FROM list_entries WHERE listed ORDER BY id")
-    for row in sorted(rows, key=lambda one: name_order(one["name"])):
-        lists[row["list_name"]].append(
-            ListEntry(
-                id=row["id"],
-                name=row["name"],
-                language=languages.get(row["id"]),
-                meant_by=meant_by.get(row["id"], ()),
-                description=row["description"],
-                description_language=of_sentences.get(row["id"]),
-                curator_may_use=bool(row["curator_may_use"]),
-                from_files=bool(row["from_files"]),
-                count=works[row["id"]],
-                searches=searches[row["id"]],
-            )
-        )
-    return lists
-
-
-def _names_that_mean(connection: sqlite3.Connection) -> dict[int, tuple[str, ...]]:
-    """Return the keys of the names that mean each entry, by its ID."""
-    found: defaultdict[int, list[str]] = defaultdict(list)
-    for list_name in LIST_NAMES:
-        names = [
-            name
-            for (name,) in connection.execute(
-                "SELECT DISTINCT text FROM entry_texts JOIN list_entries"
-                " ON id = entry_id WHERE part = 'name' AND listed AND list_name = ?",
-                (list_name,),
-            )
-        ]
-        for key, entry in find_entries(connection, list_name, names).items():
-            found[entry.id].append(key)
-    shown = names_of_entries(connection, found)
-    return {
-        entry_id: tuple(keys)
-        for entry_id, keys in found.items()
-        if name_key(shown[entry_id]) in keys
-    }
 
 
 def switched_off(connection: sqlite3.Connection) -> dict[ListName, set[str]]:

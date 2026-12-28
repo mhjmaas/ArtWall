@@ -14,13 +14,11 @@ from artwall.artworks.texts import text_to_show
 from artwall.catalog.lists.changes import combine_entries, remove_entry, rename_entry
 from artwall.catalog.lists.counts import count_searches, count_works
 from artwall.catalog.lists.entries import (
-    ListEntry,
     add_entry,
     describe_entry,
     entry_names,
     entry_with_id,
     find_entry,
-    read_entries,
     switched_off,
 )
 from artwall.catalog.lists.ids import Entry, find_named, find_shown, forget_unlisted
@@ -34,6 +32,7 @@ from artwall.catalog.lists.proposal import (
     replace_lists,
     waiting_proposal,
 )
+from artwall.catalog.lists.shown import ListEntry, read_entries
 from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.lists.suggestions import (
     ProposedLists,

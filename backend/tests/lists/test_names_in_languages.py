@@ -9,7 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from artwall.catalog.lists.entries import by_any_name
+from artwall.catalog.lists.shown import by_any_name
 from artwall.catalog.saving.curation import Suggested
 from artwall.core.codes import told
 from support.client import ClientFactory, rescan

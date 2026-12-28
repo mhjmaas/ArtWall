@@ -9,13 +9,13 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.entries import ListEntry
 from artwall.catalog.lists.proposal import (
     Chosen,
     ChosenLists,
     entries_payload,
     proposal_payload,
 )
+from artwall.catalog.lists.shown import ListEntry
 from artwall.catalog.lists.store import (
     EntryExistsError,
     Lists,
