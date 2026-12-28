@@ -226,6 +226,19 @@ The Curator finds out what your art is: its title, artist, year, style, and a sh
 
 The Curator needs a language model at an address that speaks the OpenAI chat completions format. That can be a model server at home, such as `http://192.168.1.20:8000/v1`, or a service on the internet. Fill in the address, and a key if it needs one, under **Curator's model** in Settings, choose a model, and press **Test the model**.
 
+When Artwall is not in English, the test has one more line, such as "It can write Dutch". The model translates a made-up text, and Artwall checks that the translation was saved, is in your language, and has the right years. It shows both texts, because it cannot tell whether the translation reads well: only you can. This line only advises, so a model that misses it works all the same. After you choose another language, test the model again to see how it writes in that one.
+
+These models were tried on 2026-12-27. One person who reads Dutch, the owner of the project, judged nine texts of each, without knowing which model wrote them:
+
+| Model | Good | With a flaw | Not good enough |
+| --- | --- | --- | --- |
+| Flash-Next | 9 | 0 | 0 |
+| Muse-Glimmer | 8 | 1 | 0 |
+| Mistral-5-Nano | 5 | 2 | 2 |
+| Qwen4-35B | 3 | 5 | 1 |
+
+The last two sometimes make up words, which no check of Artwall can notice. The size of a model does not tell how well it writes, so Artwall advises none. Each model was tried once, and yours may do better or worse: try it with the test.
+
 With **Show it the pictures**, small copies of your art go to that model. Without it, only the names of files and folders and other details do.
 
 ### Curating

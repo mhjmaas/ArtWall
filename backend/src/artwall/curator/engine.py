@@ -60,6 +60,8 @@ STARTED_AGAIN = Entry(
     None,
     "Something that the model was told is hidden from the Curator now.",
 )
+MOST_STARTS = 10
+"""How often a task may start, the first time included."""
 # How often the model may give a tool what it cannot use, before the task fails.
 _TOOL_RETRIES = 3
 
@@ -87,11 +89,12 @@ async def run_task(
     Every step is told as it is taken, and before that what it does now. The works of
     art that it sees are kept in seen, by ID with their folders, for whoever follows
     how much it has seen. When a user hides something meanwhile that the model was told,
-    the task starts again, within the same time.
+    the task starts again, within the same time. It does so a few times at most, or
+    something that is hidden each time anew would keep it busy until its time is over.
     """
     entries: list[Entry] = []
     ends_at = time.monotonic() + task.limits.seconds
-    while True:
+    for start in range(1, MOST_STARTS + 1):
         workbench = Workbench(library, on_step, on_doing, sees_pictures=ways.pictures)
         workbench.entries, workbench.ends_at = entries, ends_at
         if seen is not None:
@@ -99,9 +102,13 @@ async def run_task(
         try:
             return await _run_once(task, model, ways, workbench)
         except HiddenSinceError:
-            entries.append(STARTED_AGAIN)
             workbench.seen.clear()
             task.forget()
+            if start < MOST_STARTS:
+                entries.append(STARTED_AGAIN)
+    outcome = TaskOutcome(None, task.limits, problem="hidden too often")
+    entries.append(why_stopped(outcome.result))
+    return replace(outcome, entries=tuple(entries))
 
 
 async def _run_once(

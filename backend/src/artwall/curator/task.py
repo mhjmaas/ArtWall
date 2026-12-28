@@ -130,7 +130,9 @@ class Task:
 
 # The limit that stopped a task, and what else did.
 Limit = Literal["requests", "time"]
-Problem = Literal["misused tools", "unusable answers", "unreachable", "gone"]
+Problem = Literal[
+    "misused tools", "unusable answers", "unreachable", "gone", "hidden too often"
+]
 
 
 @dataclass(frozen=True)
@@ -172,6 +174,8 @@ class TaskOutcome:
             return "Stopped: the model could not be reached"
         if self.problem == "gone":
             return "Stopped: the work is no longer among your art"
+        if self.problem == "hidden too often":
+            return "Stopped: your art or its folders changed again and again"
         return "Done"
 
 

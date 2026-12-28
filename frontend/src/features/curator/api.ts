@@ -30,11 +30,27 @@ export interface TestLine {
   note: Kept | null;
 }
 
+/** How it translated a made-up text into the language that Artwall was in. */
+export interface TriedWriting {
+  language: string;
+  passed: boolean;
+  /** What is wrong with it, as far as Artwall can tell. */
+  note: Told | null;
+  /** In English, or empty when the model was not asked. */
+  original: string;
+  /** What the model wrote, or empty when it saved nothing. */
+  translation: string;
+  /** The language that this is in. */
+  translation_language: string;
+}
+
 export interface ModelTest {
   /** Whether it can do what the Curator cannot do without. */
   ready: boolean;
   problem: WrongPart | null;
   lines: TestLine[];
+  /** Null when Artwall was in English, or before it tried this. It only advises. */
+  writing: TriedWriting | null;
 }
 
 /** The model as it is stored, without its key. */
@@ -87,13 +103,26 @@ function isTestLine(value: unknown): value is TestLine {
   );
 }
 
+function isTriedWriting(value: unknown): value is TriedWriting {
+  return (
+    isRecord(value) &&
+    typeof value.language === "string" &&
+    typeof value.passed === "boolean" &&
+    (value.note === null || isTold(value.note)) &&
+    typeof value.original === "string" &&
+    typeof value.translation === "string" &&
+    typeof value.translation_language === "string"
+  );
+}
+
 function isModelTest(value: unknown): value is ModelTest {
   return (
     isRecord(value) &&
     typeof value.ready === "boolean" &&
     isWrongPart(value.problem) &&
     Array.isArray(value.lines) &&
-    value.lines.every(isTestLine)
+    value.lines.every(isTestLine) &&
+    (value.writing === null || isTriedWriting(value.writing))
   );
 }
 

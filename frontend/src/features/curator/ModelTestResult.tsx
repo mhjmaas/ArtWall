@@ -7,6 +7,7 @@ import { keptWords } from "@/lib/told";
 import type { CuratorModel, ModelTest } from "./api";
 import { messages } from "./language/messages";
 import type { CuratorModelState } from "./useCuratorModel";
+import { WritingLine, WritingSample } from "./WritingResult";
 
 /** The button that tests the model, and what the last test found, line by line. */
 export default function ModelTestResult({
@@ -100,7 +101,9 @@ function TestLines({
             </span>
           </li>
         ))}
+        <WritingLine writing={test.writing} />
       </ul>
+      <WritingSample writing={test.writing} />
       {!test.ready &&
         (useAnyway ? (
           <p>{words.usedAnyway}</p>

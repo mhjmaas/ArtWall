@@ -1,7 +1,7 @@
 import type { WordsOf } from "@/lib/language/codes/list";
 import { english } from "@/lib/language/writing";
 
-const { decimal, timeLimit, titled } = english;
+const { all, decimal, languageName, plural, timeLimit, titled } = english;
 
 /** Asking the Curator for something, and the settings of its model and its log. */
 export const curator: WordsOf<"curator"> = {
@@ -71,5 +71,10 @@ export const curatorModel: WordsOf<"curator-model"> = {
   "pictures-not-seen":
     "Without pictures, the Curator works with names and sources only.",
   "steps-not-together": "Without it, the Curator works more slowly.",
+  "translation-not-saved": "It saved no translation.",
+  "translation-in-another-language": ({ language }) =>
+    `The translation has text in ${languageName(language)}.`,
+  "translation-without-years": ({ years }) =>
+    `The translation leaves out the ${plural(years.length, { one: "year", other: "years" })} ${all(years.map(String))}.`,
   "not-tried": "Not tried, because it does not answer.",
 };

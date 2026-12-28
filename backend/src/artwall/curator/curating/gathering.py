@@ -67,10 +67,10 @@ MOST_SHOWN = 3
 async def gathered(workbench: Workbench, artwork_id: str, choices: Choices) -> Evidence:
     """Return what Artwall finds out about a work of art for what the user chose. Raises
     NoArtworkError when it is gone or no art any more."""
-    catalog = workbench.library.catalog
-    record = await run_in_threadpool(catalog.curators_art.find, artwork_id)
+    library = workbench.library
+    record = await run_in_threadpool(library.catalog.curators_art.find, artwork_id)
     # What the user has decides what stays, also what the Curator may not know.
-    stored = await run_in_threadpool(catalog.find, artwork_id)
+    stored = await run_in_threadpool(library.catalog.find, artwork_id)
     if record is None or stored is None:
         raise NoArtworkError(artwork_id)
     workbench.artwork_id = record.id  # A scan can have given it another one since.

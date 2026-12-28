@@ -24,6 +24,7 @@ from pages.lists import names
 from pages.lookup_panel import use_sources
 from pages.proposal import ASK, suggested
 from pages.setup import summary
+from support.fake_model import DUTCH_TRANSLATION
 from support.waiting import wait_until
 from walk.place import Place, Stage, Visit
 from walk.screens.artwork import to_artwork
@@ -114,6 +115,74 @@ def model_that_is_ready(visit: Visit) -> None:
     connect_seeing(visit.page, visit.stage.model, at_once=2)
     use_sources(visit.page, visit.stage.museum, Museum="/search")
     result(to_settings(visit, "/setup/model")).wait_for()
+
+
+def _tested_in_each_language(visit: Visit, **does: Any) -> None:
+    """The test belongs to a language, so it runs again after a switch, on a model that
+    does something else than it usually does."""
+    model_that_is_ready(visit)
+    page, model = visit.page, visit.stage.model
+    usual = {name: getattr(model, name) for name in does}
+
+    def test_again() -> None:
+        try:
+            vars(model).update(does)
+            connect_seeing(page, model, at_once=2)
+        finally:
+            vars(model).update(usual)
+        page.reload(wait_until="domcontentloaded")
+        result(page).wait_for()
+
+    visit.again = test_again
+
+
+@CURATOR_SETTINGS.screen
+def model_that_was_not_tried_in_a_language(visit: Visit) -> None:
+    """Artwall is switched after a test in English."""
+    model_that_is_ready(visit)
+
+
+@CURATOR_SETTINGS.screen
+def model_that_translates(visit: Visit) -> None:
+    _tested_in_each_language(visit)
+
+
+@CURATOR_SETTINGS.screen
+def model_that_answers_in_english(visit: Visit) -> None:
+    _tested_in_each_language(
+        visit,
+        translation="Four women mend their nets on the beach, and the boats wait for them.",
+    )
+
+
+@CURATOR_SETTINGS.screen
+def model_that_leaves_out_a_year(visit: Visit) -> None:
+    _tested_in_each_language(
+        visit, translation=DUTCH_TRANSLATION.replace("in 1879", "later")
+    )
+
+
+@CURATOR_SETTINGS.screen
+def model_that_leaves_out_every_year(visit: Visit) -> None:
+    _tested_in_each_language(visit, translation="Vier vrouwen herstellen hun netten.")
+
+
+@CURATOR_SETTINGS.screen
+def model_that_saves_no_translation(visit: Visit) -> None:
+    _tested_in_each_language(visit, translation=None)
+
+
+@CURATOR_SETTINGS.screen
+def model_that_does_not_answer_its_test(visit: Visit) -> None:
+    _tested_in_each_language(visit, broken="error")
+
+
+@CURATOR_SETTINGS.screen
+def model_while_it_is_tested(visit: Visit) -> None:
+    model_that_is_ready(visit)
+    visit.hold("**/api/curator/model/test")
+    button_to_test(visit.page).click()
+    visit.page.get_by_text("It tries a few short requests").wait_for()
 
 
 @CURATOR_SETTINGS.screen

@@ -14,6 +14,8 @@ Added:
 - A work that the Curator curates gets its title and the name of its artist in your language:
   from a source, from the title of your file, or translated by the Curator, and the edit form
   tells which.
+- When Artwall is not in English, **Test the model** also has the Curator's model translate a
+  made-up text, and shows both, so that you can tell whether it writes well. It only advises.
 - The first-time setup of a new Artwall asks for the language first. The language of Home
   Assistant is chosen already, or that of the browser when Home Assistant is in English. An
   Artwall that you had before stays in English.

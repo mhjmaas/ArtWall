@@ -58,6 +58,8 @@ def _without_lists(outcome: TaskOutcome) -> ToldCode:
             return told("lists-answers-unusable")
         case _, "unreachable":
             return told("lists-model-unreachable")
+        case _, "hidden too often":
+            return told("lists-art-kept-changing")
         case None, None:
             return told("lists-none")
         case stopped:

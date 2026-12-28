@@ -28,10 +28,14 @@ _JOINING = "|".join(
         {re.escape(word) for one in WORDS.values() for word in phrases_of(one.joining)}
     )
 )
+_IN_A_ROW = rf"(?:[\s'’]++(?:{_JOINING})(?!\w))"
 _CAPITAL = r"(?=[^\W\d_a-zß-öø-ÿ])"
+# A row of such words is read once, also when no name follows it. A model can repeat one
+# thousands of times, and starting again from each of them would take the square of that.
 _WITHIN_A_NAME = re.compile(
-    rf"(?<!\w){_CAPITAL}\w+\.?(?P<within>(?:[\s'’]+(?:{_JOINING}))+)[\s'’]+{_CAPITAL}"
-    rf"|(?<!\w)(?P<before>[Vv][ao]n(?:\s+(?:{_JOINING}))*)\s+{_CAPITAL}"
+    rf"(?<!\w){_CAPITAL}\w+\.?(?P<within>{_IN_A_ROW}++)[\s'’]++{_CAPITAL}"
+    rf"|(?<!\w)(?P<before>[Vv][ao]n(?!\w)(?:\s++(?:{_JOINING})(?!\w))*+)"
+    rf"(?P<name>\s++{_CAPITAL})?"
 )
 _BEFORE_A_SENTENCE = re.compile(r"(?:^|[.!?…:])[\s“”\"'‘’«»„(¿¡]*\Z")
 _USUAL = {
@@ -105,7 +109,10 @@ def _small_words(text: str) -> list[str]:
 
 
 def _blanked(found: re.Match[str]) -> str:
-    """Return a name without its small words."""
+    """Return a name without its small words, or words that belong to none as they
+    are."""
+    if found["within"] is None and found["name"] is None:
+        return found[0]
     part = "within" if found["within"] else "before"
     first, last = (place - found.start() for place in found.span(part))
     return f"{found[0][:first]}{' ' * (last - first)}{found[0][last:]}"

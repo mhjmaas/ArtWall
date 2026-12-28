@@ -9,6 +9,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from copy import copy
 
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai.models import Model
@@ -95,6 +96,12 @@ class Curator:
         self._at_once = AtOnce()
         self._try_out = try_out
         self._testing = asyncio.Lock()
+
+    def reading(self, library: Library) -> Curator:
+        """Return the same Curator, with the same model, for another library."""
+        other = copy(self)
+        other.library = library
+        return other
 
     async def ways(self) -> Ways:
         """Return how to work with the stored model, by what its last test found."""

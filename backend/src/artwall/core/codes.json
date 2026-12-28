@@ -204,6 +204,9 @@
     "long-message-refused": {},
     "pictures-not-seen": {},
     "steps-not-together": {},
+    "translation-not-saved": {},
+    "translation-in-another-language": { "language": "en" },
+    "translation-without-years": { "years": [1874] },
     "not-tried": {}
   },
   "curator-now": {
@@ -364,6 +367,7 @@
     "stopped-by-time": { "seconds": 600 },
     "tools-misused": {},
     "answers-unusable": {},
+    "art-kept-changing": {},
     "nothing-saved": {},
     "went-wrong": {},
     "lists-stopped": {},
@@ -374,6 +378,7 @@
     "lists-stopped-by-time": { "seconds": 1800 },
     "lists-tools-misused": {},
     "lists-answers-unusable": {},
+    "lists-art-kept-changing": {},
     "lists-model-unreachable": {},
     "lists-ready": {},
     "lists-nothing-new": {},

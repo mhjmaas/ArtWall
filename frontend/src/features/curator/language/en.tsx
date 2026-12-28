@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { TestLineId } from "@/features/curator/api";
 
-const { counted, dayAndTime, decimal } = english;
+const { counted, dayAndTime, decimal, languageName } = english;
 
 const lines: Record<TestLineId, string> = {
   answers: "It answers",
@@ -11,6 +11,24 @@ const lines: Record<TestLineId, string> = {
   pictures: "It can see pictures",
   steps: "It can do several steps at once",
 };
+
+type Shown = (words: string) => ReactNode;
+
+/** A line of the test. Hidden words tell screen readers whether it passed, and nothing
+ * when it was not tried. */
+const testLine = (
+  name: string,
+  passed: boolean | null,
+  note: string | null,
+  hidden: Shown,
+  small: Shown,
+): ReactNode => (
+  <>
+    {passed !== null && <>{hidden(passed ? "Passed:" : "Missed:")} </>}
+    {name}
+    {note && <> {small(note)}</>}
+  </>
+);
 
 export const en = {
   /** How Settings and the first-time setup show the model. */
@@ -87,14 +105,29 @@ export const en = {
     line: (
       { id, passed }: { id: TestLineId; passed: boolean },
       note: string | null,
-      hidden: (words: string) => ReactNode,
-      small: (words: string) => ReactNode,
-    ): ReactNode => (
-      <>
-        {hidden(passed ? "Passed:" : "Missed:")} {lines[id]}
-        {note && <> {small(note)}</>}
-      </>
-    ),
+      hidden: Shown,
+      small: Shown,
+    ): ReactNode => testLine(lines[id], passed, note, hidden, small),
+    /** The line for the language that Artwall is in, when that is not English. Passed is
+     * null when the model was not tried in it. */
+    writes: (
+      { language, passed }: { language: string; passed: boolean | null },
+      note: string | null,
+      hidden: Shown,
+      small: Shown,
+    ): ReactNode =>
+      testLine(
+        `It can write ${languageName(language)}`,
+        passed,
+        note,
+        hidden,
+        small,
+      ),
+    /** After a switch to this language, beside "It can write Dutch". */
+    notTriedIn: (language: string) =>
+      `Not tried in ${languageName(language)} yet.`,
+    /** Below a made-up text and the model's translation of it. */
+    onlyYouCanTell: "Only you can tell whether this reads well.",
     usedAnyway:
       "You chose to use it anyway. This note goes away once a test passes.",
     canUseAnyway:

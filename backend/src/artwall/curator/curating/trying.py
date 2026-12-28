@@ -6,7 +6,10 @@ The owner runs it on about a hundred varied works:
     uv run --project backend python -m artwall.curator.curating.trying --works 100
 
 with the same ART_ROOT and DATA_DIR as Artwall. It writes a report page to
-DATA_DIR/curator_trials/, which compares the ways of working.
+DATA_DIR/curator_trials/, which compares the ways of working. With --language, the
+Curator works as if Artwall were in that language. For that it reads a copy of the
+catalog, which goes away afterwards. When the trial is killed, the next one removes the
+copy, or Artwall when it starts.
 """
 
 from __future__ import annotations
@@ -16,18 +19,22 @@ import asyncio
 import random
 import time
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from functools import partial
 from pathlib import Path
 
-from fastapi.concurrency import run_in_threadpool
+from fastapi.concurrency import contextmanager_in_threadpool, run_in_threadpool
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.filters.active import NO_FILTERS
-from artwall.catalog.saving.curation import Curation, apply_curation
+from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
+from artwall.catalog.trial_copy import as_it_would_be, copied_catalog
+from artwall.catalog.trial_folders import FOLDER
 from artwall.core.config import Settings
 from artwall.curator.curating.report import Tried, Way, report_page
+from artwall.curator.curating.report_texts import given_texts
 from artwall.curator.curating.saving.tool import Saved
 from artwall.curator.curating.task import curating_task
 from artwall.curator.curator import Curator
@@ -39,6 +46,7 @@ from artwall.curator.model.trial import try_model
 from artwall.curator.task import TaskOutcome, Ways
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
 from artwall.curator.workbench import Library
+from artwall.languages.offered import OFFERED
 from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.asking.pace import Priority
 from artwall.lookup.exceptions import SourceError
@@ -54,7 +62,6 @@ WAYS: dict[str, Way] = {
     "at-once": Way("Several steps at once", at_once=True),
     "step-by-step": Way("One step at a time", at_once=False),
 }
-FOLDER = "curator_trials"
 
 
 def _chosen(catalog: Catalog, works: int, seed: int) -> list[ArtworkRecord]:
@@ -62,6 +69,12 @@ def _chosen(catalog: Catalog, works: int, seed: int) -> list[ArtworkRecord]:
     art = list(catalog.curators_art.page(10_000_000, 0, NO_FILTERS).records)
     random.Random(seed).shuffle(art)
     return art[:works]
+
+
+def _is_still_art(library: Library, record: ArtworkRecord) -> bool:
+    """Tell whether the user has not hidden a work since the trial began, so that not
+    even its title goes to a source."""
+    return library.catalog.curators_art.find(record.id) is not None
 
 
 def _small_picture(library: Library, record: ArtworkRecord) -> bytes | None:
@@ -101,24 +114,30 @@ def _result(outcome: TaskOutcome, curation: Curation | None) -> str:
 async def _tried(
     curator: Curator,
     known: ArtworkRecord,
-    curation: Curation | None,
+    kept: Saved,
     outcome: TaskOutcome,
     seconds: float,
 ) -> Tried:
     """What came of one work, which the catalog does not keep."""
-    library = curator.library
+    library, curation = curator.library, kept.curation
     # The report is for the user, who can see all of it.
     record = await run_in_threadpool(library.catalog.find, known.id) or known
     saved = curation if outcome.done else None
+    would_be = saved and await run_in_threadpool(
+        as_it_would_be, library.catalog, known.id, saved
+    )
     return Tried(
         before=record,
-        after=apply_curation(record, saved) if saved else None,
+        after=would_be.record if would_be else None,
         curation=saved,
         result=_result(outcome, curation),
         steps=tuple(step.text for step in outcome.steps),
         seconds=seconds,
         picture=await run_in_threadpool(_small_picture, library, record),
         found_picture=await _found_picture(library, saved),
+        given=given_texts(would_be) if would_be else {},
+        written_again=kept.questions.to_write_again,
+        in_another_language=kept.in_another_language if saved else 0,
     )
 
 
@@ -127,6 +146,8 @@ async def _try_way(
 ) -> list[Tried]:
     tried: list[Tried] = []
     for record in records:
+        if not await run_in_threadpool(_is_still_art, curator.library, record):
+            continue
         saved = Saved()
         task = await curating_task(curator.library, record.id, saved)
         started = time.monotonic()
@@ -134,23 +155,36 @@ async def _try_way(
             task, ways=Ways(code=way.at_once, pictures=pictures), keep_steps=False
         )
         seconds = time.monotonic() - started
-        tried.append(await _tried(curator, record, saved.curation, outcome, seconds))
+        tried.append(await _tried(curator, record, saved, outcome, seconds))
     return tried
 
 
 async def try_curating(
-    curator: Curator, *, works: int, ways: Sequence[Way], seed: int = 0
+    curator: Curator,
+    *,
+    works: int,
+    ways: Sequence[Way],
+    seed: int = 0,
+    language: str | None = None,
 ) -> Path:
-    """Curate a number of works in each way, and return the report page."""
-    catalog = curator.library.catalog
-    records = await run_in_threadpool(_chosen, catalog, works, seed)
+    """Curate a number of works in each way, and return the report page. The Curator
+    works as if Artwall were in the language, or else in the one that it is in."""
+    users = curator.library.catalog
+    chosen = language or await run_in_threadpool(users.lists.language)
     pictures = (await curator.ways()).pictures
-    sections = [(way, await _try_way(curator, records, way, pictures)) for way in ways]
-    folder = catalog.data_dir / FOLDER
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = users.data_dir / FOLDER
+    async with contextmanager_in_threadpool(
+        copied_catalog(users, folder, chosen)
+    ) as copied:
+        library = replace(curator.library, open_catalog=copied.current)
+        there = curator.reading(library)
+        records = await run_in_threadpool(_chosen, library.catalog, works, seed)
+        sections = [
+            (way, await _try_way(there, records, way, pictures)) for way in ways
+        ]
     started = datetime.now()
     report = folder / f"trial-{started:%Y-%m-%d-%H%M%S}.html"
-    report.write_text(report_page(sections, started), encoding="utf-8")
+    report.write_text(report_page(sections, started, chosen), encoding="utf-8")
     return report
 
 
@@ -169,7 +203,7 @@ def curator_from(settings: Settings) -> Curator:
         settings.rijksmuseum_address,
     )
     library = Library(
-        catalog,
+        lambda: catalog,
         ThumbnailStore(settings.art_root, catalog.content_hashes, catalog.vouches_for),
         SourceStore(settings.data_dir),
         courtesy,
@@ -199,6 +233,12 @@ def main(arguments: Sequence[str] | None = None) -> None:
         help=f"Which ways, separated by commas: {', '.join(WAYS)}.",
     )
     parser.add_argument("--seed", type=int, default=0, help="Which works to choose.")
+    parser.add_argument(
+        "--language",
+        choices=list(OFFERED),
+        help="The language that the Curator writes in, without switching Artwall."
+        " Without it, that is the language of Artwall.",
+    )
     given = parser.parse_args(arguments)
     names = [name.strip() for name in given.ways.split(",") if name.strip()]
     unknown = [name for name in names if name not in WAYS]
@@ -213,6 +253,7 @@ def main(arguments: Sequence[str] | None = None) -> None:
             works=given.works,
             ways=[WAYS[name] for name in names],
             seed=given.seed,
+            language=given.language,
         )
     )
     print(f"The report is in {report}")

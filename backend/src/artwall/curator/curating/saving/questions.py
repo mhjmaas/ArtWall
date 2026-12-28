@@ -41,7 +41,8 @@ from artwall.curator.curating.task_work import Work
 from artwall.curator.texts import plain
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
-from artwall.curator.writing import as_written, called, in_another_language
+from artwall.curator.writing import as_written, called, in_another_language, named
+from artwall.languages.telling import Stray
 from artwall.lookup.results.recent import FoundResult
 
 NO_STYLE = (
@@ -93,8 +94,9 @@ class Unsettled:
     was to look at them and has some to choose from."""
     language: str
     """The one to write in."""
-    in_another_language: str
-    """What the Curator wrote in another one, if anything."""
+    in_another_language: Sequence[tuple[str, Stray]]
+    """The texts that the Curator wrote in another one, by the inputs that it gave them
+    as."""
     artist: WhichArtist
     called: CalledIn
     """What the work and its artist are called, as far as that is settled."""
@@ -190,6 +192,8 @@ async def _web(workbench: Workbench) -> Literal["not searched", "spent", ""]:
 class Questions:
     """What the Curator was asked about the work of its task."""
 
+    to_write_again: int = 0
+    """How many texts it was asked to write again in its language, for a report."""
     _asked: set[tuple[str, str]] = field(default_factory=set)
 
     def _is_new(self, question: str, name: str = "") -> bool:
@@ -236,6 +240,7 @@ class Questions:
         if problems and about.no_tags:
             problems.append(TAGS_AS_WELL)
         if problems and about.in_another_language and self._is_new("language"):
+            self.to_write_again = len(about.in_another_language)
             problems.append(_in_its_language(about))
         names = what_to_ask(about.called, about.language)
         if problems and names and self._is_new("names"):
@@ -252,6 +257,7 @@ class Questions:
         if about.no_tags and self._is_new("tags"):
             asked["tags_missing"] = NO_TAGS
         if about.in_another_language and self._is_new("language"):
+            self.to_write_again = len(about.in_another_language)
             again = SAVED_IN_ANOTHER.format(language=called(about.language))
             asked["in_another_language"] = _in_its_language(about) + again
         if about.called.is_open and self._is_new("names"):
@@ -263,5 +269,5 @@ class Questions:
 
 def _in_its_language(about: Unsettled) -> str:
     return IN_ITS_LANGUAGE.format(
-        language=called(about.language), texts=about.in_another_language
+        language=called(about.language), texts=named(about.in_another_language)
     )

@@ -23,6 +23,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.files.adding import ArtAdder
 from artwall.catalog.store import Catalog
 from artwall.catalog.texts.language_store import CatalogLanguage
+from artwall.catalog.trial_folders import FOLDER, remove_left_copies
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.form_input import tell_wrong_request
@@ -173,7 +174,7 @@ def create_app(
     web = WebSearch(settings.data_dir, courtesy, settings.tavily_address)
     recent = RecentResults()
     curator = Curator(
-        Library(catalog, thumbnails, sources, courtesy, recent, web),
+        Library(lambda: catalog, thumbnails, sources, courtesy, recent, web),
         model_store,
         model_limits,
         curator_log,
@@ -241,6 +242,7 @@ def create_app(
         except (DeletionRecoveryError, ValueError, OSError):
             # Keep the journal for the next start, when the drive or disk works again.
             logger.exception("Artwall could not recover an interrupted deletion")
+        remove_left_copies(settings.data_dir / FOLDER)
         # Before a scan finds what a crash left.
         saving.start()
         thumbnails.files.start()
@@ -297,6 +299,7 @@ def create_app(
             model_store,
             model_limits,
             Limits(answer_seconds=settings.model_lookup_seconds),
+            language.get,
         )
     )
     app.include_router(create_curator_log_router(curator_log))

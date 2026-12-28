@@ -28,6 +28,16 @@ STEPS_PROMPT = (
     + ". Answer with the sum of the three years, as a number."
 )
 
+EXAMPLE_TEXT = (
+    "Four women mend their nets on the beach, while the boats wait for the tide. The"
+    " painter began this picture in 1874 and finished it in 1879, after a long stay in"
+    " the village. In the 1880s it hung in the school by the harbour, where the children"
+    " knew every face."
+)
+"""About a made-up painting, in English, for the model to translate. It is Artwall's own,
+with two years that have to stay as they are, and a decade that languages write in their
+own way."""
+
 # The words at the start and the end of a long message, which both have to arrive.
 FIRST_WORD = "amber-heron"
 LAST_WORD = "silver-finch"

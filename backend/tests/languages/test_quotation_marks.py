@@ -57,6 +57,13 @@ def test_several_titles_in_one_text() -> None:
     )
 
 
+def test_a_title_within_a_quotation_gets_its_marks_too() -> None:
+    given = "Hij zei: ‘Dit is « De Nachtwacht »’. Dat klopt."
+    assert with_own_marks(given, "nl") == (
+        "Hij zei: “Dit is “De Nachtwacht””. Dat klopt."
+    )
+
+
 def test_a_language_that_artwall_is_not_offered_in_keeps_its_own() -> None:
     assert with_own_marks("„Die Welle“", "de") == "„Die Welle“"
     assert with_own_marks("„Die Welle“", "und") == "„Die Welle“"

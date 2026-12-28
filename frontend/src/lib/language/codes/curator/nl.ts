@@ -1,7 +1,7 @@
 import type { WordsOf } from "@/lib/language/codes/list";
 import { dutch } from "@/lib/language/writing";
 
-const { decimal, timeLimit, titled } = dutch;
+const { all, decimal, languageName, plural, timeLimit, titled } = dutch;
 
 export const curator: WordsOf<"curator"> = {
   "no-model": "Verbind eerst het model van de Curator.",
@@ -72,5 +72,10 @@ export const curatorModel: WordsOf<"curator-model"> = {
   "pictures-not-seen":
     "Zonder afbeeldingen werkt de Curator alleen met namen en bronnen.",
   "steps-not-together": "Zonder dit werkt de Curator langzamer.",
+  "translation-not-saved": "Er is geen vertaling opgeslagen.",
+  "translation-in-another-language": ({ language }) =>
+    `In de vertaling staat tekst in het ${languageName(language)}.`,
+  "translation-without-years": ({ years }) =>
+    `In de vertaling ${plural(years.length, { one: "ontbreekt het jaar", other: "ontbreken de jaren" })} ${all(years.map(String))}.`,
   "not-tried": "Niet geprobeerd, omdat er geen antwoord komt.",
 };

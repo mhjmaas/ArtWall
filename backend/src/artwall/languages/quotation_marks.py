@@ -61,11 +61,20 @@ def with_own_marks(text: str, language: str) -> str:
     if double is None:
         return text
     pairs = [*double, *(_pairs(_single_marks(text, double)) or ())]
-    for first, last in sorted(pairs, reverse=True):
+    # In place, because one quotation can stand in another.
+    shown = list(text)
+    for first, last in pairs:
+        shown[first], shown[last] = before, after
         # Without the spaces that French has within its marks.
-        quoted = text[first + 1 : last].strip()
-        text = f"{text[:first]}{before}{quoted}{after}{text[last + 1 :]}"
-    return text
+        for place in range(first + 1, last):
+            if not text[place].isspace():
+                break
+            shown[place] = ""
+        for place in range(last - 1, first, -1):
+            if not text[place].isspace():
+                break
+            shown[place] = ""
+    return "".join(shown)
 
 
 def without_marks_around(text: str) -> str:
@@ -82,10 +91,11 @@ def without_quoted(text: str) -> str:
     nothing may be told about what can be a title."""
     double = _pairs_or_all(_marks(text, _DOUBLE))
     single = _pairs_or_all(_single_marks(text, double))
+    shown = list(text)
     for first, last in (*double, *single):
-        end = text[last - 1] if text[last - 1] in _ENDS_A_SENTENCE else " "
-        text = f"{text[:first]}{' ' * (last - first)}{end}{text[last + 1 :]}"
-    return text
+        end = shown[last - 1] if shown[last - 1] in _ENDS_A_SENTENCE else " "
+        shown[first : last + 1] = [*" " * (last - first), end]
+    return "".join(shown)
 
 
 def _marks(text: str, signs: re.Pattern[str]) -> list[_Mark]:
@@ -93,7 +103,7 @@ def _marks(text: str, signs: re.Pattern[str]) -> list[_Mark]:
     found = []
     for one in signs.finditer(text):
         place, sign = one.start(), one[0]
-        before, after = text[:place][-1:], text[place + 1 :][:1]
+        before, after = text[max(0, place - 1) : place], text[place + 1 : place + 2]
         if before.isalnum() and after.isalnum():
             continue
         spaced = sign in "«»"
@@ -112,10 +122,11 @@ def _single_marks(text: str, quoted: Sequence[_Pair]) -> list[_Mark]:
     """Return the single marks outside quotations, without what is an apostrophe for
     sure. One after an s, x, or z can be a possessive, as in “the miners’ wives”, so it
     never closes."""
+    within = {place for first, last in quoted for place in range(first + 1, last)}
     return [
         one._replace(closes=one.closes and text[one.place - 1].lower() not in "sxz")
         for one in _marks(text, _SINGLE)
-        if not any(first < one.place < last for first, last in quoted)
+        if one.place not in within
         and not (one.opens and _CUT_SHORT.match(text, one.place + 1))
     ]
 

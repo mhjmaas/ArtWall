@@ -49,6 +49,8 @@ export const BY_NAME = {
   sources: few(["Rijksmuseum", "Wikidata", "WikiArt", "The Met"]),
   folder: ["Prints/Japan"],
   path: ["Prints/Japan/The Wave.jpg"],
+  // By its code.
+  language: ["en"],
   paths: few(["Prints/Japan", "Boats", "Prints/France", "Harbors"]),
   around: ["Prints"],
   section: ["Impressionism"],
@@ -114,6 +116,15 @@ export const BY_MESSAGE = {
   "features/lists: entry.emptied": { language: ["nl"], others: [["en"], ["en", "de"]] },
   "features/lists: review.leftOut": { names: few(["Rococo", "Cubism", "Fauvism"]) },
   "features/lists: review.arePutBack": { names: few(["Rococo", "Cubism", "Fauvism"]) },
+  "features/curator/language: test.writes": {
+    language: ["nl"],
+    note: [code("translation-not-saved", {})],
+  },
+  "features/curator/language: test.notTriedIn": { language: ["nl"] },
+  "lib/language/forms: emptied": {
+    language: ["nl"],
+    others: [["en"], ["en", "de"]],
+  },
   "lib/language: frames": { names: few(["Living Room", "Kitchen", "Studio"]) },
   "features/detail: file.modifiedAt": { seconds: [MOMENT] },
   "features/frames: trial.problem": ASLEEP,

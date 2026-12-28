@@ -10,12 +10,13 @@ from __future__ import annotations
 import time
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from typing import Annotated
 
+from pydantic import Field
 from pydantic_ai import Agent, BinaryContent
 from pydantic_ai.exceptions import ModelContextWindowExceededError
 from pydantic_ai.messages import ModelResponse, ToolCallPart
 from pydantic_ai.models import Model
-from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness import CodeMode
 
 from artwall.core.codes import ToldCode, told
@@ -34,9 +35,13 @@ from artwall.curator.model.examples import (
     long_prompt,
 )
 from artwall.curator.model.problems import FAILURES, Problem, problem_of
-
-# No test needs more than a few requests; a model that keeps asking does not pass.
-_FEW_REQUESTS = UsageLimits(request_limit=4)
+from artwall.curator.model.translating import (
+    FEW_REQUESTS,
+    TriedWriting,
+    not_tried,
+    try_writing,
+)
+from artwall.languages.offered import ENGLISH
 
 
 @dataclass(frozen=True)
@@ -57,6 +62,11 @@ class TrialResult:
     lines: tuple[Line, ...]
     # What was wrong with the address, the key, or the model's name, if anything.
     problem: Problem | None = None
+    writing: Annotated[
+        TriedWriting | None, Field(exclude_if=lambda tried: tried is None)
+    ] = None
+    """How it writes in the language of Artwall, which has no part in whether it is
+    ready. Without it, as in English, a stored test looks as it did before."""
 
     def passed(self, line_id: str) -> bool:
         """Tell whether the line passed."""
@@ -81,7 +91,7 @@ _MISSED: dict[str, ToldCode] = {
 
 async def _answers(model: Model) -> str:
     result = await Agent(model).run(
-        "Answer with one word: ready.", usage_limits=_FEW_REQUESTS
+        "Answer with one word: ready.", usage_limits=FEW_REQUESTS
     )
     return result.output
 
@@ -96,12 +106,12 @@ async def _uses_tools(model: Model) -> bool:
         saved.append((title, year))
         return "Saved."
 
-    await agent.run(SAVE_PROMPT, usage_limits=_FEW_REQUESTS)
+    await agent.run(SAVE_PROMPT, usage_limits=FEW_REQUESTS)
     return (EXAMPLE_TITLE, EXAMPLE_YEAR) in saved
 
 
 async def _follows_long_tasks(model: Model) -> bool:
-    result = await Agent(model).run(long_prompt(), usage_limits=_FEW_REQUESTS)
+    result = await Agent(model).run(long_prompt(), usage_limits=FEW_REQUESTS)
     answer = result.output.lower()
     return FIRST_WORD in answer and LAST_WORD in answer
 
@@ -109,7 +119,7 @@ async def _follows_long_tasks(model: Model) -> bool:
 async def _sees_pictures(model: Model) -> bool:
     picture = BinaryContent(data=example_picture(), media_type="image/png")
     result = await Agent(model).run(
-        [PICTURE_PROMPT, picture], usage_limits=_FEW_REQUESTS
+        [PICTURE_PROMPT, picture], usage_limits=FEW_REQUESTS
     )
     return PICTURE_COLOUR in result.output.lower()
 
@@ -129,7 +139,7 @@ async def _does_steps_at_once(model: Model) -> bool:
         looked_up.append(title)
         return STEP_YEARS.get(title, 0)
 
-    result = await agent.run(STEPS_PROMPT, usage_limits=_FEW_REQUESTS)
+    result = await agent.run(STEPS_PROMPT, usage_limits=FEW_REQUESTS)
     in_code = any(
         isinstance(part, ToolCallPart) and part.tool_name == "run_code"
         for message in result.all_messages()
@@ -152,8 +162,12 @@ async def _tried(attempt: Callable[[], Awaitable[bool]], line_id: str) -> Line:
     return Line(line_id, passed, note)
 
 
-async def try_model(connection: Connection, limits: Limits) -> TrialResult:
-    """Try the model out. Only made-up examples are sent."""
+async def try_model(
+    connection: Connection, limits: Limits, language: str = ENGLISH
+) -> TrialResult:
+    """Try the model out. Only made-up examples are sent. In another language than
+    English, it translates one of those as well."""
+    in_another = language != ENGLISH
     client = open_client(connection.address, connection.key, limits)
     try:
         model = chat_model(connection, client)
@@ -168,6 +182,7 @@ async def try_model(connection: Connection, limits: Limits) -> TrialResult:
                     *(Line(one, False, told("not-tried")) for one in LINES[1:]),
                 ),
                 found,
+                not_tried(language) if in_another else None,
             )
         seconds = round(time.monotonic() - started, 1)
         answered = Line("answers", True, told("model-answered", seconds=seconds))
@@ -178,7 +193,8 @@ async def try_model(connection: Connection, limits: Limits) -> TrialResult:
                 await _tried(lambda: _follows_long_tasks(model), "long"),
                 await _tried(lambda: _sees_pictures(model), "pictures"),
                 await _tried(lambda: _does_steps_at_once(model), "steps"),
-            )
+            ),
+            writing=await try_writing(model, language) if in_another else None,
         )
     finally:
         await client.close()

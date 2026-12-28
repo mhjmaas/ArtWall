@@ -54,6 +54,8 @@ def _failed(outcome: TaskOutcome) -> WorkResult:
         return WorkResult("failed", told("tools-misused"), "answers")
     if outcome.problem == "unusable answers":
         return WorkResult("failed", told("answers-unusable"), "answers")
+    if outcome.problem == "hidden too often":
+        return WorkResult("failed", told("art-kept-changing"), "error")
     raise ValueError(f"Nothing is told about a work that is {outcome.problem!r}")
 
 

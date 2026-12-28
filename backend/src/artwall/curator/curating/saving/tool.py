@@ -62,6 +62,8 @@ class Saved:
     curation: Curation | None = None
     questions: Questions = field(default_factory=Questions)
     to_correct: ToCorrect | None = None
+    in_another_language: int = 0
+    """How many texts of what is kept are still in another language, for a report."""
     late: dict[str, object] = field(default_factory=dict)
     """What the source of a match told only while saving. It does not tell that again,
     so the next answer has it, whatever that is."""
@@ -69,7 +71,7 @@ class Saved:
     def forget(self) -> None:
         """Forget all of it, because the task starts again."""
         self.curation, self.questions, self.late = None, Questions(), {}
-        self.to_correct = None
+        self.to_correct, self.in_another_language = None, 0
 
     def needs_wikiart(self, is_looked_up: bool) -> bool:
         """Tell whether a work needs WikiArt after a task that could not ask it: it was
@@ -161,6 +163,7 @@ class _Saving:
         """Keep the details with what Artwall tells below the notes."""
         added = tuple(artwalls_notes(work, given, details, about))
         self.saved.curation = replace(details.curation, artwalls_notes=added)
+        self.saved.in_another_language = len(about.in_another_language)
 
     async def _correct(
         self, workbench: Workbench, work: Work, again: Given, before: ToCorrect
@@ -181,13 +184,13 @@ class _Saving:
     async def _work(self, workbench: Workbench) -> Work:
         """Return the work of the task as it is now, or refuse when it is gone or no art
         any more."""
-        catalog = workbench.library.catalog
-        known = await run_in_threadpool(catalog.curators_art.find, self.artwork_id)
-        stored = await run_in_threadpool(catalog.find, self.artwork_id)
+        library, work = workbench.library, self.artwork_id
+        known = await run_in_threadpool(library.catalog.curators_art.find, work)
+        stored = await run_in_threadpool(library.catalog.find, work)
         if known is None or stored is None or stored.kind != "art":
             raise RefusedError(NOT_ACCEPTED, NO_WORK)
         workbench.tells_of([known])
-        lists = await run_in_threadpool(catalog.lists.lists)
+        lists = await run_in_threadpool(library.catalog.lists.lists)
         return Work(known, stored, self.choices, lists)
 
 

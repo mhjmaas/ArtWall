@@ -84,6 +84,9 @@ async def which_artist(
     alike = await run_in_threadpool(
         lambda: workbench.library.catalog.curators_art.artists(stored.id).like(name)
     )
+    if alike:
+        told_names = workbench.told_artists.setdefault(stored.id, set())
+        told_names |= {one.name for one in alike}
     # A model can add to it, such as the number of works.
     key = name_key(given or "")
     chosen = max(

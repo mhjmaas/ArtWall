@@ -11,6 +11,7 @@ import pytest
 import yaml
 
 from artwall import __version__
+from artwall.catalog.trial_folders import FOLDER, PREFIX
 from artwall.core.app_options import DIRECT_PORT
 
 ROOT = Path(__file__).parents[2]
@@ -61,6 +62,18 @@ def test_pictures_to_add_arrive_and_stay_out_of_the_backup(
     assert config["ingress_stream"] is True
     left_out = {"pictures-to-add", "pictures-to-add/*", "prints.sqlite3"}
     assert left_out <= set(config["backup_exclude"])
+
+
+def test_what_a_killed_trial_left_stays_out_of_the_backup(
+    config: dict[str, Any],
+) -> None:
+    """Home Assistant matches the end of a path."""
+    copy = Path("data", FOLDER, f"{PREFIX}a1b2c3d4")
+    report = Path("data", FOLDER, "trial-2026-12-01-120000.html")
+    left_out = config["backup_exclude"]
+    assert any(copy.match(one) for one in left_out)
+    assert any((copy / "1").match(one) for one in left_out)
+    assert not any(report.match(one) for one in left_out)
 
 
 def test_every_option_is_explained(config: dict[str, Any]) -> None:

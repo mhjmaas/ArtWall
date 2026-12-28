@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
 from typing import Annotated, Any
@@ -33,6 +33,7 @@ def _public_result(result: TrialResult) -> dict[str, Any]:
         "ready": result.ready,
         "problem": result.problem and result.problem.part,
         "lines": [asdict(line) for line in result.lines],
+        "writing": result.writing and asdict(result.writing),
     }
 
 
@@ -65,10 +66,13 @@ def store_problems() -> Iterator[None]:
 
 
 def create_curator_model_router(
-    store: ModelStore, limits: Limits, lookup_limits: Limits
+    store: ModelStore,
+    limits: Limits,
+    lookup_limits: Limits,
+    language: Callable[[], str],
 ) -> APIRouter:
     """Build the routes for the Curator's model. Only its test and the names of
-    its models contact it."""
+    its models contact it. Language returns the one that Artwall is in."""
     router = APIRouter(prefix="/api/curator/model")
 
     @router.get("")
@@ -113,13 +117,15 @@ def create_curator_model_router(
 
     @router.post("/test")
     async def run_test() -> dict[str, Any]:
-        """Try the stored model out, and keep what came of it."""
+        """Try the stored model out in the language of Artwall, and keep what came of
+        it. The result belongs to that language, also when Artwall is switched while the
+        test runs."""
         with store_problems():
             stored = await run_in_threadpool(store.get)
         if not stored.connection.complete:
             raise refused(409, "model-not-complete")
         tested = stored.connection
-        result = await try_model(tested, limits)
+        result = await try_model(tested, limits, await run_in_threadpool(language))
         with store_problems():
             await run_in_threadpool(
                 store.change, lambda now: now.with_test(tested, result)

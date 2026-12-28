@@ -24,6 +24,8 @@ export const curatorEndings: WordsOf<"curator-endings"> = {
   "tools-misused":
     "Stopped: the model kept asking for what its tools cannot do.",
   "answers-unusable": "Stopped: the model’s answers could not be used.",
+  "art-kept-changing":
+    "Stopped: your art or its folders changed again and again meanwhile.",
   "nothing-saved": "The Curator ended without saving details.",
   "went-wrong": "Something went wrong.",
   "lists-stopped": `Stopped. ${STAY}`,
@@ -36,6 +38,7 @@ export const curatorEndings: WordsOf<"curator-endings"> = {
     `Stopped after ${timeLimit(seconds)} without a suggestion. ${STAY}`,
   "lists-tools-misused": `Stopped: the model kept asking for what its tools cannot do without a suggestion. ${STAY}`,
   "lists-answers-unusable": `Stopped: the model’s answers could not be used without a suggestion. ${STAY}`,
+  "lists-art-kept-changing": `Stopped without a suggestion: your art or its folders changed again and again meanwhile. ${STAY}`,
   "lists-model-unreachable": `Stopped: the model could not be reached without a suggestion. ${STAY}`,
   "lists-ready": "The Curator has a suggestion.",
   "lists-nothing-new": "The Curator has no new suggestions.",

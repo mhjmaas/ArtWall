@@ -249,8 +249,8 @@ def propose_lists_tool(
         """Propose the complete lists of styles, tags, and collections, which
         replace the user's lists once they confirm them. It is refused until you
         have looked into folders that together hold most of the art."""
-        catalog = ctx.deps.library.catalog
-        folders = await run_in_threadpool(catalog.curators_art.folders)
+        library = ctx.deps.library
+        folders = await run_in_threadpool(library.catalog.curators_art.folders)
         # What it is told of its lists can name any of them.
         ctx.deps.tells_of_folders(folder["folder"] for folder in folders)
         coverage = coverage_of(folders, ctx.deps.seen)

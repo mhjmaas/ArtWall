@@ -86,6 +86,11 @@ class KnownArtists:
                 if written:
                     self._spellings.setdefault(written, []).append(one)
 
+    @property
+    def names(self) -> set[str]:
+        """Every name that one of them has, in every spelling."""
+        return {name for one in self._known for name in (one.name, *one.other_names)}
+
     def spelling_of(self, name: str) -> str | None:
         """Return how the art spells a name that it has already, or None when it does
         not have it. That is the same name in other capitals, without accents, or turned

@@ -74,7 +74,7 @@ def test_only_a_code_with_its_values_has_words() -> None:
 def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> None:
     """With the values of codes.json: the last name of a folder, and small numbers as
     they are. Seconds can be told as minutes, and a value with values has
-    words of its own."""
+    words of its own. A language is told by its name in the language of the page."""
     said = run_in_frontend(
         """
         const { default: list } = await load("/../backend/src/artwall/core/codes.json");
@@ -84,18 +84,23 @@ def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> N
           codeWords(told, codes) + (wordsWithTitle(told, codes)?.note ?? "");
         const { sharedMessages: { en, nl } } =
           await load("/src/lib/language/messages.ts");
-        const asWritten = (values) =>
+        const { english, dutch } = await load("/src/lib/language/writing.ts");
+        const asWritten = (values, { languageName }) =>
           Object.entries(values)
             .filter(([name]) => name !== "seconds")
-            .map(([, one]) => String(one).split("/").at(-1))
+            .map(([name, one]) => name === "language" ? languageName(one) : one)
+            .map((one) => String(one).split("/").at(-1))
             .filter((one) => !one.startsWith("[object"));
         const groups = Object.keys(list).filter((name) => name.startsWith("curator"));
         return ["adding", "language", "sending", ...groups].flatMap((group) =>
           Object.entries(list[group]).map(([code, values]) => ({
             code,
-            values: asWritten(values),
             en: said({ code, values }, en),
             nl: said({ code, values }, nl),
+            values: {
+              en: asWritten(values, english),
+              nl: asWritten(values, dutch),
+            },
           })),
         );
         """
@@ -104,9 +109,9 @@ def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> N
     assert len(said) > 40
     for one in said:
         assert one["en"] != one["nl"], one["code"]
-        for value in one["values"]:
-            assert value in one["en"], one["code"]
-            assert value in one["nl"], one["code"]
+        for language, values in one["values"].items():
+            for value in values:
+                assert value in one[language], one["code"]
 
 
 def test_a_code_in_a_value_is_told_in_the_language_of_the_rest() -> None:

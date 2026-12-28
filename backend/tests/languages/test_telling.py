@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -128,3 +129,10 @@ def test_the_names_of_people_tell_no_language(names: str) -> None:
 
 def test_a_text_that_stands_between_quotation_marks_still_tells_its_language() -> None:
     assert language_of(f"“{' '.join(DUTCH)}”") == "nl"
+
+
+@pytest.mark.parametrize("word", ["van ", "Van der ", "van", "’ ", "d’", "“a” ‘b’ "])
+def test_a_word_that_is_repeated_without_end_takes_no_time(word: str) -> None:
+    started = time.monotonic()
+    stray_in(word * 20_000, "nl")
+    assert time.monotonic() - started < 3

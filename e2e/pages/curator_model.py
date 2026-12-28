@@ -54,8 +54,10 @@ def models(page: Page, **which: Any) -> Locator:
 
 
 def button_to_test(page: Page) -> Locator:
-    """Return the button that tests the model."""
-    return page.get_by_role("button", name="Test the model")
+    """Return the button that tests the model, by its name in either language."""
+    return page.get_by_role(
+        "button", name=re.compile("^(Test the model|Model testen)$")
+    )
 
 
 def enter(page: Page, name: str, value: str) -> None:
@@ -93,6 +95,12 @@ def result(page: Page) -> Locator:
 def result_line(page: Page, name: str) -> Locator:
     """Return one line of the test's result."""
     return result(page).get_by_role("listitem").filter(has_text=name)
+
+
+def texts_of_the_test(page: Page) -> Locator:
+    """Return the made-up text of the test and its translation, as they stand beside or
+    below each other."""
+    return result(page).get_by_role("paragraph")
 
 
 def connect_seeing(page: Page, fake: FakeModel, **settings: Any) -> None:

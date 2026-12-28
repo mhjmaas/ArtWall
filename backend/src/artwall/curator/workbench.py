@@ -36,12 +36,20 @@ nothing, not even what it saved before."""
 class Library:
     """Everything the tools read. They change nothing."""
 
-    catalog: Catalog
+    open_catalog: Callable[[], Catalog]
+    """Returns the catalog as it is now. A trial reads a copy, which is another one after
+    the user changed something."""
     thumbnails: ThumbnailStore
     sources: SourceStore
     courtesy: Courtesy
     recent: RecentResults
     web: WebSearch
+
+    @property
+    def catalog(self) -> Catalog:
+        """The catalog to read from. Ask the library for it each time, and keep none:
+        so nothing that the user hides meanwhile is told, also not in a trial."""
+        return self.open_catalog()
 
     def in_use(self, *, without_wikiart: bool = False) -> SwitchedOn:
         """Return the sources that are on, with WikiArt and Wikipedia by themselves, or
@@ -95,6 +103,9 @@ class Workbench:
     # came from, and folders.
     told_works: dict[str, set[str]] = field(default_factory=dict)
     told_folders: set[str] = field(default_factory=set)
+    # The names of artists that it told as those of the art, by the work without which
+    # they were looked for.
+    told_artists: dict[str, set[str]] = field(default_factory=dict)
     # Whether pictures go to the model.
     sees_pictures: bool = False
     # The pictures that tools gave for the model, by the ID of the work of art or

@@ -25,6 +25,8 @@ export const curatorEndings: WordsOf<"curator-endings"> = {
     "Gestopt: het model bleef vragen om wat de hulpmiddelen niet kunnen.",
   "answers-unusable":
     "Gestopt: de antwoorden van het model waren niet bruikbaar.",
+  "art-kept-changing":
+    "Gestopt: je kunst of de mappen veranderden intussen steeds opnieuw.",
   "nothing-saved": "De Curator was klaar zonder gegevens op te slaan.",
   "went-wrong": "Er ging iets mis.",
   "lists-stopped": `Gestopt. ${STAY}`,
@@ -37,6 +39,7 @@ export const curatorEndings: WordsOf<"curator-endings"> = {
     `Gestopt na ${timeLimit(seconds)}, zonder voorstel. ${STAY}`,
   "lists-tools-misused": `Gestopt zonder voorstel: het model bleef vragen om wat de hulpmiddelen niet kunnen. ${STAY}`,
   "lists-answers-unusable": `Gestopt zonder voorstel: de antwoorden van het model waren niet bruikbaar. ${STAY}`,
+  "lists-art-kept-changing": `Gestopt zonder voorstel: je kunst of de mappen veranderden intussen steeds opnieuw. ${STAY}`,
   "lists-model-unreachable": `Gestopt zonder voorstel: het model was niet bereikbaar. ${STAY}`,
   "lists-ready": "De Curator heeft een voorstel.",
   "lists-nothing-new": "De Curator heeft geen nieuwe suggesties.",

@@ -86,6 +86,26 @@ def test_an_update_keeps_all_that_a_file_holds(data_dir: Path, name: str) -> Non
     assert without_new(stored, released) == released
 
 
+def test_a_model_that_was_tested_before_stays_ready_without_a_language(
+    data_dir: Path,
+) -> None:
+    """Nobody tried yet how it writes, and what is stored does not say otherwise."""
+    path = data_dir / "curator_model.json"
+    released = json.loads(path.read_text(encoding="utf-8"))
+    for line in released["test"]["lines"]:
+        line["passed"] = True
+    path.write_text(json.dumps(released), encoding="utf-8")
+    prepare_data(data_dir)
+    store = ModelStore(data_dir)
+    tested = store.get().test
+    assert tested is not None
+    assert tested.ready
+    assert tested.writing is None
+    store.file.write(store.get())
+    stored = json.loads(path.read_text(encoding="utf-8"))
+    assert "writing" not in stored["holds"]["test"]
+
+
 @pytest.mark.parametrize("path", sorted(LATER.iterdir()), ids=lambda path: path.stem)
 def test_a_file_of_a_later_structure_keeps_all_that_it_holds(
     tmp_path: Path, path: Path

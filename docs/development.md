@@ -137,6 +137,10 @@ uv run --project backend python -m artwall.curator.curating.trying --works 100
 
 `--ways` compares ways of working: `at-once`, with several steps at once, and `step-by-step`. Without it, the report has both.
 
+`--language nl` has the Curator work as if Artwall were in that language, without switching it. Without it, that is the language of Artwall. Every trial reads a copy of the catalog, in a folder `catalog-copy-…` in `DATA_DIR/curator_trials/`. It is made anew after each change of yours, so what you mark as no art meanwhile goes to no model from then on. The copy goes away with the trial. When the trial was killed, the next one removes it, or Artwall when it starts. As any lookup does, a trial keeps the answers of sources in `DATA_DIR/source-answers`. The same `--seed` chooses the same works in each language.
+
+The report has two marks for each work: one for its match and details, and one for the language, because a right match can come with a bad text. For the title, the artist, and the description it tells who gave them: a source, the file, you, or the Curator, who translated, kept, or wrote them. It also counts the texts that Artwall asked for again because they came in another language, and those that still did.
+
 ## Build
 
 `pnpm run package` builds the Python packages into `backend/dist/`. This builds the image and tests it as Docker and as Home Assistant run it:
