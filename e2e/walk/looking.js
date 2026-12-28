@@ -1,7 +1,6 @@
-/* Read what the page says, and measure how that fits. Runs in the page. */
-() => {
-  const NAMES = ["aria-label", "title", "placeholder", "alt", "aria-valuetext",
-    "aria-description", "aria-roledescription"];
+/* Read what the page says, and measure how that fits. Runs in the page. The names are
+   the attributes that have words too. */
+(names) => {
   const BUTTONS = "button, .button, summary, [role=button], [role=tab], label";
   /* The word beside the arrow back, which goes on purpose where a phone has no room. */
   const MAY_GO = ".ledge-back-word";
@@ -11,7 +10,8 @@
   /* An element keeps its number when the page changes its language, also in a list that
      then has another order. One that is made anew is known by the way to it. */
   window.walkNumbers ??= new WeakMap();
-  window.walkCount ??= 0;
+  // Another one after a load, so that no two elements ever have the same number.
+  window.walkCount ??= Math.floor(Math.random() * 1e12);
   const placeOf = (element) => {
     if (!window.walkNumbers.has(element)) {
       window.walkNumbers.set(element, String(++window.walkCount));
@@ -42,9 +42,14 @@
   }
   for (const element of document.body.querySelectorAll("*")) {
     if (isOfInterface(element)) {
-      texts.push(...NAMES.map((name) => element.getAttribute(name) ?? ""));
+      texts.push(...names.map((name) => element.getAttribute(name) ?? ""));
     }
   }
+
+  /* What a field starts with. What was typed in it is in nobody's language. */
+  const values = [...document.body.querySelectorAll("textarea, input:not([type])," +
+    " input[type=text], input[type=search]")].filter((field) =>
+    isOfInterface(field) && !window.walkTyped?.has(field)).map(({ value }) => value);
 
   const linesOf = (node) => {
     const range = document.createRange();
@@ -64,7 +69,8 @@
   };
 
   /* What hides a part of the text: the text itself where nothing helps, or the part of
-     the page that has to be scrolled sideways for it. */
+     the page that has to be scrolled sideways for it. The tab that is open has to be in
+     view by itself. */
   const whatCuts = (node) => {
     const parent = node.parentElement;
     const lines = linesOf(node);
@@ -80,7 +86,7 @@
       if (across && (isButton || overflowX !== "visible") &&
         lines.some(({ left, right }) =>
           left < box.left - SLACK || right > box.right + SLACK)) {
-        return scrolls ? one : parent;
+        return scrolls && !parent.closest("[aria-selected=true]") ? one : parent;
       }
       if (down && (isButton || ["hidden", "clip"].includes(overflowY)) &&
         lines.some(({ top, bottom }) =>
@@ -134,8 +140,11 @@
         lines.length]);
     }
   }
+  const told = (all) =>
+    [...new Set(all.map(tidy))].filter((text) => /\p{L}/u.test(text));
   return {
-    texts: [...new Set(texts.map(tidy))].filter((text) => /\p{L}/u.test(text)),
+    texts: told(texts),
+    values: told(values),
     cut,
     buttons,
   };

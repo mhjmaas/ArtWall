@@ -75,7 +75,7 @@ export const nl: typeof en = {
       "Veel bekende werken hebben een artikel, maar de meeste andere niet. De Curator zoekt alleen in Wikipedia naar een werk als geen andere bron het heeft. Artwall vraagt Wikipedia niet vaker iets dan het Wikidata mag vragen.",
     ],
     rijksmuseum:
-      "Ingebouwd en gratis, dus je hoeft niets in te stellen. Artwall leest titels, kunstenaars, jaren, tags, beschrijvingen en afbeeldingen uit de eigen collectie van het museum en bewaart een link naar de pagina. Veel minder bekende werken hebben alleen een titel en beschrijving in het Nederlands.",
+      "Ingebouwd en gratis, dus je hoeft niets in te stellen. Artwall leest titels, kunstenaars, jaren, tags, beschrijvingen en afbeeldingen uit de eigen collectie van het museum en bewaart een link naar de pagina. Van veel werken die minder bekend zijn, is er alleen een titel en beschrijving in het Nederlands.",
     builtIn: (source) =>
       `Ingebouwd en gratis, dus je hoeft niets in te stellen. Artwall leest titels, kunstenaars, jaren, stijlen en afbeeldingen van ${named(source)} en bewaart een link naar de pagina.`,
     museum: (hasDescriptions) =>
@@ -105,7 +105,7 @@ export const nl: typeof en = {
     keepKey: "Opgeslagen sleutel bewaren",
     aboutAddresses:
       "In een adres staat {query} voor de woorden om naar te zoeken, {id} voor de ID van een resultaat en {key} voor de API-sleutel. Een sleutel die daar geen plek heeft, gaat mee als de header X-Api-Key.",
-    fields: "Welke velden te gebruiken",
+    fields: "Velden die Artwall gebruikt",
     details: {
       title: "Titel",
       artist: "Kunstenaar",

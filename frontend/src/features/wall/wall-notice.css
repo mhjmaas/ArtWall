@@ -21,6 +21,8 @@
 
     & > p {
       flex: 1 1 12rem;
+      /* A few words need less, and then all stays on one line. */
+      max-width: max-content;
     }
 
     & > .text-link {

@@ -11,16 +11,25 @@ from typing import Any, Generic, TypeVar
 
 from playwright.sync_api import Page
 
+from pages.language import READ_OUT
+
+WATCH_TYPING = """
+    window.walkTyped = new WeakSet();
+    addEventListener('input', ({ target }) => window.walkTyped.add(target), true);
+"""
+"""Runs in a page before its own scripts, so that look_at knows what was typed."""
+
 LOOK = Path(__file__).with_name("looking.js").read_text(encoding="utf-8")
 
-_ADDRESS = re.compile(r"\w+://\S+")
 T = TypeVar("T")
 
+_ADDRESS = re.compile(r"\w+://\S+")
 _LETTER = re.compile(r"[^\W\d_]")
 
 
-class Places(Generic[T]):
-    """What stands where in a page: at an element with a number, and by the way to it."""
+class ByElement(Generic[T]):
+    """What was seen of the elements of a page: each by its number, and by the way to
+    it."""
 
     def __init__(self, seen: Iterable[tuple[tuple[str, str], T]]) -> None:
         self.at = [(place, one) for place, one in seen]
@@ -28,7 +37,7 @@ class Places(Generic[T]):
         self._by_way = {way: one for (_, way), one in self.at}
 
     def get(self, place: tuple[str, str]) -> T | None:
-        """Return what stands at a place that was seen in another language."""
+        """Return what was seen of an element in another language."""
         number, way = place
         return self._by_number.get(number, self._by_way.get(way))
 
@@ -39,9 +48,11 @@ class Looked:
 
     texts: frozenset[str]
     """Every text and every name for screen readers, also of what is not shown now."""
-    cut: Places[str]
+    values: frozenset[str]
+    """What stands in its fields without being typed there."""
+    cut: ByElement[str]
     """The texts that do not show as a whole."""
-    buttons: Places[tuple[str, int]]
+    buttons: ByElement[tuple[str, int]]
     """The words of each button, and on how many lines they are."""
 
 
@@ -68,11 +79,12 @@ class Found:
 
 def look_at(page: Page) -> Looked:
     """Read what a page says, and measure how that fits."""
-    seen: dict[str, Any] = page.evaluate(LOOK)
+    seen: dict[str, Any] = page.evaluate(LOOK, READ_OUT)
     return Looked(
         texts=frozenset(seen["texts"]),
-        cut=Places((tuple(place), text) for place, text in seen["cut"]),
-        buttons=Places(
+        values=frozenset(seen["values"]),
+        cut=ByElement((tuple(place), text) for place, text in seen["cut"]),
+        buttons=ByElement(
             (tuple(place), (text, lines)) for place, text, lines in seen["buttons"]
         ),
     )
@@ -89,18 +101,31 @@ def _more_than(names: set[str]) -> Callable[[str], bool]:
 
 
 def problems(
-    english: Looked, other: Looked, names: Iterable[str], same: Iterable[str]
+    english: Looked,
+    other: Looked,
+    names: Iterable[str],
+    same: Iterable[str],
+    names_in_forms: Iterable[str] = (),
 ) -> list[str]:
     """Return what is wrong with a page in another language, beside the same page in
     English: words that are English still, and words that do not fit.
 
     The names are those of works, folders, files, and sources, which hang elsewhere in
     another language, so nobody can tell whether they fit as in English. The same words
-    are those that both languages have.
+    are those that both languages have. An open form also has names of the language that
+    it was opened in.
     """
-    names = set(names)
+    names, same = set(names), set(same)
     says_something = _more_than(names)
-    left = sorted(filter(_more_than({*names, *same}), english.texts & other.texts))
+    left = sorted(
+        {
+            *filter(_more_than(names | same), english.texts & other.texts),
+            *filter(
+                _more_than({*names, *same, *names_in_forms}),
+                english.values & other.values,
+            ),
+        }
+    )
     told = [f"“{text}” is the same as in English" for text in left]
     for place, text in other.cut.at:
         if english.cut.get(place) is None and says_something(text):

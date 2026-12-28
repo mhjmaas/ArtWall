@@ -106,6 +106,7 @@ def tv_that_refuses(visit: Visit) -> None:
 def tv_that_asks(visit: Visit) -> None:
     visit.stage.tvs[0].answer = "wait"
     tv_that_is_found(visit)
+    visit.look_during("**/api/frames")
     button(visit.page, "Connect").click()
     question_on_tv(visit.page).wait_for()
 
@@ -139,10 +140,20 @@ def mats(visit: Visit) -> None:
 def not_sent(visit: Visit) -> None:
     [tv, _] = visit.stage.tvs
     tv.refuses = {"send_image"}
+    try:
+        mats(visit)
+        button(visit.page, "Send now").click()
+        visit.page.get_by_role("alert").wait_for()
+    finally:
+        tv.refuses = set()
+
+
+@FRAMES.screen
+def sending(visit: Visit) -> None:
     mats(visit)
+    visit.hold("**/send")
     button(visit.page, "Send now").click()
-    visit.page.get_by_role("alert").wait_for()
-    tv.refuses = set()
+    button(visit.page, "Sending…").wait_for()
 
 
 @FRAMES.screen
@@ -171,6 +182,21 @@ def removing_a_frame(visit: Visit) -> None:
     frames_in_settings(visit)
     button(visit.page, f"Remove the {BEDROOM}").click()
     visit.page.get_by_role("alertdialog").wait_for()
+
+
+@FRAMES.screen
+def adding_a_frame(visit: Visit) -> None:
+    _connected(visit)
+    page = _settings(visit)
+    button(page, "Add a Frame").click()
+    tile(page, "New Frame").wait_for()
+
+
+@FRAMES.screen
+def adding_a_frame_that_is_there(visit: Visit) -> None:
+    adding_a_frame(visit)
+    address(visit.page).fill(visit.stage.tvs[0].address)
+    connection(visit.page).get_by_text(f"It is your {LIVING_ROOM}").wait_for()
 
 
 @FRAMES.screen

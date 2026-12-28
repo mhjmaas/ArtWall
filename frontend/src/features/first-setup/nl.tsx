@@ -77,8 +77,8 @@ const steps: (typeof en)["steps"] = {
   trying: (count, more) => ({
     question: "Kijk hoe het gaat",
     text: more
-      ? `De Curator probeert eerst ${tried(count)}, zodat je kunt zien hoe het gaat voordat de rest aan de beurt is.`
-      : `De Curator bekijkt ${tried(count)}, en je kunt zien hoe het gaat.`,
+      ? `De Curator probeert eerst ${tried(count)}, zodat je elke stap kunt volgen voordat de rest aan de beurt is.`
+      : `De Curator bekijkt ${tried(count)}, en je kunt elke stap volgen.`,
     points: [
       "De Curator leest de bestandsnaam en bekijkt de afbeelding.",
       "De Curator zoekt in je bronnen en vergelijkt hun afbeeldingen met die van jou.",

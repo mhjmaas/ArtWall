@@ -14,6 +14,8 @@ from artwall.core.addresses import to_address
 from pages.curator_notes import MATCH
 from support.fake_model import open_model
 from support.fake_source import BEDROOM, open_museum
+from support.fake_tavily import open_tavily
+from support.fake_wikiart import open_wikiart
 from support.files import make_image
 from support.museum_pictures import PICTURE_PATH, picture
 from support.server import running_server
@@ -83,20 +85,28 @@ def _describe(url: str) -> None:
 def stage(
     tmp_path: Path, works: Mapping[str, dict[str, Any]] = WORKS, **server: Any
 ) -> Iterator[Stage]:
-    """Run an Artwall with these works, and a museum and a model beside it, which it
-    does not know yet."""
+    """Run an Artwall with these works. Beside it are a museum, a model, WikiArt, and
+    Tavily, which it does not know yet or has no keys for."""
     (tmp_path / "art").mkdir(exist_ok=True)
     hang(tmp_path / "art", works)
     with (
         open_museum() as museum,
         open_model(script=MATCH) as model,
-        running_server(tmp_path / "art", tmp_path / "data", **server) as url,
+        open_wikiart() as wikiart,
+        open_tavily() as tavily,
+        running_server(
+            tmp_path / "art",
+            tmp_path / "data",
+            wikiart=wikiart.base,
+            tavily=tavily.base,
+            **server,
+        ) as url,
     ):
         if works:
             _describe(url)
         museum.answers["/search"] = {"data": [BEDROOM]}
         museum.answers[PICTURE_PATH] = picture()
         try:
-            yield Stage(url, tmp_path / "art", museum, model)
+            yield Stage(url, tmp_path / "art", museum, model, wikiart, tavily)
         finally:
             model.gate.set()

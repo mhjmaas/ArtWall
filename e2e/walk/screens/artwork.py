@@ -4,9 +4,19 @@ from __future__ import annotations
 
 from playwright.sync_api import Page
 
-from pages.detail import label_of, wait_for_details
+from pages.detail import edit_button, label_of, wait_for_details
 from pages.edit_form import button, open_form, question, text
-from pages.lookup_panel import fill_box, look_up_bedroom, result_rows, use_sources
+from pages.lookup_panel import (
+    fill_box,
+    look_up_bedroom,
+    lookup_problem,
+    outcome,
+    panel,
+    result_rows,
+    status,
+    use_sources,
+)
+from pages.sources import problems
 from pages.wall import artwork_link
 from support.fake_source import Answer
 from walk.place import Place, Visit
@@ -95,6 +105,19 @@ def edit_form(visit: Visit) -> None:
 
 
 @ARTWORK.screen
+def edit_form_opened_in_each_language(visit: Visit) -> None:
+    """An open form keeps the names of the language that it was opened in."""
+    edit_form(visit)
+
+    def open_again() -> None:
+        visit.page.reload(wait_until="domcontentloaded")
+        wait_for_details(visit.page)
+        edit_button(visit.page).click()
+
+    visit.again = open_again
+
+
+@ARTWORK.screen
 def empty_edit_form(visit: Visit) -> None:
     open_form(to_artwork(visit, "Sunset"), "Add details")
 
@@ -114,7 +137,7 @@ def edit_form_with_problems(visit: Visit) -> None:
     text(page, "Year").fill("18th")
     page.get_by_label("Style", exact=True).fill("Doodles")
     button(page, "Save details").click()
-    page.locator(".edit-problem").first.wait_for()
+    problems(page).first.wait_for()
 
 
 @ARTWORK.screen
@@ -171,7 +194,7 @@ def lookup_result(visit: Visit) -> None:
 def lookup_filled_in(visit: Visit) -> None:
     lookup_result(visit)
     fill_box(visit.page).get_by_role("button", name="Use everything").click()
-    visit.page.locator(".fill-outcome").wait_for()
+    outcome(visit.page).wait_for()
 
 
 @ARTWORK.screen_on_a_phone
@@ -186,28 +209,28 @@ def found_values_on_a_phone(visit: Visit) -> None:
 def filled_in_on_a_phone(visit: Visit) -> None:
     found_values_on_a_phone(visit)
     fill_box(visit.page).get_by_role("button", name="Use everything").click()
-    visit.page.locator(".fill-outcome").wait_for()
+    outcome(visit.page).wait_for()
 
 
 @ARTWORK.screen
 def lookup_failed(visit: Visit) -> None:
     page = _look_up(visit, Museum="/broken")
     button(page, "Look it up").click()
-    page.locator(".lookup-problem").wait_for()
+    lookup_problem(page).wait_for()
 
 
 @ARTWORK.screen
 def lookup_finds_nothing(visit: Visit) -> None:
     page = _look_up(visit, Museum="/nothing")
     button(page, "Look it up").click()
-    page.locator(".lookup-status").get_by_text("Nothing").wait_for()
+    status(page).get_by_text("Nothing").wait_for()
 
 
 @ARTWORK.screen
 def lookup_without_sources(visit: Visit) -> None:
     page = _look_up(visit)
     button(page, "Look it up").click()
-    page.locator(".lookup-panel").get_by_role("link").first.wait_for()
+    panel(page).get_by_role("link").first.wait_for()
 
 
 @ARTWORK.screen

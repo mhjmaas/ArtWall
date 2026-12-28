@@ -124,3 +124,8 @@ def telling(page: Page, status: dict[str, Any]) -> None:
 
     page.unroute("**/api/curator/queue/events")
     page.route("**/api/curator/queue/events", answer)
+
+
+def chip(page: Page) -> Locator:
+    """Return the words about the Curator on the ledge of the wall."""
+    return page.locator(".curating-chip")

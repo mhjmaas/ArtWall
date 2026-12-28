@@ -106,9 +106,20 @@ def nothing_matches(visit: Visit) -> None:
 
 - **The page is a new one each time**, and speaks English. The walk switches the language while the screen is open, so what the page does not say anew is found too.
 - **`@WALL.screen_on_a_phone`** is for what only a phone has, and for what closes when the window gets another width.
+- **`visit.hold("**/send")`** never answers a request, for a screen that waits. Of any other request that gets no answer the walk complains.
+- **`visit.again`** is what brings the screen back after the switch. It is only for a screen that is another one when it is opened in the language, such as a form, which keeps the language that it was opened in.
+- **Elements are found by helpers in `e2e/pages/`**, as in every browser test.
 - **What a screen changes in Artwall stays for the screens after it** in the same place. `visit.stage` has the art root, the museum, the model, and the TVs around it.
 - **A screen that needs another Artwall** gets a place of its own, `Place("name", …)`, which is added to `every_place.py`. Places run at the same time, so a place with more than about 30 screens is better split.
 - **Names** of works, folders, lists, sources, and Frames are left alone, because the walk asks Artwall for them. Others that are only on the screen go in the `names` of the place. A word that the other language has as well goes in `same_words.py`, with the reason.
+
+**What it does not find**, so look at the pictures:
+
+- A sentence of which only a part is English.
+- Words that are not cut off but squeezed, such as beside a long button.
+- Words that are cut off in English too, and what goes on beyond the edge of a row that scrolls in English too. Only the open tab has to be in view there.
+- Whether names of works, artists, and lists fit, because they hang elsewhere in each language.
+- A screen that nobody added.
 
 A new language is walked through as soon as it is offered.
 

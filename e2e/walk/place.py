@@ -7,11 +7,13 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from playwright.sync_api import Page
+from playwright.sync_api import Page, Request, Route
 
 from support.fake_frame import FakeFrame
 from support.fake_model import FakeModel
 from support.fake_source import Museum
+from support.fake_tavily import Tavily
+from support.fake_wikiart import WikiArt
 
 
 @dataclass
@@ -22,6 +24,8 @@ class Stage:
     art_root: Path
     museum: Museum
     model: FakeModel
+    wikiart: WikiArt
+    tavily: Tavily
     tvs: list[FakeFrame] = field(default_factory=list)
 
 
@@ -32,6 +36,24 @@ class Visit:
 
     page: Page
     stage: Stage
+    held: set[Request] = field(default_factory=set)
+    """The requests whose answers nobody waits for."""
+    again: Callable[[], object] | None = None
+    """What brings the screen back in the language that the page has then. Only for one
+    that shows something else when it is opened in that language."""
+
+    def hold(self, requests: str) -> None:
+        """Never answer these requests, to see the page while it waits."""
+        self.page.route(requests, lambda route: self.held.add(route.request))
+
+    def look_during(self, requests: str) -> None:
+        """Look at the page while these requests go on, however long they take."""
+
+        def go_on(route: Route) -> None:
+            self.held.add(route.request)
+            route.continue_()
+
+        self.page.route(requests, go_on)
 
 
 Way = Callable[[Visit], None]

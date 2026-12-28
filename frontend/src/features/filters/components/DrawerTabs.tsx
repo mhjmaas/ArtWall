@@ -40,10 +40,11 @@ export default function DrawerTabs({
   const { tabs: words } = useMessages(messages);
   const { number } = useMessages(sharedMessages);
   const currentRef = useRef<HTMLButtonElement>(null);
-  // The row of tabs on a narrow screen goes on beyond its edge.
+  // The row of tabs on a narrow screen goes on beyond its edge, and other words take
+  // other room.
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: "nearest", inline: "nearest" });
-  }, [current]);
+  }, [current, narrow, words]);
 
   const moveTab = (event: KeyboardEvent<HTMLElement>) => {
     const step = STEPS[event.key];

@@ -46,7 +46,7 @@ export const nl: typeof en = {
   bringBack: "Beginlijsten terughalen",
   entry: {
     name: "Naam",
-    description: "Wat hoort hier",
+    description: "Wat hier hoort",
     descriptionExample: "Zeg het in een zin, zoals tegen een mens.",
     curatorMayUse: "De Curator mag dit gebruiken",
     switched: ({ curator_may_use, from_files }) => {

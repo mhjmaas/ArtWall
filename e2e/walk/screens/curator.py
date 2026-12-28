@@ -8,7 +8,7 @@ from playwright.sync_api import Page
 
 from pages.curate_again import panel
 from pages.curator_model import connect_seeing
-from pages.curator_queue import progress, telling
+from pages.curator_queue import chip, progress, telling
 from pages.lookup_panel import use_sources
 from pages.wall import wait_for_artwork
 from pages.wall_menu import open_menu
@@ -120,7 +120,7 @@ def _menu(visit: Visit, state: str, **more: Any) -> None:
     page = _telling(visit, state, **more)
     page.goto("/", wait_until="domcontentloaded")
     wait_for_artwork(page)
-    page.locator(".curating-chip").wait_for()
+    chip(page).wait_for()
     open_menu(page)
 
 

@@ -121,3 +121,13 @@ def look_up_bedroom(page: Page) -> None:
 def filled_flashes(page: Page) -> Locator:
     """Return what lights up over the fields that were just filled in."""
     return page.locator(".found-flash")
+
+
+def outcome(page: Page) -> Locator:
+    """Return what tells how many fields were filled in."""
+    return page.locator(".fill-outcome")
+
+
+def lookup_problem(page: Page) -> Locator:
+    """Return what tells which source could not be searched, and why."""
+    return page.locator(".lookup-problem")

@@ -55,3 +55,8 @@ def middle_of_picture(page: Page) -> float:
 def position_of(page: Page) -> Locator:
     """Return where the artwork is among the works of the wall, on the ledge."""
     return page.locator(".detail-position")
+
+
+def edit_button(page: Page) -> Locator:
+    """Return the button on the label that opens the form, in any language."""
+    return page.locator(".label-edit")

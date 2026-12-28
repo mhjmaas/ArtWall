@@ -13,6 +13,7 @@ from playwright.sync_api import FilePayload, Page
 from pages.adding import (
     add,
     add_button,
+    answer,
     choose_folder,
     file,
     folder_button,
@@ -25,11 +26,14 @@ from pages.adding import (
     make_folder,
     new_folder,
     picture,
+    plus,
+    sending_bar,
     told_picture,
 )
 from pages.alike import MAY_HAVE, other_file
+from pages.connection import SENDING
 from pages.kept_picture import wait_until_kept
-from pages.known_pictures import known_note, note, same_file
+from pages.known_pictures import MISSING, known_note, lose, note, same_file
 from pages.wall import wait_for_artwork
 from support.paintings import as_jpeg, painting
 from support.serving import PRINTS_AT_ONCE
@@ -215,6 +219,23 @@ def too_small_for_the_frame(visit: Visit) -> None:
 
 
 @ADDING.screen
+def sending_the_picture(visit: Visit) -> None:
+    visit.hold(SENDING)
+    page = _in_second_step(visit)
+    choose_folder(page, "Coast")
+    add_button(page).click()
+    sending_bar(page).wait_for()
+
+
+@ADDING.screen
+def choosing_a_file(visit: Visit) -> None:
+    picture_from_before(visit)
+    with visit.page.expect_file_chooser():
+        answer(visit.page, "Drop it")
+    visit.page.get_by_role("button", name="Choose a picture").wait_for()
+
+
+@ADDING.screen
 def added(visit: Visit) -> None:
     page = _in_second_step(visit)
     choose_folder(page, "Coast")
@@ -230,5 +251,13 @@ def art_root_is_only_read(visit: Visit) -> None:
     with page.expect_response("**/api/pictures-to-add/art-folder"):
         page.goto("/", wait_until="domcontentloaded")
     wait_for_artwork(page)
-    page.locator(".wall-tools").get_by_role("button", name="Add a picture").click()
+    plus(page).click()
     label(page).wait_for()
+
+
+@ADDING.screen
+def missing_work_that_comes_back(visit: Visit) -> None:
+    to_wall(visit)
+    chosen = lose(visit.page, visit.stage.art_root, "Unsorted/Sunset.png")
+    add(visit.page, chosen)
+    note(visit.page, MISSING).wait_for()

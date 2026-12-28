@@ -9,11 +9,10 @@ from typing import Any
 
 from playwright.sync_api import Page
 
-from pages.dropping import Drag, all_words, middle
+from pages.dropping import Drag, all_words, drop, middle
 from pages.filter_drawer import open_filters
 from pages.wall import wait_for_artwork, wall_notice
-from pages.wall_menu import menu as open_one
-from pages.wall_menu import open_menu
+from pages.wall_menu import menu, open_menu
 from support.scan_events import CHANGED_SCAN_EVENTS
 from support.told import told
 from walk.place import Place, Stage, Visit
@@ -57,7 +56,7 @@ def missing_works(visit: Visit) -> None:
 @MESSAGES.screen
 def removing_missing_works(visit: Visit) -> None:
     missing_works(visit)
-    open_one(visit.page).get_by_role("button", name="Remove for good").click()
+    menu(visit.page).get_by_role("button", name="Remove for good").click()
     visit.page.get_by_role("alertdialog").wait_for()
 
 
@@ -104,11 +103,31 @@ def wall_not_loaded(visit: Visit) -> None:
 
 
 @MESSAGES.screen
-def artwall_not_reached(visit: Visit) -> None:
+def wall_without_an_answer(visit: Visit) -> None:
     page = visit.page
     page.route("**/api/art?*", lambda route: route.abort())
     page.goto("/", wait_until="domcontentloaded")
     page.get_by_role("alert").wait_for()
+
+
+def _lose_connection(visit: Visit) -> None:
+    visit.page.evaluate("loseConnection()")
+
+
+@MESSAGES.screen
+def artwall_not_reached(visit: Visit) -> None:
+    page = _told(visit)
+    wait_for_artwork(page)
+    _lose_connection(visit)
+    wall_notice(page).get_by_text("Artwall cannot be reached").wait_for()
+    # The switch is still told, and what it tells takes the place of this.
+    visit.again = lambda: _lose_connection(visit)
+
+
+@MESSAGES.screen
+def artwall_not_reached_in_the_menu(visit: Visit) -> None:
+    artwall_not_reached(visit)
+    open_menu(visit.page).get_by_text("Artwall cannot be reached").wait_for()
 
 
 @MESSAGES.screen
@@ -144,6 +163,24 @@ def file_over_the_wall(visit: Visit) -> None:
     picture = visit.stage.art_root / "Coast" / "Cliffs.png"
     Drag(page, picture).move(*middle(page.get_by_role("main")))
     all_words(page).wait_for()
+
+
+@MESSAGES.screen
+def address_without_an_artwork(visit: Visit) -> None:
+    visit.page.goto("/artwork/", wait_until="domcontentloaded")
+    visit.page.get_by_text("This artwork could not be found").wait_for()
+
+
+@MESSAGES.screen
+def several_files_dropped(visit: Visit) -> None:
+    page = to_wall(visit)
+    coast = visit.stage.art_root / "Coast"
+    drop(
+        page,
+        [coast / "Cliffs.png", coast / "Cliffs.json"],
+        middle(page.get_by_role("main")),
+    )
+    wall_notice(page).wait_for()
 
 
 @EMPTY.screen

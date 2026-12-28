@@ -13,6 +13,8 @@ ANYWHERE = {
     "Tavily": "the name of a service",
     "Access code": "as WikiArt calls it, in English only",
     "Secret code": "as WikiArt calls it, in English only",
+    "the bedroom van gogh": "words to try a source with, which knows titles in English",
+    "die welle hagemeister": "words to try the web with, and those are in German",
     "data": "an example of what a source answers, for programmers",
 }
 """Names that are the same in every language."""

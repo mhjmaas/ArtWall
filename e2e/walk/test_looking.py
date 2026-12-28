@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Browser, Page
 
-from walk.looking import look_at, problems
+from walk.looking import WATCH_TYPING, look_at, problems
 
 STYLE = """<style>
     body { font: 16px monospace; }
@@ -63,6 +63,14 @@ def test_names_and_numbers_are_left_alone(page: Page) -> None:
     ]
 
 
+def test_what_a_field_starts_with_is_read_but_not_what_was_typed(page: Page) -> None:
+    page.add_init_script(WATCH_TYPING)
+    page.goto("data:text/html,<input value='boats by the sea'><input id=typed>")
+    page.locator("#typed").fill("typed here")
+
+    assert look_at(page).values == {"boats by the sea"}
+
+
 @pytest.mark.parametrize(
     ("element", "problem"),
     [
@@ -107,6 +115,17 @@ def test_what_only_now_has_to_be_scrolled_sideways_is_cut_off(page: Page) -> Non
         )
         == []
     )
+
+
+def test_the_open_tab_has_to_be_in_view_in_a_row_that_scrolls(page: Page) -> None:
+    row = """<div style='width: 200px; overflow: auto; white-space: nowrap'>
+        <b>{}</b> <b role=tab aria-selected=true>{}</b> <b>{}</b></div>"""
+
+    assert found(
+        page,
+        row.format("Folders", "Artists", "Collections and tags"),
+        row.format("Mappen", "Kunstenaars met heel veel", "Collecties en tags"),
+    ) == ["“Kunstenaars met heel veel” is cut off"]
 
 
 def test_a_button_with_more_lines_than_in_english_is_told(page: Page) -> None:

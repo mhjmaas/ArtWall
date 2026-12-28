@@ -152,3 +152,13 @@ def ready_to_try(page: Page, fake: FakeModel) -> None:
 def tried(page: Page) -> Locator:
     """Return the works that the Curator tried first."""
     return page.get_by_role("list", name="The works tried").get_by_role("listitem")
+
+
+def ways_to_a_picture(page: Page) -> Locator:
+    """Return the ways to a first picture, while there is no art."""
+    return page.locator(".first-ways")
+
+
+def why_stopped(page: Page) -> Locator:
+    """Return why the Curator does not go on with the works that it tries."""
+    return page.locator(".trying-stopped")

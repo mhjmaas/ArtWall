@@ -37,19 +37,32 @@ def is_same_page(page: Page) -> bool:
     return same
 
 
+READ_OUT = [
+    "aria-label",
+    "title",
+    "placeholder",
+    "alt",
+    "aria-valuetext",
+    "aria-description",
+    "aria-roledescription",
+]
+"""The attributes whose words a screen reader says, or a field shows."""
+
+
 def words_in(part: Locator) -> set[str]:
     """Return every text in a part of the page, and every name for screen readers."""
     found: list[str] = part.evaluate(
-        """(part) => {
+        """(part, names) => {
             const texts = document.createTreeWalker(part, NodeFilter.SHOW_TEXT);
             const found = [];
             while (texts.nextNode()) found.push(texts.currentNode.data);
             for (const one of [part, ...part.querySelectorAll("*")]) {
-                for (const name of ["aria-label", "title", "placeholder", "alt"]) {
+                for (const name of names) {
                     found.push(one.getAttribute(name) ?? "");
                 }
             }
             return found.map((one) => one.trim());
-        }"""
+        }""",
+        READ_OUT,
     )
     return {one for one in found if any(letter.isalpha() for letter in one)}

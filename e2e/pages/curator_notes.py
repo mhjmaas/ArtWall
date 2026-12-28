@@ -161,3 +161,9 @@ def not_confirmed(page: Page) -> Locator:
 def curate_again(page: Page) -> None:
     """Have the Curator curate the open work now."""
     notes(page).get_by_role("button", name="Curate again").click()
+
+
+def folds(page: Page) -> Locator:
+    """Return what shows more below the notes: the works that the Curator considered,
+    and what it did."""
+    return page.locator(".curator-more summary")

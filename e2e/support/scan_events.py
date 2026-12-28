@@ -44,6 +44,11 @@ CHANGED_SCAN_EVENTS = """
                 tell();
             };
         }
+        set onerror(hear) {
+            super.onerror = hear;
+            if (this.url.endsWith('/scan/events')) window.loseConnection = hear;
+        }
     };
 """
-"""The events of the server, in which a test changes something with tell()."""
+"""The events of the server, in which a test changes something with
+tell(), and which it can say are lost with loseConnection()."""

@@ -9,10 +9,11 @@ from playwright.sync_api import Page
 from pages.filter_drawer import drawer, open_filters, open_tab
 from pages.wall import wait_for_artwork
 from pages.wall_menu import group_choice, open_menu
+from support.folder_walls import wait_for_headings
 from walk.place import Place, Visit
 from walk.stages import stage
 
-WALL = Place("wall", stage)
+WALL = Place("wall", stage, names=("nowhere",))
 
 
 def to_wall(visit: Visit, filters: str = "") -> Page:
@@ -52,7 +53,7 @@ def _grouped(visit: Visit, by: str) -> None:
     open_menu(page)
     group_choice(page, by).check()
     page.keyboard.press("Escape")
-    page.locator("#wall .hung-heading").first.wait_for()
+    wait_for_headings(page)
 
 
 @WALL.screen
@@ -175,8 +176,8 @@ def deleting_a_saved_search(visit: Visit) -> None:
 
 def _saved_search(visit: Visit) -> Page:
     """Have a saved search among the collections."""
-    # It is refused when an earlier screen made it already.
-    visit.page.request.post(
+    made = visit.page.request.post(
         "/api/saved-searches", data={"name": "Evening light", "tags": ["sea"]}
     )
+    assert made.ok or made.status == 409, made.text()  # An earlier screen made it.
     return visit.page

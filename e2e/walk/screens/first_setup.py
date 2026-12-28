@@ -10,8 +10,17 @@ from playwright.sync_api import Page
 
 from pages.curator_notes import MATCH
 from pages.curator_queue import now, telling
-from pages.first_setup import go_to, panel, ready_to_try, tried
+from pages.first_setup import (
+    go_to,
+    panel,
+    ready_to_try,
+    tried,
+    ways_to_a_picture,
+    why_stopped,
+)
 from pages.lookup_panel import use_sources
+from pages.wall import wait_for_artwork
+from pages.wall_menu import open_menu
 from support.files import make_image
 from support.scan_events import CHANGED_SCAN_EVENTS
 from support.told import refusal
@@ -99,10 +108,18 @@ def not_finished(visit: Visit) -> None:
     page.get_by_role("alert").wait_for()
 
 
+@SETUP.screen
+def menu_while_it_is_not_finished(visit: Visit) -> None:
+    page = _step(visit, "lists")
+    page.get_by_role("button", name="Finish later").click()
+    wait_for_artwork(page)
+    open_menu(page).get_by_role("link", name="Finish setting up").wait_for()
+
+
 @EMPTY_SETUP.screen
 def step_folders_without_art(visit: Visit) -> None:
     go_to(visit.page, "folders")
-    visit.page.locator(".first-ways").wait_for()
+    ways_to_a_picture(visit.page).wait_for()
 
 
 @EMPTY_SETUP.screen
@@ -130,7 +147,7 @@ def _stopped(visit: Visit, state: str) -> None:
     status = page.request.get("/api/curator/queue").json()
     telling(page, {**status, "state": state, "busy": []})
     page.goto("/first-setup", wait_until="domcontentloaded")
-    page.locator(".trying-stopped").wait_for()
+    why_stopped(page).wait_for()
 
 
 @TRYING.screen
