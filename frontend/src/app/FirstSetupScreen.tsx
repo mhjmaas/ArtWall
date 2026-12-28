@@ -12,7 +12,9 @@ import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import ListsPanel, { type ProposalWords } from "@/features/lists/ListsPanel";
 import { useProposing } from "@/features/lists/useProposing";
 import FrameStep from "@/features/frames/FrameStep";
+import { messages as frameMessages } from "@/features/frames/messages";
 import type { Frames } from "@/hooks/useFrames";
+import { useMessages } from "@/hooks/useMessages";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
 import SourcesStep from "@/features/lookup/sources/SourcesStep";
 import ScanProgress from "@/features/first-setup/ScanProgress";
@@ -71,6 +73,7 @@ export default function FirstSetupScreen({
   addInStep,
   addAtEnd,
 }: FirstSetupScreenProps) {
+  const frameWords = useMessages(frameMessages);
   const scan = useFirstScan();
   const found = useArtFound(scan);
   const scanning = found?.is === "scanning";
@@ -165,10 +168,7 @@ export default function FirstSetupScreen({
       break;
     case "frame":
       panel = (
-        <StepPanel
-          title="Your Frame"
-          hint="A Samsung The Frame from 2020 or later, on the same network as Artwall."
-        >
+        <StepPanel {...frameWords.part.first}>
           <FrameStep frames={frames} />
         </StepPanel>
       );

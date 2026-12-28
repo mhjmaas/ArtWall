@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
-import { requestSender, senderReason, type Sender } from "./api";
+import { asError } from "@/lib/requestErrors";
+import { requestSender, type Sender } from "./api";
 
 export interface LoadedSender {
   /** Null until it has loaded. */
   sender: Sender | null;
-  error: string | null;
+  /** Why the mats are not known. */
+  error: Error | null;
   retry: () => void;
 }
 
@@ -12,7 +14,7 @@ interface Answer {
   frameId: string | null;
   artworkId: string | undefined;
   sender: Sender | null;
-  error: string | null;
+  error: Error | null;
 }
 
 /** Ask which mats a Frame has, once someone wants to know. Without a Frame, that is
@@ -45,7 +47,7 @@ export function useSender(
             frameId,
             artworkId,
             sender: null,
-            error: `The mats could not be loaded. ${senderReason(reason)}`,
+            error: asError(reason),
           });
         }
       });

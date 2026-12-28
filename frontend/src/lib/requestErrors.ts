@@ -1,7 +1,7 @@
 /** Requests that failed, and why, in words for the user. */
 
 import { isRecord } from "./guards";
-import { isToldCode } from "./language/codes/list";
+import { isToldCode, type ToldCode } from "./language/codes/list";
 import { sharedMessages, type SharedMessages } from "./language/messages";
 import { inPlainWords, isTold, type Told } from "./told";
 
@@ -21,6 +21,14 @@ export class RequestError extends Error {
   get reason(): string | null {
     return isTold(this.detail) ? inPlainWords(this.detail) : null;
   }
+}
+
+/** The code that Artwall itself refused a request with. What answers in its place, such
+ * as a proxy, has none. */
+export function toldBy(error: unknown): ToldCode | null {
+  return error instanceof RequestError && isToldCode(error.detail)
+    ? error.detail
+    : null;
 }
 
 /** What is wrong with one part of a request, and where that is. */

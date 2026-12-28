@@ -6,12 +6,13 @@ from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused
 from artwall.sending.frames.router import frame_problems
 from artwall.sending.sender import Mat, Sender, SenderDescription, SendOptions
 
@@ -58,7 +59,7 @@ def create_sending_router(
             if artwork is not None:
                 record = await run_in_threadpool(catalog.get, artwork)
                 if record is None:
-                    raise HTTPException(status_code=404, detail="Artwork not found")
+                    raise refused(404, "artwork-not-found")
             return asdict(await chosen(frame).describe(record))
 
     @router.post("/api/art/{artwork_id:path}/send")
@@ -66,11 +67,11 @@ def create_sending_router(
         """Send an artwork, and return what came of it once that is known."""
         record = await run_in_threadpool(catalog.get, artwork_id)
         if record is None:
-            raise HTTPException(status_code=404, detail="Artwork not found")
+            raise refused(404, "artwork-not-found")
         sender, mat = chosen(payload.frame), payload.mat
         with frame_problems():
             if mat is not None and not _has_mat(await sender.describe(), mat):
-                raise HTTPException(status_code=422, detail="This mat does not exist")
+                raise refused(422, "mat-not-there")
             options = SendOptions(mat=mat and Mat(type=mat.type, color=mat.color))
             return asdict(await sender.send(record, options))
 

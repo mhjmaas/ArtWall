@@ -1,33 +1,22 @@
-/** What a Frame does, in a few words beside its name. */
+/** What a Frame does, in a few words beside its name, and why it did not do something. */
 
 import type { Frame } from "./framesApi";
+import { wordsWithTitle } from "./language/codes/list";
 import type { SharedMessages } from "./language/messages";
-
-/** Whether it is there. */
-export function frameState({ state }: Frame): string {
-  switch (state) {
-    case "unknown":
-      return "Looking for it…";
-    case "connected":
-      return "Connected";
-    case "asleep":
-      return "Asleep";
-    case "silent":
-      return "Does not answer";
-    case "forgotten":
-      return "No longer lets Artwall in";
-  }
-}
+import { reasonOf, refusedFields, toldBy } from "./requestErrors";
 
 /** What it shows, or why that is not known. */
-export function frameNote(frame: Frame): string {
-  if (frame.shows) {
-    return `Shows ${frame.shows.title}`;
+export function frameNote(
+  { shows, state, works }: Frame,
+  { frame }: SharedMessages,
+): string {
+  if (shows) {
+    return frame.shows(shows.title);
   }
-  if (frame.state === "connected") {
-    return frame.works ? "Shows something else" : "Nothing of yours yet";
+  if (state === "connected") {
+    return works ? frame.showsOther : frame.showsNothing;
   }
-  return frameState(frame);
+  return frame.state[state];
 }
 
 /** The Frames that show an artwork, as in "the Living Room Frame". */
@@ -40,4 +29,32 @@ export function framesShowing(
     .filter(({ shows }) => shows?.id === artworkId)
     .map(({ name }) => name);
   return names.length > 0 ? words.frames(names) : null;
+}
+
+/** Why a Frame did not do what was asked. */
+export interface FrameProblem {
+  title: string;
+  advice: string;
+}
+
+/** What the server told about it, which can be about the address that was entered. */
+function toldOf(error: Error) {
+  const { address } = refusedFields(error);
+  return address && typeof address !== "string" ? address : toldBy(error);
+}
+
+/** Tells what can be done about it. Null when it is not about the Frame. */
+export const frameProblemCode = (error: Error) => toldOf(error)?.code ?? null;
+
+export function frameProblem(
+  error: Error,
+  words: SharedMessages,
+): FrameProblem {
+  const told = toldOf(error);
+  return (
+    (told && wordsWithTitle(told, words.codes)) ?? {
+      title: words.frame.failed,
+      advice: reasonOf(error, words),
+    }
+  );
 }

@@ -1,6 +1,7 @@
 import { codes } from "./codes/nl";
 import type { en } from "./en";
 import { nl as forms } from "./forms/nl";
+import { nl as frame } from "./frame/nl";
 import { nl as headings } from "./headings/nl";
 import { nl as labels } from "./labels/nl";
 import { nl as wall } from "./wall/nl";
@@ -13,6 +14,7 @@ export const nl: typeof en = {
   labels,
   headings,
   forms,
+  frame,
   wall,
   tryAgain: "Opnieuw proberen",
   pictureUnavailable: "Afbeelding niet beschikbaar",

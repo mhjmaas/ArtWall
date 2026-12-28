@@ -25,8 +25,13 @@ import SetupPage from "@/features/setup/SetupPage";
 import StartOverPanel from "@/features/starting-over/StartOverPanel";
 import { messages as startOverMessages } from "@/features/starting-over/messages";
 import FramesPanel from "@/features/frames/FramesPanel";
+import {
+  messages as frameMessages,
+  type FrameWords,
+} from "@/features/frames/messages";
 import type { Frames } from "@/hooks/useFrames";
 import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
 import {
   SOURCES_PART,
   type SetupPlace,
@@ -54,17 +59,21 @@ interface SetupScreenProps {
 }
 
 /** The Frames in a few words, with the favorite first. */
-function framesNote({ household, frames, favorite }: Frames): string {
+function framesNote(
+  { household, frames, favorite }: Frames,
+  { part }: FrameWords,
+  { frame }: SharedMessages,
+): string {
   if (!household) {
     return "";
   }
   if (!favorite) {
-    return "Not connected";
+    return part.notConnected;
   }
   if (frames.length > 1) {
-    return `${favorite.name} and ${frames.length - 1} more`;
+    return part.several(favorite.name, frames.length - 1);
   }
-  return favorite.state === "silent" ? "Does not answer" : favorite.name;
+  return favorite.state === "silent" ? frame.state.silent : favorite.name;
 }
 
 /** The metadata sources in a few words. */
@@ -89,6 +98,8 @@ export default function SetupScreen({
   onStartedOver,
   onClose,
 }: SetupScreenProps) {
+  const shared = useMessages(sharedMessages);
+  const frameWords = useMessages(frameMessages);
   const folderWords = useMessages(folderMessages);
   const startOverWords = useMessages(startOverMessages);
   const listWords = useMessages(listMessages);
@@ -149,17 +160,11 @@ export default function SetupScreen({
         },
         {
           id: FRAMES_PART,
-          name: "Your Frames",
-          note: framesNote(frames),
+          name: frameWords.part.name,
+          note: framesNote(frames, frameWords, shared),
           ...(frames.frames.length > 0
-            ? {
-                title: "Your Frames",
-                hint: "Your art goes straight to these TVs, over your own network.",
-              }
-            : {
-                title: "Your Frame",
-                hint: "A Samsung The Frame from 2020 or later, on the same network as Artwall.",
-              }),
+            ? frameWords.part.all
+            : frameWords.part.first),
           content: <FramesPanel frames={frames} />,
         },
         {

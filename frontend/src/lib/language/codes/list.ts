@@ -14,11 +14,26 @@ export type ToldCode = {
   }[keyof Groups[G]];
 }[Group];
 
+/** The words of a code that the page can show with a heading. */
+export interface WordsWithTitle {
+  title: string;
+  /** What to do about it. */
+  advice: string;
+  /** Said softly after the advice. */
+  note?: string;
+  /** All of it, for where there is no heading. Without it, that is the title and the
+   * advice. */
+  sentence?: string;
+}
+
+/** The words of a code, which are whole sentences either way. */
+export type Words = string | WordsWithTitle;
+
 /** The words for every code of a group. Those with values are made of them. */
 export type WordsOf<G extends Group> = {
   [C in keyof Groups[G]]: keyof Groups[G][C] extends never
-    ? string
-    : (values: Groups[G][C]) => string;
+    ? Words
+    : (values: Groups[G][C]) => Words;
 };
 
 /** The words for every code, by the groups of the list. */
@@ -61,10 +76,27 @@ export function isToldCode(value: unknown): value is ToldCode {
   return example !== undefined && isLike(value.values, example);
 }
 
-export function codeWords(told: ToldCode, words: CodeWords): string {
+function wordsOf(told: ToldCode, words: CodeWords): Words {
   // The type of the list goes with the code, which TypeScript cannot follow.
   const message = inGroups<unknown>(words, told.code) as
-    | string
-    | ((values: ToldCode["values"]) => string);
-  return typeof message === "string" ? message : message(told.values);
+    | Words
+    | ((values: ToldCode["values"]) => Words);
+  return typeof message === "function" ? message(told.values) : message;
+}
+
+/** What a code says, for where there is no heading. */
+export function codeWords(told: ToldCode, words: CodeWords): string {
+  const found = wordsOf(told, words);
+  return typeof found === "string"
+    ? found
+    : (found.sentence ?? `${found.title}. ${found.advice}`);
+}
+
+/** The same with its heading, or null for a code that has none. */
+export function wordsWithTitle(
+  told: ToldCode,
+  words: CodeWords,
+): WordsWithTitle | null {
+  const found = wordsOf(told, words);
+  return typeof found === "string" ? null : found;
 }

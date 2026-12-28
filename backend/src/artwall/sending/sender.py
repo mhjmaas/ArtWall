@@ -6,20 +6,14 @@ from dataclasses import dataclass
 from typing import Literal, Protocol
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.core.codes import ToldCode, ToldError
 
 # Whether the TV listed its mats.
 MatsStatus = Literal["listed", "none", "unknown"]
 
 
-class SendError(Exception):
-    """The artwork was not sent. The words are for the user."""
-
-    def __init__(self, title: str, advice: str = "", kind: str = "failed") -> None:
-        super().__init__(title)
-        self.title = title
-        self.advice = advice
-        self.kind = kind
-        """Tells the interface what it can offer to do about it."""
+class SendError(ToldError):
+    """The artwork was not sent."""
 
 
 @dataclass(frozen=True)
@@ -27,7 +21,9 @@ class MatType:
     """A kind of mat that the Frame can show around an artwork."""
 
     id: str
+    """What the TV calls it. The page has names for those that it knows."""
     name: str
+    """In English, for one that the page has no name for."""
     width_percent: float | None
     """Of the screen's width at both sides, and of its height above and below. None
     when it is not known, so that a preview may differ from the TV."""
@@ -35,7 +31,7 @@ class MatType:
 
 @dataclass(frozen=True)
 class MatColor:
-    """A color that every mat type comes in."""
+    """A color that every mat type comes in. Its ID and name are as those of a type."""
 
     id: str
     name: str
@@ -84,7 +80,7 @@ class SendResult:
     """What came of a send that did not fail."""
 
     practice: bool
-    message: str
+    message: ToldCode
     """Tells the user what happened."""
 
 

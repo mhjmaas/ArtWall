@@ -1,32 +1,23 @@
 import { useState } from "react";
 import type { Frames } from "@/hooks/useFrames";
-import {
-  frameProblem,
-  showAWork,
-  takeWorkOff,
-  type Frame,
-  type FrameProblem,
-} from "@/lib/framesApi";
+import { useMessages } from "@/hooks/useMessages";
+import { showAWork, takeWorkOff, type Frame } from "@/lib/framesApi";
+import { frameProblem } from "@/lib/frameWords";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError } from "@/lib/requestErrors";
+import { messages, type FrameWords } from "./messages";
 
 type Busy = "showing" | "taking-off" | null;
 
-function trialWords(frame: Frame, busy: Busy): { title: string; more: string } {
+function trialWords(
+  { trying, shows }: Frame,
+  busy: Busy,
+  words: FrameWords["trial"],
+): { title: string; more: string } {
   if (busy === "showing") {
-    return {
-      title: "Sending one of your works…",
-      more: "This takes a few seconds.",
-    };
+    return words.showing;
   }
-  if (frame.trying && frame.shows) {
-    return {
-      title: `${frame.shows.title} is on it now`,
-      more: "Take it off, and the TV shows what was there before.",
-    };
-  }
-  return {
-    title: "See it work",
-    more: "Shows one of your works. The TV goes to art mode for it.",
-  };
+  return trying && shows ? words.shown(shows.title) : words.offer;
 }
 
 /** Checks a Frame with one of the user's works, which can be taken off again. */
@@ -37,9 +28,12 @@ export default function FrameTrial({
   frame: Frame;
   frames: Frames;
 }) {
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages).trial;
   const [busy, setBusy] = useState<Busy>(null);
-  const [problem, setProblem] = useState<FrameProblem | null>(null);
-  const { title, more } = trialWords(frame, busy);
+  const [problem, setProblem] = useState<Error | null>(null);
+  const { title, more } = trialWords(frame, busy, words);
+  const why = problem && frameProblem(problem, shared);
 
   const press = () => {
     if (busy) {
@@ -49,7 +43,7 @@ export default function FrameTrial({
     setProblem(null);
     (frame.trying ? takeWorkOff : showAWork)(frame.id)
       .then(frames.keep, (reason: unknown) => {
-        setProblem(frameProblem(reason));
+        setProblem(asError(reason));
         frames.reload();
       })
       .finally(() => setBusy(null));
@@ -68,12 +62,12 @@ export default function FrameTrial({
           aria-disabled={busy !== null}
           onClick={press}
         >
-          {frame.trying ? "Take it off" : "Show a work"}
+          {frame.trying ? words.takeOff : words.show}
         </button>
       </div>
-      {problem && (
+      {why && (
         <p role="alert" className="edit-problem">
-          {problem.title}. {problem.advice}
+          {words.problem(why.title, why.advice)}
         </p>
       )}
     </>

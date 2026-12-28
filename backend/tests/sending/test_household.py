@@ -124,5 +124,7 @@ def test_the_check_with_a_work_tells_what_went_wrong(
     frame_id = connect(client, living_room)
     living_room.refuses = {"send_image"}
 
-    assert problem_of(client.put(f"/api/frames/{frame_id}/trial")) == "refused"
+    assert (
+        problem_of(client.put(f"/api/frames/{frame_id}/trial")) == "frame-refused-work"
+    )
     assert not frame_of(client, frame_id)["trying"]

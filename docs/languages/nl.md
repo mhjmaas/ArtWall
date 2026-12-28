@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-The wall, the filters, the menu, an artwork's page, editing it, the lookup, and in Settings “Folders”, “Styles, tags and collections”, “Metadata sources”, and “Start over” are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
+The wall, the filters, the menu, an artwork's page, editing it, the lookup, sending to a Frame, and in Settings “Folders”, “Styles, tags and collections”, “Metadata sources”, “Your Frames”, and “Start over” are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -78,6 +78,12 @@ What holds for every language comes first, and then what Dutch makes of it.
 | crop | "**Bijsnijden** tot 16:9", "Deze **uitsnede**" |
 | Frame | "**De Frame** geeft geen antwoord", "Kies **een andere** Frame", as "de tv" |
 | mat | "**Passe-partout**", "Zonder passe-partout" |
+| Thin, Medium, Shadowbox, Wide, of a mat | "**Smal**", "**Middel**", "**Shadowbox**", "**Breed**". A mat that Artwall does not know keeps the word of the TV |
+| to send | "Naar Woonkamer **sturen**", "**Nu op** Woonkamer". On a button above the name of the Frame: "**Sturen naar**" |
+| Allow, Deny, on the TV | "**Toestaan**", "**Weigeren**", as a TV in Dutch says it |
+| to connect, connected | "**Verbinden**", "Nog niet **verbonden**" |
+| asleep, does not answer | "Deze Frame **slaapt**", "Geeft geen **antwoord**" |
+| to remove a Frame | "Woonkamer **verwijderen**" |
 | to scan, Rescan art | "Je kunst wordt **bekeken**…", "Kunst **opnieuw bekijken**". Never "scannen" |
 | missing work, missing copy | "2 **ontbrekende werken**", "1 **ontbrekende kopie**" |
 | Artwall cannot be reached | "Artwall is niet **bereikbaar**" |

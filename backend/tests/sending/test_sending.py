@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.frame_requests import works
 
 
@@ -39,7 +40,7 @@ def test_practice_send_logs_the_request_and_contacts_no_tv(
 
     assert response.status_code == 200
     assert response.json()["practice"] is True
-    assert "No TV was contacted" in response.json()["message"]
+    assert response.json()["message"] == told("practice-sent")
     (message,) = [text for text in caplog.messages if "ractice send" in text]
     assert artwork_id in message
     assert ("shadowbox" in message and "navy" in message) == (mat is not None)

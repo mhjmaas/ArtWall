@@ -84,12 +84,10 @@ def send(
 
 
 def problem_of(response: Response) -> str:
-    """Return the kind of problem that a Frame had."""
+    """Return the code of the problem that a Frame had."""
     assert response.status_code == 502, response.text
-    detail = response.json()["detail"]
-    assert detail["title"]
-    kind: str = detail["kind"]
-    return kind
+    code: str = response.json()["detail"]["code"]
+    return code
 
 
 def wait_until(done: Callable[[], bool], what: str, timeout: float = 5) -> None:

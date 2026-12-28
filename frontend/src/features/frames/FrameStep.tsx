@@ -1,19 +1,24 @@
 import { useState } from "react";
 import FrameScreen from "@/components/FrameScreen";
 import type { Frames } from "@/hooks/useFrames";
+import { useMessages } from "@/hooks/useMessages";
 import type { Frame } from "@/lib/framesApi";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 import FrameSettings from "./FrameSettings";
+import { messages } from "./messages";
 import type { LinkStep } from "./useFrameLink";
 
 /** The TV as it is at this step: dark, with its question, or with a work on it. */
 function OneScreen({ frame, step }: { frame: Frame | null; step: LinkStep }) {
+  const { screen } = useMessages(messages);
   const asking = step.at === "asking";
   const shows = asking ? null : (frame?.shows ?? null);
   const label = asking
-    ? "Your TV asks whether Artwall may connect. Allow is chosen."
+    ? screen.asks
     : shows
-      ? `Now on your Frame: ${shows.title}`
-      : "Your Frame, still dark";
+      ? screen.shows(shows.title)
+      : screen.dark;
   return (
     <FrameScreen
       artwork={shows}
@@ -25,14 +30,14 @@ function OneScreen({ frame, step }: { frame: Frame | null; step: LinkStep }) {
     >
       {asking ? (
         <span className="frame-asks">
-          Allow Artwall to connect?
+          {screen.question}
           <span>
-            <span>Allow</span>
-            <span>Deny</span>
+            <span>{screen.allow}</span>
+            <span>{screen.deny}</span>
           </span>
         </span>
       ) : (
-        frame?.state === "connected" && "Ready for your art"
+        frame?.state === "connected" && screen.ready
       )}
     </FrameScreen>
   );
@@ -47,10 +52,14 @@ export default function FrameStep({
   frames: Frames;
   onConnected?: (id: string) => void;
 }) {
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages);
   const [connectedId, setConnectedId] = useState<string | null>(null);
   const { household, favorite, problem } = frames;
   if (!household) {
-    return problem && <p role="alert">{problem}</p>;
+    return (
+      problem && <p role="alert">{words.notLoaded(reasonOf(problem, shared))}</p>
+    );
   }
   return (
     <>
@@ -65,9 +74,7 @@ export default function FrameStep({
         }}
         picture={(step) => <OneScreen frame={favorite} step={step} />}
       />
-      <p className="frame-private">
-        Your art goes to this TV only, over your own network.
-      </p>
+      <p className="frame-private">{words.private}</p>
     </>
   );
 }

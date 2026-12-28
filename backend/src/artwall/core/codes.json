@@ -169,6 +169,35 @@
   "folders": {
     "folder-not-there": { "folder": "Albums/Nested" }
   },
+  "sending": {
+    "practice-sent": {},
+    "now-on-frame": { "frame": "Living Room" },
+    "mat-not-there": {},
+    "frame-not-connected": {},
+    "frame-name-missing": {},
+    "frame-name-too-long": { "most": 60 },
+    "frame-name-taken": {},
+    "frames-unreadable": { "file": "frames.json" },
+    "frames-not-stored": {},
+    "tv-address-not-accepted": {},
+    "nothing-at-address": {},
+    "tv-is-no-frame": {},
+    "tv-connected-already": { "frame": "Living Room" },
+    "other-tv-at-address": { "frame": "Living Room" },
+    "connecting-denied": {},
+    "connecting-unanswered": {},
+    "connecting-stopped": {},
+    "frame-refuses-art": {},
+    "frame-asleep": {},
+    "frame-silent": {},
+    "frame-forgot-artwall": {},
+    "frame-refused-work": {},
+    "frame-too-slow": {},
+    "work-not-shown": {},
+    "works-not-deleted": {},
+    "work-unreadable": {},
+    "no-works-to-show": {}
+  },
   "starting-over": {
     "catalog-not-copied": {},
     "not-everything-removed": {}

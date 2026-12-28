@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import {
   checkFrame,
   requestFrames,
@@ -19,7 +19,7 @@ export interface Frames {
   /** The one that sending goes to. */
   favorite: Frame | null;
   /** Why they could not be loaded. */
-  problem: string | null;
+  problem: Error | null;
   /** Take what the server told after a change. */
   keep: (told: Household) => void;
   /** Ask what the server knows now. */
@@ -32,7 +32,7 @@ export interface Frames {
  * so the page asks for them again now and then. */
 export function useFrames(): Frames {
   const [household, setHousehold] = useState<Household | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
   const checkedAtRef = useRef(0);
 
   const keep = useCallback((told: Household) => {
@@ -45,7 +45,7 @@ export function useFrames(): Frames {
 
   const reload = useCallback(() => {
     requestFrames().then(keep, (reason: unknown) =>
-      setProblem(`Your Frames could not be loaded. ${reasonOf(reason)}`),
+      setProblem(asError(reason)),
     );
   }, [keep]);
 
@@ -59,8 +59,7 @@ export function useFrames(): Frames {
           checkFrame(id, false).then(keep, () => undefined);
         }
       },
-      (reason: unknown) =>
-        setProblem(`Your Frames could not be loaded. ${reasonOf(reason)}`),
+      (reason: unknown) => setProblem(asError(reason)),
     );
   }, [keep]);
 

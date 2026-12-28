@@ -2,10 +2,13 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import ConnectionBox from "@/components/ConnectionBox";
 import EditField from "@/components/EditField";
 import type { Frames } from "@/hooks/useFrames";
-import { fieldProblems, reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, whyRefused } from "@/lib/requestErrors";
 import { renameFrame, type Frame } from "@/lib/framesApi";
 import FrameTrial from "./FrameTrial";
 import { linkWords } from "./linkWords";
+import { messages } from "./messages";
 import { useFrameLink, type LinkStep } from "./useFrameLink";
 
 interface FrameSettingsProps {
@@ -33,16 +36,18 @@ export default function FrameSettings({
   onAsking,
   children,
 }: FrameSettingsProps) {
+  const shared = useMessages(sharedMessages);
+  const say = useMessages(messages);
   const link = useFrameLink({ frame, frames, onConnected, onAsking });
   const { step } = link;
-  const { action, wrong, help, ...words } = linkWords(step, frame);
+  const { action, wrong, help, ...words } = linkWords(step, frame, say, shared);
   const wordsId = useId();
   const atRest = step.at === "rest" || step.at === "moved";
 
   const fields = (
     <div className="frame-fields">
       <div>
-        <EditField label="Address of the TV" origin={null} problem={undefined}>
+        <EditField label={say.address.label} origin={null} problem={undefined}>
           {(control) => (
             <input
               {...control}
@@ -67,12 +72,7 @@ export default function FrameSettings({
             />
           )}
         </EditField>
-        {help && (
-          <p className="frame-under">
-            On the TV, open Settings and then the network status. The address is
-            under IP settings.
-          </p>
-        )}
+        {help && <p className="frame-under">{say.address.help}</p>}
       </div>
       {frame && <NameField frame={frame} frames={frames} fresh={fresh} />}
     </div>
@@ -124,10 +124,12 @@ function NameField({
   frames: Frames;
   fresh: boolean;
 }) {
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages).name;
   // Null while nothing is typed, so that a name from another device shows.
   const [typed, setTyped] = useState<string | null>(null);
   const name = typed ?? frame.name;
-  const [problem, setProblem] = useState<string | undefined>(undefined);
+  const [problem, setProblem] = useState<Error | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (fresh) {
@@ -139,23 +141,26 @@ function NameField({
   const save = () => {
     if (typed === null || typed.trim() === frame.name) {
       setTyped(null);
-      setProblem(undefined);
+      setProblem(null);
       return;
     }
     renameFrame(frame.id, typed).then(
       (told) => {
         frames.keep(told);
         setTyped((latest) => (latest === typed ? null : latest));
-        setProblem(undefined);
+        setProblem(null);
       },
-      (reason: unknown) =>
-        setProblem(fieldProblems(reason).name ?? reasonOf(reason)),
+      (reason: unknown) => setProblem(asError(reason)),
     );
   };
   const shown = name.trim();
   return (
     <div>
-      <EditField label="What do you call it?" origin={null} problem={problem}>
+      <EditField
+        label={words.label}
+        origin={null}
+        problem={problem ? whyRefused(problem, shared) : undefined}
+      >
         {(control) => (
           <input
             {...control}
@@ -175,7 +180,7 @@ function NameField({
         )}
       </EditField>
       {shown && !problem && frames.frames.length < 2 && (
-        <p className="frame-under">Artwall then says “Now on the {shown}”.</p>
+        <p className="frame-under">{words.said(shown)}</p>
       )}
     </div>
   );

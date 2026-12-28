@@ -45,9 +45,11 @@ def test_failed_send_keeps_the_mat_and_can_be_tried_again(
         next_frames(page)
         assert len(held) == 1
 
-        why = {"kind": "slow", "title": "It took too long", "advice": "Wait."}
+        why = {"code": "frame-too-slow", "values": {}}
         held[0].fulfill(status=502, json={"detail": why})
-        expect(page.get_by_role("alert")).to_contain_text("It took too long Wait.")
+        expect(page.get_by_role("alert")).to_contain_text(
+            "This Frame took too long It may still be busy."
+        )
         expect(swatch(page, "Sage")).to_be_checked()
         assert page.get_by_text("Now on the").count() == 0
 

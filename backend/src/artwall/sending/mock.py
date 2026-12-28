@@ -6,6 +6,7 @@ import logging
 from dataclasses import replace
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.core.codes import told
 from artwall.sending.frames.starting_mat import starts_bare
 from artwall.sending.sender import (
     Mat,
@@ -57,6 +58,5 @@ class MockSender:
         logger.info("Practice send of %r with %s", artwork.id, options)
         return SendResult(
             practice=True,
-            message="Practice send finished. No TV was contacted, "
-            "because no Frame is connected yet.",
+            message=told("practice-sent"),
         )
