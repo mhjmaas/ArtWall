@@ -8,6 +8,7 @@ from typing import Any
 from playwright.sync_api import Browser, Locator, Page, Route, expect
 
 from pages.first_setup import first_visit
+from pages.language import speak, words_in
 from pages.setup import folder_row, opened_setup
 from support.files import hang_paintings, make_image
 from support.folder_walls import PHONE
@@ -124,3 +125,30 @@ def test_when_it_does_not_load_it_can_be_tried_again(
 
         expect(switch(page)).to_be_visible()
         expect(problem).to_have_count(0)
+
+
+def test_in_dutch_no_english_is_left(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    hang_paintings(art_root, 1)
+    count = "van je 4 afbeeldingen heeft een naam zoals “Paul Klee - Garden 000 (1901)"
+    detail = f"1 {count}.png”. Wat je zelf invult, gaat altijd voor."
+
+    with opened_setup(browser, art_root, tmp_path / "data") as page:
+        speak(page, "nl")
+        page.reload(wait_until="domcontentloaded")
+        row = page.locator(".pick-row")
+        read = page.get_by_role("checkbox")
+
+        expect(read).to_be_visible()
+        name = "De kunstenaar, de titel en het jaar uit bestandsnamen lezen"
+        assert words_in(row) == {name, detail}
+        read.check()
+        expect(row).to_contain_text(
+            f"{detail} Als je dit uitzet, blijft wat er gelezen is."
+        )
+        page.route("**/api/file-names", lambda route: route.fulfill(status=500))
+        read.click()
+        expect(page.get_by_role("alert")).to_have_text(
+            "Dit kon niet worden veranderd. Het verzoek is mislukt (500)."
+        )
