@@ -41,12 +41,33 @@ def test_a_work_has_everything_that_the_museum_tells(
         picture="https://iiif.example/1/full/!843,843/0/a.jpg",
         link="https://www.rijksmuseum.nl/en/collection/object/1",
         names=("Het melkmeisje", "The Milkmaid", "De keukenmeid", "De melkmeid"),
+        titles={"en": "The Milkmaid", "nl": "Het melkmeisje"},
+        descriptions={"en": "A maidservant pours milk.", "nl": "Een meisje."},
+        artist_names={"en": "Johannes Vermeer", "nl": "Johannes Vermeer"},
     )
 
 
 def test_dutch_is_better_than_nothing() -> None:
     work = read(title={"nl": "Bloemen"}, description={"nl": "Een boeket."})
     assert (work["title"], work["description"]) == ("Bloemen", "Een boeket.")
+
+
+def test_texts_and_names_have_the_language_that_the_museum_marks() -> None:
+    """The first one of each, and a number after a name is left out in both."""
+    artist = {
+        **person(""),
+        "http://www.w3.org/2004/02/skos/core#prefLabel": [
+            text("nl", "Rembrandt van Rijn (I)"),
+            text("en", "Rembrandt (I)"),
+        ],
+    }
+    work = read(
+        title=[text("nl", "Bloemen"), text("nl", "Een vaas"), "Flowers"],
+        creator=[person("anonymous"), artist],
+    )
+    assert work["titles"] == {"und": "Flowers", "nl": "Bloemen"}
+    [told] = work["artists"]
+    assert told["names"] == {"en": "Rembrandt", "nl": "Rembrandt van Rijn"}
 
 
 @pytest.mark.parametrize(

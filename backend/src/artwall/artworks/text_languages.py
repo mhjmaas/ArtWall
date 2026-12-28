@@ -8,8 +8,9 @@ from urllib.parse import urlsplit
 from artwall.artworks.origins import Origin
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
-# Wikidata, which Artwall asks for English, WikiArt, and the American museums that come
-# with Artwall. A user can give those museums another name, and then the link tells.
+# Wikidata, whose English texts Artwall shows first, WikiArt, and the American museums
+# that come with Artwall. A user can give those museums another name, and then the link
+# tells.
 _ENGLISH_SOURCES = frozenset(
     [
         "Wikidata",
@@ -30,7 +31,10 @@ def language_told(origin: Origin, chosen: str, curators: str = NOT_KNOWN) -> str
     """Return the language of a name or a text from this origin: the chosen one for what
     a user typed, that of an article in Wikipedia, English for a source that speaks
     nothing else, and otherwise that it is not known. What the Curator writes is in the
-    language that is told for it."""
+    language that is told for it.
+
+    A result of a source that marks its languages tells them itself, in
+    lookup/in_languages.py."""
     if origin.type == "user":
         return chosen
     if origin.type == "curator":

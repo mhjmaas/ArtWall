@@ -12,10 +12,16 @@ from pydantic_core import PydanticCustomError
 from artwall.artworks.origins import FILE, Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import name_key
+from artwall.artworks.told_artist import ToldArtist
 from artwall.artworks.work_texts import shown_of, texts_of
 from artwall.catalog.saving.edit import EditedFields
 from artwall.catalog.saving.texts import TEXT_FIELDS, TextField
 from artwall.core.form_input import tidy_text
+from artwall.lookup.in_languages import (
+    artist_told,
+    description_language,
+    title_language,
+)
 from artwall.lookup.recent_results import FoundResult, RecentResults
 
 
@@ -45,6 +51,8 @@ class _Values:
     collections: Mapping[str, Origin] = field(default_factory=dict)
     languages: Mapping[TextField, str] = field(default_factory=dict)
     """Of the texts, where it is known by more than the origin."""
+    artist: ToldArtist | None = None
+    """What a source tells about the artist."""
 
     @classmethod
     def by_result(cls, found: FoundResult) -> _Values:
@@ -60,6 +68,12 @@ class _Values:
             },
             origin_of=found.origin_of,
             tags={name_key(tag): found.origin for tag in result.tags},
+            languages={
+                "title": title_language(found),
+                "description": description_language(found),
+            },
+            # The user says that it is this work.
+            artist=artist_told(found, is_certain=True),
         )
 
     @classmethod
@@ -148,6 +162,12 @@ class FoundValues:
             if told and part in told.languages and self.has(part, changes.get(part)):
                 languages[part] = told.languages[part]
         return languages
+
+    def artist(self, changes: EditedFields) -> ToldArtist | None:
+        """Return what a source tells about the artist whom it gave, if one did."""
+        told = self._values_for("artist")
+        has_it = told is not None and self.has("artist", changes.get("artist"))
+        return told.artist if told and has_it else None
 
     def _origins_of(
         self,

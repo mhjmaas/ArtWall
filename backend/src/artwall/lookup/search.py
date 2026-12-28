@@ -128,17 +128,42 @@ async def with_details(
 def read_from_wikidata(source: Source, result: dict[str, Any]) -> SourceResult:
     """Read a work of Wikidata, which has its title in many languages, or the article
     of Wikipedia about it."""
-    return replace(_with_names(source, result), wikidata_id=result["id"])
+    descriptions = result.get("descriptions", {})
+    read = _with_languages(source, {**result, "descriptions": descriptions})
+    return replace(read, wikidata_id=result["id"])
 
 
 def read_from_rijksmuseum(source: Source, result: dict[str, Any]) -> SourceResult:
     """Read a work of the Rijksmuseum, which has its titles in English and Dutch."""
-    return _with_names(source, result)
+    return _with_languages(source, result)
 
 
-def _with_names(source: Source, result: dict[str, Any]) -> SourceResult:
+def _with_languages(source: Source, result: dict[str, Any]) -> SourceResult:
+    """Read a work of a source that marks the language of its texts."""
     names = tuple(filter(None, map(clean_line, result["names"])))
-    return replace(read_result(source, result), names=names)
+    # The artist of the result is the first who has a name.
+    artists = (
+        (one["id"], _cleaned(one["names"], "artist")) for one in result["artists"]
+    )
+    artist_id, artist_names = next((one for one in artists if one[1]), (None, {}))
+    return replace(
+        read_result(source, result),
+        names=names,
+        titles=_cleaned(result["titles"], "title"),
+        descriptions=_cleaned(result["descriptions"], "description"),
+        artist_names=artist_names,
+        artist_id=artist_id,
+    )
+
+
+def _cleaned(texts: dict[str, str], field: str) -> dict[str, str]:
+    """Return texts by language as read_result makes them."""
+    clean = clean_text if field == "description" else clean_line
+    return {
+        language: shortened(cleaned, MAX_LENGTHS[field])
+        for language, text in texts.items()
+        if (cleaned := clean(text))
+    }
 
 
 def read_from_wikiart(source: Source, result: dict[str, Any]) -> SourceResult:

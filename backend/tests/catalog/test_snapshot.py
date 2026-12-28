@@ -146,10 +146,11 @@ def test_collections_that_only_differ_in_letter_case_or_spaces_are_one(
     record = replace(_record("Albums/A.png", "A"), collections=names)
     catalog.replace_all([record])
 
-    edited = catalog.save_edit(record.id, ArtworkEdit({"collections": (*names, "New")}))
+    saved = catalog.save_edit(record.id, ArtworkEdit({"collections": (*names, "New")}))
 
+    assert saved is not None
+    edited = saved.record
     assert edited == catalog.get(record.id)
-    assert edited is not None
     assert edited.collections == ("Boats", "Old Harbors", "New")
     assert edited.removed_collections == ()
     assert edited.origins.collections == {"New": Origin("user")}

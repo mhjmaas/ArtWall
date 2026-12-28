@@ -73,9 +73,10 @@ def in_wikipedia(item: dict[str, Any], **titles: str) -> dict[str, Any]:
     return {**item, "sitelinks": links}
 
 
-def name(english: str) -> dict[str, Any]:
-    """Return an item that is only referred to, such as an artist or a movement."""
-    return work({"en": english}, kind=HUMAN)
+def name(english: str, **others: str) -> dict[str, Any]:
+    """Return an item that is only referred to, such as an artist or a movement, with
+    its names in other languages. That for all languages is mul."""
+    return work({"en": english, **others}, kind=HUMAN)
 
 
 BEDROOM = work(
@@ -199,12 +200,19 @@ class Wikidata:
             return {"search": self.named(query["search"][0])[:limit]}
         if action == "wbgetentities":
             props = query.get("props", ["labels|claims"])[0].split("|")
+            wikis = query.get("sitefilter", [""])[0].split("|")
             return {
                 "entities": {
                     one: {
                         "id": one,
                         **{
-                            prop: value
+                            prop: {
+                                wiki: link
+                                for wiki, link in value.items()
+                                if wikis == [""] or wiki in wikis
+                            }
+                            if prop == "sitelinks"
+                            else value
                             for prop, value in self.items[one].items()
                             if prop in props or prop == "id"
                         },

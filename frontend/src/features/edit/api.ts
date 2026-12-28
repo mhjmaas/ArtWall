@@ -1,7 +1,7 @@
 /** Saving what a user changed about an artwork, and what the form suggests. */
 
 import {
-  requestArtwork,
+  isCompleteArtwork,
   type CompleteArtwork,
   type DetailChanges,
 } from "@/lib/completeArtwork";
@@ -10,18 +10,42 @@ import { isRecord, isStringArray } from "@/lib/guards";
 import type { FoundReferences } from "./foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 
-export function saveDetails(
+/** An artwork as it was saved, and what else saving it changed. */
+export interface SavedDetails {
+  artwork: CompleteArtwork;
+  /** The names of the artists who turned out to be one, or none. */
+  oneArtistNow: string[];
+}
+
+function isSavedArtwork(
+  value: unknown,
+): value is CompleteArtwork & { one_artist_now?: string[] } {
+  return (
+    isRecord(value) &&
+    (value.one_artist_now === undefined ||
+      isStringArray(value.one_artist_now)) &&
+    isCompleteArtwork(value)
+  );
+}
+
+export async function saveDetails(
   artworkId: string,
   changes: DetailChanges,
   found: FoundReferences,
   signal: AbortSignal,
-): Promise<CompleteArtwork> {
-  return requestArtwork(`/api/art/${toAddress(artworkId)}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...changes, found }),
-    signal,
-  });
+): Promise<SavedDetails> {
+  const { one_artist_now: oneArtistNow = [], ...artwork } =
+    await requestValidated(
+      `/api/art/${toAddress(artworkId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...changes, found }),
+        signal,
+      },
+      isSavedArtwork,
+    );
+  return { artwork, oneArtistNow };
 }
 
 /** Add a style to the list of styles, which the server spells as it keeps it. */

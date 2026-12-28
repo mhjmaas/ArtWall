@@ -3,7 +3,7 @@ language: a user goes before a source, and a source before the Curator."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
 from typing import Literal, get_args
 
@@ -82,9 +82,11 @@ def curated(
     record: ArtworkRecord,
     found: Mapping[OriginField, tuple[str | int, Origin]],
     language: str,
+    titles: Mapping[str, str] | None = None,
 ) -> ArtworkRecord:
     """Return a work with the texts among what the Curator found, none of which a user
-    typed before. The language is the one that the Curator writes in.
+    typed before. The language is the one that the Curator writes in. Titles has those of
+    the match in every language that its source marks.
 
     After another match, everything else that the work has is outdated, but not what a
     user typed or a file told: it stays, and is about another work."""
@@ -94,13 +96,25 @@ def curated(
         if part in found:
             value, origin = found[part]
             told = language_told(origin, record.shown_in, curators=language)
-            text = Text(str(value), origin)
-            changed = with_text(texts, told, text)
-            texts = _without_earlier(changed, told) if is_another else changed
+            now = (titles if part == "title" else None) or {told: str(value)}
+            for one, text in now.items():
+                if one != NOT_KNOWN or not _has_already(texts, text, origin):
+                    texts = with_text(texts, one, Text(text, origin))
+            if is_another:
+                texts = _without_earlier(texts, now.keys())
         elif is_another and not _has_a_users(record, part):
             texts = {one: _of_earlier(text) for one, text in texts.items()}
         record = with_texts(record, part, texts)
     return record
+
+
+def _has_already(texts: Texts, text: str, origin: Origin) -> bool:
+    """Tell whether a source gave the same words before, in a language that is known."""
+    return any(
+        (one.text, one.origin) == (text, origin)
+        for language, one in texts.items()
+        if language != NOT_KNOWN
+    )
 
 
 def _is_another_match(
@@ -145,15 +159,15 @@ def _of_earlier(text: Text) -> Text:
     return text if text.origin.type == "file" else replace(text, outdated=True)
 
 
-def _without_earlier(texts: Texts, language: str) -> dict[str, Text]:
-    """Return the texts with that of another match in its language.
+def _without_earlier(texts: Texts, languages: Collection[str]) -> dict[str, Text]:
+    """Return the texts with those of another match in its languages.
 
-    A text of an earlier one that goes before it in every language would hide it, so
+    A text of an earlier one that goes before them in every language would hide them, so
     that goes: an English one, and any when the language of the new one is not
     known."""
-    kept = {language: texts[language]}
+    kept = {language: texts[language] for language in languages}
     for one, other in texts.items():
-        if language != NOT_KNOWN and one not in (language, ENGLISH):
+        if one not in (*kept, ENGLISH) and set(languages) != {NOT_KNOWN}:
             kept[one] = _of_earlier(other)
     return kept
 

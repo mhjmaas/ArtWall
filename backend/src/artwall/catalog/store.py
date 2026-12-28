@@ -45,6 +45,7 @@ from artwall.catalog.saving.choices import EVERYTHING, Choices
 from artwall.catalog.saving.curation import Curation
 from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.saving.works import (
+    SavedEdit,
     keep_curator_steps,
     save_curation,
     save_edit,
@@ -402,8 +403,9 @@ class Catalog:
         with self._saving() as connection:
             return keep_curator_steps(connection, artwork_id, steps)
 
-    def save_edit(self, artwork_id: str, edit: ArtworkEdit) -> ArtworkRecord | None:
-        """Save what a user changed, and return the artwork, or None if unknown.
+    def save_edit(self, artwork_id: str, edit: ArtworkEdit) -> SavedEdit | None:
+        """Save what a user changed, and return what became of the artwork, or None if
+        unknown.
 
         The file may have changed since, so a former Artwork ID will do. What is kept
         for each snapshot is worked out again when it is next read.

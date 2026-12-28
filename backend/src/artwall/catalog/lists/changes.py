@@ -7,10 +7,11 @@ writing any."""
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 
 from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName
+from artwall.artworks.starter_lists import EntryType, ListName
 from artwall.artworks.texts import Text, Texts, combined, with_text
 from artwall.catalog.lists.entries import forget_earlier_name
 from artwall.catalog.lists.ids import Entry, find_unlisted, forget_unlisted, go_on_as
@@ -34,7 +35,7 @@ def rename_entry(
     language = shown_language(connection)
     after = with_text(before, language, Text(tidy_name(name), USER))
     replace_texts(connection, entry.id, EntryTexts(after, texts.sentences))
-    _remember_lost(connection, list_name, before, after, entry.id)
+    remember_lost(connection, list_name, _all(before), _all(after), entry.id)
     forget_earlier_name(connection, list_name, name)
     connection.execute("UPDATE list_entries SET by_user = 1 WHERE id = ?", (entry.id,))
 
@@ -51,7 +52,7 @@ def combine_entries(
     sentences = combined(ours.sentences, theirs.sentences, chosen)
     go_on_as(connection, entry.id, target.id)
     replace_texts(connection, target.id, EntryTexts(names, sentences))
-    _remember_lost(connection, list_name, theirs.names, names, target.id)
+    remember_lost(connection, list_name, _all(theirs.names), _all(names), target.id)
     for one in names.values():
         forget_earlier_name(connection, list_name, one.text)
     connection.execute("UPDATE list_entries SET by_user = 1 WHERE id = ?", (target.id,))
@@ -79,24 +80,27 @@ def remove_entry(
         "UPDATE earlier_names SET entry_id = NULL WHERE entry_id = ?", (entry.id,)
     )
     names = read_texts(connection, [entry.id])[entry.id].names
-    _remember_lost(connection, list_name, names, {}, None)
+    remember_lost(connection, list_name, _all(names), [], None)
     connection.execute("UPDATE list_entries SET listed = 0 WHERE id = ?", (entry.id,))
     forget_unlisted(connection)
 
 
-def _remember_lost(
+def remember_lost(
     connection: sqlite3.Connection,
-    list_name: ListName,
-    before: Texts,
-    after: Texts,
+    list_name: EntryType,
+    before: Iterable[str],
+    after: Iterable[str],
     now: int | None,
 ) -> None:
     """Remember which entry has the names now that an entry had before and lacks after,
     or that none has."""
-    kept = {name_key(one.text) for one in after.values()}
-    lost = {name_key(one.text) for one in before.values()} - kept
+    lost = {name_key(name) for name in before} - {name_key(name) for name in after}
     connection.executemany(
         "INSERT OR REPLACE INTO earlier_names (list_name, name_key, entry_id)"
         " VALUES (?, ?, ?)",
         [(list_name, key, now) for key in lost],
     )
+
+
+def _all(names: Texts) -> list[str]:
+    return [one.text for one in names.values()]

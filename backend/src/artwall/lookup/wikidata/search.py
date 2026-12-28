@@ -29,11 +29,11 @@ from artwall.lookup.wikidata.items import (
     GENRE,
     KIND,
     MOVEMENT,
-    label_of,
     own_details,
     referred_ids,
     unique,
 )
+from artwall.lookup.wikidata.names import ARTICLES, label_of, names_of
 
 MAX_WORKS = 5
 MAX_NAMES = 50
@@ -93,7 +93,9 @@ async def works_of(
     if not ids:
         return []
     api = f"{sites.wikidata}/w/api.php"
-    items = await entities_of(fetch, api, ids, "labels|claims", "details")
+    items = await entities_of(
+        fetch, api, ids, "labels|claims", "details", articles=ARTICLES
+    )
     works = [
         item
         for one in ids
@@ -107,7 +109,9 @@ async def works_of(
         for one in referred_ids(item, prop)
     )[:MAX_NAMES]
     names = (
-        await entities_of(fetch, api, referred, "labels", "names") if referred else {}
+        await entities_of(fetch, api, referred, "labels", "names", articles=ARTICLES)
+        if referred
+        else {}
     )
 
     def named(item: dict[str, Any], prop: str) -> list[str]:
@@ -117,6 +121,10 @@ async def works_of(
         {
             **own_details(item, sites),
             "artist": named(item, CREATOR),
+            "artists": [
+                {"id": one, "names": names_of(names.get(one))}
+                for one in referred_ids(item, CREATOR)
+            ],
             "style": named(item, MOVEMENT),
             "tags": [*named(item, GENRE), *named(item, DEPICTS)],
         }

@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from artwall.lookup.source import WikidataSites
 from artwall.lookup.wikidata.asking import value_at
+from artwall.lookup.wikidata.names import label_of, labels_of, titles_of
 
 PICTURE_WIDTH = 500
 """One of the widths that Commons keeps ready, at most 843 as for other sources."""
@@ -21,8 +22,6 @@ GENRE = "P136"
 DEPICTS = "P180"
 IMAGE = "P18"
 KIND = "P31"
-LANGUAGES = ("en", "mul")
-"""For titles and names, before any other language that an item has."""
 
 
 def own_details(item: dict[str, Any], sites: WikidataSites) -> dict[str, Any]:
@@ -30,7 +29,8 @@ def own_details(item: dict[str, Any], sites: WikidataSites) -> dict[str, Any]:
     return {
         "id": item.get("id"),
         "title": label_of(item),
-        "names": _names(item),
+        "titles": titles_of(item),
+        "names": labels_of(item),
         "year": _year(item),
         "picture": [
             f"{sites.commons}/wiki/Special:FilePath/{quote(file, safe='')}"
@@ -64,28 +64,6 @@ def referred_ids(item: dict[str, Any], prop: str) -> list[str]:
 
 def _texts(item: dict[str, Any], prop: str) -> list[str]:
     return [value for value in _values(item, prop) if isinstance(value, str)]
-
-
-def label_of(item: object) -> str:
-    """Return the label in English when there is one, or else in any language."""
-    labels = value_at(item, "labels")
-    if not isinstance(labels, dict):
-        return ""
-    preferred = [labels.get(language) for language in LANGUAGES]
-    for label in [*preferred, *labels.values()]:
-        if isinstance(text := value_at(label, "value"), str) and text.strip():
-            return text
-    return ""
-
-
-def _names(item: object) -> list[str]:
-    """Return the labels in every language, each once."""
-    labels = value_at(item, "labels")
-    texts = (
-        value_at(label, "value")
-        for label in (labels.values() if isinstance(labels, dict) else ())
-    )
-    return unique(text for text in texts if isinstance(text, str))
 
 
 def _year(item: dict[str, Any]) -> list[str]:

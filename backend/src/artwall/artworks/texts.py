@@ -147,3 +147,20 @@ def combined(ours: Texts, theirs: Texts, chosen: str) -> dict[str, Text]:
         language: text if language in ours else _after(text, theirs, both)
         for language, text in both.items()
     }
+
+
+def united(ours: Texts, theirs: Texts) -> dict[str, Text]:
+    """Return the texts of two things that turned out to be one, in every language that
+    either has. Where both have one, a user goes before a source or a file, and the
+    Curator comes last; otherwise ours stays."""
+    both = {**theirs, **ours}
+    for language in ours.keys() & theirs.keys():
+        both[language] = min(ours[language], theirs[language], key=_rank)
+    return {
+        language: _after(text, ours if text is ours.get(language) else theirs, both)
+        for language, text in both.items()
+    }
+
+
+def _rank(text: Text) -> int:
+    return {"user": 0, "curator": 2}.get(text.origin.type, 1)

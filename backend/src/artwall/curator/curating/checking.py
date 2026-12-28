@@ -152,6 +152,8 @@ class _Checking:
             tags=dict.fromkeys(tags, CURATOR),
             collections=dict.fromkeys(collections, CURATOR),
             suggestions=self._new_entries(),
+            titles=match.titles if match else {},
+            artist=match.artist if match else None,
             match=candidate(match.found) if match else None,
             match_not_confirmed=bool(match and match.not_confirmed),
             candidates=() if match else self._considered(),

@@ -38,7 +38,11 @@ def checked_details(
     if details.style and (stored is None or details.style != stored.style):
         changes["style"] = _accepted_style(catalog, found, details)
     return ArtworkEdit(
-        changes, found.origins(changes), details.language, found.languages(changes)
+        changes,
+        found.origins(changes),
+        details.language,
+        found.languages(changes),
+        found.artist(changes),
     )
 
 

@@ -45,6 +45,8 @@ class NamesFromFiles:
         was removed."""
         key = name_key(name)
         found = find_one(self._connection, list_name, name, with_earlier=True)
+        if list_name == "artist":
+            return found
         if found is not None and found.listed and name_key(found.name) == key:
             return found
         return self._earlier.get((list_name, key), found)

@@ -13,6 +13,7 @@ from collections.abc import Iterable
 
 from artwall.artworks.artist_names import is_shouted
 from artwall.artworks.origins import Origin
+from artwall.artworks.same_artist import keys_given
 from artwall.artworks.search_text import name_key
 from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import Text, text_to_show, with_text
@@ -68,7 +69,9 @@ def _spell(
     names = read_texts(connection, [artist_id])[artist_id].names
     same = {one: text for one, text in names.items() if name_key(text.text) == key}
     if typed_in is None and (
-        any(text.origin.type == "user" for text in same.values())
+        # The work has an artist whom only the Curator calls so.
+        key not in keys_given(names)
+        or any(text.origin.type == "user" for text in same.values())
         or (is_shouted(name) and not is_shouted(shown))
     ):
         return
@@ -124,4 +127,5 @@ def forget_unused_artists(
         )
     ]
     connection.executemany("DELETE FROM list_entries WHERE id = ?", gone)
-    connection.executemany("DELETE FROM entry_texts WHERE entry_id = ?", gone)
+    for table in ("entry_texts", "earlier_names"):
+        connection.executemany(f"DELETE FROM {table} WHERE entry_id = ?", gone)

@@ -2,7 +2,7 @@ import type { Origin } from "@/lib/completeArtwork";
 import { named, opening } from "@/lib/language/sources/en";
 import { english } from "@/lib/language/writing";
 
-const { counted, number, plural } = english;
+const { all, counted, number, plural } = english;
 
 /** What the form took from a result. */
 export interface TakenCounts {
@@ -139,6 +139,9 @@ export const en = {
   back: "Back",
   save: "Save details",
   saved: "Details saved.",
+  /** After a source told that artists with these names are the same person. */
+  savedAsOneArtist: (names: string[]) =>
+    `Details saved. ${all(names)} are one artist now.`,
   noChanges: "No changes yet",
   gone: "This artwork is no longer in your art folder, so its details cannot be saved.",
   notSaved: (why: string) =>

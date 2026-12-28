@@ -74,7 +74,7 @@ async def search_wikipedia(
     return [
         {
             **work,
-            "description": articles[work["id"]].get("extract"),
+            **_introduction(articles[work["id"]]),
             "link": article_link(
                 sites, SEARCHED_LANGUAGE, str(articles[work["id"]].get("title"))
             ),
@@ -89,6 +89,12 @@ def pages_of(answer: object) -> list[dict[str, Any]]:
     if not isinstance(pages, list):
         return []
     return [page for page in pages if isinstance(page, dict)]
+
+
+def _introduction(page: dict[str, Any]) -> dict[str, Any]:
+    text = page.get("extract")
+    told = {SEARCHED_LANGUAGE: text} if isinstance(text, str) else {}
+    return {"description": text, "descriptions": told}
 
 
 def _place(page: dict[str, Any]) -> int:

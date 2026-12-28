@@ -1,0 +1,107 @@
+"""What becomes of the names of an artist when a source tells more of them, and when two
+artists turn out to be one. Nothing here can be undone by a user, so in doubt two artists
+stay two."""
+
+from __future__ import annotations
+
+from artwall.artworks.artist_names import is_shouted, written_out
+from artwall.artworks.search_text import name_key
+from artwall.artworks.texts import (
+    Text,
+    Texts,
+    language_shown,
+    text_to_show,
+    united,
+    with_text,
+)
+from artwall.artworks.told_artist import ToldArtist
+from artwall.languages.offered import NOT_KNOWN
+
+Names = dict[str, Text]
+
+
+def keys_given(names: Texts) -> set[str]:
+    """Return the keys of the names that somebody else than the Curator gave. What only
+    the Curator made of a name never tells who an artist is."""
+    return {
+        name_key(one.text) for one in names.values() if one.origin.type != "curator"
+    }
+
+
+def is_told_artist(names: set[str], told: ToldArtist) -> bool:
+    """Tell whether an artist with names of these keys has one of those that a source
+    tells, however it is written."""
+    if names & {name_key(name) for name in told.names.values()}:
+        return True
+    written = {written_out(name) for name in told.names.values()} - {()}
+    return any(written_out(name) in written for name in names)
+
+
+def typed_apart(ours: Texts, theirs: Texts) -> bool:
+    """Tell whether a user typed different names for two artists in one language. A name
+    whose language is not known can be in any."""
+    return any(
+        name_key(one.text) != name_key(other.text)
+        for language, one in ours.items()
+        for other_language, other in theirs.items()
+        if one.origin.type == other.origin.type == "user"
+        and (language == other_language or NOT_KNOWN in (language, other_language))
+    )
+
+
+def with_names_told(
+    names: Texts, told: ToldArtist, chosen: str, *, gave_the_artist: bool
+) -> Names:
+    """Return the names of an artist with those of a source in the languages without one,
+    or where only the Curator made one.
+
+    Unless the source gave the work its artist, the name that shows goes on to show."""
+    keys = {name_key(name) for name in told.names.values()}
+    # One that this source gave before anybody told its language.
+    kept = {
+        language: one
+        for language, one in names.items()
+        if language in told.names
+        or one.origin != told.origin
+        or name_key(one.text) not in keys
+    }
+    for language, name in told.names.items():
+        there = kept.get(language)
+        if language == NOT_KNOWN and name_key(name) in keys_given(kept):
+            continue
+        if there is None or there.origin.type == "curator":
+            kept = with_text(kept, language, Text(name, told.origin))
+    return _still_showing(names, kept, chosen, is_replaced=gave_the_artist)
+
+
+def names_of_one(ours: Texts, theirs: Texts, chosen: str) -> Names:
+    """Return the names of two artists who are one. In a language in which both have a
+    name, that of a user stays, and then ours."""
+    both = united(ours, theirs)
+    shown = theirs.get(NOT_KNOWN)
+    if shown is not None and shown.origin.type == "user":
+        both = _still_showing(theirs, both, chosen, is_replaced=True)
+    return _still_showing(ours, both, chosen, is_replaced=True)
+
+
+def _still_showing(
+    before: Texts, after: Names, chosen: str, *, is_replaced: bool
+) -> Names:
+    """Return the names with the one that showed before in the chosen language, when that
+    was in a language that is not known and others go before it now. That is for what a
+    user typed, for another way to write the same name, and for a name that nothing
+    replaced."""
+    if language_shown(before, chosen) != NOT_KNOWN:
+        return after
+    showed, shows = before[NOT_KNOWN], text_to_show(after, chosen)
+    if showed.text == shows:
+        return after
+    there = after.get(chosen)
+    if there is not None and there.origin.type == "user":
+        return after
+    is_same = written_out(showed.text) == written_out(shows)
+    if is_same and is_shouted(showed.text) and not is_shouted(shows):
+        return after
+    if showed.origin.type == "user" or is_same or not is_replaced:
+        return with_text(after, chosen, Text(showed.text, showed.origin))
+    return after

@@ -12,12 +12,15 @@ from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import USER, Origin
 from artwall.artworks.texts import Text, with_text
+from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 from artwall.catalog.saving.curation import Curation
 from artwall.catalog.snapshot import advance_snapshot
 from support.edit_requests import detail
+from support.language_requests import speak
 
 WIKIDATA = Origin("source", "Wikidata", "https://www.wikidata.org/wiki/Q1")
+RIJKSMUSEUM = Origin("source", "Rijksmuseum", "https://id.rijksmuseum.nl/1")
 
 
 @contextmanager
@@ -48,6 +51,14 @@ def call_artist(
         advance_snapshot(connection)
 
 
+def forget_the_language(client: TestClient, artist: str) -> None:
+    """Have the name of an artist be one from before Artwall kept languages."""
+    with catalog_of(client) as connection:
+        connection.execute(
+            "UPDATE entry_texts SET language = 'und' WHERE text = ?", (artist,)
+        )
+
+
 def stored_names(client: TestClient) -> list[dict[str, tuple[str, str]]]:
     """Return the names of every artist that the catalog keeps, by language, each with
     who gave it, in the order in which they were added."""
@@ -70,6 +81,13 @@ def artists(client: TestClient) -> dict[str | None, int]:
     return {one["name"]: one["count"] for one in options}
 
 
+def in_dutch(client: TestClient) -> dict[str | None, int]:
+    speak(client, "nl")
+    found = artists(client)
+    speak(client, "en")
+    return found
+
+
 def groups(client: TestClient, **filters: Any) -> list[tuple[str | None, int]]:
     """Return the groups of the wall by artist, in their order."""
     params = {"group": "artist", **filters}
@@ -80,6 +98,38 @@ def groups(client: TestClient, **filters: Any) -> list[tuple[str | None, int]]:
 def by_user(name: str) -> tuple[str, str]:
     """Return what stored_names tells of a name that a user gave."""
     return name, USER.type
+
+
+def told_by_wikidata(number: int, certain: bool = True, **names: str) -> ToldArtist:
+    """Return what Wikidata tells about the artist with this number, by a match that is
+    one work of theirs."""
+    link = f"https://www.wikidata.org/wiki/Q{number}00"
+    origin = Origin("source", "Wikidata", link)
+    return ToldArtist(names, origin, f"Q{number}", certain)
+
+
+def from_museum(certain: bool = True, **names: str) -> ToldArtist:
+    """Return what a source without IDs tells."""
+    return ToldArtist(names, RIJKSMUSEUM, None, certain)
+
+
+def match_artist(
+    client: TestClient, path: str, told: ToldArtist, artist_as: str | None = None
+) -> str:
+    """Let the Curator match a work, and return the name of its artist that shows. Where
+    the Curator chose an artist of the art, that is told as artist_as."""
+    name = artist_as or next(iter(told.names.values()))
+    found = Curation(
+        "curated",
+        "Found it.",
+        fields={"artist": (name, told.origin)},
+        match_not_confirmed=not told.is_certain,
+        artist=told,
+    )
+    catalog = client.app.state.catalog  # type: ignore[attr-defined]
+    catalog.save_curation(detail(client, path)["id"], found)
+    shown: str = detail(client, path)["artist"]
+    return shown
 
 
 def curate_artist(client: TestClient, path: str, artist: str, origin: Origin) -> str:

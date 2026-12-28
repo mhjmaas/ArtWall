@@ -25,12 +25,25 @@ def api_address(api: str, **parameters: object) -> str:
 
 
 async def entities_of(
-    fetch: Fetch, api: str, ids: list[str], props: str, label: str, *, keep: bool = True
+    fetch: Fetch,
+    api: str,
+    ids: list[str],
+    props: str,
+    label: str,
+    *,
+    articles: str = "",
+    keep: bool = True,
 ) -> dict[str, Any]:
-    """Return the items by their IDs, in one request. The answer is not kept for the
-    next time when told so, because it can be long."""
+    """Return the items by their IDs, in one request. Articles names the Wikipedias of
+    which it tells the titles too. The answer is not kept for the next time when told so,
+    because it can be long."""
+    which = (
+        {"props": f"{props}|sitelinks", "sitefilter": articles}
+        if articles
+        else {"props": props}
+    )
     answer = await fetch(
-        api_address(api, action="wbgetentities", ids="|".join(ids), props=props),
+        api_address(api, action="wbgetentities", ids="|".join(ids), **which),
         label,
         usable=answered if keep else _not_kept,
     )

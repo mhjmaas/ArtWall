@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True)
@@ -21,6 +22,15 @@ class SourceResult:
     """The page about it, for people."""
     names: tuple[str, ...] = ()
     """Its titles in every language, when the source tells them."""
+    titles: Mapping[str, str] = field(default_factory=dict)
+    """Its titles by language, as far as the source marks that, the one that it shows
+    first. in_languages.py tells which of them a work keeps."""
+    descriptions: Mapping[str, str] = field(default_factory=dict)
+    """Its descriptions by language, likewise."""
+    artist_names: Mapping[str, str] = field(default_factory=dict)
+    """The names of its artist by language, likewise."""
+    artist_id: str | None = None
+    """The item of its artist in Wikidata, when the source tells it."""
     details_id: str | None = None
     """What to ask its other details by, when the search did not ask for them."""
     wikidata_id: str | None = None

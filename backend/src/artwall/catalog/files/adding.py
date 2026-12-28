@@ -48,6 +48,7 @@ from artwall.catalog.saving.edit import (
     spelled_as_listed,
     with_changes,
 )
+from artwall.catalog.saving.works import settle_edited_artist
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.language import shown_language
@@ -188,6 +189,7 @@ def _hang(
     if "artist" in edit.changes:
         origin = work.origins.fields.get("artist", USER)
         spell_as_user(connection, work.id, work.artist, origin, language=work.shown_in)
+    settle_edited_artist(connection, work, edit)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
     if work.curation_status == "not-curated" and was_started(connection):

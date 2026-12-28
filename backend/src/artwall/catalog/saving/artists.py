@@ -54,12 +54,17 @@ def read_alike_artists(connection: sqlite3.Connection) -> AlikeArtists:
     return AlikeArtists(dict.fromkeys(names.values()), others)
 
 
-def _other_names(connection: sqlite3.Connection) -> dict[int, tuple[str, ...]]:
-    """Return the names that artists have beside the one that shows, by their IDs."""
+def _other_names(
+    connection: sqlite3.Connection, *, by_the_curator: bool = True
+) -> dict[int, tuple[str, ...]]:
+    """Return the names that artists have beside the one that shows, by their IDs, also
+    those that only the Curator gave unless told otherwise."""
     found: defaultdict[int, list[str]] = defaultdict(list)
     for artist_id, name in connection.execute(
         "SELECT DISTINCT id, text FROM entry_texts JOIN list_entries ON id = entry_id"
         " WHERE list_name = 'artist' AND part = 'name' AND text != name"
+        " AND (? OR json_extract(origin, '$.type') != 'curator')",
+        (by_the_curator,),
     ):
         found[artist_id].append(name)
     return {artist_id: tuple(names) for artist_id, names in found.items()}
@@ -135,7 +140,8 @@ def read_known_artists(connection: sqlite3.Connection, without: str) -> KnownArt
         " ORDER BY works DESC, name",
         (without,),
     ).fetchall()
-    others = _other_names(connection)
+    # A name that only the Curator gave never tells that a match is by the same artist.
+    others = _other_names(connection, by_the_curator=False)
     return KnownArtists(
         KnownArtist(
             name,

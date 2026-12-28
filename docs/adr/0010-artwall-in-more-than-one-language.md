@@ -48,13 +48,13 @@ An artist was text on each work. Now each is one entry for all of their works, w
 
 - **Who said that a work is by Bosch is kept with the work, and who gave a name of Bosch with the name.** These are two origins: a user can say that a work is by an artist whose name a source gave.
 - **Another name on a work is another artist for that work alone**, in every language: the one in the art who has the name, in any language, or else a new one. A user who types a name only looks at this work, so nothing else may change. No artist counts in every language too.
-- **Two artists are never made one by their names**, also when they show the same one: there were two painters called Jan Brueghel. A name in other capitals is no other name, and was the same filter already.
+- **Two artists are never made one by their names alone**, also when they show the same one: there were two painters called Jan Brueghel. Only [a source](#names-from-the-sources) can show that they are one. A name in other capitals is no other name, and was the same filter already.
 - **One name in other capitals corrects the artist**, and so all of their works. What a user saves now wins, typed or taken over from a source, also over what a user typed before, because it is what they see and want at that moment. What the Curator finds never changes the spelling of a user.
 - **Who shows a name goes before who only has it in another language**, also for the Curator.
 - **Every name of an artist counts for good**, also one whose language is not known. In the lists such a name gives way, because a user can want it for a new tag. Nobody gives the name of an artist to another one.
 - **The language of a new name** is the chosen one when a user typed it, English when it comes from Wikidata, WikiArt, or an American museum that Artwall brings, and otherwise not known (`artworks/text_languages.py`). The upgrade goes by the same rule. A name that such a source gave to one work is English on all of them.
 - **An artist goes with their last work**, missing work, or saved search, because no list offers them. So the filters have nobody without works, and the catalog no names that nobody can find.
-- **An artist can keep the ID that Wikidata has for them**, which nothing fills in yet.
+- **An artist keeps the ID that Wikidata has for them**, which [a match](#names-from-the-sources) fills in.
 - **A search looks for artists among the names of the entries**, in every language, and for titles in the works. So another name for an artist writes no work. An index with all that a search looks at makes up for looking in two places: with 50,000 works a search takes little more than half as long as before, and publishing a scan 11% longer.
 
 ## The chosen language
@@ -96,6 +96,26 @@ The title, the description, and the Curator's notes of a work are rows by work a
 - **The short reasons of the Curator** have their words by language inside the codes and the results that they belong to, and not in rows. They are replaced as a whole with each run, so they need no origin and are never outdated.
 - **The text to search in** has the title that shows in English, whatever the chosen language is, because a switch writes no work.
 - **The upgrade guesses only where it is nearly sure:** what the Curator wrote and what English sources gave is English, and a text from Wikipedia has the language of its link. What was typed, or came from a file or any other source, is not known. A description that was emptied counts as empty in English, because that was the language of Artwall.
+
+## Names from the sources
+
+Wikidata and the Rijksmuseum answer with the names of most well-known works and artists in many languages. Artwall keeps them at a match for every language that it offers, whichever one is chosen, and no model decides about them (`lookup/in_languages.py`). That takes no more requests than before.
+
+- **The title of the article in Wikipedia goes before the label in Wikidata**, without a last part in parentheses, because a label often repeats the English title or describes the painting: "Het slavenschip" and not "The Slave Ship". The same goes for the names of artists.
+- **English is the exception:** there the label counts, as it always did. So whoever only uses English sees the same titles and artists as before.
+- **A title that is the same in another language is left out**, because it can be an original title that nobody translated, and the Curator can decide that better. It is only compared with English, German, French, Spanish, Italian, the languages that Artwall offers, and the one for all languages. Small languages take over titles from larger ones: of 200 well-known paintings, comparing with every language would lose 7 Dutch titles, such as "De Nachtwacht", "Het melkmeisje", and "De sterrennacht".
+- **A title for all languages** (`mul`) is in a language that is not known. Beside a title in another language it counts as English, or that other one would show in its place.
+- **A match always gives a title**, the one that Artwall showed before.
+
+**Two artists become one without asking** when a source shows that they are the same person (`catalog/lists/same_artist.py`). That cannot be undone, so in doubt they stay two:
+
+- **The same ID in Wikidata** shows it. Different IDs show that they are two, also with the same name. Then a work that is matched with the one does not go to the other.
+- **Exactly the name of the one, which a source has for the other,** shows it too: when Wikidata calls Hieronymus Bosch "Jheronimus Bosch" in Dutch, and the art has both. That both have one name already shows nothing. Neither does a name that two people in Wikidata have, or one of an artist whose other name says that it is the son, the second of that name, or a follower.
+- **Only a confirmed match shows it**, or a user who takes the artist over from a result. Another match gives names, but no ID, and it leaves out a name that somebody else has.
+- **What only the Curator said never does:** neither a name that it gave, nor that the artist of a match is one that the art has under another name.
+- **Two for whom a user typed different names in one language stay two.** A name whose language is not known can be in any language, so it counts for each.
+- **No name is lost.** In a language where both have one, that of a user stays, then that of the artist whom a user just chose, and otherwise that of the one who was there first. The other one still leads to the artist, from files, sources, addresses, and what a user types (`earlier_names`).
+- **A name that a user typed goes on to show**, also when nobody knew its language and the source has one in English.
 
 ## Considered options
 

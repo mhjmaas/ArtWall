@@ -18,6 +18,7 @@ from artwall.artworks.origins import (
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
+from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.spelling import by_shown_name, shown_names
 from artwall.catalog.saving.texts import TEXT_FIELDS, TextField, edited
@@ -68,6 +69,8 @@ class ArtworkEdit:
     found_in: Mapping[TextField, str] = field(default_factory=dict)
     """The languages of the texts that they looked up, where those are known by more than
     their origins."""
+    artist: ToldArtist | None = None
+    """What the source tells about an artist whom they looked up."""
 
 
 @dataclass(frozen=True)

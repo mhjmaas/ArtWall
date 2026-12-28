@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import Value
 from artwall.catalog.saving.what_stays import why_it_stays
@@ -26,6 +27,7 @@ from artwall.curator.tools.details import with_details, with_details_if_quick
 from artwall.curator.tools.references import reference_in
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.workbench import Workbench
+from artwall.lookup.in_languages import artist_told, titles_to_keep
 from artwall.lookup.recent_results import FoundResult
 
 ONLY_A_LEAD = (
@@ -42,6 +44,10 @@ class Match:
     found: FoundResult
     fields: dict[OriginField, tuple[Value, Origin]]
     """The title, artist, and year that it gives the work."""
+    titles: dict[str, str] = field(default_factory=dict)
+    """The titles that the work keeps, by language."""
+    artist: ToldArtist | None = None
+    """What the source tells about the artist."""
     not_confirmed: tuple[ToldCode, ...] = ()
     """What Artwall has to tell when Artwall did not recognize the work in it."""
     was_not_recognized: bool = False
@@ -94,6 +100,8 @@ async def match_of(
     return Match(
         found,
         fields,
+        titles=titles_to_keep(found),
+        artist=artist_told(found, is_certain=not not_confirmed),
         not_confirmed=not_confirmed,
         was_not_recognized=was_not_recognized(workbench, record.id, (before, found)),
         about_title=about_title,

@@ -18,6 +18,7 @@ from artwall.artworks.reasons import with_language
 from artwall.artworks.record import ArtworkRecord, Candidate, CurationStatus
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
+from artwall.artworks.told_artist import ToldArtist
 from artwall.artworks.work_texts import values_of
 from artwall.catalog.saving.choices import EVERYTHING, Choices
 from artwall.catalog.saving.texts import TEXT_FIELDS, curated, with_notes
@@ -65,7 +66,7 @@ class Curation:
     status: Curated
     # Plain text, which the Curator's tool has checked.
     notes: str
-    # New values with their origins.
+    # New values with their origins, as they are in the language that a source shows first.
     fields: Mapping[OriginField, tuple[Value, Origin]] = field(default_factory=dict)
     tags: Mapping[str, Origin] = field(default_factory=dict)
     collections: Mapping[str, Origin] = field(default_factory=dict)
@@ -75,6 +76,10 @@ class Curation:
     candidates: tuple[Candidate, ...] = ()
     # The result that it found the same work, which only a report shows.
     match: Candidate | None = None
+    # The titles of the match by language, with the one among the fields.
+    titles: Mapping[str, str] = field(default_factory=dict)
+    # What its source tells about the artist.
+    artist: ToldArtist | None = None
     # New entries for the lists.
     suggestions: tuple[Suggested, ...] = ()
     # What Artwall tells below the notes.
@@ -242,7 +247,7 @@ def apply_curation(
     status = _status(earlier or record.curation_status, curation, choices)
     kept = _without_the_curators(record, curation, choices, switched_off or {})
     changed = _with_new_values(
-        curated(kept, fields, curation.language),
+        curated(kept, fields, curation.language, curation.titles),
         {name: one for name, one in fields.items() if name not in TEXT_FIELDS},
         tags,
         collections,

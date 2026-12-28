@@ -5,11 +5,14 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Sequence
+from dataclasses import replace
+from typing import NamedTuple
 
 from artwall.artworks.origins import USER
 from artwall.artworks.record import ArtworkRecord, without_path
 from artwall.catalog.lists.artists import spell_as_source, spell_as_user
 from artwall.catalog.lists.entries import switched_off
+from artwall.catalog.lists.same_artist import settle_artist
 from artwall.catalog.lists.spelling import in_shown_names
 from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.queries import find_row, read_artwork
@@ -56,11 +59,19 @@ def keep_curator_steps(
     return True
 
 
+class SavedEdit(NamedTuple):
+    """An artwork as it is after a user changed it."""
+
+    record: ArtworkRecord
+    one_artist_now: tuple[str, ...] = ()
+    """The names of the artists whom saving it made one."""
+
+
 def save_edit(
     connection: sqlite3.Connection, artwork_id: str, edit: ArtworkEdit
-) -> ArtworkRecord | None:
-    """Save what a user changed as a new snapshot, and return the artwork, or None if
-    unknown."""
+) -> SavedEdit | None:
+    """Save what a user changed as a new snapshot, and return what became of it, or None
+    if the artwork is unknown."""
     row = find_row(connection, artwork_id)
     if row is None:
         return None
@@ -73,9 +84,24 @@ def save_edit(
         spell_as_user(
             connection, record.id, record.artist, origin, language=record.shown_in
         )
+    one_now = settle_edited_artist(connection, record, edit)
     advance_snapshot(connection)
     tidy(connection, record.id)
-    return read_artwork(connection, record.id)
+    saved = read_artwork(connection, record.id)
+    return saved and SavedEdit(saved, one_now)
+
+
+def settle_edited_artist(
+    connection: sqlite3.Connection, record: ArtworkRecord, edit: ArtworkEdit
+) -> tuple[str, ...]:
+    """Keep what a source tells about the artist whom a user took over from it, for a
+    work that is stored. Return the names of the artists who became one by that."""
+    if edit.artist is None or record.artist is None:
+        return ()
+    settled = settle_artist(
+        connection, record.id, record.artist, edit.artist, chosen_by_user=True
+    )
+    return settled.one_now
 
 
 def save_curation(
@@ -110,6 +136,9 @@ def save_curation(
     if record.artist != before.artist:
         origin = record.origins.fields["artist"]
         spell_as_source(connection, record.id, record.artist, origin)
+    if curation.artist and record.artist and "details" in choices.parts:
+        settled = settle_artist(connection, record.id, record.artist, curation.artist)
+        record = replace(record, artist=settled.name)
     if publish:
         advance_snapshot(connection)
     leave_queue(connection, record.id)

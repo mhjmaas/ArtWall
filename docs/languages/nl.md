@@ -186,6 +186,7 @@ The first filter is the title, and the others stand below it. Only the first wor
 | Another name for an artist | Same artist as Hieronymus Bosch? **Yes, the same** | Dezelfde kunstenaar als Hieronymus Bosch? **Ja, dezelfde** |
 | After pressing | All 12 works get this name in Dutch. **Undo** | Alle 12 werken krijgen deze naam in het Nederlands. **Ongedaan maken** |
 | Two artists become one | They become one artist, and 14 more works get this name. This cannot be undone after saving. | Ze worden één kunstenaar, en nog 14 werken krijgen deze naam. Na het opslaan kun je dit niet meer ongedaan maken. |
+| Saving a found artist made two into one | Details saved. Rembrandt van Rijn and Rembrandt are one artist now. | Gegevens opgeslagen. Rembrandt van Rijn en Rembrandt zijn nu één kunstenaar. |
 | The name in another language is typed | Artwall calls this artist Jheronimus Bosch in Dutch. **Use this name** | Artwall noemt deze kunstenaar in het Nederlands Jheronimus Bosch. **Deze naam gebruiken** |
 | A draft | You made 2 changes here before, in Dutch, and did not save them. | Je hebt hier eerder 2 wijzigingen gemaakt, in het Nederlands, en die niet opgeslagen. |
 

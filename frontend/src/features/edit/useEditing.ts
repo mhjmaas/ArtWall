@@ -5,7 +5,7 @@ import { type Artwork } from "@/lib/api";
 import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
 import { reasonOf, RequestError } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
-import { saveDetails } from "./api";
+import { saveDetails, type SavedDetails } from "./api";
 import { startOf } from "./formStart";
 import { messages, type EditWords } from "./messages";
 import { useDetailsForm, type DetailsForm } from "./useDetailsForm";
@@ -64,6 +64,15 @@ function problemWith(
   return missing ? words.gone : null;
 }
 
+function savedMessage(
+  { oneArtistNow }: SavedDetails,
+  words: EditWords,
+): string {
+  return oneArtistNow.length > 0
+    ? words.savedAsOneArtist(oneArtistNow)
+    : words.saved;
+}
+
 /**
  * Edit the details of an artwork. What was typed stays until it is saved or the user
  * drops it, whatever happens to the artwork or the connection meanwhile. Only the
@@ -82,7 +91,7 @@ export function useEditing({
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const [opened, setOpened] = useState<CompleteArtwork | null>(null);
-  const [savedId, setSavedId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<SavedDetails | null>(null);
   const close = () => onOpenChange(false);
   const { form, session, stops, begin, resume } = useDetailsForm({
     open,
@@ -90,13 +99,13 @@ export function useEditing({
     savesUnchanged: false,
     save: ({ changes, found }) =>
       saveDetails(artworkId, changes, found, AbortSignal.timeout(TIMEOUT_MS)),
-    onSaved: (saved: CompleteArtwork, stillOpen) => {
+    onSaved: (now: SavedDetails, stillOpen) => {
       forgetDraft();
-      onSaved(saved);
+      onSaved(now.artwork);
       if (stillOpen) {
-        setSavedId(saved.id);
-        if (saved.id !== artworkId) {
-          onFollow(saved.id);
+        setSaved(now);
+        if (now.artwork.id !== artworkId) {
+          onFollow(now.artwork.id);
         }
         close();
       }
@@ -142,10 +151,13 @@ export function useEditing({
         setOpened(complete);
         begin(startOf(complete));
         drafts.lookFor(complete);
-        setSavedId(null);
+        setSaved(null);
         onOpenChange(true);
       }),
-    savedMessage: !open && savedId === artworkId ? words.saved : null,
-    forgetSaved: () => setSavedId(null),
+    savedMessage:
+      !open && saved?.artwork.id === artworkId
+        ? savedMessage(saved, words)
+        : null,
+    forgetSaved: () => setSaved(null),
   };
 }

@@ -38,18 +38,22 @@ def create_edit_router(
     def save_details(
         artwork_id: Addressed, payload: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """Save the given details, also by an Artwork ID from before its
-        file changed."""
+        """Save the given details, also by an Artwork ID from before its file changed.
+        When that made two artists one, the answer has their names."""
         stored = catalog.find(artwork_id)
         if stored is None:
             raise refused(404, "artwork-not-found")
         edit = checked_details(catalog, recent, payload, stored=stored)
         if not edit.changes:
             raise refused(422, "nothing-to-save")
-        record = catalog.save_edit(stored.id, edit)
-        if record is None:
+        saved = catalog.save_edit(stored.id, edit)
+        if saved is None:
             raise refused(404, "artwork-not-found")
         on_saved()
-        return serialize(record)
+        answer = serialize(saved.record)
+        if saved.one_artist_now:
+            # For who saved it alone, so it is no part of the artwork.
+            answer["one_artist_now"] = list(saved.one_artist_now)
+        return answer
 
     return router

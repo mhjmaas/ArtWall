@@ -140,7 +140,7 @@ def test_requests_hold_only_the_search_words(
     details, names = (one["query"] for one in wikidata.requests[1:])
     assert details["ids"] == ["Q1"]
     assert names["ids"] == ["Q5582|Q166713|Q1047337|Q42177"]
-    assert names["props"] == ["labels"]
+    assert names["props"] == ["labels|sitelinks"]
 
 
 def test_missing_values_stay_empty(asking: TestClient, wikidata: Wikidata) -> None:

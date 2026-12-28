@@ -2,7 +2,7 @@ import { named, opening } from "@/lib/language/sources/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { counted, number } = dutch;
+const { all, counted, number } = dutch;
 
 export const nl: typeof en = {
   lookItUp: "Opzoeken",
@@ -128,6 +128,8 @@ export const nl: typeof en = {
   back: "Terug",
   save: "Opslaan",
   saved: "Gegevens opgeslagen.",
+  savedAsOneArtist: (names) =>
+    `Gegevens opgeslagen. ${all(names)} zijn nu één kunstenaar.`,
   noChanges: "Nog geen wijzigingen",
   gone: "Dit werk zit niet meer in je kunstmap, dus de gegevens kunnen niet worden opgeslagen.",
   notSaved: (why) =>

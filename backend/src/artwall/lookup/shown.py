@@ -92,13 +92,23 @@ def store_problems() -> Iterator[None]:
         raise refused(500, "sources-not-stored") from error
 
 
+_ONLY_FOR_ARTWALL = (
+    "details_id",
+    "names",
+    "titles",
+    "descriptions",
+    "artist_names",
+    "artist_id",
+    "wikidata_id",
+    "picture_not_shared",
+)
+
+
 def shown_result(result: SourceResult) -> dict[str, Any]:
     """Return a result without what only Artwall has to know."""
     shown = asdict(result)
-    del shown["details_id"]
-    del shown["names"]
-    del shown["wikidata_id"]
-    del shown["picture_not_shared"]
+    for name in _ONLY_FOR_ARTWALL:
+        del shown[name]
     return shown
 
 

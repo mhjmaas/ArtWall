@@ -53,7 +53,8 @@ def find_entries(
     A name whose language is not known no longer shows once the entry has another one.
     It only tells what the entry was called before, so a user can give it to a new
     entry. With_earlier finds the entry by such a name too, for what still asks for
-    it. The names of artists nobody gives away, so they always count."""
+    it. The names of artists nobody gives away, so they always count, also those that
+    an artist lost by becoming one with another."""
     keys = [name_key(name) for name in names]
     found: dict[str, Entry] = {}
     for key, entry_id, name, listed in connection.execute(
@@ -74,6 +75,14 @@ def find_entries(
         },
     ):
         found.setdefault(key, Entry(entry_id, name, bool(listed)))
+    if list_name == "artist":
+        for key, entry_id, name in connection.execute(
+            "SELECT earlier.name_key, id, name FROM earlier_names AS earlier"
+            " JOIN list_entries ON id = entry_id WHERE earlier.list_name = 'artist'"
+            " AND earlier.name_key IN (SELECT value FROM json_each(?))",
+            (json.dumps(keys),),
+        ):
+            found.setdefault(key, Entry(entry_id, name, False))
     return found
 
 

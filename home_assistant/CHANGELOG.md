@@ -23,6 +23,9 @@ Changed:
   artworks had it.
 - An artist is spelled the same on every artwork too. Correcting the capitals of a name on one
   artwork corrects it on all of the artist's works. Another name still changes only that work.
+- Two artists in your art become one when a source knows that they are the same person, such as
+  Rembrandt and Rembrandt van Rijn. The names that you typed stay. After saving an artist that
+  you looked up, Artwall says so.
 - Renaming a style, tag, or collection is instant, also with a large collection of art.
 
 Fixed:
