@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { reasonOf, refusedFields, whyRefused } from "@/lib/requestErrors";
@@ -30,7 +31,7 @@ import Suggestions from "./Suggestions";
 import { useChosen } from "./useChosen";
 import { useLists } from "./useLists";
 import type { ProposingState } from "./useProposing";
-import { placeOf, placeToAdd, useRefused, type Typed } from "./useRefused";
+import { placeOf, placeToAdd, useRefused, type Typed, type TypedText } from "./useRefused";
 
 /** A question with what to do when the user says yes. */
 interface Asked {
@@ -71,6 +72,7 @@ export default function ListsPanel({
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const { offer, stop, keep } = proposalWords ?? words.asking;
+  const { served } = useLanguage();
   const state = useLists();
   const refused = useRefused();
   const [list, setList] = useState<ListName>("styles");
@@ -139,7 +141,12 @@ export default function ListsPanel({
     const saved = await state.change(request, (error) => {
       const told = typed && refusedFields(error)[typed.field];
       if (told) {
-        refused.keep(typed.place, { typed: typed.text, told, error });
+        refused.keep(typed.place, {
+          typed: typed.text,
+          language: typed.language,
+          told,
+          error,
+        });
       }
     });
     if (saved) {
@@ -169,23 +176,38 @@ export default function ListsPanel({
       },
       {
         then: () => added && chosen.choose(list, added),
-        typed: { text: name, place: placeToAdd(list), field: "name" },
+        typed: {
+          text: name,
+          language: served,
+          place: placeToAdd(list),
+          field: "name",
+        },
       },
     );
   };
 
-  const rename = (from: ListEntry, to: string) => {
+  const rename = (
+    from: ListEntry,
+    { text: to, language }: TypedText,
+  ): Promise<boolean> => {
+    // The names that show are not those of the language that it was typed in, once
+    // Artwall was switched meanwhile. The server then tells of one that is taken.
     const other = entries.find(
       ({ name }) =>
+        language === served &&
         nameKey(name) === nameKey(to) && nameKey(name) !== nameKey(from.name),
     );
     const follow = () => chosen.follow(list, from, other ?? from);
     if (!other) {
-      void change(() => renameEntry(list, from, to), {
+      return change(() => renameEntry(list, from, to, language), {
         then: follow,
-        typed: { text: to, place: placeOf(list, from, "name"), field: "to" },
+        typed: {
+          text: to,
+          language,
+          place: placeOf(list, from, "name"),
+          field: "to",
+        },
       });
-      return;
     }
     forget(placeOf(list, from, "name"));
     ask((questions) => questions.combine(from, other), () =>
@@ -193,6 +215,7 @@ export default function ListsPanel({
         then: follow,
       }),
     );
+    return Promise.resolve(false);
   };
 
   const refusedHere = {
@@ -249,16 +272,18 @@ export default function ListsPanel({
         />
         {entry && (
           <EntryForm
-            key={`${list} ${entry.id} ${nameKey(entry.name)} ${formRound}`}
+            key={`${list} ${entry.id} ${formRound}`}
             list={list}
             entry={entry}
             onRename={(to) => rename(entry, to)}
-            onDescribe={(description) =>
-              void change(
-                () => describeEntry(list, entry, { description }),
+            onDescribe={({ text, language }) =>
+              change(
+                () =>
+                  describeEntry(list, entry, { description: text, language }),
                 {
                   typed: {
-                    text: description,
+                    text,
+                    language,
                     place: placeOf(list, entry, "description"),
                     field: "description",
                   },

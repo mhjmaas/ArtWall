@@ -7,6 +7,7 @@ import {
 } from "@/lib/completeArtwork";
 import { requestResponse, requestValidated } from "@/lib/api";
 import { isRecord, isStringArray } from "@/lib/guards";
+import type { Language } from "@/lib/language/language";
 import type { FoundReferences } from "./foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 
@@ -32,6 +33,7 @@ export async function saveDetails(
   artworkId: string,
   changes: DetailChanges,
   found: FoundReferences,
+  language: Language,
   signal: AbortSignal,
 ): Promise<SavedDetails> {
   const { one_artist_now: oneArtistNow = [], ...artwork } =
@@ -40,7 +42,7 @@ export async function saveDetails(
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...changes, found }),
+        body: JSON.stringify({ ...changes, found, language }),
         signal,
       },
       isSavedArtwork,

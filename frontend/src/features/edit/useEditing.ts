@@ -97,8 +97,14 @@ export function useEditing({
     open,
     snapshot,
     savesUnchanged: false,
-    save: ({ changes, found }) =>
-      saveDetails(artworkId, changes, found, AbortSignal.timeout(TIMEOUT_MS)),
+    save: ({ changes, found, language }) =>
+      saveDetails(
+        artworkId,
+        changes,
+        found,
+        language,
+        AbortSignal.timeout(TIMEOUT_MS),
+      ),
     onSaved: (now: SavedDetails, stillOpen) => {
       forgetDraft();
       onSaved(now.artwork);
@@ -117,7 +123,7 @@ export function useEditing({
     // The question is about the form, so that comes back into view.
     onAsk: () => onOpenChange(true),
   });
-  const drafts = useDraft(original, session, changes, resume);
+  const drafts = useDraft(original, session, changes, form, resume);
   const forgetDraft = () => {
     if (original) {
       drafts.forget(original);

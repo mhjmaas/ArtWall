@@ -6,7 +6,7 @@
 import { requestValidated } from "@/lib/api";
 import { isRecord, isStringArray } from "@/lib/guards";
 import type { CompleteArtwork, SingleField } from "@/lib/completeArtwork";
-import { withName, withoutName } from "./editRules";
+import { withName, withoutName, type KnownNames } from "./editRules";
 import type { ChangedElsewhere, Resumed } from "./editSession";
 import { draftOf, startOf, type Draft } from "./formStart";
 import type { FormValues } from "./foundValues";
@@ -107,8 +107,26 @@ export function forgetDraft({ id }: CompleteArtwork): void {
 export function resumeDraft(
   artwork: CompleteArtwork,
   { before, draft, fills }: StoredDraft,
+  known: KnownNames,
 ): Resumed {
-  return resumedFrom(draftOf(startOf(artwork)), { before, draft, fills });
+  return resumedFrom(draftOf(startOf(artwork)), {
+    before: calledNow(before, known),
+    draft: calledNow(draft, known),
+    fills,
+  });
+}
+
+/** Give the style, tags, and collections of a draft the names that they show now. In
+ * another language, the ones from before would be taken for others. */
+function calledNow(draft: Draft, { otherNames }: KnownNames): Draft {
+  const now = (list: keyof KnownNames["otherNames"]) => (name: string) =>
+    otherNames[list].get(nameKey(name)) ?? name;
+  return {
+    ...draft,
+    style: now("styles")(draft.style),
+    tags: draft.tags.map(now("tags")),
+    collections: draft.collections.map(now("collections")),
+  };
 }
 
 /** Put what the user changed before in a form that starts with these values now. */

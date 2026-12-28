@@ -58,6 +58,8 @@ export interface SectionSummary {
   key: string;
   /** Null when only the key tells what it is, for which sectionName has the words. */
   name: string | null;
+  /** That of the name, when it has none in the language of Artwall. */
+  language: string | null;
   count: number;
 }
 
@@ -68,7 +70,6 @@ export interface SectionList {
    * collection, has those folders. */
   group: Grouping;
   sections: SectionSummary[];
-  names_in_other_languages: NameLanguages;
   /** The values of filters that are called something else now, by the parameters of an
    * address, such as { tag: { harbour: "haven" } } once Artwall is in Dutch. */
   renamed: Record<string, Record<string, string>>;
@@ -146,7 +147,8 @@ function isSectionSummary(value: unknown): value is SectionSummary {
   return (
     isRecord(value) &&
     typeof value.key === "string" &&
-    (value.name === null || typeof value.name === "string") &&
+    isNullableString(value.name) &&
+    isNullableString(value.language) &&
     isFiniteNumber(value.count) &&
     value.count > 0
   );
@@ -163,7 +165,6 @@ function isSectionList(value: unknown): value is SectionList {
     isGroup(value.group) &&
     Array.isArray(value.sections) &&
     value.sections.every(isSectionSummary) &&
-    isTextByName(value.names_in_other_languages) &&
     isRecord(value.renamed) &&
     Object.values(value.renamed).every(isTextByName)
   );

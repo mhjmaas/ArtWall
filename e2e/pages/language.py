@@ -26,6 +26,17 @@ def choice_of(page: Page | Frame, name: str) -> Locator:
     return language_choice(page).get_by_role("radio", name=name, exact=True)
 
 
+def mark_page(page: Page) -> None:
+    """Mark the page, to tell later whether it is still the same one."""
+    page.evaluate("window.marked = true")
+
+
+def is_same_page(page: Page) -> bool:
+    """Tell whether the page never loaded anew since it was marked."""
+    same: bool = page.evaluate("window.marked === true")
+    return same
+
+
 def words_in(part: Locator) -> set[str]:
     """Return every text in a part of the page, and every name for screen readers."""
     found: list[str] = part.evaluate(

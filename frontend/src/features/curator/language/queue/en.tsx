@@ -138,8 +138,12 @@ export const en = {
     everythingAgain: "Curate everything again",
     justDone: "Just done",
     curated: "Curated",
-    unmatched: (notes: string | null) =>
-      notes ? `Unable to match: ${notes}` : "Unable to match",
+    unmatched: (
+      notes: string | null,
+      /** Marks their language. */
+      show: (notes: string) => ReactNode,
+    ): ReactNode =>
+      notes ? <>Unable to match: {show(notes)}</> : "Unable to match",
   },
   menu: {
     noModel: "No model connected yet",

@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFilterOptions } from "@/hooks/useFilterOptions";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
+import type { Language } from "@/lib/language/language";
 import { sharedMessages } from "@/lib/language/messages";
 import {
   asError,
@@ -50,8 +52,12 @@ interface LitFields {
 
 /** What is in the form, and what can be done with it. */
 export interface DetailsForm
-  extends Omit<Session, "tried" | "refused" | "styleError" | "before"> {
+  extends Omit<
+    Session,
+    "tried" | "refused" | "styleError" | "before" | "language"
+  > {
   known: KnownNames;
+  namesLoaded: boolean;
   /** There is nothing to choose from, because it could not be loaded. */
   namesFailed: boolean;
   retryNames: () => void;
@@ -78,6 +84,8 @@ export interface DetailsForm
 
 /** What the user leaves in the form, for whoever saves it. */
 export interface DetailsToSave extends Pick<Review, "changes" | "values"> {
+  /** That of what was typed. */
+  language: Language;
   /** Where the changes that were looked up came from. */
   found: FoundReferences;
 }
@@ -126,6 +134,7 @@ export function useDetailsForm<Saved>({
   onSaved,
   onFailed,
 }: DetailsFormOptions<Saved>): DetailsFormState {
+  const { served } = useLanguage();
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const [kept, setSession] = useState<Session | null>(null);
@@ -169,7 +178,12 @@ export function useDetailsForm<Saved>({
 
   const detailsOf = (from: Session): DetailsToSave => {
     const { changes, values } = reviewDraft(from.start, from, known);
-    return { changes, values, found: foundReferences(from.fills, changes) };
+    return {
+      changes,
+      values,
+      language: from.language,
+      found: foundReferences(from.fills, changes),
+    };
   };
 
   const save = async () => {
@@ -246,6 +260,7 @@ export function useDetailsForm<Saved>({
         saving: session.saving,
         failure: session.failure,
         known,
+        namesLoaded: loadedNames.options !== null,
         namesFailed: loadedNames.error !== null,
         retryNames: loadedNames.reload,
         review,
@@ -283,7 +298,7 @@ export function useDetailsForm<Saved>({
       },
     session,
     stops,
-    begin: (start) => setSession(newSession(start)),
+    begin: (start) => setSession(newSession(start, served)),
     follow: (start) =>
       setSession((latest) => latest && withStart(latest, start)),
     stopSaving: () => {

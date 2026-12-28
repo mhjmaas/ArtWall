@@ -57,22 +57,23 @@ const RESULTS = [
   "refused",
   "no-json",
   "nothing-there",
-  "unknown",
 ] as const;
 
-export interface ConnectionCheck {
-  /** Unknown when the service did not tell, and the message says why. */
-  result: (typeof RESULTS)[number];
-  message: Told | null;
+export type ConnectionCheck = (
+  | { result: (typeof RESULTS)[number] }
+  /** The service did not tell, and the message says why. */
+  | { result: "unknown"; message: Told }
+) & {
   /** Web search as it is stored now. */
   web_search: WebSearch;
-}
+};
 
 function isCheck(value: unknown): value is ConnectionCheck {
   return (
     isRecord(value) &&
-    RESULTS.some((result) => result === value.result) &&
-    (value.message === null || isTold(value.message)) &&
+    (value.result === "unknown"
+      ? isTold(value.message)
+      : RESULTS.some((result) => result === value.result)) &&
     isWebSearch(value.web_search)
   );
 }

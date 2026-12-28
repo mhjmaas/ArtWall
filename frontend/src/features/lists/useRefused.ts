@@ -1,13 +1,19 @@
 import { useState } from "react";
+import type { Language } from "@/lib/language/language";
 import type { Told } from "@/lib/told";
 import type { ListEntry, ListName } from "./api";
 
 /** What of an entry is typed. */
 export type TypedField = "name" | "description";
 
-/** Where a change was typed. */
-export interface Typed {
+/** What is typed, and the language that the page had names in then. */
+export interface TypedText {
   text: string;
+  language: Language;
+}
+
+/** Where a change was typed. */
+export interface Typed extends TypedText {
   /** Tells the fields of all lists and entries apart. */
   place: string;
   /** What the server calls the field. */
@@ -24,6 +30,7 @@ export const placeOf = (
 /** Something typed that was not accepted. It stays in its field until it is corrected. */
 export interface Refused {
   typed: string;
+  language: Language;
   told: Told;
   /** The answer that told it. */
   error: Error;

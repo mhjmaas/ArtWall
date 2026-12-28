@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from dataclasses import dataclass
 from itertools import groupby
 from typing import TypedDict
@@ -31,6 +31,8 @@ class WallSection:
     # artist, a style, a tag, or a collection. Their key is a code.
     name: str | None
     count: int
+    # That of the name, when it has none in the language of the catalog.
+    language: str | None = None
 
 
 @dataclass(frozen=True)
@@ -41,8 +43,6 @@ class WallSections:
     # What the sections are.
     group: str
     sections: list[WallSection]
-    # The languages of the names that have none in the one of Artwall.
-    names_in_other_languages: Mapping[str, str]
     # What the names in the filters are called now, where that is something else.
     renamed: Renamed
 

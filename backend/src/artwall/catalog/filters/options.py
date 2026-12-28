@@ -16,10 +16,14 @@ from artwall.catalog.filters.name_options import (
     entry_options,
 )
 from artwall.catalog.lists.counts import count_works
-from artwall.catalog.lists.entries import entry_names
+from artwall.catalog.lists.entries import LIST_NAMES, entry_names
 from artwall.catalog.lists.ids import names_of_entries
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
-from artwall.catalog.lists.other_languages import by_name, other_languages
+from artwall.catalog.lists.other_languages import (
+    by_name,
+    names_that_show_otherwise,
+    other_languages,
+)
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
 from artwall.catalog.snapshot import snapshot_version
@@ -80,6 +84,9 @@ class FilterOptions:
     # match is not confirmed counts for its status as well.
     kinds: list[NameOption]
     statuses: list[NameOption]
+    # By list, the names that mean an entry without showing, such as those in other
+    # languages, each with the one that shows.
+    other_names: dict[str, dict[str, str]]
     # The languages of the styles, tags, and collections without a name in the one of
     # Artwall.
     names_in_other_languages: dict[str, str]
@@ -100,6 +107,7 @@ class _StoredOptions:
     collection_choices: list[str]
     kinds: list[NameOption]
     statuses: list[NameOption]
+    other_names: dict[str, dict[str, str]]
     names_in_other_languages: dict[str, str]
 
 
@@ -139,6 +147,7 @@ class FilterOptionsReader:
                 collection_choices=stored.collection_choices,
                 kinds=stored.kinds,
                 statuses=stored.statuses,
+                other_names=stored.other_names,
                 names_in_other_languages=stored.names_in_other_languages,
             )
 
@@ -212,6 +221,9 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
         ),
         kinds=curation.kinds,
         statuses=curation.statuses,
+        other_names={
+            f"{one}s": names_that_show_otherwise(connection, one) for one in LIST_NAMES
+        },
         names_in_other_languages=by_name(
             languages, names_of_entries(connection, languages)
         ),

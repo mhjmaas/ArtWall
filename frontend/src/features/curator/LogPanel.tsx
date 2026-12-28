@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { messages } from "./language/messages";
 import type { CuratorLogState } from "./useCuratorLog";
@@ -75,6 +76,7 @@ export default function LogPanel({ state }: { state: CuratorLogState }) {
 
 function TaskEntries({ state }: { state: CuratorLogState }) {
   const words = useMessages(messages).log;
+  const langOf = useLangOf();
   const { entries, entriesError } = state;
   if (entriesError) {
     return (
@@ -96,7 +98,7 @@ function TaskEntries({ state }: { state: CuratorLogState }) {
             {entry.who}
             {entry.seconds !== null && <span>{words.seconds(entry.seconds)}</span>}
           </b>
-          {entry.text && <div className="log-text">{entry.text}</div>}
+          {entry.text && <div className="log-text" lang={langOf("en")}>{entry.text}</div>}
         </li>
       ))}
     </ol>

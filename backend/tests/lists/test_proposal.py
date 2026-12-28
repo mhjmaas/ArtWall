@@ -30,6 +30,7 @@ def test_confirming_replaces_the_lists_with_the_proposal(client: TestClient) -> 
     assert entry(found, "styles", "Dotted paintings") == {
         "name": "Dotted paintings",
         "language": None,
+        "description_language": None,
         "description": "Dots of pure colour.",
         "curator_may_use": True,
         "from_files": False,

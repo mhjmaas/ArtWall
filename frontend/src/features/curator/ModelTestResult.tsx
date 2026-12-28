@@ -1,5 +1,6 @@
 import { useId } from "react";
 import CheckMark from "@/components/CheckMark";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { keptWords } from "@/lib/told";
@@ -70,6 +71,7 @@ function TestLines({
 }) {
   const words = useMessages(messages).test;
   const shared = useMessages(sharedMessages);
+  const langOf = useLangOf();
   return (
     <>
       <b>{test.ready ? words.ready : words.notReady}</b>
@@ -85,7 +87,14 @@ function TestLines({
                   <span className="sr-only">{hidden}</span>
                 ),
                 (small) => (
-                  <small>{small}</small>
+                  // What an earlier Artwall kept as a sentence is in English.
+                  <small
+                    lang={
+                      typeof line.note === "string" ? langOf("en") : undefined
+                    }
+                  >
+                    {small}
+                  </small>
                 ),
               )}
             </span>

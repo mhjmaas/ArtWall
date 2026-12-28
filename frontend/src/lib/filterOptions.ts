@@ -61,6 +61,9 @@ export interface FilterOptions {
   /** Every one of them in order, also without works. */
   kinds: ValueChoice<Kind>[];
   statuses: ValueChoice<StatusFilter>[];
+  /** The names that mean an entry of a list without showing, such as those in other
+   * languages, each with the one that shows. */
+  other_names: Record<"styles" | "tags" | "collections", Record<string, string>>;
   names_in_other_languages: NameLanguages;
 }
 
@@ -160,6 +163,10 @@ function isToldOptions(value: unknown): value is ToldOptions {
     isStringArray(value.collection_choices) &&
     isNameChoices(value.kinds) &&
     isNameChoices(value.statuses) &&
+    isRecord(value.other_names) &&
+    isTextByName(value.other_names.styles) &&
+    isTextByName(value.other_names.tags) &&
+    isTextByName(value.other_names.collections) &&
     isTextByName(value.names_in_other_languages)
   );
 }

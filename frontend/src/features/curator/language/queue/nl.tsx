@@ -120,8 +120,8 @@ export const nl: typeof en = {
     everythingAgain: "Alles opnieuw cureren",
     justDone: "Net klaar",
     curated: "Gecureerd",
-    unmatched: (notes) =>
-      notes ? `Geen match gevonden: ${notes}` : "Geen match gevonden",
+    unmatched: (notes, show) =>
+      notes ? <>Geen match gevonden: {show(notes)}</> : "Geen match gevonden",
   },
   menu: {
     noModel: "Nog geen model verbonden",

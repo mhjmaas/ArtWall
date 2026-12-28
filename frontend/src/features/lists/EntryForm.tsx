@@ -1,4 +1,6 @@
 import { useId, useState } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { tidyName } from "@/lib/searchText";
@@ -6,14 +8,14 @@ import { inPlainWords } from "@/lib/told";
 import type { ListEntry, ListName } from "./api";
 import FieldProblem, { withProblem } from "./FieldProblem";
 import { messages } from "./messages";
-import type { Refused, TypedField } from "./useRefused";
+import type { Refused, TypedField, TypedText } from "./useRefused";
 
 interface EntryFormProps {
   list: ListName;
   entry: ListEntry;
-  /** A new name, which may be one that the list has. */
-  onRename: (name: string) => void;
-  onDescribe: (description: string) => void;
+  /** A new name, which may be one that the list has. Tells whether it was saved. */
+  onRename: (name: TypedText) => Promise<boolean>;
+  onDescribe: (description: TypedText) => Promise<boolean>;
   /** What was typed and not accepted, for what is wrong with it. */
   refused: Partial<Record<TypedField, Refused>>;
   /** The field is as it is stored again. */
@@ -21,6 +23,9 @@ interface EntryFormProps {
   onSwitch: (curatorMayUse: boolean) => void;
   onRemove: () => void;
 }
+
+const textOf = (refused: Refused | undefined): TypedText | null =>
+  refused ? { text: refused.typed, language: refused.language } : null;
 
 /** One entry: its name, what belongs in it, and whether the Curator may use it. */
 export default function EntryForm({
@@ -35,10 +40,22 @@ export default function EntryForm({
 }: EntryFormProps) {
   const words = useMessages(messages).entry;
   const shared = useMessages(sharedMessages);
-  const [name, setName] = useState(refused.name?.typed ?? entry.name);
-  const [description, setDescription] = useState(
-    refused.description?.typed ?? entry.description,
+  const { served } = useLanguage();
+  const langOf = useLangOf();
+  // Null while a field is as it is stored, so that it follows a switch to another
+  // language. What is typed stays, and is saved in the language that it was typed in.
+  const [typedName, setTypedName] = useState(textOf(refused.name));
+  const [typedDescription, setTypedDescription] = useState(
+    textOf(refused.description),
   );
+  const name = typedName?.text ?? entry.name;
+  const description = typedDescription?.text ?? entry.description;
+  const typing =
+    (text: string) =>
+    (latest: TypedText | null): TypedText => ({
+      text,
+      language: latest?.language ?? served,
+    });
   const textId = useId();
   const nameProblemId = useId();
   const descriptionProblemId = useId();
@@ -51,17 +68,36 @@ export default function EntryForm({
   const descriptionProblem = problemOf("description", description);
 
   const resetName = () => {
-    setName(entry.name);
+    setTypedName(null);
     onForget("name");
   };
 
   const rename = () => {
     const tidy = tidyName(name);
-    if (!tidy || tidy === entry.name) {
+    if (!typedName || !tidy || tidy === entry.name) {
       resetName();
-    } else {
-      onRename(tidy);
+      return;
     }
+    void onRename({ ...typedName, text: tidy }).then((saved) => {
+      if (saved) {
+        setTypedName((latest) => (latest === typedName ? null : latest));
+      }
+    });
+  };
+
+  const describe = () => {
+    if (!typedDescription || description.trim() === entry.description) {
+      setTypedDescription(null);
+      onForget("description");
+      return;
+    }
+    void onDescribe(typedDescription).then((saved) => {
+      if (saved) {
+        setTypedDescription((latest) =>
+          latest === typedDescription ? null : latest,
+        );
+      }
+    });
   };
 
   return (
@@ -74,7 +110,8 @@ export default function EntryForm({
           autoComplete="off"
           enterKeyHint="done"
           value={name}
-          onChange={(event) => setName(event.target.value)}
+          lang={typedName ? undefined : langOf(entry.language)}
+          onChange={(event) => setTypedName(typing(event.target.value))}
           onBlur={rename}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) {
@@ -99,14 +136,11 @@ export default function EntryForm({
           rows={4}
           placeholder={words.descriptionExample}
           value={description}
-          onChange={(event) => setDescription(event.target.value)}
-          onBlur={() => {
-            if (description.trim() !== entry.description) {
-              onDescribe(description);
-            } else {
-              onForget("description");
-            }
-          }}
+          lang={
+            typedDescription ? undefined : langOf(entry.description_language)
+          }
+          onChange={(event) => setTypedDescription(typing(event.target.value))}
+          onBlur={describe}
         />
       </label>
       <FieldProblem id={descriptionProblemId} problem={descriptionProblem} />

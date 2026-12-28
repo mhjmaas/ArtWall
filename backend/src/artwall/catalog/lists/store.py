@@ -10,6 +10,7 @@ from pathlib import Path
 from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
+from artwall.artworks.texts import text_to_show
 from artwall.catalog.lists.changes import combine_entries, remove_entry, rename_entry
 from artwall.catalog.lists.counts import count_searches, count_works
 from artwall.catalog.lists.entries import (
@@ -22,7 +23,7 @@ from artwall.catalog.lists.entries import (
     read_entries,
     switched_off,
 )
-from artwall.catalog.lists.ids import Entry, find_shown, forget_unlisted
+from artwall.catalog.lists.ids import Entry, find_named, find_shown, forget_unlisted
 from artwall.catalog.lists.proposal import (
     ChosenLists,
     Proposal,
@@ -40,6 +41,7 @@ from artwall.catalog.lists.suggestions import (
     dismiss_suggestion,
     waiting_suggestions,
 )
+from artwall.catalog.lists.texts import read_texts
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.snapshot_cache import SnapshotCache
@@ -133,25 +135,35 @@ class ListStore:
         entry_id: int,
         description: str | None = None,
         curator_may_use: bool | None = None,
+        language: str | None = None,
     ) -> Lists:
-        """Change what belongs in an entry, in the chosen language, and whether the
-        Curator may use it."""
+        """Change what belongs in an entry, and whether the Curator may use it. The
+        language is that of the page where it was typed, or else the chosen one."""
         with self._connect(write=True) as connection:
             entry = _entry(connection, list_name, entry_id)
-            describe_entry(connection, entry, description, curator_may_use)
+            describe_entry(connection, entry, description, curator_may_use, language)
             return self._read(connection)
 
-    def rename(self, list_name: ListName, entry_id: int, to: str) -> Lists:
-        """Rename an entry in the chosen language, which every artwork and saved search
-        with it follows. Raises EntryExistsError for a name that another entry shows."""
+    def rename(
+        self,
+        list_name: ListName,
+        entry_id: int,
+        to: str,
+        language: str | None = None,
+    ) -> Lists:
+        """Rename an entry, which every artwork and saved search with it follows. The
+        language is as in describe. Raises EntryExistsError for a name that another
+        entry shows."""
         with self._connect(write=True) as connection:
             entry = _entry(connection, list_name, entry_id)
+            language = language or shown_language(connection)
+            own = read_texts(connection, [entry_id])[entry_id].names
             # Its own name can be spelled anew, also beside another entry of that name.
-            if name_key(to) != name_key(entry.name):
-                other = find_shown(connection, list_name, to)
+            if name_key(to) != name_key(text_to_show(own, language)):
+                other = find_named(connection, list_name, to, language)
                 if other is not None:
                     raise EntryExistsError(list_name, other.name)
-            rename_entry(connection, list_name, entry, to)
+            rename_entry(connection, list_name, entry, to, language)
             advance_snapshot(connection)
             return self._read(connection)
 

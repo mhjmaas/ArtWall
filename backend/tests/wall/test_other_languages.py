@@ -161,6 +161,18 @@ def test_names_without_one_in_the_language_tell_theirs(wall: TestClient) -> None
     options = wall.get("/api/art/options").json()
     assert options["names_in_other_languages"] == others
     for group, name in (("tag", "Picnics"), ("collection", "Boats")):
-        found = sections(wall, group=group)
-        assert found["names_in_other_languages"] == {name: "en"}
-    assert sections(wall)["names_in_other_languages"] == {}
+        found = sections(wall, group=group)["sections"]
+        told = {one["name"]: one["language"] for one in found if one["language"]}
+        assert told == {name: "en"}
+
+
+def test_options_tell_the_names_that_mean_another_one(wall: TestClient) -> None:
+    """So that a form knows a style that was chosen before a switch."""
+    speak(wall, "nl")
+
+    other = wall.get("/api/art/options").json()["other_names"]
+    assert other["styles"]["Baroque"] == "Barok"
+    assert other["tags"]["harbour"] == "haven"
+    # The same in both.
+    assert "Rococo" not in other["styles"]
+    assert other["collections"] == {}

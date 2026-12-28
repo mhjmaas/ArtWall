@@ -9,6 +9,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan
 from support.edit_requests import detail, save
@@ -19,6 +20,7 @@ from support.list_requests import (
     change,
     combine,
     entry,
+    id_of,
     lists,
     names,
     remove,
@@ -27,6 +29,7 @@ from support.list_requests import (
     total,
 )
 from support.proposing import chosen, confirmed, waiting
+from support.told_codes import refused_fields
 
 SUNSET, DAWN = "Albums/Sunset_One.jpg", "Albums/Dawn.jpg"
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
@@ -286,3 +289,47 @@ def test_bringing_back_adds_only_what_the_list_has_no_name_of(
     found = lists(client)
     assert names(found, "tags").count("haven") == 1
     assert entry(found, "tags", "avond")["description"].startswith("Schemering")
+
+
+def test_what_was_typed_before_a_switch_is_in_its_own_language(
+    client: TestClient,
+) -> None:
+    """The page tells the language that it was in, so nothing in the other one goes."""
+    before = lists(client)
+    speak(client, "nl")
+    dutch = entry(lists(client), "styles", "Barok")
+
+    change(client, "styles", "Barok", description="Rubens, mostly.", language="en")
+    entry_id = id_of(client, "styles", "Barok")
+    renamed = {"id": entry_id, "to": "High drama", "language": "en"}
+    assert client.post("/api/lists/styles/rename", json=renamed).status_code == 200
+
+    assert entry(lists(client), "styles", "Barok") == dutch
+    speak(client, "en")
+    assert entry(lists(client), "styles", "High drama")["description"] == (
+        "Rubens, mostly."
+    )
+    # A name that another one has in that language is taken.
+    speak(client, "nl")
+    taken = client.post("/api/lists/styles/rename", json={**renamed, "to": "Cubism"})
+    assert taken.json()["detail"] == told("style-exists", name="Cubism")
+    assert "Cubism" in names(before, "styles")
+    wrong = client.patch("/api/lists/styles", json={"id": entry_id, "language": "fi"})
+    assert refused_fields(wrong) == {"language": told("language-not-offered")}
+
+
+def test_a_proposal_is_confirmed_in_the_language_that_it_was_made_in(
+    client: TestClient,
+) -> None:
+    """Its sentences are in that one, so those in the other stay."""
+    waiting(client, styles=["Baroque", "Dotted paintings"])
+    speak(client, "nl")
+    dutch = entry(lists(client), "styles", "Barok")["description"]
+
+    found = confirmed(client, styles=["Baroque", "Dotted paintings"])
+
+    assert entry(found, "styles", "Barok")["description"] == dutch
+    assert entry(found, "styles", "Dotted paintings")["language"] == "en"
+    speak(client, "en")
+    sentence = entry(lists(client), "styles", "Baroque")["description"]
+    assert sentence == "Works of Baroque."

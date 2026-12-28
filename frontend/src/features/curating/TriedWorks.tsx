@@ -3,7 +3,7 @@ import type { CompleteArtwork } from "@/lib/completeArtwork";
 import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import type { Labels } from "@/lib/labels";
-import { notesInOneText } from "@/lib/curatorsNotes";
+import NotesInOneText, { hasNotes } from "@/components/NotesInOneText";
 import { sharedMessages } from "@/lib/language/messages";
 import { withPrefix } from "@/lib/navigation/prefix";
 import { sizedAddress } from "@/lib/thumbnailSize";
@@ -37,11 +37,11 @@ function TriedWork({ work }: { work: CompleteArtwork }) {
   const langOf = useLangOf();
   const shared = useMessages(sharedMessages);
   const status = statusWords(work, shared.labels);
-  const notes = notesInOneText(
-    work.curators_notes,
-    work.artwalls_notes,
-    shared,
-  );
+  const notes = {
+    curators: work.curators_notes,
+    language: work.texts.notes.language,
+    artwalls: work.artwalls_notes,
+  };
   return (
     <li>
       <img
@@ -56,7 +56,11 @@ function TriedWork({ work }: { work: CompleteArtwork }) {
         {curatedRows(work, origins).map(({ who, what }) => (
           <span key={`${who} ${what}`}>{origins.line(who, what)}</span>
         ))}
-        {notes && <span className="tried-notes">{notes}</span>}
+        {hasNotes(notes) && (
+          <span className="tried-notes">
+            <NotesInOneText notes={notes} />
+          </span>
+        )}
       </div>
     </li>
   );

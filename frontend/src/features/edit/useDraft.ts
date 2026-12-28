@@ -9,10 +9,11 @@ import {
   resumeDraft,
   type StoredDraft,
 } from "./drafts";
-import { reviewDraft } from "./editRules";
+import { NO_NAMES, reviewDraft } from "./editRules";
 import type { Resumed, Session } from "./editSession";
 import { startOf } from "./formStart";
 import type { FormValues } from "./foundValues";
+import type { DetailsForm } from "./useDetailsForm";
 
 /** Edits from before that were never saved. */
 export interface DraftOffer {
@@ -21,6 +22,8 @@ export interface DraftOffer {
   goOn: () => void;
   drop: () => void;
 }
+
+type Names = Pick<DetailsForm, "known" | "namesLoaded" | "namesFailed">;
 
 interface Drafts {
   offer: DraftOffer | null;
@@ -35,6 +38,9 @@ export function useDraft(
   original: CompleteArtwork | null,
   session: Session | null,
   changes: number,
+  /** The names to choose from in the form, by which a draft from before a switch to
+   * another language finds what it was about. */
+  names: Names | null,
   onResume: (resumed: Resumed) => void,
 ): Drafts {
   const [found, setFound] = useState<StoredDraft | null>(null);
@@ -58,11 +64,28 @@ export function useDraft(
     }
   }, [waiting, original, before, draft, fills, changes]);
 
-  const resumed = original && found && resumeDraft(original, found);
+  // Without the names, a draft still counts by its own.
+  const ready = names !== null && (names.namesLoaded || names.namesFailed);
+  const resumed =
+    original && found && ready
+      ? resumeDraft(original, found, names.known)
+      : null;
+  const count = original && resumed ? changesIn(original, resumed) : 0;
+  const isDone = resumed !== null && count === 0;
+  useEffect(() => {
+    if (isDone && found) {
+      if (names?.namesLoaded) {
+        // Somebody else made the same changes.
+        dropDraft(found);
+      }
+      setFound(null);
+    }
+  }, [isDone]);
+
   return {
-    offer: resumed
+    offer: resumed && found && count > 0
       ? {
-          count: changesIn(original, resumed),
+          count,
           goOn: () => {
             // It is kept again under the ID that the artwork has now.
             dropDraft(found);
@@ -80,24 +103,16 @@ export function useDraft(
       mineRef.current = false;
       const lookup = {};
       lookupRef.current = lookup;
-      const offer = (stored: StoredDraft) => {
-        if (changesIn(artwork, resumeDraft(artwork, stored)) > 0) {
-          setFound(stored);
-        } else {
-          // Somebody else made the same changes.
-          dropDraft(stored);
-        }
-      };
       setFound(null);
       const stored = findDraft(artwork);
       if (stored) {
-        offer(stored);
+        setFound(stored);
         return;
       }
       void findFormerDraft(artwork).then((former) => {
         // Unless the user went on without it.
         if (former && lookupRef.current === lookup && !mineRef.current) {
-          offer(former);
+          setFound(former);
         }
       });
     },
@@ -109,6 +124,5 @@ export function useDraft(
 }
 
 function changesIn(artwork: CompleteArtwork, values: FormValues): number {
-  const known = { artists: [], styles: [], tags: [], collections: [] };
-  return reviewDraft(startOf(artwork), values, known).changed.size;
+  return reviewDraft(startOf(artwork), values, NO_NAMES).changed.size;
 }

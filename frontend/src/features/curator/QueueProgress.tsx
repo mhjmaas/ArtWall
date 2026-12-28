@@ -1,12 +1,15 @@
+import type { ReactNode } from "react";
+import NotesInOneText, { textOfNotes } from "@/components/NotesInOneText";
 import { followInPage } from "@/lib/navigation/routing";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
-import { notesInOneText } from "@/lib/curatorsNotes";
 import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
 import type { CurationStatus } from "@/lib/curation";
 import QueueBar from "./QueueBar";
 import {
   COUNTED,
   isUnderWay,
+  notesOf,
   thumbnailOf,
   type FinishedWork,
   type QueueStatus,
@@ -30,11 +33,12 @@ function about(
   work: FinishedWork,
   { progress }: QueueWords,
   shared: SharedMessages,
-): string {
+): ReactNode {
   if (work.status === "unable-to-match") {
-    return progress.unmatched(
-      notesInOneText(work.notes, work.artwalls_notes, shared),
-    );
+    const notes = notesOf(work);
+    return progress.unmatched(textOfNotes(notes, shared), () => (
+      <NotesInOneText notes={notes} />
+    ));
   }
   return (
     [work.artist, work.style].filter(Boolean).join(", ") || progress.curated
@@ -53,6 +57,7 @@ export default function QueueProgress({
   /** Ask what to curate again in all art. */
   onCurateAgain: () => void;
 }) {
+  const langOf = useLangOf();
   const words = useMessages(messages);
   const { progress } = words;
   const shared = useMessages(sharedMessages);
@@ -118,7 +123,7 @@ export default function QueueProgress({
                   <a href={link.href} onClick={followInPage(link.onOpen)}>
                     <img src={thumbnailOf(work.id)} alt="" />
                     <span>
-                      <b>{work.title}</b>
+                      <b lang={langOf(work.title_language)}>{work.title}</b>
                       <span>{about(work, words, shared)}</span>
                     </span>
                   </a>

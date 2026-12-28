@@ -111,24 +111,21 @@ export function useWebConnection(
     isCurrent: () => boolean,
   ) => {
     try {
-      const { result, message, web_search } = await checkConnection(
-        askedOf,
-        asked,
-      );
-      if (result === "accepted") {
-        onChanged(web_search);
+      const check = await checkConnection(askedOf, asked);
+      if (check.result === "accepted") {
+        onChanged(check.web_search);
       }
       if (!isCurrent()) {
         return;
       }
-      if (result === "accepted") {
+      if (check.result === "accepted") {
         // The words follow what is stored now.
         begin(null);
       } else {
         setCheck(
-          result === "unknown"
-            ? { state: "unknown", reason: message ?? new Error("Nobody told why") }
-            : { state: result },
+          check.result === "unknown"
+            ? { state: "unknown", reason: check.message }
+            : { state: check.result },
         );
       }
     } catch (error: unknown) {

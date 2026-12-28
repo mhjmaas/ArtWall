@@ -1,6 +1,7 @@
 /** The lists of styles, tags, and collections that a user sorts their art into. */
 
 import { requestValidated } from "@/lib/api";
+import type { Language } from "@/lib/language/language";
 import { isCount, isNullableString, isRecord } from "@/lib/guards";
 
 const ADDRESS = "/api/lists";
@@ -27,6 +28,8 @@ export interface ListEntry {
   language: string | null;
   /** What belongs here, in a sentence. Empty when the user has not said. */
   description: string;
+  /** As that of the name. */
+  description_language: string | null;
   curator_may_use: boolean;
   /** It came from sidecars or keywords in the pictures. */
   from_files: boolean;
@@ -45,6 +48,7 @@ function isListEntry(value: unknown): value is ListEntry {
     typeof value.name === "string" &&
     isNullableString(value.language) &&
     typeof value.description === "string" &&
+    isNullableString(value.description_language) &&
     typeof value.curator_may_use === "boolean" &&
     typeof value.from_files === "boolean" &&
     isCount(value.count) &&
@@ -86,7 +90,12 @@ export function addEntry(list: ListName, name: string): Promise<Lists> {
 export function describeEntry(
   list: ListName,
   { id }: ListEntry,
-  about: { description?: string; curator_may_use?: boolean },
+  about: {
+    description?: string;
+    /** That of the description. */
+    language?: Language;
+    curator_may_use?: boolean;
+  },
 ): Promise<Lists> {
   return send(`${ADDRESS}/${list}`, "PATCH", { id, ...about });
 }
@@ -96,8 +105,10 @@ export function renameEntry(
   list: ListName,
   { id }: ListEntry,
   to: string,
+  /** That of the new name. */
+  language: Language,
 ): Promise<Lists> {
-  return send(`${ADDRESS}/${list}/rename`, "POST", { id, to });
+  return send(`${ADDRESS}/${list}/rename`, "POST", { id, to, language });
 }
 
 /** Let an entry go on as another one everywhere. */

@@ -50,6 +50,7 @@ export default function OptionRow<T>({
           }}
           type="checkbox"
           checked={mark === "on" || included}
+          // A name with words of ours around it, as of a saved search, has no language.
           lang={lang}
           aria-label={spokenName}
           aria-describedby={countId}

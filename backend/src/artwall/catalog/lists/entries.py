@@ -11,7 +11,7 @@ from typing import get_args
 from artwall.artworks.origins import USER, Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.artworks.texts import Text, combined, with_text
+from artwall.artworks.texts import Text, combined, text_to_show, with_text
 from artwall.catalog.lists.ids import (
     Entry,
     find_entries,
@@ -47,6 +47,8 @@ class ListEntry:
     meant_by: tuple[str, ...]
     # What belongs here, in a sentence; empty when the user has not said.
     description: str
+    # That of the sentence, when it has none in the language of the catalog.
+    description_language: str | None
     curator_may_use: bool
     # It came from sidecars or keywords in the pictures.
     from_files: bool
@@ -153,6 +155,7 @@ def read_entries(
     lists: dict[ListName, list[ListEntry]] = {name: [] for name in LIST_NAMES}
     meant_by = _names_that_mean(connection)
     languages = other_languages(connection)
+    of_sentences = other_languages(connection, part="sentence")
     for row in connection.execute(
         "SELECT * FROM list_entries WHERE listed ORDER BY name_key, id"
     ):
@@ -163,6 +166,7 @@ def read_entries(
                 language=languages.get(row["id"]),
                 meant_by=meant_by.get(row["id"], ()),
                 description=row["description"],
+                description_language=of_sentences.get(row["id"]),
                 curator_may_use=bool(row["curator_may_use"]),
                 from_files=bool(row["from_files"]),
                 count=works[row["id"]],
@@ -240,11 +244,13 @@ def describe_entry(
     entry: Entry,
     description: str | None,
     curator_may_use: bool | None,
+    language: str | None = None,
 ) -> None:
-    """Change what an entry says in the language of the catalog, and whether the Curator
-    may use it. None leaves it as it is. The entry is the user's now."""
+    """Change what an entry says in a language, or else in that of the catalog, and
+    whether the Curator may use it. None leaves it as it is. The entry is the user's
+    now."""
     if description is not None:
-        say(connection, entry.id, description, USER)
+        say(connection, entry.id, description, USER, language)
     connection.execute(
         "UPDATE list_entries SET curator_may_use = coalesce(?, curator_may_use),"
         " by_user = 1 WHERE id = ?",
@@ -253,16 +259,17 @@ def describe_entry(
 
 
 def say(
-    connection: sqlite3.Connection, entry_id: int, description: str, origin: Origin
+    connection: sqlite3.Connection,
+    entry_id: int,
+    description: str,
+    origin: Origin,
+    language: str | None = None,
 ) -> None:
-    """Change what belongs in an entry, in the language of the catalog. A sentence that
-    shows already is left alone, also one in another language."""
-    (shown,) = connection.execute(
-        "SELECT description FROM list_entries WHERE id = ?", (entry_id,)
-    ).fetchone()
-    if description == shown:
-        return
+    """Change what belongs in an entry, in a language or else in that of the catalog. A
+    sentence that shows there already is left alone, also one in another language."""
+    language = language or shown_language(connection)
     texts = read_texts(connection, [entry_id])[entry_id]
-    language = shown_language(connection)
+    if description == text_to_show(texts.sentences, language):
+        return
     sentences = with_text(texts.sentences, language, Text(description, origin))
     replace_texts(connection, entry_id, EntryTexts(texts.names, sentences))

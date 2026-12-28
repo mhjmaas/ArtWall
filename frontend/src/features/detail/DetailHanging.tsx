@@ -1,3 +1,4 @@
+import { useLangOf } from "@/hooks/useLangOf";
 import { useState, type ComponentProps } from "react";
 import type { Artwork } from "@/lib/api";
 import { Neighbor, type Side } from "./DetailNavigation";
@@ -68,6 +69,7 @@ export default function DetailHanging({
   onMove,
 }: DetailHangingProps) {
   // Coming from the wall, the zoom already brings the frame closer.
+  const langOf = useLangOf();
   const [zoomed] = useState(isZooming);
   const approaching = !moved && !zoomed;
   const ownShape = !screen && original.state !== "unavailable";
@@ -90,7 +92,11 @@ export default function DetailHanging({
         key={artwork.id}
         artwork={artwork}
         state={original.state}
-        image={{ ...original.image, alt: artwork.title }}
+        image={{
+          ...original.image,
+          alt: artwork.title,
+          lang: langOf(artwork.title_language),
+        }}
         screen={screen}
         className={`detail-picture ${approaching ? "detail-picture-opening" : ""}`}
       >

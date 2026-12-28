@@ -1,5 +1,6 @@
 /** The folders to choose from, the name that a picture gets there, and saving it. */
 
+import type { Language } from "@/lib/language/language";
 import { requestValidated } from "@/lib/api";
 import { isCount, isRecord, isStringArray } from "@/lib/guards";
 import { isToldCode, type ToldCode } from "@/lib/language/codes/list";
@@ -175,6 +176,8 @@ function isSavedPicture(value: unknown): value is SavedPicture {
 export interface ChangedDetails {
   changes: DetailChanges;
   found: object;
+  /** That of what was typed. */
+  language: Language;
 }
 
 /** A browser refuses more than 64 KiB for a page that is left. */
@@ -187,7 +190,7 @@ export function savePicture(
   id: string,
   folder: FolderToChoose,
   holds: Kind | null,
-  { changes: { kind, ...details }, found }: ChangedDetails,
+  { changes: { kind, ...details }, found, language }: ChangedDetails,
   crop: CropParts | null,
   returns: boolean,
 ): Promise<SavedPicture> {
@@ -200,7 +203,7 @@ export function savePicture(
     ...((returns || !isNewOrEmpty(folder)) && { kind }),
     crop,
     returns,
-    details: { ...details, found },
+    details: { ...details, found, language },
   });
   return requestValidated(
     `${ADDRESS}/${id}/save`,

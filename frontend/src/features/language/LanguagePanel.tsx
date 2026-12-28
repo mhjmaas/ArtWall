@@ -22,7 +22,11 @@ export default function LanguagePanel() {
   };
   return (
     <>
-      <div className="language-choice" role="radiogroup" aria-label={part.title}>
+      <div 
+        className="segments segments-stacked"
+        role="radiogroup"
+        aria-label={part.title}
+      >
         {LANGUAGES.map((one) => (
           <label key={one} lang={one}>
             <input

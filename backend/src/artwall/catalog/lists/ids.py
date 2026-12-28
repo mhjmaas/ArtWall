@@ -117,6 +117,22 @@ def find_shown(
     return found if is_shown else None
 
 
+def find_named(
+    connection: sqlite3.Connection, list_name: EntryType, name: str, language: str
+) -> Entry | None:
+    """Return the entry that a list shows under a name once Artwall is in a language, by
+    the names that they have in it."""
+    if language == shown_language(connection):
+        return find_shown(connection, list_name, name)
+    row = connection.execute(
+        "SELECT id, text FROM list_entries JOIN entry_texts ON entry_id = id"
+        " WHERE list_name = ? AND listed AND part = 'name' AND language = ?"
+        " AND entry_texts.name_key = ? ORDER BY id",
+        (list_name, language, name_key(name)),
+    ).fetchone()
+    return None if row is None else Entry(row["id"], row["text"], True)
+
+
 def find_unlisted(
     connection: sqlite3.Connection, list_name: EntryType, name: str
 ) -> Entry | None:

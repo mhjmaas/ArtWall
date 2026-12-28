@@ -1,6 +1,7 @@
 /** One time that the form with details is open. */
 
 import type { Problems, SingleField } from "@/lib/completeArtwork";
+import type { Language } from "@/lib/language/language";
 import { inOrder } from "@/lib/sortOrder";
 import type { KnownNames } from "./editRules";
 import { draftOf, type Draft, type FormStart } from "./formStart";
@@ -13,6 +14,9 @@ import type { OptionalNameChoice } from "@/lib/filterOptions";
 export type ChangedElsewhere = Partial<Record<SingleField, string>>;
 
 export interface Session extends FormValues {
+  /** That of Artwall when the form opened. What is typed is saved in it, whatever
+   * Artwall is switched to meanwhile. */
+  language: Language;
   start: FormStart;
   /** What the user started from, which is older when it goes on with a draft. */
   before: Draft;
@@ -32,8 +36,9 @@ export interface Session extends FormValues {
 /** What goes into the form to go on with what was in it before. */
 export type Resumed = Pick<Session, "draft" | "fills" | "before" | "elsewhere">;
 
-export function newSession(start: FormStart): Session {
+export function newSession(start: FormStart, language: Language): Session {
   return {
+    language,
     start,
     before: draftOf(start),
     draft: draftOf(start),
@@ -152,10 +157,20 @@ export function knownNames({ options }: LoadedOptions): KnownNames {
     }
     return [...byKey.values()];
   };
+  const byKey = (other: Record<string, string> = {}) =>
+    new Map(
+      Object.entries(other).map(([name, shown]) => [nameKey(name), shown]),
+    );
+  const other = options?.other_names;
   return {
     artists: names(options?.artists),
     styles: options?.style_choices ?? [],
     tags: options?.tag_choices ?? [],
     collections: options?.collection_choices ?? [],
+    otherNames: {
+      styles: byKey(other?.styles),
+      tags: byKey(other?.tags),
+      collections: byKey(other?.collections),
+    },
   };
 }

@@ -84,7 +84,8 @@ export function useWikiArtKeys(
     /** Other keys may have been typed since, which it says nothing about. */
     const current = () => same(asked, typedRef.current);
     try {
-      const { result, message, source } = await checkCodes(asked);
+      const check = await checkCodes(asked);
+      const { result, source } = check;
       if (result === "accepted") {
         onChanged(source);
       }
@@ -95,9 +96,9 @@ export function useWikiArtKeys(
         type(EMPTY);
       }
       setCheck(
-        result === "unknown"
-          ? { state: "unknown", reason: message ?? new Error("Nobody told why") }
-          : { state: result },
+        check.result === "unknown"
+          ? { state: "unknown", reason: check.message }
+          : { state: check.result },
       );
     } catch (error: unknown) {
       if (current()) {

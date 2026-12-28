@@ -35,7 +35,7 @@ from artwall.curator.exceptions import (
 )
 from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.pace import Pace
-from artwall.curator.queue.status import GAVE_UP, finished_work, queue_status
+from artwall.curator.queue.status import GAVE_UP, Finished, queue_status
 from artwall.curator.queue.wikiart_wait import WikiArtWait
 from artwall.curator.queue.works import Busy, Ended, Works
 from artwall.curator.steps import Step
@@ -97,7 +97,9 @@ class CuratorQueue:
         self._model_wait = ModelWait(self._retry_seconds)
         self._works = Works()
         self._busy: dict[str, Busy] = {}
-        self._finished: deque[dict[str, Any]] = deque(maxlen=FINISHED_SHOWN)
+        self._finished: deque[Finished] = deque(maxlen=FINISHED_SHOWN)
+        # The language that the titles of those above are in.
+        self._language: str | None = None
         self._pace = Pace()
 
     async def start(self) -> None:
@@ -263,6 +265,7 @@ class CuratorQueue:
 
     async def _refresh(self) -> None:
         def read() -> tuple[QueueProgress, bool]:
+            self._follow_language()
             self._wikiart_wait.follow()
             self._web_spent_until = self._read_web_spent_until()
             if waiting := self._wikiart_wait.works:
@@ -273,6 +276,21 @@ class CuratorQueue:
 
         self._progress, self._has_model = await run_in_threadpool(read)
         self._send()
+
+    def _follow_language(self) -> None:
+        """Tell of the works by the titles and names that show, once Artwall is in
+        another language."""
+        before, self._language = self._language, self._catalog.lists.language()
+        if before in (None, self._language):
+            return
+        for busy in tuple(self._busy.values()):
+            if record := self._catalog.find(busy.artwork_id):
+                busy.title, busy.artist = record.title, record.artist
+                busy.title_language = record.title_language
+        for place, one in enumerate(tuple(self._finished)):
+            now = one.with_texts_of(self._catalog.find(one.record.id))
+            if place < len(self._finished) and self._finished[place] is one:
+                self._finished[place] = now
 
     async def _run(self) -> None:
         while True:
@@ -320,7 +338,7 @@ class CuratorQueue:
                 self._spawn(run_in_threadpool(self._queue.leave, work.artwork_id))
                 continue
             busy = self._busy[work.artwork_id] = Busy(
-                work.artwork_id, record.title, record.artist
+                work.artwork_id, record.title, record.title_language, record.artist
             )
             self._pace.start(work.artwork_id)
             self._spawn(self._curate_one(work, busy))
@@ -386,7 +404,7 @@ class CuratorQueue:
             record = await run_in_threadpool(self._catalog.find, artwork_id)
         self._pace.count(artwork_id)
         if record is not None:
-            self._finished.appendleft(finished_work(record, reason))
+            self._finished.appendleft(Finished(record, reason))
         self._publishing.ask()
         return {"result": result.result, "message": result.message}, False
 

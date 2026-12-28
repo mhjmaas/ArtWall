@@ -34,6 +34,7 @@ One language is for the whole Artwall (`language_choice/`). The catalog has it t
 - **A choice** shows on the page before it is saved (`app/LanguageProvider.tsx`). Every other open page hears of it by the events of the scan, which tell the language with the number of the snapshot, and loads the wall again as after an edit.
 - **Filters go on under their new names.** With the sections of the wall, the server tells what the names in the filters are called now, and the page takes those over, also in its address. So an address from before a switch leads to the same wall. A name that would find another entry stays as it is.
 - **The wall stays at the same work,** also when its groups hang in another order. A section goes by the ID of its entry, and not by its name.
+- **What is typed in an open form** stays, and is saved in the language that Artwall was in when the user began: the form of an artwork or of a picture to add, an entry of the lists, and the review of the Curator's lists. So it never takes the place of a text in the other language. A field that nobody typed in follows the switch.
 - **A text in another language** than the page has the `lang` of its own, by which a screen reader reads it out. That goes for titles, descriptions, the Curator's notes, styles, tags, and collections. The names of artists have none, because people are called the same in most languages.
 
 ## Scanning

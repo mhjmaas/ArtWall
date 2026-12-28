@@ -10,7 +10,6 @@ from artwall.artworks.texts import Text
 from artwall.catalog.lists.entries import add_texts_to_list, find_entry
 from artwall.catalog.lists.ids import find_entries, find_unlisted
 from artwall.catalog.lists.texts import starter_texts
-from artwall.catalog.texts.language import shown_language
 
 
 def add_starter_entries(connection: sqlite3.Connection) -> int:
@@ -45,12 +44,11 @@ def add_starter_again(
     list_name: ListName,
     starter: StarterEntry,
     description: str,
+    chosen: str,
 ) -> None:
     """Add a starter entry that the user chose, though the list can have some of its
     names already, as after a rename in one language. It only gets the others. With
-    another description than its own, it says that in the language of the catalog
-    alone."""
-    chosen = shown_language(connection)
+    another description than its own, it says that in the chosen language alone."""
     texts = starter_texts(starter)
     for language, one in starter.names.items():
         if language != chosen and find_entry(connection, list_name, one) is not None:

@@ -1,3 +1,4 @@
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import CuratorSteps, { doingNow } from "./CuratorSteps";
@@ -11,6 +12,7 @@ import WorkPicture from "./WorkPicture";
  * Without any, the last one that it finished.
  */
 export default function NowCurating({ status }: { status: QueueStatus }) {
+  const langOf = useLangOf();
   const words = useMessages(messages);
   const { now } = words;
   const shared = useMessages(sharedMessages);
@@ -32,7 +34,7 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
         <p className="queue-soft queue-head">
           {first ? now.lookingAt(first.minutes) : now.last}
         </p>
-        <h2 className="queue-title">{shown.title}</h2>
+        <h2 className="queue-title" lang={langOf(shown.title_language)}>{shown.title}</h2>
         {shown.artist && <p className="queue-artist">{shown.artist}</p>}
         {first && <CuratorSteps work={first} />}
         {others.length > 0 && (
@@ -47,7 +49,7 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
               <li key={work.id}>
                 <img src={thumbnailOf(work.id)} alt="" />
                 <div>
-                  <b>{work.title}</b>
+                  <b lang={langOf(work.title_language)}>{work.title}</b>
                   <span>{doingNow(work, words, shared)}</span>
                 </div>
               </li>

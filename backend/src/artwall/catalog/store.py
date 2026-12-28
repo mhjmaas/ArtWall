@@ -290,7 +290,6 @@ class Catalog:
                     snapshot,
                     wall.grouping,
                     wall.sections,
-                    wall.names_in_other_languages,
                     renamed,
                 )
             matching = filter_condition(connection, filters, self.saved_searches)
@@ -306,7 +305,6 @@ class Catalog:
                     WallSection(one["folder"], one["folder"], one["count"])
                     for one in folders
                 ],
-                {},
                 renamed,
             )
 

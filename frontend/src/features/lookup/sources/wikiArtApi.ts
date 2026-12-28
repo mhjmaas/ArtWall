@@ -15,21 +15,23 @@ export interface Codes {
   secret_code: string;
 }
 
-const RESULTS = ["accepted", "refused", "unknown"] as const;
+const RESULTS = ["accepted", "refused"] as const;
 
-export interface CodesCheck {
-  /** Unknown when WikiArt did not tell, and the message says why. */
-  result: (typeof RESULTS)[number];
-  message: Told | null;
+export type CodesCheck = (
+  | { result: (typeof RESULTS)[number] }
+  /** WikiArt did not tell, and the message says why. */
+  | { result: "unknown"; message: Told }
+) & {
   /** WikiArt as it is stored now. */
   source: Source;
-}
+};
 
 function isAnswer(value: unknown): value is CodesCheck {
   return (
     isRecord(value) &&
-    RESULTS.some((result) => result === value.result) &&
-    (value.message === null || isTold(value.message)) &&
+    (value.result === "unknown"
+      ? isTold(value.message)
+      : RESULTS.some((result) => result === value.result)) &&
     isSource(value.source)
   );
 }

@@ -22,7 +22,7 @@ interface EditFieldProps {
   label: string;
   /** Where the value came from. */
   origin: ShownOrigin | null;
-  problem: string | undefined;
+  problem: ReactNode;
   /** There is a problem that is told somewhere else. */
   invalid?: boolean;
   /** What explains the field, somewhere else on the page. */

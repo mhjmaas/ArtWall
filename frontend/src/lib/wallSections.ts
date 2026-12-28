@@ -1,6 +1,6 @@
 /** The stretches of wall, and the words painted at the start of each. */
 
-import type { NameLanguages, SectionSummary } from "./api";
+import type { SectionSummary } from "./api";
 import { folderName, parentOf, pathLabel } from "./folderPaths";
 import { headingFilters, type HeadingFilter } from "./headingFilters";
 import { sectionName } from "./labels";
@@ -10,7 +10,7 @@ import type { WallQuery } from "./wallState";
 export interface WallHeading {
   title: string;
   /** That of the title, when it is not the one of Artwall. */
-  language?: string;
+  language?: string | null;
   /** What else there is to say under the title, or nothing. */
   detail: string;
   /** The number of works. */
@@ -58,7 +58,6 @@ export function wallSections(
   sections: SectionSummary[],
   { filters, group }: WallQuery,
   words: SharedMessages,
-  languages: NameLanguages = {},
 ): WallSection[] {
   const { headings, labels, works } = words;
   const others = headingFilters(filters, group);
@@ -66,7 +65,7 @@ export function wallSections(
   const atRoot = inFolders
     ? rootHeading(headingFilters(filters, null), words)
     : null;
-  return sections.map(({ key, name: ownName, count }) => {
+  return sections.map(({ key, name: ownName, language, count }) => {
     const name = sectionName({ key, name: ownName }, group, labels);
     const note = works(count);
     if (inFolders && !name) {
@@ -81,7 +80,7 @@ export function wallSections(
       name: inFolders ? pathLabel(name) : name,
       heading: {
         title: inFolders ? folderName(name) : name,
-        language: ownName === null ? undefined : languages[ownName],
+        language,
         detail: headings.under(
           inFolders ? pathLabel(parentOf(name)) : "",
           others,

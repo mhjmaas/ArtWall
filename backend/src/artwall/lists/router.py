@@ -189,7 +189,11 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         try:
             return lists_payload(
                 store.describe(
-                    which, about.id, about.description, about.curator_may_use
+                    which,
+                    about.id,
+                    about.description,
+                    about.curator_may_use,
+                    about.language,
                 )
             )
         except UnknownEntryError as error:
@@ -203,7 +207,7 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         which = _list_name(list_name)
         entry = validated(RenameInput, payload)
         try:
-            lists = store.rename(which, entry.id, entry.to)
+            lists = store.rename(which, entry.id, entry.to, entry.language)
         except UnknownEntryError as error:
             raise _unknown(error) from error
         except EntryExistsError as error:

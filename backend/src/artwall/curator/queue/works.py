@@ -24,6 +24,7 @@ class Busy:
 
     artwork_id: str
     title: str
+    title_language: str
     artist: str | None
     started: float = field(default_factory=time.monotonic)
     steps: deque[Step] = field(default_factory=lambda: deque(maxlen=STEPS_SHOWN))

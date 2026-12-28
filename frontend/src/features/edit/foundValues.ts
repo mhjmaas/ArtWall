@@ -1,7 +1,7 @@
 /** Taking values from a found result into the form, and back out of it. */
 
 import type { DetailChanges, NameField, Origin } from "@/lib/completeArtwork";
-import { spellingOf, withName, type KnownNames } from "./editRules";
+import { listedStyle, withName, type KnownNames } from "./editRules";
 import type { Draft } from "./formStart";
 import type { FoundResult } from "@/lib/lookupApi";
 import { nameKey, wordFinder } from "@/lib/searchText";
@@ -100,7 +100,7 @@ export function proposalsFor(
       return [];
     }
     const listed =
-      field === "style" ? spellingOf(found, known.styles) : undefined;
+      field === "style" ? listedStyle(found, known) : undefined;
     return {
       field,
       text: listed ?? found,

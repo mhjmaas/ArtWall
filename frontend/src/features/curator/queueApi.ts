@@ -60,6 +60,7 @@ export interface Doing {
 export interface BusyWork {
   id: string;
   title: string;
+  title_language: string;
   artist: string | null;
   /** Its latest steps, the last one last. */
   steps: Step[];
@@ -73,12 +74,14 @@ export interface BusyWork {
 export interface FinishedWork {
   id: string;
   title: string;
+  title_language: string;
   artist: string | null;
   style: string | null;
   status: CurationStatus;
   /** The Curator's words, and what Artwall tells below them. Of a work that the
    * Curator gave up on, only why. */
   notes: string | null;
+  notes_language: string | null;
   artwalls_notes: Told[];
 }
 
@@ -121,6 +124,7 @@ function isBusyWork(value: unknown): value is BusyWork {
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.title === "string" &&
+    typeof value.title_language === "string" &&
     isNullableString(value.artist) &&
     isSteps(value.steps) &&
     (value.doing === null || isDoing(value.doing)) &&
@@ -133,10 +137,12 @@ function isFinishedWork(value: unknown): value is FinishedWork {
     isRecord(value) &&
     typeof value.id === "string" &&
     typeof value.title === "string" &&
+    typeof value.title_language === "string" &&
     isNullableString(value.artist) &&
     isNullableString(value.style) &&
     isStatus(value.status) &&
     isNullableString(value.notes) &&
+    isNullableString(value.notes_language) &&
     Array.isArray(value.artwalls_notes) &&
     value.artwalls_notes.every(isTold)
   );
@@ -247,3 +253,10 @@ export async function addSelection(
   );
   return answer.added;
 }
+
+/** The notes on a finished work, for where they are one text. */
+export const notesOf = (work: FinishedWork) => ({
+  curators: work.notes,
+  language: work.notes_language,
+  artwalls: work.artwalls_notes,
+});

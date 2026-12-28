@@ -26,7 +26,22 @@ export interface KnownNames {
   styles: string[];
   tags: string[];
   collections: string[];
+  /** What the names that do not show stand for, such as those from before a switch to
+   * another language, by their keys. */
+  otherNames: Record<
+    "styles" | "tags" | "collections",
+    ReadonlyMap<string, string>
+  >;
 }
+
+/** Before the names have loaded. */
+export const NO_NAMES: KnownNames = {
+  artists: [],
+  styles: [],
+  tags: [],
+  collections: [],
+  otherNames: { styles: new Map(), tags: new Map(), collections: new Map() },
+};
 
 export interface Review {
   /** The fields that differ from the start, in the order of the form. */
@@ -43,6 +58,13 @@ export function spellingOf(name: string, known: string[]): string | undefined {
   const key = nameKey(name);
   return known.find((other) => nameKey(other) === key);
 }
+
+/** Find what the list calls a style, also by its name in another language. */
+export const listedStyle = (
+  name: string,
+  { styles, otherNames }: Pick<KnownNames, "styles" | "otherNames">,
+): string | undefined =>
+  spellingOf(name, styles) ?? otherNames.styles.get(nameKey(name));
 
 /** Add a name by its existing spelling, unless it is there already. */
 export function withName(
@@ -130,7 +152,7 @@ export function reviewDraft(
     isTaken("style")
   ) {
     const style = tidyName(draft.style);
-    const listed = spellingOf(style, known.styles);
+    const listed = listedStyle(style, known);
     changes.style = listed ?? (style || null);
     // One from a source joins the list. While that has not loaded, the server tells.
     if (style && !listed && !fills.fields.style && known.styles.length > 0) {

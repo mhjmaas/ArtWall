@@ -6,6 +6,7 @@ import sqlite3
 import threading
 from array import array
 from collections import OrderedDict
+from collections.abc import Mapping
 from dataclasses import dataclass
 from itertools import accumulate, chain
 
@@ -14,7 +15,7 @@ from artwall.catalog.filters.active import (
     ActiveFilters,
 )
 from artwall.catalog.filters.conditions import Condition
-from artwall.catalog.lists.other_languages import by_name, other_languages
+from artwall.catalog.lists.other_languages import other_languages
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.wall.grouping import (
@@ -35,7 +36,6 @@ class GroupedWall:
     # What the sections are, which can be the folders of the saved search that is open.
     grouping: Grouping
     sections: list[WallSection]
-    names_in_other_languages: dict[str, str]
     orders: array[int]
     works: int
 
@@ -88,12 +88,8 @@ class GroupedWalls:
                 groups = group_works(
                     connection, filters, grouping, folders, self._saved_searches
                 )
-                names = {
-                    group.entry_id: group.name
-                    for group in groups
-                    if group.entry_id is not None and group.name is not None
-                }
-                languages = by_name(other_languages(connection, names), names)
+                entry_ids = [one.entry_id for one in groups if one.entry_id is not None]
+                languages = other_languages(connection, entry_ids)
                 wall = _hang(grouping, groups, languages)
                 self._walls[key] = wall
             self._walls.move_to_end(key)
@@ -119,14 +115,19 @@ class GroupedWalls:
 
 
 def _hang(
-    grouping: Grouping, groups: list[Group], languages: dict[str, str]
+    grouping: Grouping, groups: list[Group], languages: Mapping[int, str]
 ) -> GroupedWall:
     return GroupedWall(
         grouping=grouping,
         sections=[
-            WallSection(group.key, group.name, len(group.orders)) for group in groups
+            WallSection(
+                group.key,
+                group.name,
+                len(group.orders),
+                languages.get(group.entry_id or 0),
+            )
+            for group in groups
         ],
-        names_in_other_languages=languages,
         orders=array("i", chain.from_iterable(one.orders for one in groups)),
         works=len(set(chain.from_iterable(one.orders for one in groups))),
     )

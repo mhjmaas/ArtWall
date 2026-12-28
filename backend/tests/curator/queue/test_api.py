@@ -23,6 +23,7 @@ from support.curating import (
 )
 from support.curator_runs import artwork_id, mark_folders
 from support.files import make_image
+from support.language_requests import speak
 from support.queue_requests import ask, queue_status, queue_until
 from support.scripted_model import Script
 
@@ -48,6 +49,29 @@ def test_the_first_run_starts_only_when_the_user_starts_it(
     ]
     ai_image = details(client, artwork_id(client, "Prompt - neon cat.png"))
     assert ai_image["curation_status"] == "not-curated"
+
+
+def test_the_works_that_it_did_last_follow_a_switch(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    """With the language of each title and of the notes, for a screen reader."""
+    scripts.extend(matching_each("La Rochelle") for _ in range(3))
+    ask(client, "start")
+    done = queue_until(client, lambda status: status["state"] == "done")
+    last = done["finished"][0]
+    # Nobody told the language of what this source says.
+    assert last["title_language"] == "und"
+    save_title = {"title": "De haven", "language": "nl"}
+    client.patch(f"/api/art/{last['id']}", json=save_title).raise_for_status()
+
+    speak(client, "nl")
+
+    told_now = queue_until(
+        client, lambda status: status["finished"][0]["title"] == "De haven"
+    )
+    first, second, _ = told_now["finished"]
+    assert (first["title_language"], first["status"]) == ("nl", "curated")
+    assert (second["title"], second["title_language"]) == ("La Rochelle", "und")
 
 
 def test_without_a_model_the_run_does_not_start(client: TestClient) -> None:

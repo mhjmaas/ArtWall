@@ -3,12 +3,13 @@ the works that it curates now and did last."""
 
 from __future__ import annotations
 
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, replace
 from datetime import date
 from typing import Any, Literal
 
 from artwall.artworks.reasons import as_told
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import shown_of, texts_of
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.work import Failure
@@ -43,18 +44,40 @@ def _state(
     return "done" if progress.started else "not-started"
 
 
-def finished_work(
-    record: ArtworkRecord, gave_up: ToldCode | None = None
+@dataclass(frozen=True)
+class Finished:
+    """A work that the Curator finished, as it was then."""
+
+    record: ArtworkRecord
+    # Why it gave up on it, if it did.
+    gave_up: ToldCode | None
+
+    def with_texts_of(self, now: ArtworkRecord | None) -> Finished:
+        """Return the same with the title, names, and notes that it has now, as after a
+        switch to another language. Nothing else that became of it since counts."""
+        if now is None:
+            return self
+        return replace(
+            self, record=replace(now, curation_status=self.record.curation_status)
+        )
+
+
+def _finished_work(
+    finished: Finished,
 ) -> dict[str, Any]:
     """Tell about a work that the Curator finished. Of one that it gave up on, that is
     why, and not the notes that stay from an earlier run."""
+    record, gave_up = finished.record, finished.gave_up
+    notes = shown_of("notes", texts_of(record, "notes"), record.shown_in)
     return {
         "id": record.id,
         "title": record.title,
+        "title_language": record.title_language,
         "artist": record.artist,
         "style": record.style,
         "status": record.curation_status,
         "notes": None if gave_up else record.curators_notes,
+        "notes_language": None if gave_up or notes is None else notes.language,
         "artwalls_notes": [gave_up]
         if gave_up
         else [as_told(one, record.shown_in) for one in record.artwalls_notes],
@@ -67,7 +90,7 @@ def queue_status(
     has_model: bool,
     lost: bool,
     busy: list[Busy],
-    finished: list[dict[str, Any]],
+    finished: list[Finished],
     seconds_a_work: float | None,
     retry_in: float | None,
     wikiart: dict[str, Any] | None,
@@ -98,6 +121,7 @@ def queue_status(
             {
                 "id": work.artwork_id,
                 "title": work.title,
+                "title_language": work.title_language,
                 "artist": work.artist,
                 "steps": [as_shown(step) for step in work.steps],
                 "doing": None if work.doing is None else asdict(work.doing),
@@ -105,5 +129,5 @@ def queue_status(
             }
             for work in busy
         ],
-        "finished": finished,
+        "finished": [_finished_work(one) for one in finished],
     }

@@ -26,6 +26,7 @@ def test_artwall_starts_with_styles_and_tags_but_no_collections(
     assert entry(found, "styles", "Impressionism") == {
         "name": "Impressionism",
         "language": None,
+        "description_language": None,
         "description": "Quick, visible brushwork, everyday scenes and changing light,"
         " mostly in France from about 1860 to 1890.",
         "curator_may_use": True,
@@ -56,6 +57,7 @@ def test_names_saved_in_the_edit_form_join_the_lists(client: TestClient) -> None
     assert entry(found, "tags", "Picnics") == {
         "name": "Picnics",
         "language": None,
+        "description_language": None,
         "description": "",
         "curator_may_use": True,
         "from_files": False,
@@ -80,6 +82,7 @@ def test_names_from_files_start_switched_off(
     assert entry(found, "tags", "Guest picks") == {
         "name": "Guest picks",
         "language": None,
+        "description_language": None,
         "description": "",
         "curator_may_use": False,
         "from_files": True,

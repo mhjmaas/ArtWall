@@ -1,5 +1,6 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import EditField from "@/components/EditField";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { keptWords } from "@/lib/told";
@@ -37,6 +38,7 @@ function ModelForm({
   model: CuratorModel;
 }) {
   const words = useMessages(messages);
+  const langOf = useLangOf();
   const shared = useMessages(sharedMessages);
   const { fields, pictures, atOnce } = words.model;
   const { problems, save } = state;
@@ -51,7 +53,12 @@ function ModelForm({
   /** What the last test found wrong with a setting. */
   const foundWrong = (name: TextField) => {
     const note = model.test?.problem === name && model.test.lines[0]?.note;
-    return note ? keptWords(note, shared) : undefined;
+    // What an earlier Artwall kept as a sentence is in English.
+    return note ? (
+      <span lang={typeof note === "string" ? langOf("en") : undefined}>
+        {keptWords(note, shared)}
+      </span>
+    ) : undefined;
   };
   // The words under the fields tell what is wrong with this one.
   const wrong = wrongPart(link);
@@ -60,7 +67,7 @@ function ModelForm({
     name: TextField,
     label: string,
     placeholder: string,
-    found?: string,
+    found?: ReactNode,
   ) => (
     <EditField label={label} origin={null} problem={problems[name] ?? found}>
       {(control) => (

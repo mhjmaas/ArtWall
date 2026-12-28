@@ -22,17 +22,19 @@ from artwall.core.text import tidy_name
 
 
 def rename_entry(
-    connection: sqlite3.Connection, list_name: ListName, entry: Entry, name: str
+    connection: sqlite3.Connection,
+    list_name: ListName,
+    entry: Entry,
+    name: str,
+    language: str,
 ) -> None:
-    """Give an entry a name in the language of the catalog, which no other one of the
-    list shows. It is the user's now. Its names in other languages stay."""
+    """Give an entry a name in a language, which no other one of the list shows there. It is the user's now. Its names in other languages stay."""
     # What was taken off a work under the new name, before the list had it.
     unlisted = find_unlisted(connection, list_name, name)
     if unlisted is not None:
         go_on_as(connection, unlisted.id, entry.id)
     texts = read_texts(connection, [entry.id])[entry.id]
     before = texts.names
-    language = shown_language(connection)
     after = with_text(before, language, Text(tidy_name(name), USER))
     replace_texts(connection, entry.id, EntryTexts(after, texts.sentences))
     remember_lost(connection, list_name, _all(before), _all(after), entry.id)
