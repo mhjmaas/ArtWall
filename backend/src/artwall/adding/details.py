@@ -5,10 +5,12 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from artwall.adding.waiting import StoredPicture
 from artwall.art_root.metadata import ImageMetadata
 from artwall.art_root.new_picture import ToldDetails
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.files.returning import KnownWork
 from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.editing.details import checked_details
@@ -18,6 +20,11 @@ from artwall.lookup.recent_results import RecentResults
 def before_the_form(told: ToldDetails) -> ArtworkRecord:
     """Return the work as the form started, before it has a file."""
     return told.record(ImageFile("", 0, 0), "", ImageMetadata())
+
+
+def start_of(stored: StoredPicture, returning: KnownWork | None) -> ArtworkRecord:
+    """Return the work with the details that the form starts with."""
+    return before_the_form(stored.told) if returning is None else returning.work
 
 
 def checked_changes(
