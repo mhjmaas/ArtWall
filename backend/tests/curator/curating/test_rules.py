@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import threading
+from collections.abc import Callable
+
 import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai.exceptions import ModelHTTPError
@@ -18,8 +21,10 @@ from support.curating import (
     saving,
     searching,
     start,
+    statuses,
 )
 from support.curator_runs import artwork_id
+from support.fake_source import Answer, Museum
 from support.frame_requests import wait_until
 from support.scripted_model import Script
 
@@ -118,7 +123,7 @@ def test_a_work_that_is_no_art_any_more_is_not_saved(
     script = Script([saving()], hold_before=0)
     scripts.append(script)
     start(client, signac)
-    running(client, signac)
+    wait_until(script.held.is_set, "Artwall asked the model")
 
     edit(client, signac, {"kind": "ai-image"})
     script.gate.set()
@@ -130,6 +135,35 @@ def test_a_work_that_is_no_art_any_more_is_not_saved(
             " nothing to save."
         }
     ]
+    assert details(client, signac)["curators_notes"] is None
+
+
+def test_a_work_that_is_no_art_any_more_before_the_model_is_asked_stays_from_it(
+    client: TestClient, scripts: list[Script], signac: str, museum: Museum
+) -> None:
+    """Searching the sources can take a minute, in which a user marks the work."""
+    is_searched, goes_on = threading.Event(), threading.Event()
+
+    def wait(send: Callable[[bytes], object]) -> None:
+        is_searched.set()
+        goes_on.wait(5)
+        send(b'{"data": []}')
+
+    museum.answers["/search"] = Answer(stream=wait)
+    script = Script([saving()])
+    scripts.append(script)
+    start(client, signac)
+    wait_until(is_searched.is_set, "Artwall searched the museum")
+
+    edit(client, signac, {"kind": "ai-image"})
+    goes_on.set()
+    # The work is of no use to the queue any more, so it tells no end of it.
+    wait_until(
+        lambda: not statuses(client).get(signac, {}).get("running"),
+        "the Curator was done with the work",
+    )
+
+    assert script.requests == []
     assert details(client, signac)["curators_notes"] is None
 
 
