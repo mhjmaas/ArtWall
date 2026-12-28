@@ -32,7 +32,7 @@ def create_edit_router(
     ) -> dict[str, list[str]]:
         """List the artists whose names are like what was typed, but without its
         words, the most alike first."""
-        return {"artists": catalog.artists_like(q)}
+        return {"artists": catalog.typed_artists.like(q)}
 
     @router.patch("/api/art/{artwork_id:path}")
     def save_details(

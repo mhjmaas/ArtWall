@@ -42,7 +42,6 @@ from artwall.catalog.queue.entries import (
 from artwall.catalog.queue.store import CuratorQueueStore
 from artwall.catalog.records import as_in, wall_records
 from artwall.catalog.saved_searches import SavedSearchStore
-from artwall.catalog.saving.artists import read_alike_artists
 from artwall.catalog.saving.choices import EVERYTHING, Choices
 from artwall.catalog.saving.curation import Curation
 from artwall.catalog.saving.edit import ArtworkEdit
@@ -62,6 +61,7 @@ from artwall.catalog.snapshot import (
     snapshot_version,
 )
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.typed_artists import TypedArtists
 from artwall.catalog.wall.grouped import GroupedWalls
 from artwall.catalog.wall.grouping import REPEATING, Grouping
 from artwall.catalog.wall.sections import (
@@ -117,12 +117,12 @@ class Catalog:
         self.file_names = FileNameStore(data_dir)
         self.lists = ListStore(data_dir)
         self.titles = TitleSearch(data_dir, self.saved_searches)
+        self.typed_artists = TypedArtists(data_dir)
         self.curators_art = CuratorsArt(data_dir, self.saved_searches)
         self.queue = CuratorQueueStore(data_dir, self.saved_searches)
         self._sections = SnapshotCache(folder_sections)
         self._grouped = GroupedWalls(self.saved_searches)
         self._filter_options = FilterOptionsReader(self.saved_searches)
-        self._alike_artists = SnapshotCache(read_alike_artists)
 
     def connect(self) -> AbstractContextManager[sqlite3.Connection]:
         """Open a transactional connection to the catalog database."""
@@ -267,14 +267,6 @@ class Catalog:
         with self.connect() as connection:
             connection.execute("BEGIN")
             return self._filter_options.read(connection)
-
-    def artists_like(self, typed: str) -> list[str]:
-        """Return the artists whose names are like what somebody typed so far."""
-        self.initialize()
-        with self.connect() as connection:
-            connection.execute("BEGIN")
-            artists = self._alike_artists.read(connection)
-        return artists.like_typed(typed)
 
     def sections(
         self, filters: ActiveFilters = NO_FILTERS, grouping: Grouping = "folder"
