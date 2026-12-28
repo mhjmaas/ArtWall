@@ -25,16 +25,15 @@ import type { Draft, FormStart } from "./formStart";
 import type { SameArtist } from "./sameArtist";
 import {
   addFoundName,
+  type FormValues,
+  type FoundField,
   foundReferences,
   fromResult,
-  takeProposals,
   undoFill,
   undoResult,
   withTyped,
-  type FormValues,
-  type FoundField,
-  type Proposal,
 } from "@/features/edit/found/foundValues";
+import { type Proposal, takeProposals } from "@/features/edit/found/proposals";
 import { messages } from "./messages";
 import { useNames } from "./useNames";
 import { fieldsOfWork, takeWork } from "@/features/edit/found/valuesOfWork";

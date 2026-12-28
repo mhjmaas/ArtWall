@@ -1,10 +1,5 @@
-import {
-  filledFrom,
-  proposalsFor,
-  tagsFor,
-  type Filled,
-  type Proposal,
-} from "./foundValues";
+import { filledFrom, type Filled } from "./foundValues";
+import { proposalsFor, tagsFor, type Proposal } from "./proposals";
 import type { FoundResult } from "@/lib/lookupApi";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
 

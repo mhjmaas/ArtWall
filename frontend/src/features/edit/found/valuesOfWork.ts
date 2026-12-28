@@ -4,18 +4,20 @@
 import type { CompleteArtwork, Origin } from "@/lib/completeArtwork";
 import { reviewDraft, type KnownNames } from "@/features/edit/editRules";
 import {
-  FOUND_FIELDS,
   addFoundName,
+  type Fills,
+  type FormValues,
+  FOUND_FIELDS,
+  type FoundField,
   isFromWork,
+} from "./foundValues";
+import {
   namesNotIn,
+  type Proposal,
   proposalsFor,
   tagsFor,
   takeProposals,
-  type Fills,
-  type FormValues,
-  type FoundField,
-  type Proposal,
-} from "./foundValues";
+} from "./proposals";
 import type { FormStart } from "@/features/edit/formStart";
 
 /** What is in the form, with what it started from. */

@@ -6,7 +6,7 @@ import {
   asItsFolder,
   type FolderKind,
 } from "@/features/edit/folderKind";
-import { searchWords } from "@/features/edit/found/foundValues";
+import { searchWords } from "@/features/edit/found/searchWords";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
 import { messages } from "@/features/adding/language/messages";
 import type { NewWork } from "@/features/adding/useNewWork";

@@ -1,14 +1,10 @@
 /** Taking values from a found result into the form, and back out of it. */
 
 import type { DetailChanges, NameField, Origin } from "@/lib/completeArtwork";
-import {
-  listedName,
-  withName,
-  type KnownNames,
-} from "@/features/edit/editRules";
+import { withName, type KnownNames } from "@/features/edit/editRules";
 import type { Draft } from "@/features/edit/formStart";
 import type { FoundResult } from "@/lib/lookupApi";
-import { nameKey, wordFinder } from "@/lib/searchText";
+import { nameKey } from "@/lib/searchText";
 
 export const FOUND_FIELDS = [
   "title",
@@ -64,81 +60,10 @@ export const isWork = (reference: string): boolean =>
 export const isFromWork = (fill: FoundIn | undefined): fill is FoundIn =>
   fill !== undefined && isWork(fill.reference);
 
-/** What there is to take from a result, or from another work. */
-type ValuesToTake = Pick<FoundResult, FoundField | "tags">;
-
 /** What is typed, and what was found. */
 export interface FormValues {
   draft: Draft;
   fills: Fills;
-}
-
-/** A value of the chosen result that differs from what is in the form. */
-export interface Proposal {
-  field: FoundField;
-  text: string;
-  /** It would not replace anything. */
-  fillsEmpty: boolean;
-  /** A style that is not in the list yet. */
-  isNewStyle: boolean;
-}
-
-/** The words to start a search with. File names often hold the artist already. */
-export function searchWords({ title, artist }: Draft): string {
-  const complete = wordFinder(artist)(title) ? title : `${title} ${artist}`;
-  return complete.trim();
-}
-
-/** List what a result has that the form does not, whatever the letter case. */
-export function proposalsFor(
-  result: ValuesToTake,
-  draft: Draft,
-  known: KnownNames,
-): Proposal[] {
-  return FOUND_FIELDS.flatMap((field) => {
-    const found = String(result[field] ?? "");
-    if (!found || nameKey(found) === nameKey(draft[field])) {
-      return [];
-    }
-    const listed =
-      field === "style" ? listedName(found, known.styles) : undefined;
-    return {
-      field,
-      text: listed ?? found,
-      fillsEmpty: !draft[field].trim(),
-      isNewStyle:
-        field === "style" &&
-        known.styles.names.length > 0 &&
-        listed === undefined,
-    };
-  });
-}
-
-/** List the tags of a result that the form does not have. */
-export const tagsFor = (
-  { tags }: Pick<ValuesToTake, "tags">,
-  { tags: there, newTag }: Draft,
-): string[] => namesNotIn(tags, [...there, newTag]);
-
-/** Leave out the names that are there already, in any spelling. */
-export function namesNotIn(names: string[], there: string[]): string[] {
-  const keys = new Set(there.map(nameKey));
-  return names.filter((name) => !keys.has(nameKey(name)));
-}
-
-export function takeProposals(
-  { draft, fills }: FormValues,
-  { reference, origin }: FoundIn,
-  proposals: Proposal[],
-): FormValues {
-  const texts: Partial<Draft> = {};
-  const fields = { ...fills.fields };
-  for (const { field, text } of proposals) {
-    const before = { text: draft[field], fill: fills.fields[field] };
-    texts[field] = text;
-    fields[field] = { reference, origin, before };
-  }
-  return { draft: { ...draft, ...texts }, fills: { ...fills, fields } };
 }
 
 /** Put back what a found value replaced, with where that came from. */

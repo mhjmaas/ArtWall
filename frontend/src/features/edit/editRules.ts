@@ -9,9 +9,9 @@ import type { AlsoCalled } from "@/lib/nameMatches";
 import { nameKey, tidyName } from "@/lib/searchText";
 import { mayLackTitle, type DetailValues, type FormStart } from "./formStart";
 import {
-  isFromWork,
   type FormValues,
   type FoundField,
+  isFromWork,
 } from "@/features/edit/found/foundValues";
 
 const FIRST_YEAR = 1;

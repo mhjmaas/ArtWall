@@ -6,20 +6,19 @@ import { sharedMessages } from "@/lib/language/messages";
 import type { KindTold, SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
 import type { ChosenResult } from "@/features/edit/found/chosenResult";
-import { listedName, withTypedName } from "./editRules";
+import { listedName } from "./editRules";
 import type { FoundField } from "@/features/edit/found/foundValues";
 import ArtistField from "@/features/edit/fields/ArtistField";
 import ElsewhereRow from "@/features/edit/fields/ElsewhereRow";
 import FoundRows from "@/features/edit/fields/FoundRows";
-import FoundTags from "@/features/edit/fields/FoundTags";
 import KindField from "@/features/edit/fields/KindField";
 import SameArtistLine from "@/features/edit/fields/SameArtistLine";
-import NamesField from "@/features/edit/fields/NamesField";
+import NamesFields from "@/features/edit/fields/NamesFields";
 import SuggestField from "@/features/edit/fields/SuggestField";
 import { mayLackTitle } from "./formStart";
 import { kindText, type FolderKind } from "./folderKind";
 import { messages } from "./messages";
-import { fieldOrigin, namesOrigin } from "./shownOrigins";
+import { fieldOrigin } from "./shownOrigins";
 import { languageOf, languagesThatStay } from "./textLanguages";
 import type { DetailsForm } from "./useDetailsForm";
 
@@ -100,12 +99,6 @@ export default function DetailsFields({
       ),
     };
   };
-  const tags = withTypedName(draft.tags, draft.newTag, known.tags);
-  const collections = withTypedName(
-    draft.collections,
-    draft.newCollection,
-    known.collections,
-  );
 
   return (
     <>
@@ -246,50 +239,7 @@ export default function DetailsFields({
           </p>
         )}
       </div>
-      <NamesField
-        label={words.fields.tags}
-        origin={namesOrigin(start, "tags", tags, fills.tags, words)}
-        problem={problems.tags}
-        names={draft.tags}
-        typed={draft.newTag}
-        known={known.tags}
-        placeholder={words.empty.tags}
-        addLabel={words.addTag}
-        removeLabel={words.removeTag}
-        readOnly={saving}
-        onChange={(names, newTag) => change({ tags: names, newTag })}
-        found={
-          chosen && (
-            <FoundTags
-              key={chosen.result.reference}
-              tags={chosen.tags}
-              saving={saving}
-              onAdd={chosen.addTag}
-            />
-          )
-        }
-      />
-      <NamesField
-        label={words.fields.collections}
-        origin={namesOrigin(
-          start,
-          "collections",
-          collections,
-          fills.collections,
-          words,
-        )}
-        problem={problems.collections}
-        names={draft.collections}
-        typed={draft.newCollection}
-        known={known.collections}
-        placeholder={words.empty.collections}
-        addLabel={words.addCollection}
-        removeLabel={words.removeCollection}
-        readOnly={saving}
-        onChange={(names, newCollection) =>
-          change({ collections: names, newCollection })
-        }
-      />
+      <NamesFields form={form} chosen={chosen} />
     </>
   );
 }

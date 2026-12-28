@@ -3,7 +3,7 @@ import { chosenResult } from "@/features/edit/found/chosenResult";
 import DetailsCard from "@/features/edit/DetailsCard";
 import FillBox from "@/features/edit/found/FillBox";
 import { asItsFolder } from "@/features/edit/folderKind";
-import { searchWords } from "@/features/edit/found/foundValues";
+import { searchWords } from "@/features/edit/found/searchWords";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import type { EditForm } from "@/features/edit/useEditing";
 import { useChosenNote } from "@/features/lookup/useChosenNote";

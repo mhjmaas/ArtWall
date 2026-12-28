@@ -1,10 +1,7 @@
 import { useRef, type MouseEvent } from "react";
 import { useMessages } from "@/hooks/useMessages";
-import type {
-  Fill,
-  FoundField,
-  Proposal,
-} from "@/features/edit/found/foundValues";
+import type { Fill, FoundField } from "@/features/edit/found/foundValues";
+import type { Proposal } from "@/features/edit/found/proposals";
 import { messages } from "@/features/edit/messages";
 import { CheckIcon } from "@/components/icons";
 import { pressAway } from "@/lib/pressAway";
