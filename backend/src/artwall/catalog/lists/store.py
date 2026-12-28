@@ -46,7 +46,7 @@ from artwall.catalog.lists.suggestions import (
     SuggestedBefore,
     add_suggestion,
     dismiss_suggestion,
-    suggested_elsewhere,
+    suggested_before,
     waiting_suggestions,
 )
 from artwall.catalog.lists.texts import read_texts
@@ -247,10 +247,11 @@ class ListStore:
         with self._connect() as connection:
             return waiting_suggestions(connection)
 
-    def suggested_elsewhere(self, language: str) -> SuggestedBefore:
-        """Return what the Curator suggested in other languages than this one."""
+    def suggested_before(self, language: str) -> SuggestedBefore:
+        """Return what the Curator has to know that it suggested before, when it writes
+        in this language."""
         with self._connect() as connection:
-            return suggested_elsewhere(connection, language)
+            return suggested_before(connection, language)
 
     def dismiss_proposal(self) -> None:
         """Be done with the Curator's proposal, and leave the lists as they are."""

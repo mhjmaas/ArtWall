@@ -127,6 +127,8 @@ class Wikidata:
     """What Wikipedia has, by language and title: the item that each article is about,
     and its text."""
     wikipedia_broken: bool = False
+    wikipedias_broken: set[str] = field(default_factory=set)
+    """The languages of those that answer with an error while others do not."""
 
     @property
     def actions(self) -> list[str]:
@@ -226,7 +228,7 @@ class Wikidata:
 
     def wikipedia(self, language: str, query: dict[str, list[str]]) -> dict[str, Any]:
         """Answer a request to the Wikipedia in a language."""
-        if self.wikipedia_broken:
+        if self.wikipedia_broken or language in self.wikipedias_broken:
             return {"error": {"code": "internal_api_error", "info": "Broken."}}
         articles = self.articles.get(language, {})
         intro = "exintro" in query

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { refusals } from "@/lib/requestErrors";
 import { nameKey, tidyName } from "@/lib/searchText";
@@ -59,6 +60,7 @@ export default function ProposalReview({
 }: ProposalReviewProps) {
   const words = useMessages(messages);
   const { review } = words;
+  const langOf = useLangOf();
   const [list, setList] = useState<ListName>("styles");
   const [rows, setRows] = useState(() =>
     byList((name) => reviewed(name, proposal[name])),
@@ -100,6 +102,9 @@ export default function ProposalReview({
     }));
 
   const leftOut = proposal.left_out[list].map(({ name }) => name);
+  const marked = (names: string) => (
+    <span lang={langOf(proposal.language)}>{names}</span>
+  );
   const back = putBack.includes(list);
   const ask = () => {
     setNotCompared(false);
@@ -158,6 +163,7 @@ export default function ProposalReview({
             <ProposalRow
               key={entry.id}
               entry={entry}
+              language={proposal.language}
               editing={editing === entry.id}
               onChange={(changed) => change(entry.id, changed)}
               onEdit={(open) => setEditing(open ? entry.id : null)}
@@ -170,9 +176,9 @@ export default function ProposalReview({
       <p className="proposal-left">
         <span>
           {back
-            ? review.arePutBack(leftOut)
+            ? review.arePutBack(leftOut, marked)
             : leftOut.length
-              ? review.leftOut(leftOut)
+              ? review.leftOut(leftOut, marked)
               : review.keepsAll[list]}
         </span>
         {leftOut.length > 0 && !back && (

@@ -45,6 +45,8 @@ def add_starter_again(
     starter: StarterEntry,
     description: str,
     chosen: str,
+    *,
+    by_user: bool = False,
 ) -> None:
     """Add a starter entry that the user chose, though the list can have some of its
     names already, as after a rename in one language. It only gets the others. With
@@ -59,4 +61,4 @@ def add_starter_again(
         if description:
             texts.sentences[chosen] = Text(description, CURATOR)
     known = find_unlisted(connection, list_name, starter.names[chosen])
-    add_texts_to_list(connection, list_name, texts, known)
+    add_texts_to_list(connection, list_name, texts, known, by_user=by_user)

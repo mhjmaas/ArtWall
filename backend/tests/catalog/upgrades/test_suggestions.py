@@ -32,7 +32,7 @@ def test_what_the_curator_suggested_before_is_in_english(
     with TestClient(create_app(recorded_settings)) as client:
         assert suggested_tags(client) == {"Waves": "en"}
         catalog = client.app.state.catalog  # type: ignore[attr-defined]
-        before = catalog.lists.suggested_elsewhere("nl")
+        before = catalog.lists.suggested_before("nl")
         assert (before.waiting, before.dismissed) == (
             {"tag": ["Waves"]},
             {"tag": ["Clouds"]},

@@ -143,9 +143,8 @@ def _proposed(
             name = starter.names[language]
         if name_key(name) in entries:
             continue
-        description = as_written(one.what_belongs_here.strip(), language) or (
-            starter.sentences[language] if starter else ""
-        )
+        own = as_written(one.what_belongs_here.strip(), language)
+        description = own or (starter.sentences[language] if starter else "")
         reason = as_written(one.reason.strip(), language)
         if not name_key(name):
             raise RefusedError(NOT_ACCEPTED, "Give every entry a name.")
@@ -158,7 +157,8 @@ def _proposed(
             description=description,
             reason=reason,
             starter=starter is not None,
-            language=written_in(f"{description} {reason}", language),
+            language=written_in(own, language),
+            reason_language=written_in(reason, language),
         )
     return tuple(entries.values())
 
@@ -175,6 +175,7 @@ def _left_out(lists: ProposedLists, language: str) -> ProposedLists:
                 "",
                 starter=True,
                 language=language,
+                reason_language=language,
             )
             for one in starters
             if name_key(one.names[language]) not in proposed

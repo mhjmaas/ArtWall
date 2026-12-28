@@ -261,7 +261,10 @@ def apply_curation(
     )
     return replace(
         with_notes(
-            changed, curation.notes, written_in(curation.notes, curation.language)
+            changed,
+            curation.notes,
+            written_in(curation.notes, curation.language),
+            curation.language,
         ),
         curation_status=status,
         match_not_confirmed=_match_not_confirmed(record, curation, choices, fields),

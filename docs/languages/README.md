@@ -35,7 +35,7 @@ So add names and titles with such words to `backend/tests/support/names_in_langu
 `backend/tests/languages/texts/` has 20 texts for each language in a file of its own, such as `nl.txt`, with an empty line between them. They are written for Artwall, so that nobody else has rights in them: write them anew, like the Curator's descriptions and notes, and in words of their own. `test_telling.py` tries them together with the lists of all other languages, because one can be taken for another. Every whole text has to be recognized, and none of its sentences may be taken for another language.
 
 - **A word that several languages have**, such as "in" and "de", belongs in the list of each of them, so that it tells nothing.
-- **A word that is usual in names**, such as "van" and "von", belongs in none.
+- **A word that is usual in names**, such as "van" and "von", belongs in none. Others in names, such as "der" and "della", are left out by themselves when they are among the words that join the parts of a name (`joining`).
 - **Accents count:** "è" is Italian, and "e" is not only that.
 
 Try the list on about 20 texts of Wikipedia as well, without keeping those. The six lists recognized all of 116 introductions about paintings, and took none of their sentences for another language. A rough list did that for eight languages, but not for Polish, Czech, and Hungarian, which needed a better one.

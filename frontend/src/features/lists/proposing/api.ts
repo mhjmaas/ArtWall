@@ -34,8 +34,10 @@ export interface ProposedEntry {
   starter: boolean;
   /** The works for which the Curator suggested it while curating. */
   works: number;
-  /** The code of the one that the Curator wrote it in. */
+  /** The language of the name and the description. A starter entry has its name in that
+   * of the proposal. */
   language: string;
+  reason_language: string;
 }
 
 export type ProposedLists = Record<ListName, ProposedEntry[]>;
@@ -45,6 +47,8 @@ export interface Proposal extends ProposedLists {
   left_out: ProposedLists;
   folders_seen: number;
   folders: number;
+  /** The code of the one that it was made in, which its starter entries are in. */
+  language: string;
 }
 
 export interface Waiting {
@@ -93,7 +97,8 @@ function isProposedEntry(value: unknown): value is ProposedEntry {
     typeof value.reason === "string" &&
     typeof value.starter === "boolean" &&
     isCount(value.works) &&
-    typeof value.language === "string"
+    typeof value.language === "string" &&
+    typeof value.reason_language === "string"
   );
 }
 
@@ -112,6 +117,7 @@ function isProposal(value: unknown): value is Proposal {
     isRecord(value) &&
     isCount(value.folders_seen) &&
     isCount(value.folders) &&
+    typeof value.language === "string" &&
     isProposedLists(value.left_out) &&
     isProposedLists(value)
   );

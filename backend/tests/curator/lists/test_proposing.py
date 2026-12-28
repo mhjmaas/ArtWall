@@ -58,6 +58,7 @@ def test_the_curator_proposes_the_lists_in_the_background(
             "starter": False,
             "works": 0,
             "language": "en",
+            "reason_language": "en",
         }
     ]
     assert waiting["tags"][0]["starter"] is True
@@ -214,6 +215,7 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
                 "starter": False,
                 "works": 0,
                 "language": "en",
+                "reason_language": "en",
             }
         ],
         "tags": [
@@ -224,6 +226,7 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
                 "starter": True,
                 "works": 0,
                 "language": "en",
+                "reason_language": "en",
             }
         ],
         "collections": [],

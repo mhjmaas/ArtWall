@@ -22,10 +22,12 @@ from artwall.curator.curating.asking_again import (
     answered_since,
     ask_again,
 )
-from artwall.curator.curating.checking import Work, checked, match_in
+from artwall.curator.curating.checking import Checked, Work, checked, match_in
+from artwall.curator.curating.corrected import corrected
 from artwall.curator.curating.given import Given
+from artwall.curator.curating.matching.match import Match
 from artwall.curator.curating.notes import artwalls_notes
-from artwall.curator.curating.questions import Questions, unsettled
+from artwall.curator.curating.questions import Questions, Unsettled, unsettled
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED, details_saved, waits_for_wikiart
 from artwall.curator.tools.answers import Answer, refusal
@@ -40,6 +42,17 @@ CHECK_YOUR_NOTES = (
 )
 
 
+@dataclass(frozen=True)
+class ToCorrect:
+    """A save that is kept, of which only texts are to come again in another
+    language."""
+
+    given: Given
+    match: Match | None
+    with_choices: bool
+    """Whether the Curator was asked for more than the texts at the same time."""
+
+
 @dataclass
 class Saved:
     """What the tool accepted for the work of its task, saved once that ends, and what it
@@ -47,6 +60,7 @@ class Saved:
 
     curation: Curation | None = None
     questions: Questions = field(default_factory=Questions)
+    to_correct: ToCorrect | None = None
     late: dict[str, object] = field(default_factory=dict)
     """What the source of a match told only while saving. It does not tell that again,
     so the next answer has it, whatever that is."""
@@ -54,6 +68,7 @@ class Saved:
     def forget(self) -> None:
         """Forget all of it, because the task starts again."""
         self.curation, self.questions, self.late = None, Questions(), {}
+        self.to_correct = None
 
     def needs_wikiart(self, is_looked_up: bool) -> bool:
         """Tell whether a work needs WikiArt after a task that could not ask it: it was
@@ -95,6 +110,8 @@ class _Saving:
         workbench = ctx.deps
         work = await self._work(workbench)
         workbench.doing(told("saving-details"))
+        if self.saved.to_correct:
+            return await self._correct(workbench, work, given, self.saved.to_correct)
         match = await match_in(workbench, work, given)
         if match:
             self.saved.late = match.late
@@ -118,8 +135,7 @@ class _Saving:
                 {**question, **changed, **new},
                 (*again.steps, NOT_ACCEPTED),
             )
-        added = tuple(artwalls_notes(work, given, details, about))
-        self.saved.curation = replace(details.curation, artwalls_notes=added)
+        self._keep(work, given, details, about)
         if workbench.without_wikiart and self.saved.needs_wikiart(work.is_looked_up):
             workbench.is_over = True
             step = waits_for_wikiart(work.known.title)
@@ -127,6 +143,9 @@ class _Saving:
         if changed:
             changed["check_your_notes"] = CHECK_YOUR_NOTES
         asked = self.saved.questions.after_saving(about)
+        if "in_another_language" in asked:
+            more = self.saved.questions.asked_for_tags or bool(self.saved.late)
+            self.saved.to_correct = ToCorrect(given, match, with_choices=more)
         return Answer(
             {"saved": KEPT, **changed, **asked, **new},
             (
@@ -134,6 +153,28 @@ class _Saving:
                 details_saved(work.known.title),
             ),
         )
+
+    def _keep(
+        self, work: Work, given: Given, details: Checked, about: Unsettled
+    ) -> None:
+        """Keep the details with what Artwall tells below the notes."""
+        added = tuple(artwalls_notes(work, given, details, about))
+        self.saved.curation = replace(details.curation, artwalls_notes=added)
+
+    async def _correct(
+        self, workbench: Workbench, work: Work, again: Given, before: ToCorrect
+    ) -> Answer:
+        """Keep the details from before with the texts that are in the right language
+        now. Nothing else of them changes, so nothing has to come first."""
+        given = corrected(
+            before.given, again, workbench.language, with_choices=before.with_choices
+        )
+        details = await checked(workbench, work, given, before.match)
+        self._keep(
+            work, given, details, await unsettled(workbench, work, given, details)
+        )
+        self.saved.to_correct = replace(before, given=given)
+        return Answer({"saved": KEPT}, (details_saved(work.known.title),))
 
     async def _work(self, workbench: Workbench) -> Work:
         """Return the work of the task as it is now, or refuse when it is gone or no art

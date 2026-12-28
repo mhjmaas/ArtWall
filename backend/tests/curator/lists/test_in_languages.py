@@ -1,5 +1,4 @@
-"""What the Curator suggests for the lists while Artwall is in another language, and what
-it hears of what it suggested before."""
+"""What the Curator suggests for the lists while Artwall is in another language."""
 
 from __future__ import annotations
 
@@ -9,12 +8,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.curator.suggested_before import BEFORE
-from support.curating import curated, details, saving
-from support.curator_runs import artwork_id, only_sources
+from support.curator_runs import only_sources
 from support.evidence import request_of
 from support.language_requests import speak
-from support.list_requests import change, lists, names, remove
+from support.list_requests import change, lists, names
 from support.list_requests import entry as listed
 from support.proposing import (
     LOOK_AT_SIGNAC,
@@ -23,60 +20,15 @@ from support.proposing import (
     proposal,
     proposing,
     start,
-    waiting,
 )
 from support.scripted_model import Script
-
-IN_ENGLISH = "The works that are painted with small dots, and not with the brush."
-IN_DUTCH = "De werken die met kleine stippen zijn gemaakt, en niet met de kwast."
+from support.suggesting import IN_DUTCH, IN_ENGLISH, propose, proposed, suggest
 
 
 @pytest.fixture(autouse=True)
 def without_sources(client: TestClient) -> None:
     """Curating a work would search them."""
     only_sources(client)
-
-
-def proposed(name: str, about: str = "Werken met stippen.") -> dict[str, str]:
-    return {"name": name, "what_belongs_here": about, "reason": "Uit de map Signac"}
-
-
-def propose(client: TestClient, scripts: list[Script], *turns: Any) -> Script:
-    """Have the Curator propose lists, once for each of these lists of styles."""
-    script = Script([LOOK_AT_SIGNAC, *(proposing(styles=one) for one in turns)])
-    scripts.append(script)
-    start(client)
-    finished(client)
-    return script
-
-
-def suggest(client: TestClient, scripts: list[Script], *tags: str) -> Script:
-    """Curate a work, and suggest these tags for it."""
-    script = Script([saving(new_tags=list(tags))])
-    scripts.append(script)
-    curated(client, artwork_id(client, "Die Welle.jpg"))
-    return script
-
-
-def suggestions(client: TestClient) -> dict[str, str]:
-    """Return the tags that wait, each with its language."""
-    waits = proposal(client)["suggestions"]["tags"]
-    return {one["name"]: one["language"] for one in waits}
-
-
-def dismiss(client: TestClient, name: str) -> None:
-    client.delete(
-        "/api/lists/suggestions/tags", params={"name": name}
-    ).raise_for_status()
-
-
-def told_before(script: Script) -> dict[str, Any] | None:
-    """Return what the model was told of earlier suggestions, or nothing."""
-    _, found, after = request_of(script).partition(f"{BEFORE}\n")
-    if not found:
-        return None
-    told: dict[str, Any] = json.loads(after.partition("\n\n")[0])
-    return told
 
 
 def test_a_proposal_is_asked_for_and_kept_in_the_chosen_language(
@@ -156,80 +108,45 @@ def test_what_a_user_changed_of_such_an_entry_is_in_the_language_of_the_proposal
     assert listed(found, "styles", "Dots")["description_language"] is None
 
 
-def test_a_suggestion_keeps_its_language_until_it_is_added(
+def test_a_reason_in_another_language_says_nothing_of_the_entry(
     client: TestClient, scripts: list[Script]
 ) -> None:
-    suggest(client, scripts, "Dots: Painted in small dots.")
+    """Nor does it make the sentence that Artwall brings an English one."""
+    client.delete("/api/lists/styles/unused").raise_for_status()
     speak(client, "nl")
-    suggest(client, scripts, "Golven: De zee in beweging.")
-    assert suggestions(client) == {"Dots": "en", "Golven": "nl"}
+    reason = "It is in the folder of the painter, and in many of the others."
+    given = [
+        {"name": "Baroque", "reason": reason},
+        {**proposed("Stippen", "Werken met kleine stippen."), "reason": reason},
+    ]
 
-    for name in ("Dots", "Golven"):
-        added = client.post("/api/lists/suggestions/tags", json={"name": name})
-        assert added.status_code == 200, added.text
+    script = propose(client, scripts, given, given)
 
-    found = lists(client)
-    assert listed(found, "tags", "Dots")["language"] == "en"
-    assert listed(found, "tags", "Golven")["language"] is None
-    welle = details(client, artwork_id(client, "Die Welle.jpg"))
-    assert {"Dots", "Golven"} <= set(welle["tags"])
-
-
-@pytest.mark.parametrize(
-    ("first", "then"), [("harbour", "haven"), ("haven", "harbour")]
-)
-def test_a_starter_entry_that_was_dismissed_stays_so_in_every_language(
-    client: TestClient, scripts: list[Script], first: str, then: str
-) -> None:
-    remove(client, "tags", "harbour")
-    suggest(client, scripts, f"{first}: Ships at a quay.")
-    assert list(suggestions(client)) == [first]
-    dismiss(client, first)
-    speak(client, "nl")
-
-    suggest(client, scripts, f"{then}: Schepen aan een kade.")
-    waiting(client)
-    confirmed(client, tags=["zee"])
-    scripts.append(Script([LOOK_AT_SIGNAC, proposing(tags=[proposed(then)])]))
-    start(client)
-    ended = finished(client)["ended"]
-
-    assert ended["message"]["code"] == "lists-nothing-new"
-    assert suggestions(client) == {}
-
-
-def test_a_starter_entry_that_waits_gets_the_works_under_its_other_name(
-    client: TestClient, scripts: list[Script]
-) -> None:
-    remove(client, "tags", "harbour")
-    suggest(client, scripts, "harbour: Ships at a quay.")
-    speak(client, "nl")
-    scripts.append(Script([saving(new_tags=["haven: Schepen aan een kade."])]))
-    curated(client, artwork_id(client, "Paul Signac - La Rochelle.jpg"))
-
-    [harbour] = proposal(client)["suggestions"]["tags"]
-
-    assert (harbour["name"], harbour["works"]) == ("harbour", 2)
-
-
-def test_the_curator_hears_what_it_suggested_in_another_language(
-    client: TestClient, scripts: list[Script]
-) -> None:
-    script = suggest(client, scripts, "Dots: Painted in dots.", "Waves: The sea.")
-    assert told_before(script) is None
-    dismiss(client, "Dots")
-    # In the same language, Artwall itself knows the name again.
-    assert told_before(suggest(client, scripts, "Dots: Painted in dots.")) is None
-    speak(client, "nl")
-
-    script = suggest(client, scripts, "Wolken: Een lucht vol wolken.")
-    before = {"waits": {"tags": ["Waves"]}, "dismissed": {"tags": ["Dots"]}}
-
-    assert told_before(script) == before
-    proposing_script = propose(client, scripts, [])
-    assert json.dumps(before) in str(proposing_script.first_request())
+    assert "“Barok”, “Stippen”" in script.answers[1]["in_another_language"]
+    entries = proposal(client)["proposal"]["styles"]
+    assert [(one["language"], one["reason_language"]) for one in entries] == [
+        ("nl", "en"),
+        ("nl", "en"),
+    ]
+    confirmed(
+        client,
+        styles=[{key: one[key] for key in ("name", "description")} for one in entries],
+    )
     speak(client, "en")
-    assert told_before(suggest(client, scripts)) == {"waits": {"tags": ["Wolken"]}}
+    baroque = listed(lists(client), "styles", "Baroque")
+    assert baroque["description"].startswith("Dramatic light")
+
+
+def test_one_sentence_of_an_entry_in_another_language_is_noticed(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    speak(client, "nl")
+    mixed = [proposed("Stippen", f"{IN_DUTCH} {IN_ENGLISH}")]
+
+    script = propose(client, scripts, mixed)
+
+    assert "“Stippen”" in script.answers[1]["in_another_language"]
+    assert proposal(client)["proposal"]["styles"][0]["language"] == "nl"
 
 
 def test_the_curator_reads_what_an_outdated_sentence_was_made_from(

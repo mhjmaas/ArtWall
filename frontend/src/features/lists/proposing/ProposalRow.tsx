@@ -23,6 +23,8 @@ export interface ReviewedEntry {
 
 interface ProposalRowProps {
   entry: ReviewedEntry;
+  /** That of the proposal. */
+  language: string;
   editing: boolean;
   onChange: (change: Partial<ReviewedEntry>) => void;
   onEdit: (editing: boolean) => void;
@@ -31,6 +33,7 @@ interface ProposalRowProps {
 /** One entry of the suggestion: keep it or not, and change its name and words. */
 export default function ProposalRow({
   entry,
+  language,
   editing,
   onChange,
   onEdit,
@@ -41,7 +44,12 @@ export default function ProposalRow({
   const descriptionProblemId = useId();
   const problems = inWords(entry.refused, shared);
   const { proposed } = entry;
-  const lang = useLangOf()(proposed.language);
+  const langOf = useLangOf();
+  // What the user types is in the language of the page, as far as anybody knows.
+  const langOfName =
+    entry.name === proposed.name
+      ? langOf(proposed.starter ? language : proposed.language)
+      : undefined;
   return (
     <li className="proposal-row" data-left={!entry.keep || undefined}>
       <div className="proposal-line">
@@ -53,9 +61,7 @@ export default function ProposalRow({
           />
           <span>
             <b>
-              <span lang={entry.name === proposed.name ? lang : undefined}>
-                {entry.name}
-              </span>{" "}
+              <span lang={langOfName}>{entry.name}</span>{" "}
               <em data-new={!proposed.starter || undefined}>
                 {proposed.starter ? review.starter : review.new}
               </em>
@@ -63,7 +69,7 @@ export default function ProposalRow({
             {entry.isPutBack ? (
               <small>{review.reasonPutBack}</small>
             ) : (
-              <small lang={lang}>{proposed.reason}</small>
+              <small lang={langOf(proposed.reason_language)}>{proposed.reason}</small>
             )}
           </span>
         </label>
@@ -83,6 +89,7 @@ export default function ProposalRow({
             <input
               {...withProblem(nameProblemId, problems.name)}
               className="input-field"
+              lang={langOfName}
               value={entry.name}
               autoComplete="off"
               onChange={(event) =>
@@ -100,6 +107,11 @@ export default function ProposalRow({
               {...withProblem(descriptionProblemId, problems.description)}
               className="input-field list-description"
               rows={3}
+              lang={
+                entry.description === proposed.description
+                  ? langOf(proposed.language)
+                  : undefined
+              }
               value={entry.description}
               placeholder={entryWords.descriptionExample}
               onChange={(event) =>

@@ -35,6 +35,13 @@ def test_every_kind_becomes_that_of_the_language(given: str) -> None:
         'Het meet 24" x 36" en hangt in de hal.',
         "“Hij riep ‘land in zicht’ naar ons”, staat er.",
         'Een los " teken',
+        "‘The Miners’ Wives’",
+        "'Frans Hals' portret van een man'",
+        "'Tis the sailors' boat",
+        "De ‘Baadsters’ hangt hier.",
+        "'Goin' home' by the painters' boats",
+        '"De zee is 24" breed" staat er.',
+        "„Die “Welle” ist“ hier",
     ],
 )
 def test_apostrophes_inches_and_what_is_quoted_within_stay(text: str) -> None:

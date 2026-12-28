@@ -81,5 +81,50 @@ def test_a_title_in_another_language_may_stand_in_a_sentence(title: str) -> None
     assert stray_in(text, "nl") is None
 
 
+def test_a_quotation_of_several_sentences_may_be_in_another_language() -> None:
+    quoted = "The sea is calm today. The boats are on the beach, and it is warm."
+    text = f"Monet schreef: “{quoted}” Dat deed hij in de zomer."
+
+    assert stray_in(text, "nl") is None
+    stray = "The boats are on the beach, and it is warm."
+    assert stray_in(f"{text} {DUTCH[1]} {stray}", "nl") == ("en", stray)
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "‘The Miners’ Wives at the Edge of the Sea and the Harbour’",
+        "'The Miners' Wives at the Edge of the Sea and the Harbour'",
+    ],
+)
+def test_a_title_with_a_possessive_is_a_title_too(title: str) -> None:
+    assert stray_in(f"Bij het museum heet dit schilderij {title}.", "nl") is None
+
+
+@pytest.mark.parametrize(
+    "names",
+    [
+        "Rogier van der Weyden, Hugo van der Goes, Jan van der Heyden.",
+        "van der Weyden, van der Goes, van der Heyden, van den Bosch",
+        (
+            "Piero della Francesca, Leonardo da Vinci, Jacopo di Cione, Duccio di"
+            " Buoninsegna, Andrea del Sarto."
+        ),
+        (
+            "Georges de La Tour, Jean de la Fontaine, Philippe de Champaigne, Charles de"
+            " La Fosse."
+        ),
+        "Juan de la Cruz, Pedro de la Rosa, Luis de la Vega, Goya y Lucientes.",
+        (
+            "Pieter Bruegel the Elder, Lucas Cranach the Elder, David Teniers the Younger,"
+            " Hans Holbein the Younger."
+        ),
+    ],
+)
+def test_the_names_of_people_tell_no_language(names: str) -> None:
+    assert language_of(names) == "und"
+    assert stray_in(f"{DUTCH[0]} Het museum heeft werk van {names}", "nl") is None
+
+
 def test_a_text_that_stands_between_quotation_marks_still_tells_its_language() -> None:
     assert language_of(f"“{' '.join(DUTCH)}”") == "nl"

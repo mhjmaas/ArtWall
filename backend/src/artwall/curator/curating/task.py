@@ -86,9 +86,7 @@ async def curating_task(
     web = await run_in_threadpool(library.web.state) == "ready"
     language = await run_in_threadpool(library.catalog.lists.language)
     lists = await run_in_threadpool(library.catalog.lists.for_curator, language)
-    before = await run_in_threadpool(
-        library.catalog.lists.suggested_elsewhere, language
-    )
+    before = await run_in_threadpool(library.catalog.lists.suggested_before, language)
     asked = without_empty_lists(lists, choices)
     details = "details" in asked.parts
     spent_until = await run_in_threadpool(WikiArtHour(library).spent_until)

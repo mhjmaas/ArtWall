@@ -251,8 +251,9 @@ export const en = {
     edit: "Edit",
     done: "Done",
     /** The starter entries that it left out. */
-    leftOut: (names: string[]) =>
-      `Left out from the starter lists: ${names.join(", ")}.`,
+    leftOut: (names: string[], marked: (words: string) => ReactNode) => (
+      <>Left out from the starter lists: {marked(names.join(", "))}.</>
+    ),
     keepsAll: {
       styles: "It keeps every starter style.",
       tags: "It keeps every starter tag.",
@@ -261,7 +262,9 @@ export const en = {
     putBack: "Put them back",
     /** The reason of an entry that the user put back. */
     reasonPutBack: "Put back from the starter lists",
-    arePutBack: (names: string[]) => `Put back: ${names.join(", ")}.`,
+    arePutBack: (names: string[], marked: (words: string) => ReactNode) => (
+      <>Put back: {marked(names.join(", "))}.</>
+    ),
     use: "Use these lists",
     foot: "Entries that your works have, and those that you made or changed, stay. You can change everything later.",
     notCompared: "What the lists would become could not be worked out.",

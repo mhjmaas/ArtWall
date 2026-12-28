@@ -21,6 +21,18 @@ LEAD = 3
 another language that stands in a sentence without quotation marks rarely has so many."""
 # Not what belongs to a number, as in "the 19th" and "le 19e".
 _WORD = re.compile(r"(?<!\d)[^\W\d_]+")
+# The small words within a name, which belong to no text: "Rogier van der Weyden", and
+# "van der Weyden" alone.
+_JOINING = "|".join(
+    sorted(
+        {re.escape(word) for one in WORDS.values() for word in phrases_of(one.joining)}
+    )
+)
+_CAPITAL = r"(?=[^\W\d_a-zß-öø-ÿ])"
+_WITHIN_A_NAME = re.compile(
+    rf"(?<!\w){_CAPITAL}\w+\.?(?P<within>(?:[\s'’]+(?:{_JOINING}))+)[\s'’]+{_CAPITAL}"
+    rf"|(?<!\w)(?P<before>[Vv][ao]n(?:\s+(?:{_JOINING}))*)\s+{_CAPITAL}"
+)
 _BEFORE_A_SENTENCE = re.compile(r"(?:^|[.!?…:])[\s“”\"'‘’«»„(¿¡]*\Z")
 _USUAL = {
     language: frozenset(phrases_of(words.usual)) for language, words in WORDS.items()
@@ -38,7 +50,15 @@ class Stray(NamedTuple):
 def language_of(text: str) -> str:
     """Return the language that a text is in as a whole, or that it is not known."""
     # Somebody can put all of a text between quotation marks.
-    words = _small_words(without_quoted(text)) or _small_words(text)
+    return _told(without_quoted(text)) or _told(text) or NOT_KNOWN
+
+
+def _told(text: str) -> str | None:
+    """Return the language that has a clear lead in a text, NOT_KNOWN when none has, or
+    None when there is no small word to go by."""
+    words = _small_words(text)
+    if not words:
+        return None
     counts = Counter(
         {
             language: sum(map(usual.__contains__, words))
@@ -63,22 +83,32 @@ def stray_in(text: str, language: str) -> Stray | None:
     if whole != language:
         return Stray(whole, "")
     start = 0
-    for end in (*sentence_ends(text), len(text)):
-        sentence, start = text[start:end].strip(), end
-        told = written_in(sentence, language)
-        if told != language:
-            return Stray(told, sentence)
+    # A quotation can have several sentences.
+    outside = without_quoted(text)
+    for end in (*sentence_ends(outside), len(text)):
+        told = _told(outside[start:end])
+        if told not in (None, NOT_KNOWN, language):
+            return Stray(told, text[start:end].strip())
+        start = end
     return None
 
 
 def _small_words(text: str) -> list[str]:
     """Return the words that can be small ones. One with a capital in a sentence is a
     part of a name or a title."""
+    text = _WITHIN_A_NAME.sub(_blanked, text)
     return [
         found[0].lower()
         for found in _WORD.finditer(text)
         if found[0].islower() or _starts_sentence(text, found.start())
     ]
+
+
+def _blanked(found: re.Match[str]) -> str:
+    """Return a name without its small words."""
+    part = "within" if found["within"] else "before"
+    first, last = (place - found.start() for place in found.span(part))
+    return f"{found[0][:first]}{' ' * (last - first)}{found[0][last:]}"
 
 
 def _starts_sentence(text: str, place: int) -> bool:

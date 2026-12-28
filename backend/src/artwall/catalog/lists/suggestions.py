@@ -13,6 +13,7 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, find_starter
 from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, find_entry
+from artwall.catalog.lists.starters import add_starter_again
 from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.saving.curation import Suggested, with_suggested
 from artwall.languages.offered import ENGLISH
@@ -37,9 +38,10 @@ class ProposedEntry:
     starter: bool
     # The works for which the Curator suggested it while curating.
     works: int = 0
-    # That of the name, the description, and the reason. A starter entry has its name in
-    # the one in which the Curator was asked to write, whatever it wrote about it.
+    # That of the name and the description. A starter entry has its name in the one in
+    # which the Curator was asked to write, whatever it wrote about it.
     language: str = ENGLISH
+    reason_language: str = ENGLISH
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,8 @@ def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
     return sum(
         connection.execute(
             "INSERT INTO list_suggestions (list_name, name_key, name, description,"
-            " reason, starter, dismissed, language) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+            " reason, starter, dismissed, language, reason_language)"
+            " VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)",
             (
                 list_name,
                 name_key(entry.name),
@@ -65,6 +68,7 @@ def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
                 entry.reason,
                 entry.starter,
                 entry.language,
+                entry.reason_language,
             ),
         ).rowcount
         for list_name, entries in lists.items()
@@ -105,7 +109,7 @@ def suggest_for_work(
         suggested.name,
         suggested.description,
         "",
-        False,
+        find_starter(list_name, suggested.name) is not None,
         language=written_in(suggested.description, language),
     )
     suggest(connection, {list_name: (entry,)})
@@ -172,16 +176,28 @@ def add_suggestion(
     ).fetchone()
     if row is None:
         return False
-    add_entry(
-        connection,
-        list_name,
-        row["name"],
-        language=row["language"],
-        origin=CURATOR,
-        description=row["description"],
-        by_user=True,
-        beside_hidden=True,
-    )
+    starter = find_starter(list_name, row["name"])
+    if starter is None:
+        add_entry(
+            connection,
+            list_name,
+            row["name"],
+            language=row["language"],
+            origin=CURATOR,
+            description=row["description"],
+            by_user=True,
+            beside_hidden=True,
+        )
+    elif find_entry(connection, list_name, row["name"]) is None:
+        # It comes with its names in every language.
+        add_starter_again(
+            connection,
+            list_name,
+            starter,
+            row["description"],
+            row["language"],
+            by_user=True,
+        )
     entry = find_entry(connection, list_name, row["name"])
     if entry is not None:
         _give(connection, list_name, name_key(name), entry.name)
@@ -224,22 +240,26 @@ def waiting_suggestions(connection: sqlite3.Connection) -> ProposedLists:
                 bool(row["starter"]),
                 row["works"],
                 row["language"],
+                row["reason_language"],
             )
         )
     return {name: tuple(entries) for name, entries in found.items()}
 
 
-def suggested_elsewhere(
-    connection: sqlite3.Connection, language: str
-) -> SuggestedBefore:
-    """Return what was suggested in other languages than this one, the latest first. In
-    the same language, a name tells by itself that it is the same suggestion."""
+def suggested_before(connection: sqlite3.Connection, language: str) -> SuggestedBefore:
+    """Return what the Curator, which writes in a language, has to know that it suggested
+    before, the latest first.
+
+    That is nothing while everything is in English: it then goes on as it did when
+    Artwall spoke only that."""
+    rows = connection.execute(
+        "SELECT list_name, name, dismissed, language FROM list_suggestions"
+        " ORDER BY rowid DESC"
+    ).fetchall()
     found = SuggestedBefore()
-    for row in connection.execute(
-        "SELECT list_name, name, dismissed FROM list_suggestions WHERE language != ?"
-        " ORDER BY rowid DESC",
-        (language,),
-    ):
+    if {language, *(row["language"] for row in rows)} == {ENGLISH}:
+        return found
+    for row in rows:
         before = found.dismissed if row["dismissed"] else found.waiting
         names = before.setdefault(row["list_name"], [])
         if len(names) < MOST_TOLD:

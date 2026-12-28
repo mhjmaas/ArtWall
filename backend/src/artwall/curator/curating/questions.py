@@ -58,7 +58,10 @@ NO_TAGS = (
     " this."
 )
 IN_ITS_LANGUAGE = "Write these in {language}: {texts}."
-SAVED_IN_ANOTHER = " Save the details again with everything else the same, and with these in {language}."
+SAVED_IN_ANOTHER = (
+    " Save the details again with everything else the same, and with these in"
+    " {language}. Artwall only takes over those texts."
+)
 WEB_FIRST = (
     "You did not search the web yet, and it may have this work. Search it with"
     " search_web before you say “no clear match”. When that finds nothing either, save"
@@ -185,6 +188,11 @@ class Questions:
         is_new = key not in self._asked
         self._asked.add(key)
         return is_new
+
+    @property
+    def asked_for_tags(self) -> bool:
+        """Whether it was asked for tags for a work that was saved without them."""
+        return ("tags", "") in self._asked
 
     def before_saving(
         self, about: Unsettled, lists: Lists, *, sees_pictures: bool

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections import Counter
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from artwall.artworks.origins import CURATOR
@@ -25,6 +25,7 @@ from artwall.catalog.lists.suggestions import (
     suggest,
 )
 from artwall.catalog.lists.texts import read_texts
+from artwall.catalog.texts.language import shown_language
 from artwall.languages.offered import ENGLISH
 
 
@@ -63,9 +64,10 @@ def proposal_payload(proposal: Proposal) -> dict[str, object]:
 
 
 def _entries_from(payload: dict[str, Any], language: str) -> ProposedLists:
+    languages = {"language": language, "reason_language": language}
     return {
         list_name: tuple(
-            ProposedEntry(**{"language": language, **entry})
+            ProposedEntry(**{**languages, **entry})
             for entry in payload[f"{list_name}s"]
         )
         for list_name in LIST_NAMES
@@ -120,7 +122,13 @@ class Chosen:
 
     name: str
     description: str
-    language: str = ENGLISH
+
+
+@dataclass(frozen=True)
+class Planned(Chosen):
+    """A chosen entry with the language that its name and description are in."""
+
+    language: str
 
 
 ChosenLists = dict[ListName, list[Chosen]]
@@ -132,8 +140,8 @@ class Replacement:
 
     # By list: the entries to add, and by ID those to give another description and those
     # to remove.
-    added: dict[ListName, list[Chosen]] = field(default_factory=dict)
-    described: dict[ListName, list[tuple[int, Chosen]]] = field(default_factory=dict)
+    added: dict[ListName, list[Planned]] = field(default_factory=dict)
+    described: dict[ListName, list[tuple[int, Planned]]] = field(default_factory=dict)
     removed: dict[ListName, list[int]] = field(default_factory=dict)
     # How many entries stay as they are, though the user's choice differs: because
     # works or saved searches have them, or because the user made or changed them.
@@ -162,12 +170,12 @@ def plan_replacement(
     An entry that works or saved searches have stays, and so does every entry that
     the user made or changed, which also keeps what it says.
     """
-    proposal = waiting_proposal(connection)
-    if proposal is not None:
-        chosen = _in_their_languages(proposal, chosen)
+    planned = _in_their_languages(connection, chosen)
     plan = Replacement()
     for list_name in LIST_NAMES:
-        kept, plan.added[list_name] = _by_entry(connection, list_name, chosen)
+        kept, plan.added[list_name] = _by_entry(
+            connection, list_name, planned[list_name]
+        )
         described = plan.described[list_name] = []
         removed = plan.removed[list_name] = []
         texts = read_texts(connection, kept)
@@ -192,10 +200,15 @@ def plan_replacement(
     return plan
 
 
-def _in_their_languages(proposal: Proposal, chosen: ChosenLists) -> ChosenLists:
+def _in_their_languages(
+    connection: sqlite3.Connection, chosen: ChosenLists
+) -> dict[ListName, list[Planned]]:
     """Return the chosen entries, each in the language that its texts are in, whatever
     Artwall was switched to since: what the Curator wrote and the user left as it was in
     that of the entry, and anything else in that of the proposal."""
+    proposal = waiting_proposal(connection)
+    if proposal is None:
+        proposal = Proposal({}, {}, 0, 0, shown_language(connection))
     languages = {
         (list_name, name_key(one.name), one.description): one.language
         for lists in (proposal.left_out, proposal.lists)
@@ -204,9 +217,10 @@ def _in_their_languages(proposal: Proposal, chosen: ChosenLists) -> ChosenLists:
     }
     return {
         list_name: [
-            replace(
-                one,
-                language=languages.get(
+            Planned(
+                one.name,
+                one.description,
+                languages.get(
                     (list_name, name_key(one.name), one.description), proposal.language
                 ),
             )
@@ -217,10 +231,10 @@ def _in_their_languages(proposal: Proposal, chosen: ChosenLists) -> ChosenLists:
 
 
 def _by_entry(
-    connection: sqlite3.Connection, list_name: ListName, chosen: ChosenLists
-) -> tuple[dict[int, Chosen], list[Chosen]]:
+    connection: sqlite3.Connection, list_name: ListName, chosen: list[Planned]
+) -> tuple[dict[int, Planned], list[Planned]]:
     """Tell which of the chosen ones a list has, by ID, and which ones are new."""
-    by_key = {name_key(one.name): one for one in chosen[list_name]}
+    by_key = {name_key(one.name): one for one in chosen}
     found = find_entries(connection, list_name, by_key)
     listed = {key: entry.id for key, entry in found.items() if entry.listed}
     return (
@@ -247,7 +261,7 @@ def replace_lists(connection: sqlite3.Connection, plan: Replacement) -> None:
     )
 
 
-def _add(connection: sqlite3.Connection, list_name: ListName, one: Chosen) -> None:
+def _add(connection: sqlite3.Connection, list_name: ListName, one: Planned) -> None:
     starter = find_starter(list_name, one.name)
     if starter is not None:
         add_starter_again(connection, list_name, starter, one.description, one.language)

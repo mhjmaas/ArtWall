@@ -136,6 +136,40 @@ def test_it_is_searched_in_the_chosen_language_and_then_in_english(
     assert _asked(wikidata) == ["nl", "en"]
 
 
+def test_the_english_one_is_enough_when_only_the_other_fails(
+    client: TestClient, scripts: list[Script], signac: str, wikidata: Wikidata
+) -> None:
+    wikidata.wikipedias_broken = {"nl"}
+    speak(client, "nl")
+
+    assert found_in(client, scripts, signac) == [("La Rochelle", "La Rochelle is a p")]
+
+
+@pytest.mark.usefixtures("in_dutch")
+def test_the_english_article_is_read_when_only_the_other_fails(
+    client: TestClient, scripts: list[Script], signac: str, wikidata: Wikidata
+) -> None:
+    wikidata.wikipedias_broken = {"nl"}
+    speak(client, "nl")
+
+    assert read(client, scripts, signac)["language"] == "en"
+
+
+def test_that_the_other_fails_is_told_when_english_has_nothing(
+    client: TestClient, scripts: list[Script], signac: str, wikidata: Wikidata
+) -> None:
+    wikidata.wikipedias_broken = {"nl"}
+    wikidata.articles["en"].clear()
+    speak(client, "nl")
+    tell_nothing(client, signac)
+    script = Script([searching("nothing"), SEARCH, saving()])
+    scripts.append(script)
+
+    curated(client, signac)
+
+    assert "problem" in script.answers[1]["sources"][0]
+
+
 @pytest.mark.usefixtures("in_dutch")
 def test_in_english_only_the_english_one_is_searched(
     client: TestClient, scripts: list[Script], signac: str, wikidata: Wikidata

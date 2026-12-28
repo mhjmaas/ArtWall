@@ -214,13 +214,16 @@ def _without_earlier(texts: Texts, languages: Collection[str]) -> dict[str, Text
     return kept
 
 
-def with_notes(record: ArtworkRecord, notes: str, language: str) -> ArtworkRecord:
+def with_notes(
+    record: ArtworkRecord, notes: str, language: str, asked: str
+) -> ArtworkRecord:
     """Return a work with what the Curator wrote about its latest run. Its notes in other
-    languages are about an earlier one."""
+    languages are about an earlier one. Those in the language that the Curator was asked
+    to write in go when the new ones came in another, or they would hide them."""
     earlier = {
         one: replace(text, outdated=True)
         for one, text in texts_of(record, "notes").items()
-        if one != language
+        if one not in (language, asked)
     }
     texts = {**earlier, language: Text(notes, CURATOR)} if notes else earlier
     return with_texts(record, "notes", texts)

@@ -33,8 +33,8 @@ CREATE TABLE artwork_files (
 INSERT INTO "artwork_files" VALUES('sha256:af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe','Sky.png','af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe',76,1798409477.5074101,0,NULL,0);
 INSERT INTO "artwork_files" VALUES('sha256:eae83205a4258b5d1087c47606acd51be533eb627a38b28f55496e37f3f30231','Holland/Sea.png','eae83205a4258b5d1087c47606acd51be533eb627a38b28f55496e37f3f30231',76,1798409477.5072637,0,'art',1);
 INSERT INTO "artwork_files" VALUES('sha256:4219dae5055f508173a48a7d3457fc4c574d623e9e8e2e54d8f7f8ea7052fd13','Holland/Trees.png','4219dae5055f508173a48a7d3457fc4c574d623e9e8e2e54d8f7f8ea7052fd13',76,1798409477.5073376,0,'art',2);
-INSERT INTO "artwork_files" VALUES('sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0',76,1798482696.6394939,1,NULL,0);
-INSERT INTO "artwork_files" VALUES('sha256:af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe','Lent out/Sky.png','af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe',76,1798482696.6393206,1,NULL,0);
+INSERT INTO "artwork_files" VALUES('sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0',76,1798484178.4850464,1,NULL,0);
+INSERT INTO "artwork_files" VALUES('sha256:af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe','Lent out/Sky.png','af98f20fa4f5c2337dcd41f27f10c178b866dac634b3cd89824a8f6dc46adfbe',76,1798484178.4848878,1,NULL,0);
 CREATE TABLE artwork_texts (
     work INTEGER NOT NULL,
     -- "title", "description", or "notes", which are the Curator's.
@@ -123,7 +123,7 @@ CREATE TABLE catalog_commit (
     committed_at REAL NOT NULL,
     count INTEGER NOT NULL
 );
-INSERT INTO "catalog_commit" VALUES(1798482696.7872169,3);
+INSERT INTO "catalog_commit" VALUES(1798484178.6411269,3);
 CREATE TABLE curator_queue (
     artwork_id TEXT PRIMARY KEY,
     -- 0 for works that a user asked to curate again, 1 for works that a user
@@ -159,10 +159,10 @@ CREATE TABLE earlier_names (
     PRIMARY KEY (list_name, name_key)
 );
 INSERT INTO "earlier_names" VALUES('tag','evening',84);
-INSERT INTO "earlier_names" VALUES('tag','night',84);
 INSERT INTO "earlier_names" VALUES('tag','nacht',84);
-INSERT INTO "earlier_names" VALUES('tag','snow',NULL);
+INSERT INTO "earlier_names" VALUES('tag','night',84);
 INSERT INTO "earlier_names" VALUES('tag','sneeuw',NULL);
+INSERT INTO "earlier_names" VALUES('tag','snow',NULL);
 INSERT INTO "earlier_names" VALUES('collection','old name',107);
 INSERT INTO "earlier_names" VALUES('style','kubisme',NULL);
 INSERT INTO "earlier_names" VALUES('style','cubism',NULL);
@@ -759,12 +759,13 @@ CREATE TABLE list_suggestions (
     reason TEXT NOT NULL,
     starter INTEGER NOT NULL,
     dismissed INTEGER NOT NULL,
-    -- That of the name, the description, and the reason.
+    -- That of the name and the description, and that of the reason.
     language TEXT NOT NULL DEFAULT 'en',
+    reason_language TEXT NOT NULL DEFAULT 'en',
     PRIMARY KEY (list_name, name_key)
 );
-INSERT INTO "list_suggestions" VALUES('tag','golven','Golven','De golven van de zee en het strand, als het hard waait.','',0,0,'nl');
-INSERT INTO "list_suggestions" VALUES('tag','waves','Waves','The sea in motion, when there is a lot of wind.','',0,0,'en');
+INSERT INTO "list_suggestions" VALUES('tag','golven','Golven','De golven van de zee en het strand, als het hard waait.','',0,0,'nl','en');
+INSERT INTO "list_suggestions" VALUES('tag','waves','Waves','The sea in motion, when there is a lot of wind.','',0,0,'en','en');
 CREATE TABLE missing_artworks (
     -- What artwork_entries knows it by, which is short and stays when its file changes or
     -- goes missing. No missing one has the number of another artwork.
@@ -813,7 +814,7 @@ CREATE TABLE missing_artworks (
     -- The files whose names told the title, the artist, or the year, as a JSON object.
     names_read TEXT NOT NULL DEFAULT '{}'
 );
-INSERT INTO "missing_artworks" VALUES(4,'sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png',NULL,1,4,4,NULL,'PNG',76,1798482696.6394939,0,'no-year','moon','',105,NULL,'other','checked-by-you',0,'other','{"fields": {"artist": {"type": "user"}}}','[]','[]','[]','{"title": "Lent out/Moon.png"}');
+INSERT INTO "missing_artworks" VALUES(4,'sha256:5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','5b6cd3377fefbb40884ae4e5957e53bdff835a38e86c405a2f705f43590705e0','Lent out/Moon.png',NULL,1,4,4,NULL,'PNG',76,1798484178.4850464,0,'no-year','moon','',105,NULL,'other','checked-by-you',0,'other','{"fields": {"artist": {"type": "user"}}}','[]','[]','[]','{"title": "Lent out/Moon.png"}');
 CREATE TABLE saved_searches (
     name TEXT PRIMARY KEY,
     text_query TEXT NOT NULL DEFAULT '',

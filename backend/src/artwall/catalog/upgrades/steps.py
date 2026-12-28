@@ -112,9 +112,11 @@ def _add_kept_apart(connection: sqlite3.Connection) -> None:
 
 def _add_language_of_suggestions(connection: sqlite3.Connection) -> None:
     """The Curator only wrote in English before."""
-    connection.execute(
-        "ALTER TABLE list_suggestions ADD COLUMN language TEXT NOT NULL DEFAULT 'en'"
-    )
+    for column in ("language", "reason_language"):
+        connection.execute(
+            f"ALTER TABLE list_suggestions ADD COLUMN {column}"
+            " TEXT NOT NULL DEFAULT 'en'"
+        )
 
 
 STEPS: Mapping[int, Step] = {

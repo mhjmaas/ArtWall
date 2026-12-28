@@ -134,7 +134,7 @@ class ListProposing:
                 self._curator.library.catalog.curators_art.folders
             )
             language = await run_in_threadpool(self._lists.language)
-            before = await run_in_threadpool(self._lists.suggested_elsewhere, language)
+            before = await run_in_threadpool(self._lists.suggested_before, language)
             outcome = await self._curator.run(
                 proposing_task(accepted, self.limits, language, before),
                 on_step=self._stepped,

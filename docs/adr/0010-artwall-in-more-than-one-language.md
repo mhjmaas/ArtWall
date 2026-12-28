@@ -133,8 +133,9 @@ The Curator writes in the chosen language alone, and not in English as well, bec
 
 - **What the model is told stays in English**, with one line on the language. Four models that were tried all wrote in the language that was asked for with that. So whoever only uses English has the same Curator as before, and a new language brings a few words and no translated prompts.
 - **Artwall tells the language of a text by its small words**, and not the model. That is free, and right for every text of some length. It decides only on a clear lead, because a text that is wrongly taken for another language would be asked for again and stored in the wrong place. A short title tells nothing this way.
-- **A text in the wrong language is no reason to refuse a save.** The match is worth more than the words, and a refused save counts as a failed try. So the first save is kept while the Curator is asked once more.
-- **The Curator hears of earlier suggestions only when they are in another language.** In the same one, the name tells by itself that it is the same suggestion.
+- **A text in the wrong language is no reason to refuse a save.** The match is worth more than the words, and a refused save counts as a failed try. So the first save is kept while the Curator is asked once more, and what it saves then only changes the texts that are in the right language now. A model can answer the question with less than it had, or with no match at all.
+- **The Curator hears what it suggested before, but not while everything is in English.** Artwall only recognizes the same name, and a dismissed entry can come back under another one. Somebody who only ever used English keeps the Curator that they had, so there the model is told nothing new.
+- **Quotation marks change only when they are certainly a pair.** An apostrophe that became a quotation mark would be a mistake of Artwall's in a text that was right.
 
 ## Considered options
 

@@ -12,10 +12,12 @@ That of the language that somebody writes in goes before it.
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 from urllib.parse import quote
 
 from artwall.languages.offered import ENGLISH
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.sources.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     Fetch,
@@ -25,6 +27,8 @@ from artwall.lookup.wikidata.asking import (
     value_at,
 )
 from artwall.lookup.wikidata.search import MAX_WORKS, works_of
+
+_log = logging.getLogger(__name__)
 
 MAX_ARTICLES = 10
 """More than are returned, because many are not about a work of art."""
@@ -45,13 +49,24 @@ async def search_wikipedia(
 ) -> list[dict[str, Any]]:
     """Return up to five works of art with an article that has the words, in the
     order of Wikipedia, and before them as many with one in another language, if given.
-    The facts are from Wikidata, and the description is the introduction of the
-    article."""
+    The facts are from Wikidata, and the description is the introduction of the article.
+    When only the other language fails, the English ones are returned."""
     # By item. One with an article in both has the one in the language.
     articles: dict[str, tuple[str, dict[str, Any]]] = {}
+    failed: SourceError | None = None
     for one in dict.fromkeys((language, ENGLISH)):
-        for item, page in await _articles_with(fetch, sites, words, one):
+        try:
+            found_in_one = await _articles_with(fetch, sites, words, one)
+        except SourceError as error:
+            if one == ENGLISH:
+                raise
+            _log.warning("The Wikipedia in %r could not be searched: %s", one, error)
+            failed = error
+            continue
+        for item, page in found_in_one:
             articles.setdefault(item, (one, page))
+    if failed and not articles:
+        raise failed
     works = await works_of(fetch, sites, list(articles))
     found: dict[str, list[dict[str, Any]]] = {}
     for work in works:

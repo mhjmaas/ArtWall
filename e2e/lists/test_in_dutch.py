@@ -102,7 +102,7 @@ def test_in_dutch_the_suggestion_of_the_curator_leaves_no_english(
         page.get_by_role("button", name="De Curator om suggesties vragen").click()
         review = card.locator(".proposal")
         review.locator(".proposal-rows").wait_for()
-        left = review.locator(".proposal-left span")
+        left = review.locator(".proposal-left > span")
         expect(left).to_contain_text("Weggelaten uit de beginlijsten: Abstract")
         said |= stored_words(page)
         shown = words_in(review) - words_in(left) - said

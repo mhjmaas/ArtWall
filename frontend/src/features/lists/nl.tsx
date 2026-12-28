@@ -211,7 +211,9 @@ export const nl: typeof en = {
     new: "Nieuw",
     edit: "Bewerken",
     done: "Klaar",
-    leftOut: (names) => `Weggelaten uit de beginlijsten: ${names.join(", ")}.`,
+    leftOut: (names, marked) => (
+      <>Weggelaten uit de beginlijsten: {marked(names.join(", "))}.</>
+    ),
     keepsAll: {
       styles: "Alle stijlen uit de beginlijst blijven.",
       tags: "Alle tags uit de beginlijst blijven.",
@@ -219,7 +221,9 @@ export const nl: typeof en = {
     },
     putBack: "Terugzetten",
     reasonPutBack: "Teruggezet uit de beginlijsten",
-    arePutBack: (names) => `Teruggezet: ${names.join(", ")}.`,
+    arePutBack: (names, marked) => (
+      <>Teruggezet: {marked(names.join(", "))}.</>
+    ),
     use: "Deze lijsten gebruiken",
     foot: "Wat bij je werken hoort, en wat je zelf maakte of veranderde, blijft. Je kunt later alles veranderen.",
     notCompared: "Artwall kon niet uitrekenen wat er in de lijsten verandert.",

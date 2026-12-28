@@ -7,12 +7,14 @@ museum, and the item tells the articles about it.
 
 from __future__ import annotations
 
+import logging
 import re
 from dataclasses import dataclass
 from urllib.parse import unquote
 
 from artwall.artworks.search_text import searchable
 from artwall.languages.words.together import in_all
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.results.found_text import clean_text, shortened
 from artwall.lookup.results.result import SourceResult
 from artwall.lookup.sources.source import WikidataSites
@@ -25,6 +27,8 @@ from artwall.lookup.wikidata.asking import (
     value_at,
 )
 from artwall.lookup.wikipedia.search import article_link, pages_of, site_of
+
+_log = logging.getLogger(__name__)
 
 LANGUAGES = ("en", "de", "fr", "nl", "es", "it")
 """The Wikipedias to look in, the first ones first, after that of the language in which
@@ -100,15 +104,24 @@ async def article_about(
     fetch: Fetch, sites: WikidataSites, item: str, first: str = LANGUAGES[0]
 ) -> Article | None:
     """Return the first article about an item that tells more than a stub, or None. That
-    in the first language goes before all others."""
+    in the first language goes before all others, and when only that one fails, the others
+    are read."""
     entities = await entities_of(
         fetch, f"{sites.wikidata}/w/api.php", [item], "sitelinks", "details"
     )
+    failed: SourceError | None = None
     for language in dict.fromkeys((first, *LANGUAGES)):
         title = value_at(entities, item, "sitelinks", f"{language}wiki", "title")
         if not isinstance(title, str):
             continue
-        text = await _text_of(fetch, sites, language, title, item)
+        try:
+            text = await _text_of(fetch, sites, language, title, item)
+        except SourceError as error:
+            if language != first or first == LANGUAGES[0]:
+                raise
+            _log.warning("The Wikipedia in %r could not be read: %s", language, error)
+            failed = error
+            continue
         if len(text) >= ENOUGH:
             return Article(
                 title,
@@ -116,6 +129,8 @@ async def article_about(
                 shortened(text, MAX_TEXT),
                 article_link(sites, language, title),
             )
+    if failed:
+        raise failed
     return None
 
 

@@ -31,12 +31,12 @@ export default function Suggestions({
           <p>
             <b>
               {words.suggests[list](entry.name, (name) => (
-                <span lang={langOf(entry.language)}>{name}</span>
+                <span lang={entry.starter ? undefined : langOf(entry.language)}>{name}</span>
               ))}
             </b>{" "}
             {/* What the Curator said, or else the works that it fits. */}
             {entry.reason ? (
-              <span lang={langOf(entry.language)}>{entry.reason}</span>
+              <span lang={langOf(entry.reason_language)}>{entry.reason}</span>
             ) : (
               entry.works > 0 && words.fits(list, entry.works)
             )}

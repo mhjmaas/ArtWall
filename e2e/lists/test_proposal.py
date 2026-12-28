@@ -9,9 +9,38 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
+from pages.language import speak
 from pages.lists import entries, name_of, names, opened_lists, question, show
-from pages.proposal import ASK, lists_with_a_model, row, show_suggested, suggested
+from pages.proposal import (
+    ASK,
+    left_out,
+    lists_with_a_model,
+    row,
+    show_suggested,
+    suggested,
+)
 from support.folder_walls import DESKTOP, PHONE, TABLET
+
+
+def test_after_a_switch_the_suggestion_is_marked_as_in_its_own_language(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """For a screen reader, also in the fields, until the user types there."""
+    with lists_with_a_model(browser, art_root, tmp_path / "data") as (page, _):
+        page.get_by_role("button", name=ASK).click()
+        row(page, "Tonalism").get_by_role("button", name="Edit").click()
+
+        speak(page, "nl")
+
+        name = page.get_by_role("textbox", name="Naam", exact=True)
+        about = page.get_by_role("textbox", name="Wat hier hoort")
+        expect(name).to_have_attribute("lang", "en")
+        expect(about).to_have_attribute("lang", "en")
+        expect(left_out(page, "en")).to_contain_text("Cubism")
+        name.fill("Tonalisme")
+        about.fill("Zachte kleuren.")
+        expect(name).not_to_have_attribute("lang", "en")
+        expect(about).not_to_have_attribute("lang", "en")
 
 
 def test_without_a_model_the_curator_is_not_offered(
@@ -96,8 +125,10 @@ def test_while_it_works_the_page_tells_how_far_it_is_and_it_can_be_stopped(
             page.get_by_role("heading", name="The Curator is studying your art")
         ).to_be_visible()
         expect(page.get_by_role("status").filter(has_text="Looked at")).to_have_text(
-            re.compile(r"Looked at 2 of 2 folders.*3 works looked at, in folders that"
-                       r" hold 100% of your art")
+            re.compile(
+                r"Looked at 2 of 2 folders.*3 works looked at, in folders that"
+                r" hold 100% of your art"
+            )
         )
         expect(page.get_by_role("list", name="Latest steps")).to_contain_text(
             "Found 3 works"

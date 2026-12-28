@@ -99,3 +99,9 @@ def show_suggested(page: Page, list_name: str) -> None:
     page.get_by_role("group", name="Suggested lists").get_by_role(
         "button", name=list_name
     ).click()
+
+
+def left_out(page: Page, language: str) -> Locator:
+    """Return the starter entries that the suggestion leaves out, when they are marked
+    as in this language."""
+    return page.locator(f".proposal-left [lang={language}]")

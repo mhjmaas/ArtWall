@@ -3,58 +3,25 @@ and what becomes of a text that comes in the wrong one."""
 
 from __future__ import annotations
 
-from typing import Any
-
 import pytest
 from fastapi.testclient import TestClient
 
 from support.curating import curated, details, edit, ended, saving, searching, start
+from support.curating_in_dutch import (
+    DUTCH,
+    DUTCH_NOTES,
+    ENGLISH,
+    ENGLISH_NOTES,
+    SIGNAC,
+    matching,
+    notes,
+    run,
+)
 from support.evidence import request_of
 from support.frame_requests import wait_until
 from support.language_requests import speak
-from support.scripted_model import Script, Turn
+from support.scripted_model import Script
 from support.work_texts import described, stored_texts
-
-SIGNAC = "By Artist/Signac/Paul Signac - La Rochelle.jpg"
-DUTCH = (
-    "De haven van La Rochelle in kleine stippen. De boten liggen aan de kade, en de"
-    " lucht is licht."
-)
-ENGLISH = (
-    "The harbour of La Rochelle in small dots. The boats lie at the quay, and the sky"
-    " is light."
-)
-DUTCH_NOTES = "Ik vond je schilderij bij het museum. De boten zijn op beide hetzelfde."
-ENGLISH_NOTES = "I found your painting at the museum. The boats are the same on both."
-
-
-def matching(description: str = DUTCH, notes: str = DUTCH_NOTES, **given: Any) -> Turn:
-    return saving(
-        verdict="the same work",
-        result=0,
-        description=description,
-        description_from=0,
-        notes=notes,
-        **given,
-    )
-
-
-def run(
-    client: TestClient, scripts: list[Script], work: str, *turns: Turn
-) -> list[dict[str, Any]]:
-    """Curate a work with these saves, and return what each was answered."""
-    script = Script([searching("Signac La Rochelle"), *turns])
-    scripts.append(script)
-    assert curated(client, work)["result"] == "curated", script.answers
-    found: list[dict[str, Any]] = script.answers[1:]
-    return found
-
-
-def notes(client: TestClient) -> dict[str, tuple[str, bool]]:
-    return {
-        language: (one.text, one.outdated)
-        for language, one in stored_texts(client, "notes", SIGNAC).items()
-    }
 
 
 def test_the_curator_is_told_to_write_in_the_chosen_language(
@@ -92,7 +59,8 @@ def test_a_text_in_another_language_is_asked_for_once_more_and_then_kept(
     assert first["saved"]
     assert first["in_another_language"] == (
         "Write these in Dutch: description (English). Save the details again with"
-        " everything else the same, and with these in Dutch."
+        " everything else the same, and with these in Dutch. Artwall only takes over"
+        " those texts."
     )
     assert "in_another_language" not in second
     work = details(client, signac)
@@ -102,26 +70,15 @@ def test_a_text_in_another_language_is_asked_for_once_more_and_then_kept(
     assert work["texts"]["notes"]["language"] == "nl"
 
 
-def test_the_second_one_replaces_the_first(
+def test_notes_in_another_language_are_not_hidden_by_those_of_an_earlier_run(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     speak(client, "nl")
+    run(client, scripts, signac, matching())
 
-    run(client, scripts, signac, matching(ENGLISH, ENGLISH_NOTES), matching())
+    run(client, scripts, signac, matching(notes=ENGLISH_NOTES))
 
-    assert described(client, SIGNAC) == {"nl": DUTCH}
-    assert notes(client) == {"nl": (DUTCH_NOTES, False)}
-
-
-def test_a_work_keeps_its_match_when_the_curator_does_not_answer_that(
-    client: TestClient, scripts: list[Script], signac: str
-) -> None:
-    speak(client, "nl")
-
-    [asked] = run(client, scripts, signac, matching(ENGLISH, ENGLISH_NOTES))
-
-    assert "description (English), notes (English)" in asked["in_another_language"]
-    assert details(client, signac)["title"] == "La Rochelle"
+    assert details(client, signac)["curators_notes"] == ENGLISH_NOTES
     assert notes(client) == {"en": (ENGLISH_NOTES, False)}
 
 

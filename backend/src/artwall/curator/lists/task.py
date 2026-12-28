@@ -43,7 +43,7 @@ def proposing_task(
     before: SuggestedBefore | None = None,
 ) -> Task:
     """Return the task, whose tool keeps the proposal that it accepts in accepted. The
-    Curator writes in the language, and hears what it suggested before in others."""
+    Curator writes in the language, and hears what it suggested before, if anything."""
     told = told_before(before) if before else []
     return Task(
         name="Proposing the lists",
