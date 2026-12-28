@@ -3,15 +3,15 @@ import { useEffect, useRef } from "react";
 import MenuLink from "@/components/MenuLink";
 import type { PageLink } from "@/lib/navigation/routing";
 import type { CuratorModel } from "./api";
-import QueueMenuProgress from "./QueueMenuProgress";
-import { isUnderWay, type QueueAction, type QueueState } from "./queueApi";
+import QueueMenuProgress, { type QueueOffer } from "./QueueMenuProgress";
+import { isUnderWay, type QueueState } from "./queueApi";
 import { messages } from "./language/queue/messages";
 import { menuLine } from "./queueWords";
 import type { Queue } from "./useQueue";
 
 /** What the menu offers to do about the queue, in the states where it does. */
 const OFFERS: Partial<
-  Record<QueueState, QueueAction>
+  Record<QueueState, QueueOffer>
 > = { working: "pause", paused: "continue", lost: "try-again" };
 
 interface CuratorMenuRowProps {

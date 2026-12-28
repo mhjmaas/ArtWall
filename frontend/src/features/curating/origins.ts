@@ -2,6 +2,7 @@
 
 import type { CompleteArtwork, Origin } from "@/lib/completeArtwork";
 import type { CuratingWords } from "./messages";
+import { NAMES, SINGLE, type OriginField } from "./originField";
 
 type Words = CuratingWords["origins"];
 
@@ -16,10 +17,6 @@ export interface SourceLink {
   name: string;
   link: string;
 }
-
-const SINGLE = ["title", "artist", "year", "style", "description"] as const;
-const NAMES = ["tags", "collections"] as const;
-export type OriginField = (typeof SINGLE)[number] | (typeof NAMES)[number];
 
 const whoGave = (origin: Origin, words: Words): string =>
   origin.type === "source"

@@ -13,17 +13,18 @@ from pydantic_ai import RunContext
 from artwall.artworks.record import ArtworkRecord, CurationStatus
 from artwall.catalog.active_filters import ActiveFilters
 from artwall.core.codes import told
-from artwall.curator.exceptions import RefusedError, ToolProblemError
+from artwall.curator.exceptions import CouldNotError, RefusedError
 from artwall.curator.steps import (
     NOT_THERE,
     UNREADABLE,
     CouldNot,
     Step,
+    details_read,
     own_picture_not_looked_at,
 )
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS
-from artwall.curator.tools.places import art_folders_of, named, places_of
+from artwall.curator.tools.places import art_folders_of, places_of
 from artwall.curator.workbench import Library, Workbench
 from artwall.wall.pages import origins_payload
 
@@ -164,7 +165,7 @@ async def picture_of(
     try:
         picture = await run_in_threadpool(_thumbnail, workbench.library, record.id)
     except UNREADABLE_ERRORS as error:
-        raise ToolProblemError(could_not, UNREADABLE) from error
+        raise CouldNotError(could_not, UNREADABLE) from error
     return record, picture
 
 
@@ -195,8 +196,4 @@ async def read_work(workbench: Workbench, artwork_id: str) -> Answer:
         "status": record.curation_status,
         "notes": record.curators_notes,
     }
-    step = Step(
-        told("details-read", title=record.title),
-        f"Read the details of {named(record)}",
-    )
-    return Answer(value, (step,))
+    return Answer(value, (details_read(record.title),))

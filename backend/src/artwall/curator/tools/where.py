@@ -12,7 +12,7 @@ from pydantic import Field
 from pydantic_ai import RunContext, ToolDefinition
 
 from artwall.core.codes import told
-from artwall.curator.exceptions import RefusedError, ToolProblemError
+from artwall.curator.exceptions import CouldNotError, RefusedError
 from artwall.curator.source_order import SwitchedOn, Where
 from artwall.curator.steps import NOT_THERE, CouldNot, Why
 from artwall.curator.tools.answers import going_on_without_wikiart
@@ -58,7 +58,7 @@ async def looking(
         # A program can ask for it again before the model hears of it.
         raise going_on_without_wikiart(workbench)
     if not in_use.by_where:
-        raise ToolProblemError(could_not, NONE_ON)
+        raise CouldNotError(could_not, NONE_ON)
     words = usable(words, could_not)
     place = chosen(where, in_use, WITH_ARTISTS if by_artist else ANYWHERE)
     workbench.order.check(place, in_use, artist=words if by_artist else None)

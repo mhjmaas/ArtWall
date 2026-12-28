@@ -25,8 +25,6 @@ def test_a_code_reads_as_the_sentence_that_it_came_from() -> None:
         for one in (
             told("works-found", works=0),
             told("works-found", works=1),
-            told("details-read", title=""),
-            told("result-looked-at", title="", source="Wikidata"),
             told("pictures-compared-in-part", others=1, left=30),
             told("work-recognized-on-web", sites=["a.example", "b.example"]),
             told("work-recognized-on-web", sites=["a.com", "b.com", "c.com"]),

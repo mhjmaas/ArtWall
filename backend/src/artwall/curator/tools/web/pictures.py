@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
 from artwall.core.codes import told
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import CouldNotError
 from artwall.curator.steps import UNREADABLE, Step, pictures_not_compared
 from artwall.curator.tools.compared import (
     SEARCH_SECONDS,
@@ -97,7 +97,7 @@ async def compare_pictures(
             picture, results, workbench.library.courtesy, seconds=seconds
         )
     except UnusablePictureError as error:
-        raise ToolProblemError(pictures_not_compared, UNREADABLE) from error
+        raise CouldNotError(pictures_not_compared, UNREADABLE) from error
     remember_compared(workbench, record, results, compared)
     for close in compared.closest:
         group, one = works[close.number]

@@ -10,7 +10,7 @@ from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.codes import told
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import CouldNotError
 from artwall.curator.situations import Situation
 from artwall.curator.steps import UNREADABLE, Step, artist_not_listed
 from artwall.curator.tools.answers import Answer
@@ -148,7 +148,7 @@ async def _closest(
             on_compared=tell,
         )
     except UnusablePictureError as error:
-        raise ToolProblemError(artist_not_listed, UNREADABLE) from error
+        raise CouldNotError(artist_not_listed, UNREADABLE) from error
     remember_compared(workbench, record, works, compared)
     closest = compared.closest[:CLOSEST]
     shown = _remembered(workbench, [works[close.number] for close in closest])

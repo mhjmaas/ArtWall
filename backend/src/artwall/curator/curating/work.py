@@ -52,7 +52,9 @@ def _failed(outcome: TaskOutcome) -> WorkResult:
         return WorkResult("failed", why, "requests")
     if outcome.problem == "misused tools":
         return WorkResult("failed", told("tools-misused"), "answers")
-    return WorkResult("failed", told("answers-unusable"), "answers")
+    if outcome.problem == "unusable answers":
+        return WorkResult("failed", told("answers-unusable"), "answers")
+    raise ValueError(f"Nothing is told about a work that is {outcome.problem!r}")
 
 
 async def _gone(curator: Curator, artwork_id: str) -> WorkResult:

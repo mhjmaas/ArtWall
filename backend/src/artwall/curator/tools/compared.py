@@ -10,7 +10,7 @@ from pydantic import Field
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.codes import told
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import CouldNotError, ToolProblemError
 from artwall.curator.steps import UNREADABLE, CouldNot, pictures_not_compared
 from artwall.curator.tools.art import ArtworkId, picture_of
 from artwall.curator.workbench import Workbench
@@ -100,7 +100,7 @@ async def compared_results(
             picture, works, workbench.library.courtesy, seconds=seconds
         )
     except UnusablePictureError as error:
-        raise ToolProblemError(pictures_not_compared, UNREADABLE) from error
+        raise CouldNotError(pictures_not_compared, UNREADABLE) from error
     remember_compared(workbench, record, works, compared)
     close_by_number = {close.number: close for close in compared.closest}
     return [

@@ -78,7 +78,7 @@ export interface CompleteArtwork extends Artwork {
   /** Its details come from a match that no picture confirmed. */
   match_not_confirmed: boolean;
   curators_notes: string | null;
-  /** What the Curator's latest task on it did, in plain words. */
+  /** What the Curator's latest task on it did, as codes, or in the words of an earlier Artwall. */
   curator_steps: Told[];
   curator_candidates: Candidate[];
   /** Where its files are, in the order of the wall, and then the missing ones. */

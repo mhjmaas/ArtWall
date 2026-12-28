@@ -16,19 +16,17 @@ DONE: dict[str, ToldCode] = {
     "Found 2 works": told("works-found", works=2),
     "Read the lists": told("lists-read"),
     "Read the details of “Die Welle”": told("details-read", title="Die Welle"),
-    "Read the details of “”": told("details-read", title=""),
-    "Read the details of a work without a title": told("details-read", title=""),
+    "Read the details of “”": told("untitled-details-read"),
+    "Read the details of a work without a title": told("untitled-details-read"),
     "Looked at the picture of “Die Welle”": told(
         "picture-looked-at", title="Die Welle"
     ),
-    "Looked at the picture of a work without a title": told(
-        "picture-looked-at", title=""
-    ),
+    "Looked at the picture of a work without a title": told("untitled-looked-at"),
     "Looked at the picture of “Die Welle” from Wikidata": told(
         "result-looked-at", source="Wikidata", title="Die Welle"
     ),
     "Looked at the picture of “a result” from The Museum": told(
-        "result-looked-at", source="The Museum", title=""
+        "untitled-result-looked-at", source="The Museum"
     ),
     "Searched The Museum for “Die Welle”": told(
         "source-searched", words="Die Welle", source="The Museum"
@@ -63,13 +61,13 @@ DONE: dict[str, ToldCode] = {
         "read-about", source="WikiArt", title="La Rochelle"
     ),
     "Read about “a result” in Wikipedia": told(
-        "read-about", source="Wikipedia", title=""
+        "read-about-untitled", source="Wikipedia"
     ),
     "Found nothing more about “La Rochelle” in Wikipedia": told(
         "nothing-more-about", title="La Rochelle"
     ),
     "Found nothing more about “a result” in Wikipedia": told(
-        "nothing-more-about", title=""
+        "nothing-more-about-untitled"
     ),
     "Looked for a description of “La Rochelle” in WikiArt": told(
         "description-looked-for", title="La Rochelle"
@@ -120,7 +118,10 @@ DONE: dict[str, ToldCode] = {
         ],
     ),
     "Saved the details of “Die Welle”": told("details-saved", title="Die Welle"),
-    "Saved the details of a work without a title": told("details-saved", title=""),
+    "Saved the details of a work without a title": told("untitled-details-saved"),
+    "Saved nothing yet: a work without a title waits until WikiArt can be asked again": (
+        told("untitled-waits-for-wikiart")
+    ),
     "Saved nothing yet: “Die Welle” waits until WikiArt can be asked again": told(
         "work-waits-for-wikiart", title="Die Welle"
     ),
@@ -179,6 +180,17 @@ FAILED: dict[str, ToldCode] = {
         "source-not-searched",
         source="Museum: Modern",
         why=told("address-empty", host="museum.example", address="search"),
+    ),
+    "Could not search Museum: Modern: The details address did not work:"
+    " museum.example took too long to answer.": told(
+        "source-not-searched",
+        source="Museum: Modern",
+        why=told("address-slow", address="details", host="museum.example"),
+    ),
+    "Could not search Museum: Modern: Museum: Modern took too long to answer.": told(
+        "source-not-searched",
+        source="Museum: Modern",
+        why=told("source-slow", source="Museum: Modern"),
     ),
     "Could not search Wikidata: There was no time left to ask Wikidata.": told(
         "source-not-searched",

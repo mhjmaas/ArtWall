@@ -142,3 +142,75 @@ def page_not_read(why: Why) -> Step:
     return Step(
         told("page-not-read", why=why.told), f"Could not read a page: {why.text}"
     )
+
+
+def details_read(title: str) -> Step:
+    """The details of a work of art of the user were read."""
+    return Step(
+        told("details-read", title=title) if title else told("untitled-details-read"),
+        f"Read the details of {_work(title)}",
+    )
+
+
+def picture_looked_at(title: str) -> Step:
+    """The picture of a work of art of the user was looked at."""
+    return Step(
+        told("picture-looked-at", title=title) if title else told("untitled-looked-at"),
+        f"Looked at the picture of {_work(title)}",
+    )
+
+
+def details_saved(title: str) -> Step:
+    """What was found for a work of art of the user was accepted."""
+    return Step(
+        told("details-saved", title=title) if title else told("untitled-details-saved"),
+        f"Saved the details of {_work(title)}",
+    )
+
+
+def waits_for_wikiart(title: str) -> Step:
+    """A work of art of the user needs WikiArt, whose hour is spent."""
+    return Step(
+        told("work-waits-for-wikiart", title=title)
+        if title
+        else told("untitled-waits-for-wikiart"),
+        f"Saved nothing yet: {_work(title)} waits until WikiArt can be asked again",
+    )
+
+
+def result_looked_at(title: str | None, source: str) -> Step:
+    """The picture of a result was looked at."""
+    return Step(
+        told("result-looked-at", title=title, source=source)
+        if title
+        else told("untitled-result-looked-at", source=source),
+        f"Looked at the picture of {_result(title)} from {source}",
+    )
+
+
+def read_about(title: str | None, source: str) -> Step:
+    """What a source tells about a result was read."""
+    return Step(
+        told("read-about", title=title, source=source)
+        if title
+        else told("read-about-untitled", source=source),
+        f"Read about {_result(title)} in {source}",
+    )
+
+
+def nothing_more_about(title: str | None) -> Step:
+    """Wikipedia has nothing about a result."""
+    return Step(
+        told("nothing-more-about", title=title)
+        if title
+        else told("nothing-more-about-untitled"),
+        f"Found nothing more about {_result(title)} in Wikipedia",
+    )
+
+
+def _work(title: str) -> str:
+    return f"“{title}”" if title else "a work without a title"
+
+
+def _result(title: str | None) -> str:
+    return f"“{title or 'a result'}”"

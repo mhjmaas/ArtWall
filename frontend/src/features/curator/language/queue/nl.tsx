@@ -26,6 +26,9 @@ function about(seconds: number): string {
 const left = (seconds: number) =>
   seconds < 60 ? "minder dan een minuut" : about(seconds);
 
+const LOST =
+  "Artwall probeert het elke minuut opnieuw. De wachtrij blijft bewaard en er wordt niets overgeslagen.";
+
 export const nl: typeof en = {
   headings: {
     "no-model": "De Curator heeft nog geen model",
@@ -42,7 +45,7 @@ export const nl: typeof en = {
     workingOut: "Na de eerste werken zie je hoelang het nog duurt.",
     pausing: "De werken waar de Curator mee bezig is, komen nog af.",
     paused: "De Curator gaat straks verder waar die stopte.",
-    lost: "Artwall probeert het elke minuut opnieuw. De wachtrij blijft bewaard en er wordt niets overgeslagen.",
+    lost: LOST,
     done: "Nieuwe kunst komt vanzelf in de wachtrij.",
     notStarted: (count) =>
       `De Curator werkt ${worksOfArt(count)} af op de achtergrond, map voor map.`,
@@ -193,7 +196,7 @@ export const nl: typeof en = {
       done: (title) => `${title}, klaar`,
     },
     curated: (style) => (style ? `Gecureerd. Stijl: ${style}` : "Gecureerd"),
-    lost: "Artwall probeert het elke minuut opnieuw. De wachtrij blijft bewaard en er wordt niets overgeslagen. Kijk of de computer met het model aan staat.",
+    lost: `${LOST} Kijk of de computer met het model aan staat.`,
     noModel: "Pas de setup aan om er een te verbinden.",
   },
 };

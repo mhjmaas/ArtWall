@@ -11,7 +11,7 @@ from typing import Annotated
 from pydantic import Field, JsonValue
 
 from artwall.core.codes import told
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import CouldNotError
 from artwall.curator.steps import CouldNot, Why
 from artwall.lookup.found_text import shortened
 
@@ -44,5 +44,5 @@ def usable(words: str, could_not: CouldNot) -> str:
     """Return the words that a tool was given, as far as they fit, or refuse when there
     are none."""
     if not words.strip():
-        raise ToolProblemError(could_not, NO_WORDS)
+        raise CouldNotError(could_not, NO_WORDS)
     return fitting(words)

@@ -14,7 +14,14 @@ from pydantic_ai import RunContext
 
 from artwall.core.codes import told
 from artwall.curator.situations import Situation
-from artwall.curator.steps import TOO_SLOW, Step, article_not_read, why_of
+from artwall.curator.steps import (
+    TOO_SLOW,
+    Step,
+    article_not_read,
+    nothing_more_about,
+    read_about,
+    why_of,
+)
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.details import with_details_if_quick
 from artwall.curator.tools.references import Reference, result_in_task
@@ -41,7 +48,7 @@ async def find_description(ctx: RunContext[Workbench], reference: Reference) -> 
     if answer.steps:
         return answer
     found = result_in_task(ctx.deps, reference)
-    return replace(answer, steps=(_read(found.result.title, found.source.name),))
+    return replace(answer, steps=(read_about(found.result.title, found.source.name),))
 
 
 async def texts_about(workbench: Workbench, reference: str) -> Answer:
@@ -72,14 +79,6 @@ async def texts_about(workbench: Workbench, reference: str) -> Answer:
         value,
         read.steps,
         situations=("described" if text else situation,),
-    )
-
-
-def _read(title: str | None, source: str) -> Step:
-    """Tell that the task read about a result in a source."""
-    return Step(
-        told("read-about", title=title or "", source=source),
-        f"Read about “{title or 'a result'}” in {source}",
     )
 
 
@@ -115,24 +114,24 @@ async def _read_article(
 ) -> _Read:
     """Read the article about a result. Raises SourceError."""
     result = about.result
-    workbench.doing(told("reading-about", title=result.title or ""))
+    workbench.doing(
+        told("reading-about", title=result.title)
+        if result.title
+        else told("reading-about-untitled")
+    )
     courtesy = workbench.library.courtesy
     async with SourceClient(wikipedia, courtesy, priority=Priority.CURATOR) as client:
         item = await item_of(client.fetch, courtesy.wikidata, result)
         article = item and await article_about(client.fetch, courtesy.wikidata, item)
     if not article:
-        nothing = Step(
-            told("nothing-more-about", title=result.title or ""),
-            f"Found nothing more about “{result.title or 'a result'}” in Wikipedia",
-        )
-        return _Read((nothing,))
+        return _Read((nothing_more_about(result.title),))
     read = replace(result, description=article.text, link=article.link, details_id=None)
     [reference] = workbench.library.recent.remember(wikipedia, [read])
     workbench.references.add(reference)
     workbench.articles[reference] = about.reference
     text = _text(reference, wikipedia, replace(read, title=article.title), article.text)
     return _Read(
-        (_read(result.title, wikipedia.name),),
+        (read_about(result.title, wikipedia.name),),
         {**text, "language": article.language},
     )
 

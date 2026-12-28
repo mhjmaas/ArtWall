@@ -94,8 +94,12 @@ class ModelStore:
     def change(self, change: Callable[[StoredModel], StoredModel]) -> StoredModel:
         """Store the changed model in the place of the stored one."""
         with self._lock:
-            changed = change(self.get())
+            stored = self.get()
+            changed = change(stored)
             self.file.write(changed)
+            if stored.connection.key not in (None, changed.connection.key):
+                # A key that the user removed or replaced must not stay in there.
+                self.file.remove_copy()
         return changed
 
     def remove(self) -> None:

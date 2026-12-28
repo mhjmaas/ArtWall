@@ -1,7 +1,16 @@
 import { dutch } from "@/lib/language/writing";
+import type { TestLineId } from "@/features/curator/api";
 import type { en } from "./en";
 
 const { counted, dayAndTime, decimal, number } = dutch;
+
+const lines: Record<TestLineId, string> = {
+  answers: "Het antwoordt",
+  tools: "Het kan dingen opzoeken en gegevens opslaan",
+  long: "Het kan lange taken volgen",
+  pictures: "Het kan afbeeldingen zien",
+  steps: "Het kan meer stappen tegelijk doen",
+};
 
 export const nl: typeof en = {
   model: {
@@ -66,17 +75,15 @@ export const nl: typeof en = {
     about:
       "Artwall probeert een paar korte vragen en een lange, met verzonnen voorbeelden. Bij een groot model kan dat een paar minuten duren.",
     notRun: (why) => `De test kon niet worden gedaan. ${why}`,
+    notChosen: (why) => why,
     ready: "Dit model kan aan het werk",
     notReady: "Met dit model redt de Curator het waarschijnlijk niet",
-    lines: {
-      answers: "Het antwoordt",
-      tools: "Het kan dingen opzoeken en gegevens opslaan",
-      long: "Het kan lange taken volgen",
-      pictures: "Het kan afbeeldingen zien",
-      steps: "Het kan meer stappen tegelijk doen",
-    },
-    passed: "Gelukt: ",
-    missed: "Niet gelukt: ",
+    line: ({ id, passed }, note, hidden, small) => (
+      <>
+        {hidden(passed ? "Gelukt:" : "Niet gelukt:")} {lines[id]}
+        {note && <> {small(note)}</>}
+      </>
+    ),
     usedAnyway:
       "Je koos ervoor om het toch te gebruiken. Deze melding verdwijnt zodra een test lukt.",
     canUseAnyway:
@@ -101,7 +108,7 @@ export const nl: typeof en = {
       `Het logboek van de Curator kon niet worden geladen. ${why}`,
     keep: "Uitgebreid logboek van de laatste 100 taken bijhouden",
     keepIt: "Uitgebreid logboek bijhouden",
-    whenOn: "Als je het uitzet, verdwijnt wat er in staat.",
+    whenOn: "Als je het uitzet, verdwijnt wat erin staat.",
     whenOff: "Uit. Zet het aan om te zien waarom de Curator iets deed.",
     empty: "Nog geen taken. Hier zie je wat de Curator hierna doet.",
     tasks: "Taken",

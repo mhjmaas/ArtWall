@@ -1,7 +1,7 @@
 import { named } from "@/lib/language/sources/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
-import type { OriginField } from "./origins";
+import type { OriginField } from "./originField";
 
 const { counted, number } = dutch;
 

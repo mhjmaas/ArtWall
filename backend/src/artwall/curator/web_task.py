@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from artwall.artworks.words import has_word, words_of
 from artwall.core.codes import told
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import CouldNotError
 from artwall.curator.steps import Why, web_not_searched
 from artwall.lookup.web.found import ReadPage, WebPage
 
@@ -81,7 +81,7 @@ class WebTask:
             self.words_with_artist = ""
 
     def take(self, per_work: int) -> None:
-        """Take one of the searches for the work. Raises ToolProblemError."""
+        """Take one of the searches for the work. Raises CouldNotError."""
         if self.searches >= per_work:
             searches = "search" if per_work == 1 else f"{per_work} searches"
             spent = Why(
@@ -89,7 +89,7 @@ class WebTask:
                 f"The {searches} for this work {'is' if per_work == 1 else 'are'}"
                 " used up. Go on with what you found.",
             )
-            raise ToolProblemError(web_not_searched, spent)
+            raise CouldNotError(web_not_searched, spent)
         self.searches += 1
 
     def give_back(self) -> None:

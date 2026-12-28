@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { TestLineId } from "@/features/curator/api";
 
@@ -77,12 +78,23 @@ export const en = {
     about:
       "It tries a few short requests and one long one, with made-up examples. A large model may take a few minutes.",
     notRun: (why: string) => `The test could not be run. ${why}`,
+    /** To use it anyway. The reason says enough. */
+    notChosen: (why: string) => why,
     ready: "This model is ready for the work",
     notReady: "The Curator will probably not manage with this model",
-    lines,
-    /** Before the name of a line, for screen readers. */
-    passed: "Passed: ",
-    missed: "Missed: ",
+    /** A line, such as "It answers in 2.3 seconds". Whether it passed is seen in its box,
+     * and hidden words tell it to screen readers. The words after its name are small. */
+    line: (
+      { id, passed }: { id: TestLineId; passed: boolean },
+      note: string | null,
+      hidden: (words: string) => ReactNode,
+      small: (words: string) => ReactNode,
+    ): ReactNode => (
+      <>
+        {hidden(passed ? "Passed:" : "Missed:")} {lines[id]}
+        {note && <> {small(note)}</>}
+      </>
+    ),
     usedAnyway:
       "You chose to use it anyway. This note goes away once a test passes.",
     canUseAnyway:

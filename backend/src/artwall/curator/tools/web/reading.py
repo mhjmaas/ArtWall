@@ -12,7 +12,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
 from artwall.core.codes import told
-from artwall.curator.exceptions import RefusedError, ToolProblemError
+from artwall.curator.exceptions import CouldNotError, RefusedError
 from artwall.curator.steps import NOT_THERE, Step, Why, page_not_read, why_of
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import users_work
@@ -59,10 +59,10 @@ async def read_web_page(ctx: RunContext[Workbench], reference: Reference) -> Ans
     if lead is None:
         raise RefusedError(NOT_THERE, UNKNOWN_REFERENCE)
     if lead.page is None:
-        raise ToolProblemError(page_not_read, NO_PAGE, "no page")
+        raise CouldNotError(page_not_read, NO_PAGE, "no page")
     settings = await run_in_threadpool(workbench.library.web.settings.get)
     if not settings.enabled:
-        raise ToolProblemError(page_not_read, why_of(SwitchedOffError()))
+        raise CouldNotError(page_not_read, why_of(SwitchedOffError()))
     # One page of a site after the other, so that one that refuses hears it once.
     async with web.turns.setdefault(lead.site, asyncio.Lock()):
         page = await _read(workbench, lead, lead.page)
@@ -89,17 +89,15 @@ async def read_web_page(ctx: RunContext[Workbench], reference: Reference) -> Ans
 
 async def _read(workbench: Workbench, lead: Lead, page: WebPage) -> ReadPage:
     """Return what a page says, and count it among those that the task read. Raises
-    ToolProblemError."""
+    CouldNotError."""
     web = workbench.web
     if page.address in web.read:
         return web.read[page.address]
     if lead.site in web.refused_by:
-        raise ToolProblemError(
-            page_not_read, web.refused_by[lead.site], "page not read"
-        )
+        raise CouldNotError(page_not_read, web.refused_by[lead.site], "page not read")
     # Noted before it is read, because a program can read several at the same time.
     if page.address not in web.reading and len(web.reading) >= MAX_PAGES_READ:
-        raise ToolProblemError(page_not_read, ENOUGH_READ)
+        raise CouldNotError(page_not_read, ENOUGH_READ)
     web.reading.add(page.address)
     workbench.doing(told("reading-page", site=lead.site))
     if page.text is not None:
@@ -112,7 +110,7 @@ async def _read(workbench: Workbench, lead: Lead, page: WebPage) -> ReadPage:
             why = _why_not(lead.site, error)
             if isinstance(error, SourceRefusesError | SourceBusyError):
                 web.refused_by[lead.site] = why
-            raise ToolProblemError(page_not_read, why, "page not read") from error
+            raise CouldNotError(page_not_read, why, "page not read") from error
         own = {one.address for one in read.pictures}
         # The search can know a picture that the page loads later.
         more = tuple(one for one in page.pictures if one.address not in own)

@@ -11,7 +11,9 @@ export const curatorNow: WordsOf<"curator-now"> = {
   "reading-details": "Leest de bestandsnaam en de gegevens",
   "looking-at-picture": "Bekijkt je afbeelding",
   "looking-at-result": ({ title, source }) =>
-    `Bekijkt de afbeelding van ${result(title)} van ${named(source)}`,
+    `Bekijkt de afbeelding van “${title}” van ${named(source)}`,
+  "looking-at-untitled-result": ({ source }) =>
+    `Bekijkt de afbeelding van een resultaat zonder titel van ${named(source)}`,
   "searching-source": ({ source, words }) =>
     `Zoekt ${inside(source)} naar “${words}”`,
   "searching-sources": ({ words }) => `Zoekt in de bronnen naar “${words}”`,
@@ -21,7 +23,9 @@ export const curatorNow: WordsOf<"curator-now"> = {
   "comparing-with-artist": ({ artist }) =>
     `Vergelijkt je afbeelding met werken van ${artist}`,
   "looking-up-artist": ({ artist }) => `Zoekt de werken van ${artist} op`,
-  "reading-about": ({ title }) => `Leest over ${result(title)} op Wikipedia`,
+  "reading-about": ({ title }) => `Leest over “${title}” op Wikipedia`,
+  "reading-about-untitled":
+    "Leest over een resultaat zonder titel op Wikipedia",
   "searching-web": ({ words }) => `Zoekt op het web naar “${words}”`,
   "reading-page": ({ site }) => `Leest een pagina op ${site}`,
   "looking-through-folders": "Kijkt door de kunstmappen",
@@ -30,12 +34,6 @@ export const curatorNow: WordsOf<"curator-now"> = {
   "reading-lists": "Leest de lijsten",
   "saving-details": "Bewaart de gegevens",
 };
-
-const work = (title: string) =>
-  title ? `“${title}”` : "een werk zonder titel";
-
-const result = (title: string) =>
-  title ? `“${title}”` : "een resultaat zonder titel";
 
 const found = (works: number) =>
   works === 0 ? "Geen werk" : counted(works, WORKS);
@@ -56,11 +54,15 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
   "works-found-for": ({ works, words }) =>
     `${found(works)} gevonden met “${words}”`,
   "lists-read": "De lijsten gelezen",
-  "details-read": ({ title }) => `De gegevens van ${work(title)} gelezen`,
+  "details-read": ({ title }) => `De gegevens van “${title}” gelezen`,
+  "untitled-details-read": "De gegevens van een werk zonder titel gelezen",
   "picture-looked-at": ({ title }) =>
-    `De afbeelding van ${work(title)} bekeken`,
+    `De afbeelding van “${title}” bekeken`,
+  "untitled-looked-at": "De afbeelding van een werk zonder titel bekeken",
   "result-looked-at": ({ title, source }) =>
-    `De afbeelding van ${result(title)} van ${named(source)} bekeken`,
+    `De afbeelding van “${title}” van ${named(source)} bekeken`,
+  "untitled-result-looked-at": ({ source }) =>
+    `De afbeelding van een resultaat zonder titel van ${named(source)} bekeken`,
   "source-searched": ({ source, words }) =>
     `Gezocht ${inside(source)} naar “${words}”`,
   "work-recognized": ({ source }) =>
@@ -79,9 +81,13 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
   "pictures-compared-and-close": ({ others }) =>
     `${compared(others)}, en er een gevonden die er erg op lijkt`,
   "read-about": ({ title, source }) =>
-    `Gelezen over ${result(title)} ${inside(source)}`,
+    `Gelezen over “${title}” ${inside(source)}`,
+  "read-about-untitled": ({ source }) =>
+    `Gelezen over een resultaat zonder titel ${inside(source)}`,
   "nothing-more-about": ({ title }) =>
-    `Verder niets gevonden over ${result(title)} op Wikipedia`,
+    `Verder niets gevonden over “${title}” op Wikipedia`,
+  "nothing-more-about-untitled":
+    "Verder niets gevonden over een resultaat zonder titel op Wikipedia",
   "description-looked-for": ({ title }) =>
     `In WikiArt gezocht naar een beschrijving van “${title}”`,
   "no-description-found": ({ title }) =>
@@ -101,9 +107,13 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
     );
     return `Overgenomen: ${from.join("; ")}`;
   },
-  "details-saved": ({ title }) => `De gegevens van ${work(title)} opgeslagen`,
+  "details-saved": ({ title }) => `De gegevens van “${title}” opgeslagen`,
+  "untitled-details-saved":
+    "De gegevens van een werk zonder titel opgeslagen",
   "work-waits-for-wikiart": ({ title }) =>
-    `Nog niets opgeslagen: ${work(title)} wacht tot WikiArt weer beschikbaar is`,
+    `Nog niets opgeslagen: “${title}” wacht tot WikiArt weer beschikbaar is`,
+  "untitled-waits-for-wikiart":
+    "Nog niets opgeslagen: een werk zonder titel wacht tot WikiArt weer beschikbaar is",
   "goes-on-without-wikiart":
     "Gaat verder zonder WikiArt: WikiArt is dit uur zo vaak gevraagd als het toestaat.",
   "pictures-switched-off":

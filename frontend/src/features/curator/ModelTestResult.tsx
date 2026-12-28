@@ -78,12 +78,15 @@ function TestLines({
           <li key={line.id} data-missed={!line.passed || undefined}>
             <CheckMark checked={line.passed} />
             <span>
-              <span className="sr-only">
-                {line.passed ? words.passed : words.missed}
-              </span>
-              {words.lines[line.id]}
-              {line.note && (
-                <small> {inPlainWords(line.note, shared)}</small>
+              {words.line(
+                line,
+                line.note && inPlainWords(line.note, shared),
+                (hidden) => (
+                  <span className="sr-only">{hidden}</span>
+                ),
+                (small) => (
+                  <small>{small}</small>
+                ),
               )}
             </span>
           </li>

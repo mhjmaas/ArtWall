@@ -57,7 +57,7 @@ export function useCuratorModel(): CuratorModelState {
   } | null>(null);
   const [testing, setTesting] = useState(false);
   const [testError, setTestError] = useState<{
-    ran: boolean;
+    failed: "notRun" | "notChosen";
     reason: Error;
   } | null>(null);
   const [removals, setRemovals] = useState(0);
@@ -134,11 +134,6 @@ export function useCuratorModel(): CuratorModelState {
       }
     });
 
-  const whyNotTested = ({ ran, reason }: { ran: boolean; reason: Error }) => {
-    const why = reasonOf(reason, shared);
-    return ran ? why : words.test.notRun(why);
-  };
-
   return {
     model,
     loadError: loadError && reasonOf(loadError, shared),
@@ -163,7 +158,9 @@ export function useCuratorModel(): CuratorModelState {
     link,
     connectAgain: () => model && connect(model.address),
     testing,
-    testError: testError && whyNotTested(testError),
+    testError:
+      testError &&
+      words.test[testError.failed](reasonOf(testError.reason, shared)),
     runTest: () => {
       setTesting(true);
       setTestError(null);
@@ -177,7 +174,7 @@ export function useCuratorModel(): CuratorModelState {
             connect(tested.address);
           }
         } catch (reason: unknown) {
-          setTestError({ ran: false, reason: asError(reason) });
+          setTestError({ failed: "notRun", reason: asError(reason) });
         } finally {
           setTesting(false);
         }
@@ -188,7 +185,7 @@ export function useCuratorModel(): CuratorModelState {
         try {
           keep(await chooseModelAnyway());
         } catch (reason: unknown) {
-          setTestError({ ran: true, reason: asError(reason) });
+          setTestError({ failed: "notChosen", reason: asError(reason) });
         }
       }),
   };

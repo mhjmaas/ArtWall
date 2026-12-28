@@ -16,10 +16,11 @@ from artwall.catalog.step_reasons import REASONS
 from artwall.core.codes import ToldCode
 from artwall.core.known_sentences import Known, KnownSentences
 
-# A work of art of the user, of which the first release told an empty title as it is, and
-# a result.
-_WORK = r"(?:“(?P<title>.*)”|a work without a title)"
-_RESULT = r"“(?:a result|(?P<title>.*))”"
+# A work of art of the user, and a result. Without a title, each has a code of its own.
+_WORK = r"“(?P<title>.+)”"
+_UNTITLED = r"(?:a work without a title|“”)"  # The second in the first releases.
+_RESULT = r"“(?P<title>.*)”"
+_UNTITLED_RESULT = r"“a result”"
 _COMPARED = r"Compared the picture with (?P<others>\d+) others?"
 _FACT = "(?:title|artist|year)"
 # "the title and artist from museum.example", once for each website.
@@ -44,8 +45,14 @@ _DONE = [
     Known("works-found", r"Found (?P<works>no|\d+) works?"),
     Known("works-found-for", r"Found (?P<works>no|\d+) works? for “(?P<words>.*)”"),
     Known("lists-read", r"Read the lists"),
+    Known("untitled-details-read", rf"Read the details of {_UNTITLED}"),
     Known("details-read", rf"Read the details of {_WORK}"),
+    Known("untitled-looked-at", rf"Looked at the picture of {_UNTITLED}"),
     Known("picture-looked-at", rf"Looked at the picture of {_WORK}"),
+    Known(
+        "untitled-result-looked-at",
+        rf"Looked at the picture of {_UNTITLED_RESULT} from (?P<source>.+)",
+    ),
     Known(
         "result-looked-at", rf"Looked at the picture of {_RESULT} from (?P<source>.+)"
     ),
@@ -68,7 +75,12 @@ _DONE = [
     Known("pictures-compared", _COMPARED),
     Known("pictures-compared-in-part", rf"{_COMPARED}, with (?P<left>\d+) left"),
     Known("pictures-compared-and-recognized", rf"{_COMPARED}, and recognized the work"),
+    Known(
+        "nothing-more-about-untitled",
+        rf"Found nothing more about {_UNTITLED_RESULT} in Wikipedia",
+    ),
     Known("nothing-more-about", rf"Found nothing more about {_RESULT} in Wikipedia"),
+    Known("read-about-untitled", rf"Read about {_UNTITLED_RESULT} in (?P<source>.+)"),
     Known("read-about", rf"Read about {_RESULT} in (?P<source>.+)"),
     Known(
         "work-recognized-on-web",
@@ -77,7 +89,12 @@ _DONE = [
     ),
     Known("page-read", r"Read a page on (?P<site>.+)"),
     Known("facts-taken", r"Took (?P<taken>the .+)", read=_taken),
+    Known("untitled-details-saved", rf"Saved the details of {_UNTITLED}"),
     Known("details-saved", rf"Saved the details of {_WORK}"),
+    Known(
+        "untitled-waits-for-wikiart",
+        rf"Saved nothing yet: {_UNTITLED} waits until WikiArt can be asked again",
+    ),
     Known(
         "work-waits-for-wikiart",
         rf"Saved nothing yet: {_WORK} waits until WikiArt can"

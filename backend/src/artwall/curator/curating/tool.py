@@ -26,15 +26,13 @@ from artwall.curator.curating.given import Given
 from artwall.curator.curating.notes import notes_of
 from artwall.curator.curating.questions import Questions, unsettled
 from artwall.curator.exceptions import RefusedError
-from artwall.curator.steps import NOT_ACCEPTED, Step
+from artwall.curator.steps import NOT_ACCEPTED, details_saved, waits_for_wikiart
 from artwall.curator.tools.answers import Answer, refusal
-from artwall.curator.tools.places import named
 from artwall.curator.workbench import Workbench
 from artwall.lookup.exceptions import SourceSpentError
 
 NO_WORK = "This work is no longer among the user's art, so there is nothing to save."
 KEPT = "Kept. The details are saved once you are done."
-WAITS = "Saved nothing yet: {work} waits until WikiArt can be asked again"
 CHECK_YOUR_NOTES = (
     "Artwall did what “changed” tells. Only when your notes say something else, save"
     " the details again with everything else the same, and notes that are right."
@@ -118,10 +116,7 @@ class _Saving:
         self.saved.curation = replace(details.curation, notes=notes)
         if workbench.without_wikiart and self.saved.needs_wikiart(work.is_looked_up):
             workbench.is_over = True
-            step = Step(
-                told("work-waits-for-wikiart", title=work.known.title),
-                WAITS.format(work=named(work.known)),
-            )
+            step = waits_for_wikiart(work.known.title)
             return Answer({"waits": step.text}, (*again.steps, step))
         if changed:
             changed["check_your_notes"] = CHECK_YOUR_NOTES
@@ -130,10 +125,7 @@ class _Saving:
             {"saved": KEPT, **changed, **asked, **new},
             (
                 *again.steps,
-                Step(
-                    told("details-saved", title=work.known.title),
-                    f"Saved the details of {named(work.known)}",
-                ),
+                details_saved(work.known.title),
             ),
         )
 

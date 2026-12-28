@@ -1,5 +1,5 @@
 import { english } from "@/lib/language/writing";
-import type { OriginField } from "./origins";
+import type { OriginField } from "./originField";
 
 const { counted, number } = english;
 

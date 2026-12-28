@@ -10,19 +10,20 @@ from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.codes import told
-from artwall.curator.exceptions import RefusedError, ToolProblemError
+from artwall.curator.exceptions import CouldNotError, RefusedError
 from artwall.curator.steps import (
     UNREADABLE,
-    Step,
     Why,
     own_picture_not_looked_at,
+    picture_looked_at,
+    result_looked_at,
     result_not_looked_at,
     why_of,
 )
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.art import picture_of, saw
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
-from artwall.curator.tools.places import named, places_of
+from artwall.curator.tools.places import places_of
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.exceptions import SourceError
@@ -63,16 +64,11 @@ async def look_at_work(
     try:
         picture = await run_in_threadpool(small_copy, thumbnail)
     except UNREADABLE_ERRORS as error:
-        raise ToolProblemError(own_picture_not_looked_at, UNREADABLE) from error
+        raise CouldNotError(own_picture_not_looked_at, UNREADABLE) from error
     workbench.showing[record.id] = picture
     return Answer(
         {"picture": places_of(record).get("file", record.id)},
-        (
-            Step(
-                told("picture-looked-at", title=record.title),
-                f"Looked at the picture of {named(record)}",
-            ),
-        ),
+        (picture_looked_at(record.title),),
         picture,
     )
 
@@ -80,9 +76,13 @@ async def look_at_work(
 async def look_at_result(workbench: Workbench, found: FoundResult) -> Answer:
     """Show the model the picture of a result, as the tool does."""
     if found.result.picture is None:
-        raise ToolProblemError(result_not_looked_at, NO_PICTURE)
+        raise CouldNotError(result_not_looked_at, NO_PICTURE)
     title, source = found.result.title, found.source.name
-    workbench.doing(told("looking-at-result", title=title or "", source=source))
+    workbench.doing(
+        told("looking-at-result", title=title, source=source)
+        if title
+        else told("looking-at-untitled-result", source=source)
+    )
     try:
         small = await fetch_small_picture(
             found.source,
@@ -92,15 +92,10 @@ async def look_at_result(workbench: Workbench, found: FoundResult) -> Answer:
         )
         picture = await run_in_threadpool(small_copy, small)
     except (SourceError, UnusablePictureError) as error:
-        raise ToolProblemError(result_not_looked_at, why_of(error)) from error
+        raise CouldNotError(result_not_looked_at, why_of(error)) from error
     workbench.showing[found.reference] = picture
     return Answer(
         {"picture": title, "source": source},
-        (
-            Step(
-                told("result-looked-at", title=title or "", source=source),
-                f"Looked at the picture of “{title or 'a result'}” from {source}",
-            ),
-        ),
+        (result_looked_at(title, source),),
         picture,
     )

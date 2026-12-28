@@ -13,7 +13,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
 from artwall.core.codes import told
-from artwall.curator.exceptions import ToolProblemError
+from artwall.curator.exceptions import CouldNotError
 from artwall.curator.situations import Situation
 from artwall.curator.steps import Step, Why, web_not_searched, why_of
 from artwall.curator.tools.answers import Answer
@@ -68,14 +68,14 @@ async def search_web(
     except ServiceError as error:
         # It goes on without the web, and the notes name the service.
         web.silent = await run_in_threadpool(workbench.library.web.service_name)
-        raise ToolProblemError(web_not_searched, why_of(error), "no web") from error
+        raise CouldNotError(web_not_searched, why_of(error), "no web") from error
     except TimeoutError as error:
         # The task has no more time, which says nothing about the service.
-        raise ToolProblemError(web_not_searched, NO_TIME, "no web") from error
+        raise CouldNotError(web_not_searched, NO_TIME, "no web") from error
     except WebSearchError as error:
         if isinstance(error, SwitchedOffError | MonthSpentError):
             web.tried = web.searched
-        raise ToolProblemError(web_not_searched, why_of(error)) from error
+        raise CouldNotError(web_not_searched, why_of(error)) from error
     web.searched, web.silent = True, ""
     leads, groups = await _leads(workbench, found, words, users)
     answer: dict[str, object] = {

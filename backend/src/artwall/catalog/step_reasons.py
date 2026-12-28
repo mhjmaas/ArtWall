@@ -229,20 +229,27 @@ _ANY_SOURCE = [
         "source-busy",
         r"(?P<source>.+) is busy\. Try again in"
         r" (?:(?P<seconds>\d+) seconds?|(?P<minutes>\d+) minutes?)\.",
+        any_name=True,
     ),
-    Known("source-refuses", r"(?P<source>.+) refused to answer\. Try again later\."),
+    Known(
+        "source-refuses",
+        r"(?P<source>.+) refused to answer\. Try again later\.",
+        any_name=True,
+    ),
     Known(
         "source-unreachable",
         r"(?P<source>.+) could not be reached\. Try again"
         r" later\.",
+        any_name=True,
     ),
     # Only the Rijksmuseum has an article there.
     Known(
         "source-answer-unexpected",
         r"(?:The (?=Rijksmuseum ))?(?P<source>.+) did not"
         r" answer as expected\. Try again later\.",
+        any_name=True,
     ),
-    Known("source-slow", r"(?P<source>.+) took too long to answer\."),
+    Known("source-slow", r"(?P<source>.+) took too long to answer\.", any_name=True),
 ]
 
 REASONS = KnownSentences([*_SOURCES, *_WEB, *_TOOLS, *_UNTIL_0_3_1, *_ANY_SOURCE])

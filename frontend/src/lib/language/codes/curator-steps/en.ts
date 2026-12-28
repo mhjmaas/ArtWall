@@ -11,7 +11,9 @@ export const curatorNow: WordsOf<"curator-now"> = {
   "reading-details": "Reading the file name and details",
   "looking-at-picture": "Looking at your picture",
   "looking-at-result": ({ title, source }) =>
-    `Looking at the picture of ${result(title)} from ${source}`,
+    `Looking at the picture of “${title}” from ${source}`,
+  "looking-at-untitled-result": ({ source }) =>
+    `Looking at the picture of “a result” from ${source}`,
   "searching-source": ({ source, words }) =>
     `Searching ${source} for “${words}”`,
   "searching-sources": ({ words }) => `Searching the sources for “${words}”`,
@@ -22,7 +24,8 @@ export const curatorNow: WordsOf<"curator-now"> = {
     `Comparing your picture with works by ${artist}`,
   "looking-up-artist": ({ artist }) => `Looking up the works by ${artist}`,
   "reading-about": ({ title }) =>
-    `Reading about ${result(title)} in Wikipedia`,
+    `Reading about “${title}” in Wikipedia`,
+  "reading-about-untitled": "Reading about “a result” in Wikipedia",
   "searching-web": ({ words }) => `Searching the web for “${words}”`,
   "reading-page": ({ site }) => `Reading a page on ${site}`,
   "looking-through-folders": "Looking through the art folders",
@@ -32,20 +35,14 @@ export const curatorNow: WordsOf<"curator-now"> = {
   "saving-details": "Saving the details",
 };
 
-/** A work of art of the user. */
-const work = (title: string) =>
-  title ? `“${title}”` : "a work without a title";
-
-/** A result of a source, which can have no title. */
-const result = (title: string) => `“${title || "a result"}”`;
-
 const found = (works: number) =>
   works === 0 ? "Found no work" : `Found ${counted(works, WORKS)}`;
 
 const compared = (others: number) =>
   `Compared the picture with ${counted(others, { one: "other", other: "others" })}`;
 
-/** Names in a sentence, with a comma before the last of three. */
+/** Names as a step from a release has them, with a comma before the last of three, which
+ * `all` of writing.ts leaves out. */
 const listed = (names: string[]) =>
   names.length < 3
     ? names.join(" and ")
@@ -57,11 +54,15 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
   "works-found": ({ works }) => found(works),
   "works-found-for": ({ works, words }) => `${found(works)} for “${words}”`,
   "lists-read": "Read the lists",
-  "details-read": ({ title }) => `Read the details of ${work(title)}`,
+  "details-read": ({ title }) => `Read the details of “${title}”`,
+  "untitled-details-read": "Read the details of a work without a title",
   "picture-looked-at": ({ title }) =>
-    `Looked at the picture of ${work(title)}`,
+    `Looked at the picture of “${title}”`,
+  "untitled-looked-at": "Looked at the picture of a work without a title",
   "result-looked-at": ({ title, source }) =>
-    `Looked at the picture of ${result(title)} from ${source}`,
+    `Looked at the picture of “${title}” from ${source}`,
+  "untitled-result-looked-at": ({ source }) =>
+    `Looked at the picture of “a result” from ${source}`,
   "source-searched": ({ source, words }) =>
     `Searched ${source} for “${words}”`,
   "work-recognized": ({ source }) =>
@@ -80,9 +81,13 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
   "pictures-compared-and-close": ({ others }) =>
     `${compared(others)}, and found one that is very close`,
   "read-about": ({ title, source }) =>
-    `Read about ${result(title)} in ${source}`,
+    `Read about “${title}” in ${source}`,
+  "read-about-untitled": ({ source }) =>
+    `Read about “a result” in ${source}`,
   "nothing-more-about": ({ title }) =>
-    `Found nothing more about ${result(title)} in Wikipedia`,
+    `Found nothing more about “${title}” in Wikipedia`,
+  "nothing-more-about-untitled":
+    "Found nothing more about “a result” in Wikipedia",
   "description-looked-for": ({ title }) =>
     `Looked for a description of “${title}” in WikiArt`,
   "no-description-found": ({ title }) =>
@@ -97,9 +102,12 @@ export const curatorSteps: WordsOf<"curator-steps"> = {
   "page-read": ({ site }) => `Read a page on ${site}`,
   "facts-taken": ({ taken }) =>
     `Took ${listed(taken.map(({ facts, site }) => `the ${listed(facts)} from ${site}`))}`,
-  "details-saved": ({ title }) => `Saved the details of ${work(title)}`,
+  "details-saved": ({ title }) => `Saved the details of “${title}”`,
+  "untitled-details-saved": "Saved the details of a work without a title",
   "work-waits-for-wikiart": ({ title }) =>
-    `Saved nothing yet: ${work(title)} waits until WikiArt can be asked again`,
+    `Saved nothing yet: “${title}” waits until WikiArt can be asked again`,
+  "untitled-waits-for-wikiart":
+    "Saved nothing yet: a work without a title waits until WikiArt can be asked again",
   "goes-on-without-wikiart":
     "Goes on without WikiArt: WikiArt was asked as often as it allows in an hour.",
   "pictures-switched-off":

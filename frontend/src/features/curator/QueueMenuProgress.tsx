@@ -5,11 +5,17 @@ import type { QueueAction, QueueStatus } from "./queueApi";
 import { messages } from "./language/queue/messages";
 import type { Queue } from "./useQueue";
 
+/** What the menu can offer to do about the queue. */
+export type QueueOffer = Extract<
+  QueueAction,
+  "pause" | "continue" | "try-again"
+>;
+
 interface QueueMenuProgressProps {
   status: QueueStatus;
   queue: Queue;
   /** What the user can do about the queue now, if anything. */
-  offer: QueueAction | undefined;
+  offer: QueueOffer | undefined;
 }
 
 /** Under the Curator in the menu: how far it is, with a way to pause it and go on. */
@@ -20,7 +26,7 @@ export default function QueueMenuProgress({
 }: QueueMenuProgressProps) {
   const { actions, progress } = useMessages(messages);
   const { tryAgain } = useMessages(sharedMessages);
-  const labels: Partial<Record<QueueAction, string>> = {
+  const labels: Record<QueueOffer, string> = {
     pause: actions.pause,
     continue: actions.continue,
     "try-again": tryAgain,

@@ -58,8 +58,10 @@ def _without_lists(outcome: TaskOutcome) -> ToldCode:
             return told("lists-answers-unusable")
         case _, "unreachable":
             return told("lists-model-unreachable")
-        case _:
+        case None, None:
             return told("lists-none")
+        case stopped:
+            raise ValueError(f"Nothing is told about lists after {stopped}")
 
 
 class ListProposing:

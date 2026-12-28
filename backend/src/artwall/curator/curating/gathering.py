@@ -23,7 +23,7 @@ from artwall.catalog.choices import Choices
 from artwall.curator.curating.matching.overruled import overruled
 from artwall.curator.curating.search_words import artist_of, searches_for
 from artwall.curator.curating.staying import may_change
-from artwall.curator.exceptions import NoArtworkError, ToolProblemError
+from artwall.curator.exceptions import CouldNotError, NoArtworkError
 from artwall.curator.situations import Situation
 from artwall.curator.source_order import SwitchedOn
 from artwall.curator.steps import TOO_SLOW, result_not_looked_at
@@ -290,7 +290,7 @@ class _Gathering:
             async with asyncio.timeout(seconds):
                 return await look_at_result(self.workbench, found)
         except TimeoutError:
-            raise ToolProblemError(result_not_looked_at, TOO_SLOW) from None
+            raise CouldNotError(result_not_looked_at, TOO_SLOW) from None
 
     async def _done(self, doing: Awaitable[Answer]) -> Answer | None:
         """Do something with its steps, as when a tool does it. What cannot be done is a

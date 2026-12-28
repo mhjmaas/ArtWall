@@ -40,6 +40,9 @@ function about(seconds: number): string {
 
 const isShort = (seconds: number) => seconds < 60;
 
+const LOST =
+  "Artwall tries again every minute. The queue is safe, and nothing is skipped.";
+
 export const en = {
   headings,
   /** What the heading says more. */
@@ -53,7 +56,7 @@ export const en = {
     workingOut: "It works out how long this takes from the first works.",
     pausing: "It finishes the works it is busy with, then stops.",
     paused: "It goes on where it stopped.",
-    lost: "Artwall tries again every minute. The queue is safe, and nothing is skipped.",
+    lost: LOST,
     done: "New art joins the queue by itself.",
     notStarted: (count: number) =>
       `It works through ${works(count)} of art in the background, folder by folder.`,
@@ -219,7 +222,7 @@ export const en = {
     },
     curated: (style: string | null) =>
       style ? `Curated. Style: ${style}` : "Curated",
-    lost: "Artwall tries again every minute. The queue is safe, and nothing is skipped. Check whether the computer with the model is on.",
+    lost: `${LOST} Check whether the computer with the model is on.`,
     noModel: "Change the setup to connect one.",
   },
 };

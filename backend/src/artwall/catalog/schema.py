@@ -55,7 +55,8 @@ _ARTWORK_COLUMNS = """\
     removed_collections TEXT NOT NULL,
     origins TEXT NOT NULL,
     curators_notes TEXT,
-    -- What the Curator's latest task on it did, in plain words, as a JSON list.
+    -- What the Curator's latest task on it did, as a JSON list of codes, or of
+    -- sentences from before those.
     curator_steps TEXT NOT NULL DEFAULT '[]',
     -- The results that the Curator considered without a match, as a JSON list.
     curator_candidates TEXT NOT NULL DEFAULT '[]',
