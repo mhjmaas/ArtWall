@@ -16,6 +16,7 @@ import {
   newSession,
   withSameArtist,
   withStart,
+  type DetailsToSave,
   type Resumed,
   type ResumedForm,
   type Session,
@@ -32,7 +33,6 @@ import {
   withTyped,
   type FormValues,
   type FoundField,
-  type FoundReferences,
   type Proposal,
 } from "@/features/edit/found/foundValues";
 import { messages } from "./messages";
@@ -76,16 +76,6 @@ export interface DetailsForm
   /** Fill in all that another work has. */
   takeWork: (work: CompleteArtwork) => void;
   save: () => void;
-}
-
-/** What the user leaves in the form, for whoever saves it. */
-export interface DetailsToSave extends Pick<Review, "changes" | "values"> {
-  /** That of what was typed. */
-  language: Language;
-  /** Where the changes that were looked up came from. */
-  found: FoundReferences;
-  /** What the user said yes to about the artist that they typed. */
-  sameArtist: SameArtist | null;
 }
 
 interface DetailsFormOptions<Saved> {
@@ -266,7 +256,8 @@ export function useDetailsForm<Saved>({
           }),
         },
         change: (changes) => revise((values) => withTyped(values, changes)),
-        answerSameArtist: (answer) => setSession((latest) => latest && withSameArtist(latest, answer)),
+        answerSameArtist: (answer) =>
+          setSession((latest) => latest && withSameArtist(latest, answer)),
         addStyle: (name) => void chooseNewStyle(name),
         take: (result, proposals) => {
           revise((values) => takeProposals(values, fromResult(result), proposals));

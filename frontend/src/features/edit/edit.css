@@ -94,7 +94,7 @@
 
   .same-artist-words {
     flex: 1 1 11rem;
-    padding-top: 4px;
+    padding-block-start: 4px;
     line-height: 1.35;
   }
 

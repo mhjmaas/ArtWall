@@ -15,9 +15,13 @@ from walk.screens.artwork import OF_A_WORK, to_artwork
 from walk.stages import stage
 
 MONET, MONDRIAN = "Claude Monet", "Piet Mondrian"
-IN_DUTCH = "Monet uit Giverny"
+IN_DUTCH, MONDRIAN_IN_DUTCH = "Monet uit Giverny", "Piet uit Amersfoort"
 
-SAME_ARTIST = Place("same-artist", stage, names=(MONET, MONDRIAN, IN_DUTCH, *OF_A_WORK))
+SAME_ARTIST = Place(
+    "same-artist",
+    stage,
+    names=(MONET, MONDRIAN, IN_DUTCH, MONDRIAN_IN_DUTCH, *OF_A_WORK),
+)
 
 
 def _type(page: Page, name: str, *, press: bool) -> None:
@@ -91,3 +95,11 @@ def name_in_another_language(visit: Visit) -> None:
     """What the artist is called in the one language is typed in the other one."""
     call_in_dutch(visit.page, "Étretat", IN_DUTCH)
     _named(visit, IN_DUTCH, in_dutch=MONET)
+
+
+@SAME_ARTIST.screen
+def one_with_an_artist_of_another_name(visit: Visit) -> None:
+    """The typed name is one that the other artist has in the other language, so the line
+    tells which one the works get. It is the longest that it can say."""
+    call_in_dutch(visit.page, "Victory", MONDRIAN_IN_DUTCH)
+    _named(visit, MONDRIAN_IN_DUTCH, in_dutch=MONDRIAN, press=True)

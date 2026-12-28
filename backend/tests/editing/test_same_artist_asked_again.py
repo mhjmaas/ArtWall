@@ -26,24 +26,13 @@ from support.same_artist import (
     WAVE,
     ask,
     ask_about,
-    hang_five_works,
     save_answer,
     say_yes,
-    two_rembrandts,
     yes_to,
 )
 from support.told_codes import refused_fields
 
-
-@pytest.fixture(autouse=True)
-def five_works(client: TestClient, art_root: Path) -> None:
-    hang_five_works(client, art_root)
-
-
-@pytest.fixture
-def rembrandts(client: TestClient) -> TestClient:
-    two_rembrandts(client)
-    return client
+pytestmark = pytest.mark.usefixtures("five_works")
 
 
 def _changed(response: Response) -> bool:

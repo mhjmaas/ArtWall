@@ -8,13 +8,14 @@ import type {
 import type { Language } from "@/lib/language/language";
 import type { AlsoCalled } from "@/lib/nameMatches";
 import { inOrder } from "@/lib/sortOrder";
-import type { KnownList, KnownNames } from "./editRules";
-import type { SameArtist } from "./sameArtist";
+import type { KnownList, KnownNames, Review } from "./editRules";
+import { typedArtist, type SameArtist } from "./sameArtist";
 import { draftOf, type Draft, type FormStart } from "./formStart";
 import {
   NO_FILLS,
   type Fill,
   type FormValues,
+  type FoundReferences,
 } from "@/features/edit/found/foundValues";
 import { nameKey } from "@/lib/searchText";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
@@ -124,15 +125,29 @@ export function withSameArtist(
   }
   const { artist, ...others } = session.refused;
   // A yes is about the art as it is now, which may have been the problem.
-  return { ...session, sameArtist, refused: sameArtist ? others : session.refused };
+  return {
+    ...session,
+    sameArtist,
+    refused: sameArtist ? others : session.refused,
+  };
 }
 
-/** What the user said about the artist, when the changes have one that they typed. */
+/** What the user leaves in the form, for whoever saves it. */
+export interface DetailsToSave extends Pick<Review, "changes" | "values"> {
+  /** That of what was typed. */
+  language: Language;
+  /** Where the changes that were looked up came from. */
+  found: FoundReferences;
+  /** What the user said yes to about the artist that they typed. */
+  sameArtist: SameArtist | null;
+}
+
+/** What the user said about the artist, when the changes have one to say it about. */
 export const answerToSave = (
-  { start, fills, sameArtist }: Session,
-  { artist }: DetailChanges,
+  session: Session,
+  changes: DetailChanges,
 ): SameArtist | null =>
-  start.work !== null && artist && !fills.fields.artist ? sameArtist : null;
+  typedArtist(session, changes) ? session.sameArtist : null;
 
 /** Put another start under what a found value replaced, when that was the start. */
 function movedFill(fill: Fill, from: string, to: string): Fill {

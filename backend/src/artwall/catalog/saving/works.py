@@ -84,7 +84,7 @@ def save_edit(
     record, said_one = with_same_artist(connection, record, edit)
     add_to_lists(connection, record)
     update_record(connection, record)
-    settled = settle_edited_artist(connection, record, edit)
+    settled = keep_edited_artist(connection, record, edit)
     advance_snapshot(connection)
     tidy(connection, record.id)
     saved = read_artwork(connection, record.id)
@@ -108,7 +108,7 @@ def with_same_artist(
     return replace(record, artist=now.name), now.one_now
 
 
-def settle_edited_artist(
+def keep_edited_artist(
     connection: sqlite3.Connection, record: ArtworkRecord, edit: ArtworkEdit
 ) -> tuple[str, ...]:
     """Spell the artist of a work that is stored as the user did, and keep what a source

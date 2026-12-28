@@ -31,28 +31,10 @@ from support.same_artist import (
     RIJN,
     WAVE,
     ask,
-    hang_five_works,
     say_yes,
-    three_by_bosch,
-    two_rembrandts,
 )
 
-
-@pytest.fixture(autouse=True)
-def five_works(client: TestClient, art_root: Path) -> None:
-    hang_five_works(client, art_root)
-
-
-@pytest.fixture
-def bosch(client: TestClient) -> TestClient:
-    three_by_bosch(client)
-    return client
-
-
-@pytest.fixture
-def rembrandts(client: TestClient) -> TestClient:
-    two_rembrandts(client)
-    return client
+pytestmark = pytest.mark.usefixtures("five_works")
 
 
 def test_a_new_name_can_be_what_the_same_artist_is_called(bosch: TestClient) -> None:

@@ -73,7 +73,7 @@ class SameArtistQuestionOut(SameArtistInput):
         return cls(**asdict(question.answer), other_works=question.other_works)
 
 
-class TypedArtistOut(BaseModel):
+class SameArtistOut(BaseModel):
     """What there is to ask about a name that is typed for an artist, if anything."""
 
     question: SameArtistQuestionOut | None

@@ -81,7 +81,11 @@ def test_an_artist_gets_a_name_in_dutch_for_all_works(
         box(page, "Kunstenaar").press("Tab")
         expect_line(page, asks, "Ja, dezelfde")
 
-        button(page, "Ja, dezelfde").press("Enter")
+        button(page, "Ja, dezelfde").focus()
+        # A key that is held repeats, which does not take the yes back.
+        for _ in range(4):
+            page.keyboard.down("Enter")
+        page.keyboard.up("Enter")
         expect_line(page, both, "Ongedaan maken")
         expect(button(page, "Ongedaan maken")).to_be_focused()
         button(page, "Ongedaan maken").press("Enter")

@@ -1,6 +1,40 @@
 /** The question whether another name for the artist of a work is of the same artist. */
 
+import type { DetailChanges } from "@/lib/completeArtwork";
 import { isCount, isRecord } from "@/lib/guards";
+import type { Language } from "@/lib/language/language";
+import type { Fills } from "@/features/edit/found/foundValues";
+import type { FormStart } from "./formStart";
+
+/** A name that was typed for the artist of a work. */
+export interface TypedArtist {
+  /** The Artwork ID, also of a missing work. */
+  work: string;
+  name: string;
+  /** That of the form. */
+  language: Language;
+}
+
+/** What a form has to tell whether there is something to ask. */
+interface ArtistInForm {
+  start: FormStart;
+  fills: Fills;
+  language: Language;
+}
+
+/** The name to ask about, and to send a yes with: one that the user typed in place of
+ * another. What a source or another work has tells itself who it is. */
+export function typedArtist(
+  { start, fills, language }: ArtistInForm,
+  { artist: name }: DetailChanges,
+): TypedArtist | null {
+  return start.work !== null &&
+    start.values.artist !== null &&
+    name &&
+    !fills.fields.artist
+    ? { work: start.work, name, language }
+    : null;
+}
 
 /** The name is one that nobody has, that of another artist, or one that this artist has
  * already, such as in another language. */
@@ -40,11 +74,7 @@ export function isSameArtist(value: unknown): value is SameArtist {
 export function isSameArtistQuestion(
   value: unknown,
 ): value is SameArtistQuestion {
-  return (
-    isRecord(value) &&
-    isCount(value.other_works) &&
-    isSameArtist(value)
-  );
+  return isRecord(value) && isCount(value.other_works) && isSameArtist(value);
 }
 
 /** What a yes to a question says. */

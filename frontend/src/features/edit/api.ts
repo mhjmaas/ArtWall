@@ -7,9 +7,12 @@ import {
 import { requestResponse, requestValidated } from "@/lib/api";
 import { isRecord, isStringArray } from "@/lib/guards";
 import { toAddress } from "@/lib/navigation/addressText";
-import type { TypedArtist } from "@/features/edit/fields/useSameArtistQuestion";
-import { isSameArtistQuestion, type SameArtistQuestion } from "./sameArtist";
-import type { DetailsToSave } from "./useDetailsForm";
+import type { DetailsToSave } from "./editSession";
+import {
+  isSameArtistQuestion,
+  type SameArtistQuestion,
+  type TypedArtist,
+} from "./sameArtist";
 
 /** An artwork as it was saved, and what else saving it changed. */
 export interface SavedDetails {

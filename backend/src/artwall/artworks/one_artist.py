@@ -111,15 +111,26 @@ def renamed(names: Texts, language: str, name: str) -> Names:
 
     A name whose language is not known counts as the English one where English showed it
     and the user gives one in another language, or English would show that one now."""
+    return with_text(_told_in_english(names, language), language, Text(name, USER))
+
+
+def _told_in_english(names: Texts, language: str) -> Texts:
+    """Return the names with the one that English shows as the English one, before an
+    artist gets a name in another language that would show in its place."""
     if language != ENGLISH and language_shown(names, ENGLISH) == NOT_KNOWN:
-        names = with_language_told(names, ENGLISH)
-    return with_text(names, language, Text(name, USER))
+        return with_language_told(names, ENGLISH)
+    return names
 
 
 def names_after_yes(ours: Texts, theirs: Texts, language: str) -> Names:
     """Return the names of two artists of whom a user said, in a form in this language,
     that they are one. Our name in it goes on to show, whoever gave the other one,
-    because that is what the user was told. The others are as in names_of_one."""
+    because that is what the user was told. The others are as in names_of_one, where a
+    name whose language is not known counts as in renamed. That of the other artist does
+    so only when we have no English one, which would show in its place anyway."""
+    ours = _told_in_english(ours, language)
+    if ENGLISH not in ours:
+        theirs = _told_in_english(theirs, language)
     both = names_of_one(ours, theirs, language)
     shown = text_to_show(ours, language)
     if text_to_show(both, language) == shown:

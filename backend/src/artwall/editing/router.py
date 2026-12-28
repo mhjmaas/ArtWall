@@ -15,7 +15,7 @@ from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
 from artwall.core.codes import refused
 from artwall.editing.details import checked_details, same_artist_changed
-from artwall.editing.schemas import SameArtistQuestionOut, TypedArtistOut
+from artwall.editing.schemas import SameArtistOut, SameArtistQuestionOut
 from artwall.languages.asked import AskedLanguage
 from artwall.lookup.recent_results import RecentResults
 
@@ -42,11 +42,11 @@ def create_edit_router(
         work: Annotated[str, Query(max_length=4096)],
         name: Annotated[str, Query(max_length=MAX_LENGTHS["artist"])],
         language: AskedLanguage | None = None,
-    ) -> TypedArtistOut:
+    ) -> SameArtistOut:
         """Tell what to ask about a name that is typed for the artist of a work, in a
         form in this language: whether it is of the same artist."""
         question = catalog.typed_artists.same_as(work, name, language)
-        return TypedArtistOut(question=question and SameArtistQuestionOut.of(question))
+        return SameArtistOut(question=question and SameArtistQuestionOut.of(question))
 
     @router.patch("/api/art/{artwork_id:path}")
     def save_details(

@@ -1,16 +1,9 @@
 import { useEffect, useState } from "react";
 import { requestSameArtist } from "@/features/edit/api";
-import type { SameArtistQuestion } from "@/features/edit/sameArtist";
-import type { Language } from "@/lib/language/language";
-
-/** A name that was typed for the artist of a work. */
-export interface TypedArtist {
-  /** The Artwork ID, also of a missing work. */
-  work: string;
-  name: string;
-  /** That of the form. */
-  language: Language;
-}
+import type {
+  SameArtistQuestion,
+  TypedArtist,
+} from "@/features/edit/sameArtist";
 
 interface Asked {
   about: string;
@@ -20,11 +13,13 @@ interface Asked {
 /**
  * Ask the server what there is to ask about a name. Undefined while it is not known, and
  * null when there is nothing to ask, or without an answer: the name can be saved for this
- * work anyway. It is asked again when `art` changes, and until then the question stays.
+ * work anyway. It is asked again for another snapshot, and when the server refused a yes, because this
+ * page may not know of the snapshot yet. Until the answer, the question stays.
  */
 export function useSameArtistQuestion(
   typed: TypedArtist | null,
-  art: string,
+  snapshot: number | null,
+  refused: boolean,
 ): SameArtistQuestion | null | undefined {
   const [asked, setAsked] = useState<Asked | null>(null);
   const about = typed && JSON.stringify(typed);
@@ -43,7 +38,7 @@ export function useSameArtistQuestion(
       answered(null),
     );
     return () => request.abort();
-  }, [about, art]);
+  }, [about, snapshot, refused]);
 
   if (!about) {
     return null;

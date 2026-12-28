@@ -3,8 +3,6 @@ same artist."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -30,28 +28,10 @@ from support.same_artist import (
     RIJN,
     WAVE,
     ask,
-    hang_five_works,
     say_yes,
-    three_by_bosch,
-    two_rembrandts,
 )
 
-
-@pytest.fixture(autouse=True)
-def five_works(client: TestClient, art_root: Path) -> None:
-    hang_five_works(client, art_root)
-
-
-@pytest.fixture
-def bosch(client: TestClient) -> TestClient:
-    three_by_bosch(client)
-    return client
-
-
-@pytest.fixture
-def rembrandts(client: TestClient) -> TestClient:
-    two_rembrandts(client)
-    return client
+pytestmark = pytest.mark.usefixtures("five_works")
 
 
 def test_the_names_of_the_one_who_stays_win(client: TestClient) -> None:
@@ -172,3 +152,46 @@ def test_a_name_in_other_capitals_is_spelled_as_the_user_does(
 ) -> None:
     assert say_yes(rembrandts, "REMBRANDT")["artist"] == "REMBRANDT"
     assert artists(rembrandts) == {"REMBRANDT": 4, None: 1}
+
+
+@pytest.mark.parametrize("other", ["source", "user", "from before too"])
+def test_a_name_from_before_shows_in_english_when_two_become_one(
+    client: TestClient, other: str
+) -> None:
+    """The one who stays was typed before Artwall knew languages, and gets the works of
+    somebody else in a Dutch form."""
+    for path in (WAVE, NIGHT):
+        save(client, {"artist": REMBRANDT}, path)
+    if other == "source":
+        match_artist(client, SUNSET, from_museum(en=RIJN))
+    else:
+        save(client, {"artist": RIJN})
+    forget_the_language(client, REMBRANDT)
+    if other == "from before too":
+        forget_the_language(client, RIJN)
+    speak(client, "nl")
+
+    say_yes(client, REMBRANDT)
+
+    assert artists(client) == {REMBRANDT: 3, None: 2}
+    speak(client, "en")
+    # What a user typed goes before a source, and ours goes first of two of a user.
+    assert artists(client) == {REMBRANDT: 3, None: 2}
+    assert total(client, artist=RIJN) == 3
+
+
+@pytest.mark.parametrize("ours", ["en", "nl"])
+def test_the_name_from_before_of_the_one_who_goes(
+    client: TestClient, ours: str
+) -> None:
+    """English goes on with it when the one who stays has no English name."""
+    match_artist(client, WAVE, from_museum(**{ours: REMBRANDT}))
+    save(client, {"artist": RIJN})
+    forget_the_language(client, RIJN)
+    speak(client, "nl")
+
+    say_yes(client, REMBRANDT)
+
+    assert artists(client) == {REMBRANDT: 2, None: 3}
+    speak(client, "en")
+    assert artists(client) == {REMBRANDT if ours == "en" else RIJN: 2, None: 3}

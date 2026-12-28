@@ -50,7 +50,7 @@ from artwall.catalog.saving.edit import (
 )
 from artwall.catalog.saving.works import (
     SavedEdit,
-    settle_edited_artist,
+    keep_edited_artist,
     with_same_artist,
 )
 from artwall.catalog.schema import initialize_database
@@ -193,7 +193,7 @@ def _hang(
         work, said_one = _hang_new(connection, file, name, edit), ()
     else:
         work, said_one = _hang_again(connection, file, name, edit)
-    settled = settle_edited_artist(connection, work, edit)
+    settled = keep_edited_artist(connection, work, edit)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
     if work.curation_status == "not-curated" and was_started(connection):
