@@ -8,19 +8,24 @@ large library again takes seconds.
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Collection, Iterator
 from dataclasses import replace
 from pathlib import Path
-from typing import Protocol
 
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.catalog.file_names import is_reading
+from artwall.catalog.files.exceptions import (
+    AlreadyThereError,
+    HoldsNotChosenError,
+    KindNotChosenError,
+    KnownOtherwiseError,
+)
 from artwall.catalog.files.finishing import finished
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.hanging import hang
+from artwall.catalog.files.new_file import NewFile
 from artwall.catalog.files.returning import KnownWork, bring_back, find_known
 from artwall.catalog.files.table import read_places
 from artwall.catalog.filters.conditions import Condition, file_is_inside
@@ -47,49 +52,6 @@ from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
 from artwall.languages.offered import NOT_KNOWN
-
-
-class AlreadyThereError(Exception):
-    """A work on the wall is this very file."""
-
-    def __init__(self, artwork_id: str) -> None:
-        super().__init__(artwork_id)
-        self.artwork_id = artwork_id
-
-
-class KnownOtherwiseError(Exception):
-    """The work of this file went missing, or a missing one is gone, since the user
-    filled in the form."""
-
-
-class KindNotChosenError(Exception):
-    """No folder around the picture says what it is, and neither did the user."""
-
-
-class HoldsNotChosenError(Exception):
-    """Nor did the user say what the new or empty folder holds that the picture is in."""
-
-
-class NewFile(Protocol):
-    """A file that is in the art root already, but has no name there yet."""
-
-    sha256: str
-    # As the catalog has it, "" for the art root.
-    folder: str
-    # It was just made for the file, so whatever the catalog knows there is gone.
-    folder_is_new: bool
-
-    def free_names(self, known: Collection[str]) -> Iterator[str]:
-        """Return names that are free in the folder, one after the other, beside those
-        that the catalog knows there."""
-
-    def described_as(self, name: str) -> ArtworkRecord:
-        """Return the new work that it is under this name, with what the user saw first
-        in the form. Its title is empty when nothing told it."""
-
-    def give_name(self, name: str) -> ImageFile:
-        """Give it this name, and return it as it is then. Raises FileExistsError when
-        the name was taken meanwhile."""
 
 
 class ArtAdder:

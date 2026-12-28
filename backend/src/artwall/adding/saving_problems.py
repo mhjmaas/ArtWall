@@ -19,7 +19,7 @@ from artwall.adding.exceptions import (
     own_disk_full,
 )
 from artwall.adding.limits import DISK_FULL, NOT_ALLOWED
-from artwall.catalog.files.adding import (
+from artwall.catalog.files.exceptions import (
     HoldsNotChosenError,
     KindNotChosenError,
     KnownOtherwiseError,

@@ -42,7 +42,8 @@ from artwall.adding.writing import FileBeingAdded, take_away_unfinished
 from artwall.art_root.new_picture import NewPicture
 from artwall.art_root.scanner import ImageFile, file_sha256
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.files.adding import AlreadyThereError, ArtAdder
+from artwall.catalog.files.adding import ArtAdder
+from artwall.catalog.files.exceptions import AlreadyThereError
 from artwall.catalog.files.returning import KnownWork
 from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR, ArtworkEdit, with_changes
 from artwall.catalog.store import Catalog
