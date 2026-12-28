@@ -96,6 +96,23 @@ class Given(BaseModel):
         f" {MOST_CONSIDERED}, each as “reference: why it is another work”, such as"
         " “…: Same place, other boats”.",
     )
+    title: str | None = Field(
+        None,
+        description="Only when the work lacks a title in the language that you write"
+        " in: without a match, or when the result has none. What the label in a museum"
+        " would say there: a title that a source or the file has, the original one when"
+        " people leave it as it is, or a translation.",
+    )
+    title_language: str | None = Field(
+        None,
+        description="With title: the language of the original one, which is that of the"
+        " result, or without a match that of the user's file, as a code such as “de”.",
+    )
+    artist_name: str | None = Field(
+        None,
+        description="Only when Artwall asked for it, or without a match: the name of"
+        " the artist as people write it in the language that you write in.",
+    )
     artist_as: str | None = Field(
         None,
         description="Only when Artwall asked which artist of the user's art it is: one"

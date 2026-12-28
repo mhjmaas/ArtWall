@@ -74,15 +74,13 @@ def overruled(workbench: Workbench, record: ArtworkRecord) -> list[FoundResult]:
     by_artist = [
         one
         for one in recognized_results(workbench, record.id)
-        if is_by(record, one.result.artist)
+        if is_by(record, one.result)
     ]
     return sorted(by_artist, key=lambda one: not _has_same_title(record, one))
 
 
 def _has_same_title(record: ArtworkRecord, found: FoundResult) -> bool:
-    result = found.result
-    titles = [title for title in (result.title, *result.names) if title]
-    return has_same_title(record, titles, result.artist)
+    return has_same_title(record, found.result.every_title, found.result.artist)
 
 
 def about_overruled(

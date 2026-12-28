@@ -44,13 +44,13 @@ CHECK_YOUR_NOTES = (
 
 @dataclass(frozen=True)
 class ToCorrect:
-    """A save that is kept, of which only texts are to come again in another
-    language."""
+    """A save that is kept, of which only texts are to come again in another language,
+    or names that it lacked."""
 
     given: Given
     match: Match | None
     with_choices: bool
-    """Whether the Curator was asked for more than the texts at the same time."""
+    """Whether the Curator was asked for more than those at the same time."""
 
 
 @dataclass
@@ -143,7 +143,7 @@ class _Saving:
         if changed:
             changed["check_your_notes"] = CHECK_YOUR_NOTES
         asked = self.saved.questions.after_saving(about)
-        if "in_another_language" in asked:
+        if asked.keys() & {"in_another_language", "name_missing"}:
             more = self.saved.questions.asked_for_tags or bool(self.saved.late)
             self.saved.to_correct = ToCorrect(given, match, with_choices=more)
         return Answer(
@@ -164,8 +164,9 @@ class _Saving:
     async def _correct(
         self, workbench: Workbench, work: Work, again: Given, before: ToCorrect
     ) -> Answer:
-        """Keep the details from before with the texts that are in the right language
-        now. Nothing else of them changes, so nothing has to come first."""
+        """Keep the details from before with the names that they lacked, and with the
+        texts that are in the right language now. Nothing else of them changes, so
+        nothing has to come first."""
         given = corrected(
             before.given, again, workbench.language, with_choices=before.with_choices
         )

@@ -7,9 +7,9 @@ from collections.abc import Callable
 from dataclasses import replace
 
 from artwall.art_root.file_names import NamedWork, read_file_names, title_fallback
+from artwall.artworks.file_titles import told_by_file, with_title_of_file
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.artworks.work_texts import told_by_file, with_title_of_file
 from artwall.catalog.files.folders import parent_of
 
 MarkIn = Callable[[str], ArtworkKind | None]

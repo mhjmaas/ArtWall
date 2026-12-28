@@ -68,6 +68,12 @@ def with_own_marks(text: str, language: str) -> str:
     return text
 
 
+def without_marks_around(text: str) -> str:
+    """Return a title without the marks that somebody put around all of it."""
+    is_quoted = len(text) > 2 and text[-1] in _CLOSED_BY.get(text[0], "")
+    return text[1:-1].strip() if is_quoted else text
+
+
 def without_quoted(text: str) -> str:
     """Return a text of the same length with spaces in place of its titles and other
     words between quotation marks. A quotation that ends a sentence still does.

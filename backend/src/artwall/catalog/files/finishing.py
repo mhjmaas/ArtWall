@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import replace
 
 from artwall.art_root.file_names import title_fallback
+from artwall.artworks.file_titles import told_by_file, with_title_of_file
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.work_texts import told_by_file, with_title_of_file
 
 
 def finished(work: ArtworkRecord) -> ArtworkRecord:

@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from artwall.artworks.artist_names import is_shouted, written_out
-from artwall.artworks.origins import USER
+from artwall.artworks.origins import CURATOR, USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import (
     Text,
@@ -107,6 +107,26 @@ def names_of_one(ours: Texts, theirs: Texts, chosen: str) -> Names:
     if shown is not None and shown.origin.type == "user":
         both = _still_showing(theirs, both, chosen, is_replaced=True)
     return _still_showing(ours, both, chosen, is_replaced=True)
+
+
+def with_name_by_curator(names: Texts, language: str, name: str) -> Names:
+    """Return the names of an artist with what the Curator calls them in a language,
+    unless somebody else gave a name in it. The very name that they have, of which
+    nobody told the language, turns out to be in this one."""
+    there = names.get(language)
+    if there is not None and there.text and there.origin.type != "curator":
+        return dict(names)
+    given = {one: text for one, text in names.items() if text.origin.type != "curator"}
+    unknown = given.get(NOT_KNOWN)
+    if unknown is not None and name_key(unknown.text) == name_key(name):
+        rest = {one: text for one, text in names.items() if one != language}
+        return with_language_told(rest, language)
+    names = _told_in_english(names, language)
+    given = {one: text for one, text in names.items() if text.origin.type != "curator"}
+    original = language_shown(given, language)
+    is_kept = original is not None and name_key(given[original].text) == name_key(name)
+    translated = Text(name, CURATOR, made_from=original, kept=is_kept)
+    return with_text(names, language, translated)
 
 
 def renamed(names: Texts, language: str, name: str) -> Names:

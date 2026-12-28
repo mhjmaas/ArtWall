@@ -41,6 +41,8 @@ from artwall.curator.tools.searching import result_for_model
 from artwall.curator.tools.web.reading import best_parts
 from artwall.curator.web_task import Lead, Named
 from artwall.curator.workbench import Workbench
+from artwall.curator.writing import told_language
+from artwall.languages.offered import NOT_KNOWN
 from artwall.lookup.results.found_text import parse_year, shortened
 from artwall.lookup.results.result import SourceResult
 from artwall.lookup.web.sites import site_of, website
@@ -100,6 +102,10 @@ Quote = Annotated[
         " are those of the title.",
     ),
 ]
+TitleLanguage = Annotated[
+    str | None,
+    Field(description="The language of that title, as a code such as “nl”."),
+]
 
 
 async def name_web_work(
@@ -108,6 +114,7 @@ async def name_web_work(
     title: str,
     title_page: TitlePage,
     title_quote: TitleQuote,
+    title_language: TitleLanguage = None,
     artist: str | None = None,
     artist_page: Page = None,
     artist_quote: Quote = None,
@@ -149,7 +156,7 @@ async def name_web_work(
         workbench, record, named.value, named.page
     )
     site = site_of(named.page.address)
-    result = _result(lead, facts, described=proven)
+    result = _result(lead, facts, told_language(title_language or ""), described=proven)
     [reference] = workbench.library.recent.remember(
         website(site),
         [result],
@@ -197,9 +204,14 @@ def _refuse_unseen(workbench: Workbench, lead: Lead) -> None:
 
 
 def _result(
-    lead: Lead, facts: dict[OriginField, Fact], *, described: bool
+    lead: Lead,
+    facts: dict[OriginField, Fact],
+    title_language: str,
+    *,
+    described: bool,
 ) -> SourceResult:
-    """Return the work as a source would have it."""
+    """Return the work as a source would have it. Only the Curator can tell the language
+    of a title on a page."""
     title, artist, year = (facts.get(name) for name in ("title", "artist", "year"))
     assert title is not None  # It is the one that has to be given.
     page = title.page
@@ -216,6 +228,7 @@ def _result(
         tags=(),
         picture=lead.picture,
         link=page.address,
+        titles={} if title_language == NOT_KNOWN else {title_language: title.value},
     )
 
 

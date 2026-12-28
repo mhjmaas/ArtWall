@@ -72,14 +72,14 @@ async def list_on_wikidata(
 ) -> Listed:
     """Return the artist's works, with the fields of Wikidata's mapping."""
     api = f"{sites.wikidata}/w/api.php"
-    for artist_id, name in await _called(client, api, artist):
-        ids, total = await _page(client, api, artist_id, 0)
+    for artist_id, name in await artists_called(client, api, artist):
+        ids, total = await page_of_works(client, api, artist_id, 0)
         if ids:
             break
     else:
         return NOTHING
     while len(ids) < min(total, MAX_WORKS):
-        more, _ = await _page(client, api, artist_id, len(ids))
+        more, _ = await page_of_works(client, api, artist_id, len(ids))
         if not more:
             break
         ids += more
@@ -104,15 +104,18 @@ async def list_on_wikidata(
     )
 
 
-async def _called(client: SourceClient, api: str, artist: str) -> list[tuple[str, str]]:
-    """Return the IDs and names of the items with this name or alias."""
+async def artists_called(
+    client: SourceClient, api: str, artist: str, language: str = ENGLISH
+) -> list[tuple[str, str]]:
+    """Return the IDs and names of the items with this name or alias in a language, or
+    in those that Wikidata takes in its place, such as English."""
     answer = await client.fetch(
         api_address(
             api,
             action="wbsearchentities",
             search=artist,
-            language=ENGLISH,
-            uselang=ENGLISH,
+            language=language,
+            uselang=language,
             type="item",
             limit=_MOST_NAMESAKES,
         ),
@@ -135,7 +138,7 @@ async def _called(client: SourceClient, api: str, artist: str) -> list[tuple[str
     return called
 
 
-async def _page(
+async def page_of_works(
     client: SourceClient, api: str, artist_id: str, start: int
 ) -> tuple[list[str], int]:
     """Return the IDs of a page of works by the artist, and how many works there

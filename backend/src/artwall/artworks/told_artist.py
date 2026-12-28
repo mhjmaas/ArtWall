@@ -21,3 +21,6 @@ class ToldArtist:
     is_certain: bool = True
     """The pictures confirmed that the source tells about this very work, or a user said
     so. Otherwise it does not tell who the artist of the work is."""
+    goes_before_file: bool = False
+    """The name that shows gives way to these when only a file told it, as it does to
+    those of the source that gave the work its artist."""

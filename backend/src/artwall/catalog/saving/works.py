@@ -11,7 +11,10 @@ from typing import NamedTuple
 from artwall.artworks.origins import USER
 from artwall.artworks.record import ArtworkRecord, without_path
 from artwall.catalog.lists.artists.entries import spell_as_source, spell_as_user
-from artwall.catalog.lists.artists.one_artist import settle_artist
+from artwall.catalog.lists.artists.one_artist import (
+    keep_name_by_curator,
+    settle_artist,
+)
 from artwall.catalog.lists.artists.same_artist import (
     SameArtistChangedError,
     say_same_artist,
@@ -159,9 +162,9 @@ def save_curation(
     if record.artist != before.artist:
         origin = record.origins.fields["artist"]
         spell_as_source(connection, record.id, record.artist, origin)
-    if curation.artist and record.artist and "details" in choices.parts:
-        settled = settle_artist(connection, record.id, record.artist, curation.artist)
-        record = replace(record, artist=settled.name)
+    if record.artist and "details" in choices.parts:
+        name = _with_names_found(connection, record.id, record.artist, curation)
+        record = replace(record, artist=name)
     if publish:
         advance_snapshot(connection)
     leave_queue(connection, record.id)
@@ -171,3 +174,18 @@ def save_curation(
     for one in curation.suggestions:
         suggest_for_work(connection, one, record.id, curation.language)
     return record
+
+
+def _with_names_found(
+    connection: sqlite3.Connection, artwork_id: str, name: str, curation: Curation
+) -> str:
+    """Keep what the sources and the Curator call the artist of a work, and return the
+    name that shows."""
+    of_match = (curation.artist,) if curation.artist else ()
+    for told in (*of_match, *curation.settled.artists):
+        name = settle_artist(connection, artwork_id, name, told).name
+    if curation.settled.artist_name:
+        name = keep_name_by_curator(
+            connection, artwork_id, curation.settled.artist_name, curation.language
+        )
+    return name

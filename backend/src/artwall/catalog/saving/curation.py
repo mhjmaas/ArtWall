@@ -21,6 +21,7 @@ from artwall.artworks.starter_lists import ListName
 from artwall.artworks.told_artist import ToldArtist
 from artwall.artworks.work_texts import values_of
 from artwall.catalog.saving.choices import EVERYTHING, Choices
+from artwall.catalog.saving.settled import Settled, with_settled_titles
 from artwall.catalog.saving.texts import TEXT_FIELDS, curated, with_notes
 from artwall.catalog.saving.what_stays import (
     Curated,
@@ -81,6 +82,8 @@ class Curation:
     titles: Mapping[str, str] = field(default_factory=dict)
     # What its source tells about the artist.
     artist: ToldArtist | None = None
+    # The title and the artist's name in the languages for which the match has none.
+    settled: Settled = field(default_factory=Settled)
     # New entries for the lists.
     suggestions: tuple[Suggested, ...] = ()
     # What Artwall tells below the notes.
@@ -259,6 +262,8 @@ def apply_curation(
         tags,
         collections,
     )
+    if "details" in choices.parts:
+        changed = with_settled_titles(changed, curation.settled)
     return replace(
         with_notes(
             changed,

@@ -10,12 +10,12 @@ import sqlite3
 from collections import defaultdict
 from collections.abc import Iterable
 
+from artwall.artworks.file_titles import with_languages_of_sidecars
 from artwall.artworks.origins import FILE, origin_text
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType
 from artwall.artworks.texts import in_languages_of_sidecars
-from artwall.artworks.work_texts import with_languages_of_sidecars
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 from artwall.catalog.records import detailed_records, update_record
 

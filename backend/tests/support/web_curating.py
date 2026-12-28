@@ -62,12 +62,14 @@ def looking_at_lead(artwork: str, site: str) -> Turn:
     return calls
 
 
-def naming(picture: str, **facts: tuple[str, str, str]) -> Turn:
+def naming(
+    picture: str, *, title_language: str = "", **facts: tuple[str, str, str]
+) -> Turn:
     """A turn that says what the work in the picture of a website is. Each fact is a
     value, the website whose page says so, and the words there."""
 
     def calls(script: Script) -> Calls:
-        given: dict[str, str] = {}
+        given = {"title_language": title_language} if title_language else {}
         for name, (value, site, quote) in facts.items():
             page = lead(script, site)
             given |= {name: value, f"{name}_page": page, f"{name}_quote": quote}

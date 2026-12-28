@@ -8,10 +8,13 @@ from itertools import groupby
 
 from artwall.art_root.file_names import read_file_names
 from artwall.artworks.artist_names import is_nobody
+from artwall.artworks.file_titles import titles_of_file
+from artwall.artworks.origins import FILE
 from artwall.artworks.phrases import words_in_all
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import GENERAL_WORDS, without_untitled, words_of
+from artwall.artworks.work_texts import texts_of
 from artwall.curator.tools.words import fitting
 
 # What cameras, phones, and programs call a picture, and what says that it has no title.
@@ -36,21 +39,21 @@ _COUNTING = words_in_all(lambda one: one.numbering)
 
 def searches_for(record: ArtworkRecord) -> list[str]:
     """Return what to search for to find a work, one after the other: its artist and
-    title, its title alone, and its title without its ending. Nothing when it has no
-    title that is worth a search. The record is the one that the Curator may know.
+    title, its title alone, and its title without its ending. Then the first two for
+    each of its titles in other languages. Nothing when it has no title that is worth a
+    search. The record is the one that the Curator may know.
 
     A source can have the work under its engraver or its publisher, or spell the artist
     in another way, and then only the title finds it. It can also lack an ending, such
-    as "from Birds of America"."""
+    as "from Birds of America", and have the title in one language only."""
     artist = artist_of(record) or ""
-    title = _title_of(record, artist)
-    if title is None:
-        return []
     searches: dict[str, str] = {}
-    for words in (f"{artist} {title}".strip(), title, _without_ending(title)):
-        if words:
-            fits = fitting(words)
-            searches.setdefault(_key(fits), fits)
+    for title in _titles_of(record, artist):
+        ending = None if searches else _without_ending(title)
+        for words in (f"{artist} {title}".strip(), title, ending):
+            if words:
+                fits = fitting(words)
+                searches.setdefault(_key(fits), fits)
     return list(searches.values())
 
 
@@ -69,21 +72,38 @@ def _key(words: str) -> str:
     return " ".join(sorted(set(_words_and_numbers(words))))
 
 
-def _title_of(record: ArtworkRecord, artist: str) -> str | None:
-    """Return the title of a work without its artist, or None when it has none that
-    tells something."""
-    # Without a title of its own, the work has the whole name of its file as title.
-    is_a_name = record.title_from_name and "title" not in record.origins.fields
-    paths = [place.relative_path for place in record.places] if is_a_name else []
-    named = read_file_names(paths)
-    titles = [record.title] if named is None or record.artist else []
-    if named is not None:
-        titles.insert(0, named.title)
+def _titles_of(record: ArtworkRecord, artist: str) -> list[str]:
+    """Return the titles of a work without its artist, as far as they tell something:
+    that of its file, the one that shows, and those in other languages. What the Curator
+    translated can find a work too, although it proves nothing."""
+    texts = texts_of(record, "title").values()
+    others = [
+        one.text
+        for one in texts
+        if one.text and one.origin != FILE and not one.outdated
+    ]
+    others.sort(key=lambda title: title != record.title)
+    titles = [*_titles_in_file(record, artist, has_others=bool(others)), *others]
+    alone = (_without_artist(_cleaned(title), artist) for title in titles)
+    return list(dict.fromkeys(filter(_tells_something, alone)))
+
+
+def _titles_in_file(
+    record: ArtworkRecord, artist: str, *, has_others: bool
+) -> list[str]:
+    """Return the title that the file of a work gives, if it tells something. The whole
+    name of a file is none once somebody gave the work a title."""
+    titles = [one.text for one in titles_of_file(record) if not one.from_name]
+    if not titles and not has_others:
+        # Without a title of its own, the work has the whole name of its file as title.
+        named = read_file_names(place.relative_path for place in record.places)
+        titles = [record.title] if named is None or record.artist else []
+        if named is not None:
+            titles.insert(0, named.title)
     for title in titles:
-        alone = _without_artist(_cleaned(title), artist)
-        if _tells_something(alone):
-            return alone
-    return None
+        if _tells_something(_without_artist(_cleaned(title), artist)):
+            return [title]
+    return []
 
 
 def _cleaned(title: str) -> str:

@@ -205,3 +205,32 @@ def test_a_language_that_is_none_is_reported_for_new_art(
         hang(client, art_root, language="Dutch")
     assert "Ignoring the language of" in caplog.text
     assert "Harbor.json" in caplog.text
+
+
+def test_a_corrected_language_replaces_what_the_curator_translated_into_it(
+    client: TestClient, art_root: Path
+) -> None:
+    """The title was Dutch all along, and only its line said English."""
+    hang(client, art_root, language="en")
+    made = Text("De haven (vertaald)", CURATOR, made_from="en")
+    give_texts(client, "title", HARBOR, en=Text("De haven", FILE), nl=made)
+
+    write_sidecar(art_root, HARBOR, DUTCH)
+    rescan(client)
+
+    assert stored_texts(client, "title", HARBOR) == {"nl": Text("De haven", FILE)}
+
+
+def test_a_title_below_that_of_a_match_follows_its_sidecar(
+    client: TestClient, art_root: Path
+) -> None:
+    """There is room for it in the language that it turns out to be in."""
+    hang(client, art_root, language="en")
+    give_texts(client, "title", HARBOR, en=Text("The Harbor", WIKIDATA))
+    give_texts(client, "file-title", HARBOR, en=Text("De haven", FILE))
+
+    write_sidecar(art_root, HARBOR, DUTCH)
+    rescan(client)
+
+    assert titled(client, HARBOR) == {"en": "The Harbor", "nl": "De haven"}
+    assert stored_texts(client, "file-title", HARBOR) == {}

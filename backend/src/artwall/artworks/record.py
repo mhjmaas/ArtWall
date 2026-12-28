@@ -13,7 +13,8 @@ from artwall.artworks.texts import Texts
 from artwall.core.codes import ToldCode
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
-WorkPart = Literal["title", "description", "notes"]
+WorkPart = Literal["title", "description", "notes", "file-title"]
+"""The last is what file_titles.py keeps apart, which never shows."""
 """What of a work can have a text in each language. The notes are the Curator's."""
 
 # Both in the order that the filter drawer lists them.
@@ -147,6 +148,9 @@ class ArtworkRecord:
     names_read: Mapping[OriginField, str] = field(default_factory=dict)
     # All its files, in the order of the wall, with the missing ones last.
     places: tuple[Place, ...] = ()
+    # The names of its artist that somebody else than the Curator gave, in any language,
+    # only for the Curator's tasks: the catalog keeps them with the artist.
+    artist_names: tuple[str, ...] = ()
     # Those of its files that tell their language, only when it was just scanned.
     sidecars: tuple[Sidecar, ...] = ()
 

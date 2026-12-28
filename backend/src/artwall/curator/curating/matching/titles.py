@@ -10,7 +10,12 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 
-from artwall.artworks.origins import FILE
+from artwall.artworks.file_titles import (
+    titles_by_curator,
+    titles_given,
+    titles_of_file,
+)
+from artwall.artworks.origins import CURATOR, FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import (
@@ -22,7 +27,7 @@ from artwall.artworks.words import (
 )
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.advice import GIVE_UP, NOT_RECOGNIZED
-from artwall.curator.curating.matching.artists import is_by, told_artist
+from artwall.curator.curating.matching.artists import is_by, told_artists
 from artwall.curator.curating.matching.confirmed import (
     LOOK_FIRST,
     has_seen_both,
@@ -60,16 +65,39 @@ def has_same_title(
     because files often have more words than the title. The artist's name and small
     words do not count, and a number has to be in both, as in Composition 8. An artist
     that was only read from the name of the file can be a part of the title.
+
+    What only the Curator translated is no title of the work, or its own words would
+    prove a match: two works by an artist can have titles that mean the same.
     """
-    names = [words_of(record.artist or "") | words_of(artist or "")]
-    if told_artist(record) is None:
+    names = [_artists_words(record) | words_of(artist or "")]
+    if not told_artists(record):
         names.append(words_of(artist or ""))
     return any(
         _is_same(own, title, artists)
         for artists in names
-        for own in (record.title, *file_names_of(record))
+        for own in _own_titles(record)
         for title in titles
     )
+
+
+def _own_titles(record: ArtworkRecord) -> list[str]:
+    """Return the titles that count for the user's work, and the names of its files.
+    When Artwall named a file after a title of the Curator, that name counts no more
+    than the title does."""
+    artists = _artists_words(record)
+    by_curator = [words_of(title) - artists for title in titles_by_curator(record)]
+
+    def is_by_curator(text: str) -> bool:
+        words = {one for one in words_of(text) - artists if not one.isdigit()}
+        return bool(words) and any(words <= title for title in by_curator)
+
+    of_file = (*(one.text for one in titles_of_file(record)), *file_names_of(record))
+    return [*titles_given(record), *(one for one in of_file if not is_by_curator(one))]
+
+
+def _artists_words(record: ArtworkRecord) -> set[str]:
+    names = (record.artist or "", *record.artist_names)
+    return {word for name in names for word in words_of(name)}
 
 
 def same_title(some: Sequence[str], others: Sequence[str], artist: str) -> bool:
@@ -110,13 +138,26 @@ def _only_adds(
 ) -> bool:
     """Tell whether a title of a result has all that the file's says, and more."""
     artists = words_of(record.artist or "") | words_of(artist or "")
-    own = record.title
-    ours, numbers = words_of(own) - artists, _numbers(own)
-    return bool(ours) and any(
-        numbers <= _numbers(title)
+    return any(
+        bool(ours := words_of(own) - artists)
+        and _numbers(own) <= _numbers(title)
         and all(has_word(words_of(title), word) for word in ours)
+        for own in (
+            *titles_given(record),
+            *(one.text for one in titles_of_file(record)),
+        )
         for title in titles
     )
+
+
+def _title_in_file(record: ArtworkRecord) -> str:
+    """Return the title of the file when the work goes by that: it shows, or what the
+    Curator made of it does."""
+    origin = record.origins.fields.get("title", FILE)
+    if origin == FILE:
+        return record.title
+    of_file = titles_of_file(record) if origin == CURATOR else []
+    return of_file[0].text if of_file else ""
 
 
 def check_title(
@@ -128,7 +169,7 @@ def check_title(
     result = found.result
     if not result.title:
         return ()  # Then it changes no title.
-    titles = [result.title, *result.names]
+    titles = result.every_title
     if has_same_title(record, titles, result.artist):
         return ()
     longer = _only_adds(record, titles, result.artist)
@@ -137,16 +178,14 @@ def check_title(
     if workbench.sees_pictures:
         if not has_seen_both(workbench, record.id, found):
             raise RefusedError(NOT_ACCEPTED, why + LOOK_FIRST)
-    elif is_recognized(workbench, record.id, found) and is_by(record, result.artist):
+    elif is_recognized(workbench, record.id, found) and is_by(record, result):
         compared = (told("only-artwall-compared"),)
     else:
         raise RefusedError(NOT_ACCEPTED, why + CANNOT_LOOK)
-    is_from_file = record.origins.fields.get("title", FILE) == FILE
-    if not (replaces and record.title and is_from_file):
+    title = _title_in_file(record)
+    if not (replaces and title):
         return compared
-    own, other = (
-        shortened(title, MAX_TITLE_IN_NOTES) for title in (record.title, result.title)
-    )
+    own, other = (shortened(one, MAX_TITLE_IN_NOTES) for one in (title, result.title))
     return (
         told("file-title-not-full", own=own, other=other)
         if longer

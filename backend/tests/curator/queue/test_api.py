@@ -59,8 +59,8 @@ def test_the_works_that_it_did_last_follow_a_switch(
     ask(client, "start")
     done = queue_until(client, lambda status: status["state"] == "done")
     last = done["finished"][0]
-    # Nobody told the language of what this source says.
-    assert last["title_language"] == "und"
+    # The Curator told it, because this source does not.
+    assert last["title_language"] == "en"
     save_title = {"title": "De haven", "language": "nl"}
     client.patch(f"/api/art/{last['id']}", json=save_title).raise_for_status()
 
@@ -71,7 +71,7 @@ def test_the_works_that_it_did_last_follow_a_switch(
     )
     first, second, _ = told_now["finished"]
     assert (first["title_language"], first["status"]) == ("nl", "curated")
-    assert (second["title"], second["title_language"]) == ("La Rochelle", "und")
+    assert (second["title"], second["title_language"]) == ("La Rochelle", "en")
 
 
 def test_without_a_model_the_run_does_not_start(client: TestClient) -> None:

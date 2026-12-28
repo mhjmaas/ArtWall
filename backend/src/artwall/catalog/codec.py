@@ -29,6 +29,7 @@ _NOT_IN_ROW = frozenset(
     {
         "places",
         "sidecars",
+        "artist_names",
         "title",
         "description",
         "curators_notes",

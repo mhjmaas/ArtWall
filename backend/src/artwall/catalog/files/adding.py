@@ -13,6 +13,7 @@ from pathlib import Path
 
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
+from artwall.artworks.file_titles import with_name_by_curator
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.work_texts import showing_in
@@ -222,7 +223,8 @@ def _hang_new(
         kind=folder_kind,
         shown_in=edit.language or shown_language(connection),
     )
-    work = finished(with_changes(work, spelled_as_listed(connection, work, edit)))
+    changed = with_changes(work, spelled_as_listed(connection, work, edit))
+    work = with_name_by_curator(finished(changed))
     for tag in work.tags:
         if tag not in work.origins.tags:
             add_entry(
@@ -251,7 +253,7 @@ def _hang_again(
         work = with_changes(before, spelled_as_listed(connection, before, edit))
         is_changed = work != before
         work, said_one = with_same_artist(connection, work, edit)
-        return finished(work) if is_changed else before
+        return with_name_by_curator(finished(work) if is_changed else before)
 
     work = bring_back(connection, file.described_as(name), change)
     marks = {place.mark for place in read_places(connection, [work.id])[work.id]}

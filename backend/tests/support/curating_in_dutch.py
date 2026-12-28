@@ -30,7 +30,7 @@ def matching(description: str = DUTCH, notes: str = DUTCH_NOTES, **given: Any) -
         description=description,
         description_from=0,
         notes=notes,
-        **given,
+        **{"title": "La Rochelle", "artist_name": "Paul Signac", **given},
     )
 
 

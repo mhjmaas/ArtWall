@@ -44,7 +44,12 @@ BARE_LA_ROCHELLE = {**ENTRANCE, "title": "La Rochelle", "style_title": None}
 LA_ROCHELLE_PICTURE = "/pictures/1/rochelle.jpg"
 # What a model chooses from the lists for every work, as its goal asks, so that a test
 # that is about something else gets no questions about it. None leaves one out.
-CHOSEN: dict[str, Any] = {"style": "Impressionism", "tags": ["harbour"]}
+CHOSEN: dict[str, Any] = {
+    "style": "Impressionism",
+    "tags": ["harbour"],
+    # The museum of the tests does not tell that, and neither do the names of files.
+    "title_language": "en",
+}
 MUSEUM_LINK = "https://museum.example/works/{}"
 
 

@@ -5,9 +5,9 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable, Sequence
 
+from artwall.artworks.file_titles import with_languages_of_sidecars
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.wall_order import wall_key
-from artwall.artworks.work_texts import with_languages_of_sidecars
 from artwall.catalog.file_names import NamesToRead
 from artwall.catalog.files.sidecars import follow_sidecars
 from artwall.catalog.files.table import StoredFile, store_files

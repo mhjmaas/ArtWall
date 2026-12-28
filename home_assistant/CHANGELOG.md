@@ -11,6 +11,9 @@ Added:
 - The Curator writes in the language that you chose: the descriptions and notes of new art, and
   its suggestions for the lists. It reads Wikipedia in that language first. What it wrote before
   stays in English, until you have a work curated again.
+- A work that the Curator curates gets its title and the name of its artist in your language:
+  from a source, from the title of your file, or translated by the Curator, and the edit form
+  tells which.
 - The first-time setup of a new Artwall asks for the language first. The language of Home
   Assistant is chosen already, or that of the browser when Home Assistant is in English. An
   Artwall that you had before stays in English.
@@ -67,6 +70,13 @@ Changed:
   Italian. A follower, a copy, or the workshop of Rembrandt is not Rembrandt in any of them,
   "Pieter Bruegel de Oude" and "Pieter Bruegel the Elder" are the same artist, and
   "anoniem" and "unbekannt" are nobody.
+- Without a match, the Curator now translates a title from your file that is in another
+  language, also when Artwall is in English: `Claude Monet - Seerosen.jpg` shows as "Water
+  Lilies". The name of an artist comes from Wikidata when only one artist there has it. A title
+  that is only the name of a file stays, and so does everything that you typed.
+- Artwall finds more works whose file has a title in another language than the source, and it
+  compares artists by all of their names. A title that the Curator translated never counts as
+  the title of your work.
 - Renaming a style, tag, or collection is instant, also with a large collection of art.
 
 Fixed:

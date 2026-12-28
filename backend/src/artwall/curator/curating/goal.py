@@ -45,7 +45,8 @@ SAME_WORK = (
 )
 SEARCH_ON = (
     "When no result is the same work, search on. Use search_sources with other words"
-    " than Artwall did, if those are more likely to find it. Use list_artist_works when"
+    " than Artwall did, if those are more likely to find it, such as its title in"
+    " another language. Use list_artist_works when"
     " you know the artist and Artwall did not compare all of the works.{elsewhere}{web}"
     " Stop as soon as a result is clearly the same work. When none is, say “no clear"
     " match”, and give the closest ones as considered."
@@ -61,6 +62,14 @@ DESCRIBE = (
     " When you may change the description, write it in {language} from a text about that"
     " result: one in “to_describe_it”, or else one that find_description finds. Never"
     " add facts of your own. Without a text, leave the description out."
+)
+CALL = (
+    "The work also needs its title in {language}. Artwall takes that from the sources"
+    " when they have one. Without a match, or when the result that you save has its title"
+    " in another language, give title as the label in a museum would have it in"
+    " {language}: a title that a source or the file has, the original one, or a"
+    " translation. Give the language of the original one as title_language. Leave both"
+    " out when the work has no title but the name of a file, such as “IMG 2041”."
 )
 FROM_THE_LISTS = (
     "Choose the {parts} from the lists in the request, by what belongs in each entry."
@@ -106,6 +115,7 @@ def goal_of(
                 elsewhere=ELSEWHERE if elsewhere else "", web=WEB if web else ""
             ),
             DESCRIBE.format(language=called(language)),
+            CALL.format(language=called(language)),
         ]
     else:
         # Without any part, it tells for which ones there is nothing to choose.

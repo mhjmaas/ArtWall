@@ -145,7 +145,7 @@ How far an artwork's details have come: Not curated, Waiting, Curated, Unable to
 _Avoid_: state, progress
 
 **Origin**:
-Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin for each language, not a value for each origin. Who said that a work is by an artist is apart from who gave each name of that artist.
+Where the stored value of a field, or a single tag or collection, came from: the file with its sidecar, the user, a source with its name and link, or the Curator, which names the source and its link too for a description that it rewrote or a title that it translated or kept from a source's. A cleared field has the user as its origin, and a field that nobody filled in has none. There is one value with one origin for each language, not a value for each origin. Who said that a work is by an artist is apart from who gave each name of that artist.
 _Avoid_: provenance, override
 
 **Translation**:

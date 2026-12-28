@@ -19,6 +19,7 @@ from artwall.artworks.one_artist import (
     names_given,
     names_of_one,
     typed_apart,
+    with_name_by_curator,
     with_names_told,
 )
 from artwall.artworks.origins import Origin, origin_from
@@ -37,6 +38,7 @@ from artwall.catalog.lists.artists.stored import (
 from artwall.catalog.lists.ids import find_entries, insert_entry
 from artwall.catalog.lists.texts import EntryTexts
 from artwall.catalog.texts.language import shown_language
+from artwall.core.text import tidy_name
 
 
 class Settled(NamedTuple):
@@ -83,7 +85,12 @@ def settle_artist(
         return Settled(artist.shown)
     showed = [artist.shown]
     others = _others_who_are_the_same(connection, artist, told)
-    artist = _learned(connection, artist, told, gave_the_artist=gave_the_artist)
+    artist = _learned(
+        connection,
+        artist,
+        told,
+        gave_the_artist=gave_the_artist or told.goes_before_file,
+    )
     for one in others:
         other = read_artist(connection, one)
         if are_two(artist.wikidata_id, other.wikidata_id) or typed_apart(
@@ -96,6 +103,22 @@ def settle_artist(
         artist = make_one(connection, stays, goes, names)
         showed.append(other.shown)
     return Settled(artist.shown, each_once(showed, artist.shown))
+
+
+def keep_name_by_curator(
+    connection: sqlite3.Connection, artwork_id: str, name: str, language: str
+) -> str:
+    """Keep what the Curator calls the artist of a work in a language, and return the
+    name that shows. It makes nobody one with somebody else, so a name that somebody
+    else has is left out."""
+    [artist_id] = connection.execute(
+        "SELECT artist_id FROM artworks WHERE id = ?", (artwork_id,)
+    ).fetchone()
+    artist = read_artist(connection, artist_id)
+    if _called(connection, name_key(name)).keys() - {artist_id}:
+        return artist.shown
+    names = with_name_by_curator(artist.names, language, tidy_name(name))
+    return store_artist(connection, artist_id, names, artist.wikidata_id, []).shown
 
 
 def _is_in_doubt(artist: StoredArtist, told: ToldArtist) -> bool:

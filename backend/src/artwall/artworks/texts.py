@@ -82,11 +82,18 @@ def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:
 def with_language_told(texts: Texts, language: str) -> dict[str, Text]:
     """Return the texts once somebody told the language of the one for which that was not
     known, with what was made from it. When there is one in that language already, both
-    stay as they are."""
+    stay as they are, unless the Curator made that of this very text."""
     there = texts.get(language)
-    if NOT_KNOWN not in texts or (there is not None and there.text):
+    is_taken = there is not None and there.text and not _gives_way(there, NOT_KNOWN)
+    if NOT_KNOWN not in texts or is_taken:
         return dict(texts)
     return _in_another(texts, NOT_KNOWN, language)
+
+
+def _gives_way(text: Text, language: str) -> bool:
+    """Tell whether a text is only what the Curator made of the one in a language, which
+    turns out to be in the language of the translation."""
+    return text.origin.type == "curator" and text.made_from == language
 
 
 def in_languages_of_sidecars(
@@ -98,11 +105,14 @@ def in_languages_of_sidecars(
 
     A text that has one of them stays there, so that two sidecars that disagree do not
     move it with every scan. So does one whose place somebody else's text has, or a user
-    cleared."""
+    cleared. Only what the Curator made of this very text gives way."""
     told = dict(texts)
     for language, text in texts.items():
         languages = languages_of(text.text) if text.origin == FILE else ()
-        if not languages or language in languages or languages[0] in told:
+        if not languages or language in languages:
+            continue
+        there = told.get(languages[0])
+        if there is not None and not _gives_way(there, language):
             continue
         told = _in_another(told, language, languages[0])
         # The sidecar says that it is a title, also when the file is called so.

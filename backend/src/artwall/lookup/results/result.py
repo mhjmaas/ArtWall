@@ -47,3 +47,15 @@ class SourceResult:
     """The item of the work in Wikidata, when the source tells it."""
     picture_not_shared: bool = False
     """Whether the source keeps the picture to its own page, because of its rights."""
+
+    @property
+    def every_title(self) -> tuple[str, ...]:
+        """All that the source calls the work, the title that it shows first."""
+        every = (self.title, *self.names, *self.titles.values())
+        return tuple(dict.fromkeys(filter(None, every)))
+
+    @property
+    def every_artist_name(self) -> tuple[str, ...]:
+        """All that it calls the artist, likewise."""
+        every = (self.artist, *self.artist_names.values())
+        return tuple(dict.fromkeys(filter(None, every)))

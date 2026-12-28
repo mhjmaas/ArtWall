@@ -7,9 +7,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from pathlib import PurePosixPath
 
+from artwall.artworks.file_titles import with_title_of_file
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.work_texts import with_title_of_file
 
 SUPPORTED_EXTENSIONS = frozenset(
     {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}

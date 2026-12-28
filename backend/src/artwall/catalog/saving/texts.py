@@ -7,6 +7,7 @@ from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
 from typing import Literal, get_args
 
+from artwall.artworks.file_titles import with_titles
 from artwall.artworks.origins import CURATOR, USER, Origin, OriginField, is_a_source
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.text_languages import language_told
@@ -53,7 +54,7 @@ def edited(
     if value == before:
         return record
     typed = with_text(texts, record.shown_in, Text(value, USER))
-    return with_texts(record, part, typed)
+    return _with(record, part, typed)
 
 
 def with_found(record: ArtworkRecord, part: TextField, found: Texts) -> ArtworkRecord:
@@ -144,8 +145,16 @@ def curated(
                 texts = _without_earlier(texts, now.keys())
         elif is_another and not _has_a_users(record, part):
             texts = {one: _of_earlier(text) for one, text in texts.items()}
-        record = with_texts(record, part, texts)
+        record = _with(record, part, texts)
     return record
+
+
+def _with(record: ArtworkRecord, part: TextField, texts: Texts) -> ArtworkRecord:
+    """Return a work with new texts of a detail. What its file gives as title is
+    kept."""
+    if part == "title":
+        return with_titles(record, texts)
+    return with_texts(record, part, texts)
 
 
 def _has_already(texts: Texts, text: str, origin: Origin) -> bool:

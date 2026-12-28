@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 
+from artwall.languages.codes import language_from
 from artwall.languages.quotation_marks import with_own_marks
 from artwall.languages.telling import stray_in, written_in
 from artwall.languages.words.together import WORDS
@@ -28,6 +29,13 @@ MAX_SENTENCE = 100
 def called(language: str) -> str:
     """Return the name of a language as the model is told it."""
     return WORDS[language].called
+
+
+def told_language(value: str) -> str:
+    """Return the language that a model tells, as a code or by its name, or that it is
+    not known."""
+    named = {words.called.casefold(): code for code, words in WORDS.items()}
+    return named.get(value.strip().casefold()) or language_from(value)
 
 
 def told_about(line: str, language: str) -> str:

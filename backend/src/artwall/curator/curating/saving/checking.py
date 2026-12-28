@@ -6,7 +6,7 @@ only what it cannot decide for the Curator.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord, Candidate
@@ -24,6 +24,7 @@ from artwall.curator.curating.choosing import (
 )
 from artwall.curator.curating.matching.match import Match, match_of
 from artwall.curator.curating.matching.results import candidate, considered_in
+from artwall.curator.curating.naming.settling import Called, settle_names
 from artwall.curator.curating.saving.artist_names import WhichArtist, which_artist
 from artwall.curator.curating.saving.description import described
 from artwall.curator.curating.saving.given import MAX_NOTES, MOST_CONSIDERED, Given
@@ -81,6 +82,8 @@ class Checked:
     """Without what Artwall tells below the notes."""
     match: Match | None
     artist: WhichArtist
+    called: Called = field(default_factory=Called)
+    """What the work and its artist are called in the language of the task."""
     changes: list[str] = field(default_factory=list)
     """What Artwall left out, changed, or added, for the Curator."""
 
@@ -160,7 +163,17 @@ class _Checking:
             language=self.workbench.language,
         )
         self._tell_what_stays({*fields}, tags, collections, changing)
-        return Checked(curation, match, artist, self.changes)
+        called = await settle_names(
+            self.workbench,
+            work.known,
+            work.stored,
+            work.choices,
+            given,
+            match,
+            curation,
+        )
+        curation = replace(curation, settled=called.settled)
+        return Checked(curation, match, artist, called, self.changes)
 
     def _tell(self, *changes: str) -> None:
         """Keep what Artwall changed, if anything, for the Curator."""

@@ -137,6 +137,22 @@ The Curator writes in the chosen language alone, and not in English as well, bec
 - **The Curator hears what it suggested before, but not while everything is in English.** Artwall only recognizes the same name, and a dismissed entry can come back under another one. Somebody who only ever used English keeps the Curator that they had, so there the model is told nothing new.
 - **Quotation marks change only when they are certainly a pair.** An apostrophe that became a quotation mark would be a mistake of Artwall's in a text that was right.
 
+## What proves a match
+
+**A translation by the Curator never proves a match.** "Boerderij in de sneeuw" and "Farm in the Snow" by one artist can be two works, and a title that Artwall made itself would confirm itself: it searches with it, and some source has those very words.
+
+- Titles that a source, the file, or a user gave count in every language. So "De Nachtwacht" matches "The Night Watch" by the title alone when the source has both.
+- One that only the Curator translated counts as another title, so the pictures have to tell. It may be searched with, because a search proves nothing. This follows the origin that is stored with each title, so it holds after a restart, and for a title that a user takes over from another work.
+- A picture that is added gets a file name from its title. When that is the Curator's, Artwall notes it, or the name of the file would count as a title that somebody gave. That note goes when the catalog is started over, and then the name of the file is all that is known.
+- What a user types counts, also when it is the same as what the Curator said.
+- An artist is compared by every name but those that only the Curator gave.
+
+The price is that a model that sees no pictures misses a work whose title is only the same in translation, unless Artwall recognizes the picture.
+
+**The Curator gives a title, and Artwall tells who it is from.** A model that has to say whether it used, kept, or translated a title can be wrong about that, while the titles are there to compare with. A title is asked for in the goal and with the first save, because a question afterwards takes a request more.
+
+**The title of the file is kept when a match takes its place.** It has a place of its own in the catalog (`file-title` in `artwork_texts`), because a language has one text. Nothing but the file has the words of a sidecar, and they go on to tell which work it is when the match was wrong. It is not searched on the wall, because nobody could see why a work is found.
+
 ## Considered options
 
 - **Working out in every query which name shows**, in place of storing it with the entry. Every place that reads, sorts, or counts names would need the rule, to save a switch 2 ms.

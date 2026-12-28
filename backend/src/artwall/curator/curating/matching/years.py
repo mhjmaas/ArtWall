@@ -28,7 +28,7 @@ def year_from_another(
     closest with a link, because WikiArt tells its link only with the details. None when
     there is none, or when such results name different years."""
     artist = match.result.artist
-    titles = _titles(match)
+    titles = match.result.every_title
     if match.result.year is not None or not artist:
         return None
     found = [
@@ -36,13 +36,9 @@ def year_from_another(
         for one in recognized_results(workbench, artwork_id)
         if one.result.year is not None
         and same_artist(artist, one.result.artist)
-        and same_title(titles, _titles(one), f"{artist} {one.result.artist}")
+        and same_title(titles, one.result.every_title, f"{artist} {one.result.artist}")
     ]
     years = {one.result.year for one in found}
     if len(years) != 1:
         return None
     return next((one for one in found if one.result.link), found[0])
-
-
-def _titles(found: FoundResult) -> list[str]:
-    return [one for one in (found.result.title, *found.result.names) if one]

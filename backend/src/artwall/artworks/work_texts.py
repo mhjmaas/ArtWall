@@ -5,18 +5,16 @@ work: a title is never empty while there is one, and what shows is in the record
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any, Literal, NamedTuple, get_args
 
 from artwall.artworks.origins import CURATOR, FILE, USER, Origin, OriginField
 from artwall.artworks.record import ArtworkRecord, WorkPart
-from artwall.artworks.sidecar import Sidecar
 from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import (
     Text,
     Texts,
-    in_languages_of_sidecars,
     is_missing,
     language_shown,
 )
@@ -24,6 +22,7 @@ from artwall.languages.offered import ENGLISH, NOT_KNOWN, OFFERED
 
 WORK_PARTS: tuple[WorkPart, ...] = get_args(WorkPart)
 _FIELDS: Mapping[WorkPart, str] = {
+    # By what shows of them in a record.
     "title": "title",
     "description": "description",
     "notes": "curators_notes",
@@ -53,6 +52,8 @@ def texts_of(record: ArtworkRecord, part: WorkPart) -> Texts:
     this tells which texts they are."""
     if part in record.texts:
         return record.texts[part]
+    if part not in _FIELDS:
+        return {}
     value: str | None = getattr(record, _FIELDS[part])
     given = record.origins.fields.get(part, FILE) if part != "notes" else CURATOR
     texts: dict[str, Text] = {}
@@ -76,39 +77,6 @@ def showing_in(record: ArtworkRecord, language: str) -> ArtworkRecord:
     entries stay in that of the catalog."""
     every = {one: texts_of(record, one) for one in WORK_PARTS}
     return _showing(record, every, language)
-
-
-def with_title_of_file(
-    record: ArtworkRecord, title: str, *, is_name: bool
-) -> ArtworkRecord:
-    """Return a work with what its file tells now as its title, below those in a
-    language. Without words, its file tells none."""
-    titles = {
-        language: one
-        for language, one in texts_of(record, "title").items()
-        if language != NOT_KNOWN
-    }
-    if title:
-        titles[NOT_KNOWN] = Text(title, FILE, from_name=is_name)
-    return with_texts(record, "title", titles)
-
-
-def with_languages_of_sidecars(
-    record: ArtworkRecord, sidecars: Sequence[Sidecar]
-) -> ArtworkRecord:
-    """Return a work with its texts from a file in the languages that sidecars tell. Only
-    the same words count: a sidecar can say something else by now than when the work was
-    new, and what the picture tells has no language."""
-    for part in _WITH_ORIGIN:
-
-        def languages_of(text: str, field: str = part) -> list[str]:
-            return [one.language for one in sidecars if getattr(one, field) == text]
-
-        texts = texts_of(record, part)
-        told = in_languages_of_sidecars(texts, languages_of)
-        if told != texts:
-            record = with_texts(record, part, told)
-    return record
 
 
 def texts_that_count(record: ArtworkRecord, part: WorkPart) -> dict[str, Text]:
@@ -146,15 +114,6 @@ def texts_to_bring(record: ArtworkRecord, part: WorkPart) -> dict[str, Text]:
     }
 
 
-def told_by_file(record: ArtworkRecord, name: OriginField) -> bool:
-    """Tell whether a work still has what its file told of a detail, for which nobody
-    filled in another one. The title of the file stays below others."""
-    if name != "title":
-        return name not in record.origins.fields
-    title = texts_of(record, "title").get(NOT_KNOWN)
-    return title is not None and title.origin == FILE
-
-
 def values_of(
     record: ArtworkRecord, name: OriginField
 ) -> list[tuple[str | int | None, Origin]]:
@@ -174,7 +133,7 @@ def lacks(record: ArtworkRecord, part: WorkPart) -> bool:
 def _showing(
     record: ArtworkRecord, texts: Mapping[WorkPart, Texts], language: str
 ) -> ArtworkRecord:
-    shown = {part: shown_of(part, texts[part], language) for part in WORK_PARTS}
+    shown = {part: shown_of(part, texts[part], language) for part in _FIELDS}
     values: dict[str, Any] = {
         _FIELDS[part]: None if one is None else one.text.text or None
         for part, one in shown.items()

@@ -26,7 +26,7 @@ _INSERT = f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, 
 _LACKING = """
 SELECT count(*) FROM artworks WHERE kind = 'art' AND EXISTS (
     SELECT 1 FROM artwork_texts AS one
-    WHERE one.work = number AND one.text <> ''
+    WHERE one.work = number AND one.text <> '' AND one.part <> 'file-title'
         AND NOT one.from_name AND NOT one.outdated
         AND NOT EXISTS (
             SELECT 1 FROM artwork_texts AS own

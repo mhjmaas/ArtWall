@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.texts import Texts
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition, all_of
@@ -27,6 +28,10 @@ from artwall.catalog.known_art import (
     read_known,
 )
 from artwall.catalog.known_to_curator import files_told_by
+from artwall.catalog.lists.artists.known_names import (
+    names_of_artist,
+    with_artist_names,
+)
 from artwall.catalog.queries import (
     find_row,
     select_page,
@@ -68,7 +73,7 @@ class CuratorsArt:
             if row is None or row["kind"] != "art":
                 return None
             [found] = read_known(connection, [row["id"]])
-            return found
+            return with_artist_names(connection, found)
 
     def page(self, limit: int, offset: int, filters: ActiveFilters) -> ArtPage:
         """Return some of the art that matches, in the order of the wall."""
@@ -121,6 +126,13 @@ class CuratorsArt:
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
             return _folders(connection)
+
+    def names_of_artist(self, name: str) -> Texts:
+        """Return what the artist whom a name means is called in every language, or
+        nothing when the art does not have them."""
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            return names_of_artist(connection, name)
 
     def artists(self, without: str) -> KnownArtists:
         """Return the artists of the art but for one work, as they are now: works that

@@ -1,7 +1,7 @@
 """Asking the Curator again before a work is saved: for a style and tags when it would
 end up without them, about a picture that Artwall recognized, to search the web first,
-which artist of the user's art a match is by, and for a text that came in another
-language.
+which artist of the user's art a match is by, for a text that came in another language,
+and for what the work is called in the language of the Curator.
 
 What a work ends up with is what saving would make of it, by the rules of the catalog.
 Each is asked for once in a task, and all that is known at once, so that a task
@@ -28,6 +28,12 @@ from artwall.curator.curating.matching.overruled import (
     about_overruled,
     overruled,
 )
+from artwall.curator.curating.naming.question import (
+    SAVED_WITHOUT,
+    to_choose_from,
+    what_to_ask,
+)
+from artwall.curator.curating.naming.settling import Called
 from artwall.curator.curating.saving.artist_names import WhichArtist
 from artwall.curator.curating.saving.checking import Checked, Work
 from artwall.curator.curating.saving.given import Given
@@ -89,6 +95,8 @@ class Unsettled:
     in_another_language: str
     """What the Curator wrote in another one, if anything."""
     artist: WhichArtist
+    called: Called
+    """What the work and its artist are called, as far as that is settled."""
     recognized: Sequence[FoundResult]
     """The results in which Artwall recognized it, while the Curator found no match or
     gave one that no picture confirmed."""
@@ -133,6 +141,7 @@ async def unsettled(
             workbench.language,
         ),
         artist=details.artist,
+        called=details.called,
         recognized=overruled(workbench, work.known) if in_doubt else (),
         in_another_picture=about_another_picture(workbench, work.known, details.match),
         web=await _web(workbench) if gives_up else "",
@@ -227,18 +236,27 @@ class Questions:
             problems.append(TAGS_AS_WELL)
         if problems and about.in_another_language and self._is_new("language"):
             problems.append(_in_its_language(about))
+        names = what_to_ask(about.called, about.language)
+        if problems and names and self._is_new("names"):
+            told |= to_choose_from(about.called)
+            problems.append(names)
         return {**told, "problem": " ".join(problems)} if problems else {}
 
-    def after_saving(self, about: Unsettled) -> dict[str, str]:
-        """Return what to ask about a work that was saved without tags, or with a text in
-        another language, or nothing when it was asked before. The work is kept as it is
-        meanwhile, so that it never loses its match for this."""
-        asked = {}
+    def after_saving(self, about: Unsettled) -> dict[str, object]:
+        """Return what to ask about a work that was saved without tags, without a title
+        in its language, or with a text in another one, or nothing when it was asked
+        before. The work is kept as it is meanwhile, so that it never loses its match
+        for this."""
+        asked: dict[str, object] = {}
         if about.no_tags and self._is_new("tags"):
             asked["tags_missing"] = NO_TAGS
         if about.in_another_language and self._is_new("language"):
             again = SAVED_IN_ANOTHER.format(language=called(about.language))
             asked["in_another_language"] = _in_its_language(about) + again
+        if about.called.is_open and self._is_new("names"):
+            names = what_to_ask(about.called, about.language)
+            asked["name_missing"] = names + SAVED_WITHOUT
+            asked |= to_choose_from(about.called)
         return asked
 
 
