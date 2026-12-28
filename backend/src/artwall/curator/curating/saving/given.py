@@ -12,7 +12,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
 
 from artwall.artworks.starter_lists import ListName
-from artwall.curator.curating.artist_names import ANOTHER
+from artwall.curator.curating.saving.artist_names import ANOTHER
 from artwall.curator.tools.references import Reference
 
 MAX_NOTES = 600

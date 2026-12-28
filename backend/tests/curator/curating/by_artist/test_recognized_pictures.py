@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from artwall.core.codes import ToldCode, told
 from artwall.curator import workbench
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.asking_again import DOWN, SNOW, STILL_SILENT, then, told_again
 from support.by_artist import (
     ARTIST,

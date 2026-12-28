@@ -28,21 +28,21 @@ from artwall.core.config import Settings
 from artwall.core.form_input import tell_wrong_request
 from artwall.core.server_log import show_server_log
 from artwall.core.settings_file import UnreadableSettingsError
-from artwall.curator.connection import Limits
 from artwall.curator.curating.work import curate_work
 from artwall.curator.curator import Connect, Curator
 from artwall.curator.lists.proposing import ListProposing
 from artwall.curator.lists.router import create_proposing_router
 from artwall.curator.log import CuratorLog
+from artwall.curator.model.connection import Limits
+from artwall.curator.model.settings import environment_connection
+from artwall.curator.model.store import ModelStore
+from artwall.curator.model.trial import try_model
 from artwall.curator.queue.router import create_queue_router
 from artwall.curator.queue.runner import CuratorQueue
 from artwall.curator.router import (
     create_curator_log_router,
     create_curator_model_router,
 )
-from artwall.curator.settings import environment_connection
-from artwall.curator.store import ModelStore
-from artwall.curator.trial import try_model
 from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Library
 from artwall.deleting.router import create_deleting_router

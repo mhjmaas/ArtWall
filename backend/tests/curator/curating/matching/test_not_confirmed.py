@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from artwall.catalog.saving.choices import Choices, chosen
 from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.curating import (
     LA_ROCHELLE,
     LA_ROCHELLE_PICTURE,

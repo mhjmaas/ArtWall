@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any
 
-from artwall.curator.curating.given import Given
+from artwall.curator.curating.saving.given import Given
 from artwall.curator.curating.texts import MAX_ACCEPTED, plain
 from artwall.languages.telling import written_in
 

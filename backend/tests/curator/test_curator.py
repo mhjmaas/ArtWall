@@ -15,16 +15,16 @@ from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from artwall.core.codes import ToldCode, told
-from artwall.curator.connection import Connection, Limits
 from artwall.curator.curator import (
     NOT_TESTED,
     PICTURES_MISSED,
     Curator,
     TryOut,
 )
-from artwall.curator.store import ModelStore
+from artwall.curator.model.connection import Connection, Limits
+from artwall.curator.model.store import ModelStore
+from artwall.curator.model.trial import Line, TrialResult
 from artwall.curator.task import Task, TaskOutcome
-from artwall.curator.trial import Line, TrialResult
 from support.client import rescan
 from support.curator_runs import artwork_id, connected_to, stored
 from support.scripted_model import Script

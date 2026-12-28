@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.curator import workbench
-from artwall.curator.curating import asking_again
+from artwall.curator.curating.saving import asking_again
 from support.asking_again import DOWN, SILENT_AGAIN, STILL_SILENT
 from support.by_artist import searching_like
 from support.curating import both_notes, curated, details, saving

@@ -16,9 +16,9 @@ from pydantic import TypeAdapter
 
 from artwall.core.codes import ToldError, told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
-from artwall.curator.connection import Connection
-from artwall.curator.tested_before import make_test_codes
-from artwall.curator.trial import TrialResult
+from artwall.curator.model.connection import Connection
+from artwall.curator.model.tested_before import make_test_codes
+from artwall.curator.model.trial import TrialResult
 
 
 class NothingToChooseError(ValueError):

@@ -22,15 +22,15 @@ from artwall.artworks.search_text import name_key
 from artwall.catalog.lists.store import Lists
 from artwall.catalog.saving.curation import Curation, apply_curation
 from artwall.catalog.saving.what_stays import why_it_stays
-from artwall.curator.curating.artist_names import WhichArtist
-from artwall.curator.curating.checking import Checked, Work
 from artwall.curator.curating.choosing import may_use
-from artwall.curator.curating.given import Given
 from artwall.curator.curating.matching.overruled import (
     about_another_picture,
     about_overruled,
     overruled,
 )
+from artwall.curator.curating.saving.artist_names import WhichArtist
+from artwall.curator.curating.saving.checking import Checked, Work
+from artwall.curator.curating.saving.given import Given
 from artwall.curator.curating.texts import plain
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench

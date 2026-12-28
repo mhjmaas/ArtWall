@@ -15,14 +15,14 @@ from pydantic_ai.models import Model
 
 from artwall.core.codes import told
 from artwall.curator.at_once import AtOnce
-from artwall.curator.connection import Connection, Limits, chat_model, open_client
 from artwall.curator.engine import run_task
 from artwall.curator.exceptions import NoModelError
 from artwall.curator.log import CuratorLog, LoggedTask
+from artwall.curator.model.connection import Connection, Limits, chat_model, open_client
+from artwall.curator.model.store import ModelStore, StoredModel
+from artwall.curator.model.trial import TrialResult
 from artwall.curator.steps import Step
-from artwall.curator.store import ModelStore, StoredModel
 from artwall.curator.task import Task, TaskOutcome, Ways
-from artwall.curator.trial import TrialResult
 from artwall.curator.workbench import Doing, Library, OnDoing, OnStep
 
 logger = logging.getLogger(__name__)

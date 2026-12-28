@@ -21,7 +21,7 @@ from pydantic_ai_harness import CodeMode
 from artwall.core.codes import told
 from artwall.curator.exceptions import HiddenSinceError, NoArtworkError
 from artwall.curator.log import Entry
-from artwall.curator.problems import FAILURES
+from artwall.curator.model.problems import FAILURES
 from artwall.curator.record import (
     asked_again,
     given,

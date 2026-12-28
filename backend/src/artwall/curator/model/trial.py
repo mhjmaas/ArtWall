@@ -19,8 +19,8 @@ from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness import CodeMode
 
 from artwall.core.codes import ToldCode, told
-from artwall.curator.connection import Connection, Limits, chat_model, open_client
-from artwall.curator.examples import (
+from artwall.curator.model.connection import Connection, Limits, chat_model, open_client
+from artwall.curator.model.examples import (
     EXAMPLE_TITLE,
     EXAMPLE_YEAR,
     FIRST_WORD,
@@ -33,7 +33,7 @@ from artwall.curator.examples import (
     example_picture,
     long_prompt,
 )
-from artwall.curator.problems import FAILURES, Problem, problem_of
+from artwall.curator.model.problems import FAILURES, Problem, problem_of
 
 # No test needs more than a few requests; a model that keeps asking does not pass.
 _FEW_REQUESTS = UsageLimits(request_limit=4)

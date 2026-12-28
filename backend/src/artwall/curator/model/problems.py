@@ -28,7 +28,7 @@ from pydantic_ai.exceptions import (
 )
 
 from artwall.core.codes import ToldCode, told
-from artwall.curator.connection import (
+from artwall.curator.model.connection import (
     AnswerTooLargeError,
     Connection,
     Limits,

@@ -12,8 +12,8 @@ from fastapi.testclient import TestClient
 from artwall.catalog.saving.choices import chosen
 from artwall.core.codes import told
 from artwall.curator.curator import PICTURES_OFF
-from artwall.curator.store import ModelStore
-from artwall.curator.trial import Line, TrialResult
+from artwall.curator.model.store import ModelStore
+from artwall.curator.model.trial import Line, TrialResult
 from support.by_artist import (
     ARTIST,
     RIGHT,

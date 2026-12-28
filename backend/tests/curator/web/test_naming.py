@@ -9,8 +9,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.core.codes import told
-from artwall.curator.store import ModelStore
-from artwall.curator.trial import Line, TrialResult
+from artwall.curator.model.store import ModelStore
+from artwall.curator.model.trial import Line, TrialResult
 from support.curating import CHOSEN, curated, details, edit
 from support.fake_tavily import Tavily
 from support.giving_up import without_pictures

@@ -12,11 +12,11 @@ import pytest
 
 from artwall.core.codes import ToldCode, told
 from artwall.core.config import Settings
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from artwall.startup import prepare_data
 from support.client import ClientFactory
 
-RELEASED = Path(__file__).parents[1] / "settings" / "curator_model.json"
+RELEASED = Path(__file__).parents[2] / "settings" / "curator_model.json"
 COPY = "curator_model-before-upgrade.json"
 
 

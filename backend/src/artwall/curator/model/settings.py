@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.core.form_input import refused_field
-from artwall.curator.connection import Connection
+from artwall.curator.model.connection import Connection
 from artwall.curator.schemas import ModelInput
 
 

@@ -15,7 +15,6 @@ from artwall.catalog.lists.store import Lists
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import CURATOR, Curation, Suggested, Value
 from artwall.catalog.saving.what_stays import Curated
-from artwall.curator.curating.artist_names import WhichArtist, which_artist
 from artwall.curator.curating.choosing import (
     MAX_NAME,
     style_origin,
@@ -23,10 +22,11 @@ from artwall.curator.curating.choosing import (
     the_style,
     usable,
 )
-from artwall.curator.curating.description import described
-from artwall.curator.curating.given import MAX_NOTES, MOST_CONSIDERED, Given
 from artwall.curator.curating.matching.match import Match, match_of
 from artwall.curator.curating.matching.results import candidate, considered_in
+from artwall.curator.curating.saving.artist_names import WhichArtist, which_artist
+from artwall.curator.curating.saving.description import described
+from artwall.curator.curating.saving.given import MAX_NOTES, MOST_CONSIDERED, Given
 from artwall.curator.curating.staying import (
     about_removed,
     about_those_that_stay,

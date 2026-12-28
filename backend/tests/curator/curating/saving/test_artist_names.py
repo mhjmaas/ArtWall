@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.curator.curating.artist_names import ANOTHER
+from artwall.curator.curating.saving.artist_names import ANOTHER
 from support.artist_names import artists, call_artist
 from support.client import rescan
 from support.curating import (

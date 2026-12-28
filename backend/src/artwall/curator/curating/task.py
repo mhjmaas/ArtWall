@@ -17,7 +17,7 @@ from artwall.curator.curating.choosing import (
 )
 from artwall.curator.curating.gathering import gathered
 from artwall.curator.curating.goal import goal_of
-from artwall.curator.curating.tool import Saved, save_details_tool
+from artwall.curator.curating.saving.tool import Saved, save_details_tool
 from artwall.curator.curating.web_naming import name_web_work
 from artwall.curator.suggested_before import told_before
 from artwall.curator.task import Task, TaskLimits, ToolName

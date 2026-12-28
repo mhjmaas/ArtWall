@@ -12,19 +12,19 @@ from fastapi.concurrency import run_in_threadpool
 
 from artwall.core.codes import refused
 from artwall.core.form_input import validated
-from artwall.curator.connection import Limits
 from artwall.curator.log import CuratorLog
-from artwall.curator.names import look_up_names
-from artwall.curator.problems import Problem
-from artwall.curator.schemas import LogSwitch, ModelInput, NamesInput
-from artwall.curator.settings import applied, key_for
-from artwall.curator.store import (
+from artwall.curator.model.connection import Limits
+from artwall.curator.model.names import look_up_names
+from artwall.curator.model.problems import Problem
+from artwall.curator.model.settings import applied, key_for
+from artwall.curator.model.store import (
     ModelStore,
     NothingToChooseError,
     StoredModel,
     UnreadableModelError,
 )
-from artwall.curator.trial import TrialResult, try_model
+from artwall.curator.model.trial import TrialResult, try_model
+from artwall.curator.schemas import LogSwitch, ModelInput, NamesInput
 
 
 def _public_result(result: TrialResult) -> dict[str, Any]:

@@ -13,10 +13,10 @@ from fastapi.testclient import TestClient
 
 from artwall.core.codes import told
 from artwall.core.config import Settings
-from artwall.curator.connection import Limits
 from artwall.curator.curator import Curator
+from artwall.curator.model.connection import Limits
+from artwall.curator.model.trial import Line, TrialResult
 from artwall.curator.task import Task, TaskLimits
-from artwall.curator.trial import Line, TrialResult
 from support.curator_runs import artwork_id, connected_to, stored
 from support.scripted_model import Script
 

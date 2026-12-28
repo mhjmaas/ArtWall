@@ -10,13 +10,13 @@ from openai import (
     PermissionDeniedError,
 )
 
-from artwall.curator.connection import (
+from artwall.curator.model.connection import (
     Limits,
     NoListError,
     ask_nothing,
     model_names,
 )
-from artwall.curator.problems import LOOKUP_FAILURES, Problem, lookup_problem
+from artwall.curator.model.problems import LOOKUP_FAILURES, Problem, lookup_problem
 
 # What a server answers to a path that it does not have, or not for this.
 _NOT_THERE = (404, 405)

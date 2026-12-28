@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.curator.store import ModelStore
+from artwall.curator.model.store import ModelStore
 from support.client import rescan
 from support.curating import (
     LA_ROCHELLE,

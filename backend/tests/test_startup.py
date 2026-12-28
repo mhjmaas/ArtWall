@@ -16,8 +16,8 @@ from artwall.app import create_app
 from artwall.core.config import Settings
 from artwall.core.exceptions import StartError
 from artwall.core.settings_file import SettingsFile
-from artwall.curator.connection import Connection
-from artwall.curator.store import ModelStore
+from artwall.curator.model.connection import Connection
+from artwall.curator.model.store import ModelStore
 from artwall.first_setup.store import SetupStore
 from artwall.language_choice.store import LanguageStore
 from artwall.lookup.asking.contact import ContactStore
@@ -131,7 +131,7 @@ def test_a_failed_upgrade_of_one_leaves_all_of_them_as_they_were(
     def upgrading(path: Path, form: Any, steps: Any = ()) -> SettingsFile[Any]:
         return SettingsFile(path, form, steps=[*steps, lambda holds: holds])
 
-    monkeypatch.setattr("artwall.curator.store.SettingsFile", upgrading)
+    monkeypatch.setattr("artwall.curator.model.store.SettingsFile", upgrading)
     monkeypatch.setattr("artwall.lookup.sources.store.SettingsFile", upgrading)
     (data_dir / "catalog.sqlite3").write_bytes(b"")
     with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:

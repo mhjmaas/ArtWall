@@ -14,8 +14,8 @@ from fastapi.testclient import TestClient
 from artwall.app import create_app
 from artwall.core.codes import ToldCode, told
 from artwall.core.config import Settings
-from artwall.curator.connection import Connection, Limits
-from artwall.curator.trial import try_model
+from artwall.curator.model.connection import Connection, Limits
+from artwall.curator.model.trial import try_model
 from support.client import ClientFactory
 from support.fake_model import FakeModel, open_model
 from support.lookup_requests import NOWHERE

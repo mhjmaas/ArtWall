@@ -27,17 +27,17 @@ from artwall.catalog.filters.active import NO_FILTERS
 from artwall.catalog.saving.curation import Curation, apply_curation
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
-from artwall.curator.connection import Limits
 from artwall.curator.curating.report import Tried, Way, report_page
+from artwall.curator.curating.saving.tool import Saved
 from artwall.curator.curating.task import curating_task
-from artwall.curator.curating.tool import Saved
 from artwall.curator.curator import Curator
 from artwall.curator.log import CuratorLog
-from artwall.curator.settings import environment_connection
-from artwall.curator.store import ModelStore
+from artwall.curator.model.connection import Limits
+from artwall.curator.model.settings import environment_connection
+from artwall.curator.model.store import ModelStore
+from artwall.curator.model.trial import try_model
 from artwall.curator.task import TaskOutcome, Ways
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
-from artwall.curator.trial import try_model
 from artwall.curator.workbench import Library
 from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.asking.pace import Priority
