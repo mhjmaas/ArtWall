@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, field
-from typing import get_args
+from dataclasses import dataclass
+from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict
 from pydantic_core import PydanticCustomError
@@ -12,17 +12,21 @@ from pydantic_core import PydanticCustomError
 from artwall.artworks.origins import FILE, Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import name_key
+from artwall.artworks.starter_lists import ListName
+from artwall.artworks.texts import Text, Texts, language_shown
 from artwall.artworks.told_artist import ToldArtist
-from artwall.artworks.work_texts import shown_of, texts_of
+from artwall.artworks.work_texts import texts_to_bring
 from artwall.catalog.saving.edit import EditedFields
 from artwall.catalog.saving.texts import TEXT_FIELDS, TextField
 from artwall.core.form_input import tidy_text
 from artwall.lookup.results.in_languages import (
     artist_told,
-    description_language,
-    title_language,
+    descriptions_of,
+    titles_of,
 )
 from artwall.lookup.results.recent import FoundResult, RecentResults
+
+NameField = Literal["tags", "collections"]
 
 
 class FoundInput(BaseModel):
@@ -40,17 +44,24 @@ class FoundInput(BaseModel):
     collections: dict[str, str] = {}
 
 
+Spell = Callable[[ListName, Iterable[str]], Mapping[str, str]]
+"""Returns the names that a list shows, by those that it knows them under in any
+language. One that it does not have stays as it is."""
+
+_LISTS: Mapping[NameField, ListName] = {"tags": "tag", "collections": "collection"}
+
+
 @dataclass(frozen=True)
 class _Values:
     """What a result or another work has, with where each value came from."""
 
+    texts: Mapping[TextField, Texts]
+    """What it brings, in every language."""
     values: Mapping[OriginField, object]
+    """The others."""
     origin_of: Callable[[OriginField], Origin]
-    tags: Mapping[str, Origin]
-    """By the key of the name."""
-    collections: Mapping[str, Origin] = field(default_factory=dict)
-    languages: Mapping[TextField, str] = field(default_factory=dict)
-    """Of the texts, where it is known by more than the origin."""
+    names: Mapping[NameField, Mapping[str, Origin]]
+    """Its tags and collections, as it calls them."""
     artist: ToldArtist | None = None
     """What a source tells about the artist."""
 
@@ -58,49 +69,41 @@ class _Values:
     def by_result(cls, found: FoundResult) -> _Values:
         """Return what a source told."""
         result = found.result
+
+        def with_origin(part: TextField, texts: Mapping[str, str]) -> Texts:
+            origin = found.origin_of(part)
+            return {language: Text(text, origin) for language, text in texts.items()}
+
         return cls(
-            values={
-                "title": result.title,
-                "artist": result.artist,
-                "year": result.year,
-                "style": result.style,
-                "description": result.description,
+            texts={
+                "title": with_origin("title", titles_of(found)),
+                "description": with_origin("description", descriptions_of(found)),
             },
+            values={"year": result.year, "style": result.style},
             origin_of=found.origin_of,
-            tags={name_key(tag): found.origin for tag in result.tags},
-            languages={
-                "title": title_language(found),
-                "description": description_language(found),
-            },
+            names={"tags": dict.fromkeys(result.tags, found.origin)},
             # The user says that it is this work.
             artist=artist_told(found, is_certain=True),
         )
 
     @classmethod
     def by_work(cls, work: ArtworkRecord) -> _Values:
-        """Return what a work has now. What its own file told has no stored origin."""
+        """Return what a work has now, as it shows in the language of the form. What its
+        own file told has no stored origin."""
 
         def with_origins(
             names: Iterable[str], origins: Mapping[str, Origin]
         ) -> dict[str, Origin]:
-            return {name_key(name): origins.get(name, FILE) for name in names}
+            return {name: origins.get(name, FILE) for name in names}
 
-        shown = {
-            part: shown_of(part, texts_of(work, part), work.shown_in)
-            for part in TEXT_FIELDS
-        }
         return cls(
-            values={
-                "title": work.title,
-                "artist": work.artist,
-                "year": work.year,
-                "style": work.style,
-                "description": _as_sent(work.description),
-            },
+            texts={part: texts_to_bring(work, part) for part in TEXT_FIELDS},
+            values={"artist": work.artist, "year": work.year, "style": work.style},
             origin_of=lambda name: work.origins.fields.get(name, FILE),
-            tags=with_origins(work.tags, work.origins.tags),
-            collections=with_origins(work.collections, work.origins.collections),
-            languages={part: one.language for part, one in shown.items() if one},
+            names={
+                "tags": with_origins(work.tags, work.origins.tags),
+                "collections": with_origins(work.collections, work.origins.collections),
+            },
         )
 
 
@@ -113,11 +116,17 @@ class FoundValues:
         found: FoundInput,
         recent: RecentResults,
         find_work: Callable[[str], ArtworkRecord | None],
+        spell: Spell,
+        language: str,
     ) -> None:
-        """Take also what returns the work on the wall with an Artwork ID."""
+        """Take also what returns the work on the wall with an Artwork ID, as it shows
+        in the language of the form, what spells names as the lists do, and that
+        language."""
         self._found = found
         self._recent = recent
         self._find_work = find_work
+        self._spell = spell
+        self._language = language
         self._looked_up: dict[str, _Values | None] = {}
 
     def is_known(self, field: OriginField) -> bool:
@@ -125,17 +134,25 @@ class FoundValues:
         return self._values_for(field) is not None
 
     def has(self, field: OriginField, value: object) -> bool:
-        """Tell whether it has this value, with names in any letter case."""
+        """Tell whether it has this value, with names in any letter case, and those of
+        the lists and of artists also in another language."""
         told = self._values_for(field)
         if told is None or value is None:
             return False
+        if field == "artist" and told.artist is not None:
+            return name_key(str(value)) in map(name_key, told.artist.names.values())
         there = told.values.get(field)
-        if field in ("year", "description"):
-            return bool(value == there)
-        return there is not None and name_key(str(value)) == name_key(str(there))
+        if there is None:
+            return False
+        if field == "style":
+            return self._is_same("style", str(value), str(there))
+        if field == "artist":
+            return name_key(str(value)) == name_key(str(there))
+        return bool(value == there)
 
     def origins(self, changes: EditedFields) -> Origins:
-        """Return the origins of the values that are still as they were found."""
+        """Return the origins of the values that are still as they were found. Texts
+        have theirs with them."""
         fields: dict[OriginField, Origin] = {}
         for name in get_args(OriginField):
             told = self._values_for(name)
@@ -143,25 +160,24 @@ class FoundValues:
                 fields[name] = told.origin_of(name)
         return Origins(
             fields=fields,
-            tags=self._origins_of(
-                changes.get("tags", ()), self._found.tags, lambda told: told.tags
-            ),
-            collections=self._origins_of(
-                changes.get("collections", ()),
-                self._found.collections,
-                lambda told: told.collections,
-            ),
+            tags=self._origins_of("tags", changes.get("tags", ())),
+            collections=self._origins_of("collections", changes.get("collections", ())),
         )
 
-    def languages(self, changes: EditedFields) -> dict[TextField, str]:
-        """Return the languages of the texts that are still as they were found, where
-        they are known."""
-        languages: dict[TextField, str] = {}
+    def texts(self, changes: EditedFields) -> dict[TextField, Texts]:
+        """Return the texts that are still as they were found, in every language in
+        which they come along."""
+        found: dict[TextField, Texts] = {}
         for part in TEXT_FIELDS:
             told = self._values_for(part)
-            if told and part in told.languages and self.has(part, changes.get(part)):
-                languages[part] = told.languages[part]
-        return languages
+            value = changes.get(part)
+            if told is None or not value:
+                continue
+            texts = told.texts[part]
+            shown = language_shown(texts, self._language)
+            if shown is not None and _are_same(part, value, texts[shown].text):
+                found[part] = texts
+        return found
 
     def artist(self, changes: EditedFields) -> ToldArtist | None:
         """Return what a source tells about the artist whom it gave, if one did."""
@@ -169,19 +185,23 @@ class FoundValues:
         has_it = told is not None and self.has("artist", changes.get("artist"))
         return told.artist if told and has_it else None
 
-    def _origins_of(
-        self,
-        names: tuple[str, ...],
-        references: Mapping[str, str],
-        there: Callable[[_Values], Mapping[str, Origin]],
-    ) -> Mapping[str, Origin]:
+    def _origins_of(self, field: NameField, names: Iterable[str]) -> dict[str, Origin]:
         origins = {}
-        for name, reference in references.items():
-            told = self._values_of(reference)
-            origin = there(told).get(name_key(name)) if told else None
-            if origin and name in names:
-                origins[name] = origin
+        references: Mapping[str, str] = getattr(self._found, field)
+        for name in names:
+            told = self._values_of(references[name]) if name in references else None
+            for there, origin in told.names.get(field, {}).items() if told else ():
+                if self._is_same(_LISTS[field], name, there):
+                    origins[name] = origin
         return origins
+
+    def _is_same(self, list_name: ListName, name: str, there: str) -> bool:
+        """Tell whether two names stand for one entry of a list. The page shows what a
+        source found as the list calls it."""
+        if name_key(name) == name_key(there):
+            return True
+        shown = self._spell(list_name, (name, there))
+        return name_key(shown[name]) == name_key(shown[there])
 
     def _values_for(self, field: OriginField) -> _Values | None:
         reference = getattr(self._found, field, None)
@@ -201,11 +221,16 @@ class FoundValues:
         return found and _Values.by_result(found)
 
 
-def _as_sent(description: str | None) -> str | None:
-    """Return the description of a work as it is once a form has sent it, because one
-    from a file may have other spaces."""
-    if description is None:
-        return None
+def _are_same(part: TextField, sent: str, there: str) -> bool:
+    """Tell whether a text is the one that was found, which a form can have tidied."""
+    if part == "title":
+        return name_key(sent) == name_key(there)
+    return sent == _as_sent(there)
+
+
+def _as_sent(description: str) -> str | None:
+    """Return a description as it is once a form has sent it, because one from a file
+    may have other spaces."""
     try:
         return tidy_text(description, line_breaks=True)
     except PydanticCustomError:

@@ -1,5 +1,11 @@
 import { filledFrom, type Filled } from "./foundValues";
-import { proposalsFor, tagsFor, type Proposal } from "./proposals";
+import {
+  proposalsFor,
+  tagsFor,
+  valuesOfResult,
+  withoutOtherLanguages,
+  type Proposal,
+} from "./proposals";
 import type { FoundResult } from "@/lib/lookupApi";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
 
@@ -9,6 +15,8 @@ export interface ChosenResult {
   /** What there is to know about its details that are still missing, in words. */
   note: string | null;
   proposals: Proposal[];
+  /** Those among them that "Use everything found" uses. */
+  together: Proposal[];
   /** Its tags that the form does not have. */
   tags: string[];
   /** What the form took from it. */
@@ -31,13 +39,15 @@ export function chosenResult(
   note: string | null,
 ): ChosenResult {
   const { draft, fills, known, saving, review } = form;
+  const proposals = proposalsFor(valuesOfResult(result), form, known);
   const filled = filledFrom(fills, result.reference);
   const filledFields = Object.values(fills.fields).filter(Boolean).length;
   return {
     result,
     note,
-    proposals: proposalsFor(result, draft, known),
-    tags: tagsFor(result, draft),
+    proposals,
+    together: withoutOtherLanguages(proposals, form),
+    tags: tagsFor(result.tags, draft, known),
     filled,
     othersFilled:
       filledFields + fills.tags.size > filled.fields.length + filled.tags.length,

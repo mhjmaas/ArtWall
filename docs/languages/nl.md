@@ -176,6 +176,9 @@ The first filter is the title, and the others stand below it. Only the first wor
 | From your file, From you, From the Curator, From Wikidata | Uit je bestand, Van jou, Van de Curator, Van Wikidata |
 | Its folder, Its earlier folder, of a kind | De map, De vorige map |
 | Wikidata, in English | Wikidata, in het Engels |
+| In English, below a value that was found | In het Engels |
+| From Wikidata, in English | Van Wikidata, in het Engels |
+| Searched Cleveland and The Met for “Water Lilies Monet”. | Gezocht in het Cleveland Museum of Art en in The Met naar “Water Lilies Monet”. |
 | Translated by the Curator | Vertaald door de Curator |
 | Kept by the Curator | Zo gelaten door de Curator |
 

@@ -41,6 +41,10 @@ def test_results_have_what_the_form_needs(client: TestClient, museum: Museum) ->
         "picture_not_shared": False,
         "link": "https://museum.example/works/28560",
         "has_more": False,
+        # Nobody knows the language of a source that the user added.
+        "titles": {"und": "The Bedroom"},
+        "artist_names": {"und": "Vincent van Gogh"},
+        "descriptions": {"und": bedroom["description"]},
     }
     assert chair["picture_url"] is None
     assert chair["reference"] != bedroom["reference"]

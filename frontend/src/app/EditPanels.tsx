@@ -54,7 +54,7 @@ export default function EditPanels({
           chosen={chosen}
           lookupOpen={open}
           onLookup={
-            open ? lookup.close : () => lookup.show(searchWords(form.draft))
+            open ? lookup.close : () => lookup.show(searchWords(form))
           }
           resultsBeside={open}
           onEscape={open ? lookup.close : form.guard.requestLeave}

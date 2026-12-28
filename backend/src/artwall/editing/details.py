@@ -36,14 +36,21 @@ def checked_details(
     changes: EditedFields = details.model_dump(
         exclude_unset=True, exclude={"found", "language", "same_artist"}
     )
-    found = FoundValues(details.found, recent, catalog.get)
+    language = details.language or catalog.lists.language()
+    found = FoundValues(
+        details.found,
+        recent,
+        lambda artwork_id: catalog.get(artwork_id, language),
+        catalog.lists.spellings,
+        language,
+    )
     if details.style and (stored is None or details.style != stored.style):
         changes["style"] = _accepted_style(catalog, found, details)
     return ArtworkEdit(
         changes,
         found.origins(changes),
         details.language,
-        found.languages(changes),
+        found.texts(changes),
         found.artist(changes),
         details.same_artist and details.same_artist.as_told(),
     )

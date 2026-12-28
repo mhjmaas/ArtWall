@@ -1,7 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import type { FoundResult } from "@/lib/lookupApi";
 import { withPrefix } from "@/lib/navigation/prefix";
+import { languageToShow, textToShow } from "@/lib/textsByLanguage";
 import { messages } from "./messages";
 
 interface ResultRowProps {
@@ -40,7 +43,9 @@ export default function ResultRow({
   onChoose,
 }: ResultRowProps) {
   const words = useMessages(messages);
-  const { artist, year, source, link, picture_url: picture } = result;
+  const { language } = useLanguage();
+  const langOf = useLangOf();
+  const { titles, artist_names: names, year, source, link, picture_url: picture } = result;
   const rowRef = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     // What can be done with it takes room from the list.
@@ -48,8 +53,8 @@ export default function ResultRow({
       rowRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [chosen]);
-  const title = result.title ?? words.untitled;
-  const maker = [artist, year].filter(Boolean).join(", ");
+  const title = textToShow(titles, language) ?? words.untitled;
+  const maker = [textToShow(names, language), year].filter(Boolean).join(", ");
   return (
     <li
       ref={rowRef}
@@ -65,7 +70,7 @@ export default function ResultRow({
           aria-pressed={chosen}
           onClick={onChoose}
         >
-          <b>{title}</b>
+          <b lang={langOf(languageToShow(titles, language))}>{title}</b>
           {maker && <span>{maker}</span>}
         </button>
         {link ? (

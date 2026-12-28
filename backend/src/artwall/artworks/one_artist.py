@@ -78,13 +78,17 @@ def with_names_told(
 
     Unless the source gave the work its artist, the name that shows goes on to show."""
     keys = {name_key(name) for name in told.names.values()}
-    # One that this source gave before anybody told its language.
+
+    def in_wrong_language(language: str, one: Text) -> bool:
+        """This source gave it before anybody told its language."""
+        key = name_key(one.text)
+        told_here = name_key(told.names.get(language, ""))
+        return one.origin == told.origin and key in keys and key != told_here
+
     kept = {
         language: one
         for language, one in names.items()
-        if language in told.names
-        or one.origin != told.origin
-        or name_key(one.text) not in keys
+        if not in_wrong_language(language, one)
     }
     for language, name in told.names.items():
         there = kept.get(language)

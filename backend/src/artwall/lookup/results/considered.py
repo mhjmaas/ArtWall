@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from artwall.artworks.record import Candidate
-from artwall.lookup.results.recent import RecentResults
+from artwall.lookup.results.recent import FoundResult, RecentResults
 from artwall.lookup.results.result import SourceResult
 from artwall.lookup.sources.settings import blank
 from artwall.lookup.sources.source import Source
@@ -34,6 +34,10 @@ def _result(candidate: Candidate, *, asks: bool) -> SourceResult:
         link=candidate.link,
         details_id=candidate.details_id if asks else None,
         picture_not_shared=candidate.picture_not_shared,
+        titles=candidate.titles,
+        descriptions=candidate.descriptions,
+        artist_names=candidate.artist_names,
+        artist_id=candidate.artist_id,
     )
 
 
@@ -62,9 +66,6 @@ def considered_by_source(
 
 def remembered(
     considered: list[ConsideredSource], recent: RecentResults
-) -> list[tuple[Source, list[str], list[SourceResult]]]:
+) -> list[tuple[Source, list[FoundResult]]]:
     """Give each result a reference, as a search does."""
-    return [
-        (one.source, recent.remember(one.source, one.results), one.results)
-        for one in considered
-    ]
+    return [(one.source, recent.found(one.source, one.results)) for one in considered]

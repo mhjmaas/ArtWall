@@ -36,6 +36,7 @@ def test_a_description_stays_empty_in_that_language_only(client: TestClient) -> 
     assert cleared["texts"]["description"] == {
         "language": "nl",
         "others": ["en"],
+        "by_language": {"en": "A company goes out."},
         "made_from": None,
         "kept": False,
         "outdated": False,

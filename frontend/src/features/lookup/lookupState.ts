@@ -1,11 +1,15 @@
 /** What is in the lookup: the words, what the sources answered, and what was picked. */
 
 import type { FoundResult } from "@/lib/lookupApi";
+import { NO_WORDS, type FilledWords } from "@/lib/wordsToSearch";
 
 /** What one source has answered to the last search. */
 export interface SourceAnswer {
   id: string;
   name: string;
+  /** The words that it got in place of those in the field, when it has the title in
+   * another language. */
+  otherWords: string | null;
   searching: boolean;
   results: FoundResult[];
   /** Why it could not be searched. */
@@ -27,6 +31,8 @@ export type MissingDetails = "loading" | Error;
 export interface LookupState {
   open: boolean;
   words: string;
+  /** What the words were filled in with. */
+  filled: FilledWords;
   /** Every source that is on, in search order. Null until they are known. */
   answers: SourceAnswer[] | null;
   /** The sources themselves are still loading. */
@@ -44,6 +50,7 @@ export interface LookupState {
 export const CLOSED: LookupState = {
   open: false,
   words: "",
+  filled: NO_WORDS,
   answers: null,
   starting: false,
   error: null,
@@ -52,3 +59,19 @@ export const CLOSED: LookupState = {
   missingDetails: null,
   considered: false,
 };
+
+/** The sources that were searched with other words than those in the field, by those
+ * words, as long as the user leaves the field alone. */
+export function searchedOtherwise({
+  answers,
+  words,
+  filled,
+}: LookupState): [words: string, sources: string[]][] {
+  const sources = new Map<string, string[]>();
+  for (const { name, otherWords, problem } of answers ?? []) {
+    if (otherWords !== null && !problem && words === filled.words) {
+      sources.set(otherWords, [...(sources.get(otherWords) ?? []), name]);
+    }
+  }
+  return [...sources];
+}

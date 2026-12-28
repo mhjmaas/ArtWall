@@ -10,7 +10,7 @@ import type {
 import type { Language } from "@/lib/language/language";
 import { nameKey } from "@/lib/searchText";
 import type { FormStart } from "./formStart";
-import type { Fills } from "@/features/edit/found/foundValues";
+import type { Fill, Fills } from "@/features/edit/found/foundValues";
 import type { EditWords } from "./messages";
 import {
   isTextField,
@@ -48,6 +48,27 @@ export function fieldOrigin(
       language === null
         ? undefined
         : (cutOff) => words.inLanguage(language, by, cutOff),
+  };
+}
+
+/** Tell where a value came from that was filled in. The row below the field shows it, so
+ * this is only for a screen reader. */
+export function filledOrigin(
+  form: TextsInForm,
+  field: SingleField,
+  { origin }: Fill,
+  page: Language,
+  words: EditWords,
+): ShownOrigin {
+  const by = words.origin(origin);
+  const language = isTextField(field) ? languageToName(form, field, page) : null;
+  return {
+    name: by,
+    inLanguage:
+      language === null
+        ? undefined
+        : (cutOff) => words.inLanguage(language, by, cutOff),
+    hidden: true,
   };
 }
 

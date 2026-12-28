@@ -55,6 +55,14 @@ class Candidate:
     # Whether its source only shows the picture on its own page. False also for the
     # results that were kept before Artwall asked.
     picture_not_shared: bool = False
+    # Its texts and the names of its artist by language, each only where the source
+    # tells more than the one above, or a language that nobody can tell from the source
+    # alone.
+    titles: Mapping[str, str] = field(default_factory=dict)
+    descriptions: Mapping[str, str] = field(default_factory=dict)
+    artist_names: Mapping[str, str] = field(default_factory=dict)
+    # The item of its artist in Wikidata, when the source tells it.
+    artist_id: str | None = None
 
 
 @dataclass(frozen=True)

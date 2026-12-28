@@ -98,6 +98,15 @@
     flex: 1 1 5.5rem;
   }
 
+  /* The language stays whole, so it needs more room beside the button. */
+  .found-from:has(.edit-origin-in-language) .found-source {
+    flex-basis: 13rem;
+  }
+
+  .found-source .edit-origin-in-language {
+    min-width: 0;
+  }
+
   /* Whole below a small field, whose name is only a mark. */
   .found-from .found-action {
     max-width: none;

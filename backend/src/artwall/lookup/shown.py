@@ -20,7 +20,14 @@ from artwall.lookup.asking.etiquette import (
     receives_contact,
 )
 from artwall.lookup.exceptions import SourceBusyError
+from artwall.lookup.results.in_languages import (
+    artist_told,
+    descriptions_of,
+    titles_of,
+)
+from artwall.lookup.results.recent import FoundResult
 from artwall.lookup.results.result import SourceResult
+from artwall.lookup.sources.languages import languages_of
 from artwall.lookup.sources.source import FieldMapping, Source
 from artwall.lookup.sources.store import (
     BuiltInSourceError,
@@ -49,6 +56,7 @@ def public_source(source: Source) -> dict[str, Any]:
         "limits_note": etiquette.note,
         "known": is_known(source.id),
         "receives_contact": receives_contact(source),
+        "languages": languages_of(source),
     }
 
 
@@ -112,15 +120,21 @@ def shown_result(result: SourceResult) -> dict[str, Any]:
     return shown
 
 
-def payload_of(reference: str, result: SourceResult) -> dict[str, Any]:
-    """Return a result with Artwall's own address in place of the picture's."""
+def payload_of(found: FoundResult) -> dict[str, Any]:
+    """Return a result with Artwall's own address in place of the picture's, and with
+    its texts in the languages that somebody who takes it over gets."""
+    result = found.result
+    artist = artist_told(found, is_certain=True)
     shown = shown_result(result)
     picture = shown.pop("picture")
     return {
-        "reference": reference,
+        "reference": found.reference,
         **shown,
+        "titles": titles_of(found),
+        "artist_names": {} if artist is None else artist.names,
+        "descriptions": descriptions_of(found),
         "has_more": result.details_id is not None,
-        "picture_url": picture and f"/api/lookup/pictures/{reference}",
+        "picture_url": picture and f"/api/lookup/pictures/{found.reference}",
         "picture_not_shared": result.picture_not_shared,
     }
 

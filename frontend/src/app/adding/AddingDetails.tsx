@@ -100,7 +100,7 @@ export default function AddingDetails({
       chosen={chosen}
       lookupOpen={lookup.open}
       onLookup={
-        lookup.open ? lookup.close : () => lookup.show(searchWords(form.draft))
+        lookup.open ? lookup.close : () => lookup.show(searchWords(form))
       }
       resultsBeside={lookup.open}
       onEscape={() => (lookup.open ? lookup.close() : onEscape?.())}

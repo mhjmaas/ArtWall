@@ -3,7 +3,7 @@ import { useMessages } from "@/hooks/useMessages";
 import { SearchIcon } from "@/components/icons";
 import ResultRow from "./ResultRow";
 import { isPlainLeftClick } from "@/lib/navigation/routing";
-import type { SourceAnswer } from "./lookupState";
+import { searchedOtherwise, type SourceAnswer } from "./lookupState";
 import type { Lookup } from "./useLookup";
 import { sharedMessages } from "@/lib/language/messages";
 import { reasonOf } from "@/lib/requestErrors";
@@ -191,6 +191,13 @@ export default function LookupPanel({
               {words.searchAgain}
             </button>
           )}
+        <div role="status">
+          {searchedOtherwise(lookup).map(([given, sources]) => (
+            <p key={given} className="lookup-searched appears">
+              {words.searchedFor(sources, given)}
+            </p>
+          ))}
+        </div>
         {results.length > 0 && (
           <ul className="result-list" aria-label={words.results}>
             {results.map((result) => (

@@ -13,6 +13,7 @@ from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import (
     Text,
     Texts,
+    language_shown,
     with_language_told,
     with_shown,
     with_text,
@@ -38,12 +39,9 @@ def edited(
     record: ArtworkRecord,
     part: TextField,
     value: str | None,
-    found: Origin | None = None,
-    found_in: str | None = None,
 ) -> ArtworkRecord:
-    """Return a work with what a user filled in for a detail, in the language in which
-    the work shows here. Found has where the user took the value from, if anywhere, and
-    found_in its language, when more than the origin tells that.
+    """Return a work with what a user typed for a detail, in the language in which the
+    work shows here.
 
     What stays as it shows is not saved, so that it can still be translated."""
     texts = texts_of(record, part)
@@ -52,19 +50,45 @@ def edited(
     if not value:
         cleared = _cleared(part, texts, record.shown_in)
         return with_texts(record, part, cleared) if before else record
-    origin = found or USER
-    language = found_in or language_told(origin, record.shown_in)
-    if shown is None or value != before:
-        changed = with_shown(texts, record.shown_in, language, Text(value, origin))
-        return with_texts(record, part, changed)
-    if found is None:
+    if value == before:
         return record
-    # The same words, that were found somewhere else, which can tell their language.
-    if shown.language == NOT_KNOWN != language:
-        texts = with_language_told(texts, language)
-    else:
-        language = shown.language
-    return with_texts(record, part, {**texts, language: Text(value, found)})
+    typed = with_text(texts, record.shown_in, Text(value, USER))
+    return with_texts(record, part, typed)
+
+
+def with_found(record: ArtworkRecord, part: TextField, found: Texts) -> ArtworkRecord:
+    """Return a work with the texts that a user took from a source or another work, in
+    every language that it has. The one of those that shows in the language in which the
+    work shows here is what the form showed, so that shows from now on.
+
+    They replace what is there in their languages, but not what a user typed or cleared
+    in another one than that of the form."""
+    language = language_shown(found, record.shown_in)
+    if language is None:
+        return record
+    texts = texts_of(record, part)
+    shown = shown_of(part, texts, record.shown_in)
+    words = found[language]
+    if shown is not None and shown.text.text == words.text:
+        # The same words, that were found somewhere else, which can tell their language.
+        if shown.language == NOT_KNOWN != language:
+            texts = with_language_told(texts, language)
+        else:
+            language = shown.language
+    others = {
+        one: text
+        for one, text in found.items()
+        if one != language and not _is_a_users(texts.get(one))
+    }
+    for one, text in others.items():
+        texts = with_text(texts, one, text)
+    changed = with_shown(texts, record.shown_in, language, words)
+    # They came together, so none of them is outdated by another.
+    return with_texts(record, part, {**changed, **others})
+
+
+def _is_a_users(text: Text | None) -> bool:
+    return text is not None and text.origin.type == "user"
 
 
 def _cleared(part: TextField, texts: Texts, language: str) -> dict[str, Text]:

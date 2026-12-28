@@ -1,7 +1,7 @@
 /** The metadata sources, which only the Artwall server contacts. */
 
 import { requestResponse, requestValidated } from "@/lib/api";
-import { isRecord } from "@/lib/guards";
+import { isRecord, isStringArray } from "@/lib/guards";
 import { isTold, type Told } from "@/lib/told";
 
 const ADDRESS = "/api/sources";
@@ -67,6 +67,9 @@ export interface Source extends Texts<Setting> {
   known: boolean;
   /** Its requests carry the contact address. */
   receives_contact: boolean;
+  /** The languages that it has titles in. Null for one that has any, or of which Artwall
+   * does not know it. */
+  languages: string[] | null;
 }
 
 /** The settings of a source, as a form has them. */
@@ -113,6 +116,7 @@ export function isSource(value: unknown): value is Source {
     isTold(value.limits_note) &&
     typeof value.known === "boolean" &&
     typeof value.receives_contact === "boolean" &&
+    (value.languages === null || isStringArray(value.languages)) &&
     hasTexts(value.fields, DETAILS) &&
     hasTexts(value, SETTINGS)
   );

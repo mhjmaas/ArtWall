@@ -39,6 +39,7 @@ import type { Frames } from "@/hooks/useFrames";
 import { framesShowing } from "@/lib/frameWords";
 import { useSwipe } from "@/features/detail/useSwipe";
 import { ErrorNotice, WallWords } from "@/components/WallMessage";
+import { titleWords } from "@/features/edit/found/searchWords";
 import CuratorNotes from "@/features/curating/CuratorNotes";
 import { useCurating } from "@/features/curating/useCurating";
 import type { SectionId } from "@/lib/wallGroups";
@@ -383,7 +384,7 @@ export default function ArtworkDetail({
                     ? null
                     : () => {
                         editing.start?.();
-                        lookup.showConsidered(shown.id, shown.title);
+                        lookup.showConsidered(shown.id, titleWords(shown));
                       }
                 }
               />

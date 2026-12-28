@@ -7,6 +7,7 @@ import {
   type FoundResult,
 } from "@/lib/lookupApi";
 import { requestSources } from "./sources/api";
+import { wordsFor, type FilledWords } from "@/lib/wordsToSearch";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { CLOSED, type LookupState, type SourceAnswer } from "./lookupState";
 
@@ -18,9 +19,9 @@ export interface Lookup extends LookupState {
    * form has its buttons at its own foot then. Otherwise the results take its place,
    * and the buttons are on the ledge. */
   beside: boolean;
-  show: (words: string) => void;
+  show: (words: FilledWords) => void;
   /** Open with the results that the Curator considered for an artwork. */
-  showConsidered: (artworkId: string, words: string) => void;
+  showConsidered: (artworkId: string, words: FilledWords) => void;
   close: () => void;
   setWords: (words: string) => void;
   search: () => void;
@@ -64,7 +65,14 @@ export function useLookup(
     }
   }, [atSources]);
 
-  const search = async (words: string, fresh = false) => {
+  const search = async (
+    words: string,
+    filled: FilledWords,
+    fresh = false,
+  ) => {
+    // What the user typed is used as it is, everywhere.
+    const asked =
+      words === filled.words ? filled : { words, inLanguages: [] };
     requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
@@ -110,17 +118,22 @@ export function useLookup(
     updateThis((latest) => ({
       ...latest,
       starting: false,
-      answers: sources.map(({ id, name }) => ({
-        id,
-        name,
-        searching: true,
-        results: [],
-        problem: null,
-        busy: false,
-      })),
+      answers: sources.map(({ id, name, languages }) => {
+        const given = wordsFor(asked, languages);
+        return {
+          id,
+          name,
+          otherWords: given === words ? null : given,
+          searching: true,
+          results: [],
+          problem: null,
+          busy: false,
+        };
+      }),
     }));
     for (const source of sources) {
-      searchSource(source, words, fresh, limited()).then(
+      const given = wordsFor(asked, source.languages);
+      searchSource(source, given, fresh, limited()).then(
         (results) => answered(source.id, { results }),
         (error: unknown) =>
           answered(source.id, {
@@ -163,11 +176,19 @@ export function useLookup(
     }
   };
 
-  const showConsidered = async (artworkId: string, words: string) => {
+  const showConsidered = async (artworkId: string, filled: FilledWords) => {
     requestRef.current?.abort();
     const request = new AbortController();
     requestRef.current = request;
-    setState({ ...CLOSED, open: true, words, starting: true, considered: true });
+    const { words } = filled;
+    setState({
+      ...CLOSED,
+      open: true,
+      words,
+      filled,
+      starting: true,
+      considered: true,
+    });
     try {
       const sources = await requestConsidered(
         artworkId,
@@ -180,6 +201,7 @@ export function useLookup(
             id,
             name,
             results,
+            otherWords: null,
             searching: false,
             problem: null,
             busy: false,
@@ -209,7 +231,7 @@ export function useLookup(
     ...state,
     beside,
     showConsidered: (artworkId, words) => void showConsidered(artworkId, words),
-    show: (words) => {
+    show: (filled) => {
       move(true, () => {
         // The form may have closed first, and must not open with the lookup later.
         if (editingRef.current) {
@@ -218,14 +240,14 @@ export function useLookup(
       });
       // What was typed and found before is still there.
       if (!state.words.trim()) {
-        update({ words });
-        void search(words);
+        update({ words: filled.words, filled });
+        void search(filled.words, filled);
       }
     },
     close,
     setWords: (words) => update({ words }),
-    search: () => void search(state.words),
-    searchAgain: () => void search(state.words, true),
+    search: () => void search(state.words, state.filled),
+    searchAgain: () => void search(state.words, state.filled, true),
     choose: (chosen) => {
       if (chosen.has_more) {
         void complete(chosen);

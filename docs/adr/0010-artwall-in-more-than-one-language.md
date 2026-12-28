@@ -107,6 +107,7 @@ Wikidata and the Rijksmuseum answer with the names of most well-known works and 
 - **A title that is the same in another language is left out**, because it can be an original title that nobody translated, and the Curator can decide that better. It is only compared with English, German, French, Spanish, Italian, the languages that Artwall offers, and the one for all languages. Small languages take over titles from larger ones: of 200 well-known paintings, comparing with every language would lose 7 Dutch titles, such as "De Nachtwacht", "Het melkmeisje", and "De sterrennacht".
 - **A title for all languages** (`mul`) is in a language that is not known. Beside a title in another language it counts as English, or that other one would show in its place.
 - **A match always gives a title**, the one that Artwall showed before.
+- **By hand, every title comes along**, also one that is the same in another language: the user has looked at the result, and chose it.
 
 **Two artists become one without asking** when a source shows that they are the same person (`catalog/lists/artists/one_artist.py`). That cannot be undone, so in doubt they stay two:
 

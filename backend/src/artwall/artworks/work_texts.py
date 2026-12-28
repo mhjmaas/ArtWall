@@ -20,7 +20,7 @@ from artwall.artworks.texts import (
     is_missing,
     language_shown,
 )
-from artwall.languages.offered import ENGLISH, NOT_KNOWN
+from artwall.languages.offered import ENGLISH, NOT_KNOWN, OFFERED
 
 WORK_PARTS: tuple[WorkPart, ...] = get_args(WorkPart)
 _FIELDS: Mapping[WorkPart, str] = {
@@ -109,6 +109,41 @@ def with_languages_of_sidecars(
         if told != texts:
             record = with_texts(record, part, told)
     return record
+
+
+def texts_that_count(record: ArtworkRecord, part: WorkPart) -> dict[str, Text]:
+    """Return the texts of a detail that say something about the work now, in the
+    languages that Artwall offers, and in any case the one that shows."""
+    texts = texts_of(record, part)
+    shown = shown_of(part, texts, record.shown_in)
+    return {
+        language: text
+        for language, text in texts.items()
+        if text.text
+        and (
+            (shown is not None and language == shown.language)
+            or (language in OFFERED and not text.outdated and not text.from_name)
+        )
+    }
+
+
+def texts_to_bring(record: ArtworkRecord, part: WorkPart) -> dict[str, Text]:
+    """Return the texts that another work gets when a user takes the one that shows, if
+    any does. What one was made from is not told when that stays behind."""
+    shown = shown_of(part, texts_of(record, part), record.shown_in)
+    if shown is None or not shown.text.text:
+        return {}
+    brought = texts_that_count(record, part)
+    return {
+        language: replace(
+            text,
+            outdated=False,
+            # The user takes it as the title.
+            from_name=False,
+            made_from=text.made_from if text.made_from in brought else None,
+        )
+        for language, text in brought.items()
+    }
 
 
 def told_by_file(record: ArtworkRecord, name: OriginField) -> bool:

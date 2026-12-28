@@ -113,13 +113,22 @@ When you type another name for an artist, a line below the field asks "Same arti
 
 Two people can edit the same artwork at once. Only the fields that you changed are saved, and the last one to save a field wins. **Save details** is at the foot of the form, or at the bottom of a smaller screen. Edits that you did not save stay in your browser, and the form offers them when you open it again.
 
-**Look it up** searches your sources with the title and the artist. Pick a result, and use what you like from it. "Picture not shared" means that the source only shows the picture on its own page, such as The Met for works that may still be under copyright: follow the link to see it. Nothing is filled in by itself: the green box tells what you took from the result, and **Undo all** takes it out again. Nothing is stored until you save. When the source knows an artist that you use as another one in your art, the two become one artist, and Artwall says so after saving. Check a source's license before you share its descriptions outside your household.
+**Look it up** searches your sources with the title and the artist. Pick a result, and use what you like from it. "Picture not shared" means that the source only shows the picture on its own page, such as The Met for works that may still be under copyright: follow the link to see it. Nothing is filled in by itself: the green box tells what you took from the result, and **Undo all** takes it out again. Nothing is stored until you save. When the source knows an artist that you use as another one in your art, the two become one artist, and Artwall says so after saving. Styles and tags come under the names that your lists have for them. Check a source's license before you share its descriptions outside your household.
 
 ### Titles and descriptions in your language
 
 When Artwall is not in English, the form shows what the wall shows. "Wikidata, in English" beside a title or a description means that Artwall has none in your language. What you type is saved in your language, and the text in the other one stays. What you leave alone is not saved, so it can still be translated later.
 
 Is a title in your language wrong? Empty the field, and the one in the other language, which shows in grey, comes back. The Curator adds no other one after that. An emptied description stays empty in your language only.
+
+**Look it up** knows about languages too:
+
+- The museums only have English titles, so they are searched with the English title of your work, when it has one. A line above the results says so. When you change the words, every source gets yours.
+- **Use** on a title or a description brings it in every language that the source has. It replaces what is there in those languages, but never what you typed in another one than yours.
+- "In English" below a value means that the source has none in your language. When you use it, it is saved as English, and your wall shows it until there is a translation. **Use everything found** leaves such a value out when you have a text in your language already.
+- When you change what was filled in, it is yours, and only saved in your language.
+
+**Use its details**, when you add a picture that you have already, goes by the same rules.
 
 The form stays in the language in which you opened it, also when somebody switches Artwall meanwhile. So do edits that you did not save, and a picture that you were adding. To correct a text in another language, switch Artwall to that language first.
 

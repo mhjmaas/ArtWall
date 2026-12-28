@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -34,6 +34,7 @@ from artwall.catalog.lists.proposal import (
 )
 from artwall.catalog.lists.same_names import keep_apart
 from artwall.catalog.lists.shown import ListEntry, read_entries
+from artwall.catalog.lists.spelling import shown_names
 from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.lists.suggestions import (
     ProposedLists,
@@ -110,6 +111,12 @@ class ListStore:
         with self._connect() as connection:
             found = find_entry(connection, list_name, name)
             return None if found is None else found.name
+
+    def spellings(self, list_name: ListName, names: Iterable[str]) -> dict[str, str]:
+        """Return the same for several names, where one that is not there stays as it
+        is."""
+        with self._connect() as connection:
+            return shown_names(connection, list_name, names)
 
     def add(self, list_name: ListName, name: str) -> Lists:
         """Add a name of the user's to a list, also without any artwork."""

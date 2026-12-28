@@ -67,7 +67,19 @@ class RecentResults:
         origins: Mapping[OriginField, Origin] | None = None,
         picture_from: str = "",
     ) -> list[str]:
-        """Return a new reference for each result, which nobody can guess."""
+        """Return a new reference for each result, as found does."""
+        found = self.found(source, results, origins=origins, picture_from=picture_from)
+        return [one.reference for one in found]
+
+    def found(
+        self,
+        source: Source,
+        results: Iterable[SourceResult],
+        *,
+        origins: Mapping[OriginField, Origin] | None = None,
+        picture_from: str = "",
+    ) -> list[FoundResult]:
+        """Return the results, each with a new reference, which nobody can guess."""
         without_key = replace(source, key=None, codes=None)
         now = time.monotonic()
         references = [(secrets.token_urlsafe(16), result) for result in results]
@@ -81,7 +93,7 @@ class RecentResults:
             self._results.update(found)
             while len(self._results) > MAX_KEPT:
                 self._results.popitem(last=False)
-        return list(found)
+        return list(found.values())
 
     def complete(self, reference: str, result: SourceResult) -> None:
         """Put a result with more details in the place of the one that was found."""

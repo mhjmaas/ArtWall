@@ -22,6 +22,10 @@ Added:
 - The edit form tells when a title or a description is in another language than Artwall, as in
   "Wikidata, in English". What you type is saved in your language, and the other text stays.
   When you empty a title that is wrong, the one in the other language comes back.
+- What you use of a result in "Look it up", or of the details of another work, comes in every
+  language that it has, and never replaces what you typed in the other one. A title or a
+  description that a source only has in English says "In English". Museums that only know
+  English titles are searched with the English title of your work, and a line says so.
 - The lists in Settings say "In English" below a name that has none in the language you chose.
 - When you type another name for an artist, the edit form asks whether it is the same artist.
   With one press, all of their works get the name, or two artists of your art become one.

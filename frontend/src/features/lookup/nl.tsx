@@ -1,4 +1,4 @@
-import { named, opening } from "@/lib/language/sources/nl";
+import { inside, named, opening } from "@/lib/language/sources/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
@@ -22,6 +22,8 @@ export const nl: typeof en = {
       `Kies het werk dat bij je afbeelding hoort. Artwall zoekt nog in ${all(sources.map(named))}…`,
     nothing: "Niets gevonden. Probeer minder woorden, of alleen de titel.",
   },
+  searchedFor: (sources, words) =>
+    `Gezocht ${all(sources.map(inside))} naar “${words}”.`,
   considered: {
     loading: "Wat de Curator overwoog, wordt geladen…",
     pick: "De Curator overwoog deze. Kies het werk dat bij je afbeelding hoort, of zoek opnieuw.",

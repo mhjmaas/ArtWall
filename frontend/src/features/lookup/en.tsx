@@ -23,6 +23,9 @@ export const en = {
       `Pick the one that matches your picture. Still searching ${all(sources.map(named))}…`,
     nothing: "Nothing found. Try fewer words, or only the title.",
   },
+  /** Above the results, when some sources got the title in a language that they have. */
+  searchedFor: (sources: string[], words: string) =>
+    `Searched ${all(sources.map(named))} for “${words}”.`,
   /** What the Curator considered for the artwork. */
   considered: {
     loading: "Loading what the Curator considered…",

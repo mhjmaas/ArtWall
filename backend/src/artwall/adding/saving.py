@@ -35,8 +35,13 @@ from artwall.adding.folders import (
     place_of,
 )
 from artwall.adding.known import KnownPicture, known_picture
-from artwall.adding.name_to_get import NameToGet, TypedName, taken_names
-from artwall.adding.names import FileName, first_free, name_of_crop, name_of_work
+from artwall.adding.name_to_get import (
+    NameToGet,
+    TypedName,
+    name_after,
+    taken_names,
+)
+from artwall.adding.names import FileName, first_free, name_of_crop
 from artwall.adding.saving_problems import problems_with
 from artwall.adding.waiting import PicturesToAdd, StoredPicture
 from artwall.adding.writing import FileBeingAdded, take_away_unfinished
@@ -46,7 +51,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.files.adding import ArtAdder
 from artwall.catalog.files.exceptions import AlreadyThereError
 from artwall.catalog.files.returning import KnownWork
-from artwall.catalog.saving.edit import ArtworkEdit, with_changes
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.lookup.results.recent import RecentResults
 from artwall.scanning.lifecycle import ScanManager
@@ -237,11 +242,8 @@ class Saving:
     ) -> tuple[ArtworkEdit, FileName]:
         """Check what the user changed, and return it with the name for the file."""
         edit = checked_changes(self._catalog, self._recent, start, details)
-        work = with_changes(start, edit)
-        name = name_of_work(
-            work.artist, work.title, work.year, stored.name, stored.facts.format
-        )
-        return edit, name
+        chosen = self._catalog.lists.language()
+        return edit, name_after(edit, start, stored, chosen)
 
     def _write(
         self,

@@ -6,15 +6,18 @@ from dataclasses import asdict
 from typing import Any
 from urllib.parse import urlencode
 
-from artwall.artworks.origins import FILE, NameOrigins, OriginField
+from artwall.artworks.origins import FILE, NameOrigins, Origin, OriginField
 from artwall.artworks.reasons import as_told, reason_to_show
-from artwall.artworks.record import ArtworkRecord, WorkPart
-from artwall.artworks.work_texts import WORK_PARTS, lacks, shown_of, texts_of
+from artwall.artworks.record import ArtworkRecord, Candidate, WorkPart
+from artwall.artworks.text_languages import language_told
+from artwall.artworks.work_texts import lacks, shown_of, texts_of, texts_that_count
 from artwall.catalog.filters.options import FilterOptions
 from artwall.catalog.filters.title_matches import TitleMatches
-from artwall.catalog.saving.texts import next_title
+from artwall.catalog.saving.texts import TextField, next_title
 from artwall.catalog.store import CatalogPage, RandomChoice
 from artwall.core.addresses import to_address
+from artwall.languages.offered import NOT_KNOWN
+from artwall.languages.showing import language_to_show
 
 
 def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
@@ -52,20 +55,21 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         ],
         "curator_steps": list(record.curator_steps),
         "curator_candidates": [
-            {
-                "source": one.source,
-                "title": one.title,
-                "artist": one.artist,
-                "year": one.year,
-                "link": one.link,
-                "why": reason_to_show(one.why, record.shown_in),
-            }
+            _candidate_payload(one, record.shown_in)
             for one in record.curator_candidates
         ],
         "origins": origins_payload(record),
         "texts": {
-            **{part: _text_payload(record, part) for part in WORK_PARTS},
-            "title": {**_text_payload(record, "title"), "next": _next_title(record)},
+            "title": {
+                **_text_payload(record, "title"),
+                "by_language": _by_language(record, "title"),
+                "next": _next_title(record),
+            },
+            "description": {
+                **_text_payload(record, "description"),
+                "by_language": _by_language(record, "description"),
+            },
+            "notes": _text_payload(record, "notes"),
         },
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
@@ -73,6 +77,24 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "filter_values": {
             kind: dict(values) for kind, values in record.filter_values.items()
         },
+    }
+
+
+def _candidate_payload(candidate: Candidate, language: str) -> dict[str, Any]:
+    """Tell about a result that the Curator considered, as it shows in a language."""
+    from_source = Origin("source", candidate.source, candidate.link)
+    title = language_to_show(candidate.titles, language)
+    artist = language_to_show(candidate.artist_names, language)
+    return {
+        "source": candidate.source,
+        "title": candidate.title if title is None else candidate.titles[title],
+        "title_language": title or language_told(from_source, NOT_KNOWN),
+        "artist": candidate.artist
+        if artist is None
+        else candidate.artist_names[artist],
+        "year": candidate.year,
+        "link": candidate.link,
+        "why": reason_to_show(candidate.why, language),
     }
 
 
@@ -91,6 +113,14 @@ def _text_payload(record: ArtworkRecord, part: WorkPart) -> dict[str, Any]:
         "kept": shown is not None and shown.text.kept,
         "outdated": shown is not None and shown.text.outdated,
         "missing": lacks(record, part),
+    }
+
+
+def _by_language(record: ArtworkRecord, part: TextField) -> dict[str, str]:
+    """Tell the texts of a detail in the languages of Artwall, to compare what a source
+    has with, and to search a source by."""
+    return {
+        language: text.text for language, text in texts_that_count(record, part).items()
     }
 
 

@@ -1,11 +1,20 @@
 /** Taking the details of another work into the form. The server knows it by its Artwork ID,
  * and gives each value the origin that it has there. */
 
-import type { CompleteArtwork, Origin } from "@/lib/completeArtwork";
 import { reviewDraft, type KnownNames } from "@/features/edit/editRules";
+import { isTextField } from "@/features/edit/textLanguages";
+import type {
+  CompleteArtwork,
+  Origin,
+  ShownDetail,
+} from "@/lib/completeArtwork";
+import { NOT_KNOWN } from "@/lib/language/language";
+import { nameKey } from "@/lib/searchText";
+import type { TextsByLanguage } from "@/lib/textsByLanguage";
 import {
   addFoundName,
   type Fills,
+  type FormNow,
   type FormValues,
   FOUND_FIELDS,
   type FoundField,
@@ -15,13 +24,22 @@ import {
   namesNotIn,
   type Proposal,
   proposalsFor,
+  shownIn,
   tagsFor,
   takeProposals,
+  type ValuesToTake,
+  withoutOtherLanguages,
 } from "./proposals";
-import type { FormStart } from "@/features/edit/formStart";
 
-/** What is in the form, with what it started from. */
-export type FormNow = FormValues & { start: FormStart };
+/** A work as it is in the language of the form. One whose description is empty there has
+ * none to take. */
+const valuesOfWork = (work: CompleteArtwork): ValuesToTake => ({
+  title: work.texts.title.by_language,
+  artist: work.artist === null ? {} : { [NOT_KNOWN]: work.artist },
+  description: work.description ? work.texts.description.by_language : {},
+  year: work.year,
+  style: work.style,
+});
 
 const USER_ORIGIN: Origin = { type: "user" };
 
@@ -39,36 +57,44 @@ interface ValuesOfWork {
 
 function valuesOf(
   work: CompleteArtwork,
-  { start, draft, fills }: FormNow,
+  form: FormNow,
   known: KnownNames,
 ): ValuesOfWork {
-  const proposals = proposalsFor(work, draft, known);
-  const differs = new Set(proposals.map(({ field }) => field));
-  const { changed } = reviewDraft(start, { draft, fills }, known);
-  // A value that is the same can still be from somewhere else.
-  const sameFromElsewhere = FOUND_FIELDS.filter((field) => {
-    const now = changed.has(field) ? USER_ORIGIN : start.origins[field];
-    return (
-      work[field] !== null &&
-      !differs.has(field) &&
-      !isFromWork(fills.fields[field]) &&
-      !isSameOrigin(now, work.origins[field])
-    );
-  }).map((field) => ({
-    field,
-    text: draft[field],
-    fillsEmpty: false,
-    isNewStyle: false,
-  }));
+  const { start, draft, fills, language } = form;
+  const values = valuesOfWork(work);
+  const review = reviewDraft(start, { draft, fills }, known);
+  // A value that is the same can still be from somewhere else, or bring other languages.
+  const sameFromElsewhere = FOUND_FIELDS.flatMap((field) => {
+    const same = shownIn(values, field, language, known);
+    if (
+      !same ||
+      nameKey(same.text) !== nameKey(draft[field]) ||
+      isFromWork(fills.fields[field])
+    ) {
+      return [];
+    }
+    const now = review.changed.has(field) ? USER_ORIGIN : start.origins[field];
+    const hasNoMore =
+      isSameOrigin(now, work.origins[field]) &&
+      !(isTextField(field) && bringsMore(same.texts, start.texts[field]));
+    return hasNoMore ? [] : { ...same, text: draft[field], fillsEmpty: false };
+  });
+  const proposals = [...proposalsFor(values, form, known), ...sameFromElsewhere];
   return {
-    proposals: [...proposals, ...sameFromElsewhere],
-    tags: tagsFor(work, draft),
-    collections: namesNotIn(work.collections, [
-      ...draft.collections,
-      draft.newCollection,
-    ]),
+    proposals: withoutOtherLanguages(proposals, { ...form, review }),
+    tags: tagsFor(work.tags, draft, known),
+    collections: namesNotIn(
+      work.collections,
+      [...draft.collections, draft.newCollection],
+      known.collections,
+    ),
   };
 }
+
+const bringsMore = (texts: TextsByLanguage, { by_language }: ShownDetail) =>
+  Object.keys(texts).some(
+    (language) => language !== NOT_KNOWN && !(language in by_language),
+  );
 
 export function hasMore(
   work: CompleteArtwork,

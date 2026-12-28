@@ -1,10 +1,16 @@
 /** Taking values from a found result into the form, and back out of it. */
 
 import type { DetailChanges, NameField, Origin } from "@/lib/completeArtwork";
-import { withName, type KnownNames } from "@/features/edit/editRules";
-import type { Draft } from "@/features/edit/formStart";
+import {
+  listedName,
+  withName,
+  type KnownNames,
+} from "@/features/edit/editRules";
+import type { Draft, FormStart } from "@/features/edit/formStart";
+import type { Language } from "@/lib/language/language";
 import type { FoundResult } from "@/lib/lookupApi";
 import { nameKey } from "@/lib/searchText";
+import type { TextsByLanguage } from "@/lib/textsByLanguage";
 
 export const FOUND_FIELDS = [
   "title",
@@ -32,6 +38,8 @@ export const fromResult = ({
 
 /** A found value in a field, with what was there before it. */
 export interface Fill extends FoundIn {
+  /** Of a title, an artist, or a description: what comes along, in every language. */
+  texts: TextsByLanguage;
   before: { text: string; fill: Fill | undefined };
 }
 
@@ -64,6 +72,12 @@ export const isFromWork = (fill: FoundIn | undefined): fill is FoundIn =>
 export interface FormValues {
   draft: Draft;
   fills: Fills;
+}
+
+/** The same with what the form started from, and its language. */
+export interface FormNow extends FormValues {
+  start: FormStart;
+  language: Language;
 }
 
 /** Put back what a found value replaced, with where that came from. */
@@ -154,16 +168,16 @@ export function undoResult(
   };
 }
 
-/** Add a tag, or a collection of another work. */
+/** Add a tag, or a collection of another work, as the list calls it. */
 export function addFoundName(
   { draft, fills }: FormValues,
   field: NameField,
   { reference, origin }: FoundIn,
-  name: string,
+  found: string,
   known: KnownNames,
 ): FormValues {
+  const name = listedName(found, known[field]) ?? found;
   return {
-    // As the source calls it, by which the server recognizes that it is from there.
     draft: {
       ...draft,
       [field]: withName(draft[field], name, known[field].names),

@@ -178,9 +178,9 @@ def create_lookup_router(
                 {
                     "id": source.id,
                     "name": source.name,
-                    "results": list(map(payload_of, references, results)),
+                    "results": list(map(payload_of, results)),
                 }
-                for source, references, results in remembered(considered, recent)
+                for source, results in remembered(considered, recent)
             ]
         }
 
@@ -202,8 +202,7 @@ def create_lookup_router(
             raise busy_problem(error) from error
         except SourceError as error:
             raise HTTPException(502, error.reason) from error
-        references = recent.remember(source, results)
-        return {"results": list(map(payload_of, references, results))}
+        return {"results": list(map(payload_of, recent.found(source, results)))}
 
     @router.post("/api/lookup/results/{reference}/details")
     async def complete_result(request: Request, reference: str) -> dict[str, Any]:
@@ -219,7 +218,7 @@ def create_lookup_router(
                 raise HTTPException(502, error.reason) from error
         if found is None:
             raise refused(404, "result-not-there")
-        return payload_of(reference, found.result)
+        return payload_of(found)
 
     @router.get("/api/lookup/pictures/{reference}")
     async def found_picture(request: Request, reference: str) -> Response:

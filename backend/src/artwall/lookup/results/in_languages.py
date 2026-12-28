@@ -1,4 +1,5 @@
-"""What a match gives a work in each language, by the languages that its source marks."""
+"""What a result gives a work in each language, by the languages that its source marks:
+at a match of the Curator, and when a user takes it over."""
 
 from __future__ import annotations
 
@@ -42,6 +43,22 @@ def titles_to_keep(found: FoundResult) -> dict[str, str]:
     return kept
 
 
+def titles_of(found: FoundResult) -> dict[str, str]:
+    """Return the titles of a result in the languages that Artwall offers, and the one
+    that it shows.
+
+    Unlike titles_to_keep, one that is the same in another language is there too: a user
+    who takes a result over has looked at it, and the Curator has nothing to decide."""
+    return _in_offered(title_language(found), found.result.title, found.result.titles)
+
+
+def descriptions_of(found: FoundResult) -> dict[str, str]:
+    """Return its descriptions likewise."""
+    result = found.result
+    language = description_language(found)
+    return _in_offered(language, result.description, result.descriptions)
+
+
 def title_language(found: FoundResult) -> str:
     """Return the language of the title that a result shows."""
     return _language_of(
@@ -66,6 +83,17 @@ def artist_told(found: FoundResult, *, is_certain: bool) -> ToldArtist | None:
         return None
     names = result.artist_names or {_language_told(origin): result.artist}
     return ToldArtist(names, origin, result.artist_id, is_certain)
+
+
+def _in_offered(
+    language: str, shown: str | None, texts: Mapping[str, str]
+) -> dict[str, str]:
+    if shown is None:
+        return {}
+    offered = {one: texts[one] for one in OFFERED if one in texts}
+    if language == NOT_KNOWN and offered.keys() - {ENGLISH}:
+        language = ENGLISH  # As in titles_to_keep.
+    return {language: shown, **offered}
 
 
 def _language_of(text: str | None, texts: Mapping[str, str], origin: Origin) -> str:

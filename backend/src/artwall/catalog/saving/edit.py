@@ -18,11 +18,12 @@ from artwall.artworks.origins import (
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
+from artwall.artworks.texts import Texts
 from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.lists.artists.same_artist import SameArtist
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.spelling import by_shown_name, shown_names
-from artwall.catalog.saving.texts import TEXT_FIELDS, TextField, edited
+from artwall.catalog.saving.texts import TEXT_FIELDS, TextField, edited, with_found
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
 
@@ -67,9 +68,9 @@ class ArtworkEdit:
     origins: Origins = field(default_factory=Origins)
     language: str | None = None
     """That of the form. Without one, it is the language of the catalog."""
-    found_in: Mapping[TextField, str] = field(default_factory=dict)
-    """The languages of the texts that they looked up, where those are known by more than
-    their origins."""
+    texts: Mapping[TextField, Texts] = field(default_factory=dict)
+    """Those among the changes that they looked up, in every language in which they come
+    along."""
     artist: ToldArtist | None = None
     """What the source tells about an artist whom they looked up."""
     same_artist: SameArtist | None = None
@@ -133,10 +134,10 @@ def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
     """
     changes = edit.changes
     for part in TEXT_FIELDS:
-        if part in changes:
-            found = edit.origins.fields.get(part)
-            told = edit.found_in.get(part)
-            record = edited(record, part, changes[part], found, told)
+        if part in edit.texts:
+            record = with_found(record, part, edit.texts[part])
+        elif part in changes:
+            record = edited(record, part, changes[part])
     values = {
         name: changes[name]
         for name in _SINGLE_FIELDS

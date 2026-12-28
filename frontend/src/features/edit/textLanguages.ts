@@ -2,10 +2,11 @@
  * that of the form, and what shows once a text is empty. */
 
 import { NOT_KNOWN, type Language } from "@/lib/language/language";
+import { languageToShow } from "@/lib/textsByLanguage";
 import type { ShownText } from "@/lib/completeArtwork";
 import type { Review } from "./editRules";
 import type { FormStart } from "./formStart";
-import type { Fills } from "@/features/edit/found/foundValues";
+import type { Fill, Fills } from "@/features/edit/found/foundValues";
 
 export const TEXT_FIELDS = ["title", "description"] as const;
 export type TextField = (typeof TEXT_FIELDS)[number];
@@ -27,18 +28,36 @@ export function languageOf(
   { language, start, review, fills }: TextsInForm,
   field: TextField,
 ): string | null {
-  if (fills.fields[field]) {
-    return null;
+  const fill = fills.fields[field];
+  if (fill) {
+    return languageOfFill(fill, language);
   }
   const told = review.changed.has(field)
     ? language
     : start.texts[field].language;
-  return told === NOT_KNOWN ? null : told;
+  return known(told);
 }
 
-/** Return the language to name beside the origin of a text: any but the one that both the
- * form and the page are in. They differ once Artwall was switched while the form was
- * open. An outdated text tells none. */
+const known = (language: string | null): string | null =>
+  language === NOT_KNOWN ? null : language;
+
+/** Return the language of a found text that shows in a form. */
+export const languageOfFill = (
+  { texts }: Pick<Fill, "texts">,
+  form: Language,
+): string | null => known(languageToShow(texts, form));
+
+/** Whether to tell the language of a text: any but the one that both the form and the page
+ * are in. They differ once Artwall was switched while the form was open. */
+export const isWorthTelling = (
+  language: string | null,
+  form: Language,
+  page: Language,
+): language is string =>
+  language !== null && !(language === form && language === page);
+
+/** Return the language to name beside the origin of a text, if it is worth telling. An
+ * outdated text tells none. */
 export function languageToName(
   form: TextsInForm,
   field: TextField,
@@ -46,10 +65,12 @@ export function languageToName(
 ): string | null {
   const language = languageOf(form, field);
   const isOutdated =
-    !form.review.changed.has(field) && form.start.texts[field].outdated;
-  return isOutdated || (language === form.language && language === page)
-    ? null
-    : language;
+    !form.fills.fields[field] &&
+    !form.review.changed.has(field) &&
+    form.start.texts[field].outdated;
+  return !isOutdated && isWorthTelling(language, form.language, page)
+    ? language
+    : null;
 }
 
 /** Return the languages in which a text stays once it is empty in the form. One of which

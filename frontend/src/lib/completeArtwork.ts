@@ -17,6 +17,7 @@ import {
 import { refusedFields } from "./requestErrors";
 import { isKept, isTold, type Kept, type Told } from "./told";
 import { isStatus, type CurationStatus } from "./curation";
+import type { TextsByLanguage } from "./textsByLanguage";
 
 export const KINDS = ["art", "ai-image", "other"] as const;
 export type Kind = (typeof KINDS)[number];
@@ -55,6 +56,7 @@ export type Origins = Record<SingleField, Origin | null> &
 export interface Candidate {
   source: string;
   title: string | null;
+  title_language: string;
   artist: string | null;
   year: number | null;
   link: string | null;
@@ -88,14 +90,24 @@ export interface ShownText {
   outdated: boolean;
 }
 
-export interface ShownTitle extends ShownText {
+/** The same for a detail that a user can fill in. */
+export interface ShownDetail extends ShownText {
+  /** The texts in the languages of Artwall that are about the work as it is now, and in
+   * any case the one that shows. */
+  by_language: TextsByLanguage;
+}
+
+export interface ShownTitle extends ShownDetail {
   /** The title that shows once a user empties this one, or null when it is the only
    * one. */
   next: { text: string; language: string } | null;
 }
 
 /** By what can have a text in each language. */
-export type ShownTexts = Record<TextPart, ShownText> & { title: ShownTitle };
+export interface ShownTexts extends Record<TextPart, ShownText> {
+  title: ShownTitle;
+  description: ShownDetail;
+}
 
 /** A single artwork, as returned by the detail, edit, and favorite endpoints. */
 export interface CompleteArtwork extends Artwork {
@@ -184,6 +196,7 @@ function isCandidate(value: unknown): value is Candidate {
     isRecord(value) &&
     typeof value.source === "string" &&
     isNullableString(value.title) &&
+    typeof value.title_language === "string" &&
     isNullableString(value.artist) &&
     isNullableNumber(value.year) &&
     isWebLink(value.link) &&
@@ -219,7 +232,10 @@ const isTexts = (value: unknown): value is ShownTexts =>
   isRecord(value) &&
   TEXT_PARTS.every((part) => isShownText(value[part])) &&
   isRecord(value.title) &&
-  isNextTitle(value.title.next);
+  isNextTitle(value.title.next) &&
+  isTextByName(value.title.by_language) &&
+  isRecord(value.description) &&
+  isTextByName(value.description.by_language);
 
 export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (

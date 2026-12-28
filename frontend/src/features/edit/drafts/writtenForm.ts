@@ -1,5 +1,6 @@
 /** What is in a form with details, as this browser keeps it. */
 
+import { isTextByName } from "@/lib/api";
 import { isKind, isOrigin, type Origin } from "@/lib/completeArtwork";
 import { isRecord, isStringArray } from "@/lib/guards";
 import type { Draft } from "@/features/edit/formStart";
@@ -120,9 +121,11 @@ function fillFrom(value: unknown): Fill | null {
   }
   const { text, fill } = value.before;
   const earlier = fill === undefined ? undefined : fillFrom(fill);
+  // An older Artwall only took the one that it showed.
+  const texts = isTextByName(value.texts) ? value.texts : {};
   return earlier === null
     ? null
-    : { ...found, before: { text, fill: earlier } };
+    : { ...found, texts, before: { text, fill: earlier } };
 }
 
 function nameFillFrom(value: unknown): [string, FoundIn] | null {

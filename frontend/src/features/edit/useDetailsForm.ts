@@ -270,9 +270,11 @@ export function useDetailsForm<Saved>({
         addTag: (result, tag) =>
           revise((values) => addFoundName(values, "tags", fromResult(result), tag, known)),
         takeWork: (work) => {
-          const { start } = session;
+          const { start, language } = session;
           light(fieldsOfWork(work, session, known));
-          revise((values) => takeWork({ ...values, start }, work, known));
+          revise((values) =>
+            takeWork({ ...values, start, language }, work, known),
+          );
         },
         save: () => void save(),
       },

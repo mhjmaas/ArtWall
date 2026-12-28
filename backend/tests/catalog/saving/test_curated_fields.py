@@ -11,7 +11,9 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import Origin, OriginField, Origins
+from artwall.artworks.texts import Text
 from artwall.catalog.saving.edit import ArtworkEdit, EditedFields
+from artwall.catalog.saving.texts import TEXT_FIELDS
 from support.client import ClientFactory, rescan
 from support.files import make_image
 
@@ -71,7 +73,13 @@ def _save(
 ) -> dict[str, Any]:
     """Save an edit the way the app does, and return what the API tells after it."""
     artwork_id = _detail(client, relative_path)["id"]
-    edit = ArtworkEdit(changes, origins or Origins())
+    origins = origins or Origins()
+    texts = {
+        part: {"en": Text(str(changes.get(part)), origins.fields[part])}
+        for part in TEXT_FIELDS
+        if part in origins.fields
+    }
+    edit = ArtworkEdit(changes, origins, texts=texts)
     assert client.app.state.catalog.save_edit(artwork_id, edit) is not None
     return _detail(client, relative_path)
 

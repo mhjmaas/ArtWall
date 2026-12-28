@@ -44,6 +44,27 @@ def test_a_new_library_starts_with_three_museums(client: TestClient) -> None:
     assert all(one["enabled"] and not one["has_key"] for one in museums)
 
 
+def test_a_source_tells_the_languages_that_it_has_titles_in(
+    client: TestClient, museum: Museum
+) -> None:
+    """Null for one that has any, and for one of which Artwall does not know it. A
+    museum is known by its address too, whatever the user calls it."""
+    cleveland = "https://openaccess-api.clevelandart.org/api/artworks/?q={query}"
+    add(client, museum.settings(name="Museum"))
+    add(client, museum.settings(name="Ohio", search_address=cleveland))
+    assert {one["name"]: one["languages"] for one in sources(client)} == {
+        "Wikidata": None,
+        "Art Institute of Chicago": ["en"],
+        "The Met": ["en"],
+        "Cleveland Museum of Art": ["en"],
+        "Rijksmuseum": ["en", "nl"],
+        "WikiArt": ["en"],
+        "Wikipedia": ["en"],
+        "Museum": None,
+        "Ohio": ["en"],
+    }
+
+
 def test_sources_can_be_added_changed_switched_and_removed(
     client_factory: ClientFactory, museum: Museum
 ) -> None:

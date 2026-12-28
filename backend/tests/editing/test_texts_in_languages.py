@@ -245,3 +245,18 @@ def test_a_work_can_be_asked_for_as_a_form_in_another_language_has_it(
     assert detail(client)["title"] == "The Night Watch"
     refused = client.get(address, params={"language": "de"})
     assert refused.status_code == 422
+
+
+def test_a_work_tells_its_texts_in_the_languages_of_artwall(client: TestClient) -> None:
+    """To compare what a source has with. What is about an earlier match says nothing,
+    and neither does another title than those."""
+    texts = {
+        "en": Text("Night Watch", WIKIDATA, outdated=True),
+        "nl": Text("De Nachtwacht", WIKIDATA),
+        "de": Text("Die Nachtwache", WIKIDATA),
+        "und": Text("IMG 1", WIKIDATA),
+    }
+    give_texts(client, "title", **texts)
+    speak(client, "nl")
+    assert detail(client)["texts"]["title"]["by_language"] == {"nl": "De Nachtwacht"}
+    assert detail(client)["texts"]["description"]["by_language"] == {}

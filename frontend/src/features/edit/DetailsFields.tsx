@@ -18,7 +18,7 @@ import SuggestField from "@/features/edit/fields/SuggestField";
 import { mayLackTitle } from "./formStart";
 import { kindText, type FolderKind } from "./folderKind";
 import { messages } from "./messages";
-import { fieldOrigin } from "./shownOrigins";
+import { fieldOrigin, filledOrigin } from "./shownOrigins";
 import { languageOf, languagesThatStay } from "./textLanguages";
 import type { DetailsForm } from "./useDetailsForm";
 
@@ -79,7 +79,7 @@ export default function DetailsFields({
     return {
       ...shown,
       origin: fill
-        ? { name: words.origin(fill.origin), hidden: true }
+        ? filledOrigin(form, field, fill, page, words)
         : shown.origin,
       found: (
         <>
@@ -93,6 +93,7 @@ export default function DetailsFields({
             onLitUp={form.forgetLit}
             onUndo={() => form.undo(field)}
             narrow={narrow}
+            language={form.language}
             saving={saving}
           />
         </>

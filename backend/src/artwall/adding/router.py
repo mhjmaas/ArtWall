@@ -171,14 +171,17 @@ def create_adding_router(
             raise _gone() from error
 
     @router.get("/{picture_id}/alike")
-    async def alike(picture_id: str) -> WorksLikeOut:
-        """Tell which works on the wall show the same in another file. While that is not
-        known, the answer waits a while, and is then to be asked for again."""
+    async def alike(
+        picture_id: str, language: AskedLanguage | None = None
+    ) -> WorksLikeOut:
+        """Tell which works on the wall show the same in another file, as a form in this
+        language has them. While that is not known, the answer waits a while, and is
+        then to be asked for again."""
         try:
             await run_in_threadpool(pictures.waiting, picture_id)
         except PictureGoneError as error:
             raise _gone() from error
-        works = await recognizer.works_like(picture_id)
+        works = await recognizer.works_like(picture_id, language)
         return WorksLikeOut(
             works=[serialize(work) for work in works or ()], done=works is not None
         )

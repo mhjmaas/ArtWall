@@ -191,6 +191,20 @@ def test_a_picture_from_before_a_restart_is_compared_again(
         assert [work["title"] for work in works_like(client, id)] == ["Work 2"]
 
 
+def test_a_work_is_told_as_a_form_in_another_language_has_it(wall: TestClient) -> None:
+    id = sent(wall, as_file(brushwork(2), quality=60))["id"]
+    [work] = works_like(wall, id)
+    changes = {"title": "Werk twee", "language": "nl"}
+    response = wall.patch(f"/api/art/{work['id']}", json=changes)
+    assert response.status_code == 200
+    # Nobody knows the language of the name of a file, so a Dutch title goes before it.
+    edited = {"title": "Second work", "language": "en"}
+    assert wall.patch(f"/api/art/{work['id']}", json=edited).status_code == 200
+    assert [one["title"] for one in works_like(wall, id)] == ["Second work"]
+    asked = works_like(wall, id, language="nl")
+    assert [one["title"] for one in asked] == ["Werk twee"]
+
+
 @pytest.mark.parametrize("ends", ["cancelled", "saved"])
 def test_comparing_stops_once_the_picture_is_cancelled_or_saved(
     wall: TestClient, monkeypatch: pytest.MonkeyPatch, ends: str

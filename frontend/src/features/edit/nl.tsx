@@ -67,6 +67,7 @@ export const nl: typeof en = {
         return `Van ${origin.name ? named(origin.name) : "een andere bron"}`;
     }
   },
+  onlyIn: (language) => `In het ${languageName(language)}`,
   use: "Gebruiken",
   useFound: {
     title: "Deze titel gebruiken",

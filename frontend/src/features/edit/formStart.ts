@@ -7,6 +7,7 @@ import type {
   NameField,
   Origin,
   Origins,
+  ShownDetail,
   ShownTexts,
   ToldDetails,
 } from "@/lib/completeArtwork";
@@ -95,12 +96,13 @@ export const startOfReturning = (artwork: CompleteArtwork): FormStart => ({
 });
 
 /** What is known about a text that a file told, or about none. */
-const textOfFile = (text: string | null) => ({
+const textOfFile = (text: string | null): ShownDetail => ({
   language: text === null ? null : NOT_KNOWN,
   others: [],
   made_from: null,
   kept: false,
   outdated: false,
+  by_language: text === null ? {} : { [NOT_KNOWN]: text },
 });
 
 /** Start from what the file of a picture to add tells, which is not known at first. */

@@ -40,7 +40,8 @@ interface FillBoxProps {
 /** What the chosen result has, and the ways to use more than one value at once. */
 export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
   const words = useMessages(messages).result;
-  const { proposals, tags, use, undoAll, filled, unsaved, saving } = chosen;
+  const { proposals, together, tags, use, undoAll, filled, unsaved, saving } =
+    chosen;
   const boxRef = useRef<HTMLDivElement>(null);
   const empty = proposals.filter(({ fillsEmpty }) => fillsEmpty);
   const outcome = outcomeOf(chosen, words);
@@ -66,12 +67,12 @@ export default function FillBox({ chosen, besideForm = false }: FillBoxProps) {
           {words.fillEmpty(empty.length)}
         </button>
       )}
-      {proposals.length > empty.length && (
+      {together.length > empty.length && (
         <button
           type="button"
           className="button"
           aria-disabled={saving}
-          onClick={act(() => use(proposals))}
+          onClick={act(() => use(together))}
         >
           {words.useAll}
         </button>

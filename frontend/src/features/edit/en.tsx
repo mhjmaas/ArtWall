@@ -87,6 +87,9 @@ export const en = {
         return `From ${origin.name ? named(origin.name) : "another source"}`;
     }
   },
+  /** Under a title or a description that was found, when the source has none in the
+   * language of the form. */
+  onlyIn: (language: string) => `In ${languageName(language)}`,
   use: "Use",
   useFound: {
     title: "Use this title",

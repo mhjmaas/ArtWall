@@ -1,8 +1,16 @@
 import { useRef, type MouseEvent } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
+import type { Language } from "@/lib/language/language";
 import type { Fill, FoundField } from "@/features/edit/found/foundValues";
 import type { Proposal } from "@/features/edit/found/proposals";
 import { messages } from "@/features/edit/messages";
+import {
+  isTextField,
+  isWorthTelling,
+  languageOfFill,
+} from "@/features/edit/textLanguages";
 import { CheckIcon } from "@/components/icons";
 import { pressAway } from "@/lib/pressAway";
 
@@ -19,7 +27,29 @@ interface FoundRowsProps {
   onUndo: () => void;
   /** The field is too narrow for the name of the source. */
   narrow?: boolean;
+  /** That of the form. */
+  language: Language;
   saving: boolean;
+}
+
+/** Who gave a value that was filled in, and in which language, when that is worth
+ * telling. */
+function FilledFrom({
+  from,
+  language,
+}: {
+  from: string;
+  language: string | null;
+}) {
+  const { inLanguage } = useMessages(messages);
+  const cutOff = (text: string) => <span className="truncate">{text}</span>;
+  return language === null ? (
+    cutOff(from)
+  ) : (
+    <span className="edit-origin-in-language">
+      {inLanguage(language, from, cutOff)}
+    </span>
+  );
 }
 
 /** Under a field: what was found for it, and where a filled in value came from. */
@@ -32,9 +62,14 @@ export default function FoundRows({
   onLitUp,
   onUndo,
   narrow = false,
+  language: own,
   saving,
 }: FoundRowsProps) {
   const words = useMessages(messages);
+  const langOf = useLangOf();
+  const { language: page } = useLanguage();
+  const inLanguage =
+    fill && isTextField(field) ? languageOfFill(fill, own) : null;
   const rowsRef = useRef<HTMLDivElement>(null);
   const act =
     (action: () => void) => (event: MouseEvent<HTMLButtonElement>) =>
@@ -60,7 +95,10 @@ export default function FoundRows({
           <span className="found-source" aria-hidden="true">
             <CheckIcon />
             {!narrow && (
-              <span className="truncate">{words.from(fill.origin)}</span>
+              <FilledFrom
+                from={words.from(fill.origin)}
+                language={isWorthTelling(inLanguage, own, page) ? inLanguage : null}
+              />
             )}
           </span>
           <button
@@ -77,7 +115,13 @@ export default function FoundRows({
       {proposal && (
         <div className="found-value">
           <div className="found-text">
-            {proposal.text}
+            <span lang={langOf(proposal.language)}>{proposal.text}</span>
+            {isWorthTelling(proposal.language, own, page) &&
+              isTextField(field) && (
+                <span className="found-hint">
+                  {words.onlyIn(proposal.language)}
+                </span>
+              )}
             {proposal.isNewStyle && (
               <span className="found-hint">{words.newStyle}</span>
             )}

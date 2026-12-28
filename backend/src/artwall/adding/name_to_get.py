@@ -11,7 +11,13 @@ from pathlib import Path
 from artwall.adding.names import FileName, TakenNames, name_of_work
 from artwall.adding.waiting import StoredPicture
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR
+from artwall.artworks.work_texts import showing_in
+from artwall.catalog.saving.edit import (
+    FIRST_YEAR,
+    LAST_YEAR,
+    ArtworkEdit,
+    with_changes,
+)
 from artwall.catalog.saving.texts import next_title
 
 
@@ -51,6 +57,18 @@ class TypedName:
             stored.name,
             stored.facts.format,
         )
+
+
+def name_after(
+    edit: ArtworkEdit, start: ArtworkRecord, stored: StoredPicture, chosen: str
+) -> FileName:
+    """Return the name for a picture that is saved with an edit of these details. A text
+    that was looked up counts as it shows in the language of the form, or else in the
+    chosen one."""
+    work = with_changes(showing_in(start, edit.language or chosen), edit)
+    return name_of_work(
+        work.artist, work.title, work.year, stored.name, stored.facts.format
+    )
 
 
 def taken_names(place: Path, known: Collection[str]) -> TakenNames:

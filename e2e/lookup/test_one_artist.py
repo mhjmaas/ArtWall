@@ -29,24 +29,26 @@ CALLED_BOTH = name("Vincent van Gogh", nl="Van Gogh")
 """The artist of the result, whom a user typed by the other name."""
 
 
-def type_artist(page: Page, but: str = "") -> None:
+def type_artist(page: Page, but: str = "", name: str = "Van Gogh") -> None:
     """Fill in that a work, but for one, is by Van Gogh."""
     works = page.request.get("/api/art").json()["items"]
     other = next(one["id"] for one in works if one["id"] != but)
-    typed = page.request.patch(f"/api/art/{other}", data={"artist": "Van Gogh"})
+    typed = page.request.patch(f"/api/art/{other}", data={"artist": name})
     assert typed.ok
 
 
 @pytest.mark.parametrize(
-    ("language", "steps", "said"),
+    ("language", "typed", "steps", "said"),
     [
         (
             "en",
+            "Van Gogh",
             ("Edit", "Look it up", "Use this artist", "Save details"),
             "Details saved. Van Gogh and Vincent van Gogh are one artist now.",
         ),
         (
             "nl",
+            "Vincent van Gogh",
             ("Bewerken", "Opzoeken", "Deze kunstenaar gebruiken", "Opslaan"),
             "Gegevens opgeslagen. Van Gogh en Vincent van Gogh zijn nu één kunstenaar.",
         ),
@@ -58,10 +60,12 @@ def test_saving_tells_that_two_artists_are_one_now(
     tmp_path: Path,
     museum: Museum,
     language: str,
+    typed: str,
     steps: tuple[str, ...],
     said: str,
 ) -> None:
-    """The source calls the found one by the name that a user typed for another."""
+    """The source calls the found one by the name that a user typed for another, in the
+    other language than that of the form."""
     describe_sunset(art_root, title=TITLE)
     with (
         open_wikidata() as wikidata,
@@ -76,7 +80,7 @@ def test_saving_tells_that_two_artists_are_one_now(
         ) as page,
     ):
         wikidata.items["Q5582"] = CALLED_BOTH
-        type_artist(page, but=stored(page)["id"])
+        type_artist(page, but=stored(page)["id"], name=typed)
         speak(page, language)
         page.reload(wait_until="domcontentloaded")
         edit, look_up, use, save = steps

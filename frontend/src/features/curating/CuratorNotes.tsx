@@ -38,18 +38,25 @@ function standingNote(
 
 function CandidateItem({ candidate }: { candidate: Candidate }) {
   const { notes } = useMessages(messages);
+  const langOf = useLangOf();
   const title = candidate.title ?? notes.untitled;
+  const lang = candidate.title ? langOf(candidate.title_language) : undefined;
   const about = [candidate.artist, candidate.year, candidate.source]
     .filter((part) => part !== null)
     .join(", ");
   return (
     <li>
       {candidate.link ? (
-        <a href={candidate.link} target="_blank" rel="noopener noreferrer">
+        <a
+          href={candidate.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          lang={lang}
+        >
           {title}
         </a>
       ) : (
-        <b>{title}</b>
+        <b lang={lang}>{title}</b>
       )}
       <span>
         {about}
