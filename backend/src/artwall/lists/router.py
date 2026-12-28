@@ -9,6 +9,11 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 
 from artwall.artworks.starter_lists import ListName
+from artwall.catalog.lists.exceptions import (
+    EntryExistsError,
+    NoProposalError,
+    UnknownEntryError,
+)
 from artwall.catalog.lists.proposal import (
     Chosen,
     ChosenLists,
@@ -16,13 +21,7 @@ from artwall.catalog.lists.proposal import (
     proposal_payload,
 )
 from artwall.catalog.lists.shown import ListEntry
-from artwall.catalog.lists.store import (
-    EntryExistsError,
-    Lists,
-    ListStore,
-    NoProposalError,
-    UnknownEntryError,
-)
+from artwall.catalog.lists.store import Lists, ListStore
 from artwall.core.addresses import Addressed
 from artwall.core.codes import refused
 from artwall.core.form_input import validated

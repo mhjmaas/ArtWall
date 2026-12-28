@@ -21,6 +21,11 @@ from artwall.catalog.lists.entries import (
     find_entry,
     switched_off,
 )
+from artwall.catalog.lists.exceptions import (
+    EntryExistsError,
+    NoProposalError,
+    UnknownEntryError,
+)
 from artwall.catalog.lists.ids import Entry, find_named, find_shown, forget_unlisted
 from artwall.catalog.lists.proposal import (
     ChosenLists,
@@ -50,23 +55,6 @@ from artwall.catalog.texts.language import shown_language
 from artwall.core.database import connect_database
 
 Lists = dict[ListName, list[ListEntry]]
-
-
-class EntryExistsError(ValueError):
-    """Raised for a name that a list shows already, in some spelling."""
-
-    def __init__(self, list_name: ListName, name: str) -> None:
-        super().__init__(name)
-        self.list_name = list_name
-        self.name = name
-
-
-class UnknownEntryError(LookupError):
-    """Raised for an entry or a suggestion that a list does not have."""
-
-
-class NoProposalError(LookupError):
-    """Raised when no proposal of the Curator waits for the user."""
 
 
 class ListStore:
