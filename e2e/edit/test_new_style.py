@@ -9,6 +9,7 @@ from playwright.sync_api import Browser, Page, expect
 
 from pages.detail import label_of, opened_artwork
 from pages.edit_form import box, button, form, open_form
+from support.waiting import wait_until
 
 CALM: dict[str, Any] = {"reduced_motion": "reduce"}
 PHONE: dict[str, Any] = {
@@ -65,7 +66,8 @@ def test_choosing_to_add_a_style_adds_it_to_the_list(
 
         expect(box(page, "Style")).to_have_value("tonalism")
         expect(form(page).locator(".edit-problem")).to_have_count(0)
-        assert styles(page)["tonalism"] == 0
+        # The field has it before the list does.
+        wait_until(page, lambda: styles(page).get("tonalism") == 0, "it in the list")
 
         button(page, "Save details").click()
 
