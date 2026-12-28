@@ -1,4 +1,7 @@
+import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
+
+const { counted, number } = dutch;
 
 export const nl: typeof en = {
   names: { curator: "Curator", settings: "Instellingen" },
@@ -6,11 +9,14 @@ export const nl: typeof en = {
   ledge: {
     logo: "Artwall, terug naar het begin van de muur",
     search: "Kunst zoeken",
-    searchWorks: (works) => `Zoek in ${works}`,
+    searchWorks: (count) =>
+      `Zoek in ${counted(count, { one: "werk", other: "werken" })}`,
     // There is only room for a short word beside the filters.
     addWords: "Zoek…",
-    filters: (active) => (active > 0 ? `Filters, ${active} aan` : "Filters"),
-    show: (works) => `Toon ${works}`,
+    filters: (active) => 
+      active > 0 ? `Filters, ${number(active)} aan` : "Filters",
+    show: (count) =>
+      `Toon ${counted(count, { one: "werk", other: "werken" })}`,
   },
   menu: {
     outOfDate: "De catalogus is misschien niet bijgewerkt",

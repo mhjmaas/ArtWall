@@ -1,7 +1,7 @@
-import { dutch } from "../writing";
+import { dutch } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 
-const { all, counted, plural } = dutch;
+const { allCounted, plural } = dutch;
 
 export const codes: CodeWords = {
   requests: {
@@ -29,15 +29,15 @@ export const codes: CodeWords = {
     "scan-cancelled": "Het bekijken van je kunstmap is afgebroken.",
     "nothing-missing": "Er ontbreekt niets meer, dus er is niets verwijderd.",
     "other-works-missing": ({ works, copies }) => {
-      const missing = [
-        works && counted(works, { one: "werk", other: "werken" }),
-        copies && counted(copies, { one: "kopie", other: "kopieën" }),
-      ].filter((words) => words !== 0);
+      const missing = allCounted(
+        [works, { one: "werk", other: "werken" }],
+        [copies, { one: "kopie", other: "kopieën" }],
+      );
       const are = plural(works + copies, {
         one: "ontbreekt",
         other: "ontbreken",
       });
-      return `Er ${are} nu ${all(missing)}, dus er is niets verwijderd.`;
+      return `Er ${are} nu ${missing}, dus er is niets verwijderd.`;
     },
   },
   "saved-searches": {

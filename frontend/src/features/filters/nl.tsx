@@ -36,7 +36,7 @@ export const nl: typeof en = {
   active: {
     title: "Filters die aan staan",
     remove: (name) => `Filter ${name} weghalen`,
-    showAll: (count) => `Alle ${count} filters tonen`,
+    showAll: (count) => `Alle ${number(count)} filters tonen`,
     count: (count) => counted(count, { one: "filter", other: "filters" }),
   },
   search: "Kunst zoeken op titel, kunstenaar of pad",

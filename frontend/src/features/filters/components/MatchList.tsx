@@ -12,16 +12,19 @@ export interface RowFocus {
   onFocus: () => void;
 }
 
+export interface ShowAll {
+  name: string;
+  run: () => void;
+}
+
 export interface MatchColumn {
   title: string;
   /** How many there are, of which only the first are rows. Left out when the
    * rows are all of them. */
   total?: number;
   rows: { id: string; content: (focus: RowFocus) => ReactNode }[];
-  /** Go on to all of them. */
-  onShowAll?: () => void;
-  /** Names the way there. */
-  showAll?: string;
+  /** The way to all of them, with its name for screen readers. */
+  showAll?: ShowAll;
   /** Takes more room than the others. */
   wide?: boolean;
   /** Says why there are no rows. */
@@ -70,7 +73,7 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
 
   return (
     <div ref={listRef} className="match-columns" onKeyDown={handleKey}>
-      {columns.map(({ title, total, rows, onShowAll, showAll, wide, error }) => (
+      {columns.map(({ title, total, rows, showAll, wide, error }) => (
         <section
           key={title}
           className="match-column"
@@ -80,10 +83,9 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
             <h3>{title}</h3>
             {total !== undefined && (
               <MatchTotal
-                name={showAll}
                 total={total}
                 shown={rows.length}
-                onShowAll={onShowAll}
+                showAll={showAll}
               />
             )}
           </header>
@@ -105,23 +107,21 @@ export default function MatchList({ columns }: { columns: MatchColumn[] }) {
 }
 
 interface MatchTotalProps {
-  /** What the way to all of them is called. */
-  name?: string;
   total: number;
   shown: number;
-  onShowAll?: () => void;
+  showAll?: ShowAll;
 }
 
 /** How many a column has, which leads to all of them when they do not fit. */
-function MatchTotal({ name, total, shown, onShowAll }: MatchTotalProps) {
+function MatchTotal({ total, shown, showAll }: MatchTotalProps) {
   const { matches } = useMessages(messages);
   const { number } = useMessages(sharedMessages);
-  return total > shown && onShowAll ? (
+  return total > shown && showAll ? (
     <button
       type="button"
       className="text-link"
-      aria-label={name}
-      onClick={onShowAll}
+      aria-label={showAll.name}
+      onClick={showAll.run}
     >
       {matches.all(total)}
     </button>

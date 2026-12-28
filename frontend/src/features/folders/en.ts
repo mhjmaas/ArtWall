@@ -1,7 +1,7 @@
 import { english } from "@/lib/language/writing";
 import type { Folder, KindCounts } from "./api";
 
-const { all, counted, number, plural } = english;
+const { allCounted, counted, number, plural } = english;
 
 export const en = {
   /** How Settings and the first-time setup show the folders. */
@@ -32,15 +32,14 @@ export const en = {
   /** How many works are art, and that the rest is never sent to a model. */
   summary: ({ art, "ai-image": aiImages, other }: KindCounts) => {
     const works = `${counted(art, { one: "work", other: "works" })} of art for the Curator.`;
-    const rest = [
-      aiImages && counted(aiImages, { one: "AI image", other: "AI images" }),
-      other &&
-        counted(other, { one: "other picture", other: "other pictures" }),
-    ].filter((words) => words !== 0);
-    if (rest.length === 0) {
+    const rest = allCounted(
+      [aiImages, { one: "AI image", other: "AI images" }],
+      [other, { one: "other picture", other: "other pictures" }],
+    );
+    if (!rest) {
       return works;
     }
     const are = plural(aiImages + other, { one: "is", other: "are" });
-    return `${works} ${all(rest)} ${are} never sent to a model.`;
+    return `${works} ${rest} ${are} never sent to a model.`;
   },
 };

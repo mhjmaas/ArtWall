@@ -1,7 +1,7 @@
-import { english } from "../writing";
+import { english } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 
-const { all, counted, plural } = english;
+const { allCounted, plural } = english;
 
 /** What each code of the server says. */
 export const codes: CodeWords = {
@@ -29,12 +29,12 @@ export const codes: CodeWords = {
     "scan-cancelled": "Scan cancelled",
     "nothing-missing": "Nothing is missing any more, so nothing was removed.",
     "other-works-missing": ({ works, copies }) => {
-      const missing = [
-        works && counted(works, { one: "work", other: "works" }),
-        copies && counted(copies, { one: "copy", other: "copies" }),
-      ].filter((words) => words !== 0);
+      const missing = allCounted(
+        [works, { one: "work", other: "works" }],
+        [copies, { one: "copy", other: "copies" }],
+      );
       const are = plural(works + copies, { one: "is", other: "are" });
-      return `${all(missing)} ${are} missing now, so nothing was removed.`;
+      return `${missing} ${are} missing now, so nothing was removed.`;
     },
   },
   "saved-searches": {

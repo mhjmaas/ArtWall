@@ -1,7 +1,7 @@
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { ago, all, counted, plural } = dutch;
+const { ago, allCounted, plural } = dutch;
 
 const capitalized = (words: string) =>
   words.charAt(0).toUpperCase() + words.slice(1);
@@ -52,33 +52,23 @@ export const nl: typeof en = {
       const ofWorks = works
         ? { one: "kopie van een ander werk", other: "kopieën van andere werken" }
         : { one: "kopie van een werk", other: "kopieën van werken" };
-      const what = all(
-        [
-          works && counted(works, { one: "werk", other: "werken" }),
-          copies && counted(copies, ofWorks),
-        ].filter((words) => words !== 0),
+      const what = allCounted(
+        [works, { one: "werk", other: "werken" }],
+        [copies, ofWorks],
       );
       return plural(works + copies, {
-        one: `Er ontbreekt ${what}. Artwall bewaart wat het erover weet, voor als het terug is.`,
+        one: `Er ontbreekt ${what}. Artwall bewaart wat het erover weet, voor als ${works ? "het" : "die"} terug is.`,
         other: `Er ontbreken ${what}. Artwall bewaart wat het erover weet, voor als ze terug zijn.`,
       });
     },
     remove: "Definitief verwijderen",
     removing: "Wordt verwijderd…",
     question: ({ works, copies }) => {
-      const what = [
-        works &&
-          counted(works, {
-            one: "ontbrekend werk",
-            other: "ontbrekende werken",
-          }),
-        copies &&
-          counted(copies, {
-            one: "ontbrekende kopie",
-            other: "ontbrekende kopieën",
-          }),
-      ].filter((words) => words !== 0);
-      return `${all(what)} definitief verwijderen?`;
+      const what = allCounted(
+        [works, { one: "ontbrekend werk", other: "ontbrekende werken" }],
+        [copies, { one: "ontbrekende kopie", other: "ontbrekende kopieën" }],
+      );
+      return `${what} definitief verwijderen?`;
     },
     warning: ({ works, copies }) =>
       [

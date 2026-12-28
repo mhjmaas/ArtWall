@@ -38,7 +38,7 @@ export const en = {
   active: {
     title: "Active filters",
     remove: (name: string) => `Remove filter ${name}`,
-    showAll: (count: number) => `Show all ${count} filters`,
+    showAll: (count: number) => `Show all ${number(count)} filters`,
     count: (count: number) =>
       counted(count, { one: "filter", other: "filters" }),
   },

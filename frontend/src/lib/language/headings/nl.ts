@@ -1,8 +1,8 @@
 import type { HeadingFilter } from "@/lib/headingFilters";
 import { folderName, pathLabel } from "@/lib/folderPaths";
 import type { Period } from "@/lib/periods";
-import { isDecade, nl as labels } from "../labels/nl";
-import { dutch } from "../writing";
+import { isDecade, nl as labels } from "@/lib/language/labels/nl";
+import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
 /** Name a few things, as in "Boten, Havens of 4 andere". */
@@ -92,7 +92,10 @@ function title(filter: HeadingFilter): string {
 function phrase(filter: HeadingFilter): string {
   switch (filter.by) {
     case "status":
-      return few(filter.chosen.map((status) => STATUS_IN_SENTENCE[status]));
+      return dutch.eitherOf(
+        filter.chosen.map((status) => STATUS_IN_SENTENCE[status]),
+        (others) => `met ${others} andere statussen`,
+      );
     case "kind":
       return `alleen ${few(filter.chosen.map((kind) => KIND_IN_SENTENCE[kind]))}`;
     case "folder":

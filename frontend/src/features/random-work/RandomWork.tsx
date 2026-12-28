@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import IconButton from "@/components/IconButton";
-import { messages } from "./messages";
+import { messages, type RandomWords } from "./messages";
 import type { RandomProblem, RandomWork } from "./useRandomWork";
 import { ErrorNotice } from "@/components/WallMessage";
 import { useMessages } from "@/hooks/useMessages";
@@ -13,7 +13,7 @@ interface RandomProps {
 
 function problemWords(
   problem: RandomProblem,
-  { noneLeft, notChosen }: (typeof messages)["en"],
+  { noneLeft, notChosen }: RandomWords,
   sharedWords: SharedMessages,
 ): string {
   return problem === "none-left"

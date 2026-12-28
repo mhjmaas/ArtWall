@@ -20,7 +20,7 @@ export const nl: typeof en = {
     add: "Favoriet",
     added: "Favoriet",
     notUpdated: (why) =>
-      `De favoriet kon niet worden opgeslagen. Probeer het opnieuw. ${why}`,
+      `De favoriet kon niet worden opgeslagen. ${why}`,
   },
   beside: {
     name: "Werken hiernaast",

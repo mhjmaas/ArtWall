@@ -1,4 +1,4 @@
-import { english } from "../writing";
+import { english } from "@/lib/language/writing";
 
 const { counted } = english;
 

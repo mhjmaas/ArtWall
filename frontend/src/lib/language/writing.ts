@@ -13,6 +13,9 @@ export interface Writing {
   plural: (count: number, forms: Forms) => string;
   /** A number with what is counted, as in "3,902 works". */
   counted: (count: number, forms: Forms) => string;
+  /** The same for several things, without those that there are none of, as in
+   * "3 works and 1 copy". */
+  allCounted: (...things: [count: number, forms: Forms][]) => string;
   /** As in "Klimt, Monet or Degas". */
   either: (names: string[]) => string;
   /** The same for any number of names, each only once. When there are more than fit, the
@@ -66,10 +69,18 @@ function writingIn(locale: string): Writing {
   const number = (value: number) => numbers.format(value);
   const plural = (count: number, forms: Forms) =>
     forms[rules.select(count)] ?? forms.other;
+  const counted = (count: number, forms: Forms) =>
+    `${number(count)} ${plural(count, forms)}`;
   return {
     number,
     plural,
-    counted: (count, forms) => `${number(count)} ${plural(count, forms)}`,
+    counted,
+    allCounted: (...things) =>
+      all.format(
+        things
+          .filter(([count]) => count > 0)
+          .map(([count, forms]) => counted(count, forms)),
+      ),
     either: (names) => either.format(names),
     eitherOf: (names, others, most = MOST_NAMES) => {
       const different = [...new Set(names)];

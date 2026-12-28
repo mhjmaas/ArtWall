@@ -12,8 +12,9 @@ from pydantic import BaseModel
 
 from artwall.catalog.active_filters import ActiveFilters
 from artwall.catalog.collection_filters import InvalidCollectionFilter
+from artwall.catalog.exceptions import AfterNotOnWallError
 from artwall.catalog.grouping import Grouping
-from artwall.catalog.store import AfterNotOnWallError, Catalog
+from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
 from artwall.core.codes import refused
 from artwall.wall.dependencies import active_filters
@@ -56,7 +57,7 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         group: Grouping = "folder",
     ) -> dict[str, Any]:
         if offset is not None and after is not None:
-            raise refused(422, "after-not-accepted")
+            raise refused(422, "not-accepted")
         try:
             page = catalog.snapshot_page(limit, offset, filters, after, group)
         except InvalidCollectionFilter as error:

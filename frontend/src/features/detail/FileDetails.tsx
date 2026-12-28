@@ -3,10 +3,10 @@ import type { Artwork } from "@/lib/api";
 import { displayedSize } from "@/lib/artworkShape";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { messages } from "./messages";
+import { messages, type DetailWords } from "./messages";
 import type { CompleteArtwork, Place } from "@/lib/completeArtwork";
 
-type FileWords = (typeof messages)["en"]["file"];
+type FileWords = DetailWords["file"];
 
 function dimensionsLabel(artwork: Artwork, words: FileWords): string {
   const size = displayedSize(artwork);

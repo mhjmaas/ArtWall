@@ -64,7 +64,7 @@ export default function WallLedge({
   if (active > 0) {
     placeholder = ledge.addWords;
   } else if (state.catalogTotal) {
-    placeholder = ledge.searchWorks(works(state.catalogTotal));
+    placeholder = ledge.searchWorks(state.catalogTotal);
   }
 
   // While new results load, the number before them is closer than none.
@@ -76,7 +76,7 @@ export default function WallLedge({
   const logoOnWall = scroll.showsLogo && (scroll.hang !== null || state.loading);
   // Then there is nothing to step closer to or to choose from.
   const hasNoArt = state.catalogTotal === 0;
-  const matches = works(matchesRef.current);
+  const matches = matchesRef.current;
 
   return (
     <div className={`wall-ledge ledge ${drawer.open ? "wall-ledge-finding" : ""}`}>
@@ -112,7 +112,7 @@ export default function WallLedge({
             {ledge.show(matches)}
           </button>
           <p className="sr-only" role="status">
-            {matches}
+            {works(matches)}
           </p>
         </>
       ) : (

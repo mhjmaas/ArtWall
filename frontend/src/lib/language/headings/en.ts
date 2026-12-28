@@ -1,8 +1,8 @@
 import type { HeadingFilter } from "@/lib/headingFilters";
 import { folderName, pathLabel } from "@/lib/folderPaths";
 import type { Period } from "@/lib/periods";
-import { en as labels, isDecadeOrCentury } from "../labels/en";
-import { english } from "../writing";
+import { en as labels, isDecadeOrCentury } from "@/lib/language/labels/en";
+import { english } from "@/lib/language/writing";
 
 /** Name a few, as in "Boats, Harbors or 4 others". */
 const few = (names: string[], most?: number) =>

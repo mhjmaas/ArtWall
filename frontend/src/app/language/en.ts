@@ -1,3 +1,7 @@
+import { english } from "@/lib/language/writing";
+
+const { counted, number } = english;
+
 /** What the screens say that put the features together. */
 export const en = {
   names: { curator: "Curator", settings: "Settings" },
@@ -5,11 +9,13 @@ export const en = {
   ledge: {
     logo: "Artwall, back to the start of the wall",
     search: "Search artwork",
-    searchWorks: (works: string) => `Search ${works}`,
+    searchWorks: (count: number) =>
+      `Search ${counted(count, { one: "work", other: "works" })}`,
     addWords: "Add words",
     filters: (active: number) =>
-      active > 0 ? `Filters, ${active} on` : "Filters",
-    show: (works: string) => `Show ${works}`,
+      active > 0 ? `Filters, ${number(active)} on` : "Filters",
+    show: (count: number) =>
+      `Show ${counted(count, { one: "work", other: "works" })}`,
   },
   menu: {
     outOfDate: "The catalog may be out of date",

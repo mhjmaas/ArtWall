@@ -10,7 +10,6 @@ from fastapi.testclient import TestClient
     "asked",
     [
         {"after": "gone"},
-        {"after": "gone", "offset": 1},
         {"after": "gone", "group": "tag"},
     ],
 )
@@ -20,6 +19,12 @@ def test_a_wall_goes_on_only_after_a_work_on_it(
     response = client.get("/api/art", params=asked)
     assert response.status_code == 422
     assert response.json()["detail"] == {"code": "after-not-accepted", "values": {}}
+
+
+def test_a_page_starts_at_one_place(client: TestClient) -> None:
+    response = client.get("/api/art", params={"after": "gone", "offset": 1})
+    assert response.status_code == 422
+    assert response.json()["detail"] == {"code": "not-accepted", "values": {}}
 
 
 @pytest.mark.parametrize("asked", ["position", "random", "sections"])

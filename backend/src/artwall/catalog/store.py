@@ -21,6 +21,7 @@ from artwall.catalog.curators_art import CuratorsArt
 from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
 from artwall.catalog.edit import spelled_as_listed as spelled
 from artwall.catalog.emptying import empty_database
+from artwall.catalog.exceptions import AfterNotOnWallError
 from artwall.catalog.file_names import FileNameStore
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.publishing import publish_scan
@@ -67,11 +68,6 @@ from artwall.catalog.snapshot import (
 )
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.core.database import connect_database
-
-
-class AfterNotOnWallError(ValueError):
-    """Raised when a page cannot start after an artwork, because that hangs nowhere, or
-    can hang in several places."""
 
 
 @dataclass(frozen=True)

@@ -1,7 +1,7 @@
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { all, counted, number, plural } = dutch;
+const { allCounted, counted, number, plural } = dutch;
 
 export const nl: typeof en = {
   part: {
@@ -28,19 +28,14 @@ export const nl: typeof en = {
       .join(", "),
   summary: ({ art, "ai-image": aiImages, other }) => {
     const works = `${counted(art, { one: "kunstwerk", other: "kunstwerken" })} voor de Curator.`;
-    const rest = [
-      aiImages &&
-        counted(aiImages, { one: "AI-afbeelding", other: "AI-afbeeldingen" }),
-      other &&
-        counted(other, {
-          one: "overige afbeelding",
-          other: "overige afbeeldingen",
-        }),
-    ].filter((words) => words !== 0);
-    if (rest.length === 0) {
+    const rest = allCounted(
+      [aiImages, { one: "AI-afbeelding", other: "AI-afbeeldingen" }],
+      [other, { one: "overige afbeelding", other: "overige afbeeldingen" }],
+    );
+    if (!rest) {
       return works;
     }
     const go = plural(aiImages + other, { one: "gaat", other: "gaan" });
-    return `${works} ${all(rest)} ${go} nooit naar een model.`;
+    return `${works} ${rest} ${go} nooit naar een model.`;
   },
 };

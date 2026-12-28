@@ -184,7 +184,10 @@ def test_kinds_statuses_favorites_and_a_search() -> None:
                 "Match not confirmed, Checked by you or 2 others",
                 "match not confirmed, checked by you or 2 others",
                 "Match niet bevestigd, door jou nagekeken of 2 andere",
-                "met een match die niet bevestigd is, door jou nagekeken of 2 andere",
+                (
+                    "met een match die niet bevestigd is, door jou nagekeken"
+                    " of met 2 andere statussen"
+                ),
             ),
             "{ favoritesOnly: true }": (
                 "Favorites",

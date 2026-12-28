@@ -38,6 +38,9 @@ What holds for every language comes first, and then what Dutch makes of it.
 | Art, AI image, Other | **Kunst**, **AI-afbeelding**, **Overig** |
 | artist | **Kunstenaar** |
 | source, lookup | "Deze **bronnen** doorzoeken", "**Opzoeken**" |
+| kind, Kind and status, Curation | "**Soort**", "**Soort en status**", "**Curatie**" |
+| Dimensions, Format, Places of a file | "**Afmetingen**", "**Formaat**", "**Plekken**" |
+| sidecar | "de **sidecars** die erbij horen" |
 | File details, Hide file details | "**Over het bestand**", "**Bestand verbergen**" |
 | Add details, on a label | "**Aanvullen**", because "Gegevens toevoegen" does not fit beside the file |
 | Curator's notes, What it did | "**Notities van de Curator**", and only "Notities" on a label, where there is no room for more. "Wat de Curator deed" |

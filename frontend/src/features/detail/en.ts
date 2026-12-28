@@ -15,7 +15,7 @@ export const en = {
     add: "Favorite",
     added: "Favorited",
     notUpdated: (why: string) =>
-      `Favorite could not be updated. Try again. ${why}`,
+      `Favorite could not be updated. ${why}`,
   },
   beside: {
     name: "Artworks beside this one",

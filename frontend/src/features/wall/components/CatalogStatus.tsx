@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import MissingWorks from "./MissingWorks";
 import RescanButton from "./RescanButton";
-import { messages } from "@/features/wall/messages";
+import { messages, type WallWords } from "@/features/wall/messages";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages, type SharedMessages } from "@/lib/language/messages";
 import { scanProblemText } from "@/lib/wallProblems";
@@ -14,7 +14,7 @@ const UNITS = [
   ["minute", MINUTE],
 ] as const;
 
-type CatalogWords = (typeof messages)["en"]["catalog"];
+type CatalogWords = WallWords["catalog"];
 
 /** Say how long ago the art was looked through, as in "Checked 12 minutes ago". */
 function checkedWords(at: number, now: number, words: CatalogWords): string {

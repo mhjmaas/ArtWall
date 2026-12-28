@@ -106,8 +106,10 @@ export function matchColumns({
     title: words.tabs.names[kind],
     total,
     rows,
-    onShowAll: () => onShowAll(kind),
-    showAll: words.matches.showAll(total, kind),
+    showAll: {
+      name: words.matches.showAll(total, kind),
+      run: () => onShowAll(kind),
+    },
   });
   const columns = [
     columnOf(
