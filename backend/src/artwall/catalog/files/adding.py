@@ -23,12 +23,10 @@ from artwall.catalog.files.exceptions import (
     KnownOtherwiseError,
 )
 from artwall.catalog.files.finishing import finished
-from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.hanging import hang
 from artwall.catalog.files.new_file import NewFile
 from artwall.catalog.files.returning import KnownWork, bring_back, find_known
-from artwall.catalog.files.table import read_places
-from artwall.catalog.filters.conditions import Condition, file_is_inside
+from artwall.catalog.files.table import known_names, read_places
 from artwall.catalog.folder_marks import (
     UNMARKED_ROOT,
     apply_folder_marks,
@@ -82,7 +80,7 @@ class ArtAdder:
         the missing work that is to return there."""
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
-            return _known_names(connection, folder, returning)
+            return known_names(connection, folder, _id_of(returning))
 
     def told_by(self, picture: Path, name: str) -> ToldDetails:
         """Return the details that a picture and its name tell, as a scan would read
@@ -118,7 +116,7 @@ class ArtAdder:
             if returns != (returning is not None):
                 raise KnownOtherwiseError
             edit = _with_folder_marked(connection, file, edit, holds, returning)
-            known = _known_names(connection, file.folder, returning)
+            known = known_names(connection, file.folder, _id_of(returning))
             for name in file.free_names(known):
                 connection.execute("SAVEPOINT under_this_name")
                 work = _hang(connection, file, name, edit, returning)
@@ -133,21 +131,8 @@ class ArtAdder:
         raise FileExistsError(f"No name is free in {file.folder}")
 
 
-def _known_names(
-    connection: sqlite3.Connection, folder: str, returning: KnownWork | None
-) -> set[str]:
-    # A file that was just deleted is still a work until the next scan.
-    inside = (
-        file_is_inside([folder])
-        if folder
-        else Condition("missing = 0 AND instr(relative_path, '/') = 0")
-    )
-    paths = connection.execute(
-        f"SELECT relative_path FROM artwork_files WHERE {inside.sql}"
-        " AND artwork_id IS NOT ?",
-        (*inside.values, returning and returning.work.id),
-    )
-    return {path.rpartition("/")[2] for (path,) in paths if parent_of(path) == folder}
+def _id_of(returning: KnownWork | None) -> str | None:
+    return None if returning is None else returning.work.id
 
 
 def _with_folder_marked(

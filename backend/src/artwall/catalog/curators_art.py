@@ -10,20 +10,19 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from artwall.art_root.file_names import NamedWork, read_file_names, title_fallback
-from artwall.artworks.origins import OriginField
-from artwall.artworks.record import ArtworkKind, ArtworkRecord
+from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key, search_paths
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition, all_of, any_of
 from artwall.catalog.folder_marks import OWN_KIND, mark_of, read_marks
+from artwall.catalog.known_to_curator import MarkIn, known_to_curator
 from artwall.catalog.lists.ids import find_entries
 from artwall.catalog.lists.on_works import EntriesInRow
 from artwall.catalog.queries import (
@@ -38,9 +37,6 @@ from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.wall.sections import FolderSection
 from artwall.core.database import connect_database
-
-MarkIn = Callable[[str], ArtworkKind | None]
-"""Returns what a folder is marked as, or the nearest one around it."""
 
 
 @dataclass(frozen=True)
@@ -111,48 +107,6 @@ class CuratorsArt:
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
             return read_known_artists(connection, without)
-
-
-def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:
-    """Return a work of art with only what the Curator may know of it.
-
-    When no present file is in an art folder, it gets the place where the work hangs if
-    the user chose the kind of the work itself, and otherwise none."""
-    present = [place for place in record.places if not place.missing]
-    places = [place for place in present if place.mark == "art"]
-    if not places and "kind" in record.origins.fields:
-        places = present[:1]
-    paths = [place.relative_path for place in places]
-    told = read_file_names(paths)
-
-    def may_know(field: OriginField) -> bool:
-        path = record.names_read.get(field)
-        return (
-            path is None
-            # Somebody filled it in since.
-            or field in record.origins.fields
-            or path in paths
-            or mark_in(parent_of(path)) == "art"
-        )
-
-    known = replace(
-        record, places=tuple(places), relative_path=paths[0] if paths else ""
-    )
-    if not may_know("title"):
-        known = _with_title(known, told)
-    if not may_know("artist"):
-        known = replace(known, artist=told.artist if told else None)
-    if not may_know("year"):
-        known = replace(known, year=told.year if told else None)
-    return known
-
-
-def _with_title(record: ArtworkRecord, told: NamedWork | None) -> ArtworkRecord:
-    """Return a work with the title that the names of its known files tell."""
-    if told is not None:
-        return replace(record, title=told.title, title_from_name=False)
-    first = title_fallback(record.relative_path) if record.places else ""
-    return replace(record, title=first, title_from_name=True)
 
 
 def _marks(connection: sqlite3.Connection) -> MarkIn:
