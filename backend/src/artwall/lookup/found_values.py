@@ -12,7 +12,7 @@ from pydantic_core import PydanticCustomError
 from artwall.artworks.origins import FILE, Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import name_key
-from artwall.catalog.edit import EditedFields
+from artwall.catalog.saving.edit import EditedFields
 from artwall.core.form_input import tidy_text
 from artwall.lookup.recent_results import FoundResult, RecentResults
 

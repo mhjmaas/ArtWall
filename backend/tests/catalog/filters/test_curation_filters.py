@@ -8,8 +8,8 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import Origins
-from artwall.catalog.curation import Curation
-from artwall.catalog.edit import ArtworkEdit, EditedFields
+from artwall.catalog.saving.curation import Curation
+from artwall.catalog.saving.edit import ArtworkEdit, EditedFields
 from artwall.catalog.snapshot import advance_snapshot
 from support.edit_requests import SUNSET, detail
 

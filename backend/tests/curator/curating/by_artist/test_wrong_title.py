@@ -9,7 +9,7 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
 from artwall.core.codes import told
 from artwall.curator.curator import PICTURES_OFF
 from artwall.curator.store import ModelStore

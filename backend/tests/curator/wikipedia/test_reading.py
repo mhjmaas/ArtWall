@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import Choices
+from artwall.catalog.saving.choices import Choices
 from artwall.core.codes import told
 from artwall.curator.tools import describing
 from artwall.lookup.exceptions import SourceError

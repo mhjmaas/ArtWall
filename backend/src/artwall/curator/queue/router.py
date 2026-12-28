@@ -10,9 +10,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Depends
 from fastapi.responses import StreamingResponse
 
-from artwall.catalog.choices import chosen
-from artwall.catalog.curation import NotArtError
 from artwall.catalog.filters.active import ActiveFilters
+from artwall.catalog.saving.choices import chosen
+from artwall.catalog.saving.curation import NotArtError
 from artwall.core.codes import refused
 from artwall.core.form_input import validated
 from artwall.core.status_feed import EVENT_HEADERS, events

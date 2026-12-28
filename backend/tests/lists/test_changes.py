@@ -12,7 +12,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import Origin
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan

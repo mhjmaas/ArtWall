@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import Choices
+from artwall.catalog.saving.choices import Choices
 from artwall.core.codes import told
 from support.curating import curated, details, found, looking_at, saving, searching
 from support.evidence import evidence_of, tell_nothing

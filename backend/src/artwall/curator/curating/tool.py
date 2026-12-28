@@ -14,8 +14,8 @@ from dataclasses import dataclass, field, replace
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
-from artwall.catalog.choices import EVERYTHING, Choices
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.choices import EVERYTHING, Choices
+from artwall.catalog.saving.curation import Curation
 from artwall.core.codes import told
 from artwall.curator.curating.asking_again import (
     AskedAgain,

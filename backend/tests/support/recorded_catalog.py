@@ -76,7 +76,7 @@ def _record(folder: Path) -> None:
     from fastapi.testclient import TestClient
 
     from artwall.app import create_app
-    from artwall.catalog.curation import Curation
+    from artwall.catalog.saving.curation import Curation
     from artwall.catalog.schema import STRUCTURE_VERSION
     from artwall.core.config import Settings
     from support.client import wait_for_initial_scan

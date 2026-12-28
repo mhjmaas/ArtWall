@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import Any
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.edit import ArtworkEdit, EditedFields
+from artwall.catalog.saving.edit import ArtworkEdit, EditedFields
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
 from artwall.core.form_input import refused_field, validated

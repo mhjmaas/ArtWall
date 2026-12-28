@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
 from artwall.curator import workbench
 from artwall.curator.exceptions import CouldNotError
 from artwall.curator.steps import UNREADABLE, artist_not_listed

@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.catalog.choices import EVERYTHING, Choices, chosen
-from artwall.catalog.curation import Curation
-from artwall.catalog.edit import ArtworkEdit
+from artwall.catalog.saving.choices import EVERYTHING, Choices, chosen
+from artwall.catalog.saving.curation import Curation
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
 from support.queue_runs import art_catalog, give_up

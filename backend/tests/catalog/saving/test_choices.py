@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from artwall.catalog.choices import (
+from artwall.catalog.saving.choices import (
     EVERYTHING,
     FIRST_LOOK,
     Choices,

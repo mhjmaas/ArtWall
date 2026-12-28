@@ -23,8 +23,8 @@ from pathlib import Path
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.filters.active import NO_FILTERS
+from artwall.catalog.saving.curation import Curation, apply_curation
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
 from artwall.curator.connection import Limits

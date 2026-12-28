@@ -13,18 +13,12 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Protocol
 
-from artwall.art_root.file_names import title_fallback
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.catalog.edit import (
-    ArtworkEdit,
-    add_to_lists,
-    spelled_as_listed,
-    with_changes,
-)
 from artwall.catalog.file_names import is_reading
+from artwall.catalog.files.finishing import finished
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.hanging import hang
 from artwall.catalog.files.returning import KnownWork, bring_back, find_known
@@ -43,6 +37,12 @@ from artwall.catalog.lists.from_files import add_names_in_use, tags_following_li
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
 from artwall.catalog.queue.entries import tidy, was_started
+from artwall.catalog.saving.edit import (
+    ArtworkEdit,
+    add_to_lists,
+    spelled_as_listed,
+    with_changes,
+)
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
@@ -255,7 +255,7 @@ def _hang_new(
         raise KindNotChosenError
     folder_kind = mark or UNMARKED_ROOT
     work = replace(file.described_as(name), folder_kind=folder_kind, kind=folder_kind)
-    work = _finished(with_changes(work, spelled_as_listed(connection, work, edit)))
+    work = finished(with_changes(work, spelled_as_listed(connection, work, edit)))
     for tag in work.tags:
         if tag not in work.origins.tags:
             add_entry(
@@ -281,7 +281,7 @@ def _hang_again(
         nonlocal is_changed
         work = with_changes(before, spelled_as_listed(connection, before, edit))
         is_changed = work != before
-        return _finished(work) if is_changed else before
+        return finished(work) if is_changed else before
 
     work = bring_back(connection, file.described_as(name), change)
     marks = {place.mark for place in read_places(connection, [work.id])[work.id]}
@@ -296,39 +296,6 @@ def _hang_again(
         add_to_lists(connection, work)
     tidy(connection)
     return work
-
-
-def _finished(work: ArtworkRecord) -> ArtworkRecord:
-    """Return a work as it is saved after the user filled in the form."""
-    work = _called_after_file(work)
-    if not _is_all_filled_in(work):
-        return work
-    return replace(work, curation_status="checked-by-you", match_not_confirmed=False)
-
-
-def _called_after_file(work: ArtworkRecord) -> ArtworkRecord:
-    """Give a work without a title the name of its file, as a scan does, and forget that
-    a name told what the user changed since."""
-    names_read = {
-        field: path
-        for field, path in work.names_read.items()
-        if field not in work.origins.fields
-    }
-    if work.title:
-        return replace(work, names_read=names_read)
-    if "title" not in work.origins.fields:
-        names_read["title"] = work.relative_path
-    return replace(
-        work,
-        title=title_fallback(work.relative_path),
-        title_from_name=True,
-        names_read=names_read,
-    )
-
-
-def _is_all_filled_in(work: ArtworkRecord) -> bool:
-    """Tell whether the Curator would have nothing to find, wherever it came from."""
-    return bool(work.artist and work.year and work.style and work.description)
 
 
 def _take_missing_copies(connection: sqlite3.Connection, work: ArtworkRecord) -> None:

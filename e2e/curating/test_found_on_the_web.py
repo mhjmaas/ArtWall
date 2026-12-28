@@ -11,7 +11,7 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 from artwall.artworks.origins import Origin
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
 from pages.curator_notes import not_confirmed, open_notes, status

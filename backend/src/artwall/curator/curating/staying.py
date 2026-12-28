@@ -8,8 +8,8 @@ from collections.abc import Collection
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
-from artwall.catalog.choices import Choices, Part
-from artwall.catalog.curation import Curated, why_it_stays
+from artwall.catalog.saving.choices import Choices, Part
+from artwall.catalog.saving.what_stays import Curated, why_it_stays
 from artwall.curator.curating.texts import listed
 
 FIELDS: tuple[OriginField, ...] = ("title", "artist", "year", "description", "style")

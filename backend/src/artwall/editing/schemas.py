@@ -8,7 +8,7 @@ from typing import get_args
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.catalog.edit import FIRST_YEAR, LAST_YEAR, MAX_LENGTHS
+from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR, MAX_LENGTHS
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 from artwall.lookup.found_values import FoundInput

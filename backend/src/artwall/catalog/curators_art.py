@@ -19,7 +19,6 @@ from artwall.art_root.file_names import NamedWork, read_file_names, title_fallba
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import search_paths
-from artwall.catalog.artists import KnownArtists, read_known_artists
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
@@ -32,6 +31,7 @@ from artwall.catalog.queries import (
     summarize_matches,
 )
 from artwall.catalog.saved_searches import SavedSearchStore
+from artwall.catalog.saving.artists import KnownArtists, read_known_artists
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.wall.sections import FolderSection

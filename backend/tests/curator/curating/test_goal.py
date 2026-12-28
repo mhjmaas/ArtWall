@@ -8,7 +8,7 @@ from itertools import chain, combinations, product
 
 import pytest
 
-from artwall.catalog.choices import PARTS, Choices
+from artwall.catalog.saving.choices import PARTS, Choices
 from artwall.curator.curating.goal import goal_of
 from artwall.curator.curating.task import SOURCE_TOOLS, WEB_TOOLS
 from artwall.curator.task import PLAIN_NAMES

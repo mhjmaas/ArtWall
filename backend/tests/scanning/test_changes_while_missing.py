@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.curation import Curation, Suggested
+from artwall.catalog.saving.curation import Curation, Suggested
 from artwall.catalog.store import Catalog
 from support.client import rescan
 from support.curator_runs import mark_folders

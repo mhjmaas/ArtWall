@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from support.client import rescan
 from support.copies import copy_to
 from support.edit_requests import BLUE_RAY, detail

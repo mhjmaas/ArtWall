@@ -9,7 +9,7 @@ from artwall.art_root.metadata import ImageMetadata
 from artwall.art_root.new_picture import ToldDetails
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.edit import ArtworkEdit
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.editing.details import checked_details
 from artwall.lookup.recent_results import RecentResults

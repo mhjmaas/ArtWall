@@ -19,7 +19,7 @@ from typing import Any, Literal
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.choices import Choices
+from artwall.catalog.saving.choices import Choices
 from artwall.curator.curating.matching.overruled import overruled
 from artwall.curator.curating.search_words import artist_of, searches_for
 from artwall.curator.curating.staying import may_change

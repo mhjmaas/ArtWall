@@ -9,7 +9,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 
 from artwall.artworks.record import Candidate
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
 from support.edit_requests import detail, save
 from support.fake_source import Museum

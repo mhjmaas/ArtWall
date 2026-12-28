@@ -5,20 +5,20 @@ from __future__ import annotations
 
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
-from typing import Literal
 
 from artwall.artworks.origins import CURATOR, FILE, Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate, CurationStatus
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.choices import EVERYTHING, Choices, Part
+from artwall.catalog.saving.choices import EVERYTHING, Choices
+from artwall.catalog.saving.what_stays import (
+    Curated,
+    is_a_source,
+    is_users,
+    why_it_stays,
+)
 from artwall.core.codes import ToldCode
 
-Curated = Literal["curated", "unable-to-match"]
-# Why a field stays as it is: the Curator does not look at this part, the user filled
-# it in or cleared it, it is a description from the file, only what is missing is
-# filled in, or it came from a source and there is no new match.
-WhyItStays = Literal["not-looked-at", "user", "file", "not-missing", "no-match"]
 # What a work keeps when a new run finds no match.
 KEPT_STATUSES: tuple[CurationStatus, ...] = ("curated", "checked-by-you")
 
@@ -69,12 +69,6 @@ class Curation:
     suggestions: tuple[Suggested, ...] = ()
     # What Artwall tells below the notes.
     artwalls_notes: tuple[ToldCode, ...] = ()
-
-
-def _users_value(record: ArtworkRecord, name: OriginField) -> bool:
-    """Tell whether the user filled in or cleared a field."""
-    origin = record.origins.fields.get(name)
-    return origin is not None and origin.type == "user"
 
 
 def _added(
@@ -166,47 +160,6 @@ def _without_the_curators(
     )
 
 
-def _from_a_source(record: ArtworkRecord, name: OriginField) -> bool:
-    """Tell whether a value came from a source, also through the Curator, which
-    only a new match replaces."""
-    return _is_a_source(record.origins.fields.get(name, FILE))
-
-
-def _is_a_source(origin: Origin) -> bool:
-    return origin.type == "source" or (origin.type == "curator" and bool(origin.name))
-
-
-def _missing(record: ArtworkRecord, name: OriginField) -> bool:
-    return getattr(record, name) in (None, "")
-
-
-def _part_of(name: OriginField) -> Part:
-    return "style" if name == "style" else "details"
-
-
-def why_it_stays(
-    record: ArtworkRecord, name: OriginField, choices: Choices, status: Curated
-) -> WhyItStays | None:
-    """Tell why a new value for a field would not be saved, or None when it would:
-    the one rule for what stays, by what the work has now, what the Curator was to
-    look at, and whether it found a match."""
-    part = _part_of(name)
-    if part not in choices.parts:
-        return "not-looked-at"
-    if _users_value(record, name):
-        return "user"
-    missing = _missing(record, name)
-    from_file = not missing and record.origins.fields.get(name, FILE) == FILE
-    if name == "description" and from_file:
-        return "file"
-    found_by_user = part in choices.keeps_found and _from_a_source(record, name)
-    if (part not in choices.again or found_by_user) and not missing:
-        return "not-missing"
-    if status != "curated" and _from_a_source(record, name):
-        return "no-match"
-    return None
-
-
 def _status(
     earlier: CurationStatus, curation: Curation, choices: Choices
 ) -> CurationStatus:
@@ -234,10 +187,10 @@ def _match_not_confirmed(
     kept = [
         (name, origin)
         for name, origin in record.origins.fields.items()
-        if name not in saved and _is_a_source(origin)
+        if name not in saved and is_a_source(origin)
     ]
     if curation.match_not_confirmed:
-        adds = any(_is_a_source(origin) for _, origin in saved.values())
+        adds = any(is_a_source(origin) for _, origin in saved.values())
         return adds or not kept or record.match_not_confirmed
     # Two works can have the same title and artist, so each detail that stays has to be
     # from the confirmed match, or say the same as it.
@@ -294,7 +247,7 @@ def with_suggested(
     user added it to the lists: a style where it has none, and a tag or collection
     unless the user removed it. The user's values stay, as always."""
     if list_name == "style":
-        if record.style is not None or _users_value(record, "style"):
+        if record.style is not None or is_users(record, "style"):
             return record
         return _with_new_values(record, {"style": (name, CURATOR)}, {}, {})
     new = {name: CURATOR}

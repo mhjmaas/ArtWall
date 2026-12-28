@@ -10,7 +10,7 @@ import pytest
 from fastapi import HTTPException
 
 from artwall.artworks.origins import Origin
-from artwall.catalog.edit import ArtworkEdit
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.core.codes import ToldCode, told
 from artwall.editing.details import checked_details

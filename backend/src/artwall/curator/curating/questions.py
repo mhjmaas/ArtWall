@@ -18,8 +18,9 @@ from fastapi.concurrency import run_in_threadpool
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
-from artwall.catalog.curation import Curation, apply_curation, why_it_stays
 from artwall.catalog.lists.store import Lists
+from artwall.catalog.saving.curation import Curation, apply_curation
+from artwall.catalog.saving.what_stays import why_it_stays
 from artwall.curator.curating.artist_names import WhichArtist
 from artwall.curator.curating.checking import Checked, Work
 from artwall.curator.curating.choosing import may_use

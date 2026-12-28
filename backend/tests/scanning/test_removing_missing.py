@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 from httpx import Response
 
 from artwall.art_root.scanner import scan_art_root
-from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.missing import Missing, OtherWorksMissingError
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.core.config import Settings
 from artwall.scanning.lifecycle import ScanManager

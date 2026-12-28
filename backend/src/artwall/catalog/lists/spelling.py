@@ -9,8 +9,8 @@ from dataclasses import replace
 from typing import TypeVar
 
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.curation import Curation
 from artwall.catalog.lists.entries import find_entry
+from artwall.catalog.saving.curation import Curation
 
 T = TypeVar("T")
 

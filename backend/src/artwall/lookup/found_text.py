@@ -6,7 +6,7 @@ import re
 import unicodedata
 from html.parser import HTMLParser
 
-from artwall.catalog.edit import FIRST_YEAR, LAST_YEAR
+from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR
 from artwall.lookup.source import web_url
 
 # More than any field takes, so that cleaning never has much to do.

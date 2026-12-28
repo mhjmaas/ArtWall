@@ -8,10 +8,10 @@ from pathlib import Path
 
 from artwall.artworks.origins import Origins
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
-from artwall.catalog.choices import EVERYTHING, Choices
-from artwall.catalog.curation import Curation
-from artwall.catalog.edit import ArtworkEdit
 from artwall.catalog.queue.entries import Queued
+from artwall.catalog.saving.choices import EVERYTHING, Choices
+from artwall.catalog.saving.curation import Curation
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
 from support.queue_runs import give_up

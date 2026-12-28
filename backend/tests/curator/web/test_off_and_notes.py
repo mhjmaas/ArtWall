@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import chosen
+from artwall.catalog.saving.choices import chosen
 from artwall.core.codes import told
 from artwall.curator.curating.advice import ADVICE
 from artwall.curator.curating.goal import WEB as WEB_GOAL

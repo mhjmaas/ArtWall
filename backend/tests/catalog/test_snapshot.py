@@ -11,7 +11,7 @@ import pytest
 
 from artwall.artworks.origins import Origin, Origins
 from artwall.artworks.record import ArtworkRecord, CurationStatus, make_artwork_id
-from artwall.catalog.edit import ArtworkEdit
+from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from artwall.catalog.artists import KnownArtist, KnownArtists
+from artwall.catalog.saving.artists import KnownArtist, KnownArtists
 
 
 def known(*artists: tuple[str, int] | tuple[str, int, bool]) -> KnownArtists:

@@ -10,8 +10,8 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.queue.entries import Queued
+from artwall.catalog.saving.choices import EVERYTHING, Choices
 from artwall.core.codes import ToldCode
 from artwall.curator.curating.work import curate_work
 from support.scripted_model import Calls, Script, Turn

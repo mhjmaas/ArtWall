@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord, Candidate
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.choices import Choices
-from artwall.catalog.curation import CURATOR, Curated, Curation, Suggested, Value
 from artwall.catalog.lists.store import Lists
+from artwall.catalog.saving.choices import Choices
+from artwall.catalog.saving.curation import CURATOR, Curation, Suggested, Value
+from artwall.catalog.saving.what_stays import Curated
 from artwall.curator.curating.artist_names import WhichArtist, which_artist
 from artwall.curator.curating.choosing import (
     MAX_NAME,

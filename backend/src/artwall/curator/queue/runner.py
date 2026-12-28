@@ -17,12 +17,12 @@ from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.catalog.choices import Choices
-from artwall.catalog.curation import NotArtError
 from artwall.catalog.filters.active import ActiveFilters
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.catalog.queue.selection import Selection
+from artwall.catalog.saving.choices import Choices
+from artwall.catalog.saving.curation import NotArtError
 from artwall.catalog.store import Catalog
 from artwall.core.codes import told
 from artwall.core.limited_rate import LimitedRate

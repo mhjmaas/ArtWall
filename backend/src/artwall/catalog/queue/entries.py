@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from artwall.artworks.record import CurationStatus
-from artwall.catalog.choices import EVERYTHING, FIRST_LOOK, Choices, from_words
+from artwall.catalog.saving.choices import EVERYTHING, FIRST_LOOK, Choices, from_words
 
 Place = Literal["first", "chosen", "rest"]
 

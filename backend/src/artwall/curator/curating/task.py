@@ -8,7 +8,7 @@ from functools import partial
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import Tool
 
-from artwall.catalog.choices import EVERYTHING, PARTS, Choices, Part
+from artwall.catalog.saving.choices import EVERYTHING, PARTS, Choices, Part
 from artwall.curator.curating.advice import ADVICE
 from artwall.curator.curating.choosing import (
     LIST_OF,

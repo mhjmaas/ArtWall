@@ -7,7 +7,7 @@ from collections.abc import Iterable
 
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import Candidate
-from artwall.catalog.curation import Value
+from artwall.catalog.saving.curation import Value
 from artwall.curator.curating.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED

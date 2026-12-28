@@ -7,8 +7,8 @@ from typing import Literal
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.catalog.curation import NotArtError
 from artwall.catalog.queue.entries import Queued
+from artwall.catalog.saving.curation import NotArtError
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.task import curating_task
 from artwall.curator.curating.tool import Saved

@@ -14,7 +14,7 @@ from typing import Any
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from artwall.core.codes import told
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task

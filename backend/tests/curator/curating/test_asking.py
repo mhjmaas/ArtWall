@@ -9,7 +9,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.catalog.choices import EVERYTHING, Choices, Part, chosen
+from artwall.catalog.saving.choices import EVERYTHING, Choices, Part, chosen
 from artwall.curator.curating.gathering import ABOUT
 from support.curating import curated, details, saving
 from support.curator_runs import artwork_id

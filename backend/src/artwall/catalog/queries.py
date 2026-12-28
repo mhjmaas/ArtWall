@@ -127,3 +127,10 @@ def read_artworks(
     return [
         replace(found[one], places=places[one]) for one in artwork_ids if one in found
     ]
+
+
+def read_artwork(
+    connection: sqlite3.Connection, artwork_id: str
+) -> ArtworkRecord | None:
+    """Return an artwork with everything that is stored about it, and its places."""
+    return next(iter(read_artworks(connection, [artwork_id])), None)

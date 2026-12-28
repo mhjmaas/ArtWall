@@ -17,7 +17,7 @@ from pydantic import Field, JsonValue
 from pydantic_ai import RunContext
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.catalog.edit import MAX_LENGTHS
+from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
 from artwall.curator.curating.advice import LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.confirmed import has_seen_both

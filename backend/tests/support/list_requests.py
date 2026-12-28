@@ -6,6 +6,10 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from artwall.artworks.origins import Origin
+from artwall.catalog.saving.curation import Curation
+from support.edit_requests import detail
+
 
 def lists(client: TestClient) -> dict[str, Any]:
     response = client.get("/api/lists")
@@ -72,3 +76,22 @@ def remove(client: TestClient, list_name: str, name: str) -> dict[str, Any]:
     found: dict[str, Any] = response.json()
     assert found == lists(client)
     return found
+
+
+def total(client: TestClient, **filters: str) -> int:
+    count: int = client.get("/api/art", params=filters).json()["total"]
+    return count
+
+
+def curate(client: TestClient, path: str, **found: Any) -> dict[str, Any]:
+    """Let the Curator save something for a work, and return the work."""
+    mark = {"folder": "Albums", "kind": "art"}
+    assert client.put("/api/folders/mark", json=mark).status_code == 200
+    curation = Curation("curated", "Found it.", **found)
+    catalog = client.app.state.catalog  # type: ignore[attr-defined]
+    catalog.save_curation(detail(client, path)["id"], curation)
+    return detail(client, path)
+
+
+def by_curator(*tags: str) -> dict[str, Origin]:
+    return {name: Origin("curator") for name in tags}

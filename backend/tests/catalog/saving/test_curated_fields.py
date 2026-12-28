@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import Origin, OriginField, Origins
-from artwall.catalog.edit import ArtworkEdit, EditedFields
+from artwall.catalog.saving.edit import ArtworkEdit, EditedFields
 from support.client import ClientFactory, rescan
 from support.files import make_image
 

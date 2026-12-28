@@ -7,7 +7,6 @@ from collections.abc import Collection, Sequence
 from contextlib import AbstractContextManager
 from pathlib import Path
 
-from artwall.catalog.choices import Choices
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.queue import entries, giving_up
 from artwall.catalog.queue.entries import Place, Queued
@@ -19,6 +18,7 @@ from artwall.catalog.queue.selection import (
     selected_art,
 )
 from artwall.catalog.saved_searches import SavedSearchStore
+from artwall.catalog.saving.choices import Choices
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.codes import ToldCode

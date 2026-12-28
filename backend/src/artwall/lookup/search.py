@@ -7,7 +7,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from artwall.artworks.search_text import name_key
-from artwall.catalog.edit import MAX_LENGTHS
+from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
 from artwall.lookup.cleveland import with_plain_artists
 from artwall.lookup.client import SourceClient

@@ -6,8 +6,9 @@ from dataclasses import dataclass, field
 
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.choices import Choices
-from artwall.catalog.curation import Value, why_it_stays
+from artwall.catalog.saving.choices import Choices
+from artwall.catalog.saving.curation import Value
+from artwall.catalog.saving.what_stays import why_it_stays
 from artwall.core.codes import ToldCode
 from artwall.curator.curating.matching.confirmed import (
     check_artist,

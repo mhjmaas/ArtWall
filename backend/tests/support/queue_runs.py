@@ -11,8 +11,8 @@ from pathlib import Path
 from typing import Any
 
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
-from artwall.catalog.curation import Curation
 from artwall.catalog.queue.entries import Queued
+from artwall.catalog.saving.curation import Curation
 from artwall.catalog.store import Catalog
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.work import WorkResult

@@ -11,7 +11,7 @@ import { isFromWork, type FormValues, type FoundField } from "./foundValues";
 
 const FIRST_YEAR = 1;
 const LAST_YEAR = 2100;
-// In characters, as the server has them in catalog/edit.py.
+// In characters, as the server has them in catalog/saving/edit.py.
 const MAX_LENGTHS = {
   title: 500,
   artist: 200,

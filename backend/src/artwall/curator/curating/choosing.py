@@ -9,10 +9,10 @@ from collections.abc import Iterable
 from artwall.artworks.origins import Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.choices import Choices, Part
-from artwall.catalog.curation import CURATOR, Suggested
 from artwall.catalog.lists.entries import by_any_name
 from artwall.catalog.lists.store import Lists
+from artwall.catalog.saving.choices import Choices, Part
+from artwall.catalog.saving.curation import CURATOR, Suggested
 from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED

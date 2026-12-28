@@ -7,7 +7,7 @@ advice.py says at the right moment, is not in it.
 
 from __future__ import annotations
 
-from artwall.catalog.choices import Choices, Part
+from artwall.catalog.saving.choices import Choices, Part
 from artwall.curator.curating.choosing import LIST_OF
 from artwall.curator.curating.texts import listed
 

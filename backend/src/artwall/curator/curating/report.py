@@ -15,7 +15,7 @@ from html import escape
 from pathlib import PurePosixPath
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.curation import Curation
+from artwall.catalog.saving.curation import Curation
 from artwall.core.codes import ToldCode
 
 

@@ -11,8 +11,9 @@ from artwall.artworks.alike_artists import AlikeArtists
 from artwall.artworks.artist_names import NUMBERS, written_out
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
-from artwall.catalog.choices import Choices
-from artwall.catalog.curation import Curation, why_it_stays
+from artwall.catalog.saving.choices import Choices
+from artwall.catalog.saving.curation import Curation
+from artwall.catalog.saving.what_stays import why_it_stays
 
 _SHOUTED = 4
 """From how many letters a word in capitals is no initials, such as those of JMW
