@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from itertools import groupby
 from typing import TypedDict
 
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.conditions import Condition, all_of
+from artwall.catalog.filters.renamed import Renamed
 
 EVERY_WORK = all_of([])
 
@@ -40,6 +41,10 @@ class WallSections:
     # What the sections are.
     group: str
     sections: list[WallSection]
+    # The languages of the names that have none in the one of Artwall.
+    names_in_other_languages: Mapping[str, str]
+    # What the names in the filters are called now, where that is something else.
+    renamed: Renamed
 
 
 def _sections(paths: Iterable[tuple[str]]) -> list[FolderSection]:

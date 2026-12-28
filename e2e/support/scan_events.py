@@ -12,7 +12,7 @@ FAKE_SCAN_EVENTS = """
                     scan_id: 1, status: 'completed', last_trigger: 'manual',
                     error: null, committed_at: null, count: 0, missing: 0,
                     missing_copies: 0, snapshot: null, scanned: 0,
-                    watch_error: null, stale: false, changing: false,
+                    watch_error: null, stale: false, changing: false, language: 'en',
                     ...status,
                 }) });
             };

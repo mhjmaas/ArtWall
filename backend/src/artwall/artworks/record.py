@@ -11,7 +11,7 @@ from artwall.artworks.reasons import Reason
 from artwall.artworks.sidecar import Sidecar
 from artwall.artworks.texts import Texts
 from artwall.core.codes import ToldCode
-from artwall.languages.offered import ENGLISH
+from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 WorkPart = Literal["title", "description", "notes"]
 """What of a work can have a text in each language. The notes are the Curator's."""
@@ -96,6 +96,8 @@ class ArtworkRecord:
     tags: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
     favorite: bool = False
+    # The language of the title that shows.
+    title_language: str = NOT_KNOWN
     description: str | None = None
     style: str | None = None
     # What it is: what its folder gives it, unless a user chose its own kind.
@@ -124,6 +126,9 @@ class ArtworkRecord:
     # What a user took off, so that nothing but a user adds it again.
     removed_tags: tuple[str, ...] = ()
     removed_collections: tuple[str, ...] = ()
+    # Its style, tags, and collections without a name in the language that they show in,
+    # with the language that they have one in.
+    names_in_other_languages: Mapping[str, str] = field(default_factory=dict)
     # The title that shows is only the name of a file, for want of a better one.
     title_from_name: bool = False
     # The files whose names told the title, the artist, or the year, wherever they are
@@ -141,6 +146,7 @@ class ArtworkRecord:
             "sha256": self.sha256,
             "relative_path": self.relative_path,
             "title": self.title,
+            "title_language": self.title_language,
             "artist": self.artist,
             "year": self.year,
             "tags": list(self.tags),

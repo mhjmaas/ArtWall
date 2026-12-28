@@ -1,5 +1,6 @@
 /** The lists of options in the filter drawer, narrowed and in order. */
 
+import type { NameLanguages } from "@/lib/api";
 import type {
   CollectionChoice,
   Cover,
@@ -27,6 +28,8 @@ export type OptionMark = "on" | "off" | "partly" | "included";
 export interface Option<T> {
   id: string;
   name: string;
+  /** That of the name, when it is not the one of Artwall. */
+  language?: string;
   /** What tells it apart from others with its name, such as its path. */
   detail?: string;
   count: number;
@@ -56,6 +59,7 @@ export function favoritesOption(
 
 export function collectionOptions(
   collections: CollectionChoice[],
+  languages: NameLanguages,
   { query, selectedCollections }: FilterState,
 ): Option<CollectionChoice>[] {
   const hasWords = wordFinder(query);
@@ -64,6 +68,9 @@ export function collectionOptions(
     .map((collection) => ({
       id: `${collection.source}:${collection.name}`,
       name: collection.name,
+      // A saved search has the name that a user gave it, in any language.
+      language:
+        collection.source === "sidecar" ? languages[collection.name] : undefined,
       count: collection.count,
       mark: selectedCollections.some((selected) =>
         sameCollection(selected, collection),
@@ -81,6 +88,7 @@ export interface NamedChoice {
   /** What filters by it. */
   value: string;
   name: string;
+  language?: string;
   count: number;
 }
 
@@ -96,11 +104,12 @@ export function nameOptions(
   );
   return choices
     .filter(({ name }) => hasWords(name))
-    .map(({ value, name, count }) => {
+    .map(({ value, name, language, count }) => {
       const id = nameId(kind, value);
       return {
         id,
         name,
+        language,
         count,
         mark: selected.has(id) ? "on" : "off",
         value,

@@ -1,7 +1,6 @@
 """Checking what a user filled in, and telling what is wrong with each field.
 
-A problem is a code with values. Those of parts that have not moved to codes yet are
-words, which are shown as they are.
+A problem is a code with values, which the browser makes words of.
 """
 
 from __future__ import annotations
@@ -31,9 +30,9 @@ def validated(model: type[_Input], payload: object, context: object = None) -> _
         raise refusal(error) from None
 
 
-def problem(message: str | ToldCode) -> PydanticCustomError:
+def problem(told_code: ToldCode) -> PydanticCustomError:
     """Make an error for the person who filled in the form."""
-    return PydanticCustomError("details", "{message}", {"message": message})
+    return PydanticCustomError("details", "{told}", {"told": told_code})
 
 
 def tidy_text(value: object, line_breaks: bool = False) -> str:
@@ -74,20 +73,16 @@ async def tell_wrong_request(_: Request, error: Exception) -> JSONResponse:
     return JSONResponse({"detail": wrong_fields(error.errors())}, status_code=422)
 
 
-def refused_field(field: str, message: str | ToldCode) -> HTTPException:
+def refused_field(field: str, told_code: ToldCode) -> HTTPException:
     """Tell what is wrong with one field, when only the stored data can tell."""
     return HTTPException(
         status_code=422,
-        detail=[{"loc": ["body", field], "type": "details", **_told_or_words(message)}],
+        detail=[{"loc": ["body", field], "type": "details", **told_code}],
     )
 
 
 def _wrong(one: ErrorDetails) -> dict[str, object]:
     if one["type"] == "details":
-        return _told_or_words(one["ctx"]["message"])
+        return {**one["ctx"]["told"]}
     # Pydantic's own words are for whoever writes a program that uses the API.
     return {"msg": one["msg"], **told("not-accepted")}
-
-
-def _told_or_words(message: str | ToldCode) -> dict[str, object]:
-    return {"msg": message} if isinstance(message, str) else {**message}

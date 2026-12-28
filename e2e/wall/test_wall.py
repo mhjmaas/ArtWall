@@ -228,7 +228,7 @@ def test_browser_detail_slow_original_times_out(
 @pytest.mark.parametrize(
     ("status", "body"),
     [
-        (404, '{"detail":"Artwork not found"}'),
+        (404, '{"detail":{"code":"artwork-not-found","values":{}}}'),
         (200, '{"id":"incomplete"}'),
     ],
 )

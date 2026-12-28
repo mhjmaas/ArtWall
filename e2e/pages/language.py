@@ -1,24 +1,29 @@
-"""Browser test helpers for Artwall in another language than English."""
+"""Browser test helpers for the language of Artwall."""
 
 from __future__ import annotations
 
-from playwright.sync_api import Locator, Page, Route
+import re
+
+from playwright.sync_api import Frame, Locator, Page, expect
 
 
 def speak(page: Page, language: str) -> None:
-    """Have the server's pages say that they are in a language, from the next one on."""
+    """Switch Artwall to a language, as somebody else could, and wait until the page has
+    followed. One that is not open yet opens in it."""
+    response = page.request.put("/api/language", data={"language": language})
+    assert response.ok, response.text()
+    if page.url != "about:blank":
+        expect(page.locator("html")).to_have_attribute("lang", language)
 
-    def answer(route: Route) -> None:
-        if route.request.resource_type != "document":
-            route.fallback()
-            return
-        response = route.fetch()
-        body = response.text()
-        assert '<html lang="en">' in body
-        body = body.replace('<html lang="en">', f'<html lang="{language}">')
-        route.fulfill(response=response, body=body)
 
-    page.route("**/*", answer)
+def language_choice(page: Page | Frame) -> Locator:
+    """Return the choice of the language, by its name in either language."""
+    return page.get_by_role("radiogroup", name=re.compile("^(Language|Taal)$"))
+
+
+def choice_of(page: Page | Frame, name: str) -> Locator:
+    """Return a language to choose, by its own name for itself."""
+    return language_choice(page).get_by_role("radio", name=name, exact=True)
 
 
 def words_in(part: Locator) -> set[str]:

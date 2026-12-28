@@ -1,0 +1,54 @@
+/* The choice of the language: as the segments of the menu, but below each other, because
+   there can be more of them, and each has a name of its own length. */
+
+@layer components {
+  .language-choice {
+    border: 1.5px solid var(--surface-ink);
+  }
+
+  .language-choice label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 54px;
+    padding: 0 18px 1px;
+    font-size: 1.125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      background-color var(--duration-quick),
+      color var(--duration-quick);
+  }
+
+  .language-choice label + label {
+    border-top: 1.5px solid var(--surface-ink);
+  }
+
+  .language-choice label:has(:checked) {
+    background: var(--surface-ink);
+    color: var(--surface-fill-ink);
+  }
+
+  .language-choice label:has(:focus-visible) {
+    outline: 3px solid currentColor;
+    outline-offset: -6px;
+  }
+
+  /* The whole row is what is pressed. */
+  .language-choice input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    outline: none;
+    opacity: 0;
+    cursor: pointer;
+  }
+
+  @media (hover: hover) {
+    .language-choice label:hover:not(:has(:checked)) {
+      background: color-mix(in srgb, var(--surface-ink) 14%, var(--surface));
+    }
+  }
+}

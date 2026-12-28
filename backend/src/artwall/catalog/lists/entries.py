@@ -22,6 +22,7 @@ from artwall.catalog.lists.ids import (
     insert_entry,
     names_of_entries,
 )
+from artwall.catalog.lists.other_languages import other_languages
 from artwall.catalog.lists.texts import (
     EntryTexts,
     read_texts,
@@ -39,6 +40,8 @@ class ListEntry:
 
     id: int
     name: str
+    # That of the name, when it has none in the language of the catalog.
+    language: str | None
     # The keys of the names that mean it, in any language. None when the name that it
     # shows means another entry, because then nobody can tell the two apart by name.
     meant_by: tuple[str, ...]
@@ -149,6 +152,7 @@ def read_entries(
     artworks and saved searches have each, by its ID."""
     lists: dict[ListName, list[ListEntry]] = {name: [] for name in LIST_NAMES}
     meant_by = _names_that_mean(connection)
+    languages = other_languages(connection)
     for row in connection.execute(
         "SELECT * FROM list_entries WHERE listed ORDER BY name_key, id"
     ):
@@ -156,6 +160,7 @@ def read_entries(
             ListEntry(
                 id=row["id"],
                 name=row["name"],
+                language=languages.get(row["id"]),
                 meant_by=meant_by.get(row["id"], ()),
                 description=row["description"],
                 curator_may_use=bool(row["curator_may_use"]),

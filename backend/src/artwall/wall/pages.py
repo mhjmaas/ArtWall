@@ -64,6 +64,7 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "texts": {part: _text_payload(record, part) for part in WORK_PARTS},
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
+        "names_in_other_languages": dict(record.names_in_other_languages),
     }
 
 

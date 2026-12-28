@@ -1,7 +1,7 @@
 /** The lists of styles, tags, and collections that a user sorts their art into. */
 
 import { requestValidated } from "@/lib/api";
-import { isCount, isRecord } from "@/lib/guards";
+import { isCount, isNullableString, isRecord } from "@/lib/guards";
 
 const ADDRESS = "/api/lists";
 
@@ -23,6 +23,8 @@ export interface ListEntry {
   /** Tells it apart from another one, also when both show the same name. */
   id: number;
   name: string;
+  /** That of the name, when there is none in the language of Artwall. */
+  language: string | null;
   /** What belongs here, in a sentence. Empty when the user has not said. */
   description: string;
   curator_may_use: boolean;
@@ -41,6 +43,7 @@ function isListEntry(value: unknown): value is ListEntry {
     isRecord(value) &&
     typeof value.id === "number" &&
     typeof value.name === "string" &&
+    isNullableString(value.language) &&
     typeof value.description === "string" &&
     typeof value.curator_may_use === "boolean" &&
     typeof value.from_files === "boolean" &&

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { nameKey, tidyName } from "@/lib/searchText";
@@ -36,6 +37,7 @@ export default function ListNames({
   const [typed, setTyped] = useState(refused?.typed ?? "");
   const addingRef = useRef(false);
   const words = useMessages(messages);
+  const langOf = useLangOf();
   const shared = useMessages(sharedMessages);
   const problemId = useId();
   const problem =
@@ -75,7 +77,7 @@ export default function ListNames({
                 onClick={() => onChoose(entry)}
               >
                 <span className="list-name">
-                  <b>{entry.name}</b>
+                  <b lang={langOf(entry.language)}>{entry.name}</b>
                   {entry.from_files && <small>{words.fromFiles}</small>}
                 </span>
                 <span className="list-count">{words.count(entry.count)}</span>

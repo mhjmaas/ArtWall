@@ -1,15 +1,20 @@
 /** Everything that is stored about one artwork. */
 
-import { isArtwork, requestValidated, type Artwork } from "./api";
+import {
+  isArtwork,
+  isTextByName,
+  requestValidated,
+  type Artwork,
+  type NameLanguages,
+} from "./api";
 import {
   isNullableNumber,
   isNullableString,
   isRecord,
   isStringArray,
 } from "./guards";
-import { isToldCode, type ToldCode } from "./language/codes/list";
 import { refusedFields } from "./requestErrors";
-import { isTold, type Told } from "./told";
+import { isKept, isTold, type Kept, type Told } from "./told";
 import { isStatus, type CurationStatus } from "./curation";
 
 export const KINDS = ["art", "ai-image", "other"] as const;
@@ -65,6 +70,16 @@ export interface Place {
   missing: boolean;
 }
 
+/** What can have a text in each language. */
+const TEXT_PARTS = ["title", "description", "notes"] as const;
+type TextPart = (typeof TEXT_PARTS)[number];
+
+export interface ShownText {
+  /** The language of the text that shows, "und" when nobody told it, or null without a
+   * text. */
+  language: string | null;
+}
+
 /** A single artwork, as returned by the detail, edit, and favorite endpoints. */
 export interface CompleteArtwork extends Artwork {
   description: string | null;
@@ -75,15 +90,17 @@ export interface CompleteArtwork extends Artwork {
   origins: Origins;
   removed_tags: string[];
   removed_collections: string[];
+  names_in_other_languages: NameLanguages;
+  texts: Record<TextPart, ShownText>;
   curation_status: CurationStatus;
   /** Its details come from a match that no picture confirmed. */
   match_not_confirmed: boolean;
   /** The Curator's own words. */
   curators_notes: string | null;
   /** What Artwall tells below them. */
-  artwalls_notes: ToldCode[];
+  artwalls_notes: Told[];
   /** What the Curator's latest task on it did, as codes, or in the words of an earlier Artwall. */
-  curator_steps: Told[];
+  curator_steps: Kept[];
   curator_candidates: Candidate[];
   /** Where its files are, in the order of the wall, and then the missing ones. */
   places: Place[];
@@ -164,6 +181,13 @@ function isPlace(value: unknown): value is Place {
   );
 }
 
+const isTexts = (value: unknown): value is Record<TextPart, ShownText> =>
+  isRecord(value) &&
+  TEXT_PARTS.every((part) => {
+    const text = value[part];
+    return isRecord(text) && isNullableString(text.language);
+  });
+
 export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
   return (
     isRecord(value) &&
@@ -171,9 +195,9 @@ export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
     typeof value.match_not_confirmed === "boolean" &&
     isNullableString(value.curators_notes) &&
     Array.isArray(value.artwalls_notes) &&
-    value.artwalls_notes.every(isToldCode) &&
+    value.artwalls_notes.every(isTold) &&
     Array.isArray(value.curator_steps) &&
-    value.curator_steps.every(isTold) &&
+    value.curator_steps.every(isKept) &&
     Array.isArray(value.curator_candidates) &&
     value.curator_candidates.every(isCandidate) &&
     Array.isArray(value.places) &&
@@ -185,6 +209,8 @@ export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
     isOrigins(value.origins) &&
     isStringArray(value.removed_tags) &&
     isStringArray(value.removed_collections) &&
+    isTextByName(value.names_in_other_languages) &&
+    isTexts(value.texts) &&
     isArtwork(value)
   );
 }

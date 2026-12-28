@@ -43,6 +43,7 @@ from pages.lookup_panel import look_up_bedroom, use_sources
 from support.fake_source import Museum
 from support.folder_walls import LANDSCAPE_PHONE, PHONE, TABLET
 from support.paintings import as_jpeg, painting
+from support.told import refusal
 from support.waiting import wait_until
 
 Window = dict[str, int] | None
@@ -347,7 +348,7 @@ def test_the_words_come_and_go_without_moving_the_field(
         expect(note(page, CHECKING)).to_have_count(1)
         during = typed.bounding_box()
         if fails:
-            held[0].fulfill(status=404, json={"detail": "Gone"})
+            held[0].fulfill(status=404, json=refusal("picture-gone"))
         else:
             held[0].fulfill(json={"works": [], "done": True})
         expect(page.get_by_text(CHECKING)).to_have_count(0)

@@ -7,6 +7,7 @@ import {
   type Ref,
 } from "react";
 import { type Artwork } from "@/lib/api";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
@@ -77,7 +78,12 @@ export default function ArtworkLabel({
   }, [fileOpen]);
   const words = useMessages(messages);
   const sharedWords = useMessages(sharedMessages);
+  const langOf = useLangOf();
   const { artist } = artwork;
+  const nameLanguages =
+    "names_in_other_languages" in artwork
+      ? artwork.names_in_other_languages
+      : {};
   const collections = distinct(artwork.collections);
   const tags = distinctTags(artwork.tags);
   // The style and the description are not on the wall, and arrive a little later.
@@ -110,7 +116,9 @@ export default function ArtworkLabel({
       aria-label={words.label}
       aria-busy={!complete}
     >
-      <h1 className="m-0 text-[1.6875rem] font-bold leading-[1.12] tracking-[-0.015em] text-balance">
+      <h1 className="m-0 text-[1.6875rem] font-bold leading-[1.12] tracking-[-0.015em] text-balance"
+        lang={langOf(artwork.title_language)}
+      >
         {artwork.title}
       </h1>
       {(artist || lacksArtist) && (
@@ -138,6 +146,7 @@ export default function ArtworkLabel({
           <button
             type="button"
             className="label-link label-link-quiet"
+            lang={langOf(nameLanguages[style])}
             onClick={() =>
               onOpenWall({ selectedStyles: [filterValue("style", style)] })
             }
@@ -147,7 +156,10 @@ export default function ArtworkLabel({
         </p>
       )}
       {description && (
-        <p className="mb-0 mt-3.5 whitespace-pre-line text-[1.0625rem] leading-[1.45] text-pretty">
+        <p
+          className="mb-0 mt-3.5 whitespace-pre-line text-[1.0625rem] leading-[1.45] text-pretty"
+          lang={complete ? langOf(artwork.texts.description.language) : undefined}
+        >
           {description}
         </p>
       )}
@@ -161,6 +173,7 @@ export default function ArtworkLabel({
               <button
                 type="button"
                 className="label-link"
+                lang={langOf(nameLanguages[name])}
                 // An artwork's own collections are always its sidecar's.
                 onClick={() =>
                   onOpenWall({
@@ -184,6 +197,7 @@ export default function ArtworkLabel({
               <button
                 type="button"
                 className="label-link label-link-quiet"
+                lang={langOf(nameLanguages[tag])}
                 onClick={() => onOpenWall({ selectedTags: [tag] })}
               >
                 {tag}

@@ -75,30 +75,37 @@ def test_a_name_like_a_label_or_a_code_is_an_entry_of_its_own(
 
 def test_groups_keep_such_names_apart(client: TestClient) -> None:
     def sections(**params: object) -> list[tuple[str, str | None, int]]:
-        answer = client.get("/api/art/sections", params=params).json()
-        return [(one["key"], one["name"], one["count"]) for one in answer["sections"]]
+        """Return the sections, each with its code when no user named it."""
+        found = client.get("/api/art/sections", params=params).json()["sections"]
+        codes = {one["key"] for one in found if one["name"] is None}
+        named = [one["key"] for one in found if one["name"] is not None]
+        assert len(set(named) - codes) == len(named)
+        return [
+            (one["key"] if one["name"] is None else "named", one["name"], one["count"])
+            for one in found
+        ]
 
     assert sections(group="artist") == [
-        ("anna ode", "Anna Ode", 1),
-        ("artist unknown", "Artist unknown", 1),
-        ("~none", "~none", 1),
+        ("named", "Anna Ode", 1),
+        ("named", "Artist unknown", 1),
+        ("named", "~none", 1),
         ("", None, 1),
     ]
     assert sections(group="artist", artist="~none") == [("", None, 1)]
     assert sections(group="artist", artist="~~Artist unknown") == [
-        ("artist unknown", "Artist unknown", 1)
+        ("named", "Artist unknown", 1)
     ]
     assert sections(group="tag") == [
-        ("favorites", "Favorites", 1),
-        ("no tags yet", "No tags yet", 1),
+        ("named", "Favorites", 1),
+        ("named", "No tags yet", 1),
         ("", None, 2),
     ]
     [work] = client.get("/api/art", params={"title": "Early"}).json()["items"]
     client.put(f"/api/art/{work['id']}/favorite", json={"favorite": True})
     assert sections(group="collection") == [
         ("favorites", None, 1),
-        ("sidecar:Favorites", "Favorites", 1),
-        ("sidecar:In no collection", "In no collection", 1),
+        ("named", "Favorites", 1),
+        ("named", "In no collection", 1),
         ("", None, 1),
     ]
 

@@ -1,6 +1,11 @@
 /** Everything that can filter the wall, with how much of the catalog it holds. */
 
-import { requestValidated, type CollectionOption } from "./api";
+import {
+  isTextByName,
+  requestValidated,
+  type CollectionOption,
+  type NameLanguages,
+} from "./api";
 import { isFiniteNumber, isRecord, isStringArray } from "./guards";
 import { isKind, type Kind } from "./completeArtwork";
 import { isStatusFilter, type StatusFilter } from "./curation";
@@ -56,6 +61,7 @@ export interface FilterOptions {
   /** Every one of them in order, also without works. */
   kinds: ValueChoice<Kind>[];
   statuses: ValueChoice<StatusFilter>[];
+  names_in_other_languages: NameLanguages;
 }
 
 /** One of a fixed set of values, such as a kind. */
@@ -153,7 +159,8 @@ function isToldOptions(value: unknown): value is ToldOptions {
     isStringArray(value.tag_choices) &&
     isStringArray(value.collection_choices) &&
     isNameChoices(value.kinds) &&
-    isNameChoices(value.statuses)
+    isNameChoices(value.statuses) &&
+    isTextByName(value.names_in_other_languages)
   );
 }
 

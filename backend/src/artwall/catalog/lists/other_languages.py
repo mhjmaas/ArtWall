@@ -1,0 +1,51 @@
+"""Which entries show a name in another language than Artwall's, because they have none in
+that one."""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections import defaultdict
+from collections.abc import Iterable, Mapping
+
+from artwall.catalog.texts.language import shown_language
+from artwall.languages.offered import NOT_KNOWN
+from artwall.languages.showing import language_to_show
+
+
+def other_languages(
+    connection: sqlite3.Connection, entry_ids: Iterable[int] | None = None
+) -> dict[int, str]:
+    """Return the language of the name that shows, for those of some entries, or of all,
+    that have none in the language of the catalog. One that nobody told is left out, and
+    so are the artists: people are called the same in most languages."""
+    chosen = shown_language(connection)
+    which, values = "", {"chosen": chosen}
+    if entry_ids is not None:
+        which = " AND id IN (SELECT value FROM json_each(:ids))"
+        values["ids"] = json.dumps(list(entry_ids))
+    names: defaultdict[int, dict[str, str]] = defaultdict(dict)
+    for entry_id, language, text in connection.execute(
+        "SELECT entry_id, language, text FROM entry_texts"
+        " JOIN list_entries ON id = entry_id"
+        f" WHERE part = 'name' AND list_name != 'artist'{which}"
+        " AND NOT EXISTS (SELECT 1 FROM entry_texts AS own"
+        " WHERE own.entry_id = id AND own.part = 'name' AND own.language = :chosen)",
+        values,
+    ):
+        names[entry_id][language] = text
+    found = {}
+    for entry_id, texts in names.items():
+        language = language_to_show(texts, chosen)
+        if language is not None and language != NOT_KNOWN:
+            found[entry_id] = language
+    return found
+
+
+def by_name(languages: Mapping[int, str], names: Mapping[int, str]) -> dict[str, str]:
+    """Return the languages of some entries by the names that they show."""
+    return {
+        name: languages[entry_id]
+        for entry_id, name in names.items()
+        if entry_id in languages
+    }

@@ -1,4 +1,5 @@
 import { memo } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import type { HungHeading } from "@/features/wall/lib/hang";
 
 interface SectionHeadingProps {
@@ -10,10 +11,11 @@ interface SectionHeadingProps {
 
 /** The words painted on the wall where a section starts. */
 export default memo(function SectionHeading({
-  heading: { title, detail, note, x, width, fontSize, maxLines },
+  heading: { title, language, detail, note, x, width, fontSize, maxLines },
   position,
   origin,
 }: SectionHeadingProps) {
+  const langOf = useLangOf();
   return (
     <header
       className="hung-words hung-heading"
@@ -22,6 +24,7 @@ export default memo(function SectionHeading({
     >
       <h2
         className="wall-lettering"
+        lang={langOf(language)}
         style={{ fontSize, WebkitLineClamp: maxLines }}
       >
         {title}

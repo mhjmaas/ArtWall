@@ -22,6 +22,7 @@ from pages.wall import wait_for_artwork
 from pages.wall_menu import open_menu
 from support.fake_source import Museum
 from support.folder_walls import DESKTOP, PHONE, TABLET
+from support.told import told
 from support.waiting import wait_until
 
 LONG_TITLE = (
@@ -74,9 +75,10 @@ def test_the_curator_starts_shows_what_it_does_and_pauses(
 def test_a_work_that_is_done_opens_in_the_page_itself(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
-    with curator_ready(
-        browser, art_root, tmp_path / "data", museum, held=False
-    ) as (page, _):
+    with curator_ready(browser, art_root, tmp_path / "data", museum, held=False) as (
+        page,
+        _,
+    ):
         start_run(page)
         # The wall had a search that the work does not match.
         page.goto("/curator?q=nothing", wait_until="domcontentloaded")
@@ -111,15 +113,18 @@ def test_the_wall_shows_the_progress_on_the_ledge_and_in_the_menu(
         page.keyboard.press("Escape")
 
         chip.click()
-        expect(page.get_by_role("heading", name="The Curator is working")).to_be_visible()
+        expect(
+            page.get_by_role("heading", name="The Curator is working")
+        ).to_be_visible()
 
 
 def test_on_a_phone_it_shows_the_first_work_and_how_many_more(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
-    with curator_ready(
-        browser, art_root, tmp_path / "data", museum, screen=PHONE
-    ) as (page, _):
+    with curator_ready(browser, art_root, tmp_path / "data", museum, screen=PHONE) as (
+        page,
+        _,
+    ):
         start_run(page)
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)
@@ -137,9 +142,10 @@ def test_on_a_phone_it_shows_the_first_work_and_how_many_more(
 def test_on_a_tablet_the_progress_fits(
     browser: Browser, art_root: Path, tmp_path: Path, museum: Museum
 ) -> None:
-    with curator_ready(
-        browser, art_root, tmp_path / "data", museum, screen=TABLET
-    ) as (page, _):
+    with curator_ready(browser, art_root, tmp_path / "data", museum, screen=TABLET) as (
+        page,
+        _,
+    ):
         start_run(page)
         page.goto("/curator", wait_until="domcontentloaded")
 
@@ -167,12 +173,13 @@ def test_long_titles_of_the_other_works_stay_on_the_label(
             lambda: len(page.request.get("/api/curator/queue").json()["busy"]) == 2,
             "two works that the Curator is busy with",
         )
-        told = page.request.get("/api/curator/queue").json()
-        first, other = told["busy"]
-        looking = f"Looking at the picture of “{LONG_TITLE}”"
-        doing = {"told": looking, "done": None, "of": None}
+        status = page.request.get("/api/curator/queue").json()
+        first, other = status["busy"]
+        looking = f"Looking at the picture of “{LONG_TITLE}” from Museum"
+        at = told("looking-at-result", title=LONG_TITLE, source="Museum")
+        doing = {"told": at, "done": None, "of": None}
         other = {**other, "title": LONG_TITLE, "doing": doing}
-        telling(page, {**told, "busy": [first, other]})
+        telling(page, {**status, "busy": [first, other]})
         page.goto("/curator", wait_until="domcontentloaded")
 
         row = now(page).get_by_role("listitem").filter(has_text=looking)

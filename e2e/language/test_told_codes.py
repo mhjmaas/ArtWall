@@ -6,38 +6,49 @@ from __future__ import annotations
 from support.frontend_modules import run_in_frontend
 
 
-def test_a_form_shows_the_words_of_a_code_before_those_for_programmers() -> None:
-    """A form whose words have not moved yet gives no messages, and shows the old
-    ones."""
+def test_a_form_says_what_was_told_of_each_field() -> None:
+    """After an update, a page that is still open meets codes that it does not know. It
+    says so, instead of nothing. What is for programmers it leaves out."""
     found = run_in_frontend(
         """
-        const { RequestError, fieldProblems } = await load("/src/lib/requestErrors.ts");
-        const { sharedMessages } = await load("/src/lib/language/messages.ts");
+        const { RequestError, fieldProblems, reasonOf } =
+          await load("/src/lib/requestErrors.ts");
+        const { sharedMessages: { en, nl } } =
+          await load("/src/lib/language/messages.ts");
         const error = new RequestError(422, [
           {
             loc: ["body", "year"], msg: "Input should be a valid integer",
             code: "not-accepted", values: {},
           },
-          { loc: ["body", "title"], msg: "Enter a title." },
           { loc: ["body", "folder"], code: "folder-not-there", values: { folder: "x" } },
+          { loc: ["body", "title"], code: "from-the-future", values: {} },
+          { loc: ["body", "artist"], msg: "Only for programmers" },
         ]);
+        const whole = (detail) => reasonOf(new RequestError(404, detail), nl);
         return {
-          moved: fieldProblems(error, sharedMessages.nl),
-          old: fieldProblems(error),
+          en: fieldProblems(error, en),
+          nl: fieldProblems(error, nl),
+          newer: whole({ code: "from-the-future", values: {} }),
+          words: whole("Not Found"),
         };
         """
     )
 
-    assert found["moved"] == {
+    newer = (
+        "Artwall is bijgewerkt. Laad deze pagina opnieuw om te lezen wat hier staat."
+    )
+    assert found["nl"] == {
         "year": "Dit kan Artwall niet gebruiken.",
-        "title": "Enter a title.",
         "folder": "Deze map zit niet in je kunstmap.",
+        "title": newer,
     }
-    assert found["old"] == {
-        "year": "Input should be a valid integer",
-        "title": "Enter a title.",
+    assert found["en"] == {
+        "year": "This is not something that Artwall can use.",
         "folder": "This folder is not in your art folder.",
+        "title": "Artwall was updated. Load this page again to read what it says here.",
     }
+    assert found["newer"] == newer
+    assert found["words"] == "Het verzoek is mislukt (404)."
 
 
 def test_only_a_code_with_its_values_has_words() -> None:

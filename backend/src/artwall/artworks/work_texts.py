@@ -165,6 +165,7 @@ def _showing(
         **{**values, "title": values["title"] or ""},
         origins=replace(record.origins, fields=fields),
         title_from_name=title is not None and title.text.from_name,
+        title_language=NOT_KNOWN if title is None else title.language,
         texts=texts,
         shown_in=language,
     )

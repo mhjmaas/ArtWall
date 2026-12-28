@@ -138,6 +138,7 @@ FIRST_SCAN = {
     "watch_error": None,
     "stale": False,
     "changing": False,
+    "language": "en",
 }
 
 

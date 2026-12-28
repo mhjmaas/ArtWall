@@ -8,6 +8,7 @@ from playwright.sync_api import Browser, Route, expect
 
 from pages.detail import label_of, opened_artwork
 from pages.wall import artwork_link, wait_for_artwork
+from support.told import refusal
 
 
 def test_delete_work_from_file_details(
@@ -62,7 +63,7 @@ def test_delete_failure_keeps_the_artwork_and_reports_the_problem(
 
         def fail_delete(route: Route) -> None:
             if route.request.method == "DELETE":
-                route.fulfill(status=409, json={"detail": "The file changed"})
+                route.fulfill(status=409, json=refusal("artwork-changed"))
             else:
                 route.continue_()
 
@@ -71,10 +72,10 @@ def test_delete_failure_keeps_the_artwork_and_reports_the_problem(
             "button", name="Delete", exact=True
         ).click()
 
-        expect(label.get_by_role("alert")).to_contain_text("The file changed")
-        expect(
-            label.get_by_role("heading", name="Sunset One", level=1)
-        ).to_be_visible()
+        expect(label.get_by_role("alert")).to_contain_text(
+            "The artwork or its files changed, so nothing was deleted."
+        )
+        expect(label.get_by_role("heading", name="Sunset One", level=1)).to_be_visible()
         assert image.exists()
 
 

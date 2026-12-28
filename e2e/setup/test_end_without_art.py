@@ -36,6 +36,7 @@ from pages.first_setup import (
 from pages.wall_menu import open_menu
 from support.fake_model import FakeModel
 from support.fake_source import Museum
+from support.told import refusal
 
 
 @pytest.fixture
@@ -99,11 +100,11 @@ def test_a_setup_that_cannot_be_finished_says_so_and_adds_nothing(
 ) -> None:
     page.route(
         "**/api/first-setup/finish",
-        lambda route: route.fulfill(status=500, json={"detail": "It was not kept."}),
+        lambda route: route.fulfill(status=500, json=refusal("request-left")),
     )
     choose(page, page.get_by_role("button", name="Add a picture"), picture(800, 600))
 
-    expect(page.get_by_role("alert")).to_have_text("It was not kept.")
+    expect(page.get_by_role("alert")).to_have_text("The request was closed.")
     expect(heading(page)).to_have_text("Your wall is ready")
 
 

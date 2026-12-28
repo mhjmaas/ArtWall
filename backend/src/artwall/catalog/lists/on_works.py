@@ -21,6 +21,7 @@ from artwall.artworks.starter_lists import EntryType, ListName
 from artwall.catalog.filters.conditions import Condition
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.ids import names_of_entries
+from artwall.catalog.lists.other_languages import by_name, other_languages
 from artwall.core.text import tidy_name
 
 _Row = tuple[int, int, bool, int, str | None]
@@ -37,6 +38,8 @@ class WorkNames:
     collections: dict[str, Origin | None] = field(default_factory=dict)
     removed_tags: list[str] = field(default_factory=list)
     removed_collections: list[str] = field(default_factory=list)
+    # The language of the names, but for the artist's, that have none in Artwall's.
+    in_other_languages: dict[str, str] = field(default_factory=dict)
 
 
 def names_of_works(
@@ -54,8 +57,13 @@ def names_of_works(
         )
         for row in rows
     }
-    for work, list_name, name, taken_off, origin in connection.execute(
-        "SELECT work, list_name, name, taken_off, origin FROM artwork_entries"
+    entries = {
+        row["number"]: {row["style_id"]: shown[row["style_id"]]}
+        for row in rows
+        if row["style_id"]
+    }
+    for work, entry_id, list_name, name, taken_off, origin in connection.execute(
+        "SELECT work, entry_id, list_name, name, taken_off, origin FROM artwork_entries"
         " JOIN list_entries ON list_entries.id = entry_id"
         " WHERE work IN (SELECT value FROM json_each(?))"
         " ORDER BY work, position",
@@ -72,6 +80,12 @@ def names_of_works(
             # take off again tells where the name is from.
             if name not in hung or (given_by is None or given_by.type != "curator"):
                 hung[name] = given_by
+            entries.setdefault(work, {})[entry_id] = name
+    languages = other_languages(
+        connection, {one for own in entries.values() for one in own}
+    )
+    for work, own in entries.items():
+        found[work].in_other_languages = by_name(languages, own)
     return found
 
 

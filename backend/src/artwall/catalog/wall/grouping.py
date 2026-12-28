@@ -6,7 +6,7 @@ import sqlite3
 from array import array
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from itertools import chain
 from typing import Any, Literal
 
@@ -24,7 +24,7 @@ from artwall.catalog.filters.active import (
 )
 from artwall.catalog.filters.collections import parse_collection_filters
 from artwall.catalog.filters.conditions import Condition, all_of
-from artwall.catalog.lists.ids import find_ids, keys_of_entries
+from artwall.catalog.lists.ids import find_ids
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.saved_searches import SavedSearchStore
 
@@ -44,7 +44,8 @@ _NONE_KEY = ""
 class Group:
     """The works of one section, in the order of the wall."""
 
-    # Of the section.
+    # Of the section. That of an entry has its ID, so that it stays the same when the
+    # entry shows another name, as in another language.
     key: str
     # None when only its key tells what it is, for which the browser has words.
     name: str | None
@@ -131,13 +132,12 @@ def _by_entry(
 ) -> list[Group]:
     """Group by the artist or the style, with the works without one as another group."""
     names = all_names(connection, field)
-    keys = keys_of_entries(connection, field, names)
     groups = []
     for entry_id, orders in _by_value(connection, matching, f"{field}_id").items():
         if entry_id is None:
             groups.append(Group(_NONE_KEY, None, orders))
         else:
-            groups.append(Group(keys[entry_id], names[entry_id], orders, entry_id))
+            groups.append(Group(str(entry_id), names[entry_id], orders, entry_id))
     return groups
 
 
@@ -146,7 +146,6 @@ def _by_entries(
 ) -> list[Group]:
     """Group by the tags or the collections, with the works without any as the last."""
     names = all_names(connection, list_name)
-    keys = keys_of_entries(connection, list_name, names)
     orders: defaultdict[int, array[int]] = defaultdict(lambda: array("i"))
     others = array("i")
     for order, entry_ids in entries_of_matches(connection, matching):
@@ -157,7 +156,7 @@ def _by_entries(
         if not own:
             others.append(order)
     groups = [
-        Group(keys[entry_id], names[entry_id], found, entry_id)
+        Group(str(entry_id), names[entry_id], found, entry_id)
         for entry_id, found in orders.items()
     ]
     return [*groups, Group(_NONE_KEY, None, others)] if others else groups
@@ -194,7 +193,7 @@ def _by_collection(
     names = [one["name"] for one in picked if one["source"] == "sidecar"]
     searched = {one["name"] for one in picked if one["source"] == "saved-search"}
     stored = [
-        replace(group, key=_key_of_collection(group))
+        group
         for group in _by_entries(connection, matching, "collection")
         if group.entry_id is not None
     ]
@@ -212,7 +211,7 @@ def _by_collection(
         searches = [group for group in searches if group.name in searched]
     named = sorted(
         [*stored, *searches],
-        key=lambda group: (_name_order(group.name or ""), group.key),
+        key=lambda group: (_name_order(group.name or ""), group.entry_id or 0),
     )
     if picked:
         return named
@@ -225,13 +224,6 @@ def _by_collection(
     others = [one for one in matching_orders(connection, matching) if one not in hung]
     rest = [_group_of(_NONE_KEY, None, others)] if others else []
     return [*favorites, *named, *rest]
-
-
-def _key_of_collection(group: Group) -> str:
-    """Return the key of a stored collection, which has its name as it is spelled, and
-    what tells it from another one that shows the same name."""
-    name = group.name or ""
-    return f"sidecar:{name}{group.key.removeprefix(name_key(name))}"
 
 
 def _group_of(key: str, name: str | None, orders: list[int]) -> Group:

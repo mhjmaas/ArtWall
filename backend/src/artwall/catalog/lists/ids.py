@@ -189,19 +189,6 @@ def names_of_entries(
     )
 
 
-def keys_of_entries(
-    connection: sqlite3.Connection, list_name: EntryType, names: dict[int, str]
-) -> dict[int, str]:
-    """Return a key for each entry of a list by its name, which no other one has. Where
-    two show the same name, the one that the name does not mean gets its ID too."""
-    keys = {entry_id: name_key(name) for entry_id, name in names.items()}
-    if len(set(keys.values())) < len(keys):
-        meant = find_ids(connection, list_name, names.values())
-        for entry_id in keys.keys() - set(meant):
-            keys[entry_id] += f"~{entry_id}"
-    return keys
-
-
 def go_on_as(connection: sqlite3.Connection, old: int, new: int) -> None:
     """Let everything that points to an entry point to another one, and forget it with
     its texts.

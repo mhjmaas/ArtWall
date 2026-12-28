@@ -2,7 +2,7 @@ import { useId } from "react";
 import EditField from "@/components/EditField";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { inPlainWords } from "@/lib/told";
+import { keptWords } from "@/lib/told";
 import { AT_ONCE, type CuratorModel } from "./api";
 import { messages } from "./language/messages";
 import ModelConnection from "./ModelConnection";
@@ -51,7 +51,7 @@ function ModelForm({
   /** What the last test found wrong with a setting. */
   const foundWrong = (name: TextField) => {
     const note = model.test?.problem === name && model.test.lines[0]?.note;
-    return note ? inPlainWords(note, shared) : undefined;
+    return note ? keptWords(note, shared) : undefined;
   };
   // The words under the fields tell what is wrong with this one.
   const wrong = wrongPart(link);

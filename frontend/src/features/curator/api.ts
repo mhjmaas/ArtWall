@@ -8,7 +8,7 @@ import {
   isRecord,
   isStringArray,
 } from "@/lib/guards";
-import { isTold, type Told } from "@/lib/told";
+import { isKept, isTold, type Kept, type Told } from "@/lib/told";
 
 const ADDRESS = "/api/curator/model";
 const LOG_ADDRESS = "/api/curator/log";
@@ -27,7 +27,7 @@ export interface TestLine {
   id: TestLineId;
   passed: boolean;
   /** What it means, or how long it took, if there is something to say. */
-  note: Told | null;
+  note: Kept | null;
 }
 
 export interface ModelTest {
@@ -83,7 +83,7 @@ function isTestLine(value: unknown): value is TestLine {
     isRecord(value) &&
     LINES.some((id) => id === value.id) &&
     typeof value.passed === "boolean" &&
-    (value.note === null || isTold(value.note))
+    (value.note === null || isKept(value.note))
   );
 }
 

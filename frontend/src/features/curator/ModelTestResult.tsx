@@ -2,7 +2,7 @@ import { useId } from "react";
 import CheckMark from "@/components/CheckMark";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { inPlainWords } from "@/lib/told";
+import { keptWords } from "@/lib/told";
 import type { CuratorModel, ModelTest } from "./api";
 import { messages } from "./language/messages";
 import type { CuratorModelState } from "./useCuratorModel";
@@ -80,7 +80,7 @@ function TestLines({
             <span>
               {words.line(
                 line,
-                line.note && inPlainWords(line.note, shared),
+                line.note && keptWords(line.note, shared),
                 (hidden) => (
                   <span className="sr-only">{hidden}</span>
                 ),

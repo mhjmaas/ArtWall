@@ -29,7 +29,7 @@ The server sends and stores what it tells a user as a code with values, `{"code"
 - What filters and groups works without being a name of a user's is a code too: the periods, the Favorites, and the works without an artist, a style, a year, a tag, or a collection. An artist can have any name, so an address has `~none` for the works without one, and `~~` before a name that would mean something else. The words that addresses had before stay readable for good, on the server and in the browser.
 - The logs, and what Artwall tells the Curator's model, stay in English.
 
-Until every part has moved, the server also sends sentences, and the browser shows them as they are.
+After an update, a page that is still open can meet a code that it has no words for. It then says that it has to be loaded again.
 
 ## Entries with hidden IDs
 

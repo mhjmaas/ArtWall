@@ -13,7 +13,7 @@ from artwall.core.form_input import problem, refused_field, validated
 
 
 class Form(BaseModel):
-    """A form with a check that tells a code, and one that still tells words."""
+    """A form with checks of its own."""
 
     folder: str = ""
     name: str = ""
@@ -30,7 +30,7 @@ class Form(BaseModel):
     @classmethod
     def _is_named(cls, value: str) -> str:
         if value:
-            raise problem("Enter another name.")
+            raise problem(told("name-missing"))
         return value
 
 
@@ -42,7 +42,7 @@ def refusal_of(payload: dict[str, object]) -> list[dict[str, Any]]:
     return list(detail)
 
 
-def test_each_field_tells_a_code_with_values_or_words() -> None:
+def test_each_field_tells_a_code_with_its_values() -> None:
     assert refusal_of({"folder": "{Prints}", "name": "x"}) == [
         {
             "loc": ["body", "folder"],
@@ -50,7 +50,12 @@ def test_each_field_tells_a_code_with_values_or_words() -> None:
             "code": "folder-not-there",
             "values": {"folder": "{Prints}"},
         },
-        {"loc": ["body", "name"], "type": "details", "msg": "Enter another name."},
+        {
+            "loc": ["body", "name"],
+            "type": "details",
+            "code": "name-missing",
+            "values": {},
+        },
     ]
 
 

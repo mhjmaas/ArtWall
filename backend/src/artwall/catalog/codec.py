@@ -13,9 +13,10 @@ from artwall.artworks.origins import Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate, WorkPart
 from artwall.artworks.search_text import SearchColumns, search_columns
 from artwall.artworks.texts import Texts
-from artwall.artworks.work_texts import WORK_PARTS, showing_in
+from artwall.artworks.work_texts import WORK_PARTS, Shown, showing_in
 from artwall.catalog.lists.on_works import EntriesInRow, WorkNames
 from artwall.core.codes import ToldCode
+from artwall.languages.offered import NOT_KNOWN
 
 # Those in the art root, and those whose file is gone. What a user changes on many works
 # at once goes for both, so that a missing one has followed when it returns.
@@ -31,6 +32,7 @@ _NOT_IN_ROW = frozenset(
         "title",
         "description",
         "curators_notes",
+        "title_language",
         "title_from_name",
         "texts",
         "shown_in",
@@ -40,6 +42,7 @@ _NOT_IN_ROW = frozenset(
         "collections",
         "removed_tags",
         "removed_collections",
+        "names_in_other_languages",
     }
 )
 # Every column of an artwork but those that follow its files: its place in the catalog
@@ -127,13 +130,16 @@ def row_from_record(record: ArtworkRecord, entries: EntriesInRow) -> dict[str, A
     }
 
 
-def record_from_row(row: sqlite3.Row, names: WorkNames, title: str) -> ArtworkRecord:
+def record_from_row(
+    row: sqlite3.Row, names: WorkNames, title: Shown | None
+) -> ArtworkRecord:
     """Build an artwork record with only the fields that the wall uses."""
     return ArtworkRecord(
         id=row["id"],
         sha256=row["sha256"],
         relative_path=row["relative_path"],
-        title=title,
+        title="" if title is None else title.text.text,
+        title_language=NOT_KNOWN if title is None else title.language,
         artist=names.artist,
         year=row["year"],
         tags=tuple(names.tags),
@@ -157,7 +163,7 @@ def detail_from_row(
     """Build an artwork record with everything but its places, with its texts as they
     show in a language."""
     record = replace(
-        record_from_row(row, names, title=""),
+        record_from_row(row, names, title=None),
         texts=texts,
         style=names.style,
         kind=row["kind"],
@@ -174,6 +180,7 @@ def detail_from_row(
         ),
         removed_tags=tuple(names.removed_tags),
         removed_collections=tuple(names.removed_collections),
+        names_in_other_languages=names.in_other_languages,
         names_read=json.loads(row["names_read"]),
     )
     return showing_in(record, language)

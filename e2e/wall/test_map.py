@@ -162,7 +162,10 @@ def test_dragging_does_not_load_what_it_passes(
         page.goto("/", wait_until="domcontentloaded")
         wait_for_artwork(page)
         # Two thousand small folders before the large ones.
-        small = [(f"Paintings/Impressionism/Folder {index}", 1 + index % 3) for index in range(2000)]
+        small = [
+            (f"Paintings/Impressionism/Folder {index}", 1 + index % 3)
+            for index in range(2000)
+        ]
         large = [(f"Large/{name}", 15_200) for name in "ABCDE"]
         fake_catalog(page, [*small, *large])
         page.reload()
@@ -255,8 +258,8 @@ def test_torn_answers_are_asked_for_again(
                 route.continue_()
                 return
             old = {"key": "Old", "name": "Old", "count": 3}
-            payload = {"snapshot": 0, "group": "folder", "sections": [old]}
-            route.fulfill(json=payload)
+            latest = route.fetch().json()
+            route.fulfill(json={**latest, "snapshot": 0, "sections": [old]})
 
         page.route("**/api/art/sections?*", outdated_once)
         page.goto("/", wait_until="domcontentloaded")

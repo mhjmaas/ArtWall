@@ -10,6 +10,7 @@ import { MATCH_LIMIT } from "./MatchList";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
 import { useOptionLists } from "@/features/filters/hooks/useOptionLists";
 import { useTitleMatches } from "@/features/filters/hooks/useTitleMatches";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { messages } from "@/features/filters/messages";
 import { sharedMessages } from "@/lib/language/messages";
@@ -66,6 +67,7 @@ export default function FilterDrawer({
   const query = filters.query.trim();
   const words = useMessages(messages);
   const sharedWords = useMessages(sharedMessages);
+  const langOf = useLangOf();
   const active = activeFilterList(filters, sharedWords.labels);
   // Only where to start: what is chosen after that must not move the folders.
   const [startFolder] = useState(() =>
@@ -81,6 +83,7 @@ export default function FilterDrawer({
           lists,
           titles,
           filters,
+          langOf,
           words,
           sharedWords,
           view,

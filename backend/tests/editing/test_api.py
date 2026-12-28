@@ -65,6 +65,7 @@ def test_each_field_is_saved_with_the_user_as_its_origin(
     assert after == {
         **before,
         "texts": {part: one for part, one in texts.items() if one},
+        "title_language": after["texts"]["title"]["language"],
         field: stored,
         "curation_status": "checked-by-you",
         "origins": {**before["origins"], field: USER},

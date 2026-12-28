@@ -39,6 +39,7 @@ def test_setup_opens_from_the_menu_with_the_folders(
                 "Your Frames",
                 "Curator’s model",
                 "Curator’s log",
+                "Language",
                 "Start over",
             ]
         )

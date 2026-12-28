@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
@@ -17,6 +18,7 @@ export interface TriedWorks {
  * Finished is how many works of art it finished. */
 export function useTriedWorks(ids: string[], finished: number): TriedWorks {
   const { tried: words } = useMessages(messages);
+  const { served } = useLanguage();
   const shared = useMessages(sharedMessages);
   const [tried, setTried] = useState<{
     works: CompleteArtwork[] | null;
@@ -40,7 +42,7 @@ export function useTriedWorks(ids: string[], finished: number): TriedWorks {
       });
     });
     return () => controller.abort();
-  }, [ids, finished]);
+  }, [ids, finished, served]);
 
   const { works, reason } = tried;
   return {

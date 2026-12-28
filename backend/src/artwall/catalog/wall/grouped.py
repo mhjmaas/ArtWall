@@ -14,6 +14,7 @@ from artwall.catalog.filters.active import (
     ActiveFilters,
 )
 from artwall.catalog.filters.conditions import Condition
+from artwall.catalog.lists.other_languages import by_name, other_languages
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.wall.grouping import (
@@ -34,6 +35,7 @@ class GroupedWall:
     # What the sections are, which can be the folders of the saved search that is open.
     grouping: Grouping
     sections: list[WallSection]
+    names_in_other_languages: dict[str, str]
     orders: array[int]
     works: int
 
@@ -86,7 +88,13 @@ class GroupedWalls:
                 groups = group_works(
                     connection, filters, grouping, folders, self._saved_searches
                 )
-                wall = _hang(grouping, groups)
+                names = {
+                    group.entry_id: group.name
+                    for group in groups
+                    if group.entry_id is not None and group.name is not None
+                }
+                languages = by_name(other_languages(connection, names), names)
+                wall = _hang(grouping, groups, languages)
                 self._walls[key] = wall
             self._walls.move_to_end(key)
             while len(self._walls) > _KEPT_WALLS:
@@ -110,12 +118,15 @@ class GroupedWalls:
         return version, grouping, repr(filters), favorites, searches
 
 
-def _hang(grouping: Grouping, groups: list[Group]) -> GroupedWall:
+def _hang(
+    grouping: Grouping, groups: list[Group], languages: dict[str, str]
+) -> GroupedWall:
     return GroupedWall(
         grouping=grouping,
         sections=[
             WallSection(group.key, group.name, len(group.orders)) for group in groups
         ],
+        names_in_other_languages=languages,
         orders=array("i", chain.from_iterable(one.orders for one in groups)),
         works=len(set(chain.from_iterable(one.orders for one in groups))),
     )

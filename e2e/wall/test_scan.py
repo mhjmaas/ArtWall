@@ -12,6 +12,7 @@ from pages.wall_menu import open_menu, rescan_button, rescan_from_menu
 from support.files import make_image
 from support.scan_events import FAKE_SCAN_EVENTS
 from support.server import running_server
+from support.told import told
 
 
 def test_browser_initial_scan_failure_allows_manual_retry(
@@ -54,9 +55,7 @@ def test_browser_scan_progress_keeps_loaded_wall_available(
         held_routes.append(route)
         request_held.set()
 
-    with running_server(
-        art_root, tmp_path / "scan-progress-data"
-    ) as base_url:
+    with running_server(art_root, tmp_path / "scan-progress-data") as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])
@@ -125,12 +124,13 @@ def test_rescan_is_an_icon_until_it_is_needed_and_keeps_the_focus(
         expect(rescan).to_have_attribute("aria-disabled", "true")
         expect(rescan).to_be_focused()
 
+        failed = {"status": "failed", "error": told("no-art-found")}
         for status, words in (
-            ("{ stale: true }", "may not be on the wall yet"),
-            ("{ stale: true, watch_error: 'x' }", "cannot notice changes"),
-            ("{ status: 'failed', error: 'Art root is gone' }", "Art root is gone"),
+            ({"stale": True}, "may not be on the wall yet"),
+            ({"stale": True, "watch_error": "x"}, "cannot notice changes"),
+            (failed, "No art was found in your art folder"),
         ):
-            page.evaluate(f"tell({status})")
+            page.evaluate("(status) => tell(status)", status)
             expect(panel).to_contain_text(words)
             expect(rescan).to_have_text("Rescan")
             expect(rescan).to_be_focused()
@@ -162,9 +162,7 @@ def test_browser_failed_rescan_keeps_last_good_wall_and_retries(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     """A failed rescan preserves the wall and can be retried after recovery."""
-    with running_server(
-        art_root, tmp_path / "scan-failure-retention-data"
-    ) as base_url:
+    with running_server(art_root, tmp_path / "scan-failure-retention-data") as base_url:
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         page.goto(base_url, wait_until="domcontentloaded")
         wait_for_titles(page, ["Dawn", "Sunset One", "Blue Ray"])

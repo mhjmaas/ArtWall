@@ -14,7 +14,7 @@ from collections.abc import Iterable, Iterator, Mapping, Sequence
 from artwall.artworks.origins import origin_from, origin_text
 from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.texts import Text, Texts
-from artwall.artworks.work_texts import WORK_PARTS, texts_of, title_to_show
+from artwall.artworks.work_texts import WORK_PARTS, Shown, shown_of, texts_of
 from artwall.catalog.texts.language import shown_language
 
 WorkTexts = Mapping[WorkPart, Texts]
@@ -66,7 +66,7 @@ def read_texts(
 
 def titles_to_show(
     connection: sqlite3.Connection, numbers: Iterable[int]
-) -> dict[int, str]:
+) -> dict[int, Shown | None]:
     """Return the titles that show of some works, by their numbers."""
     titles: dict[int, dict[str, Text]] = {number: {} for number in numbers}
     for work, language, text, origin in connection.execute(
@@ -76,7 +76,9 @@ def titles_to_show(
     ):
         titles[work][language] = Text(text, origin_from(origin))
     chosen = shown_language(connection)
-    return {number: title_to_show(those, chosen) for number, those in titles.items()}
+    return {
+        number: shown_of("title", those, chosen) for number, those in titles.items()
+    }
 
 
 def store_texts(

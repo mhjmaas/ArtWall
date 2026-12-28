@@ -8,6 +8,9 @@ import { messages as curatorMessages } from "@/features/curator/language/message
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import LogPanel from "@/features/curator/LogPanel";
 import { useCuratorLog } from "@/features/curator/useCuratorLog";
+import LanguageNote from "@/features/language/LanguageNote";
+import LanguagePanel from "@/features/language/LanguagePanel";
+import { messages as languageMessages } from "@/features/language/messages";
 import ListsPanel from "@/features/lists/ListsPanel";
 import { messages as listMessages } from "@/features/lists/messages";
 import { useProposing } from "@/features/lists/useProposing";
@@ -41,6 +44,9 @@ import {
 
 /** The part of Settings that shows the Curator's model. */
 export const MODEL_PART = "model";
+
+/** The part of Settings with the language of Artwall. */
+const LANGUAGE_PART = "language";
 
 /** The part of Settings with the Frames. */
 export const FRAMES_PART = "frames";
@@ -104,6 +110,7 @@ export default function SetupScreen({
   const curatorWords = useMessages(curatorMessages);
   const folderWords = useMessages(folderMessages);
   const startOverWords = useMessages(startOverMessages);
+  const languageWords = useMessages(languageMessages);
   const listWords = useMessages(listMessages);
   const sourceWords = useMessages(sourceMessages);
   const webWords = useMessages(webMessages);
@@ -188,6 +195,12 @@ export default function SetupScreen({
           title: curatorWords.log.title,
           hint: curatorWords.log.hint,
           content: <LogPanel state={curatorLog} />,
+        },
+        {
+          id: LANGUAGE_PART,
+          ...languageWords.part,
+          note: <LanguageNote />,
+          content: <LanguagePanel />,
         },
         {
           id: "start-over",

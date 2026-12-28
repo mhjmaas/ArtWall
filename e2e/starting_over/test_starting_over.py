@@ -21,6 +21,7 @@ from pages.starting_over import (
     open_start_over,
 )
 from support.folder_walls import PHONE, TABLET
+from support.told import refusal
 
 FIRST_STEP = "Which folders hold art?"
 SETTINGS = "Your settings and keys"
@@ -95,12 +96,10 @@ def test_when_it_fails_it_says_why_and_can_be_tried_again(
         open_start_over(page)
         page.route(
             "**/api/start-over",
-            lambda route: route.fulfill(
-                status=500, json={"detail": "Nothing was changed."}
-            ),
+            lambda route: route.fulfill(status=500, json=refusal("catalog-not-copied")),
         )
         ask_to_start_over(page).get_by_role("button", name="Start over").click()
-        expect(page.get_by_role("alert")).to_have_text("Nothing was changed.")
+        expect(page.get_by_role("alert")).to_contain_text("so it did not start over.")
 
         page.unroute("**/api/start-over")
         ask_to_start_over(page).get_by_role("button", name="Start over").click()

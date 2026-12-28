@@ -10,6 +10,8 @@ import type { Artwork } from "@/lib/api";
 import { asError } from "@/lib/requestErrors";
 import { groupOfFilters } from "@/lib/filterGrouping";
 import type { Grouping } from "@/lib/wallGroups";
+import { sectionAt } from "@/lib/wallPlaces";
+import { createFilterNames } from "@/lib/navigation/filterNames";
 import { filterSearch } from "@/lib/navigation/filterParameters";
 import { useScans } from "./useScans";
 import { useWallBatches } from "./useWallBatches";
@@ -37,6 +39,8 @@ import {
 
 // Words that are being typed are searched for once typing pauses.
 const TYPING_PAUSE_MS = 200;
+// How far the first work is on the screen at the start of the wall, after its heading.
+const START_SHARE = 0.3;
 
 /**
  * Load the Active result set around the part of the wall being shown. New artwork
@@ -64,6 +68,9 @@ export function useWallData(
   const knownSectionsRef = useRef<LoadedSections | null>(null);
   // A snapshot that was published while the wall was loading.
   const publishedRef = useRef<number | null>(null);
+  const [filterNames] = useState(createFilterNames);
+  // The first work is held, although the wall is at its start.
+  const holdsStartRef = useRef(false);
 
   const update = useCallback((change: Partial<WallState>) => {
     stateRef.current = { ...stateRef.current, ...change };
@@ -161,7 +168,14 @@ export function useWallData(
         anchorCheck: checkAnchor(stateRef.current, shift),
       };
       knownSectionsRef.current = sections;
-      anchorRef.current = followed;
+      const named = filterNames.follow(current.filters, sections.renamed);
+      if (named !== current.filters) {
+        filtersRef.current = named;
+        setFilters(named);
+      }
+      const staysAtStart = holdsStartRef.current && followed?.position === 0;
+      holdsStartRef.current = false;
+      anchorRef.current = staysAtStart ? null : followed;
       if (followed?.position !== anchor?.position) {
         // At once, so that no scroll comes between the anchor and its new wall.
         flushSync(() => update({ ...change, anchorMoves: anchorMoves + 1 }));
@@ -185,7 +199,7 @@ export function useWallData(
         });
       }
     }
-  }, [anchorRef, shownBatches, update]);
+  }, [anchorRef, filterNames, shownBatches, update]);
   const reload = useCallback(() => load(null), [load]);
   reloadRef.current = () => void reload();
 
@@ -296,7 +310,23 @@ export function useWallData(
     void reload();
   };
 
-  const rescan = useScans(stateRef, update, reload, followSnapshot);
+  /** Groups hang in the order of their names, so another language can take what is on the
+   * screen elsewhere. Hold it there also at the start, which nothing else holds. */
+  const holdStart = useCallback(() => {
+    const first = artworkAt(stateRef.current.batches, 0);
+    if (anchorRef.current === null && first) {
+      holdsStartRef.current = true;
+      anchorRef.current = {
+        artworkId: first.id,
+        section: sectionAt(stateRef.current, 0),
+        position: 0,
+        fraction: 0,
+        keptAt: START_SHARE,
+      };
+    }
+  }, [anchorRef]);
+
+  const rescan = useScans(stateRef, update, reload, followSnapshot, holdStart);
 
   return {
     state,
@@ -310,6 +340,8 @@ export function useWallData(
     favoriteChanged,
     savedSearchesChanged,
     artworkEdited,
+    /** What filters are called now, as far as they were on the wall before. */
+    namedNow: filterNames.now,
     rescan,
   };
 }

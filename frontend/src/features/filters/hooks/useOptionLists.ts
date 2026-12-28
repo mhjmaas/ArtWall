@@ -14,6 +14,7 @@ import {
   type NamedKind,
 } from "@/features/filters/lib/filterChoices";
 import { useMessages } from "@/hooks/useMessages";
+import type { NameLanguages } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
 import {
   KIND_FILTERS,
@@ -52,10 +53,16 @@ function named(
   kind: NamedKind,
   choices: OptionalNameChoice[],
   labels: Labels,
+  languages: NameLanguages = {},
 ): NamedChoice[] {
   return choices.map(({ name, count }) => {
     const value = valueOf(kind, name);
-    return { value, name: shownName(kind, value, labels), count };
+    return {
+      value,
+      name: shownName(kind, value, labels),
+      language: name === null ? undefined : languages[name],
+      count,
+    };
   });
 }
 
@@ -69,15 +76,23 @@ export function useOptionLists(
   // Apart from the rest, because sorting thousands of names again for every key
   // that is pressed takes a while.
   const ordered = useMemo(
-    () =>
-      options && {
+    () => {
+      if (!options) {
+        return null;
+      }
+      const languages = options.names_in_other_languages;
+      return {
         ...options,
         collections: inOrder(options.collections, order),
         artists: inOrder(named("artists", options.artists, labels), order),
-        styles: inOrder(named("styles", options.styles, labels), order),
+        styles: inOrder(
+          named("styles", options.styles, labels, languages),
+          order,
+        ),
         years: named("years", options.years, labels),
-        tags: inOrder(named("tags", options.tags, labels), order),
-      },
+        tags: inOrder(named("tags", options.tags, labels, languages), order),
+      };
+    },
     [options, order, labels],
   );
   return useMemo(
@@ -86,7 +101,11 @@ export function useOptionLists(
         favorites: wordFinder(filters.query)(labels.favorites)
           ? favoritesOption(ordered.favorites, filters, labels)
           : null,
-        collections: collectionOptions(ordered.collections, filters),
+        collections: collectionOptions(
+          ordered.collections,
+          ordered.names_in_other_languages,
+          filters,
+        ),
         folders: foundFolders(ordered.folders, filters.query),
         artists: nameOptions("artists", ordered.artists, filters),
         styles: nameOptions("styles", ordered.styles, filters),

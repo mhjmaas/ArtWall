@@ -96,7 +96,7 @@ export function useWikiArtKeys(
       }
       setCheck(
         result === "unknown"
-          ? { state: "unknown", reason: message ?? "" }
+          ? { state: "unknown", reason: message ?? new Error("Nobody told why") }
           : { state: result },
       );
     } catch (error: unknown) {

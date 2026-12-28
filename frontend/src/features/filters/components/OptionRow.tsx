@@ -2,6 +2,7 @@ import { useId } from "react";
 import CoverPicture from "./CoverPicture";
 import type { Option } from "@/features/filters/lib/drawerOptions";
 import { ChevronIcon, HeartIcon, SearchIcon } from "@/components/icons";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { messages } from "@/features/filters/messages";
@@ -26,9 +27,10 @@ export default function OptionRow<T>({
   tabIndex,
   onFocus,
 }: OptionRowProps<T>) {
-  const { name, detail, count, mark, cover, icon, opens, value } = option;
+  const { name, language, detail, count, mark, cover, icon, opens, value } = option;
   const { options } = useMessages(messages);
   const { labels, number } = useMessages(sharedMessages);
+  const lang = useLangOf()(language);
   const countId = useId();
   const included = mark === "included";
   let spokenName = name;
@@ -48,6 +50,7 @@ export default function OptionRow<T>({
           }}
           type="checkbox"
           checked={mark === "on" || included}
+          lang={lang}
           aria-label={spokenName}
           aria-describedby={countId}
           // Not really disabled, so that the keyboard can pass it.
@@ -78,7 +81,10 @@ export default function OptionRow<T>({
           className="option-name"
           title={detail ? `${detail} / ${name}` : name}
         >
-          <span className={detail ? "line-clamp-1" : "line-clamp-2"}>
+          <span
+            lang={lang}
+            className={detail ? "line-clamp-1" : "line-clamp-2"}
+          >
             {name}
           </span>
           {detail && <span className="option-detail">{detail}</span>}

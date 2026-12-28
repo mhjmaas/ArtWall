@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/hooks/useLanguage";
 import { asError } from "@/lib/requestErrors";
 import { requestLists, type Lists } from "./api";
 
@@ -27,6 +28,8 @@ export function useLists(): ListsState {
   const [changeError, setChangeError] = useState<Error | null>(null);
   const [waiting, setWaiting] = useState(0);
   const [attempt, setAttempt] = useState(0);
+  // Every entry has another name in another language.
+  const { served } = useLanguage();
   // One change at a time, in the order they were made.
   const changingRef = useRef<Promise<unknown>>(Promise.resolve());
 
@@ -39,7 +42,7 @@ export function useLists(): ListsState {
       }
     });
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, served]);
 
   const save: ListsState["change"] = async (request, onFailed) => {
     try {

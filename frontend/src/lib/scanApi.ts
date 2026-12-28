@@ -44,6 +44,8 @@ export interface ScanStatus {
   stale: boolean;
   /** The art root changes, and a scan follows once that pauses, or goes on. */
   changing: boolean;
+  /** The language that names and texts are in. */
+  language: string;
 }
 
 const SCAN_STATUSES = ["idle", "queued", "scanning", "completed", "failed"] as const;
@@ -66,7 +68,8 @@ function isToldStatus(value: unknown): value is ToldStatus {
     isFiniteNumber(value.scanned) &&
     isNullableString(value.watch_error) &&
     typeof value.stale === "boolean" &&
-    typeof value.changing === "boolean"
+    typeof value.changing === "boolean" &&
+    typeof value.language === "string"
   );
 }
 

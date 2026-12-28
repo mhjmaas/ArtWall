@@ -184,6 +184,10 @@ def test_in_dutch_the_menu_of_settings_leaves_no_english(
             "Niet verbonden",
             "Logboek van de Curator",
             "Uit",
+            "Taal",
+            # In English too, for somebody who cannot read the rest.
+            "Language",
+            "Nederlands",
             "Opnieuw beginnen",
             "Met een lege catalogus",
         }

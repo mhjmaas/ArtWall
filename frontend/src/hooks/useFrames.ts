@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLanguage } from "./useLanguage";
 import { asError } from "@/lib/requestErrors";
 import {
   checkFrame,
@@ -62,6 +63,16 @@ export function useFrames(): Frames {
       (reason: unknown) => setProblem(asError(reason)),
     );
   }, [keep]);
+
+  // The work that a Frame shows has another title in another language.
+  const { served } = useLanguage();
+  const loadedInRef = useRef(served);
+  useEffect(() => {
+    if (loadedInRef.current !== served) {
+      loadedInRef.current = served;
+      reload();
+    }
+  }, [served, reload]);
 
   useEffect(() => {
     checkAll();

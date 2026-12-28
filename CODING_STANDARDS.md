@@ -31,7 +31,7 @@ Code that was written before this section is brought into line one part at a tim
 
 ## Words for users
 
-Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-than-one-language.md)), so **no component and no server module has a sentence for users of its own.** That goes for names for screen readers too. The logs, and what goes to the Curator's model, are in English. Code from before this section moves one part at a time.
+Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-than-one-language.md)), so **no component and no server module has a sentence for users of its own.** That goes for names for screen readers too. The logs, and what goes to the Curator's model, are in English.
 
 ### Messages
 
@@ -42,6 +42,7 @@ Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-th
 - **Numbers, plurals, times, days, and lists** are written by `english` and `dutch` of `lib/language/writing.ts`, inside the message. `en-GB` and `toLocaleString` are nowhere else.
 - **A comment above a message tells where it shows**, when its name does not. Whoever reads the translation sees that comment in [the spreadsheet](docs/languages/README.md#reading-it-in-a-spreadsheet), which has every message by itself.
 - **State keeps what happened, and not its words**, or they stay behind after a switch: keep an error with `asError`, and show it with `reasonOf(error, shared)`.
+- **A text from the server that is not in the language of the page** gets the `lang` of its own, by `useLangOf()`: `<h1 lang={langOf(artwork.title_language)}>`. What is loaded by name loads again when `useLanguage().served` changes, unless it follows the snapshot already.
 - **Dutch follows [`docs/languages/nl.md`](docs/languages/nl.md).** A word that is missing there is added to it.
 
 ### Codes
@@ -52,7 +53,7 @@ What the server tells a user is a code with values, which the browser makes word
 2. Tell it: `raise refused(404, "folder-not-there", folder=folder)` in a router, `raise problem(told("…", most=200))` in the check of a field, `refused_field("title", told("…"))` for a field that only the stored data can refuse, or `told("…")` as a part of an answer. The code and the names of its values stand in the call itself, because `tests/core/test_codes_in_use.py` reads them there. Every value of a code is always told: when one can be missing, that is a code of its own.
 3. Give it words in `frontend/src/lib/language/codes/en.ts` and `nl.ts`. The type check fails until both have them. They are a text, or `titled({ title, advice })` where a part of the page shows a heading. `wordsWithTitle` returns the parts, and `codeWords` the sentence. When a group gets long, it moves to `codes/<group>/en.ts` and `nl.ts`, as `export const lookup: WordsOf<"lookup"> = {…}`, and `codes/en.ts` names it: `{ lookup, folders: {…} }`. Never spread one group into another, because a code that is in both would be lost without a word.
 
-A form that has moved gives its messages to `fieldProblems(error, shared)`. It then shows the words of a code, and not the `msg` for programmers beside it.
+`fieldProblems(error, shared)` gives the words for each field of a form, and never the `msg` for programmers that can stand beside a code.
 
 **What an earlier Artwall stored as a sentence** becomes a code with `core/known_sentences.py`, in the upgrade of that file or of the catalog, and only when it matches as a whole.
 

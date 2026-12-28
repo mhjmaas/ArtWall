@@ -104,6 +104,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | missing work, missing copy | "2 **ontbrekende werken**", "1 **ontbrekende kopie**" |
 | Artwall cannot be reached | "Artwall is niet **bereikbaar**" |
 | Remove for good, This cannot be undone | "**Definitief verwijderen**", "Je kunt dit niet ongedaan maken." |
+| Language, Local gallery | "**Taal**", and in the tab of the browser "**Lokale galerij**" |
 | translation | "**Vertaling**", "Stoppen met vertalen" |
 | Settings, Start over | "**Instellingen**", "Opnieuw beginnen" |
 | catalog, keys | "Met een lege **catalogus**", "Je instellingen en **sleutels**" |

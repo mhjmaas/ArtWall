@@ -39,6 +39,7 @@ interface TabsProps {
   lists: OptionLists;
   titles: TitleMatches;
   filters: FilterState;
+  langOf: (language: string) => string | undefined;
   words: FilterWords;
   sharedWords: SharedMessages;
   view: DrawerView;
@@ -58,6 +59,7 @@ export function drawerTabs({
   lists,
   titles,
   filters,
+  langOf,
   words,
   sharedWords,
   view,
@@ -204,6 +206,7 @@ export function drawerTabs({
     lists,
     titles,
     filters,
+    langOf,
     words,
     sharedWords,
     toggles,

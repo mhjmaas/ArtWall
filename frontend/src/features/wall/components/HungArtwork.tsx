@@ -7,6 +7,7 @@ import { detailPath, isPlainLeftClick } from "@/lib/navigation/routing";
 import ThumbnailPicture from "@/components/ThumbnailPicture";
 import { useOpeningAhead } from "@/features/wall/hooks/useOpeningAhead";
 import { messages } from "@/features/wall/messages";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import type { ThumbnailSize } from "@/lib/thumbnailSize";
 import type { FilterState } from "@/lib/wallState";
@@ -60,11 +61,14 @@ export default memo(function HungArtwork({
   onFocus,
 }: HungArtworkProps) {
   const { work, workLoading } = useMessages(messages);
+  const langOf = useLangOf();
   const opening = useOpeningAhead(artwork);
   const link = artwork
     ? {
         href: detailPath(artwork.id, filters),
         "aria-label": work(artwork.title, artwork.artist, onFrame),
+        // Most of the name is the title.
+        lang: langOf(artwork.title_language),
         "data-artwork-id": artwork.id,
         "data-place": position,
       }

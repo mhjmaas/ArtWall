@@ -1,11 +1,10 @@
 import { createRoot } from "react-dom/client";
 import App from "@/app/App";
+import LanguageProvider from "@/app/LanguageProvider";
 import "@/app/index.css";
-import { LanguageContext } from "@/hooks/useMessages";
 import { fitHomeAssistantToScreen } from "@/lib/homeAssistantHeight";
 import { ignoreDroppedFiles } from "@/lib/droppedFiles";
 import { followHomeAssistantInsets } from "@/lib/homeAssistantInsets";
-import { pageLanguage } from "@/lib/language/language";
 import { whenAddressIsKnown } from "@/lib/navigation/homeAssistantFrame";
 
 const rootElement = document.getElementById("root");
@@ -21,8 +20,8 @@ fitHomeAssistantToScreen();
 followHomeAssistantInsets();
 whenAddressIsKnown(() =>
   root.render(
-    <LanguageContext value={pageLanguage()}>
+    <LanguageProvider>
       <App />
-    </LanguageContext>,
+    </LanguageProvider>,
   ),
 );

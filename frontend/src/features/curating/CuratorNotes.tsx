@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
 import type { Artwork } from "@/lib/api";
 import type { Candidate, CompleteArtwork } from "@/lib/completeArtwork";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { inPlainWords } from "@/lib/told";
+import { inPlainWords, keptWords } from "@/lib/told";
 import { messages, type CuratingWords } from "./messages";
 import { originRows, sourceLinks } from "./origins";
 import type { Curating } from "./useCurating";
@@ -67,6 +68,7 @@ function NotesBody({
 }: CuratorNotesProps & { id: string; artwork: CompleteArtwork }) {
   const { notes, origins } = useMessages(messages);
   const shared = useMessages(sharedMessages);
+  const langOf = useLangOf();
   const { status, problem } = curating;
   const unmatched = artwork.curation_status === "unable-to-match";
   const said = artwork.artwalls_notes;
@@ -83,7 +85,17 @@ function NotesBody({
   const ended = status?.ended;
   return (
     <section id={id} className="curator-notes" aria-label={notes.name}>
-      {note && <p>{note}</p>}
+      {note && (
+        <p
+          lang={
+            artwork.curators_notes
+              ? langOf(artwork.texts.notes.language)
+              : undefined
+          }
+        >
+          {note}
+        </p>
+      )}
       {said.length > 0 && (
         <div className="artwalls-notes">
           {said.map((one) => (
@@ -117,7 +129,13 @@ function NotesBody({
           <summary>{notes.whatItDid}</summary>
           <ol className="curator-steps">
             {artwork.curator_steps.map((step, index) => (
-              <li key={index}>{inPlainWords(step, shared)}</li>
+              // What an earlier Artwall kept as a sentence is in English.
+              <li
+                key={index}
+                lang={typeof step === "string" ? langOf("en") : undefined}
+              >
+                {keptWords(step, shared)}
+              </li>
             ))}
           </ol>
         </details>

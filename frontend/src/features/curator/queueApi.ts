@@ -9,7 +9,6 @@ import {
 } from "@/lib/guards";
 import { isStatus, type CurationStatus } from "@/lib/curation";
 import { isSteps, type Step } from "@/lib/curatorStep";
-import { isToldCode, type ToldCode } from "@/lib/language/codes/list";
 import { toAddress } from "@/lib/navigation/addressText";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import { withPrefix } from "@/lib/navigation/prefix";
@@ -80,7 +79,7 @@ export interface FinishedWork {
   /** The Curator's words, and what Artwall tells below them. Of a work that the
    * Curator gave up on, only why. */
   notes: string | null;
-  artwalls_notes: ToldCode[];
+  artwalls_notes: Told[];
 }
 
 export interface QueueStatus {
@@ -139,7 +138,7 @@ function isFinishedWork(value: unknown): value is FinishedWork {
     isStatus(value.status) &&
     isNullableString(value.notes) &&
     Array.isArray(value.artwalls_notes) &&
-    value.artwalls_notes.every(isToldCode)
+    value.artwalls_notes.every(isTold)
   );
 }
 

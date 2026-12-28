@@ -12,6 +12,7 @@ from pages.language import speak, words_in
 from pages.setup import folder_row, opened_setup
 from support.files import hang_paintings, make_image
 from support.folder_walls import PHONE
+from support.told import refusal
 
 
 def switch(page: Page) -> Locator:
@@ -93,7 +94,7 @@ def test_a_switch_that_could_not_be_saved_goes_back_and_says_so(
 ) -> None:
     def refuse(route: Route) -> None:
         if route.request.method == "PUT":
-            route.fulfill(status=500, json={"detail": "The disk is full."})
+            route.fulfill(status=500, json=refusal("own-disk-full"))
         else:
             route.continue_()
 
@@ -102,7 +103,8 @@ def test_a_switch_that_could_not_be_saved_goes_back_and_says_so(
         switch(page).click()
 
         expect(page.get_by_role("alert")).to_have_text(
-            "This could not be changed. The disk is full."
+            "This could not be changed. Artwall’s own disk is almost full. Make room on"
+            " the disk where Artwall keeps its catalog, and try again."
         )
         expect(switch(page)).not_to_be_checked()
         expect(folder_row(page, "Albums")).to_be_visible()
@@ -114,11 +116,11 @@ def test_when_it_does_not_load_it_can_be_tried_again(
     with opened_setup(browser, art_root, tmp_path / "data") as page:
         page.route(
             "**/api/file-names",
-            lambda route: route.fulfill(status=500, json={"detail": "No luck."}),
+            lambda route: route.fulfill(status=500, json=refusal("own-disk-full")),
         )
         page.reload()
         problem = page.get_by_role("alert").filter(has_text="reads file names")
-        expect(problem).to_contain_text("No luck.")
+        expect(problem).to_contain_text("Artwall’s own disk is almost full.")
 
         page.unroute("**/api/file-names")
         problem.get_by_role("button", name="Try again").click()

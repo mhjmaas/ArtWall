@@ -329,7 +329,7 @@ def create_app(
         )
     )
     app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
-    app.include_router(create_shell_router())
+    app.include_router(create_shell_router(language.get))
     if settings.gateway is not None:
         app.add_middleware(
             OnlyThroughGateway,

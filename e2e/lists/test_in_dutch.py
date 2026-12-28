@@ -1,5 +1,4 @@
-"""Browser coverage for the styles, tags, and collections in another language. The names
-in the lists, and what belongs there, stay as they are stored."""
+"""Browser coverage for the styles, tags, and collections in another language."""
 
 from __future__ import annotations
 
@@ -21,7 +20,7 @@ def in_dutch(page: Page) -> Locator:
 
 
 def stored_words(page: Page) -> set[str]:
-    """Return what the lists hold, which no language changes yet."""
+    """Return what the lists hold, in the language of Artwall."""
     lists = page.request.get("/api/lists").json()
     return {
         word
@@ -60,8 +59,8 @@ def test_in_dutch_the_lists_leave_no_english(
 
         page.get_by_role("button", name="Deze stijl verwijderen").click()
         expect(question(page)).to_have_text(
-            "De stijl “Abstract” verwijderen? De stijl hoort bij geen enkel werk."
-            " Je kunt dit niet ongedaan maken.VerwijderenAnnuleren"
+            "De stijl “Abstract expressionisme” verwijderen? De stijl hoort bij geen"
+            " enkel werk. Je kunt dit niet ongedaan maken.VerwijderenAnnuleren"
         )
         question(page).get_by_role("button", name="Annuleren").click()
         page.get_by_role("button", name="Leeg beginnen").click()
@@ -82,7 +81,8 @@ def test_in_dutch_the_lists_leave_no_english(
 def test_in_dutch_the_suggestion_of_the_curator_leaves_no_english(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
-    """Only what the Curator said about each entry stays as it said it."""
+    """Only what the Curator said about each entry stays as it said it, but for the names
+    that Artwall has in Dutch itself."""
     [(_, proposal)] = PROPOSE
     said = {
         word
@@ -104,6 +104,7 @@ def test_in_dutch_the_suggestion_of_the_curator_leaves_no_english(
         review.locator(".proposal-rows").wait_for()
         left = review.locator(".proposal-left span")
         expect(left).to_contain_text("Weggelaten uit de beginlijsten: Abstract")
+        said |= stored_words(page)
         shown = words_in(review) - words_in(left) - said
         page.get_by_role("button", name="Terugzetten").click()
         expect(left).to_contain_text("Teruggezet: Abstract")

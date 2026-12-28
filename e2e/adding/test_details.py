@@ -27,6 +27,7 @@ from pages.lookup_panel import fill_box, look_up_bedroom, panel, use_sources
 from pages.wall import wait_for_artwork
 from support.fake_source import Museum
 from support.folder_walls import LANDSCAPE_PHONE, PHONE, TABLET
+from support.told import told
 from support.waiting import wait_until
 
 SENDING = "**/api/pictures-to-add?*"
@@ -169,12 +170,17 @@ def test_a_field_that_is_not_right_holds_it_up(
         expect(words).to_have_count(0)
 
         # What only the server finds stands at the field too.
-        problem = {"loc": ["body", "style"], "msg": "Not this one.", "type": "details"}
+        problem = {
+            **told("style-not-in-list"),
+            "loc": ["body", "style"],
+            "type": "details",
+        }
         page.route(
             SAVING, lambda one: one.fulfill(status=422, json={"detail": [problem]})
         )
         add_button(page).click()
-        expect(details(page).get_by_text("Not this one.")).to_be_in_viewport()
+        words = "Choose a style from the list, or none."
+        expect(details(page).get_by_text(words)).to_be_in_viewport()
         expect(box(page, "Style")).to_be_focused()
         assert not list(art_root.rglob("Harbor*"))
         page.unroute(SAVING)

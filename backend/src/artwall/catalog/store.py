@@ -21,6 +21,7 @@ from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.publishing import publish_scan
 from artwall.catalog.filters.active import NO_FILTERS, ActiveFilters, filter_condition
 from artwall.catalog.filters.options import FilterOptions, FilterOptionsReader
+from artwall.catalog.filters.renamed import renamed_filters
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks
 from artwall.catalog.lists.store import ListStore
@@ -282,9 +283,16 @@ class Catalog:
         with self.connect() as connection:
             connection.execute("BEGIN")
             snapshot = snapshot_version(connection)
+            renamed = renamed_filters(connection, filters)
             wall = self._grouped.read(connection, filters, grouping)
             if wall is not None:
-                return WallSections(snapshot, wall.grouping, wall.sections)
+                return WallSections(
+                    snapshot,
+                    wall.grouping,
+                    wall.sections,
+                    wall.names_in_other_languages,
+                    renamed,
+                )
             matching = filter_condition(connection, filters, self.saved_searches)
             folders = (
                 self._sections.read(connection)
@@ -298,6 +306,8 @@ class Catalog:
                     WallSection(one["folder"], one["folder"], one["count"])
                     for one in folders
                 ],
+                {},
+                renamed,
             )
 
     def place_of(

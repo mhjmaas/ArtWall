@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { useThumbnail } from "@/hooks/useThumbnail";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
@@ -37,6 +38,7 @@ export default function KnownWork({ artwork, way, details }: KnownWorkProps) {
   const { labels } = useMessages(sharedMessages);
   const words = useMessages(messages);
   const folderWords = useMessages(folderMessages);
+  const langOf = useLangOf();
   const titleId = useId();
   const { placeRef, image } = useThumbnail(artwork, "small", true);
   const { title, artist, year, folder } = artwork;
@@ -46,7 +48,9 @@ export default function KnownWork({ artwork, way, details }: KnownWorkProps) {
         {image.src && <img {...image} alt="" draggable={false} />}
       </div>
       <div>
-        <b id={titleId}>{title}</b>
+        <b id={titleId} lang={langOf(artwork.title_language)}>
+          {title}
+        </b>
         <small>{[artist ?? labels.none.artist, year].filter(Boolean).join(", ")}</small>
         <small>{folderLabel(folder, folderWords)}</small>
       </div>

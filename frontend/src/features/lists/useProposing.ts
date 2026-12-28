@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { openEvents } from "@/lib/api";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
@@ -62,6 +63,7 @@ export function useProposing(): ProposingState {
     reason: Error;
   } | null>(null);
   const [round, setRound] = useState(0);
+  const { served } = useLanguage();
   const [followed, setFollowed] = useState(false);
   const runningRef = useRef<boolean | null>(null);
 
@@ -73,7 +75,7 @@ export function useProposing(): ProposingState {
       }
     });
     return () => controller.abort();
-  }, [round]);
+  }, [round, served]);
 
   useEffect(() => {
     let source: EventSource;

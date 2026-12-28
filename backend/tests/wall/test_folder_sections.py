@@ -40,6 +40,8 @@ def test_sections_list_folders_that_directly_hold_artwork(
             {"key": "Albums/Nested", "name": "Albums/Nested", "count": 1},
             {"key": "Style/Cubism", "name": "Style/Cubism", "count": 2},
         ],
+        "names_in_other_languages": {},
+        "renamed": {},
     }
 
 

@@ -22,6 +22,8 @@ interface Matches {
   lists: OptionLists;
   titles: TitleMatches;
   filters: FilterState;
+  /** Gives a title its `lang` when it is in another language. */
+  langOf: (language: string) => string | undefined;
   words: FilterWords;
   sharedWords: SharedMessages;
   toggles: {
@@ -54,6 +56,7 @@ export function matchColumns({
   lists,
   titles,
   filters,
+  langOf,
   words,
   sharedWords,
   toggles,
@@ -82,6 +85,7 @@ export function matchColumns({
           className="option-choice option-link"
           href={detailPath(artwork.id, filters)}
           title={artwork.title}
+          lang={langOf(artwork.title_language)}
           onClick={(event) => {
             if (isPlainLeftClick(event)) {
               event.preventDefault();

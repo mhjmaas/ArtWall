@@ -6,7 +6,7 @@ from pathlib import Path
 
 from playwright.sync_api import Browser, expect
 
-from pages.lists import field, names, opened_lists, question, show
+from pages.lists import field, names, opened_lists, question
 
 
 def test_each_of_two_tags_with_one_name_is_changed_by_itself(
@@ -17,22 +17,23 @@ def test_each_of_two_tags_with_one_name_is_changed_by_itself(
         page.request.post("/api/lists/tags", data={"name": "haven"})
         page.request.put("/api/language", data={"language": "nl"})
         page.reload()
-        show(page, "Tags")
+        lists = page.get_by_role("group", name="Lijsten")
+        lists.get_by_role("button", name="Tags", exact=True).click()
         both = names(page, "Tags").get_by_role("button").filter(has_text="haven")
         expect(both).to_have_count(2)
 
         both.last.click()
         expect(both.last).to_have_attribute("aria-pressed", "true")
         expect(both.first).to_have_attribute("aria-pressed", "false")
-        field(page, "What belongs here").fill("Only ours.")
-        field(page, "What belongs here").blur()
+        field(page, "Wat hoort hier").fill("Only ours.")
+        field(page, "Wat hoort hier").blur()
         both.first.click()
-        expect(field(page, "What belongs here")).not_to_have_value("Only ours.")
+        expect(field(page, "Wat hoort hier")).not_to_have_value("Only ours.")
         both.last.click()
-        expect(field(page, "What belongs here")).to_have_value("Only ours.")
+        expect(field(page, "Wat hoort hier")).to_have_value("Only ours.")
 
-        page.get_by_role("button", name="Remove this tag").click()
-        question(page).get_by_role("button", name="Remove").click()
+        page.get_by_role("button", name="Deze tag verwijderen").click()
+        question(page).get_by_role("button", name="Verwijderen").click()
 
         expect(both).to_have_count(1)
         page.request.put("/api/language", data={"language": "en"})

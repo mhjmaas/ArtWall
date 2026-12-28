@@ -4,6 +4,7 @@ import { nl as forms } from "./forms/nl";
 import { nl as frame } from "./frame/nl";
 import { nl as headings } from "./headings/nl";
 import { nl as labels } from "./labels/nl";
+import { nl as page } from "./page/nl";
 import { nl as wall } from "./wall/nl";
 import { dutch } from "./writing";
 
@@ -15,6 +16,7 @@ export const nl: typeof en = {
   headings,
   forms,
   frame,
+  page,
   wall,
   tryAgain: "Opnieuw proberen",
   pictureUnavailable: "Afbeelding niet beschikbaar",
@@ -33,6 +35,8 @@ export const nl: typeof en = {
     noLongerInGroup: "Niet meer in deze groep",
   },
   requests: {
+    newerCode:
+      "Artwall is bijgewerkt. Laad deze pagina opnieuw om te lezen wat hier staat.",
     failed: (status) => `Het verzoek is mislukt (${status}).`,
     noAnswer: () => "Er kwam geen bruikbaar antwoord van Artwall.",
   },

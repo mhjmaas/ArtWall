@@ -22,6 +22,7 @@ from support.fake_model import FakeModel
 from support.fake_source import Museum
 from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE, TABLET
+from support.told import told
 
 TITLE = "Watch it work"
 
@@ -106,10 +107,11 @@ def test_a_long_comparison_tells_how_far_it_is_and_why_it_takes_long(
     ):
         trying(page, fake, 5)
         expect(now(page)).to_contain_text("Searched Museum")
-        told = page.request.get("/api/curator/queue").json()
-        told["busy"][0]["minutes"] = 2
+        status = page.request.get("/api/curator/queue").json()
+        status["busy"][0]["minutes"] = 2
         text = "Comparing your picture with works by Gustave Caillebotte"
-        showing_steps(page, told, [], {"told": text, "done": 120, "of": 245})
+        by = told("comparing-with-artist", artist="Gustave Caillebotte")
+        showing_steps(page, status, [], {"told": by, "done": 120, "of": 245})
         # The Curator's own page tells it in the same way.
         for address in ("/first-setup", "/curator"):
             page.goto(address, wait_until="domcontentloaded")
@@ -129,23 +131,24 @@ def test_the_page_stays_still_as_steps_come_and_older_ones_leave_at_the_top(
     address: str,
 ) -> None:
     art_root = library(tmp_path / "art", 5)
-    long_step = "Could not save the details: " + "a reason that takes some lines " * 4
-    comparing = {"told": "Comparing your picture", "done": 120, "of": 245}
+    long_step = told("picture-looked-at", title="A title that takes some lines " * 4)
+    comparing = {"told": told("comparing-with-web"), "done": 120, "of": 245}
     with first_visit_with_a_model(
         browser, art_root, tmp_path / "data", museum, screen
     ) as (page, fake):
         trying(page, fake, 5)
         expect(now(page)).to_contain_text("Searched Museum")
-        told = page.request.get("/api/curator/queue").json()
+        status = page.request.get("/api/curator/queue").json()
+        read = told("lists-read")
 
         heights = []
         for steps, doing in (
             ([], None),
-            (["Read the lists"], None),
-            (["Read the lists", *[long_step] * 3], None),
-            (["Read the lists", *[long_step] * 3], comparing),
+            ([read], None),
+            ([read, *[long_step] * 3], None),
+            ([read, *[long_step] * 3], comparing),
         ):
-            showing_steps(page, told, steps, doing)
+            showing_steps(page, status, steps, doing)
             page.goto(address, wait_until="domcontentloaded")
             current = now(page).locator('[aria-current="step"]')
             expect(current).to_be_in_viewport(ratio=1)
@@ -205,19 +208,22 @@ def test_a_step_that_did_not_work_is_not_shown_as_done(
     browser: Browser, tmp_path: Path, museum: Museum, address: str
 ) -> None:
     art_root = library(tmp_path / "art", 5)
-    worked, failed = "Read the lists", "Could not search Wikidata: it took too long."
+    worked, failed = "Read the lists", "Could not search Wikidata: It took too long."
     with first_visit_with_a_model(browser, art_root, tmp_path / "data", museum) as (
         page,
         fake,
     ):
         trying(page, fake, 5)
         expect(now(page)).to_contain_text("Searched Museum")
-        told = page.request.get("/api/curator/queue").json()
-        showing_steps(page, told, [worked, failed], None, failed=[failed])
+        status = page.request.get("/api/curator/queue").json()
+        why = told("took-too-long")
+        silent = told("source-not-searched", source="Wikidata", why=why)
+        steps = [told("lists-read"), silent]
+        showing_steps(page, status, steps, None, failed=[silent])
         page.goto(address, wait_until="domcontentloaded")
 
-        steps = now(page).get_by_role("list", name="Latest steps")
-        row = steps.get_by_role("listitem")
+        latest = now(page).get_by_role("list", name="Latest steps")
+        row = latest.get_by_role("listitem")
         # A check mark is a drawing in the box, which has no name of its own.
         expect(row.filter(has_text=worked).locator(".check-box svg")).to_have_count(1)
         expect(row.filter(has_text=failed).locator(".dash-box")).to_be_visible()

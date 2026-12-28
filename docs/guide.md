@@ -12,6 +12,7 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 - [Sources for details](#sources-for-details)
 - [The Curator](#the-curator)
 - [Sending to a Frame](#sending-to-a-frame)
+- [The language](#the-language)
 - [Starting over](#starting-over)
 - [Running in Docker](#running-in-docker)
 
@@ -225,6 +226,16 @@ Artwall works with Samsung The Frame TVs from 2020 or later, on the same network
 With several Frames, the one with the star is where sending goes. Use the arrow beside the send button to choose another.
 
 Artwall keeps the latest 20 works that it sent on each TV, or as many as you choose. It only ever deletes pictures that it sent itself, and never a favorite or what is on the screen.
+
+## The language
+
+Artwall speaks English and Dutch. Choose one under **Language** in Settings. It is for everybody who uses this Artwall, and every page that is open follows at once.
+
+The styles and tags that Artwall brings change along, and your filters and saved searches keep finding the same works. A title, a description, or a name of your own that has no Dutch text shows in English. Nothing is lost by switching: choose English again, and everything is as it was.
+
+What the Curator writes is in English for now. Your folders and files keep their names, and the Curator's log is always in English.
+
+If you cannot read the language that Artwall is in, open the menu with the three dots and its last line, which is Settings. The line that starts with "Language:" leads to the choice.
 
 ## Starting over
 

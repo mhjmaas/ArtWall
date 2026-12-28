@@ -26,6 +26,16 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 
 Only the user who runs Artwall can read the files with settings. Keys are never sent back to the browser or logged. [ADR 5](adr/0005-updates-keep-the-users-data.md) tells how an update treats all this, and [ADR 3](adr/0003-thumbnails-in-the-art-root.md) why the thumbnails are with the art.
 
+## The language
+
+One language is for the whole Artwall (`language_choice/`). The catalog has it too, so whoever reads a snapshot gets names, their order, and the language from the same moment. [Entries](#styles-tags-and-collections) and [texts](#titles-descriptions-and-notes) tell what shows of each.
+
+- **The page** is built once for each language (`vite.config.ts`), with its `lang`, its title, and what it says without JavaScript. The server gives the one that is chosen, so a page opens in it at once.
+- **A choice** shows on the page before it is saved (`app/LanguageProvider.tsx`). Every other open page hears of it by the events of the scan, which tell the language with the number of the snapshot, and loads the wall again as after an edit.
+- **Filters go on under their new names.** With the sections of the wall, the server tells what the names in the filters are called now, and the page takes those over, also in its address. So an address from before a switch leads to the same wall. A name that would find another entry stays as it is.
+- **The wall stays at the same work,** also when its groups hang in another order. A section goes by the ID of its entry, and not by its name.
+- **A text in another language** than the page has the `lang` of its own, by which a screen reader reads it out. That goes for titles, descriptions, the Curator's notes, styles, tags, and collections. The names of artists have none, because people are called the same in most languages.
+
 ## Scanning
 
 Artwall scans when it starts, when files change, and on **Rescan art**. A change to only a sidecar file does not start a scan.

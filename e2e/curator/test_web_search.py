@@ -18,15 +18,21 @@ from pages.curator_queue import (
 )
 from support.fake_source import Museum
 from support.folder_walls import DESKTOP, PHONE
+from support.told import told
 from support.waiting import wait_until
 
 STEPS = [
-    "Searched Wikidata and 3 other sources for “Karl Hagemeister Die Welle”",
-    "Searched the web for “Karl Hagemeister Die Welle Bewegte See”",
+    told("source-searched", source="Wikidata", words="Karl Hagemeister Die Welle"),
+    told("web-searched", words="Karl Hagemeister Die Welle Bewegte See"),
+    told("work-recognized-on-web", sites=["artvee.com"]),
+    told("page-read", site="artvee.com"),
+]
+READING = told("reading-page", site="mutualart.com")
+SHOWN = (
     "Recognized the work in a picture on artvee.com",
     "Read a page on artvee.com",
-]
-READING = "Reading a page on mutualart.com"
+    "Reading a page on mutualart.com",
+)
 
 
 @pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
@@ -47,12 +53,12 @@ def test_the_page_follows_the_search(
             lambda: page.request.get("/api/curator/queue").json()["busy"] != [],
             "a work that the Curator is busy with",
         )
-        told = page.request.get("/api/curator/queue").json()
-        assert told["web_spent_until"] is None
+        status = page.request.get("/api/curator/queue").json()
+        assert status["web_spent_until"] is None
         doing = {"told": READING, "done": None, "of": None}
-        showing_steps(page, told, STEPS, doing)
+        showing_steps(page, status, STEPS, doing)
         page.goto("/curator", wait_until="domcontentloaded")
-        for step in (*STEPS[-2:], READING):
+        for step in SHOWN:
             expect(now(page)).to_contain_text(step)
         assert page.evaluate("document.documentElement.scrollWidth") <= screen["width"]
 
@@ -62,8 +68,8 @@ def test_searches_that_are_used_up_are_told(
 ) -> None:
     with curator_ready(browser, art_root, tmp_path / "data", museum) as (page, _):
         start_run(page)
-        told = page.request.get("/api/curator/queue").json()
-        status = {**told, "state": "working", "web_spent_until": "2027-01-01"}
+        now_told = page.request.get("/api/curator/queue").json()
+        status = {**now_told, "state": "working", "web_spent_until": "2027-01-01"}
 
         def answer(route: Route) -> None:
             route.fulfill(

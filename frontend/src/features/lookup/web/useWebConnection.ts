@@ -127,7 +127,7 @@ export function useWebConnection(
       } else {
         setCheck(
           result === "unknown"
-            ? { state: "unknown", reason: message ?? "" }
+            ? { state: "unknown", reason: message ?? new Error("Nobody told why") }
             : { state: result },
         );
       }

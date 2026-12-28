@@ -8,7 +8,6 @@ import {
 import { inHomeAssistant } from "@/lib/navigation/homeAssistantFrame";
 import { centered, type View } from "@/lib/navigation/navigationView";
 import {
-  currentLocation,
   isWall,
   wallPath,
   type AppLocation,
@@ -128,8 +127,11 @@ export function useWallReturn(
   };
 
   /** Follow Back or Forward, and zoom out when it leaves an artwork for the wall. */
-  const followHistory = (event: PopStateEvent, follow: () => void) => {
-    const location = currentLocation();
+  const followHistory = (
+    event: PopStateEvent,
+    location: AppLocation,
+    follow: () => void,
+  ) => {
     const left = leftFor(location);
     if (left) {
       reveal(left, location.filters);

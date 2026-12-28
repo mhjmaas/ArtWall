@@ -56,6 +56,12 @@ def sections_of(client: TestClient, **params: Any) -> Sections:
     ]
 
 
+def tag_keys(client: TestClient) -> dict[str, str]:
+    """Return the keys of the sections by tag, by their names."""
+    answer = client.get("/api/art/sections", params={"group": "tag"})
+    return {one["name"]: one["key"] for one in answer.json()["sections"]}
+
+
 def titles_of(client: TestClient, **params: Any) -> list[str]:
     """Return the title in every place of the wall."""
     response = client.get("/api/art", params={"limit": 100, **params})
@@ -207,11 +213,11 @@ def test_every_place_is_found_again(wall: TestClient, group: str) -> None:
 
 def test_leaving_a_section_is_not_leaving_the_wall(wall: TestClient) -> None:
     """The answer tells the two apart, also by folder."""
-    beach = id_of(wall, "Beach")
+    beach, keys = id_of(wall, "Beach"), tag_keys(wall)
     for params, matches in (
-        ({"group": "tag", "section": "trees"}, True),
+        ({"group": "tag", "section": keys["trees"]}, True),
         ({"group": "folder", "section": "B"}, True),
-        ({"group": "tag", "section": "sea", "tag": "trees"}, False),
+        ({"group": "tag", "section": keys["sea"], "tag": "trees"}, False),
         ({"q": "elm"}, False),
     ):
         answer = wall.get("/api/art/position", params={"id": beach, **params}).json()
@@ -220,7 +226,7 @@ def test_leaving_a_section_is_not_leaving_the_wall(wall: TestClient) -> None:
 
 def test_a_work_that_left_a_section_has_no_place_there(wall: TestClient) -> None:
     """Its other places do not count, and without a section the first one does."""
-    beach = {"id": id_of(wall, "Beach"), "group": "tag"}
+    beach, keys = {"id": id_of(wall, "Beach"), "group": "tag"}, tag_keys(wall)
 
     def place(**params: str) -> int | None:
         answer = wall.get("/api/art/position", params={**beach, **params}).json()
@@ -228,8 +234,8 @@ def test_a_work_that_left_a_section_has_no_place_there(wall: TestClient) -> None
         return position
 
     assert place() == 0
-    assert place(section="sea") == 1
-    assert place(section="trees") is None
+    assert place(section=keys["sea"]) == 1
+    assert place(section=keys["trees"]) is None
     assert place(section="gone") is None
     assert place(tag="trees") is None
 

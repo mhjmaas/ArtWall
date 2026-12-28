@@ -4,6 +4,10 @@
 
 Added:
 
+- Artwall speaks Dutch too. Choose it under "Language" in Settings, for everybody who uses this
+  Artwall. Every open page follows at once, and so do the styles and tags that Artwall brings.
+  Titles and descriptions without a Dutch text show in English. Nothing changes until somebody
+  chooses it.
 - A sidecar file can tell which language it is in, with a line such as `"language": "nl"`. Its
   title, artist, description, tags, and collections then count as Dutch.
 

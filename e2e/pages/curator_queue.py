@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Collection, Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -99,16 +99,18 @@ def picture_in_frame(page: Page) -> dict[str, float]:
 
 def showing_steps(
     page: Page,
-    told: dict[str, Any],
-    steps: list[str],
+    status: dict[str, Any],
+    steps: list[dict[str, Any]],
     doing: dict[str, Any] | None,
-    failed: Collection[str] = (),
+    failed: Sequence[dict[str, Any]] = (),
 ) -> None:
     """Have the page hear, from its next visit on, that the Curator is at the first
-    work that it is busy with in told, after these steps, of which some failed."""
-    busy, *others = told["busy"]
+    work that it is busy with in this status, after these steps, of which some
+    failed."""
+    busy, *others = status["busy"]
     taken = [{"told": step, "failed": step in failed} for step in steps]
-    telling(page, {**told, "busy": [{**busy, "steps": taken, "doing": doing}, *others]})
+    changed = {**busy, "steps": taken, "doing": doing}
+    telling(page, {**status, "busy": [changed, *others]})
 
 
 def telling(page: Page, status: dict[str, Any]) -> None:

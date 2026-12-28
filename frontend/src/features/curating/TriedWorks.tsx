@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import type { Labels } from "@/lib/labels";
 import { notesInOneText } from "@/lib/curatorsNotes";
@@ -33,6 +34,7 @@ function statusWords(
 
 function TriedWork({ work }: { work: CompleteArtwork }) {
   const { origins } = useMessages(messages);
+  const langOf = useLangOf();
   const shared = useMessages(sharedMessages);
   const status = statusWords(work, shared.labels);
   const notes = notesInOneText(
@@ -45,9 +47,10 @@ function TriedWork({ work }: { work: CompleteArtwork }) {
       <img
         src={withPrefix(sizedAddress(work.thumbnail_url, "small"))}
         alt={work.title}
+        lang={langOf(work.title_language)}
       />
       <div>
-        <b>{work.title}</b>
+        <b lang={langOf(work.title_language)}>{work.title}</b>
         {work.artist && <span>{work.artist}</span>}
         {status && <span className="tried-status">{status}</span>}
         {curatedRows(work, origins).map(({ who, what }) => (

@@ -16,6 +16,8 @@ export interface Artwork {
   filename: string;
   folder: string;
   title: string;
+  /** "und" when nobody told it. */
+  title_language: string;
   artist: string | null;
   year: number | null;
   tags: string[];
@@ -46,6 +48,10 @@ export interface ArtworkPage {
   snapshot: number;
 }
 
+/** The languages of styles, tags, and collections by their names, for those that have no
+ * name in the language of Artwall. */
+export type NameLanguages = Record<string, string>;
+
 /** A section as the server tells it. A folder's name is its path, and that of the
  * art root is empty. */
 export interface SectionSummary {
@@ -62,6 +68,10 @@ export interface SectionList {
    * collection, has those folders. */
   group: Grouping;
   sections: SectionSummary[];
+  names_in_other_languages: NameLanguages;
+  /** The values of filters that are called something else now, by the parameters of an
+   * address, such as { tag: { harbour: "haven" } } once Artwall is in Dutch. */
+  renamed: Record<string, Record<string, string>>;
 }
 
 /** Where an artwork hangs on the wall of a catalog snapshot. */
@@ -88,6 +98,7 @@ const STRING_FIELDS = [
   "filename",
   "folder",
   "title",
+  "title_language",
   "thumbnail_url",
   "original_url",
 ] as const;
@@ -141,13 +152,20 @@ function isSectionSummary(value: unknown): value is SectionSummary {
   );
 }
 
+export const isTextByName = (value: unknown): value is Record<string, string> =>
+  isRecord(value) &&
+  Object.values(value).every((one) => typeof one === "string");
+
 function isSectionList(value: unknown): value is SectionList {
   return (
     isRecord(value) &&
     isFiniteNumber(value.snapshot) &&
     isGroup(value.group) &&
     Array.isArray(value.sections) &&
-    value.sections.every(isSectionSummary)
+    value.sections.every(isSectionSummary) &&
+    isTextByName(value.names_in_other_languages) &&
+    isRecord(value.renamed) &&
+    Object.values(value.renamed).every(isTextByName)
   );
 }
 

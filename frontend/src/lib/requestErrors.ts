@@ -2,10 +2,8 @@
 
 import { isRecord } from "./guards";
 import { isToldCode, type ToldCode } from "./language/codes/list";
-import { sharedMessages, type SharedMessages } from "./language/messages";
+import type { SharedMessages } from "./language/messages";
 import { inPlainWords, isTold, type Told } from "./told";
-
-// Without messages, these are in English, for parts whose words have not moved yet.
 
 /** A request that the server answered with an error. */
 export class RequestError extends Error {
@@ -15,11 +13,6 @@ export class RequestError extends Error {
     readonly detail: unknown,
   ) {
     super(`Request failed (${status})`);
-  }
-
-  /** Why, in the server's words, if it told. */
-  get reason(): string | null {
-    return isTold(this.detail) ? inPlainWords(this.detail) : null;
   }
 }
 
@@ -39,35 +32,23 @@ export interface Refusal {
 }
 
 /** Read what the server told about each part of a form that it did not accept, to keep
- * until it is shown. A part can have words beside its code, for programmers. */
-export function refusals(
-  error: unknown,
-  /** Only for a form whose words have not moved yet, which shows those. */
-  wordsFirst = false,
-): Refusal[] {
+ * until it is shown. */
+export function refusals(error: unknown): Refusal[] {
   if (!(error instanceof RequestError) || !Array.isArray(error.detail)) {
     return [];
   }
   return (error.detail as unknown[]).flatMap((problem): Refusal[] => {
-    if (!isRecord(problem) || !Array.isArray(problem.loc)) {
-      return [];
-    }
-    const place = problem.loc as unknown[];
-    const oldWords = typeof problem.msg === "string" ? problem.msg : null;
-    if (isToldCode(problem) && !(wordsFirst && oldWords !== null)) {
-      return [{ place, told: problem }];
-    }
-    return oldWords === null ? [] : [{ place, told: oldWords }];
+    const place = isRecord(problem) ? problem.loc : null;
+    return Array.isArray(place) && isTold(problem)
+      ? [{ place: place as unknown[], told: problem }]
+      : [];
   });
 }
 
 /** The same by the name of each field. */
-export function refusedFields(
-  error: unknown,
-  wordsFirst = false,
-): Partial<Record<string, Told>> {
+export function refusedFields(error: unknown): Partial<Record<string, Told>> {
   return Object.fromEntries(
-    refusals(error, wordsFirst).flatMap(({ place, told }) => {
+    refusals(error).flatMap(({ place, told }) => {
       const field = place.at(-1);
       return typeof field === "string" ? [[field, told]] : [];
     }),
@@ -75,17 +56,15 @@ export function refusedFields(
 }
 
 /** The same in words for the user. */
-export function fieldProblems(
+export const fieldProblems = (
   error: unknown,
-  messages?: SharedMessages,
-): Partial<Record<string, string>> {
-  return inWords(refusedFields(error, messages === undefined), messages);
-}
+  messages: SharedMessages,
+): Partial<Record<string, string>> => inWords(refusedFields(error), messages);
 
 /** Say what was told about each field. */
 export const inWords = (
   told: Partial<Record<string, Told>>,
-  messages?: SharedMessages,
+  messages: SharedMessages,
 ): Partial<Record<string, string>> =>
   Object.fromEntries(
     Object.entries(told).flatMap(([field, one]) =>
@@ -103,15 +82,11 @@ export function asError(thrown: unknown): Error {
 }
 
 /** Why a request failed: what the server told, or else that it did. */
-export function reasonOf(
-  error: unknown,
-  messages: SharedMessages = sharedMessages.en,
-): string {
+export function reasonOf(error: unknown, messages: SharedMessages): string {
   if (error instanceof RequestError) {
-    return (
-      (isTold(error.detail) && inPlainWords(error.detail, messages)) ||
-      messages.requests.failed(error.status)
-    );
+    return isTold(error.detail)
+      ? inPlainWords(error.detail, messages)
+      : messages.requests.failed(error.status);
   }
   return messages.requests.noAnswer(errorMessage(error));
 }

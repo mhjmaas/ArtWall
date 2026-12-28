@@ -88,11 +88,12 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/folders/` | The folder list in Settings, where each folder is marked as art, AI images, or other |
 | `features/file-names/` | The switch for reading the artist, title, and year from file names, in Settings and in the first-time setup |
 | `features/lists/` | The styles, tags, and collections in Settings: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
+| `features/language/` | The language in Settings: choosing it, and its note in the menu |
 | `features/curating/` | The Curator's notes on an artwork's label, having the Curator curate it again, and the works it tried first |
 | `features/curator/` | The Curator's model in Settings and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |
 | `features/starting-over/` | Starting over in Settings: what goes, what stays, and asking first |
 | `components/`, `hooks/` | Components and hooks that more than one feature uses |
-| `lib/` | Shared code without React: the API client and its types, what a failed request tells, the wall's state, its sections, and its filters as its headings tell them, the periods and the words for what has no name, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/language/` holds the languages, how each writes numbers, times, and lists, and the messages of the shared parts and of the server's codes; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, and the wall's place, also for the next visit |
+| `lib/` | Shared code without React: the API client and its types, what a failed request tells, the wall's state, its sections, and its filters as its headings tell them, the periods and the words for what has no name, caches, the motion tokens for scripts, and text and keyboard helpers; `lib/language/` holds the languages, how each writes numbers, times, and lists, and the messages of the shared parts and of the server's codes; `lib/navigation/` holds the address with its prefix, browser history, the places in Settings, keeping the address in Home Assistant, following the names in its filters, and the wall's place, also for the next visit |
 | `styles/` | Global CSS: fonts, tokens, surfaces, the logo, controls, the motion in a card that shows something else, words that fade in, and frames |
 
 ## Coding standards

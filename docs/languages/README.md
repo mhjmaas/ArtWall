@@ -9,7 +9,7 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Part | What it is |
 | --- | --- |
 | Its page | The rules and words of the language, with the same parts as [`nl.md`](nl.md). Start here |
-| The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, and the language in `lib/language/language.ts` and `writing.ts`. The type check names what is missing. Also the starter lists with their sentences, in `backend/src/artwall/artworks/starter_lists.nl.toml`, and the options page in Home Assistant, in `home_assistant/translations/` |
+| The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, the language with its own name in `lib/language/language.ts` and `writing.ts`, and what its page says before a script runs in `frontend/vite.config.ts`. The type check names what is missing. Also the starter lists with their sentences, in `backend/src/artwall/artworks/starter_lists.nl.toml`, and the options page in Home Assistant, in `home_assistant/translations/` |
 | Small words | About 30 of the most usual ones, such as "the", "and", and "is", by which Artwall tells the language of a text |
 | Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger". They are with the next two and the headings on Wikipedia in one file, such as `backend/src/artwall/languages/words/dutch.py` |
 | Words for nobody | "Unknown", "anonymous", and "unknown artist" |

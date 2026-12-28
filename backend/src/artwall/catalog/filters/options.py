@@ -17,7 +17,9 @@ from artwall.catalog.filters.name_options import (
 )
 from artwall.catalog.lists.counts import count_works
 from artwall.catalog.lists.entries import entry_names
+from artwall.catalog.lists.ids import names_of_entries
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
+from artwall.catalog.lists.other_languages import by_name, other_languages
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
 from artwall.catalog.snapshot import snapshot_version
@@ -78,6 +80,9 @@ class FilterOptions:
     # match is not confirmed counts for its status as well.
     kinds: list[NameOption]
     statuses: list[NameOption]
+    # The languages of the styles, tags, and collections without a name in the one of
+    # Artwall.
+    names_in_other_languages: dict[str, str]
 
 
 @dataclass(frozen=True)
@@ -95,6 +100,7 @@ class _StoredOptions:
     collection_choices: list[str]
     kinds: list[NameOption]
     statuses: list[NameOption]
+    names_in_other_languages: dict[str, str]
 
 
 class FilterOptionsReader:
@@ -133,6 +139,7 @@ class FilterOptionsReader:
                 collection_choices=stored.collection_choices,
                 kinds=stored.kinds,
                 statuses=stored.statuses,
+                names_in_other_languages=stored.names_in_other_languages,
             )
 
     def _saved_search(
@@ -182,6 +189,7 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
     )
     curation = count_curation(connection)
     works = count_works(connection)
+    languages = other_languages(connection)
     return _StoredOptions(
         folders=[FolderOption(*one) for one in count_folders(connection)],
         collections=_sidecar_collections(connection, works),
@@ -204,6 +212,9 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
         ),
         kinds=curation.kinds,
         statuses=curation.statuses,
+        names_in_other_languages=by_name(
+            languages, names_of_entries(connection, languages)
+        ),
     )
 
 

@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const built = join(root, "backend", "src", "artwall", "static", "index.html");
+const built = join(root, "backend", "src", "artwall", "static", "index.en.html");
 const sources = [
   join(root, "frontend"),
   join(root, "pnpm-lock.yaml"),

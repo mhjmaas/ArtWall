@@ -3,6 +3,7 @@ import { en as forms } from "./forms/en";
 import { en as frame } from "./frame/en";
 import { en as headings } from "./headings/en";
 import { en as labels } from "./labels/en";
+import { en as page } from "./page/en";
 import { en as wall } from "./wall/en";
 import { english } from "./writing";
 
@@ -15,6 +16,7 @@ export const en = {
   headings,
   forms,
   frame,
+  page,
   wall,
   tryAgain: "Try again",
   pictureUnavailable: "Picture unavailable",
@@ -32,6 +34,9 @@ export const en = {
     noLongerInGroup: "No longer in this group",
   },
   requests: {
+    /** What a newer Artwall tells, in a page that was open while it was updated. */
+    newerCode:
+      "Artwall was updated. Load this page again to read what it says here.",
     failed: (status: number) => `Request failed (${status})`,
     /** Only the browser knows why, and tells it in its own words. */
     noAnswer: (browsersWords: string) => browsersWords,

@@ -38,6 +38,7 @@ import { useDetailCheck, type ClosedNote } from "./useDetailCheck";
 import { useSetupWays } from "./useSetupWays";
 import { useChosenGroup } from "@/features/wall/hooks/useChosenGroup";
 import { useWallData } from "@/features/wall/hooks/useWallData";
+import { useNamedLocation } from "./useNamedLocation";
 import { useOtherWall } from "./useOtherWall";
 import { useRandomOpening } from "./useRandomOpening";
 import { useWallEntry } from "./useWallEntry";
@@ -66,6 +67,7 @@ export function useNavigation() {
   const anchorRef = useRef(startAnchor);
   const wall = useWallData(startLocation.filters, chosenGroup, anchorRef);
   const { filters, state } = wall;
+  const readLocation = useNamedLocation(filters, wall.namedNow);
   // Why the detail page closed by itself.
   const [closedNote, setClosedNote] = useState<ClosedNote | null>(null);
   const goingBackRef = useRef(false);
@@ -91,7 +93,7 @@ export function useNavigation() {
       return;
     }
     leaveEmptyAdding();
-    const location = currentLocation();
+    const location = readLocation();
     const shown = view.detail?.artworkId ? artworkEntry.shown() : null;
     if (shown && view.detail?.artworkId) {
       if (shown === "artwork") {
@@ -161,7 +163,7 @@ export function useNavigation() {
         // At once, and not only when the zoom that may follow changes the page.
         stopTrip();
         otherWall.stop();
-        wallReturnRef.current.followHistory(event, () =>
+        wallReturnRef.current.followHistory(event, readLocation(), () =>
           followHistoryRef.current(),
         );
       }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, type RefObject } from "react";
+import { useLanguage } from "@/hooks/useLanguage";
 import { openEvents } from "@/lib/api";
 import { asError, RequestError } from "@/lib/requestErrors";
 import { parseScanStatus, requestRescan, type ScanStatus } from "@/lib/scanApi";
@@ -27,15 +28,20 @@ function failedScan(error: RequestError): ScanProblem {
 
 /**
  * Follow the scans of the art root, load the wall again for each snapshot that they
- * or an edit publish, and return a way to scan now.
+ * or an edit publish, and return a way to scan now. The events tell the language of
+ * Artwall too, which the whole page follows.
  */
 export function useScans(
   stateRef: RefObject<WallState>,
   update: (change: Partial<WallState>) => void,
   reload: () => Promise<void>,
   followSnapshot: (snapshot: number) => Promise<void>,
+  /** Everything is about to get its names in another language. */
+  onOtherLanguage: () => void,
 ): () => Promise<void> {
+  const { told: toldLanguage } = useLanguage();
   const shownRef = useRef<number | null>(null);
+  const languageRef = useRef<string | null>(null);
 
   // The events and the answer to a request both tell of the same snapshot.
   const showSnapshot = useCallback(
@@ -58,6 +64,11 @@ export function useScans(
     const follow = (event: MessageEvent<string>) => {
       const status = parseScanStatus(JSON.parse(event.data));
       const { committed_at: committedAt, count, snapshot } = status;
+      if ((languageRef.current ?? status.language) !== status.language) {
+        onOtherLanguage();
+      }
+      languageRef.current = status.language;
+      toldLanguage(status.language);
       update({
         scanning: status.status === "queued" || status.status === "scanning",
         changing: status.changing,
@@ -111,7 +122,7 @@ export function useScans(
       window.clearTimeout(reconnectTimer);
       source.close();
     };
-  }, [stateRef, update, reload, showSnapshot]);
+  }, [stateRef, update, reload, showSnapshot, onOtherLanguage, toldLanguage]);
 
   return async () => {
     if (stateRef.current.rescanning) {
