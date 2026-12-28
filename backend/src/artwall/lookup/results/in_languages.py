@@ -24,10 +24,7 @@ def titles_to_keep(found: FoundResult) -> dict[str, str]:
 
     One that is exactly the same in another language, of those in which original titles
     are, is left out. It can be right, but Wikidata often repeats an original title, so
-    the Curator decides about it.
-
-    A title for which no language is told would give way to every other one, also for
-    somebody who always saw it in English. So it counts as English beside others."""
+    the Curator decides about it."""
     title = found.result.title
     if title is None:
         return {}
@@ -38,9 +35,7 @@ def titles_to_keep(found: FoundResult) -> dict[str, str]:
         others = {title, *(titles.get(other) for other in _REPEATED_FROM - {one})}
         if one != language and one in titles and titles[one] not in others:
             kept[one] = titles[one]
-    if NOT_KNOWN in kept and len(kept) > 1:
-        kept[ENGLISH] = kept.pop(NOT_KNOWN)
-    return kept
+    return _with_unknown_as_english(kept)
 
 
 def titles_of(found: FoundResult) -> dict[str, str]:
@@ -91,9 +86,17 @@ def _in_offered(
     if shown is None:
         return {}
     offered = {one: texts[one] for one in OFFERED if one in texts}
-    if language == NOT_KNOWN and offered.keys() - {ENGLISH}:
-        language = ENGLISH  # As in titles_to_keep.
-    return {language: shown, **offered}
+    return _with_unknown_as_english({language: shown, **offered})
+
+
+def _with_unknown_as_english(texts: Mapping[str, str]) -> dict[str, str]:
+    """Return the texts of a result with one for which no language is told as English
+    beside others. It would give way to every other one, also for somebody who always
+    saw it in English."""
+    if NOT_KNOWN not in texts or len(texts) == 1:
+        return dict(texts)
+    known = {one: text for one, text in texts.items() if one != NOT_KNOWN}
+    return {ENGLISH: texts[NOT_KNOWN], **known}
 
 
 def _language_of(text: str | None, texts: Mapping[str, str], origin: Origin) -> str:

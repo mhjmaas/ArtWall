@@ -1,7 +1,7 @@
 /** What is in the lookup: the words, what the sources answered, and what was picked. */
 
 import type { FoundResult } from "@/lib/lookupApi";
-import { NO_WORDS, type FilledWords } from "@/lib/wordsToSearch";
+import { NO_WORDS, type FilledWords, type WordsInLanguage } from "@/lib/wordsToSearch";
 
 /** What one source has answered to the last search. */
 export interface SourceAnswer {
@@ -9,7 +9,7 @@ export interface SourceAnswer {
   name: string;
   /** The words that it got in place of those in the field, when it has the title in
    * another language. */
-  otherWords: string | null;
+  otherWords: WordsInLanguage | null;
   searching: boolean;
   results: FoundResult[];
   /** Why it could not be searched. */
@@ -66,12 +66,16 @@ export function searchedOtherwise({
   answers,
   words,
   filled,
-}: LookupState): [words: string, sources: string[]][] {
-  const sources = new Map<string, string[]>();
+}: LookupState): (WordsInLanguage & { sources: string[] })[] {
+  const searches = new Map<string, WordsInLanguage & { sources: string[] }>();
   for (const { name, otherWords, problem } of answers ?? []) {
     if (otherWords !== null && !problem && words === filled.words) {
-      sources.set(otherWords, [...(sources.get(otherWords) ?? []), name]);
+      const before = searches.get(otherWords.words)?.sources ?? [];
+      searches.set(otherWords.words, {
+        ...otherWords,
+        sources: [...before, name],
+      });
     }
   }
-  return [...sources];
+  return [...searches.values()];
 }

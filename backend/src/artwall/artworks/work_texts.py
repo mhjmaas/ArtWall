@@ -129,7 +129,8 @@ def texts_that_count(record: ArtworkRecord, part: WorkPart) -> dict[str, Text]:
 
 def texts_to_bring(record: ArtworkRecord, part: WorkPart) -> dict[str, Text]:
     """Return the texts that another work gets when a user takes the one that shows, if
-    any does. What one was made from is not told when that stays behind."""
+    any does. An outdated one stays so. What one was made from is not told when that
+    stays behind."""
     shown = shown_of(part, texts_of(record, part), record.shown_in)
     if shown is None or not shown.text.text:
         return {}
@@ -137,7 +138,6 @@ def texts_to_bring(record: ArtworkRecord, part: WorkPart) -> dict[str, Text]:
     return {
         language: replace(
             text,
-            outdated=False,
             # The user takes it as the title.
             from_name=False,
             made_from=text.made_from if text.made_from in brought else None,

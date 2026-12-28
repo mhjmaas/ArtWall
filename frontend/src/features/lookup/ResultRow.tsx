@@ -45,7 +45,14 @@ export default function ResultRow({
   const words = useMessages(messages);
   const { language } = useLanguage();
   const langOf = useLangOf();
-  const { titles, artist_names: names, year, source, link, picture_url: picture } = result;
+  const {
+    titles,
+    artist_names: names,
+    year,
+    source,
+    link,
+    picture_url: picture,
+  } = result;
   const rowRef = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     // What can be done with it takes room from the list.

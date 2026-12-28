@@ -123,9 +123,9 @@ Is a title in your language wrong? Empty the field, and the one in the other lan
 
 **Look it up** knows about languages too:
 
-- The museums only have English titles, so they are searched with the English title of your work, when it has one. A line above the results says so. When you change the words, every source gets yours.
+- The museums only have English titles, so they are searched with the English title of your work, when it has one. A line above the results says so. When you change the words, or typed another title that you did not save yet, every source gets yours.
 - **Use** on a title or a description brings it in every language that the source has. It replaces what is there in those languages, but never what you typed in another one than yours.
-- "In English" below a value means that the source has none in your language. When you use it, it is saved as English, and your wall shows it until there is a translation. **Use everything found** leaves such a value out when you have a text in your language already.
+- "In English" below a value means that the source has none in your language. When you use it, it is saved as English, and your wall shows it until there is a translation. When you typed or emptied the English one yourself, that stays, and what you used is saved in your language. **Use everything found** leaves such a value out when you have a text in your language already.
 - When you change what was filled in, it is yours, and only saved in your language.
 
 **Use its details**, when you add a picture that you have already, goes by the same rules.

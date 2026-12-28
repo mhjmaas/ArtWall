@@ -25,8 +25,7 @@ function isAnswer(value: unknown): value is Answer {
 }
 
 /** Ask which works a picture shows too, as its form has them, until Artwall has looked at
- * all of them. The
- * answer waits a few seconds each time. */
+ * all of them. The answer waits a few seconds each time. */
 async function requestWorksAlike(
   id: string,
   language: Language,

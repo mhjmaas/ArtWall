@@ -1,6 +1,7 @@
 /** What a found result, or another work, has that the form does not. */
 
 import {
+  alsoCalled,
   listedName,
   type KnownList,
   type KnownNames,
@@ -92,7 +93,7 @@ function isThereIn(
   }
   const there = isTextField(field)
     ? start.texts[field].by_language
-    : known.artists.alsoCalled.get(draft.artist);
+    : alsoCalled(draft.artist, known.artists);
   return nameKey(there?.[language] ?? "") === nameKey(text);
 }
 

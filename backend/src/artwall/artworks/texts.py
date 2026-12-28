@@ -113,13 +113,16 @@ def with_shown(texts: Texts, chosen: str, language: str, text: Text) -> dict[str
     """Return the texts with one that has to show from now on, whatever its language is.
 
     It takes the place of the text in the chosen language, and stands under its own
-    language. When it would not show there, or replace what a user typed in another
-    language, it stands under the chosen one."""
+    language. When it would not show there, or replace what a user typed or emptied in
+    another language, it stands under the chosen one. What a user typed there in the
+    very same words stays theirs."""
     if language == chosen:
         return with_text(texts, chosen, text)
     there = texts.get(language)
-    if there and there.text and there.origin.type == "user":
-        return with_text(texts, chosen, text)
+    if there is not None and there.origin.type == "user":
+        if there.text != text.text:
+            return with_text(texts, chosen, text)
+        text = there
     others = {
         one: _without_original(other, chosen)
         for one, other in texts.items()

@@ -70,6 +70,9 @@ export default function FoundRows({
   const { language: page } = useLanguage();
   const inLanguage =
     fill && isTextField(field) ? languageOfFill(fill, own) : null;
+  // Names of artists are mostly the same in every language, so nothing tells theirs.
+  const foundLanguage =
+    proposal && isTextField(field) ? proposal.language : null;
   const rowsRef = useRef<HTMLDivElement>(null);
   const act =
     (action: () => void) => (event: MouseEvent<HTMLButtonElement>) =>
@@ -115,13 +118,10 @@ export default function FoundRows({
       {proposal && (
         <div className="found-value">
           <div className="found-text">
-            <span lang={langOf(proposal.language)}>{proposal.text}</span>
-            {isWorthTelling(proposal.language, own, page) &&
-              isTextField(field) && (
-                <span className="found-hint">
-                  {words.onlyIn(proposal.language)}
-                </span>
-              )}
+            <span lang={langOf(foundLanguage)}>{proposal.text}</span>
+            {isWorthTelling(foundLanguage, own, page) && (
+              <span className="found-hint">{words.onlyIn(foundLanguage)}</span>
+            )}
             {proposal.isNewStyle && (
               <span className="found-hint">{words.newStyle}</span>
             )}

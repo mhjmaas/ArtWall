@@ -63,22 +63,24 @@ def with_found(record: ArtworkRecord, part: TextField, found: Texts) -> ArtworkR
 
     They replace what is there in their languages, but not what a user typed or cleared
     in another one than that of the form."""
-    language = language_shown(found, record.shown_in)
-    if language is None:
+    showed = language_shown(found, record.shown_in)
+    if showed is None:
         return record
+    language = showed
     texts = texts_of(record, part)
     shown = shown_of(part, texts, record.shown_in)
-    words = found[language]
+    words = found[showed]
     if shown is not None and shown.text.text == words.text:
-        # The same words, that were found somewhere else, which can tell their language.
+        # The same words can tell the language of those that are here, or the other way
+        # around. When both are known, they are texts in two languages.
         if shown.language == NOT_KNOWN != language:
             texts = with_language_told(texts, language)
-        else:
+        elif language == NOT_KNOWN:
             language = shown.language
     others = {
         one: text
         for one, text in found.items()
-        if one != language and not _is_a_users(texts.get(one))
+        if one not in (language, showed) and not _is_a_users(texts.get(one))
     }
     for one, text in others.items():
         texts = with_text(texts, one, text)

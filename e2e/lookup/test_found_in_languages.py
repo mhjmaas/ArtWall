@@ -122,6 +122,9 @@ def test_a_museum_is_searched_with_the_english_title(
             "Gezocht in The Met en in het Cleveland Museum of Art naar"
             " “Water Lilies Claude Monet”."
         )
+        # A screen reader reads the title as English.
+        title_in_english = line.get_by_text("Water Lilies Claude Monet", exact=True)
+        expect(title_in_english).to_have_attribute("lang", "en")
 
         field.fill("Waterlelies")
         expect(line).to_have_count(0)

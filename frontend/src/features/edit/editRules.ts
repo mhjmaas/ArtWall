@@ -77,6 +77,13 @@ export const listedName = (
   { names, meant }: KnownList,
 ): string | undefined => spellingOf(name, names) ?? meant.get(nameKey(name));
 
+/** Tell what an artist is called in other languages, by any spelling of the name. */
+export const alsoCalled = (
+  name: string,
+  list: KnownList,
+): AlsoCalled | undefined =>
+  list.alsoCalled.get(listedName(name, list) ?? name);
+
 /** Add a name by its existing spelling, unless it is there already. */
 export function withName(
   names: string[],

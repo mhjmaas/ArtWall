@@ -3,19 +3,18 @@ that it considered."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 
+from artwall.artworks.candidates import texts_to_keep
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.reasons import Reason, in_language
 from artwall.artworks.record import Candidate
-from artwall.artworks.text_languages import language_told
 from artwall.catalog.saving.curation import Value
 from artwall.curator.curating.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
-from artwall.languages.offered import NOT_KNOWN
 from artwall.lookup.results.in_languages import (
     artist_told,
     descriptions_of,
@@ -84,11 +83,6 @@ def candidate(found: FoundResult, why: Reason | None = None) -> Candidate:
     """Return a result as the catalog keeps it, with why it is not the same work."""
     result = found.result
     artist = artist_told(found, is_certain=True)
-
-    def worth_keeping(texts: Mapping[str, str], name: OriginField) -> dict[str, str]:
-        told_anyway = language_told(found.origin_of(name), NOT_KNOWN)
-        return {} if texts.keys() == {told_anyway} else dict(texts)
-
     return Candidate(
         source_id=found.source.id,
         source=found.source.name,
@@ -103,8 +97,10 @@ def candidate(found: FoundResult, why: Reason | None = None) -> Candidate:
         why=why or {},
         details_id=result.details_id,
         picture_not_shared=result.picture_not_shared,
-        titles=worth_keeping(titles_of(found), "title"),
-        descriptions=worth_keeping(descriptions_of(found), "description"),
-        artist_names=worth_keeping(artist.names, "artist") if artist else {},
+        titles=texts_to_keep(titles_of(found), found.origin_of("title")),
+        descriptions=texts_to_keep(
+            descriptions_of(found), found.origin_of("description")
+        ),
+        artist_names=texts_to_keep(artist.names, artist.origin) if artist else {},
         artist_id=result.artist_id,
     )

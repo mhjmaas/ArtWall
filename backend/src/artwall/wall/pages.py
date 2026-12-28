@@ -6,18 +6,16 @@ from dataclasses import asdict
 from typing import Any
 from urllib.parse import urlencode
 
-from artwall.artworks.origins import FILE, NameOrigins, Origin, OriginField
+from artwall.artworks.candidates import artist_in, title_in
+from artwall.artworks.origins import FILE, NameOrigins, OriginField
 from artwall.artworks.reasons import as_told, reason_to_show
 from artwall.artworks.record import ArtworkRecord, Candidate, WorkPart
-from artwall.artworks.text_languages import language_told
 from artwall.artworks.work_texts import lacks, shown_of, texts_of, texts_that_count
 from artwall.catalog.filters.options import FilterOptions
 from artwall.catalog.filters.title_matches import TitleMatches
 from artwall.catalog.saving.texts import TextField, next_title
 from artwall.catalog.store import CatalogPage, RandomChoice
 from artwall.core.addresses import to_address
-from artwall.languages.offered import NOT_KNOWN
-from artwall.languages.showing import language_to_show
 
 
 def public_artwork(record: ArtworkRecord) -> dict[str, Any]:
@@ -82,16 +80,12 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
 
 def _candidate_payload(candidate: Candidate, language: str) -> dict[str, Any]:
     """Tell about a result that the Curator considered, as it shows in a language."""
-    from_source = Origin("source", candidate.source, candidate.link)
-    title = language_to_show(candidate.titles, language)
-    artist = language_to_show(candidate.artist_names, language)
+    title, title_language = title_in(candidate, language)
     return {
         "source": candidate.source,
-        "title": candidate.title if title is None else candidate.titles[title],
-        "title_language": title or language_told(from_source, NOT_KNOWN),
-        "artist": candidate.artist
-        if artist is None
-        else candidate.artist_names[artist],
+        "title": title,
+        "title_language": title_language,
+        "artist": artist_in(candidate, language),
         "year": candidate.year,
         "link": candidate.link,
         "why": reason_to_show(candidate.why, language),

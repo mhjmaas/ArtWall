@@ -1,4 +1,4 @@
-import { listedName } from "@/features/edit/editRules";
+import { alsoCalled } from "@/features/edit/editRules";
 import { languageOf } from "@/features/edit/textLanguages";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
 import type { Artwork } from "@/lib/api";
@@ -44,9 +44,7 @@ export function searchWords(
   const { title, artist } = fills.fields;
   const typed = review.changed.has("title");
   const titles = typed ? {} : start.texts.title.by_language;
-  const called = listedName(draft.artist, known.artists);
-  const names =
-    artist?.texts ?? known.artists.alsoCalled.get(called ?? draft.artist);
+  const names = artist?.texts ?? alsoCalled(draft.artist, known.artists);
   return filled(
     joined(draft.title, draft.artist),
     title?.texts ?? titles,

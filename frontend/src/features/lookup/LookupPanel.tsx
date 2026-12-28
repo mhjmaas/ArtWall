@@ -1,4 +1,5 @@
 import { useId, type ReactNode, type Ref } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { SearchIcon } from "@/components/icons";
 import ResultRow from "./ResultRow";
@@ -99,6 +100,7 @@ export default function LookupPanel({
 }: LookupPanelProps) {
   const words = useMessages(messages);
   const shared = useMessages(sharedMessages);
+  const langOf = useLangOf();
   const headingId = useId();
   const { answers, error, chosen } = lookup;
   const failed = answers?.filter(({ problem }) => problem !== null) ?? [];
@@ -192,9 +194,11 @@ export default function LookupPanel({
             </button>
           )}
         <div role="status">
-          {searchedOtherwise(lookup).map(([given, sources]) => (
-            <p key={given} className="lookup-searched appears">
-              {words.searchedFor(sources, given)}
+          {searchedOtherwise(lookup).map((search) => (
+            <p key={search.words} className="lookup-searched appears">
+              {words.searchedFor(search.sources, search.words, (searched) => (
+                <span lang={langOf(search.language)}>{searched}</span>
+              ))}
             </p>
           ))}
         </div>

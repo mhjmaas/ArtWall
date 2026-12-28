@@ -226,3 +226,28 @@ def test_an_outdated_text_and_what_it_was_made_from_stay_behind(
     new = saved(client, id, **from_work(detail(client), "title"))["artwork"]
     assert titled(client, new["relative_path"]) == {"nl": "Op zee"}
     assert new["texts"]["title"]["made_from"] is None
+
+
+def test_an_outdated_translation_stays_outdated(client: TestClient) -> None:
+    """Beside its original, which says something else by now."""
+    mark(client, "", "art")
+    english = Text("At Sea", Origin("source", "The Met"))
+    dutch = Text("In de haven", CURATOR, made_from="en", outdated=True)
+    give_texts(client, "title", en=english, nl=dutch)
+    speak(client, "nl")
+    id = sent(client, picture())["id"]
+    new = saved(client, id, **from_work(detail(client), "title"))["artwork"]
+    assert titled(client, new["relative_path"]) == {"en": "At Sea", "nl": "In de haven"}
+    facts = new["texts"]["title"]
+    assert (facts["outdated"], facts["missing"]) == (True, True)
+
+
+def test_a_title_is_saved_as_the_form_shows_it(client: TestClient) -> None:
+    """The user typed it in other capitals than the work has."""
+    edit(client, {"title": "HARBOR AT NIGHT"})
+    work = detail(client)
+    typed = {"title": "Harbor at Night", "artist": "Ada"}
+    sends = {**typed, "found": {"title": work["id"]}}
+    new = saved(client, sent(client, picture())["id"], **sends)["artwork"]
+    assert new["title"] == "Harbor at Night"
+    assert new["filename"] == "Ada - Harbor at Night.jpg"

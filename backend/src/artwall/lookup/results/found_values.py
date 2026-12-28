@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal, get_args
 
 from pydantic import BaseModel, ConfigDict
@@ -27,6 +27,8 @@ from artwall.lookup.results.in_languages import (
 from artwall.lookup.results.recent import FoundResult, RecentResults
 
 NameField = Literal["tags", "collections"]
+ValueField = Literal["artist", "year", "style"]
+"""What has one value for all languages. The others are texts or names."""
 
 
 class FoundInput(BaseModel):
@@ -57,7 +59,7 @@ class _Values:
 
     texts: Mapping[TextField, Texts]
     """What it brings, in every language."""
-    values: Mapping[OriginField, object]
+    values: Mapping[ValueField, object]
     """The others."""
     origin_of: Callable[[OriginField], Origin]
     names: Mapping[NameField, Mapping[str, Origin]]
@@ -133,7 +135,7 @@ class FoundValues:
         """Tell whether what a field is said to come from is still there."""
         return self._values_for(field) is not None
 
-    def has(self, field: OriginField, value: object) -> bool:
+    def has(self, field: ValueField, value: object) -> bool:
         """Tell whether it has this value, with names in any letter case, and those of
         the lists and of artists also in another language."""
         told = self._values_for(field)
@@ -154,7 +156,7 @@ class FoundValues:
         """Return the origins of the values that are still as they were found. Texts
         have theirs with them."""
         fields: dict[OriginField, Origin] = {}
-        for name in get_args(OriginField):
+        for name in get_args(ValueField):
             told = self._values_for(name)
             if told and self.has(name, changes.get(name)):
                 fields[name] = told.origin_of(name)
@@ -166,7 +168,7 @@ class FoundValues:
 
     def texts(self, changes: EditedFields) -> dict[TextField, Texts]:
         """Return the texts that are still as they were found, in every language in
-        which they come along."""
+        which they come along. The one that shows is spelled as the form has it."""
         found: dict[TextField, Texts] = {}
         for part in TEXT_FIELDS:
             told = self._values_for(part)
@@ -176,7 +178,7 @@ class FoundValues:
             texts = told.texts[part]
             shown = language_shown(texts, self._language)
             if shown is not None and _are_same(part, value, texts[shown].text):
-                found[part] = texts
+                found[part] = {**texts, shown: replace(texts[shown], text=value)}
         return found
 
     def artist(self, changes: EditedFields) -> ToldArtist | None:

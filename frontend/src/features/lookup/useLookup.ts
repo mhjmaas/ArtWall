@@ -115,25 +115,25 @@ export function useLookup(
       updateThis((latest) => ({ ...latest, starting: false, error: problem }));
       return;
     }
+    const searches = sources.map((source) => ({
+      source,
+      given: wordsFor(asked, source.languages),
+    }));
     updateThis((latest) => ({
       ...latest,
       starting: false,
-      answers: sources.map(({ id, name, languages }) => {
-        const given = wordsFor(asked, languages);
-        return {
-          id,
-          name,
-          otherWords: given === words ? null : given,
-          searching: true,
-          results: [],
-          problem: null,
-          busy: false,
-        };
-      }),
+      answers: searches.map(({ source: { id, name }, given }) => ({
+        id,
+        name,
+        otherWords: given.words === words ? null : given,
+        searching: true,
+        results: [],
+        problem: null,
+        busy: false,
+      })),
     }));
-    for (const source of sources) {
-      const given = wordsFor(asked, source.languages);
-      searchSource(source, given, fresh, limited()).then(
+    for (const { source, given } of searches) {
+      searchSource(source, given.words, fresh, limited()).then(
         (results) => answered(source.id, { results }),
         (error: unknown) =>
           answered(source.id, {

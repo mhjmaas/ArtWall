@@ -22,8 +22,11 @@ export const nl: typeof en = {
       `Kies het werk dat bij je afbeelding hoort. Artwall zoekt nog in ${all(sources.map(named))}…`,
     nothing: "Niets gevonden. Probeer minder woorden, of alleen de titel.",
   },
-  searchedFor: (sources, words) =>
-    `Gezocht ${all(sources.map(inside))} naar “${words}”.`,
+  searchedFor: (sources, words, inItsLanguage) => (
+    <>
+      Gezocht {all(sources.map(inside))} naar “{inItsLanguage(words)}”.
+    </>
+  ),
   considered: {
     loading: "Wat de Curator overwoog, wordt geladen…",
     pick: "De Curator overwoog deze. Kies het werk dat bij je afbeelding hoort, of zoek opnieuw.",

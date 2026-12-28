@@ -6,7 +6,13 @@ export interface FilledWords {
   words: string;
   /** The same with the title in each language of which that is known, first the one that
    * the words themselves are in. */
-  inLanguages: { language: string; words: string }[];
+  inLanguages: WordsInLanguage[];
+}
+
+export interface WordsInLanguage {
+  words: string;
+  /** That of the title among them, or null when nobody told it. */
+  language: string | null;
 }
 
 export const NO_WORDS: FilledWords = { words: "", inLanguages: [] };
@@ -16,9 +22,9 @@ export const NO_WORDS: FilledWords = { words: "", inLanguages: [] };
 export function wordsFor(
   { words, inLanguages }: FilledWords,
   languages: string[] | null,
-): string {
-  const suited = inLanguages.find(({ language }) =>
-    languages?.includes(language),
+): WordsInLanguage {
+  const suited = inLanguages.find(
+    ({ language }) => language !== null && languages?.includes(language),
   );
-  return suited?.words ?? words;
+  return suited ?? { words, language: null };
 }
