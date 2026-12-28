@@ -38,7 +38,7 @@ from artwall.curator.curating.saving.artist_names import WhichArtist
 from artwall.curator.curating.saving.checking import Checked
 from artwall.curator.curating.saving.given import Given
 from artwall.curator.curating.task_work import Work
-from artwall.curator.curating.texts import plain
+from artwall.curator.texts import plain
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
 from artwall.curator.writing import as_written, called, in_another_language

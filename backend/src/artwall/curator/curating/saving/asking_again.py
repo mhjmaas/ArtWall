@@ -15,8 +15,8 @@ from dataclasses import dataclass, field, replace
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
-from artwall.curator.curating.texts import listed
 from artwall.curator.steps import Step
+from artwall.curator.texts import listed
 from artwall.curator.tools.answers import MAX_ANSWER_CHARACTERS, Answer
 from artwall.curator.tools.artist_works import listed_works
 from artwall.curator.tools.compared import Users, passed_by, users_work

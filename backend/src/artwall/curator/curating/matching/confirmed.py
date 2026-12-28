@@ -12,9 +12,9 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.advice import GIVE_UP, LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.artists import names_another_artist
-from artwall.curator.curating.texts import MAX_SOURCE_NAME
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
+from artwall.curator.texts import MAX_SOURCE_NAME
 from artwall.curator.workbench import Workbench
 from artwall.lookup.results.found_text import shortened
 from artwall.lookup.results.recent import FoundResult

@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from artwall.catalog.saving.choices import Choices, Part
 from artwall.curator.curating.choosing import LIST_OF
-from artwall.curator.curating.texts import listed
+from artwall.curator.texts import listed
 from artwall.curator.writing import ABOUT_A_WORK, called, told_about
 
 LOOK_UP = "Fill in the details of one work of art in the user's collection."

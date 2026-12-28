@@ -12,7 +12,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.work_texts import texts_of, with_texts
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.matching.titles import has_same_title
-from artwall.curator.curating.texts import MAX_SOURCE_NAME
+from artwall.curator.texts import MAX_SOURCE_NAME
 from artwall.curator.workbench import Workbench
 from artwall.lookup.results.found_text import shortened
 from artwall.lookup.web.found import ReadPage

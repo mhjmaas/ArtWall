@@ -21,7 +21,6 @@ from artwall.curator.curating.advice import LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.confirmed import has_seen_both
 from artwall.curator.curating.matching.web_titles import is_proven
 from artwall.curator.curating.sources_of_title import search_named_title
-from artwall.curator.curating.texts import listed
 from artwall.curator.curating.web_facts import (
     LONG_ENOUGH,
     QUOTE_LENGTH,
@@ -31,6 +30,7 @@ from artwall.curator.curating.web_facts import (
 )
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED, NOT_THERE, Step
+from artwall.curator.texts import listed
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.references import (
     UNKNOWN_REFERENCE,

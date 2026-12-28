@@ -9,7 +9,7 @@ from artwall.curator.curating.saving.checking import Checked
 from artwall.curator.curating.saving.given import Given
 from artwall.curator.curating.saving.questions import Unsettled
 from artwall.curator.curating.task_work import Work
-from artwall.curator.curating.texts import MAX_REASON, MAX_SOURCE_NAME, fitted, plain
+from artwall.curator.texts import MAX_REASON, MAX_SOURCE_NAME, fitted, plain
 from artwall.curator.writing import as_written
 from artwall.lookup.results.found_text import shortened
 

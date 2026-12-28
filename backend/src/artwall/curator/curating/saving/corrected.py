@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from artwall.curator.curating.saving.given import Given
-from artwall.curator.curating.texts import MAX_ACCEPTED, plain
+from artwall.curator.texts import MAX_ACCEPTED, plain
 from artwall.languages.telling import written_in
 
 _TEXTS = ("description", "notes", "why_no_style", "why_not_the_same")

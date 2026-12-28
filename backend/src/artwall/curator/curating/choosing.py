@@ -13,9 +13,9 @@ from artwall.catalog.lists.shown import by_any_name
 from artwall.catalog.lists.store import Lists
 from artwall.catalog.saving.choices import Choices, Part
 from artwall.catalog.saving.curation import CURATOR, Suggested
-from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
+from artwall.curator.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.writing import as_written
 from artwall.lookup.results.found_text import shortened
