@@ -10,7 +10,7 @@ from playwright.sync_api import Browser, Page, expect
 
 from artwall.catalog.emptying import COPY_NAME
 from artwall.lookup.contact import ContactStore
-from pages.first_setup import heading, step_count
+from pages.first_setup import heading, pass_the_language, step_count
 from pages.home_assistant import expect_heading, inside, opened_panel
 from pages.language import speak, words_in
 from pages.setup import holds, mark, opened_setup, part_card
@@ -27,10 +27,11 @@ FIRST_STEP = "Which folders hold art?"
 SETTINGS = "Your settings and keys"
 
 
-def expect_first_setup(page: Page) -> None:
-    """Wait until the first-time setup shows its first step, with the scanned art."""
+def expect_first_setup(page: Page, count: str = "Step 1 of 6") -> None:
+    """Wait until the first-time setup shows the folders, with the scanned art. They are
+    its first step while the language stays with the settings."""
     expect(heading(page)).to_have_text(FIRST_STEP)
-    expect(step_count(page)).to_have_text("Step 1 of 6")
+    expect(step_count(page)).to_have_text(count)
     expect(holds(page, "Albums")).to_be_visible()
 
 
@@ -85,7 +86,9 @@ def test_the_settings_and_keys_go_when_the_user_checks_that(
         expect(question).to_contain_text("Remove the catalog, settings and keys?")
         question.get_by_role("button", name="Start over").click()
 
-        expect_first_setup(page)
+        expect(step_count(page)).to_have_text("Step 1 of 7")
+        pass_the_language(page)
+        expect_first_setup(page, "Step 2 of 7")
         assert ContactStore(data_dir).get() is None
 
 

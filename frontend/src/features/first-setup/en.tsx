@@ -16,8 +16,21 @@ const CHOSEN_ELSEWHERE =
 const FILE_HANDLING =
   "Artwall does not change or move your files while scanning or editing details. You can explicitly delete a whole work from the app.";
 
+const ASKS_LANGUAGE = "Which language do you want?";
+const LANGUAGE_LATER = "You can change it later in Settings.";
+
 /** What each step asks, beside its panel. */
 const steps = {
+  language: {
+    found: { question: ASKS_LANGUAGE, text: LANGUAGE_LATER },
+    /** When Artwall started in the language of Home Assistant for that reason, and is
+     * still in it. So the language that it names is always that of the page. */
+    asHomeAssistant: {
+      question: ASKS_LANGUAGE,
+      text: "Home Assistant is in English, so Artwall starts in it too.",
+      note: LANGUAGE_LATER,
+    },
+  },
   folders: {
     empty: {
       question: "Your art folder is empty",
@@ -104,7 +117,7 @@ const steps = {
 export const en = {
   steps,
   notLoaded: (why: string) => `The setup could not be loaded. ${why}`,
-  step: (step: number) => `Step ${step} of 6`,
+  step: (step: number, count: number) => `Step ${step} of ${count}`,
   tryingCurator: "Trying the Curator",
   back: "Back",
   skip: "Skip for now",
@@ -155,6 +168,7 @@ export const en = {
     change: "Change",
     changeOne: (part: string) => `Change ${part}`,
     parts: {
+      language: "Language",
       art: "Art",
       frame: "Frame",
       model: "Model",

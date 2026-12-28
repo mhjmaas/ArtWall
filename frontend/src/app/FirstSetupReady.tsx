@@ -5,7 +5,9 @@ import type { Step } from "@/features/first-setup/api";
 import { messages } from "@/features/first-setup/messages";
 import { useLists } from "@/features/lists/useLists";
 import { useSourcesInUse } from "@/features/lookup/sources/hooks/useSourcesInUse";
+import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
+import { LANGUAGE_NAMES } from "@/lib/language/language";
 import { sharedMessages } from "@/lib/language/messages";
 
 interface FirstSetupReadyProps {
@@ -41,6 +43,7 @@ export default function FirstSetupReady({
   onTry,
 }: FirstSetupReadyProps) {
   const { addPicture } = useMessages(sharedMessages).wall;
+  const { language } = useLanguage();
   const { noPictures, ready } = useMessages(messages);
   const { parts, next } = ready;
   const hasModel = model !== null;
@@ -53,6 +56,11 @@ export default function FirstSetupReady({
   return (
     <ReadyStep
       rows={[
+        {
+          name: parts.language,
+          value: LANGUAGE_NAMES[language],
+          onChange: () => onChange("language"),
+        },
         {
           name: parts.art,
           value: onAdd

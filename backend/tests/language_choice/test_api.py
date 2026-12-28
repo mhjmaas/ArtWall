@@ -7,6 +7,7 @@ import asyncio
 import json
 import sqlite3
 from contextlib import closing
+from typing import Any
 
 from fastapi.testclient import TestClient
 
@@ -38,6 +39,8 @@ def test_it_is_english_until_somebody_chooses(
             {"code": "nl", "name": "Nederlands"},
         ],
         "works_lacking": 0,
+        "is_chosen": False,
+        "because_of_home_assistant": None,
     }
     assert not (settings.data_dir / FILE).exists()
 
@@ -143,3 +146,51 @@ def test_when_the_choice_cannot_be_kept_nothing_changes(
         assert response.status_code == 500
         assert language(client)["chosen"] == "en"
         assert snapshot(client) == before
+
+
+def start(client: TestClient, language: str, *, home_assistant: bool = False) -> Any:
+    """Have Artwall start in a language that a page found."""
+    response = client.post(
+        "/api/language/start",
+        json={"language": language, "because_of_home_assistant": home_assistant},
+    )
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_the_first_page_that_finds_a_language_starts_artwall_in_it(
+    client: TestClient,
+) -> None:
+    started = start(client, "nl")
+
+    assert (started["chosen"], started["is_chosen"]) == ("nl", True)
+    assert started["because_of_home_assistant"] is None
+    assert "haven" in names(lists(client), "tags")
+    # A second browser, which finds another one.
+    assert start(client, "en", home_assistant=True) == started
+
+
+def test_a_language_that_somebody_chose_stays(client: TestClient) -> None:
+    speak(client, "en")
+    assert start(client, "nl")["chosen"] == "en"
+
+
+def test_that_home_assistant_was_the_reason_is_kept(
+    client: TestClient, settings: Settings
+) -> None:
+    """Also while another one is chosen, for somebody who goes back to it."""
+    assert start(client, "nl", home_assistant=True)["because_of_home_assistant"] == "nl"
+    speak(client, "en")
+
+    with TestClient(create_app(settings)) as again:
+        assert language(again)["because_of_home_assistant"] == "nl"
+        assert language(again)["chosen"] == "en"
+
+
+def test_a_start_that_is_not_offered_is_refused(client: TestClient) -> None:
+    response = client.post(
+        "/api/language/start",
+        json={"language": "fi", "because_of_home_assistant": False},
+    )
+    assert refused_fields(response) == {"language": told("language-not-offered")}
+    assert language(client)["is_chosen"] is False

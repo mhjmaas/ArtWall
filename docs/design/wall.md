@@ -60,7 +60,7 @@ In an empty library it says "This wall is still empty", and "Add your first pict
 
 ## Passing frames
 
-`PassingFrames` keeps a long wait company: the shadows of frames that are carried past the wall, behind the words on it. It shows while Artwall looks through the art for the first time, on step 1 of the first-time setup and on the empty wall, and nowhere else.
+`PassingFrames` keeps a long wait company: the shadows of frames that are carried past the wall, behind the words on it. It shows while Artwall looks through the art for the first time, with the folders of the first-time setup and on the empty wall, and nowhere else.
 
 - **One frame:** every shadow is the same 16:9 frame with the same edge, and some are turned upright. Its longest side is 38% of the wall's height, or 23% on phones. Only frames cast a shadow, without a cord or anything that carries them.
 - **Two rows** drift to the left: one near the wall, a stretch in 130 seconds, and a fainter, softer, and larger one further from it, in 210 seconds. Each frame tilts a little, and takes turns being sharp near the wall and soft away from it.

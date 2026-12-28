@@ -74,7 +74,7 @@ export default function FirstSetupTried({
         shown="trying"
         from={from}
         ownLabels
-        number={null}
+        place={null}
         words={steps.trying(works.length, Boolean(more))}
         problem={problem ?? queueProblem}
         ways={wide && links}
@@ -90,7 +90,7 @@ export default function FirstSetupTried({
     <FirstSetupPage
       shown="tried"
       from={from}
-      number={null}
+      place={null}
       words={steps.tried(works.length, Boolean(more))}
       problem={problem}
     >

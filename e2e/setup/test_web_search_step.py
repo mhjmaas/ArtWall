@@ -41,7 +41,7 @@ def test_adding_web_search_with_a_model(
     ) as (page, fake):
         connect_seeing(page, fake)
         go_to(page, "sources")
-        expect(step_count(page)).to_have_text("Step 4 of 6")
+        expect(step_count(page)).to_have_text("Step 5 of 7")
         row = web_choice(page)
         expect(row).to_contain_text("Web search")
         expect(row).to_contain_text(

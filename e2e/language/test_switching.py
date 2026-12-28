@@ -165,7 +165,9 @@ def test_it_stays_after_a_restart_and_on_another_device(
     with running_server(art_root, tmp_path / "data") as base_url:
         page = browser.new_page(base_url=base_url)
         page.goto("/setup/language", wait_until="domcontentloaded")
-        choice_of(page, "Nederlands").check()
+        # It shows before it is kept, and loading the page anew would cancel that.
+        with page.expect_response("**/api/language"):
+            choice_of(page, "Nederlands").check()
         page.reload(wait_until="domcontentloaded")
         expect(title(page)).to_have_text("Taal")
         expect(choice_of(page, "Nederlands")).to_be_checked()

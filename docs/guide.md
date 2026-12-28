@@ -30,7 +30,7 @@ The same picture in several folders is one work. It hangs in the first of those 
 
 New, changed, and deleted pictures show up by themselves, a few seconds after you are done copying. For art on a network share that takes about five minutes. **Rescan art** in the menu, the arrow beside the number of works, reads every picture again, which also finds damaged files and changes that left no trace in the file's date. A picture that is only half copied waits until the rest is there, and a new one that is damaged shows up after about ten minutes. Over a network that can take a while.
 
-A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected. Only the first step of the first-time setup says that [your art folder is empty](#starting-without-any-art) then.
+A badge on the menu means that the wall may be out of date, and the menu tells why. When no art is found at all, Artwall keeps the wall as it is, because most likely a drive is not connected. Only the folders in the first-time setup say that [your art folder is empty](#starting-without-any-art) then.
 
 When only some of your art disappears, such as a folder that you moved away, it leaves the wall and the menu says how many works are missing. Artwall keeps what it knows about them, and they get it all back when they return, also under another name. A work that is also in another folder stays on the wall, and the menu tells how many such copies are missing. **Remove for good** in the menu makes Artwall forget the missing works and copies, for everybody who uses it. That cannot be undone, so it asks first.
 
@@ -76,7 +76,7 @@ Artwall only names a work that it recognizes for sure, so it can miss one, such 
 
 ### Starting without any art
 
-When your art folder is empty, the first step of the first-time setup says so, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away. When you take all art out of the folder again during this step, it starts from the beginning.
+When your art folder is empty, the first-time setup says so where it asks for your folders, and offers two ways to a first picture. **Add a picture** is the same as from the wall, and leads back to the setup. Or copy art into the folder: Artwall notices that by itself, and then you mark the folders there. When you did expect art, check first that its drive is connected, because Artwall cannot tell an empty folder from a drive that is away. When you take all art out of the folder again during this step, it starts from the beginning.
 
 **Skip for now** goes on without any. The last step offers **Add a picture** once more. If you connected a model, the Curator starts by itself with the first work of art that you add.
 
@@ -121,7 +121,7 @@ A work in several folders is an AI image when one of them is marked so, and othe
 
 ## Reading file names
 
-Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too, and so does a number after the year, as in `Gustav Klimt - The Kiss (1908) (2).jpg`. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first step of the first-time setup shows whether it does. An update from an Artwall that did not read names yet counts them once, too.
+Many people name their pictures like `Gustav Klimt - The Kiss (1908).jpg`: the artist, a dash with spaces around it, the title, and sometimes the year in parentheses. `Klimt, Gustav - The Kiss.jpg` works too, and so does a number after the year, as in `Gustav Klimt - The Kiss (1908) (2).jpg`. The first time that Artwall looks through your art, it counts these names. When at least 20 pictures, and a tenth of all, have one, it reads the artist, title, and year from file names from then on. The first-time setup shows whether it does, below your folders. An update from an Artwall that did not read names yet counts them once, too.
 
 Switch it on or off with **Read the artist, title and year from file names**, under **Folders** in Settings.
 
@@ -229,7 +229,9 @@ Artwall keeps the latest 20 works that it sent on each TV, or as many as you cho
 
 ## The language
 
-Artwall speaks English and Dutch. Choose one under **Language** in Settings. It is for everybody who uses this Artwall, and every page that is open follows at once.
+Artwall speaks English and Dutch. The first-time setup asks for the language first, with one chosen already: that of Home Assistant when it is not in English, or else the first language of your browser that Artwall speaks. An Artwall that you had before stays in English.
+
+You can always choose another one under **Language** in Settings. It is for everybody who uses this Artwall, and every page that is open follows at once.
 
 The styles and tags that Artwall brings change along, and your filters and saved searches keep finding the same works. A title, a description, or a name of your own that has no Dutch text shows in English. Nothing is lost by switching: choose English again, and everything is as it was.
 
@@ -241,7 +243,7 @@ If you cannot read the language that Artwall is in, open the menu with the three
 
 **Start over** in Settings empties the catalog, for everybody who uses this Artwall. Your edits, favorites, folder marks, the choice to read file names, lists, saved searches, and everything the Curator found go, also those of missing works. So does a picture that you are still adding. Artwall then looks through your art again and opens the first-time setup.
 
-Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
+Your pictures are never touched. The small copies of them stay too, so the wall is back sooner. Your settings, the language, and keys stay, unless you check **Also remove settings and keys**. Pictures that were sent to a Frame stay on the TV.
 
 Artwall keeps one copy of the old catalog in its data folder, as `catalog-before-start-over.sqlite3`. To go back to it, stop Artwall and give that file the name `catalog.sqlite3`, in place of the new one. The next time that you start over replaces the copy, unless nobody did anything since. There is no copy of the settings and keys.
 

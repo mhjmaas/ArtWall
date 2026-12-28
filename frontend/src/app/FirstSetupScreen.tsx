@@ -15,6 +15,9 @@ import { messages as listMessages } from "@/features/lists/messages";
 import { useProposing } from "@/features/lists/useProposing";
 import FrameStep from "@/features/frames/FrameStep";
 import { messages as frameMessages } from "@/features/frames/messages";
+import LanguagePanel from "@/features/language/LanguagePanel";
+import { messages as languageMessages } from "@/features/language/messages";
+import { useStartingLanguage } from "@/features/language/useStartingLanguage";
 import type { Frames } from "@/hooks/useFrames";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
@@ -25,6 +28,7 @@ import FirstPicture from "@/features/first-setup/FirstPicture";
 import StepPanel from "@/features/first-setup/StepPanel";
 import type { Step } from "@/features/first-setup/api";
 import { messages } from "@/features/first-setup/messages";
+import { placeOfStep } from "@/features/first-setup/stepOrder";
 import { stepWords } from "@/features/first-setup/stepWords";
 import { useArtFound } from "@/features/first-setup/useArtFound";
 import { useFirstScan } from "@/features/first-setup/useFirstScan";
@@ -53,15 +57,6 @@ interface Ways {
   next?: Step;
 }
 
-const NUMBERS: Record<Exclude<Step, "tried">, number> = {
-  folders: 1,
-  frame: 2,
-  model: 3,
-  sources: 4,
-  lists: 5,
-  ready: 6,
-};
-
 /** The first-time setup, one step at a time, with the panels of Settings. */
 export default function FirstSetupScreen({
   setup,
@@ -76,6 +71,7 @@ export default function FirstSetupScreen({
   const frameWords = useMessages(frameMessages);
   const listWords = useMessages(listMessages);
   const curatorWords = useMessages(curatorMessages);
+  const languageWords = useMessages(languageMessages);
   const scan = useFirstScan();
   const found = useArtFound(scan);
   const scanning = found?.is === "scanning";
@@ -83,12 +79,14 @@ export default function FirstSetupScreen({
   const curatorModel = useCuratorModel();
   const proposing = useProposing();
   const [startProblem, setStartProblem] = useState<Error | null>(null);
-  const [starting, setStarting] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   // The Frame was opened while the first scan went on, so the model after it leads
   // back to that.
   const [meanwhile, setMeanwhile] = useState(false);
   const { progress, goTo } = setup;
   const step = progress?.step ?? "folders";
+  const asksLanguage = progress?.asks_language ?? false;
+  const starting = useStartingLanguage(progress !== null && step === "language");
   const from = useStepSide(progress && step);
   // Here, so that a choice of a file stays open when copied art changes the step.
   const picker = useFilePicker(step === "ready" ? addAtEnd : addInStep);
@@ -109,20 +107,25 @@ export default function FirstSetupScreen({
     void setup.finish().then((finished) => finished && leave());
   /** Start the first run, and leave for the Curator's page. */
   const startCurating = () => {
-    setStarting(true);
+    setIsLeaving(true);
     void askQueue("start").then(
       () => finishing(onCurating),
       (reason: unknown) => {
-        setStarting(false);
+        setIsLeaving(false);
         setStartProblem(asError(reason));
       },
     );
   };
 
   const failed = startProblem ?? setup.problem;
-  const problem = failed && reasonOf(failed, shared);
+  const problem = failed
+    ? reasonOf(failed, shared)
+    : starting.problem &&
+      languageWords.notChosen(reasonOf(starting.problem, shared));
   const needsArt = step === "folders" || step === "ready";
-  if (!progress || (needsArt && !found)) {
+  const waits =
+    (needsArt && !found) || (step === "language" && !starting.isKnown);
+  if (!progress || waits) {
     // Until it is known which step the user was at, and what that says.
     return (
       <div className="wall-surface first-setup">
@@ -136,7 +139,7 @@ export default function FirstSetupScreen({
       <FirstSetupTried
         ids={progress.tried}
         from={from}
-        busy={starting}
+        busy={isLeaving}
         problem={problem}
         onContinue={startCurating}
         onChange={() => goTo("folders")}
@@ -146,6 +149,17 @@ export default function FirstSetupScreen({
   let panel: ReactNode = null;
   let ways: Ways = {};
   switch (step) {
+    case "language":
+      panel = (
+        <StepPanel
+          title={languageWords.part.title}
+          hint={languageWords.part.hint}
+        >
+          <LanguagePanel />
+        </StepPanel>
+      );
+      ways = { next: "folders" };
+      break;
     case "folders":
       if (found?.is === "scanning" && scan) {
         panel = (
@@ -168,6 +182,9 @@ export default function FirstSetupScreen({
           />
         );
         ways = { next: "frame" };
+      }
+      if (asksLanguage) {
+        ways.back = "language";
       }
       break;
     case "frame":
@@ -227,7 +244,7 @@ export default function FirstSetupScreen({
           snapshot={snapshot}
           onAdd={found?.is === "nothing" ? picker.open : null}
           onWall={() => finishing(onLater)}
-          busy={starting || setup.busy}
+          busy={isLeaving || setup.busy}
           onStart={startCurating}
           onTry={setup.tryFew}
         />
@@ -242,10 +259,11 @@ export default function FirstSetupScreen({
       shown={step}
       from={from}
       behind={step === "folders" && scanning && <PassingFrames />}
-      number={NUMBERS[step]}
+      place={placeOfStep(step, asksLanguage)}
       words={stepWords(
         step,
         {
+          followsHomeAssistant: starting.followsHomeAssistant,
           hasFrame: frames.favorite !== null,
           hasModel: model !== null,
           // The other steps do not wait until it is known.

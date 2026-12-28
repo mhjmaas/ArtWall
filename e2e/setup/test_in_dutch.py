@@ -13,6 +13,13 @@ from pages.language import speak, words_in
 from pages.setup import note_of_part, opened_setup, the_way_up, words_on_ledge
 
 STEPS = {
+    "language": {
+        "Welke taal wil je gebruiken?",
+        "Je kunt dit later veranderen in Instellingen.",
+        "Voor alles in Artwall, en voor wat de Curator schrijft.",
+        "Stap 1 van 7",
+        "Volgende",
+    },
     "folders": {
         "In welke mappen zit kunst?",
         "Artwall vond 3 afbeeldingen. Markeer de mappen met kunst, of alles in één keer.",
@@ -20,7 +27,8 @@ STEPS = {
             "Al het andere telt als overig. Het hangt ook aan je muur, maar de Curator"
             " kijkt er nooit naar."
         ),
-        "Stap 1 van 6",
+        "Stap 2 van 7",
+        "Terug",
         "Volgende",
         "Later afmaken",
     },
@@ -31,27 +39,27 @@ STEPS = {
             " verbinden in Instellingen."
         ),
         "Je Frame",
-        "Stap 2 van 6",
+        "Stap 3 van 7",
         "Terug",
         "Nu overslaan",
     },
     "model": {
         "Wie doet het werk?",
         "Het model van de Curator",
-        "Stap 3 van 6",
+        "Stap 4 van 7",
         "Nu overslaan",
     },
     "sources": {
         "Waar komen gegevens vandaan?",
         "Bronnen om in te zoeken",
         "Artwall zoekt van boven naar beneden. Je kunt later andere toevoegen.",
-        "Stap 4 van 6",
+        "Stap 5 van 7",
     },
     "lists": {
         "Hoe wil je het indelen?",
         "Begin met deze stijlen en tags, en voeg je eigen collecties toe.",
         "Waarin je kunst is ingedeeld",
-        "Stap 5 van 6",
+        "Stap 6 van 7",
     },
 }
 
@@ -76,14 +84,14 @@ def test_in_dutch_the_last_step_leaves_no_english(
         speak(page, "nl")
         go_to(page, "ready")
         rows = page.get_by_role("list", name="Je setup").get_by_role("listitem")
-        expect(rows).to_have_count(5)
-        expect(rows.nth(3)).to_contain_text("stijlen, ")
-        expect(rows.nth(4)).to_contain_text("Wikidata")
+        expect(rows).to_have_count(6)
+        expect(rows.nth(4)).to_contain_text("stijlen, ")
+        expect(rows.nth(5)).to_contain_text("Wikidata")
         texts = words_in(whole_setup(page))
         counted = {one for one in texts if "stijlen, " in one or "Wikidata" in one}
         assert texts - counted == {
             "Artwall",
-            "Stap 6 van 6",
+            "Stap 7 van 7",
             "Je muur is klaar",
             "Je kunt dit later allemaal veranderen in Instellingen.",
             (
@@ -93,6 +101,9 @@ def test_in_dutch_the_last_step_leaves_no_english(
             "Later afmaken",
             "Klaar om te beginnen",
             "Je setup",
+            "Taal",
+            "Nederlands",
+            "Taal wijzigen",
             "Kunst",
             "0 werken",
             "Frame",
@@ -139,6 +150,7 @@ def test_in_dutch_the_setup_without_art_leaves_no_english(
                 "Kijk eerst of de schijf met je kunst is aangesloten, voordat je iets"
                 " toevoegt."
             ),
+            "Terug",
             "Nu overslaan",
         }
 

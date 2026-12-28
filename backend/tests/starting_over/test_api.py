@@ -86,6 +86,7 @@ def test_everything_in_the_catalog_goes_and_the_art_hangs_again(
         "finished": False,
         "step": None,
         "tried": [],
+        "asks_language": True,
     }
     # Open walls load anew because of it.
     assert client.get("/api/scan/status").json()["snapshot"] > before
@@ -359,12 +360,14 @@ def test_the_language_only_goes_with_the_settings(
     start_over(client)
 
     assert language(client)["chosen"] == "nl"
+    assert client.get("/api/first-setup").json()["asks_language"] is False
     assert "haven" in names(lists(client), "tags")
     assert client.get("/api/scan/status").json()["language"] == "nl"
 
     start_over(client, settings_too=True)
 
     assert language(client)["chosen"] == "en"
+    assert client.get("/api/first-setup").json()["asks_language"] is True
     assert "harbour" in names(lists(client), "tags")
     assert client.get("/api/scan/status").json()["language"] == "en"
     assert not (settings.data_dir / "language.json").exists()

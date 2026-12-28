@@ -59,7 +59,7 @@ An artist was text on each work. Now each is one entry for all of their works, w
 
 ## The chosen language
 
-One language counts for everybody. It is in a settings file of its own, `language.json`, because it stays when the catalog is started over (`language_choice/`). Without the file it is English.
+One language counts for everybody. It is in a settings file of its own, `language.json`, because it stays when the catalog is started over (`language_choice/`). Without the file nobody chose yet, and it is English until the first-time setup finds one. The first page to open that setup proposes a language, and the server keeps it only when there is none, so two pages never disagree. Why it was that one is kept beside it, because the setup says so when it was Home Assistant. An update keeps English as the choice of whoever had Artwall already, so nobody is switched by their browser.
 
 - The catalog has the language too, in one row (`shown_language`). So whoever reads a snapshot gets its names, their order, and the language from one transaction, and what is worked out for a snapshot never mixes two languages. At startup the catalog follows the file.
 - A switch raises the number of the snapshot, so all that is kept for one is worked out again, and open pages follow as after an edit. The events that they listen to tell the language.

@@ -6,9 +6,9 @@ It always starts with "Add a picture": the plus on [the ledge](ledge-and-menu.md
 
 ### In the first-time setup
 
-Adding has no step of its own there. The setup keeps its six, and starting over opens the same ones. What they say follows from what there is (`useArtFound`):
+Adding has no step of its own there. The setup keeps its seven, and starting over opens the same ones. What they say follows from what there is (`useArtFound`):
 
-| Step 1 | Question | Label |
+| The folders | Question | Label |
 | --- | --- | --- |
 | A scan is done, and no art is there, also when it was there before | "Your art folder is empty" | "Start with your first picture" (`FirstPicture`) |
 | The only picture was added in Artwall | "Your first picture hangs" | The folders to mark, with the link "Add another picture" under them |

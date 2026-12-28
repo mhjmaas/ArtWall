@@ -14,9 +14,9 @@ What happens behind the interface, for whoever runs Artwall or works on it. [Usi
 | `DATA_DIR/web_searches.json` | How often the web was searched this month |
 | `DATA_DIR/curator_model.json` | The Curator's model, its key, and its last test |
 | `DATA_DIR/frames.json` | The Frames, their tokens, and what was sent to them |
-| `DATA_DIR/language.json` | The chosen language. Without it, Artwall is in English |
+| `DATA_DIR/language.json` | The chosen language, and whether Artwall started in it because of Home Assistant. Without it, nobody chose, and Artwall is in English |
 | `DATA_DIR/contact.json` | The contact address for sources that ask for one |
-| `DATA_DIR/first_setup.json` | How far the first-time setup is, and which works were added in Artwall before it was finished |
+| `DATA_DIR/first_setup.json` | How far the first-time setup is, and which works were added in Artwall before it was finished, and whether it asks for the language |
 | `DATA_DIR/source-answers` | Answers of sources, which can be fetched again |
 | `DATA_DIR/pictures-to-add` | Pictures that a user chose to add and has not saved. Each goes a day after it was last used |
 | `DATA_DIR/prints.sqlite3` | A very small gray copy of each work, to notice that a picture to add hangs already. Artwall can make them again |
@@ -30,6 +30,8 @@ Only the user who runs Artwall can read the files with settings. Keys are never 
 
 One language is for the whole Artwall (`language_choice/`). The catalog has it too, so whoever reads a snapshot gets names, their order, and the language from the same moment. [Entries](#styles-tags-and-collections) and [texts](#titles-descriptions-and-notes) tell what shows of each.
 
+- **A new Artwall** starts in the language that the first page finds as the first-time setup opens (`features/language/useStartingLanguage.ts`): that of Home Assistant, unless it is English, which can mean that nobody chose. Then the languages of the browser, in their order. Then English. The first one that Artwall offers counts, and only the part before the hyphen. `POST /api/language/start` keeps it unless there is a choice, and from then on no page looks for one. Home Assistant's is read from the page around the frame (`lib/homeAssistantLanguage.ts`).
+- **An Artwall from before it had languages** keeps English as its choice at the first start after the update, when its setup is finished or at a step (`startup.py`).
 - **The page** is built once for each language (`vite.config.ts`), with its `lang`, its title, and what it says without JavaScript. The server gives the one that is chosen, so a page opens in it at once.
 - **A choice** shows on the page before it is saved (`app/LanguageProvider.tsx`). Every other open page hears of it by the events of the scan, which tell the language with the number of the snapshot, and loads the wall again as after an edit.
 - **Filters go on under their new names.** With the sections of the wall, the server tells what the names in the filters are called now, and the page takes those over, also in its address. So an address from before a switch leads to the same wall. A name that would find another entry stays as it is.
@@ -46,7 +48,7 @@ Artwall scans when it starts, when files change, and on **Rescan art**. A change
 - **Unfinished files** are left out by every scan (`art_root/unfinished.py`): new or changed files of the last hour whose picture is not all there, that change while they are read, or that cannot be opened yet. When the catalog knows the file, the artwork stays as it was. Artwall looks at them every second, and scans once they have stopped changing. One that stays the same for 10 minutes is damaged, and hangs as it is, unless it still cannot be opened.
 - **A picture of more than about 179 million pixels** is too large for Artwall to open (`READING_ERRORS` in `art_root/metadata.py`). It is in the catalog all the same, with the details that its sidecar and its file name tell, but without its size and without a thumbnail. The log names the file.
 - **Network shares** do not report what other computers change. So Artwall lists the art folder every 5 minutes and compares paths, sizes, and times, without opening pictures.
-- **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some, except at the first step of the first-time setup. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
+- **A scan fails** when a folder cannot be read for another reason than its permissions, or when it finds no art while the catalog has some, except before the user is past the folders in the first-time setup. The last catalog then stays. After a failure, the check has it tried once more, and then again only after files have changed.
 
 An artwork that was renamed or changed keeps its details, and links to it still work. [ADR 1](adr/0001-content-hash-artwork-identity.md) tells how.
 
@@ -72,7 +74,7 @@ A work without any file left is missing. It leaves the wall and everything that 
 - **Meanwhile** a missing work follows what happens to the lists, the Curator's suggestions, and the switch for file names. It leaves the Curator's queue.
 - **A user can delete any present whole work from its file details.** A present work with a missing place is refused until that place is available. The separate **Remove for good** menu action removes all missing works and copies after telling how many of both the user was warned about, and nothing is removed when either number has changed.
 
-A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall. Only while the first-time setup is at its first step (`SetupStore.is_at_start`), such a scan counts: all works go missing, and the step says that the art folder is empty and to check the drive. An art root that is not there fails then too.
+A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall. Only until the user is past the folders in the first-time setup (`SetupStore.is_at_start`), such a scan counts: all works go missing, and that step says that the art folder is empty and to check the drive. An art root that is not there fails then too.
 
 ### Styles, tags, and collections
 

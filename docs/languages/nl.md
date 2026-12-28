@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, Settings, all of the Curator, and the starter lists are in Dutch yet, and only the API can choose it. The owner of the project reads all Dutch text before it is released.
+The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, Settings, all of the Curator, and the starter lists are in Dutch. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -111,7 +111,8 @@ What holds for every language comes first, and then what Dutch makes of it.
 | first-time setup | "**Setup** afmaken", "Setup aanpassen" |
 | Skip for now, Finish later | "**Nu overslaan**", "**Later afmaken**" |
 | Changes are saved as you make them | "Wijzigingen worden **meteen opgeslagen**" |
-| Step 1 of 6 | "**Stap** 1 van 6" |
+| Step 1 of 7 | "**Stap** 1 van 7" |
+| Home Assistant is in Dutch | "Home Assistant **staat in het** Nederlands" |
 | label of an artwork, for screen readers | "**Bordje** bij het werk" |
 
 The ledge has no Dutch word, because the interface never names it.

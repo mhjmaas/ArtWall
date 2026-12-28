@@ -138,7 +138,7 @@ def test_the_first_picture_leads_back_to_its_marked_folder(
         add_button(page).click()
 
         expect(heading(page)).to_have_text("Your first picture hangs")
-        expect(step_count(page)).to_have_text("Step 1 of 6")
+        expect(step_count(page)).to_have_text("Step 2 of 7")
         expect(
             page.get_by_text(
                 "Its folder is marked, as you said while adding it. You can change "
@@ -306,7 +306,8 @@ def test_starting_over_opens_the_same_step(
         page.goto("/setup", wait_until="domcontentloaded")
         open_start_over(page)
         ask_to_start_over(page).get_by_role("button", name="Start over").click()
-        expect_empty_step(page)
+        # The language stays with the settings, so nobody is asked for it again.
+        expect_empty_step(page, "Step 1 of 6")
         expect(ways(page)).to_be_visible()
 
 

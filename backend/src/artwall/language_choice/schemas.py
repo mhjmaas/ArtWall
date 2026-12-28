@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, StrictBool, field_validator
 
 from artwall.core.codes import told
 from artwall.core.form_input import problem
@@ -22,3 +22,9 @@ class LanguageInput(BaseModel):
         if value not in OFFERED:
             raise problem(told("language-not-offered"))
         return value
+
+
+class StartInput(LanguageInput):
+    """The language to start in, which a page found by itself."""
+
+    because_of_home_assistant: StrictBool

@@ -70,7 +70,14 @@ export function useFirstSetup(): FirstSetup {
     busy: waiting > 0,
     goTo: (step) => {
       // At once, so that the page follows without waiting for the server.
-      setProgress((latest) => latest && { ...latest, step });
+      setProgress(
+        (latest) =>
+          latest && {
+            ...latest,
+            step,
+            asks_language: latest.asks_language || step === "language",
+          },
+      );
       void change(() => saveStep(step));
     },
     finish: () => change(finishSetup),

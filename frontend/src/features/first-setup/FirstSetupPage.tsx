@@ -15,8 +15,8 @@ interface FirstSetupPageProps {
   /** The side that it comes from. Null when nothing is to move. */
   from: Side | null;
   words: StepWords;
-  /** Its number, of six; none for a page between the steps. */
-  number: number | null;
+  /** Which step it is, and of how many. Null for a page between the steps. */
+  place: { number: number; count: number } | null;
   /** The ways back and on. Without one, it is not offered. */
   onBack?: () => void;
   onSkip?: () => void;
@@ -40,7 +40,7 @@ export default function FirstSetupPage({
   shown,
   from,
   words,
-  number,
+  place,
   onBack,
   onSkip,
   onNext,
@@ -92,7 +92,7 @@ export default function FirstSetupPage({
             <span className="first-setup-mark">{!roomForFoot && <Logo />}</span>
           )}
           <p role="status" className="edit-count">
-            {number === null ? say.tryingCurator : say.step(number)}
+            {place ? say.step(place.number, place.count) : say.tryingCurator}
           </p>
           {!roomForFoot && forward}
         </div>

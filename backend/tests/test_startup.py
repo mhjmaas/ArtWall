@@ -148,3 +148,43 @@ def test_removing_the_model_leaves_no_copy_with_its_key(data_dir: Path) -> None:
     ModelStore(data_dir, defaults=Connection("http://127.0.0.1:9/v1", "any")).remove()
     assert not copy.exists()
     assert "model-key" not in (data_dir / "curator_model.json").read_text()
+
+
+@pytest.mark.parametrize(
+    "setup",
+    [
+        '{"finished": true, "step": "ready"}',
+        '{"finished": true, "step": null}',
+        '{"finished": false, "step": "folders"}',
+        '{"finished": false, "step": "model"}',
+        "{broken",
+    ],
+)
+def test_an_artwall_from_before_the_languages_stays_in_english(
+    tmp_path: Path, setup: str
+) -> None:
+    """Whatever the browser of its user is in, also when they go on with the setup."""
+    (tmp_path / "first_setup.json").write_text(setup, encoding="utf-8")
+    prepare_data(tmp_path)
+
+    store = LanguageStore(tmp_path)
+    assert (store.is_chosen(), store.get()) == (True, "en")
+
+
+@pytest.mark.parametrize("setup", [None, '{"finished": false, "step": "language"}'])
+def test_a_new_artwall_is_not_given_a_language(
+    tmp_path: Path, setup: str | None
+) -> None:
+    if setup:
+        (tmp_path / "first_setup.json").write_text(setup, encoding="utf-8")
+    prepare_data(tmp_path)
+
+    assert not LanguageStore(tmp_path).is_chosen()
+
+
+def test_a_chosen_language_stays_at_a_start(tmp_path: Path) -> None:
+    SetupStore(tmp_path).finish()
+    LanguageStore(tmp_path).keep("nl")
+    prepare_data(tmp_path)
+
+    assert LanguageStore(tmp_path).get() == "nl"

@@ -13,7 +13,18 @@ const CHOSEN_ELSEWHERE =
 const FILE_HANDLING =
   "Artwall verandert of verplaatst je bestanden niet bij het bekijken van je kunst of het bewerken van gegevens. Je kunt in de app wel zelf een heel werk verwijderen.";
 
+const ASKS_LANGUAGE = "Welke taal wil je gebruiken?";
+const LANGUAGE_LATER = "Je kunt dit later veranderen in Instellingen.";
+
 const steps: (typeof en)["steps"] = {
+  language: {
+    found: { question: ASKS_LANGUAGE, text: LANGUAGE_LATER },
+    asHomeAssistant: {
+      question: ASKS_LANGUAGE,
+      text: "Home Assistant staat in het Nederlands, dus Artwall begint daar ook mee.",
+      note: LANGUAGE_LATER,
+    },
+  },
   folders: {
     empty: {
       question: "Je kunstmap is nog leeg",
@@ -96,7 +107,7 @@ const steps: (typeof en)["steps"] = {
 export const nl: typeof en = {
   steps,
   notLoaded: (why) => `De setup kon niet worden geladen. ${why}`,
-  step: (step) => `Stap ${step} van 6`,
+  step: (step, count) => `Stap ${step} van ${count}`,
   tryingCurator: "De Curator uitproberen",
   back: "Terug",
   skip: "Nu overslaan",
@@ -145,6 +156,7 @@ export const nl: typeof en = {
     change: "Wijzigen",
     changeOne: (part) => `${part} wijzigen`,
     parts: {
+      language: "Taal",
       art: "Kunst",
       frame: "Frame",
       model: "Model",

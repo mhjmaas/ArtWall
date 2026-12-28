@@ -209,4 +209,4 @@ def test_after_trying_the_setup_can_be_changed(
         page.get_by_role("button", name="Change the setup").click()
 
         expect(heading(page)).to_have_text("Which folders hold art?")
-        expect(step_count(page)).to_have_text("Step 1 of 6")
+        expect(step_count(page)).to_have_text("Step 2 of 7")

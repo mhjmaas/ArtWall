@@ -7,7 +7,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from playwright.sync_api import Browser, Locator, Page
+from playwright.sync_api import Browser, Frame, Locator, Page, expect
 
 from pages.curator_model import connect_seeing
 from pages.lookup_panel import use_sources
@@ -28,12 +28,14 @@ def first_visit(
     wikiart: str = NOWHERE,
     tavily: str = NOWHERE,
 ) -> Iterator[Page]:
-    """Open a fresh server whose setup was never opened, at the wall."""
+    """Open a fresh server whose setup was never opened, and go on from the language to
+    the folders."""
     with running_server(
         art_root, data_dir, wikiart=wikiart, tavily=tavily, setup_finished=False
     ) as base_url:
         page = browser.new_page(base_url=base_url, viewport=screen)
         open_first_time(page)
+        pass_the_language(page)
         yield page
 
 
@@ -47,7 +49,7 @@ def first_visit_with_a_model(
     tavily: str = NOWHERE,
     **model: Any,
 ) -> Iterator[tuple[Page, FakeModel]]:
-    """Open a fresh server whose setup was never opened, at the wall, with a model
+    """Open a fresh server whose setup was never opened, at the folders, with a model
     to connect that suggests lists, and the museum as the only source, which knows
     every work. The test gives the model another script for curating."""
     museum.answers["/search"] = {"data": [BEDROOM]}
@@ -61,6 +63,7 @@ def first_visit_with_a_model(
         page = browser.new_page(base_url=base_url, viewport=screen)
         use_sources(page, museum, Museum="/search")
         open_first_time(page)
+        pass_the_language(page)
         try:
             yield page, fake
         finally:
@@ -72,6 +75,16 @@ def open_first_time(page: Page) -> None:
     itself has kept that it was opened, so that a test can change its step."""
     with page.expect_response("**/api/first-setup/step"):
         page.goto("/", wait_until="domcontentloaded")
+    heading(page).wait_for()
+
+
+def pass_the_language(page: Page) -> None:
+    """Go on with the language that is chosen already, and wait until the next step is
+    kept."""
+    expect(heading(page)).to_have_text("Which language do you want?")
+    with page.expect_response("**/api/first-setup/step"):
+        press(page, "Next")
+    expect(heading(page)).not_to_have_text("Which language do you want?")
 
 
 def whole_setup(page: Page) -> Locator:
@@ -84,9 +97,14 @@ def panel(page: Page) -> Locator:
     return page.locator(".first-setup-column")
 
 
-def heading(page: Page) -> Locator:
+def heading(page: Page | Frame) -> Locator:
     """Return the question of the step."""
     return page.get_by_role("heading", level=1)
+
+
+def say(page: Page | Frame) -> Locator:
+    """Return the words beside what the step sets up, with the question."""
+    return page.locator(".first-setup-say:not(.first-setup-leaving)")
 
 
 def ledge(page: Page) -> Locator:
@@ -104,13 +122,13 @@ def logo(page: Page) -> Locator:
     return page.get_by_role("img", name="Artwall", exact=True)
 
 
-def way(page: Page, name: str) -> Locator:
+def way(page: Page | Frame, name: str) -> Locator:
     """Return the button that leads back or on: Back, Next, or Skip for now. It is at
     the foot of the step's label, or on the ledge in smaller windows."""
     return page.locator(".first-setup").get_by_role("button", name=name, exact=True)
 
 
-def press(page: Page, name: str) -> None:
+def press(page: Page | Frame, name: str) -> None:
     """Press the button that leads back or on."""
     way(page, name).click()
 
@@ -130,7 +148,7 @@ def go_to(page: Page, step: str) -> None:
 
 
 def summary_row(page: Page, name: str) -> Locator:
-    """Return one row of what the last step sums up: Art, Frame, Model, Lists, Sources."""
+    """Return one row of what the last step sums up: Language, Art, Frame, Model, Lists, Sources."""
     return (
         page.get_by_role("list", name="Your setup")
         .get_by_role("listitem")

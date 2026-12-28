@@ -31,9 +31,9 @@ def path_of(page: Page) -> str:
     return urlsplit(page.url).path
 
 
-def expect_empty_step(page: Page) -> None:
+def expect_empty_step(page: Page, count: str = "Step 2 of 7") -> None:
     expect(heading(page)).to_have_text("Your art folder is empty")
-    expect(step_count(page)).to_have_text("Step 1 of 6")
+    expect(step_count(page)).to_have_text(count)
     assert path_of(page) == "/first-setup"
 
 

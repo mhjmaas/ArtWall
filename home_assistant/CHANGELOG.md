@@ -8,6 +8,9 @@ Added:
   Artwall. Every open page follows at once, and so do the styles and tags that Artwall brings.
   Titles and descriptions without a Dutch text show in English. Nothing changes until somebody
   chooses it.
+- The first-time setup of a new Artwall asks for the language first. The language of Home
+  Assistant is chosen already, or that of the browser when Home Assistant is in English. An
+  Artwall that you had before stays in English.
 - A sidecar file can tell which language it is in, with a line such as `"language": "nl"`. Its
   title, artist, description, tags, and collections then count as Dutch.
 

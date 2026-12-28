@@ -1,6 +1,6 @@
 """Where the first-time setup is kept: a file of its own in the data directory.
 
-It starts from its first step again with a catalog that is started over.
+It starts from the beginning again with a catalog that is started over.
 """
 
 from __future__ import annotations
@@ -13,9 +13,11 @@ from typing import Literal
 
 from pydantic import TypeAdapter
 
-from artwall.core.settings_file import SettingsFile
+from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 
-Step = Literal["folders", "frame", "model", "sources", "lists", "ready", "tried"]
+Step = Literal[
+    "language", "folders", "frame", "model", "sources", "lists", "ready", "tried"
+]
 
 
 @dataclass(frozen=True)
@@ -28,6 +30,9 @@ class SetupProgress:
     tried: tuple[str, ...] = field(default_factory=tuple)
     # The works that were added in Artwall before the setup was finished.
     added: tuple[str, ...] = field(default_factory=tuple)
+    # The language was one of its steps. That stays, so that the way back leads to it
+    # and the number of steps is the same, although the language is chosen by then.
+    asked_language: bool = False
 
 
 _FORM = TypeAdapter(SetupProgress)
@@ -48,14 +53,30 @@ class SetupStore:
             return SetupProgress()
 
     def is_at_start(self) -> bool:
-        """Tell whether the user is still at the first step, which tells what art was
-        found. Its address opens it without keeping a step."""
+        """Tell whether the user has yet to pass the step with the folders, which tells
+        what art was found. Without a step, nobody opened the setup yet."""
         progress = self.get()
-        return not progress.finished and progress.step in (None, "folders")
+        return not progress.finished and progress.step in (None, "language", "folders")
+
+    def is_past_language(self) -> bool:
+        """Tell whether the setup is finished, or at a step after the one that asks for
+        the language, which an older Artwall did not have."""
+        try:
+            progress = self.get()
+        except UnreadableSettingsError:
+            # Nothing is stored before somebody began.
+            return True
+        return progress.finished or progress.step not in (None, "language")
 
     def go_to(self, step: Step) -> SetupProgress:
         """Keep the step that the user is at, to go on there later."""
-        return self._change(lambda progress: replace(progress, step=step))
+        return self._change(
+            lambda progress: replace(
+                progress,
+                step=step,
+                asked_language=progress.asked_language or step == "language",
+            )
+        )
 
     def tried(self, works: list[str]) -> SetupProgress:
         """Keep the works that the Curator tries first, and show them."""

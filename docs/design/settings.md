@@ -32,3 +32,12 @@ They are a part of Settings with two levels. The first (`SourcesOverview`) has t
 - **Web search** (`WebSearchLevel`) is no source, and only the Curator uses it. It starts with the two services side by side (`.segments`, equally wide), then how to get a key (`.key-steps`, shared with WikiArt), the field, and a `ConnectionBox` that tells how it is with the key or address. The limits follow in a pair, and "Try it" last. The limits of a service that is not in use yet show what it starts with and cannot change. In the first-time setup the same fields open in place under "Add web search", without the limits and the test.
 - **Your contact address** (`ContactLevel`): what it is for, the field, and "Who receives it".
 - **A stored key** shows only as "A key is stored" in an empty field, with "Remove the stored key" under it.
+
+## The first-time setup
+
+One step at a time: its question at the side, its label beside it with the way back and on, and "Step 1 of 7" on the ledge (`FirstSetupPage`). What the label holds is what Settings has for that part. The [ledge](ledge-and-menu.md) and the [motion](motion.md#the-first-time-setup) between the steps are described there.
+
+- **The language is the first step**, "Which language do you want?", with the choice of Settings. One is chosen already, so most people only press "Next". Pressing the other one changes the whole page at once, the question too, and the focus stays on it. The page shows nothing but the wall until it knows the language, so that nobody sees it change by itself.
+- **Beside it** stands "You can change it later in Settings.", on every screen. When Artwall started in the language of Home Assistant, "Home Assistant is in Dutch, so Artwall starts in it too." stands before that, in Dutch, and is away while another language is chosen.
+- **Somebody who had a language already is not asked**, and has six steps from the folders on: after starting over without the settings, and in a setup from before Artwall had languages.
+- **The last step** has a row for each part (`ReadyStep`), at least 52px high, with what was chosen and "Change". The language is the first, also for somebody who was not asked. "Change" makes it a step from then on.

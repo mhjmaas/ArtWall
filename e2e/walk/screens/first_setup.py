@@ -56,6 +56,33 @@ def _step(visit: Visit, step: str) -> Page:
 
 
 @SETUP.screen
+def step_language(visit: Visit) -> None:
+    _step(visit, "language")
+
+
+@SETUP.screen
+def step_language_as_home_assistant(visit: Visit) -> None:
+    """It says so once the page is in the language that Home Assistant was in."""
+    answer = {
+        "chosen": "en",
+        "is_chosen": True,
+        "because_of_home_assistant": "nl",
+    }
+    visit.page.route("**/api/language", lambda route: route.fulfill(json=answer))
+    _step(visit, "language")
+
+
+@SETUP.screen
+def step_language_not_kept(visit: Visit) -> None:
+    visit.page.route(
+        "**/api/language",
+        lambda route: route.fulfill(status=422, json=refusal("language-not-offered")),
+    )
+    _step(visit, "language")
+    visit.page.get_by_role("alert").wait_for()
+
+
+@SETUP.screen
 def step_folders(visit: Visit) -> None:
     _step(visit, "folders")
 

@@ -302,7 +302,9 @@ def create_app(
     app.include_router(create_curator_log_router(curator_log))
     app.include_router(create_proposing_router(proposing))
     app.include_router(create_queue_router(queue))
-    app.include_router(create_first_setup_router(setup, queue, catalog))
+    app.include_router(
+        create_first_setup_router(setup, queue, catalog, language.is_chosen)
+    )
     app.include_router(create_frame_router(household))
     app.include_router(
         create_sending_router(catalog, MockSender(), household.sending.to)

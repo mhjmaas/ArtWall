@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Body
@@ -21,9 +22,13 @@ TRIED = 12
 
 
 def create_first_setup_router(
-    store: SetupStore, queue: CuratorQueue, catalog: Catalog
+    store: SetupStore,
+    queue: CuratorQueue,
+    catalog: Catalog,
+    language_is_chosen: Callable[[], bool],
 ) -> APIRouter:
-    """Build the routes of the first-time setup."""
+    """Build the routes of the first-time setup. It asks for the language too when none
+    is chosen yet as it begins."""
     router = APIRouter(prefix="/api/first-setup")
 
     @router.get("")
@@ -58,13 +63,15 @@ def create_first_setup_router(
         is empty for the art root. None when it was copied, or there are others."""
         return {"added_to": added_to(catalog, store.get().added)}
 
+    def _shown(progress: SetupProgress) -> dict[str, Any]:
+        # What was added is told by /art.
+        begins = not progress.finished and progress.step is None
+        return {
+            "finished": progress.finished,
+            "step": progress.step,
+            "tried": list(progress.tried),
+            "asks_language": progress.asked_language
+            or (begins and not language_is_chosen()),
+        }
+
     return router
-
-
-def _shown(progress: SetupProgress) -> dict[str, Any]:
-    # What was added is told by /art.
-    return {
-        "finished": progress.finished,
-        "step": progress.step,
-        "tried": list(progress.tried),
-    }

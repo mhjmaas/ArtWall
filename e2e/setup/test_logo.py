@@ -33,7 +33,15 @@ def test_the_logo_stays_on_the_wall_above_the_words(
         painted = _box(logo(page))
         assert (painted["x"], painted["y"]) == (64, 46)
 
-        for step in ("folders", "frame", "model", "sources", "lists", "ready"):
+        for step in (
+            "language",
+            "folders",
+            "frame",
+            "model",
+            "sources",
+            "lists",
+            "ready",
+        ):
             go_to(page, step)
             heading(page).wait_for()
             question = _box(heading(page))
@@ -45,12 +53,13 @@ def test_a_phone_has_the_logo_on_the_ledge_of_the_first_step(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with first_visit(browser, art_root, tmp_path / "data", PHONE) as page:
+        go_to(page, "language")
         expect(ledge(page).get_by_role("img", name="Artwall")).to_be_visible()
         expect(logo(page)).to_have_count(1)
 
         press(page, "Next")
 
-        expect(heading(page)).to_have_text("Do you have a Frame TV?")
+        expect(heading(page)).to_have_text("Which folders hold art?")
         expect(logo(page)).to_have_count(0)
 
 

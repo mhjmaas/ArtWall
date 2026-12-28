@@ -1,7 +1,7 @@
 /** What each step of the first-time setup asks, beside its panel. */
 
-import type { Step } from "./api";
 import type { FirstSetupWords } from "./messages";
+import type { AskingStep } from "./stepOrder";
 import type { ArtFound } from "./useArtFound";
 
 export interface StepWords {
@@ -17,6 +17,8 @@ export interface StepWords {
 
 /** What the steps depend on. */
 interface Known {
+  /** Artwall started in the language of Home Assistant, and still is in it. */
+  followsHomeAssistant: boolean;
   /** A Frame is connected. */
   hasFrame: boolean;
   /** The Curator has a model. */
@@ -27,11 +29,15 @@ interface Known {
 }
 
 export function stepWords(
-  step: Exclude<Step, "tried">,
-  { hasFrame, hasModel, found, pictures }: Known,
+  step: AskingStep,
+  { followsHomeAssistant, hasFrame, hasModel, found, pictures }: Known,
   { steps }: FirstSetupWords,
 ): StepWords {
   switch (step) {
+    case "language":
+      return followsHomeAssistant
+        ? steps.language.asHomeAssistant
+        : steps.language.found;
     case "folders": {
       const { empty, firstPicture, question, more, note } = steps.folders;
       if (found.is === "nothing") {

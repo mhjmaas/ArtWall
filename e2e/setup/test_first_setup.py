@@ -13,6 +13,7 @@ from pages.first_setup import (
     first_visit,
     heading,
     pass_the_frame,
+    pass_the_language,
     press,
     step_count,
     summary_row,
@@ -32,7 +33,7 @@ def test_a_first_visit_opens_the_setup_and_a_later_one_the_wall(
 ) -> None:
     with first_visit(browser, art_root, tmp_path / "data") as page:
         expect(heading(page)).to_have_text("Which folders hold art?")
-        expect(step_count(page)).to_have_text("Step 1 of 6")
+        expect(step_count(page)).to_have_text("Step 2 of 7")
         expect(page).to_have_url(re.compile(r"/first-setup$"))
         expect(
             page.get_by_text("Your art folder is chosen where Artwall")
@@ -55,7 +56,7 @@ def test_going_back_and_reloading_keep_the_step_and_the_choices(
         mark(page, "Albums", "Art")
         press(page, "Next")
         expect(heading(page)).to_have_text("Do you have a Frame TV?")
-        expect(step_count(page)).to_have_text("Step 2 of 6")
+        expect(step_count(page)).to_have_text("Step 3 of 7")
 
         page.reload(wait_until="domcontentloaded")
         expect(heading(page)).to_have_text("Do you have a Frame TV?")
@@ -79,7 +80,7 @@ def test_finishing_later_leads_to_the_wall_and_the_menu_goes_on_from_there(
         expect(page).to_have_url(re.compile(r"/$"))
         open_menu(page).get_by_role("link", name="Finish setting up").click()
         expect(heading(page)).to_have_text("Who does the work?")
-        expect(step_count(page)).to_have_text("Step 3 of 6")
+        expect(step_count(page)).to_have_text("Step 4 of 7")
 
 
 def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
@@ -93,7 +94,7 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
         press(page, "Next")
 
         expect(heading(page)).to_have_text("How do you want to sort it?")
-        expect(step_count(page)).to_have_text("Step 5 of 6")
+        expect(step_count(page)).to_have_text("Step 6 of 7")
         expect(
             page.get_by_text("Start with these styles and tags, and add your own")
         ).to_be_visible()
@@ -101,7 +102,8 @@ def test_without_a_model_it_starts_with_the_starter_lists_and_leads_to_the_wall(
         press(page, "Next")
 
         expect(heading(page)).to_have_text("Your wall is ready")
-        expect(step_count(page)).to_have_text("Step 6 of 6")
+        expect(step_count(page)).to_have_text("Step 7 of 7")
+        expect(summary_row(page, "Language")).to_contain_text("English")
         expect(summary_row(page, "Art")).to_contain_text("3 works")
         expect(summary_row(page, "Frame")).to_contain_text("Not connected")
         expect(summary_row(page, "Model")).to_contain_text("Not connected")
@@ -159,13 +161,15 @@ def scanned(route: Route) -> None:
     )
 
 
-def test_step_one_shows_the_first_scan_and_offers_the_frame_meanwhile(
+def test_the_folders_show_the_first_scan_and_offers_the_frame_meanwhile(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
         page = browser.new_page(base_url=url)
         page.route("**/api/scan/events", still_scanning)
         page.goto("/", wait_until="domcontentloaded")
+        # It goes on while the language is asked.
+        pass_the_language(page)
 
         scan = page.get_by_role(
             "region", name="Artwall is looking through your pictures"
@@ -192,13 +196,14 @@ def test_step_one_shows_the_first_scan_and_offers_the_frame_meanwhile(
         expect(heading(page)).to_have_text("Do you have a Frame TV?")
 
 
-def test_the_model_meanwhile_leads_back_to_step_one_after_the_scan_ended(
+def test_the_model_meanwhile_leads_back_to_the_folders_after_the_scan_ended(
     browser: Browser, art_root: Path, tmp_path: Path
 ) -> None:
     with running_server(art_root, tmp_path / "data", setup_finished=False) as url:
         page = browser.new_page(base_url=url)
         page.route("**/api/scan/events", still_scanning)
         page.goto("/", wait_until="domcontentloaded")
+        pass_the_language(page)
         page.get_by_role("button", name="Connect your Frame meanwhile").click()
         press(page, "Skip for now")
         expect(heading(page)).to_have_text("Who does the work?")

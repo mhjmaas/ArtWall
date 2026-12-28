@@ -26,6 +26,7 @@ import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import { forgetEveryDraft } from "@/features/edit/drafts";
 import { useAdding } from "./useAdding";
 import { messages } from "./language/messages";
+import { useFirstVisit } from "./useFirstVisit";
 import { useNavigation } from "./useNavigation";
 import { WallWords } from "@/components/WallMessage";
 import { useMessages } from "@/hooks/useMessages";
@@ -56,7 +57,6 @@ export default function App() {
   } = navigation.view;
   const firstTime = useFirstSetup();
   const { progress } = firstTime;
-  const neverOpened = progress !== null && !progress.finished && !progress.step;
   const [chosenRows, chooseRows] = useChosenRows();
   // What the panel on the wall asks to curate again, while it is open.
   const [curatingAgain, setCuratingAgain] = useState<CurateScope | null>(null);
@@ -82,7 +82,6 @@ export default function App() {
     },
   });
 
-  // The setup opens by itself once, on the first visit to the wall.
   const atWall =
     !detail &&
     !setup &&
@@ -91,12 +90,7 @@ export default function App() {
     !adding &&
     !trip &&
     !rearranging;
-  useEffect(() => {
-    if (neverOpened && atWall) {
-      navigation.startFirstSetup();
-      firstTime.goTo("folders");
-    }
-  }, [neverOpened, atWall]);
+  useFirstVisit(firstTime, atWall, firstSetup, navigation.startFirstSetup);
   const {
     toAdd,
     addPicture,
