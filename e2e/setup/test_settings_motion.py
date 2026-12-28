@@ -28,7 +28,7 @@ from pages.setup_motion import (
 )
 from pages.sources import ADD, OVERVIEW, WIKIDATA, opened_sources, row
 from support.folder_walls import DESKTOP, PHONE
-from support.waiting import released, wait_until
+from support.waiting import next_frames, released, wait_until
 
 
 def test_words_come_from_where_the_part_is(
@@ -38,6 +38,9 @@ def test_words_come_from_where_the_part_is(
         browser, art_root, tmp_path, reduced_motion="no-preference"
     ) as page:
         moving_page(page)
+        # The card is higher once it has the sources, and only then its foot can glide.
+        row(page, WIKIDATA).wait_for()
+        next_frames(page)
         # Neither the first look nor a reload moves.
         assert frozen(page) == {"way": "none", "opacity": "1", "times": {}}
         menu = parts_menu(page).bounding_box()

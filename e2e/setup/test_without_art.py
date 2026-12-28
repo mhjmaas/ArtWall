@@ -54,6 +54,7 @@ from pages.starting_over import ask_to_start_over, open_start_over
 from support.files import make_image
 from support.folder_walls import DESKTOP, PHONE, TABLET
 from support.server import running_server
+from support.waiting import next_frames
 
 FILE_HANDLING = (
     "Artwall does not change or move your files while scanning or editing details. "
@@ -350,6 +351,9 @@ def test_it_works_with_the_keyboard_alone(page: Page) -> None:
             break
         page.keyboard.press("Tab")
     with page.expect_file_chooser() as opened:
+        # The page has to know first that the test takes the choice over. A key can
+        # overtake that, unlike a click, which looks at the button before.
+        next_frames(page)
         page.keyboard.press("Enter")
     opened.value.set_files(picture(800, 600))
     expect(hung(page)).to_be_visible()

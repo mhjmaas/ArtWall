@@ -76,10 +76,11 @@ def wait_for_headings(page: Page) -> None:
 
 
 def heading_words(page: Page) -> list[list[str]]:
-    """Return the lines of every heading in the page, in document order."""
+    """Return the lines of every heading on the wall, in document order. Copies of the
+    last ones can still lie over it while the art is rearranged."""
     return [
         text.split("\n")
-        for text in page.locator(".hung-heading").evaluate_all(
+        for text in page.locator("#wall .hung-heading").evaluate_all(
             "(all) => all.map((one) => [...one.children]"
             ".map((line) => line.textContent).join('\\n'))"
         )
