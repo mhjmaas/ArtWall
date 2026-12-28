@@ -19,6 +19,7 @@ from artwall.catalog.files.moves import strongest
 from artwall.catalog.files.publishing import follow_places
 from artwall.catalog.files.table import add_files, read_places
 from artwall.catalog.folder_marks import follow_moved_folders, read_marks, set_mark
+from artwall.catalog.lists.ids import EntryIds
 from artwall.catalog.lists.on_works import number_of
 from artwall.catalog.matcher import Matches, match_returned
 from artwall.catalog.missing import follow_missing
@@ -93,6 +94,7 @@ def bring_back(
     names_read = matches.follow_names(stored.names_read)
     work = change(merge_record(replace(stored, names_read=names_read), found))
     number = number_of(connection, work.id)
+    known = (number, EntryIds(connection, number))
     follow_missing(connection, matches)
     take_off(connection, work.id)
     # Those of a work that went on with other content while they were away.
@@ -100,7 +102,7 @@ def bring_back(
         "DELETE FROM artwork_files WHERE missing = 1 AND sha256 = ?", (work.sha256,)
     )
     # The mark of its folder follows below, with those of its other places.
-    hang(connection, work, None, number)
+    hang(connection, work, None, known)
     add_files(
         connection, [file for file in matches.missing if file.artwork_id == work.id]
     )

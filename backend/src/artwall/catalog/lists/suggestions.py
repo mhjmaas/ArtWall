@@ -11,7 +11,7 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.curation import Suggested, with_suggested
-from artwall.catalog.lists.entries import LIST_NAMES, add_entry
+from artwall.catalog.lists.entries import LIST_NAMES, add_entry, find_entry
 from artwall.catalog.records import detailed_record, update_record
 
 ProposedLists = dict[ListName, tuple["ProposedEntry", ...]]
@@ -37,9 +37,7 @@ def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
     return sum(
         connection.execute(
             "INSERT INTO list_suggestions (list_name, name_key, name, description,"
-            " reason, starter, dismissed) SELECT ?, ?, ?, ?, ?, ?, 0"
-            " WHERE NOT EXISTS (SELECT 1 FROM list_entries"
-            " WHERE list_name = ? AND name_key = ? AND listed)"
+            " reason, starter, dismissed) VALUES (?, ?, ?, ?, ?, ?, 0)"
             " ON CONFLICT DO NOTHING",
             (
                 list_name,
@@ -48,12 +46,11 @@ def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
                 entry.description,
                 entry.reason,
                 entry.starter,
-                list_name,
-                name_key(entry.name),
             ),
         ).rowcount
         for list_name, entries in lists.items()
         for entry in entries
+        if find_entry(connection, list_name, entry.name) is None
     )
 
 

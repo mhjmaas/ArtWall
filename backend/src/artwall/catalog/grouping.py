@@ -5,10 +5,10 @@ from __future__ import annotations
 import sqlite3
 from array import array
 from collections import Counter, defaultdict
-from collections.abc import Collection, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
 from itertools import chain
-from typing import Literal
+from typing import Any, Literal
 
 from artwall.artworks.name_filters import filtered_keys
 from artwall.artworks.periods import PERIODS
@@ -23,6 +23,7 @@ from artwall.catalog.active_filters import (
 from artwall.catalog.collection_filters import parse_collection_filters
 from artwall.catalog.conditions import Condition, all_of
 from artwall.catalog.files.chosen import first_places
+from artwall.catalog.lists.ids import find_ids
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.core.text import tidy_name
@@ -43,12 +44,13 @@ _NONE_KEY = ""
 class Group:
     """The works of one section, in the order of the wall."""
 
+    # Of the section.
+    key: str
     # None when only its key tells what it is, for which the browser has words.
     name: str | None
     orders: array[int]
-
-
-Groups = dict[str, Group]
+    # Of its style, tag, or collection.
+    entry_id: int | None = None
 
 
 def group_works(
@@ -57,8 +59,8 @@ def group_works(
     grouping: Grouping,
     folders: Sequence[str],
     saved_searches: SavedSearchStore,
-) -> Groups:
-    """Put every match in its groups, by their keys and in the order of the wall.
+) -> list[Group]:
+    """Put every match in its groups, each in the order of the wall.
 
     With folders to hang in, that is the order of the first place inside them."""
     matching = filter_condition(connection, filters, saved_searches)
@@ -73,7 +75,7 @@ def group_works(
         groups = _by_details(connection, matching, filters, grouping)
     if places:
         rank = {order: place for place, order in enumerate(places)}
-        for group in groups.values():
+        for group in groups:
             group.orders = array("i", sorted(group.orders, key=rank.__getitem__))
     return groups
 
@@ -87,9 +89,9 @@ def matching_orders(connection: sqlite3.Connection, matching: Condition) -> list
 
 def _by_value(
     connection: sqlite3.Connection, matching: Condition, column: str
-) -> dict[str | int | None, array[int]]:
+) -> dict[Any, array[int]]:
     """Put every match with those that have the same value in a column."""
-    found: defaultdict[str | int | None, array[int]] = defaultdict(lambda: array("i"))
+    found: defaultdict[Any, array[int]] = defaultdict(lambda: array("i"))
     for order, value in connection.execute(
         f"SELECT catalog_order, {column} FROM artworks WHERE {matching.sql}"
         " ORDER BY catalog_order",
@@ -104,44 +106,64 @@ def _by_details(
     matching: Condition,
     filters: ActiveFilters,
     grouping: Grouping,
-) -> Groups:
+) -> list[Group]:
     """Group by what is stored with each work, and by the picked names alone when
     the filters pick some."""
     if grouping == "year":
         periods = _by_value(connection, matching, "period")
-        return {one: Group(None, periods[one]) for one in PERIODS if one in periods}
-    if grouping == "tag":
-        groups = {
-            name_key(group.name or ""): group
-            for group in _by_entries(connection, matching, "tag")
-        }
-        return _in_order(groups, [key for key in map(name_key, filters.tags) if key])
+        return [Group(one, None, periods[one]) for one in PERIODS if one in periods]
     if grouping == "artist":
+        artists = filtered_keys("artist", filters.artists)
         groups = _by_artist(connection, matching)
-        return _in_order(groups, filtered_keys("artist", filters.artists))
-    names = all_names(connection, "style")
-    groups = {
-        name_key(name or ""): Group(name, orders)
-        for style, orders in _by_value(connection, matching, "style_id").items()
-        for name in [names.get(int(style)) if style else None]
-    }
-    return _in_order(groups, filtered_keys("style", filters.styles))
+        return _in_order([one for one in groups if not artists or one.key in artists])
+    if grouping == "tag":
+        picked = [key for key in map(name_key, filters.tags) if key]
+        groups = _by_entries(connection, matching, "tag")
+        return _in_order(_with_entry(connection, groups, "tag", picked))
+    styles = filtered_keys("style", filters.styles)
+    groups = _by_style(connection, matching)
+    return _in_order(_with_entry(connection, groups, "style", styles))
 
 
-def _by_artist(connection: sqlite3.Connection, matching: Condition) -> Groups:
+def _with_entry(
+    connection: sqlite3.Connection,
+    groups: list[Group],
+    list_name: ListName,
+    picked: Sequence[str],
+) -> list[Group]:
+    """Return the groups of the entries that were picked by their names, or all without
+    any. An empty name picks the works without an entry."""
+    if not picked:
+        return groups
+    ids: set[int | None] = {*find_ids(connection, list_name, filter(None, picked))}
+    if "" in picked:
+        ids.add(None)
+    return [group for group in groups if group.entry_id in ids]
+
+
+def _by_artist(connection: sqlite3.Connection, matching: Condition) -> list[Group]:
     """Group by artist, each by the most common spelling."""
     spellings: defaultdict[str, Counter[str]] = defaultdict(Counter)
     orders: defaultdict[str, list[int]] = defaultdict(list)
     for artist, found in _by_value(connection, matching, "artist").items():
-        name = str(artist or "")
+        name = artist or ""
         spellings[name_key(name)][tidy_name(name)] += len(found)
         orders[name_key(name)].extend(found)
-    return {
-        key: Group(
-            spellings[key].most_common(1)[0][0] or None, array("i", sorted(found))
+    return [
+        Group(
+            key, spellings[key].most_common(1)[0][0] or None, array("i", sorted(found))
         )
         for key, found in orders.items()
-    }
+    ]
+
+
+def _by_style(connection: sqlite3.Connection, matching: Condition) -> list[Group]:
+    names = all_names(connection, "style")
+    groups = []
+    for style_id, orders in _by_value(connection, matching, "style_id").items():
+        name = None if style_id is None else names[style_id]
+        groups.append(Group(name_key(name or ""), name, orders, style_id))
+    return groups
 
 
 def _by_entries(
@@ -158,16 +180,18 @@ def _by_entries(
             orders[entry_id].append(order)
         if not own:
             others.append(order)
-    groups = [Group(names[entry_id], found) for entry_id, found in orders.items()]
-    return [*groups, Group(None, others)] if others else groups
+    groups = [
+        Group(name_key(names[entry_id]), names[entry_id], found, entry_id)
+        for entry_id, found in orders.items()
+    ]
+    return [*groups, Group(_NONE_KEY, None, others)] if others else groups
 
 
-def _in_order(groups: Groups, picked: Collection[str]) -> Groups:
-    """Order the groups by name, with the works without one at the end. When some are
-    picked by their keys, only those."""
-    keys = [key for key in groups if not picked or key in picked]
-    keys.sort(key=lambda key: (key == _NONE_KEY, _name_order(groups[key].name or "")))
-    return {key: groups[key] for key in keys}
+def _in_order(groups: Iterable[Group]) -> list[Group]:
+    """Order the groups by name, with the works without one at the end."""
+    return sorted(
+        groups, key=lambda group: (group.name is None, _name_order(group.name or ""))
+    )
 
 
 def _name_order(name: str) -> tuple[object, ...]:
@@ -180,77 +204,59 @@ def _by_collection(
     matching: Condition,
     filters: ActiveFilters,
     saved_searches: SavedSearchStore,
-) -> Groups:
+) -> list[Group]:
     """Group by the stored collections, the saved searches, and the Favorites."""
-    stored = {
-        f"sidecar:{group.name}": group
-        for group in _by_entries(connection, matching, "collection")
-        if group.name is not None
-    }
-    searches = {
-        f"saved-search:{search['name']}": _group_of(
-            search["name"],
-            matching_orders(
-                connection,
-                all_of(
-                    [
-                        matching,
-                        filter_condition(
-                            connection, saved_filters(search), saved_searches
-                        ),
-                    ]
-                ),
-            ),
-        )
-        for search in saved_searches.list_from(connection)
-    }
-    groups = {key: one for key, one in (stored | searches).items() if one.orders}
-    named = dict(
-        sorted(
-            groups.items(), key=lambda item: (_name_order(item[1].name or ""), item[0])
-        )
-    )
     picked = parse_collection_filters(
         filters.collections, frozenset({"sidecar", "saved-search"})
     )
+    names = [one["name"] for one in picked if one["source"] == "sidecar"]
+    searched = {one["name"] for one in picked if one["source"] == "saved-search"}
+    stored = [
+        replace(group, key=f"sidecar:{group.name}")
+        for group in _by_entries(connection, matching, "collection")
+        if group.entry_id is not None
+    ]
+    searches = []
+    for search in saved_searches.list_from(connection):
+        found = filter_condition(connection, saved_filters(search), saved_searches)
+        orders = matching_orders(connection, all_of([matching, found]))
+        if orders:
+            name = search["name"]
+            searches.append(_group_of(f"saved-search:{name}", name, orders))
     if picked:
         # Collections can be picked in any spelling, and saved searches cannot.
-        searched = {one["name"] for one in picked if one["source"] == "saved-search"}
-        names = {name_key(one["name"]) for one in picked if one["source"] == "sidecar"}
-        return {
-            key: group
-            for key, group in named.items()
-            if (
-                name_key(group.name or "") in names
-                if key in stored
-                else group.name in searched
-            )
-        }
-    liked = _group_of(
-        None,
-        matching_orders(connection, all_of([matching, Condition("favorite = 1")])),
+        ids = set(find_ids(connection, "collection", names))
+        stored = [group for group in stored if group.entry_id in ids]
+        searches = [group for group in searches if group.name in searched]
+    named = sorted(
+        [*stored, *searches],
+        key=lambda group: (_name_order(group.name or ""), group.key),
     )
-    favorites = {_FAVORITES_KEY: liked} if liked.orders else {}
+    if picked:
+        return named
+    matches = matching_orders(connection, all_of([matching, Condition("favorite = 1")]))
+    liked = _group_of(_FAVORITES_KEY, None, matches)
+    favorites = [liked] if matches else []
     if filters.favorite:
         return favorites
-    hung = set(chain.from_iterable(one.orders for one in (*groups.values(), liked)))
+    hung = set(chain.from_iterable(one.orders for one in (*named, liked)))
     others = [one for one in matching_orders(connection, matching) if one not in hung]
-    rest = {_NONE_KEY: _group_of(None, others)} if others else {}
-    return favorites | named | rest
+    rest = [_group_of(_NONE_KEY, None, others)] if others else []
+    return [*favorites, *named, *rest]
 
 
-def _group_of(name: str | None, orders: list[int]) -> Group:
-    return Group(name, array("i", orders))
+def _group_of(key: str, name: str | None, orders: list[int]) -> Group:
+    return Group(key, name, array("i", orders))
 
 
-def _by_picked_folder(places: Mapping[int, str], folders: Iterable[str]) -> Groups:
+def _by_picked_folder(places: Mapping[int, str], folders: Iterable[str]) -> list[Group]:
     """Group by the picked folders. One inside another keeps its own works."""
     deepest = sorted(set(folders), key=len, reverse=True)
     orders: defaultdict[str, list[int]] = defaultdict(list)
     for order, path in places.items():
         inside = next(one for one in deepest if path.startswith(f"{one}/"))
         orders[inside].append(order)
-    return {
-        folder: _group_of(folder, orders[folder])
+    return [
+        _group_of(folder, folder, orders[folder])
         for folder in sorted(orders, key=folder_key)
-    }
+    ]

@@ -18,97 +18,13 @@ from typing import Any
 
 from artwall.artworks.name_filters import filtered_name
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName, starter_name
+from artwall.artworks.starter_lists import ListName
+from artwall.catalog.upgrades.entry_tables import INDEXES, KEPT_COLUMNS, NEW_TABLES
+from artwall.catalog.upgrades.starter_names import starter_name
 from artwall.core.text import tidy_name
 
 _Key = tuple[ListName, str]
 
-_KEPT_COLUMNS = """
-    id, sha256, relative_path, title, artist, year, favorite, width, height,
-    orientation, format, file_size, modified_at, catalog_order, artist_key, period,
-    search_text, search_paths, kind, curation_status, match_not_confirmed, folder_kind,
-    curators_notes, artwalls_notes, curator_steps, curator_candidates, title_from_name,
-    names_read, description"""
-_ARTWORK_COLUMNS = """
-    number INTEGER PRIMARY KEY,
-    id TEXT NOT NULL UNIQUE,
-    sha256 TEXT NOT NULL,
-    relative_path TEXT NOT NULL,
-    title TEXT NOT NULL,
-    artist TEXT,
-    year INTEGER,
-    favorite INTEGER NOT NULL,
-    width INTEGER,
-    height INTEGER,
-    orientation INTEGER,
-    format TEXT,
-    file_size INTEGER NOT NULL,
-    modified_at REAL NOT NULL,
-    catalog_order INTEGER NOT NULL DEFAULT 0,
-    artist_key TEXT NOT NULL,
-    period TEXT NOT NULL,
-    search_text TEXT NOT NULL,
-    search_paths TEXT NOT NULL DEFAULT '',
-    style_id INTEGER,
-    kind TEXT NOT NULL,
-    curation_status TEXT NOT NULL,
-    match_not_confirmed INTEGER NOT NULL DEFAULT 0,
-    folder_kind TEXT NOT NULL,
-    origins TEXT NOT NULL,
-    curators_notes TEXT,
-    artwalls_notes TEXT NOT NULL DEFAULT '[]',
-    curator_steps TEXT NOT NULL DEFAULT '[]',
-    curator_candidates TEXT NOT NULL DEFAULT '[]',
-    title_from_name INTEGER NOT NULL DEFAULT 0,
-    names_read TEXT NOT NULL DEFAULT '{}',
-    description TEXT"""
-_NEW_TABLES = (
-    f"CREATE TABLE artworks ({_ARTWORK_COLUMNS}, UNIQUE (relative_path))",
-    f"CREATE TABLE missing_artworks ({_ARTWORK_COLUMNS})",
-    """
-    CREATE TABLE artwork_entries (
-        work INTEGER NOT NULL,
-        entry_id INTEGER NOT NULL,
-        taken_off INTEGER NOT NULL,
-        position INTEGER NOT NULL,
-        origin TEXT,
-        PRIMARY KEY (work, taken_off, position)
-    ) WITHOUT ROWID
-    """,
-    """
-    CREATE TABLE list_entries (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        list_name TEXT NOT NULL,
-        name_key TEXT NOT NULL,
-        name TEXT NOT NULL,
-        description TEXT NOT NULL,
-        curator_may_use INTEGER NOT NULL,
-        from_files INTEGER NOT NULL,
-        by_user INTEGER NOT NULL,
-        starter TEXT,
-        listed INTEGER NOT NULL,
-        UNIQUE (list_name, name_key)
-    )
-    """,
-    """
-    CREATE TABLE earlier_names (
-        list_name TEXT NOT NULL,
-        name_key TEXT NOT NULL,
-        entry_id INTEGER,
-        PRIMARY KEY (list_name, name_key)
-    )
-    """,
-)
-# Those of the artworks once their rows are there, which is faster.
-_INDEXES = (
-    "CREATE INDEX artworks_sha256 ON artworks (sha256)",
-    "CREATE INDEX artworks_favorite ON artworks (favorite)",
-    "CREATE INDEX artworks_catalog_order ON artworks (catalog_order, id)",
-    """
-    CREATE UNIQUE INDEX artwork_entries_entry
-        ON artwork_entries (entry_id, taken_off, work)
-    """,
-)
 _LISTS_OF_WORKS: Mapping[str, ListName] = {"tags": "tag", "collections": "collection"}
 
 
@@ -120,7 +36,7 @@ def give_entries_ids(connection: sqlite3.Connection) -> None:
     # An index keeps its name when its table gets another one.
     for index in ("sha256", "favorite", "catalog_order"):
         connection.execute(f"DROP INDEX artworks_{index}")
-    for statement in _NEW_TABLES:
+    for statement in NEW_TABLES:
         connection.execute(statement)
 
     entries = _Entries(connection, spellings)
@@ -139,7 +55,7 @@ def give_entries_ids(connection: sqlite3.Connection) -> None:
     for table in ("old_artworks", "old_missing_artworks", "old_list_entries"):
         connection.execute(f"DROP TABLE {table}")
     connection.execute("DROP TABLE list_changes")
-    for statement in _INDEXES:
+    for statement in INDEXES:
         connection.execute(statement)
     # A page that is still open has to load the wall again.
     snapshot = connection.execute("PRAGMA user_version").fetchone()[0]
@@ -247,8 +163,8 @@ def _take_over_works(
         style = entries.of("style", old["style"]) if old["style"] else None
         fields = {"fields": origins["fields"]} if origins.get("fields") else {}
         connection.execute(
-            f"INSERT INTO {table} (number, {_KEPT_COLUMNS}, style_id, origins)"
-            f" SELECT ?, {_KEPT_COLUMNS}, ?, ? FROM old_{table} WHERE id = ?",
+            f"INSERT INTO {table} (number, {KEPT_COLUMNS}, style_id, origins)"
+            f" SELECT ?, {KEPT_COLUMNS}, ?, ? FROM old_{table} WHERE id = ?",
             (number, style, json.dumps(fields), old["id"]),
         )
 
@@ -290,7 +206,7 @@ def _take_over_searches(connection: sqlite3.Connection, entries: _Entries) -> No
                 _once(
                     entries.of("collection", value.removeprefix("sidecar:"))
                     for value in json.loads(collections)
-                    if value
+                    if name_key(value.removeprefix("sidecar:"))
                 ),
                 name,
             ),

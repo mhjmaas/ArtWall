@@ -6,12 +6,12 @@ import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import NamedTuple, get_args
+from typing import get_args
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, starter_entries
-from artwall.catalog.lists.ids import go_on_as, insert_entry
+from artwall.catalog.lists.ids import Entry, find_entries, go_on_as, insert_entry
 from artwall.core.text import tidy_name
 
 LIST_NAMES: tuple[ListName, ...] = get_args(ListName)
@@ -29,13 +29,6 @@ class ListEntry:
     from_files: bool
     count: int
     searches: int
-
-
-class Listed(NamedTuple):
-    """An entry that a list shows, by its hidden ID, and how the list spells it."""
-
-    id: int
-    name: str
 
 
 def forget_earlier_name(
@@ -66,14 +59,11 @@ def add_entry(
     """
     if not name_key(name):
         return False
-    known = connection.execute(
-        "SELECT id, listed FROM list_entries WHERE list_name = ? AND name_key = ?",
-        (list_name, name_key(name)),
-    ).fetchone()
-    if known is not None and known["listed"]:
+    known = find_entries(connection, list_name, [name]).get(name_key(name))
+    if known is not None and known.listed:
         return False
     if known is not None:
-        connection.execute("DELETE FROM list_entries WHERE id = ?", (known["id"],))
+        connection.execute("DELETE FROM list_entries WHERE id = ?", (known.id,))
     added = insert_entry(
         connection,
         list_name,
@@ -85,7 +75,7 @@ def add_entry(
         by_user=by_user,
     )
     if known is not None:
-        go_on_as(connection, known["id"], added)
+        go_on_as(connection, known.id, added)
     if not from_files:
         forget_earlier_name(connection, list_name, name)
     return True
@@ -177,14 +167,10 @@ def switched_off(connection: sqlite3.Connection) -> dict[ListName, set[str]]:
 
 def find_entry(
     connection: sqlite3.Connection, list_name: ListName, name: str
-) -> Listed | None:
-    """Return the entry of a list with this name, or None if it is not there."""
-    row = connection.execute(
-        "SELECT id, name FROM list_entries"
-        " WHERE list_name = ? AND name_key = ? AND listed",
-        (list_name, name_key(name)),
-    ).fetchone()
-    return None if row is None else Listed(*row)
+) -> Entry | None:
+    """Return the entry that a list shows for a name, or None if it is not there."""
+    found = find_entries(connection, list_name, [name]).get(name_key(name))
+    return found if found is not None and found.listed else None
 
 
 def entry_names(connection: sqlite3.Connection, list_name: ListName) -> dict[int, str]:
@@ -200,17 +186,14 @@ def entry_names(connection: sqlite3.Connection, list_name: ListName) -> dict[int
 
 def describe_entry(
     connection: sqlite3.Connection,
-    list_name: ListName,
-    name: str,
+    entry: Entry,
     description: str | None,
     curator_may_use: bool | None,
-) -> bool:
-    """Change what an entry says and whether the Curator may use it, or tell that
-    there is no such entry. None leaves it as it is. The entry is the user's now."""
-    found = connection.execute(
+) -> None:
+    """Change what an entry says and whether the Curator may use it. None leaves it as
+    it is. The entry is the user's now."""
+    connection.execute(
         "UPDATE list_entries SET description = coalesce(?, description),"
-        " curator_may_use = coalesce(?, curator_may_use), by_user = 1"
-        " WHERE list_name = ? AND name_key = ? AND listed",
-        (description, curator_may_use, list_name, name_key(name)),
-    ).rowcount
-    return bool(found)
+        " curator_may_use = coalesce(?, curator_may_use), by_user = 1 WHERE id = ?",
+        (description, curator_may_use, entry.id),
+    )

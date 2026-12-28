@@ -13,7 +13,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.codec import ARTWORK_TABLES, row_from_record
 from artwall.catalog.lists.entries import add_names_of_new_works
 from artwall.catalog.lists.ids import EntryIds
-from artwall.catalog.lists.on_works import next_number
+from artwall.catalog.lists.on_works import next_number, style_of
 from artwall.catalog.matcher import Matches
 from artwall.catalog.missing import Missing, count_missing
 from artwall.catalog.records import detailed_record
@@ -132,7 +132,10 @@ def stage_records(
     add_names_of_new_works(connection, staged.new.values())
     ids = EntryIds(connection)
     for number, record in staged.new.items():
-        _stage(connection, {**row_from_record(record, ids), "number": number})
+        _stage(
+            connection,
+            {**row_from_record(record, style_of(record, ids)), "number": number},
+        )
     return staged
 
 

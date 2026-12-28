@@ -11,7 +11,6 @@ from artwall.artworks.starter_lists import ListName
 from artwall.catalog.lists.changes import combine_entries, remove_entry, rename_entry
 from artwall.catalog.lists.counts import count_searches, count_works
 from artwall.catalog.lists.entries import (
-    Listed,
     ListEntry,
     add_entry,
     add_starter_entries,
@@ -21,7 +20,7 @@ from artwall.catalog.lists.entries import (
     read_entries,
     switched_off,
 )
-from artwall.catalog.lists.ids import forget_unlisted
+from artwall.catalog.lists.ids import Entry, forget_unlisted
 from artwall.catalog.lists.proposal import (
     ChosenLists,
     Proposal,
@@ -119,10 +118,8 @@ class ListStore:
     ) -> Lists:
         """Change what belongs in an entry, and whether the Curator may use it."""
         with self._connect(write=True) as connection:
-            if not describe_entry(
-                connection, list_name, name, description, curator_may_use
-            ):
-                raise UnknownEntryError(name)
+            entry = _entry(connection, list_name, name)
+            describe_entry(connection, entry, description, curator_may_use)
             return self._read(connection)
 
     def rename(
@@ -234,7 +231,7 @@ class ListStore:
             return self._read(connection)
 
 
-def _entry(connection: sqlite3.Connection, list_name: ListName, name: str) -> Listed:
+def _entry(connection: sqlite3.Connection, list_name: ListName, name: str) -> Entry:
     """Return the entry of a list with this name. Raises UnknownEntryError."""
     found = find_entry(connection, list_name, name)
     if found is None:

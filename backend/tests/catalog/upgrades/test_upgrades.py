@@ -84,8 +84,8 @@ def expect_everything(client: TestClient) -> None:
     assert "New name" in names(found, "collections")
     assert "Cubism" not in names(found, "styles")
     search = saved_search(client, "By the sea")
-    # Before structure 18, it had the tag as the user spelled it.
-    assert [tag.casefold() for tag in search["tags"]] == ["boats"]
+    # As the list spells it, whatever the user typed.
+    assert search["tags"] == ["boats"]
     assert search["folders"] == ["Holland"]
     queue = queue_status(client)
     assert queue["state"] == "paused"

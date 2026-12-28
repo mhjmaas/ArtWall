@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from collections import Counter
 
-from artwall.catalog.lists.ids import ids_in_searches
+from artwall.catalog.lists.in_searches import ids_in_searches
 
 
 def count_works(connection: sqlite3.Connection) -> Counter[int]:

@@ -17,7 +17,12 @@ from artwall.artworks.name_filters import (
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
-from artwall.catalog.lists.ids import EntryIds, ids_in_searches, names_of_entries
+from artwall.catalog.lists.ids import EntryIds, names_of_entries
+from artwall.catalog.lists.in_searches import (
+    decode_ids,
+    encode_ids,
+    ids_in_searches,
+)
 from artwall.catalog.schema import initialize_database
 from artwall.core.database import connect_database
 
@@ -75,28 +80,22 @@ def _values_of(value: str, allowed: tuple[T, ...]) -> list[T]:
 def _record_from_row(row: sqlite3.Row, names: Mapping[int, str]) -> SavedSearch:
     styles = [
         NONE if one is None else filter_value("style", names[one])
-        for one in _ids_of(row["styles"])
+        for one in decode_ids(row["styles"])
     ]
     return SavedSearch(
         name=row["name"],
         query=row["text_query"],
         folders=_string_list(row["folders"]),
         collections=[
-            _COLLECTION + names[one] for one in _ids_of(row["collections"]) if one
+            _COLLECTION + names[one] for one in decode_ids(row["collections"]) if one
         ],
         artists=_string_list(row["artists"]),
         years=_string_list(row["years"]),
-        tags=[names[one] for one in _ids_of(row["tags"]) if one],
+        tags=[names[one] for one in decode_ids(row["tags"]) if one],
         styles=styles,
         kinds=_values_of(row["kinds"], get_args(ArtworkKind)),
         statuses=_values_of(row["statuses"], get_args(StatusFilter)),
     )
-
-
-def _ids_of(value: str) -> list[int | None]:
-    """Decode a list of the IDs of entries, with None for the works without one."""
-    ids: list[int | None] = json.loads(value)
-    return ids
 
 
 def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str, str]:
@@ -106,21 +105,20 @@ def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str
     styles = [filtered_name(value) for value in search["styles"]]
     found: dict[str, list[int | None]] = {
         "styles": [
-            None if name is None else ids.of("style", name)
+            None if name is None else ids.find_or_add("style", name)
             for name in styles
             if name is None or name_key(name)
         ],
-        "tags": [ids.of("tag", name) for name in search["tags"] if name_key(name)],
+        "tags": [
+            ids.find_or_add("tag", name) for name in search["tags"] if name_key(name)
+        ],
         "collections": [
-            ids.of("collection", value.removeprefix(_COLLECTION))
+            ids.find_or_add("collection", value.removeprefix(_COLLECTION))
             for value in search["collections"]
-            if value
+            if name_key(value.removeprefix(_COLLECTION))
         ],
     }
-    return {
-        column: json.dumps(list(dict.fromkeys(those)))
-        for column, those in found.items()
-    }
+    return {column: encode_ids(those) for column, those in found.items()}
 
 
 def _in_present_words(search: SavedSearch) -> SavedSearch:
@@ -171,6 +169,7 @@ class SavedSearchStore:
         """List all saved searches through a new database transaction."""
         self.initialize()
         with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute("BEGIN")
             return self.list_from(connection)
 
     def create(self, search: SavedSearch) -> SavedSearch:
@@ -178,6 +177,9 @@ class SavedSearchStore:
         search = _in_present_words(search)
         self.initialize()
         with connect_database(self.data_dir, self.db_path) as connection:
+            # The entries of its names have to be there until it is saved.
+            connection.execute("BEGIN IMMEDIATE")
+            values = _row_values(connection, search)
             try:
                 connection.execute(
                     """
@@ -189,7 +191,7 @@ class SavedSearchStore:
                         :tags, :styles, :kinds, :statuses
                     )
                     """,
-                    _row_values(connection, search),
+                    values,
                 )
             except sqlite3.IntegrityError as error:
                 raise DuplicateSavedSearchError(search["name"]) from error
@@ -200,6 +202,7 @@ class SavedSearchStore:
         search = _in_present_words(search)
         self.initialize()
         with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute("BEGIN IMMEDIATE")
             cursor = connection.execute(
                 """
                 UPDATE saved_searches

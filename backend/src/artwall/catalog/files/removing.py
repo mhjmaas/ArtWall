@@ -13,7 +13,7 @@ from artwall.catalog.files.table import read_places
 from artwall.catalog.folder_marks import apply_folder_marks
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import tidy
-from artwall.catalog.records import detailed_record
+from artwall.catalog.records import delete_works, detailed_record
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
@@ -115,18 +115,12 @@ def remove_work(connection: sqlite3.Connection, artwork_id: str) -> None:
 
 def remove_missing_work(connection: sqlite3.Connection, artwork_id: str) -> None:
     """Remove a missing artwork and all of its places and references."""
-    connection.execute(
-        "DELETE FROM artwork_entries"
-        " WHERE work = (SELECT number FROM missing_artworks WHERE id = ?)",
-        (artwork_id,),
-    )
-    connection.execute("DELETE FROM missing_artworks WHERE id = ?", (artwork_id,))
+    delete_works(connection, "missing_artworks", artwork_id)
     connection.execute("DELETE FROM artwork_files WHERE artwork_id = ?", (artwork_id,))
     _remove_references(connection, artwork_id)
 
 
 def _remove_references(connection: sqlite3.Connection, artwork_id: str) -> None:
-    connection.execute("DELETE FROM missing_artworks WHERE id = ?", (artwork_id,))
     connection.execute(
         "DELETE FROM former_ids WHERE artwork_id = ? OR former_id = ?",
         (artwork_id, artwork_id),

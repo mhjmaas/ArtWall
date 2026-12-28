@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
+import threading
+import time
 from contextlib import closing
 from pathlib import Path
 
@@ -272,3 +274,53 @@ def test_collections_that_only_differ_in_capitals_are_one(
             params={"group": "collection", "collection": "sidecar:quiet hall"},
         ).json()["sections"]
         assert [(one["name"], one["count"]) for one in groups] == [("Quiet Hall", 3)]
+
+
+def test_combining_with_a_tag_that_a_work_has_forgets_that_the_other_was_taken_off(
+    client: TestClient,
+) -> None:
+    """Or the Curator could not give it again when it curates the work anew."""
+    mark = {"folder": "Albums", "kind": "art"}
+    assert client.put("/api/folders/mark", json=mark).status_code == 200
+    save(client, {"tags": ["evening", "oil"]})
+    save(client, {"tags": ["oil"]})
+    curated = Curation("curated", "Found it.", tags={"night": Origin("curator")})
+    client.app.state.catalog.save_curation(detail(client)["id"], curated)
+
+    rename(client, "tags", "evening", "night", combine=True)
+
+    assert detail(client)["removed_tags"] == []
+    client.app.state.catalog.save_curation(detail(client)["id"], curated)
+    assert detail(client)["tags"] == ["oil", "night"]
+
+
+def test_a_saved_search_waits_for_a_change_of_the_lists(
+    client: TestClient, settings: Settings
+) -> None:
+    """Its new names can be added by somebody else just then."""
+    path = settings.data_dir / "catalog.sqlite3"
+    saved = threading.Thread(target=search, args=(client, "Later"), kwargs=PICNICS)
+    with closing(sqlite3.connect(path)) as other:
+        other.execute("BEGIN IMMEDIATE")
+        other.execute(
+            "INSERT INTO list_entries (list_name, name_key, name, description,"
+            " curator_may_use, from_files, by_user, listed)"
+            " VALUES ('tag', 'picnics', 'Picnics', '', 1, 0, 1, 1)"
+        )
+        saved.start()
+        # It must not go on, which nothing tells.
+        time.sleep(0.3)
+        other.commit()
+    saved.join(10)
+    assert saved_search(client, "Later")["tags"] == ["Picnics"]
+
+
+PICNICS = {"tags": ["picnics"]}
+
+
+def test_a_collection_without_a_name_is_left_out_of_a_saved_search(
+    client: TestClient,
+) -> None:
+    search(client, "Odd", collections=["sidecar: "])
+    assert saved_search(client, "Odd")["collections"] == []
+    assert client.get("/api/art/options").status_code == 200

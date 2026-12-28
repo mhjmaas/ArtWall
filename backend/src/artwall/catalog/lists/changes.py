@@ -9,18 +9,20 @@ from __future__ import annotations
 import sqlite3
 from collections.abc import Callable, Sequence
 from dataclasses import replace
+from functools import cache
 
 from artwall.artworks.origins import NameOrigins
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.entries import Listed, forget_earlier_name
+from artwall.catalog.lists.entries import find_entry, forget_earlier_name
 from artwall.catalog.lists.ids import (
+    Entry,
     find_ids,
     forget_unlisted,
     go_on_as,
-    replace_in_searches,
 )
+from artwall.catalog.lists.in_searches import replace_in_searches
 from artwall.core.text import tidy_name
 
 # What becomes of a name from a file: the name of its entry, or None when it goes.
@@ -28,7 +30,7 @@ _Follow = Callable[[str], str | None]
 
 
 def rename_entry(
-    connection: sqlite3.Connection, list_name: ListName, entry: Listed, name: str
+    connection: sqlite3.Connection, list_name: ListName, entry: Entry, name: str
 ) -> None:
     """Give an entry a name that no other one of the list has. It is the user's now."""
     # What was taken off a work under the new name, before the list had it.
@@ -45,7 +47,7 @@ def rename_entry(
 
 
 def combine_entries(
-    connection: sqlite3.Connection, list_name: ListName, entry: Listed, target: Listed
+    connection: sqlite3.Connection, list_name: ListName, entry: Entry, target: Entry
 ) -> None:
     """Let one entry go on as another one, which is the user's now."""
     go_on_as(connection, entry.id, target.id)
@@ -55,7 +57,7 @@ def combine_entries(
 
 
 def remove_entry(
-    connection: sqlite3.Connection, list_name: ListName, entry: Listed
+    connection: sqlite3.Connection, list_name: ListName, entry: Entry
 ) -> None:
     """Take an entry off its list, every work, and every saved search.
 
@@ -126,18 +128,22 @@ def _following(connection: sqlite3.Connection, list_name: ListName) -> _Follow:
     An earlier name gets that of its entry now, or is left out when the entry was
     removed, and the others are spelled as the list does.
     """
-    names: dict[str, str | None] = dict(
+    earlier: dict[str, str | None] = dict(
         connection.execute(
-            "SELECT name_key, name FROM list_entries WHERE list_name = ? AND listed",
+            "SELECT earlier.name_key, name FROM earlier_names AS earlier"
+            " LEFT JOIN list_entries ON id = entry_id WHERE earlier.list_name = ?",
             (list_name,),
         ).fetchall()
     )
-    names |= connection.execute(
-        "SELECT earlier.name_key, name FROM earlier_names AS earlier"
-        " LEFT JOIN list_entries ON id = entry_id WHERE earlier.list_name = ?",
-        (list_name,),
-    ).fetchall()
-    return lambda name: names.get(name_key(name), tidy_name(name))
+
+    @cache
+    def follow(name: str) -> str | None:
+        if name_key(name) in earlier:
+            return earlier[name_key(name)]
+        found = find_entry(connection, list_name, name)
+        return tidy_name(name) if found is None else found.name
+
+    return follow
 
 
 def _followed(

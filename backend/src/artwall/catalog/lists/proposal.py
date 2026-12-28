@@ -11,7 +11,7 @@ from typing import Any
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry
-from artwall.catalog.lists.ids import forget_unlisted
+from artwall.catalog.lists.ids import find_entries, forget_unlisted
 from artwall.catalog.lists.suggestions import (
     ProposedEntry,
     ProposedLists,
@@ -143,16 +143,16 @@ def plan_replacement(
     """
     plan = Replacement()
     for list_name in LIST_NAMES:
-        kept = {name_key(one.name): one for one in chosen[list_name]}
+        kept, plan.added[list_name] = _by_entry(connection, list_name, chosen)
         described = plan.described[list_name] = []
         removed = plan.removed[list_name] = []
         for row in connection.execute(
-            "SELECT id, name_key, description, by_user FROM list_entries"
+            "SELECT id, description, by_user FROM list_entries"
             " WHERE list_name = ? AND listed",
             (list_name,),
         ).fetchall():
             entry_id = row["id"]
-            one = kept.pop(row["name_key"], None)
+            one = kept.get(entry_id)
             changes = one is None or one.description != row["description"]
             if row["by_user"]:
                 plan.kept_yours += changes
@@ -163,8 +163,20 @@ def plan_replacement(
                 plan.kept_used += 1
             else:
                 removed.append(entry_id)
-        plan.added[list_name] = list(kept.values())
     return plan
+
+
+def _by_entry(
+    connection: sqlite3.Connection, list_name: ListName, chosen: ChosenLists
+) -> tuple[dict[int, Chosen], list[Chosen]]:
+    """Tell which of the chosen ones a list has, by ID, and which ones are new."""
+    by_key = {name_key(one.name): one for one in chosen[list_name]}
+    found = find_entries(connection, list_name, by_key)
+    listed = {key: entry.id for key, entry in found.items() if entry.listed}
+    return (
+        {entry_id: by_key[key] for key, entry_id in listed.items()},
+        [one for key, one in by_key.items() if key not in listed],
+    )
 
 
 def replace_lists(connection: sqlite3.Connection, plan: Replacement) -> None:

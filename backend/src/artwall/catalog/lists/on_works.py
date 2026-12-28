@@ -109,14 +109,14 @@ def entries_of_matches(
         yield order, [] if entry_ids is None else list(map(int, entry_ids.split(",")))
 
 
-def number_of(connection: sqlite3.Connection, artwork_id: str) -> int | None:
-    """Return the number of a work, there or missing, or None for an unknown one."""
-    row = connection.execute(
+def number_of(connection: sqlite3.Connection, artwork_id: str) -> int:
+    """Return the number of a work that the catalog has, there or missing."""
+    number: int = connection.execute(
         "SELECT number FROM artworks WHERE id = :id"
         " UNION SELECT number FROM missing_artworks WHERE id = :id",
         {"id": artwork_id},
-    ).fetchone()
-    return None if row is None else int(row[0])
+    ).fetchone()[0]
+    return number
 
 
 def next_number(connection: sqlite3.Connection) -> int:
@@ -127,6 +127,11 @@ def next_number(connection: sqlite3.Connection) -> int:
         " (SELECT coalesce(max(work), 0) FROM artwork_entries))"
     ).fetchone()[0]
     return highest + 1
+
+
+def style_of(record: ArtworkRecord, ids: EntryIds) -> int | None:
+    """Return the ID of the style that a work has."""
+    return ids.find_or_add("style", record.style) if record.style else None
 
 
 def store_names(
@@ -186,7 +191,7 @@ def _rows_of(number: int, record: ArtworkRecord, ids: EntryIds) -> Iterator[_Row
         # Names that only differ in letter case or spaces are one, the first of them.
         first: dict[int, str] = {}
         for name in names:
-            first.setdefault(ids.of(list_name, name), name)
+            first.setdefault(ids.find_or_add(list_name, name), name)
         for entry_id, name in first.items():
             origin = origins.get(name)
             yield (

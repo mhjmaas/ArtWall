@@ -15,8 +15,8 @@ from artwall.catalog.active_filters import (
 from artwall.catalog.conditions import Condition
 from artwall.catalog.files.chosen import chosen_folders, folders_of_search
 from artwall.catalog.grouping import (
+    Group,
     Grouping,
-    Groups,
     group_works,
     matching_orders,
 )
@@ -110,13 +110,12 @@ class GroupedWalls:
         return version, grouping, repr(filters), favorites, searches
 
 
-def _hang(grouping: Grouping, groups: Groups) -> GroupedWall:
+def _hang(grouping: Grouping, groups: list[Group]) -> GroupedWall:
     return GroupedWall(
         grouping=grouping,
         sections=[
-            WallSection(key, group.name, len(group.orders))
-            for key, group in groups.items()
+            WallSection(group.key, group.name, len(group.orders)) for group in groups
         ],
-        orders=array("i", chain.from_iterable(one.orders for one in groups.values())),
-        works=len(set(chain.from_iterable(one.orders for one in groups.values()))),
+        orders=array("i", chain.from_iterable(one.orders for one in groups)),
+        works=len(set(chain.from_iterable(one.orders for one in groups))),
     )

@@ -14,7 +14,12 @@ from artwall.catalog.codec import (
     row_from_record,
 )
 from artwall.catalog.lists.ids import EntryIds
-from artwall.catalog.lists.on_works import names_of_works, names_on_wall, update_names
+from artwall.catalog.lists.on_works import (
+    names_of_works,
+    names_on_wall,
+    style_of,
+    update_names,
+)
 
 
 def wall_records(
@@ -44,10 +49,25 @@ def update_record(
     table: ArtworkTable = "artworks",
 ) -> None:
     """Store everything about an artwork as it is now."""
-    ids = EntryIds(connection)
-    values = row_from_record(record, ids)
+    number: int = connection.execute(
+        f"SELECT number FROM {table} WHERE id = ?", (record.id,)
+    ).fetchone()[0]
+    ids = EntryIds(connection, number)
+    values = row_from_record(record, style_of(record, ids))
     columns = ", ".join(f"{column} = :{column}" for column in values)
-    [(number,)] = connection.execute(
-        f"UPDATE {table} SET {columns} WHERE id = :id RETURNING number", values
-    ).fetchall()
+    connection.execute(f"UPDATE {table} SET {columns} WHERE id = :id", values)
     update_names(connection, number, record, ids)
+
+
+def delete_works(
+    connection: sqlite3.Connection, table: ArtworkTable, artwork_id: str | None = None
+) -> None:
+    """Delete a work of a table, or all of them, with everything that is kept by its
+    number. Its files and what else has its Artwork ID are up to the caller."""
+    which = "" if artwork_id is None else " WHERE id = ?"
+    values = () if artwork_id is None else (artwork_id,)
+    connection.execute(
+        f"DELETE FROM artwork_entries WHERE work IN (SELECT number FROM {table}{which})",
+        values,
+    )
+    connection.execute(f"DELETE FROM {table}{which}", values)

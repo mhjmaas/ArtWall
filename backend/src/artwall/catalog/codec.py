@@ -11,7 +11,6 @@ from typing import Any, Literal, get_args
 from artwall.artworks.origins import Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate
 from artwall.artworks.search_text import SearchColumns, search_columns
-from artwall.catalog.lists.ids import EntryIds
 from artwall.catalog.lists.on_works import WorkNames
 from artwall.core.codes import ToldCode
 
@@ -91,7 +90,7 @@ def _decode_steps(value: str) -> tuple[ToldCode | str, ...]:
         raise ValueError("Invalid steps in catalog") from error
 
 
-def row_from_record(record: ArtworkRecord, ids: EntryIds) -> dict[str, Any]:
+def row_from_record(record: ArtworkRecord, style_id: int | None) -> dict[str, Any]:
     """Return every column of an artwork but its number and those that follow its files."""
     return {
         **{
@@ -99,7 +98,7 @@ def row_from_record(record: ArtworkRecord, ids: EntryIds) -> dict[str, Any]:
             for name, value in vars(record).items()
             if name not in _IN_OTHER_TABLES
         },
-        "style_id": ids.of("style", record.style) if record.style else None,
+        "style_id": style_id,
         "artwalls_notes": json.dumps(record.artwalls_notes),
         "curator_steps": json.dumps(record.curator_steps),
         "curator_candidates": json.dumps(
