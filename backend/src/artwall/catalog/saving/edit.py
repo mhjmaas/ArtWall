@@ -90,11 +90,14 @@ class _Names:
                 keys.add(key)
                 new.append(tidy_name(name))
                 merged[tidy_name(name)] = new_origins.get(key, USER)
-        removed = {name_key(name): name for name in (*self.removed, *self.names)}
+        # By their very spelling, because two entries can differ in letter case alone.
+        gone = dict.fromkeys(
+            name for name in (*self.removed, *self.names) if name not in new
+        )
         return _Names(
             names=tuple(dict.fromkeys(new)),
             origins=merged,
-            removed=tuple(name for key, name in removed.items() if key not in keys),
+            removed=tuple(gone),
         )
 
 
@@ -163,8 +166,8 @@ def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
 def spelled_as_listed(
     connection: sqlite3.Connection, record: ArtworkRecord, edit: ArtworkEdit
 ) -> ArtworkEdit:
-    """Give new tags and collections the names that their entries show, whichever name in
-    any language was typed."""
+    """Give new tags and collections the names that their entries show, whichever name
+    in any language was typed."""
     changes, origins = edit.changes, edit.origins
     if "tags" in changes:
         tags = shown_names(connection, "tag", changes["tags"], record.tags)

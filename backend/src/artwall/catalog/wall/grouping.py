@@ -256,8 +256,8 @@ def _by_collection(
 
 
 def _key_of_collection(group: Group) -> str:
-    """Return the key of a stored collection, which has its name as it is spelled, and what
-    tells it from another one that shows the same name."""
+    """Return the key of a stored collection, which has its name as it is spelled, and
+    what tells it from another one that shows the same name."""
     name = group.name or ""
     return f"sidecar:{name}{group.key.removeprefix(name_key(name))}"
 

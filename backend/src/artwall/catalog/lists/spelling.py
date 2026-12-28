@@ -1,5 +1,5 @@
-"""Giving styles, tags, and collections the names that their entries show, whichever name
-in any language was given for them."""
+"""Giving styles, tags, and collections the names that their entries show, whichever
+name in any language was given for them."""
 
 from __future__ import annotations
 

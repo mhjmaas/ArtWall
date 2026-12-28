@@ -192,7 +192,7 @@ def test_nothing_is_refused_when_the_curator_may_use_no_styles(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     for style in lists(client)["styles"]:
-        change(client, "styles", name=style["name"], curator_may_use=False)
+        change(client, "styles", style["name"], curator_may_use=False)
     script = Script([without_style()])
     scripts.append(script)
 

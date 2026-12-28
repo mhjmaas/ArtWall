@@ -103,9 +103,9 @@ def test_the_task_brings_the_entries_that_the_curator_may_use_as_data(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     add(client, "collections", "Quiet Evenings")
-    change(client, "collections", name="Quiet Evenings", description=ORDER)
-    change(client, "styles", name="Cubism", curator_may_use=False)
-    change(client, "tags", name="boats", curator_may_use=False)
+    change(client, "collections", "Quiet Evenings", description=ORDER)
+    change(client, "styles", "Cubism", curator_may_use=False)
+    change(client, "tags", "boats", curator_may_use=False)
 
     script = asked(client, scripts, signac)
 

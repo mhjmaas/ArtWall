@@ -30,7 +30,7 @@ def test_the_lists_say_what_belongs_in_each_and_whether_it_may_be_used(
     change(
         client,
         "collections",
-        name="Quiet Evenings",
+        "Quiet Evenings",
         description="Calm scenes at dusk.",
         curator_may_use=False,
     )

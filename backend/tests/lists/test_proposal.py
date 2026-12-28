@@ -48,8 +48,8 @@ def test_confirming_keeps_what_works_have_and_what_the_user_made_or_changed(
     """The user's entries also keep what they say."""
     save(client, {"style": "Cubism", "tags": ["evening"]})
     add(client, "tags", "Picnics")
-    change(client, "styles", name="Baroque", description="Rubens, mostly.")
-    change(client, "tags", name="snow", curator_may_use=False)
+    change(client, "styles", "Baroque", description="Rubens, mostly.")
+    change(client, "tags", "snow", curator_may_use=False)
     rename(client, "tags", "winter", "Winter light")
     search(client, "Pop art", styles=["Pop Art"])
     waiting(client, styles=["Baroque"], tags=["harbour"])

@@ -26,7 +26,13 @@ from artwall.catalog.lists.store import (
 from artwall.core.addresses import Addressed
 from artwall.core.codes import refused
 from artwall.core.form_input import validated
-from artwall.lists.schemas import AboutInput, ConfirmInput, NameInput, RenameInput
+from artwall.lists.schemas import (
+    AboutInput,
+    CombineInput,
+    ConfirmInput,
+    NameInput,
+    RenameInput,
+)
 
 # By their names in addresses and answers.
 _LISTS: dict[str, ListName] = {
@@ -46,7 +52,7 @@ def lists_payload(lists: Lists) -> dict[str, Any]:
 
 def _entry_payload(entry: ListEntry) -> dict[str, Any]:
     payload = asdict(entry)
-    del payload["also_called"]  # Only what the server compares names with.
+    del payload["meant_by"]  # Only what the server compares names with.
     return payload
 
 
@@ -183,7 +189,7 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         try:
             return lists_payload(
                 store.describe(
-                    which, about.name, about.description, about.curator_may_use
+                    which, about.id, about.description, about.curator_may_use
                 )
             )
         except UnknownEntryError as error:
@@ -193,16 +199,29 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
     def rename_entry(
         list_name: str, payload: Annotated[dict[str, Any], Body()]
     ) -> dict[str, Any]:
-        """Rename an entry on every artwork and in saved searches, or combine it
-        with one that has the new name."""
+        """Rename an entry on every artwork and in saved searches."""
         which = _list_name(list_name)
-        names = validated(RenameInput, payload)
+        entry = validated(RenameInput, payload)
         try:
-            lists = store.rename(which, names.name, names.to, names.combine)
+            lists = store.rename(which, entry.id, entry.to)
         except UnknownEntryError as error:
             raise _unknown(error) from error
         except EntryExistsError as error:
             raise _exists(error) from error
+        on_changed()
+        return lists_payload(lists)
+
+    @router.post("/{list_name}/combine")
+    def combine_entries(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Let an entry go on as another one, on every artwork and in saved searches."""
+        which = _list_name(list_name)
+        entry = validated(CombineInput, payload)
+        try:
+            lists = store.combine(which, entry.id, entry.into)
+        except UnknownEntryError as error:
+            raise _unknown(error) from error
         on_changed()
         return lists_payload(lists)
 
@@ -214,11 +233,11 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         return lists_payload(lists)
 
     @router.delete("/{list_name}")
-    def remove_entry(list_name: str, name: Addressed) -> dict[str, Any]:
+    def remove_entry(list_name: str, id: int) -> dict[str, Any]:
         """Remove an entry, and take it off every artwork and saved search."""
         which = _list_name(list_name)
         try:
-            lists = store.remove(which, name)
+            lists = store.remove(which, id)
         except UnknownEntryError as error:
             raise _unknown(error) from error
         on_changed()

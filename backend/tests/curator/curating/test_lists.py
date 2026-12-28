@@ -113,7 +113,7 @@ def test_tags_and_collections_that_it_may_not_use_are_left_out_and_told(
     client: TestClient, scripts: list[Script], signac: str
 ) -> None:
     add(client, "collections", "Quiet Evenings")
-    change(client, "tags", name="boats", curator_may_use=False)
+    change(client, "tags", "boats", curator_may_use=False)
     script = Script(
         [
             saving(

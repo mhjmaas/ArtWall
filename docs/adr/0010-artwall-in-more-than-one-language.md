@@ -36,7 +36,7 @@ Until every part has moved, the server also sends sentences, and the browser sho
 A name that can differ between languages cannot tell an entry apart. So each style, tag, and collection has a hidden ID, and works, saved searches, and earlier names point to it (`catalog/lists/`, structure 18).
 
 - An ID is never used again, also not after its entry is removed. An entry that is added with the same name is another one.
-- The code above the catalog gets names and gives names. Only `catalog/` knows IDs, so what a name means is decided in one place, `catalog/lists/ids.py`.
+- The code above the catalog gets names and gives names, so what a name means is decided in one place, `catalog/lists/ids.py`. Only the routes of the lists tell IDs and take them, because a user who changes or removes one of two entries with the same name has to get the one that they see.
 - A name that no list has gets an entry too, which no list shows. Otherwise a tag that a user took off could come back once its entry left the list, and a saved search would lose what it asks for. Such an entry goes when nothing points to it.
 - An entry knows which starter entry it is by its name when it is added, in any language, and keeps that when a user renames it.
 - What a work has is kept by a number of the work, and not by its Artwork ID. That ID has 71 characters and changes with the file. With 50,000 works, grouping by tag took almost four times as long with it as with names in the works, and takes less than half as long with the number.
@@ -57,9 +57,11 @@ Each name of an entry, and each sentence about what belongs there, is a row by e
 - **One rule for what shows**, `languages/showing.py`: the chosen language, English, any other in the order of their codes, and last a text whose language is not known. A text that was emptied in the chosen language shows as empty, and one that was emptied elsewhere is passed over.
 - **"Not known" is a language of its own**, with the code `und`. A name from a file has it, and so has every name of an older catalog but the original ones of the starter lists. A guess could hide a text behind another one, or have it translated from the wrong language.
 - **What shows is stored with the entry as well** (`name` and `description` of `list_entries`), and worked out again when a text or the language changes. So whatever reads, sorts, or counts names needs no rule. That is for entries, of which there are few, and not for the texts of works.
-- **What a name means** is decided in `find_entries`: in any language, first an entry that has it in the chosen language, then one that shows it for want of another, and then the older one. Files also follow the names from before a rename or a removal, unless an entry shows that name now.
+- **What a name means** is decided in `find_entries`: in any language, first an entry that has it in the chosen language, then one that shows it for want of another, then one that a user called so before, and then the older one. Files also follow the names from before a rename or a removal, unless an entry shows that name now.
 - **A name in a language that is not known gives way.** Once its entry has another name, it only tells files and addresses what the entry was called before, and a user can give it to a new entry. Otherwise somebody who only uses English could not use a name again after renaming its tag, which always worked.
-- **A translation becomes outdated** when the text that it was made from changes, unless a user typed it. It still shows.
+- **A translation becomes outdated** when the text that it was made from changes, unless a user typed it. It still shows. That rule, and what one takes over from another, are in `artworks/texts.py`, which knows no tables.
+- **A name that nobody sees never stands in the way.** In Settings, only a name that another entry shows is refused, or combines the two. So a drink can be called "beer" while a bear is "beer" in Dutch.
+- **Combining keeps what the entry that stays shows.** When a name that it takes over would show in its place, the one that showed becomes the name in the chosen language, as a rename does.
 - **Two entries can show the same name**, when a translation of one is the name of another. Artwall never combines them by itself. A work or a saved search that is stored again keeps the entries that it has, also when the name alone would mean the other one.
 - **What the Curator suggested** is in the language that is chosen when the user adds it, because the user read it there.
 

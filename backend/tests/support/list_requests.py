@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi.testclient import TestClient
+from httpx import Response
 
 from artwall.artworks.origins import Origin
+from artwall.artworks.search_text import name_key
 from artwall.catalog.saving.curation import Curation
 from support.edit_requests import detail
 
@@ -19,8 +21,9 @@ def lists(client: TestClient) -> dict[str, Any]:
 
 
 def entry(found: dict[str, Any], list_name: str, name: str) -> dict[str, Any]:
+    """Return an entry by its name, without its ID, which only tells it apart."""
     [one] = [one for one in found[list_name] if one["name"] == name]
-    return dict(one)
+    return {key: value for key, value in one.items() if key != "id"}
 
 
 def names(found: dict[str, Any], list_name: str) -> list[str]:
@@ -35,8 +38,26 @@ def add(client: TestClient, list_name: str, name: str) -> dict[str, Any]:
     return found
 
 
-def change(client: TestClient, list_name: str, **changes: object) -> dict[str, Any]:
-    response = client.patch(f"/api/lists/{list_name}", json=changes)
+def id_of(client: TestClient, list_name: str, name: str) -> int:
+    """Return the ID of the entry that shows a name, in any letter case. It is the first
+    one of two."""
+    found = lists(client)[list_name]
+    return int(
+        next(one["id"] for one in found if name_key(one["name"]) == name_key(name))
+    )
+
+
+def change(
+    client: TestClient, list_name: str, name: str, **changes: object
+) -> dict[str, Any]:
+    entry_id = id_of(client, list_name, name)
+    return _changed(
+        client,
+        client.patch(f"/api/lists/{list_name}", json={"id": entry_id, **changes}),
+    )
+
+
+def _changed(client: TestClient, response: Response) -> dict[str, Any]:
     assert response.status_code == 200, response.text
     found: dict[str, Any] = response.json()
     assert found == lists(client)
@@ -57,25 +78,23 @@ def saved_search(client: TestClient, name: str) -> dict[str, Any]:
     return dict(found)
 
 
-def rename(
-    client: TestClient, list_name: str, name: str, to: str, combine: bool = False
-) -> dict[str, Any]:
-    response = client.post(
-        f"/api/lists/{list_name}/rename",
-        json={"name": name, "to": to, "combine": combine},
-    )
-    assert response.status_code == 200, response.text
-    found: dict[str, Any] = response.json()
-    assert found == lists(client)
-    return found
+def rename(client: TestClient, list_name: str, name: str, to: str) -> dict[str, Any]:
+    entry = {"id": id_of(client, list_name, name), "to": to}
+    return _changed(client, client.post(f"/api/lists/{list_name}/rename", json=entry))
+
+
+def combine(client: TestClient, list_name: str, name: str, into: str) -> dict[str, Any]:
+    """Let one entry go on as another one."""
+    both = {
+        "id": id_of(client, list_name, name),
+        "into": id_of(client, list_name, into),
+    }
+    return _changed(client, client.post(f"/api/lists/{list_name}/combine", json=both))
 
 
 def remove(client: TestClient, list_name: str, name: str) -> dict[str, Any]:
-    response = client.delete(f"/api/lists/{list_name}", params={"name": name})
-    assert response.status_code == 200, response.text
-    found: dict[str, Any] = response.json()
-    assert found == lists(client)
-    return found
+    which = {"id": id_of(client, list_name, name)}
+    return _changed(client, client.delete(f"/api/lists/{list_name}", params=which))
 
 
 def total(client: TestClient, **filters: str) -> int:

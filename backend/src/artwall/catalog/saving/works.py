@@ -42,8 +42,8 @@ def set_favorite(
 def keep_curator_steps(
     connection: sqlite3.Connection, artwork_id: str, steps: Sequence[ToldCode]
 ) -> bool:
-    """Keep what the Curator's latest task on an artwork did, and tell whether the artwork
-    is there."""
+    """Keep what the Curator's latest task on an artwork did, and tell whether the
+    artwork is there."""
     row = find_row(connection, artwork_id)
     if row is None:
         return False
@@ -79,11 +79,11 @@ def save_curation(
     *,
     publish: bool,
 ) -> ArtworkRecord | None:
-    """Save what the Curator found, as a new snapshot if asked to, and return the artwork,
-    or None if unknown.
+    """Save what the Curator found, as a new snapshot if asked to, and return the
+    artwork, or None if unknown.
 
-    What the artwork is now decides, so values that a user filled in while the Curator was
-    busy stay. Raises NotArtError for what is no art (any more). The work leaves the
+    What the artwork is now decides, so values that a user filled in while the Curator
+    was busy stay. Raises NotArtError for what is no art (any more). The work leaves the
     Curator's queue in the same transaction, so that it is never curated twice.
     """
     row = find_row(connection, artwork_id)

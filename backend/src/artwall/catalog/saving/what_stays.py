@@ -1,4 +1,5 @@
-"""Who goes before whom: which details of an artwork stay when the Curator saves others."""
+"""Who goes before whom: which details of an artwork stay when the Curator saves
+others."""
 
 from __future__ import annotations
 

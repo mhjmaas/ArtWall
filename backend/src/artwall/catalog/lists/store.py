@@ -8,6 +8,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from artwall.artworks.origins import USER
+from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.language import shown_language
 from artwall.catalog.lists.changes import combine_entries, remove_entry, rename_entry
@@ -15,14 +16,14 @@ from artwall.catalog.lists.counts import count_searches, count_works
 from artwall.catalog.lists.entries import (
     ListEntry,
     add_entry,
-    add_starter_entries,
     describe_entry,
     entry_names,
+    entry_with_id,
     find_entry,
     read_entries,
     switched_off,
 )
-from artwall.catalog.lists.ids import Entry, forget_unlisted
+from artwall.catalog.lists.ids import Entry, find_shown, forget_unlisted
 from artwall.catalog.lists.proposal import (
     ChosenLists,
     Proposal,
@@ -33,6 +34,7 @@ from artwall.catalog.lists.proposal import (
     replace_lists,
     waiting_proposal,
 )
+from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.lists.suggestions import (
     ProposedLists,
     add_suggestion,
@@ -48,7 +50,7 @@ Lists = dict[ListName, list[ListEntry]]
 
 
 class EntryExistsError(ValueError):
-    """Raised for a name that a list has already, in some spelling."""
+    """Raised for a name that a list shows already, in some spelling."""
 
     def __init__(self, list_name: ListName, name: str) -> None:
         super().__init__(name)
@@ -57,7 +59,7 @@ class EntryExistsError(ValueError):
 
 
 class UnknownEntryError(LookupError):
-    """Raised for a name that a list does not have."""
+    """Raised for an entry or a suggestion that a list does not have."""
 
 
 class NoProposalError(LookupError):
@@ -117,8 +119,9 @@ class ListStore:
                 language=shown_language(connection),
                 origin=USER,
                 by_user=True,
+                beside_hidden=True,
             ):
-                listed = find_entry(connection, list_name, name)
+                listed = find_shown(connection, list_name, name)
                 raise EntryExistsError(list_name, listed.name if listed else name)
             # The edit form offers the lists with the options of the snapshot.
             advance_snapshot(connection)
@@ -127,39 +130,45 @@ class ListStore:
     def describe(
         self,
         list_name: ListName,
-        name: str,
+        entry_id: int,
         description: str | None = None,
         curator_may_use: bool | None = None,
     ) -> Lists:
         """Change what belongs in an entry, in the chosen language, and whether the
         Curator may use it."""
         with self._connect(write=True) as connection:
-            entry = _entry(connection, list_name, name)
+            entry = _entry(connection, list_name, entry_id)
             describe_entry(connection, entry, description, curator_may_use)
             return self._read(connection)
 
-    def rename(
-        self, list_name: ListName, name: str, to: str, combine: bool = False
-    ) -> Lists:
+    def rename(self, list_name: ListName, entry_id: int, to: str) -> Lists:
         """Rename an entry in the chosen language, which every artwork and saved search
-        with it follows. A name that the list has already, in any language, combines the
-        two when asked to."""
+        with it follows. Raises EntryExistsError for a name that another entry shows."""
         with self._connect(write=True) as connection:
-            listed = _entry(connection, list_name, name)
-            target = find_entry(connection, list_name, to)
-            if target is None or target.id == listed.id:
-                rename_entry(connection, list_name, listed, to)
-            elif combine:
-                combine_entries(connection, list_name, listed, target)
-            else:
-                raise EntryExistsError(list_name, target.name)
+            entry = _entry(connection, list_name, entry_id)
+            # Its own name can be spelled anew, also beside another entry of that name.
+            if name_key(to) != name_key(entry.name):
+                other = find_shown(connection, list_name, to)
+                if other is not None:
+                    raise EntryExistsError(list_name, other.name)
+            rename_entry(connection, list_name, entry, to)
             advance_snapshot(connection)
             return self._read(connection)
 
-    def remove(self, list_name: ListName, name: str) -> Lists:
+    def combine(self, list_name: ListName, entry_id: int, into: int) -> Lists:
+        """Let an entry go on as another one, for every artwork and saved search."""
+        with self._connect(write=True) as connection:
+            entry = _entry(connection, list_name, entry_id)
+            target = _entry(connection, list_name, into)
+            combine_entries(connection, list_name, entry, target)
+            advance_snapshot(connection)
+            return self._read(connection)
+
+    def remove(self, list_name: ListName, entry_id: int) -> Lists:
         """Remove an entry, and take it off every artwork and saved search."""
         with self._connect(write=True) as connection:
-            remove_entry(connection, list_name, _entry(connection, list_name, name))
+            entry = _entry(connection, list_name, entry_id)
+            remove_entry(connection, list_name, entry)
             advance_snapshot(connection)
             return self._read(connection)
 
@@ -248,9 +257,9 @@ class ListStore:
             return self._read(connection)
 
 
-def _entry(connection: sqlite3.Connection, list_name: ListName, name: str) -> Entry:
-    """Return the entry of a list with this name. Raises UnknownEntryError."""
-    found = find_entry(connection, list_name, name)
+def _entry(connection: sqlite3.Connection, list_name: ListName, entry_id: int) -> Entry:
+    """Return the entry of a list with this ID. Raises UnknownEntryError."""
+    found = entry_with_id(connection, list_name, entry_id)
     if found is None:
-        raise UnknownEntryError(name)
+        raise UnknownEntryError(entry_id)
     return found

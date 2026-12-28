@@ -52,8 +52,8 @@ def starter_entries() -> dict[ListName, tuple[StarterEntry, ...]]:
 
 
 def _entries_in(language: str) -> dict[ListName, dict[str, Any]]:
-    """Return what the file of a language has for each English name: the sentence alone in
-    English, and the name with the sentence in any other."""
+    """Return what the file of a language has for each English name: the sentence alone
+    in English, and the name with the sentence in any other."""
     suffix = "" if language == ENGLISH else f".{language}"
     file = resources.files(__package__).joinpath(f"starter_lists{suffix}.toml")
     data = tomllib.loads(file.read_text(encoding="utf-8"))

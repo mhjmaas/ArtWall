@@ -106,7 +106,7 @@ def test_an_entry_that_the_lists_have_is_left_out_and_the_others_are_kept(
     client: TestClient, scripts: list[Script], signac: str, may_use: bool, told: str
 ) -> None:
     """The task does not tell the Curator of one that is switched off."""
-    change(client, "styles", name="Neo-Impressionism", curator_may_use=may_use)
+    change(client, "styles", "Neo-Impressionism", curator_may_use=may_use)
     script = Script(
         [saving(new_styles=["neo-impressionism: Small dots.", POINTILLISM])]
     )

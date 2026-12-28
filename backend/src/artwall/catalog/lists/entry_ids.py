@@ -10,8 +10,9 @@ from typing import NamedTuple
 from artwall.artworks.origins import FILE
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.ids import Entry, Find, find_entries, insert_entry
-from artwall.catalog.lists.texts import EntryTexts, Text
+from artwall.artworks.texts import Text
+from artwall.catalog.lists.ids import Entry, Find, find_one, insert_entry
+from artwall.catalog.lists.texts import EntryTexts
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
 
@@ -20,6 +21,8 @@ class Own(NamedTuple):
     """An entry that a work or a saved search has already."""
 
     id: int
+    name: str
+    """As it shows."""
     taken_off: bool = False
     origin: str | None = None
     """As the catalog keeps it."""
@@ -34,15 +37,15 @@ class EntryIds:
     def __init__(
         self,
         connection: sqlite3.Connection,
-        own: Iterable[tuple[ListName, str, Own]] = (),
+        own: Iterable[tuple[ListName, Own]] = (),
         find: Find | None = None,
     ) -> None:
-        """Take the entries that it has, with the keys of the names that they show, and
-        what finds an entry when that is not by the name that a user gave."""
+        """Take the entries that it has, and what finds an entry when that is not by the
+        name that a user gave."""
         self._connection = connection
         self._own: defaultdict[tuple[ListName, str], list[Own]] = defaultdict(list)
-        for list_name, key, one in own:
-            self._own[list_name, key].append(one)
+        for list_name, one in own:
+            self._own[list_name, name_key(one.name)].append(one)
         self._find = find or self._find_given
         self._ids: dict[tuple[ListName, str], int] = {}
 
@@ -50,9 +53,9 @@ class EntryIds:
     def of_work(cls, connection: sqlite3.Connection, work: int) -> EntryIds:
         """Tell the IDs for a work that is stored again, by its number."""
         rows = connection.execute(
-            "SELECT list_name, name_key, id, taken_off, origin FROM artwork_entries"
+            "SELECT list_name, id, name, taken_off, origin FROM artwork_entries"
             " JOIN list_entries ON id = entry_id WHERE work = :work"
-            " UNION ALL SELECT list_name, name_key, id, 0, NULL FROM list_entries"
+            " UNION ALL SELECT list_name, id, name, 0, NULL FROM list_entries"
             " WHERE id IN (SELECT style_id FROM artworks WHERE number = :work"
             " UNION SELECT style_id FROM missing_artworks WHERE number = :work)",
             {"work": work},
@@ -60,29 +63,37 @@ class EntryIds:
         return cls(
             connection,
             (
-                (list_name, key, Own(entry_id, bool(taken_off), origin))
-                for list_name, key, entry_id, taken_off, origin in rows
+                (list_name, Own(entry_id, name, bool(taken_off), origin))
+                for list_name, entry_id, name, taken_off, origin in rows
             ),
         )
 
     def having(self, list_name: ListName, name: str) -> list[Own]:
-        """Return the entries that a name stands for when something has them now. One that
-        a user took off before is the first to be meant again."""
-        own = self._own[list_name, name_key(name)]
+        """Return the entries that a name stands for when something has them now. One
+        that a user took off before is the first to be meant again."""
+        own = self._own_called(list_name, name)
         there = [one for one in own if not one.taken_off]
-        return there or own[:1] or [Own(self._find_or_add(list_name, name))]
+        return there or own[:1] or [self._new(list_name, name)]
 
     def without(self, list_name: ListName, name: str) -> list[Own]:
         """Return the entries that a name stands for when a user took it off."""
-        own = self._own[list_name, name_key(name)]
-        return own or [Own(self._find_or_add(list_name, name))]
+        return self._own_called(list_name, name) or [self._new(list_name, name)]
 
     def taken_off(self, list_name: ListName, name: str) -> list[Own]:
         """Return the entries of this name that a user took off already."""
         return [one for one in self._own[list_name, name_key(name)] if one.taken_off]
 
+    def _own_called(self, list_name: ListName, name: str) -> list[Own]:
+        """Return the entries that it has of a name. Of two whose names only differ in
+        letter case, that is the one that is spelled so."""
+        own = self._own[list_name, name_key(name)]
+        return [one for one in own if one.name == name] or own
+
+    def _new(self, list_name: ListName, name: str) -> Own:
+        return Own(self._find_or_add(list_name, name), name)
+
     def _find_given(self, list_name: ListName, name: str) -> Entry | None:
-        return find_entries(self._connection, list_name, [name]).get(name_key(name))
+        return find_one(self._connection, list_name, name)
 
     def _find_or_add(self, list_name: ListName, name: str) -> int:
         """Return the ID of the entry with this name. A new name gets an entry that no

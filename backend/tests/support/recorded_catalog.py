@@ -81,7 +81,7 @@ def _record(folder: Path) -> None:
     from artwall.core.config import Settings
     from support.client import wait_for_initial_scan
     from support.edit_requests import save
-    from support.list_requests import add, change, remove, rename, search
+    from support.list_requests import add, change, combine, remove, rename, search
 
     # A copy, because Artwall puts its thumbnails beside the art.
     art, data_dir = folder / "art", folder / "data"
@@ -114,10 +114,10 @@ def _record(folder: Path) -> None:
         save(client, {"tags": ["evening", "night", "oil", "snow"]}, SKY)
         save(client, {"tags": ["evening", "night", "snow"]}, SKY)
         rename(client, "tags", "evening", "Dusk")
-        rename(client, "tags", "night", "Dusk", combine=True)
+        combine(client, "tags", "night", "Dusk")
         remove(client, "tags", "snow")
         add(client, "tags", "Clouds")
-        change(client, "tags", name="Clouds", description="Any sky with clouds")
+        change(client, "tags", "Clouds", description="Any sky with clouds")
         add(client, "collections", "Old name")
         rename(client, "collections", "Old name", "New name")
         remove(client, "styles", "Cubism")

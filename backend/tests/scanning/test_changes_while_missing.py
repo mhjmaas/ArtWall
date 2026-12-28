@@ -17,7 +17,7 @@ from support.curator_runs import mark_folders
 from support.edit_requests import BLUE_RAY, detail, save
 from support.file_name_requests import hang_named, named, switch
 from support.files import make_image
-from support.list_requests import entry, lists, names, remove, rename
+from support.list_requests import combine, entry, lists, names, remove, rename
 
 
 @contextmanager
@@ -45,7 +45,7 @@ def test_names_that_changed_in_the_lists_changed_on_missing_art_too(
     save(client, {"tags": ["Regattas", "Rowing", "Ships"]}, BLUE_RAY)
     with lent_out(client, art_root, BLUE_RAY):
         rename(client, "tags", "Regattas", "Sailing")
-        rename(client, "tags", "Rowing", "Sailing", combine=True)
+        combine(client, "tags", "Rowing", "Sailing")
         remove(client, "tags", "Ships")
         rename(client, "collections", "Quiet", "Calm")
         remove(client, "styles", "Cubism")

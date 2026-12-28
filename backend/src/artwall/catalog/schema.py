@@ -5,7 +5,7 @@ from __future__ import annotations
 import sqlite3
 from pathlib import Path
 
-from artwall.catalog.lists.entries import add_starter_entries
+from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.upgrades.steps import (
     OLDEST_STRUCTURE,
     refuse_newer,

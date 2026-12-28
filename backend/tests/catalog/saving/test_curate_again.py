@@ -223,7 +223,8 @@ def test_a_tag_that_the_curator_may_not_use_any_more_stays(tmp_path: Path) -> No
     catalog.save_curation(
         one, Curation("curated", "Tagged.", tags={"harbour": CURATOR, "boats": CURATOR})
     )
-    catalog.lists.describe("tag", "harbour", curator_may_use=False)
+    [harbour] = (tag for tag in catalog.lists.lists()["tag"] if tag.name == "harbour")
+    catalog.lists.describe("tag", harbour.id, curator_may_use=False)
 
     catalog.save_curation(
         one,

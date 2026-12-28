@@ -1,5 +1,5 @@
-"""Two entries of a list that show the same name, because a translation of one is the name
-of the other."""
+"""Two entries of a list that show the same name, because a translation of one is the
+name of the other."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.client import rescan
 from support.edit_requests import detail, save
 from support.files import make_image
@@ -26,6 +27,7 @@ from support.list_requests import (
     search,
     total,
 )
+from support.told_codes import refused_fields
 
 SUNSET, DAWN = "Albums/Sunset_One.jpg", "Albums/Dawn.jpg"
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
@@ -120,3 +122,55 @@ def test_two_entries_of_one_name_are_two_groups(twins: TestClient) -> None:
     assert len({one["key"] for one in both}) == 2
     options = twins.get("/api/art/options").json()["tags"]
     assert [one["count"] for one in options if one["name"] == "haven"] == [2, 2]
+
+
+def test_one_of_two_tags_can_be_taken_off_when_their_capitals_differ(
+    twins: TestClient,
+) -> None:
+    client = twins
+    speak(client, "nl")
+    own = [one["id"] for one in lists(client)["tags"] if one["name"] == "haven"][1]
+    named = {"id": own, "to": "Haven"}
+    client.post("/api/lists/tags/rename", json=named).raise_for_status()
+    assert detail(client, BLUE_RAY)["tags"] == ["haven", "Haven"]
+
+    save(client, {"tags": ["Haven"]}, BLUE_RAY)
+
+    assert detail(client, BLUE_RAY)["tags"] == ["Haven"]
+    assert detail(client, BLUE_RAY)["removed_tags"] == ["haven"]
+    speak(client, "en")
+    assert detail(client, BLUE_RAY)["tags"] == ["Our harbour"]
+
+
+def test_each_of_two_is_changed_and_removed_by_its_id(twins: TestClient) -> None:
+    client = twins
+    speak(client, "nl")
+    dock, ours = (one["id"] for one in lists(client)["tags"] if one["name"] == "haven")
+
+    about = {"id": ours, "description": "Alleen van ons."}
+    client.patch("/api/lists/tags", json=about).raise_for_status()
+    said = {one["id"]: one["description"] for one in lists(client)["tags"]}
+    assert said[ours] == "Alleen van ons." != said[dock]
+
+    client.delete("/api/lists/tags", params={"id": ours}).raise_for_status()
+
+    speak(client, "en")
+    assert detail(client, BLUE_RAY)["tags"] == ["dock"]
+    assert detail(client, DAWN)["tags"] == []
+    assert "Our harbour" not in names(lists(client), "tags")
+
+
+def test_two_of_one_name_can_be_combined(twins: TestClient) -> None:
+    client = twins
+    speak(client, "nl")
+    dock, ours = (one["id"] for one in lists(client)["tags"] if one["name"] == "haven")
+    itself = client.post("/api/lists/tags/combine", json={"id": dock, "into": dock})
+    assert refused_fields(itself) == {"into": told("not-accepted")}
+
+    both = {"id": ours, "into": dock}
+    client.post("/api/lists/tags/combine", json=both).raise_for_status()
+
+    assert names(lists(client), "tags").count("haven") == 1
+    assert total(client, tag="haven") == 3
+    speak(client, "en")
+    assert detail(client, DAWN)["tags"] == ["dock"]

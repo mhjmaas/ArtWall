@@ -11,8 +11,8 @@ import type { Refused } from "./useRefused";
 interface ListNamesProps {
   list: ListName;
   entries: ListEntry[];
-  /** The key of the name that is chosen. */
-  chosen: string | null;
+  /** The ID of the entry that is chosen. */
+  chosen: number | null;
   onChoose: (entry: ListEntry) => void;
   /** Add a name that the list does not have yet, and tell whether it was added. */
   onAdd: (name: string) => Promise<boolean>;
@@ -68,10 +68,10 @@ export default function ListNames({
       {entries.length > 0 ? (
         <ul className="list-names" aria-label={words.names[list]}>
           {entries.map((entry) => (
-            <li key={nameKey(entry.name)}>
+            <li key={entry.id}>
               <button
                 type="button"
-                aria-pressed={nameKey(entry.name) === chosen}
+                aria-pressed={entry.id === chosen}
                 onClick={() => onChoose(entry)}
               >
                 <span className="list-name">

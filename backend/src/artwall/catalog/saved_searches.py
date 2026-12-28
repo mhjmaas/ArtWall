@@ -20,7 +20,7 @@ from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.lists.entry_ids import EntryIds, Own
-from artwall.catalog.lists.ids import Entry, find_entries, names_of_entries
+from artwall.catalog.lists.ids import Entry, find_one, names_of_entries
 from artwall.catalog.lists.in_searches import (
     EntriesToFilter,
     encode_ids,
@@ -118,15 +118,14 @@ def _once(names: Iterable[str]) -> list[str]:
 
 
 def _entry_ids(connection: sqlite3.Connection, name: str) -> EntryIds:
-    """Return what tells the entries that names in a saved search mean. One that is there
-    already keeps those that it has."""
+    """Return what tells the entries that names in a saved search mean. One that is
+    there already keeps those that it has."""
 
     def find(list_name: ListName, given: str) -> Entry | None:
-        found = find_entries(connection, list_name, [given], with_earlier=True)
-        return found.get(name_key(given))
+        return find_one(connection, list_name, given, with_earlier=True)
 
     own = connection.execute(
-        "SELECT list_name, name_key, id FROM list_entries WHERE id IN ("
+        "SELECT list_name, id, name FROM list_entries WHERE id IN ("
         "SELECT value FROM saved_searches, json_each(styles) WHERE saved_searches.name"
         " = :name UNION SELECT value FROM saved_searches, json_each(tags)"
         " WHERE saved_searches.name = :name UNION SELECT value FROM saved_searches,"
@@ -135,7 +134,7 @@ def _entry_ids(connection: sqlite3.Connection, name: str) -> EntryIds:
     ).fetchall()
     return EntryIds(
         connection,
-        ((list_name, key, Own(entry_id)) for list_name, key, entry_id in own),
+        ((list_name, Own(entry_id, shown)) for list_name, entry_id, shown in own),
         find,
     )
 

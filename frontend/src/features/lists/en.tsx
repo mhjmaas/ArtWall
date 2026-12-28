@@ -3,6 +3,9 @@ import { english } from "@/lib/language/writing";
 import type { ListEntry, ListName } from "./api";
 import type { Replacement } from "./proposalApi";
 
+/** What a message can tell of an entry: all but its ID, which no user sees. */
+type ToldEntry = Omit<ListEntry, "id">;
+
 const { all, allCounted, counted, number, plural } = english;
 
 const works = { one: "work", other: "works" };
@@ -66,7 +69,7 @@ export const en = {
     descriptionExample: "Say it in a sentence, as you would to a person.",
     curatorMayUse: "The Curator may use it",
     /** What the switch of an entry does. */
-    switched: ({ curator_may_use, from_files }: ListEntry): string => {
+    switched: ({ curator_may_use, from_files }: ToldEntry): string => {
       if (curator_may_use) {
         return "It adds works that fit.";
       }
@@ -81,7 +84,7 @@ export const en = {
     },
   },
   questions: {
-    remove: (list: ListName, entry: ListEntry): Question => {
+    remove: (list: ListName, entry: ToldEntry): Question => {
       const uses = [
         entry.count > 0 && `on ${counted(entry.count, works)}`,
         entry.searches > 0 && `in ${counted(entry.searches, searches)}`,
@@ -94,7 +97,7 @@ export const en = {
         cancel: "Cancel",
       };
     },
-    combine: (entry: ListEntry, into: ListEntry): Question => {
+    combine: (entry: ToldEntry, into: ToldEntry): Question => {
       const uses = allCounted(
         [entry.count, works],
         [entry.searches, searches],

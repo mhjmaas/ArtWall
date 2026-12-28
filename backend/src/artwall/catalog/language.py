@@ -1,8 +1,8 @@
 """The language that the catalog shows its names in.
 
-The choice itself is in a file of its own, which language_choice keeps. The catalog has it
-too, so that whoever reads a snapshot gets the names, their order, and the language from
-the same transaction.
+The choice itself is in a file of its own, which language_choice keeps. The catalog has
+it too, so that whoever reads a snapshot gets the names, their order, and the language
+from the same transaction.
 """
 
 from __future__ import annotations

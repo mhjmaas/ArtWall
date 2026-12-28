@@ -3,26 +3,32 @@
 from __future__ import annotations
 
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import get_args
 
-from artwall.artworks.origins import CURATOR, USER, Origin
+from artwall.artworks.origins import USER, Origin
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName, StarterEntry, starter_entries
+from artwall.artworks.starter_lists import ListName
+from artwall.artworks.texts import Text, combined, with_text
 from artwall.catalog.language import shown_language
-from artwall.catalog.lists.ids import Entry, find_entries, go_on_as, insert_entry
+from artwall.catalog.lists.ids import (
+    Entry,
+    find_entries,
+    find_one,
+    find_shown,
+    find_unlisted,
+    go_on_as,
+    insert_entry,
+    names_of_entries,
+)
 from artwall.catalog.lists.texts import (
     EntryTexts,
-    Text,
-    change_text,
     read_texts,
-    starter_texts,
-    take_over,
+    replace_texts,
 )
 from artwall.core.text import tidy_name
-from artwall.languages.offered import NOT_KNOWN
 
 LIST_NAMES: tuple[ListName, ...] = get_args(ListName)
 
@@ -31,9 +37,11 @@ LIST_NAMES: tuple[ListName, ...] = get_args(ListName)
 class ListEntry:
     """A style, tag, or collection to choose from, with how much uses it."""
 
+    id: int
     name: str
-    # Every other name that means it, such as those in other languages.
-    also_called: tuple[str, ...]
+    # The keys of the names that mean it, in any language. None when the name that it
+    # shows means another entry, because then nobody can tell the two apart by name.
+    meant_by: tuple[str, ...]
     # What belongs here, in a sentence; empty when the user has not said.
     description: str
     curator_may_use: bool
@@ -44,16 +52,8 @@ class ListEntry:
 
 
 def by_any_name(entries: Iterable[ListEntry]) -> dict[str, ListEntry]:
-    """Return entries of one list by the keys of all their names. The name that an entry
-    shows goes before one that another has in a language that does not show."""
-    entries = list(entries)
-    found: dict[str, ListEntry] = {}
-    for entry in entries:
-        found.setdefault(name_key(entry.name), entry)
-    for entry in entries:
-        for name in entry.also_called:
-            found.setdefault(name_key(name), entry)
-    return found
+    """Return entries of one list by the keys of the names that mean them."""
+    return {key: entry for entry in entries for key in entry.meant_by}
 
 
 def forget_earlier_name(
@@ -76,9 +76,11 @@ def add_entry(
     description: str = "",
     from_files: bool = False,
     by_user: bool = False,
+    beside_hidden: bool = False,
 ) -> bool:
     """Add a name to a list unless one of its entries has it in any language, and tell
-    whether it did.
+    whether it did. Whoever sees the list can add a name beside_hidden ones: then only
+    one that an entry shows is there already.
 
     A name from the files starts switched off, so that only the user adds works to
     it. One that a user made is theirs, which a proposal of the Curator never undoes.
@@ -87,13 +89,16 @@ def add_entry(
     """
     if not name_key(name):
         return False
-    known = find_entries(connection, list_name, [name]).get(name_key(name))
-    if known is not None and known.listed:
+    find = find_shown if beside_hidden else find_entry
+    if find(connection, list_name, name) is not None:
         return False
+    known = find_unlisted(connection, list_name, name)
     texts = EntryTexts({language: Text(tidy_name(name), origin)})
     if description:
         texts.sentences[language] = Text(description, origin)
-    _list(connection, list_name, texts, known, from_files=from_files, by_user=by_user)
+    add_texts_to_list(
+        connection, list_name, texts, known, from_files=from_files, by_user=by_user
+    )
     return True
 
 
@@ -101,10 +106,12 @@ def list_again(
     connection: sqlite3.Connection, list_name: ListName, known: Entry
 ) -> None:
     """List an entry that no list shows, because a work has it, with all its names."""
-    _list(connection, list_name, EntryTexts(), known, from_files=list_name != "style")
+    add_texts_to_list(
+        connection, list_name, EntryTexts(), known, from_files=list_name != "style"
+    )
 
 
-def _list(
+def add_texts_to_list(
     connection: sqlite3.Connection,
     list_name: ListName,
     texts: EntryTexts,
@@ -117,7 +124,8 @@ def _list(
     one, which takes over the names in the languages that it lacks."""
     if known is not None:
         names = read_texts(connection, [known.id])[known.id].names
-        texts.names.update(take_over(texts.names, names))
+        chosen = shown_language(connection)
+        texts = EntryTexts(combined(texts.names, names, chosen), texts.sentences)
     added = insert_entry(
         connection,
         list_name,
@@ -134,50 +142,21 @@ def _list(
             forget_earlier_name(connection, list_name, one.text)
 
 
-def add_starter_entries(connection: sqlite3.Connection) -> int:
-    """Add the starter entries of which a list has none of the names, and return how many
-    there were."""
-    return sum(
-        add_starter_entry(connection, list_name, starter)
-        for list_name, entries in starter_entries().items()
-        for starter in entries
-    )
-
-
-def add_starter_entry(
-    connection: sqlite3.Connection,
-    list_name: ListName,
-    starter: StarterEntry,
-    description: str | None = None,
-) -> bool:
-    """Add a starter entry with its names in every language, unless the list has one of
-    them, and tell whether it did. With another description than its own, it says that in
-    the language of the catalog alone."""
-    found = find_entries(connection, list_name, starter.names.values())
-    if any(one.listed for one in found.values()):
-        return False
-    is_own = description is None or description in starter.sentences.values()
-    texts = starter_texts(starter, with_sentences=is_own)
-    if description and not is_own:
-        texts.sentences[shown_language(connection)] = Text(description, CURATOR)
-    _list(connection, list_name, texts, next(iter(found.values()), None))
-    return True
-
-
 def read_entries(
     connection: sqlite3.Connection, works: Counter[int], searches: Counter[int]
 ) -> dict[ListName, list[ListEntry]]:
     """Return the entries of every list in the order of their names, with how many
     artworks and saved searches have each, by its ID."""
     lists: dict[ListName, list[ListEntry]] = {name: [] for name in LIST_NAMES}
-    texts = read_texts(connection)
+    meant_by = _names_that_mean(connection)
     for row in connection.execute(
         "SELECT * FROM list_entries WHERE listed ORDER BY name_key, id"
     ):
         lists[row["list_name"]].append(
             ListEntry(
+                id=row["id"],
                 name=row["name"],
-                also_called=_other_names(texts[row["id"]], row["name_key"]),
+                meant_by=meant_by.get(row["id"], ()),
                 description=row["description"],
                 curator_may_use=bool(row["curator_may_use"]),
                 from_files=bool(row["from_files"]),
@@ -188,14 +167,26 @@ def read_entries(
     return lists
 
 
-def _other_names(texts: EntryTexts, shown: str) -> tuple[str, ...]:
-    """Return the names that mean an entry beside the one that shows. One whose language
-    is not known only tells what it was called before."""
-    return tuple(
-        one.text
-        for language, one in texts.names.items()
-        if language != NOT_KNOWN and name_key(one.text) != shown
-    )
+def _names_that_mean(connection: sqlite3.Connection) -> dict[int, tuple[str, ...]]:
+    """Return the keys of the names that mean each entry, by its ID."""
+    found: defaultdict[int, list[str]] = defaultdict(list)
+    for list_name in LIST_NAMES:
+        names = [
+            name
+            for (name,) in connection.execute(
+                "SELECT DISTINCT text FROM entry_texts JOIN list_entries"
+                " ON id = entry_id WHERE part = 'name' AND listed AND list_name = ?",
+                (list_name,),
+            )
+        ]
+        for key, entry in find_entries(connection, list_name, names).items():
+            found[entry.id].append(key)
+    shown = names_of_entries(connection, found)
+    return {
+        entry_id: tuple(keys)
+        for entry_id, keys in found.items()
+        if name_key(shown[entry_id]) in keys
+    }
 
 
 def switched_off(connection: sqlite3.Connection) -> dict[ListName, set[str]]:
@@ -213,8 +204,19 @@ def find_entry(
     connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> Entry | None:
     """Return the entry that a list shows for a name, or None if it is not there."""
-    found = find_entries(connection, list_name, [name]).get(name_key(name))
+    found = find_one(connection, list_name, name)
     return found if found is not None and found.listed else None
+
+
+def entry_with_id(
+    connection: sqlite3.Connection, list_name: ListName, entry_id: int
+) -> Entry | None:
+    """Return the entry that a list shows by its ID, or None if it is not there."""
+    row = connection.execute(
+        "SELECT id, name FROM list_entries WHERE id = ? AND list_name = ? AND listed",
+        (entry_id, list_name),
+    ).fetchone()
+    return None if row is None else Entry(row["id"], row["name"], True)
 
 
 def entry_names(connection: sqlite3.Connection, list_name: ListName) -> dict[int, str]:
@@ -253,8 +255,9 @@ def say(
     (shown,) = connection.execute(
         "SELECT description FROM list_entries WHERE id = ?", (entry_id,)
     ).fetchone()
-    if description != shown:
-        language = shown_language(connection)
-        change_text(
-            connection, entry_id, "sentence", language, Text(description, origin)
-        )
+    if description == shown:
+        return
+    texts = read_texts(connection, [entry_id])[entry_id]
+    language = shown_language(connection)
+    sentences = with_text(texts.sentences, language, Text(description, origin))
+    replace_texts(connection, entry_id, EntryTexts(texts.names, sentences))

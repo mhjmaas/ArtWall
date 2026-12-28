@@ -1,4 +1,5 @@
-"""What becomes of the names and sentences of a catalog from before each had a language."""
+"""What becomes of the names and sentences of a catalog from before each had a
+language."""
 
 from __future__ import annotations
 
@@ -87,7 +88,8 @@ def test_starter_entries_get_their_dutch_unless_a_user_changed_them(
 def test_an_own_tag_with_the_dutch_name_stays_beside_the_starter_entry(
     settings: Settings, old: sqlite3.Connection
 ) -> None:
-    """Each work, also a missing one, and each saved search keeps the one that it has."""
+    """Each work, also a missing one, and each saved search keeps the one that it
+    has."""
     [harbour] = old.execute(
         "SELECT id FROM list_entries WHERE name = 'harbour'"
     ).fetchone()

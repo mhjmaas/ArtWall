@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { nameKey } from "@/lib/searchText";
 import type { Told } from "@/lib/told";
 import type { ListEntry, ListName } from "./api";
 
@@ -18,9 +17,9 @@ export interface Typed {
 export const placeToAdd = (list: ListName) => `${list} add`;
 export const placeOf = (
   list: ListName,
-  { name }: ListEntry,
+  { id }: ListEntry,
   field: TypedField,
-) => `${list} ${field} ${nameKey(name)}`;
+) => `${list} ${field} ${id}`;
 
 /** Something typed that was not accepted. It stays in its field until it is corrected. */
 export interface Refused {

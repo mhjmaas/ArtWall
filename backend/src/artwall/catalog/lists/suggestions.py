@@ -134,6 +134,7 @@ def add_suggestion(
         origin=CURATOR,
         description=row["description"],
         by_user=True,
+        beside_hidden=True,
     )
     entry = find_entry(connection, list_name, row["name"])
     if entry is not None:

@@ -3,10 +3,13 @@ API: what shows, and what a name means."""
 
 from __future__ import annotations
 
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from artwall.catalog.lists.entries import by_any_name
 from artwall.catalog.saving.curation import Suggested
 from artwall.core.codes import told
 from support.client import ClientFactory, rescan
@@ -14,10 +17,12 @@ from support.edit_requests import USER, detail, save
 from support.files import describe_sunset, make_image
 from support.language_requests import speak
 from support.list_requests import (
+    add,
     by_curator,
     change,
     curate,
     entry,
+    id_of,
     lists,
     names,
     remove,
@@ -34,7 +39,7 @@ BLUE_RAY = "Albums/Nested/Blue-Ray.png"
 def test_the_lists_follow_the_language_and_back(client: TestClient) -> None:
     """With the same counts, switches, and works, and sorted by what they show."""
     save(client, {"tags": ["harbour", "Picnics"], "style": "Baroque"})
-    change(client, "tags", name="harbour", curator_may_use=False)
+    change(client, "tags", "harbour", curator_may_use=False)
     english = lists(client)
 
     speak(client, "nl")
@@ -67,7 +72,7 @@ def test_a_name_in_a_form_is_understood_in_any_language(client: TestClient) -> N
     assert (work["tags"], work["style"]) == (["haven", "landschap"], "Barok")
     save(client, {"tags": ["landscape", "harbour", "haven"]})
     assert detail(client)["tags"] == ["landschap", "haven"]
-    response = client.post("/api/lists/tags", json={"name": "harbour"})
+    response = client.post("/api/lists/tags", json={"name": "HAVEN"})
     assert response.json()["detail"] == told("tag-exists", name="haven")
 
 
@@ -156,3 +161,49 @@ def test_filters_and_saved_searches_find_the_same_in_every_language(
     assert (water["tags"], water["styles"]) == (["haven"], ["Barok"])
     speak(client, "en")
     assert total(client, tag="haven", style="Barok") == 1
+
+
+def test_a_name_that_nobody_sees_never_stands_in_the_way(client: TestClient) -> None:
+    """Whoever adds or renames in Settings sees the list. The new entry goes first then,
+    because it shows the name."""
+    save(client, {"tags": ["flowers"]})
+    found = add(client, "tags", "bloemen")
+    assert {"flowers", "bloemen"} <= set(names(found, "tags"))
+    rename(client, "tags", "winter", "haven")
+
+    save(client, {"tags": ["bloemen", "haven"]}, DAWN)
+
+    assert detail(client, DAWN)["tags"] == ["bloemen", "haven"]
+    assert total(client, tag="flowers") == total(client, tag="bloemen") == 1
+    assert entry(lists(client), "tags", "harbour")["count"] == 0
+
+
+def test_the_curator_is_checked_against_the_entry_that_is_saved(
+    client: TestClient,
+) -> None:
+    """Of two that a name can mean, the one that has it in the chosen language."""
+    add(client, "tags", "beer")
+    add(client, "tags", "bear")
+    drink, bear = (id_of(client, "tags", name) for name in ("beer", "bear"))
+    speak(client, "nl")
+    rename(client, "tags", "bear", "een beer")
+    settings = client.app.state.settings  # type: ignore[attr-defined]
+    with closing(sqlite3.connect(settings.data_dir / "catalog.sqlite3")) as connection:
+        # What only a translation can do while the other one shows its name.
+        connection.execute(
+            "UPDATE entry_texts SET text = 'beer', name_key = 'beer'"
+            " WHERE text = 'een beer'"
+        )
+        connection.execute(
+            "UPDATE list_entries SET name = 'beer', name_key = 'beer'"
+            " WHERE name = 'een beer'"
+        )
+        connection.commit()
+    catalog = client.app.state.catalog  # type: ignore[attr-defined]
+    listed = by_any_name(catalog.lists.lists()["tag"])
+
+    curate(client, DAWN, tags=by_curator("beer"))
+
+    counts = {one["id"]: one["count"] for one in lists(client)["tags"]}
+    assert counts[listed["beer"].id] == counts[bear] == 1
+    assert counts[drink] == 0

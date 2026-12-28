@@ -7,6 +7,7 @@ import { inPlainWords } from "@/lib/told";
 import {
   addEntry,
   bringBackStarterLists,
+  combineEntries,
   describeEntry,
   removeEntry,
   removeUnused,
@@ -26,6 +27,7 @@ import ProposalReview from "./ProposalReview";
 import ProposeOffer from "./ProposeOffer";
 import { addSuggestion, confirmProposal } from "./proposalApi";
 import Suggestions from "./Suggestions";
+import { useChosen } from "./useChosen";
 import { useLists } from "./useLists";
 import type { ProposingState } from "./useProposing";
 import { placeOf, placeToAdd, useRefused, type Typed } from "./useRefused";
@@ -72,8 +74,7 @@ export default function ListsPanel({
   const state = useLists();
   const refused = useRefused();
   const [list, setList] = useState<ListName>("styles");
-  // The key of the chosen entry of each list; the first one until a user chooses.
-  const [chosen, setChosen] = useState<Partial<Record<ListName, string>>>({});
+  const chosen = useChosen();
   const [asked, setAsked] = useState<Asked | null>(null);
   // Starts the form of the entry over, after a question about its name.
   const [formRound, setFormRound] = useState(0);
@@ -127,10 +128,7 @@ export default function ListsPanel({
   }
 
   const entries = lists[list];
-  const entry =
-    entries.find(({ name }) => nameKey(name) === chosen[list]) ?? entries[0];
-  const choose = (name: string) =>
-    setChosen((latest) => ({ ...latest, [list]: nameKey(name) }));
+  const entry = chosen.of(list, entries);
   const ask = (question: Asked["question"], confirm: () => void) =>
     setAsked({ question, confirm });
   const change = async (
@@ -161,20 +159,29 @@ export default function ListsPanel({
     refused.forget(place);
   };
 
+  const add = (name: string) => {
+    let added: ListEntry | undefined;
+    return change(
+      async () => {
+        const found = await addEntry(list, name);
+        added = found[list].find((one) => nameKey(one.name) === nameKey(name));
+        return found;
+      },
+      {
+        then: () => added && chosen.choose(list, added),
+        typed: { text: name, place: placeToAdd(list), field: "name" },
+      },
+    );
+  };
+
   const rename = (from: ListEntry, to: string) => {
     const other = entries.find(
       ({ name }) =>
         nameKey(name) === nameKey(to) && nameKey(name) !== nameKey(from.name),
     );
-    // The chosen entry follows its new name, unless the user chose another.
-    const follow = () =>
-      setChosen((latest) =>
-        latest[list] === undefined || latest[list] === nameKey(from.name)
-          ? { ...latest, [list]: nameKey(other?.name ?? to) }
-          : latest,
-      );
+    const follow = () => chosen.follow(list, from, other ?? from);
     if (!other) {
-      void change(() => renameEntry(list, from.name, to, false), {
+      void change(() => renameEntry(list, from, to), {
         then: follow,
         typed: { text: to, place: placeOf(list, from, "name"), field: "to" },
       });
@@ -182,7 +189,7 @@ export default function ListsPanel({
     }
     forget(placeOf(list, from, "name"));
     ask((questions) => questions.combine(from, other), () =>
-      void change(() => renameEntry(list, from.name, other.name, true), {
+      void change(() => combineEntries(list, from, other), {
         then: follow,
       }),
     );
@@ -224,14 +231,9 @@ export default function ListsPanel({
           key={list}
           list={list}
           entries={entries}
-          chosen={entry ? nameKey(entry.name) : null}
-          onChoose={({ name }) => choose(name)}
-          onAdd={(name) =>
-            change(() => addEntry(list, name), {
-              then: () => choose(name),
-              typed: { text: name, place: placeToAdd(list), field: "name" },
-            })
-          }
+          chosen={entry?.id ?? null}
+          onChoose={(one) => chosen.choose(list, one)}
+          onAdd={add}
           refused={refusedHere.add}
           onScratch={() =>
             ask(
@@ -247,13 +249,13 @@ export default function ListsPanel({
         />
         {entry && (
           <EntryForm
-            key={`${list} ${nameKey(entry.name)} ${formRound}`}
+            key={`${list} ${entry.id} ${nameKey(entry.name)} ${formRound}`}
             list={list}
             entry={entry}
             onRename={(to) => rename(entry, to)}
             onDescribe={(description) =>
               void change(
-                () => describeEntry(list, entry.name, { description }),
+                () => describeEntry(list, entry, { description }),
                 {
                   typed: {
                     text: description,
@@ -267,14 +269,14 @@ export default function ListsPanel({
             onForget={(field) => forget(placeOf(list, entry, field))}
             onSwitch={(curatorMayUse) =>
               void change(() =>
-                describeEntry(list, entry.name, {
+                describeEntry(list, entry, {
                   curator_may_use: curatorMayUse,
                 }),
               )
             }
             onRemove={() =>
               ask((questions) => questions.remove(list, entry), () =>
-                void change(() => removeEntry(list, entry.name)),
+                void change(() => removeEntry(list, entry)),
               )
             }
           />

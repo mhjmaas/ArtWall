@@ -15,10 +15,10 @@ from artwall.catalog.language import shown_language
 from artwall.catalog.lists.entries import (
     LIST_NAMES,
     add_entry,
-    add_starter_entry,
     say,
 )
 from artwall.catalog.lists.ids import find_entries, forget_unlisted
+from artwall.catalog.lists.starters import add_starter_again
 from artwall.catalog.lists.suggestions import (
     ProposedEntry,
     ProposedLists,
@@ -207,7 +207,7 @@ def replace_lists(connection: sqlite3.Connection, plan: Replacement) -> None:
 def _add(connection: sqlite3.Connection, list_name: ListName, one: Chosen) -> None:
     starter = find_starter(list_name, one.name)
     if starter is not None:
-        add_starter_entry(connection, list_name, starter, one.description)
+        add_starter_again(connection, list_name, starter, one.description)
         return
     # The user read it, and wants it in the list that shows in this language.
     add_entry(
@@ -217,4 +217,5 @@ def _add(connection: sqlite3.Connection, list_name: ListName, one: Chosen) -> No
         language=shown_language(connection),
         origin=CURATOR,
         description=one.description,
+        beside_hidden=True,
     )

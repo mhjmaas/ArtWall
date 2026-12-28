@@ -68,19 +68,19 @@ A scan that finds no art at all still fails, as above. Otherwise a drive that is
 Each style, tag, and collection is an entry with a hidden ID (`catalog/lists/`), and everything else points to that: a work has the ID of its style, and a row for each tag and collection, with its origin or that a user took it off. Saved searches have the IDs too.
 
 - **It has a name for each language**, and so has the sentence about what belongs there. What shows is the one in the chosen language, in English, in any other in the order of their codes, or last one whose language is not known. A switch of the language works out again what each entry shows, and writes no work. It is a new snapshot, so everything that is kept for one follows.
-- **A name is understood in any language**, in a form, a file, an address, and from the Curator. With Dutch chosen, the keyword "harbour" gives the tag that shows as "haven". When a name means two entries, the one that has it in the chosen language goes first, then one that shows it for want of another, and then the older one. A new name from a file is in a language that is not known.
+- **A name is understood in any language**, in a form, a file, an address, and from the Curator. With Dutch chosen, the keyword "harbour" gives the tag that shows as "haven". When a name means two entries, the one that has it in the chosen language goes first, then one that shows it for want of another, then one that a user called so before, and then the older one. A new name from a file is in a language that is not known.
 - **Two entries can show the same name**, when that of one is the translation of another. They stay two, and so do their groups on the wall. A work or a saved search never moves from one to the other when it is saved again.
 - **The starter entries** bring their names and sentences in every language. "Bring back the starter lists" adds one only when the list has none of its names.
 - **Renaming** changes only the entry, so it takes as long for one work as for all of them. It changes the name in the chosen language, and the others stay. What belongs there is changed or emptied in one language too.
 - **A translation is outdated** once the text that it was made from changes, unless a user typed it. It still shows.
-- **Combining** two entries moves what points to one to the other. A work that had both has it once. The entry that stays takes over only the names and sentences in languages that it lacks.
+- **Combining** two entries moves what points to one to the other. A work that had both has it once. The entry that stays takes over only the names and sentences in languages that it lacks, and keeps what it shows.
 - **Removing** takes the entry off every work and saved search, in every language. One that is added with the same name later is another entry, which those works do not have.
 - **A tag that a user took off stays off**, under all of its names, also those that it gets later, and also when its entry is removed and added again.
 - **Earlier names** lead to the entry, or to none when it was removed. New files with such a name follow it.
 - **An entry can be known without being in a list**, while a work, a saved search, or an earlier name still points to it: a tag that a user took off, one of a missing work that was removed as unused, or one that a saved search asks for before any work has it. It is listed once a work on the wall has it, and forgotten when nothing points to it any more.
 - **Names that only differ in capitals or spaces are one entry.** When new files spell a new name in several ways, the most used one becomes its name.
 
-The code above the catalog gets the names of the entries, and never an ID. A work also has a number inside the catalog, by which its tags and collections are kept. It stays the same when the file changes, goes missing, and returns, so a scan leaves them as they are.
+The code above the catalog gets the names of the entries. Only the lists in Settings have their IDs, to change the very entry that a user sees. A work also has a number inside the catalog, by which its tags and collections are kept. It stays the same when the file changes, goes missing, and returns, so a scan leaves them as they are.
 
 ### Details of new art
 

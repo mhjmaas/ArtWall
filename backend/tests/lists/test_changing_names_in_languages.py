@@ -1,5 +1,5 @@
-"""Renaming, describing, combining, and removing an entry that has a name in each language,
-through the API."""
+"""Renaming, describing, combining, and removing an entry that has a name in each
+language, through the API."""
 
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from support.language_requests import speak
 from support.list_requests import (
     add,
     change,
+    combine,
     entry,
     lists,
     names,
@@ -25,6 +26,7 @@ from support.list_requests import (
     search,
     total,
 )
+from support.proposing import chosen, confirmed, waiting
 
 SUNSET, DAWN = "Albums/Sunset_One.jpg", "Albums/Dawn.jpg"
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
@@ -107,18 +109,18 @@ def test_what_belongs_there_is_said_and_emptied_in_one_language(
     english = entry(lists(client), "tags", "harbour")["description"]
     speak(client, "nl")
 
-    found = change(client, "tags", name="haven", description="Boten aan de kade.")
+    found = change(client, "tags", "haven", description="Boten aan de kade.")
     assert entry(found, "tags", "haven")["description"] == "Boten aan de kade."
-    found = change(client, "tags", name="haven", description="")
+    found = change(client, "tags", "haven", description="")
     assert entry(found, "tags", "haven")["description"] == ""
     speak(client, "en")
     assert entry(lists(client), "tags", "harbour")["description"] == english
 
     # One that was emptied in English is not empty in Dutch, and one that was only said
     # in English shows there too.
-    change(client, "tags", name="evening", description="")
+    change(client, "tags", "evening", description="")
     add(client, "tags", "Kites")
-    change(client, "tags", name="Kites", description="In the air.")
+    change(client, "tags", "Kites", description="In the air.")
     speak(client, "nl")
     found = lists(client)
     assert entry(found, "tags", "avond")["description"].startswith("Schemering")
@@ -136,7 +138,7 @@ def test_a_translation_is_outdated_once_its_original_changes(
 
     rename(client, "tags", "evening", "Dusk")
     rename(client, "tags", "harbour", "Ports")
-    change(client, "tags", name="Ports", description="Ships.")
+    change(client, "tags", "Ports", description="Ships.")
 
     assert stored(settings, "Dusk")["name nl"] == ("Avonden", None, False)
     ports = stored(settings, "Ports")
@@ -152,10 +154,10 @@ def test_combining_takes_over_only_what_is_lacking(client: TestClient) -> None:
     """Every name of the one that goes still leads to the one that stays."""
     save(client, {"tags": ["harbour"]})
     save(client, {"tags": ["Quays"]}, BLUE_RAY)
-    change(client, "tags", name="Quays", description="Stone.")
+    change(client, "tags", "Quays", description="Stone.")
     search(client, "Water", tags=["harbour"])
 
-    found = rename(client, "tags", "harbour", "Quays", combine=True)
+    found = combine(client, "tags", "harbour", "Quays")
 
     assert entry(found, "tags", "Quays")["description"] == "Stone."
     speak(client, "nl")
@@ -167,14 +169,94 @@ def test_combining_takes_over_only_what_is_lacking(client: TestClient) -> None:
     assert total(client, tag="Quays") == total(client, tag="haven") == 2
 
 
+def test_combining_never_changes_what_shows(
+    client_factory: ClientFactory, art_root: Path
+) -> None:
+    """Nobody knows the language of a name from a file, and the starter entry has an
+    English one, which would go before it."""
+    describe_sunset(art_root, tags=["Quays"])
+    with client_factory() as client:
+        save(client, {"tags": ["harbour"]}, BLUE_RAY)
+
+        found = combine(client, "tags", "harbour", "Quays")
+
+        assert "harbour" not in names(found, "tags")
+        assert detail(client)["tags"] == detail(client, BLUE_RAY)["tags"] == ["Quays"]
+        speak(client, "nl")
+        assert detail(client)["tags"] == ["haven"]
+
+        # In Dutch, "Kites" shows for want of a Dutch name.
+        speak(client, "en")
+        add(client, "tags", "Kites")
+        change(client, "tags", "Kites", description="In the air.")
+        speak(client, "nl")
+        found = combine(client, "tags", "sneeuw", "Kites")
+        assert entry(found, "tags", "Kites")["description"] == "In the air."
+        assert "sneeuw" not in names(found, "tags")
+        speak(client, "en")
+        assert "Kites" in names(lists(client), "tags")
+
+
+def test_a_file_follows_the_former_name_before_a_translation(
+    client_factory: ClientFactory, art_root: Path
+) -> None:
+    """An own tag "haven" that was renamed keeps its files, though the starter entry is
+    called so in Dutch. Once that shows, it is the one that is seen."""
+    describe_sunset(art_root, tags=["Haven walk"])
+    with client_factory() as client:
+        path = client.app.state.settings.data_dir / "catalog.sqlite3"  # type: ignore
+        with closing(sqlite3.connect(path)) as connection:
+            # As the upgrade leaves a tag of a user beside the starter entry.
+            connection.execute(
+                "UPDATE entry_texts SET text = 'haven', name_key = 'haven'"
+                " WHERE text = 'Haven walk'"
+            )
+            connection.execute(
+                "UPDATE list_entries SET name = 'haven', name_key = 'haven'"
+                " WHERE name = 'Haven walk'"
+            )
+            connection.commit()
+        rename(client, "tags", "haven", "Quayside")
+
+        for number, name in enumerate(("Later", "Dutch")):
+            picture = art_root / "Albums" / f"{name}.jpg"
+            make_image(picture, (10, 200, number))
+            picture.with_suffix(".json").write_text(
+                '{"tags": ["haven"]}', encoding="utf-8"
+            )
+            rescan(client)
+            speak(client, "nl")
+        speak(client, "en")
+
+        assert detail(client, "Albums/Later.jpg")["tags"] == ["Quayside"]
+        assert detail(client, "Albums/Dutch.jpg")["tags"] == ["harbour"]
+
+
+def test_a_proposal_adds_what_it_says_beside_a_renamed_starter_entry(
+    client: TestClient,
+) -> None:
+    """The renamed one is still "haven" in Dutch, so the new one gets no Dutch name."""
+    rename(client, "tags", "harbour", "Quays")
+    save(client, {"tags": ["Quays"]})
+    waiting(client, tags=["harbour"])
+    kept = chosen({"tags": ["harbour"]})
+    changes = client.post("/api/lists/proposal/changes", json=kept).json()
+    assert changes["added"] == 1
+
+    found = confirmed(client, tags=["harbour"])
+
+    assert {"harbour", "Quays"} <= set(names(found, "tags"))
+    speak(client, "nl")
+    assert {"harbour", "haven"} <= set(names(lists(client), "tags"))
+
+
 def test_removing_takes_it_away_in_every_language(
     client: TestClient, art_root: Path
 ) -> None:
     save(client, {"tags": ["harbour", "winter"]})
     speak(client, "nl")
 
-    # By a name that does not show, as an open page of before a switch has it.
-    found = remove(client, "tags", "harbour")
+    found = remove(client, "tags", "haven")
 
     assert "haven" not in names(found, "tags")
     later = art_root / "Albums" / "Later.jpg"

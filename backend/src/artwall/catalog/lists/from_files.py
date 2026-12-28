@@ -1,7 +1,7 @@
 """The names of styles, tags, and collections that scanned files tell.
 
-A file has a name in some language, and nobody told which. It can also be one from before
-a user renamed, combined, or removed its entry."""
+A file has a name in some language, and nobody told which. It can also be one from
+before a user renamed, combined, or removed its entry."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, list_again
-from artwall.catalog.lists.ids import Entry, find_entries
+from artwall.catalog.lists.ids import Entry, find_one
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
 
@@ -42,15 +42,14 @@ class NamesFromFiles:
         """Return the entry that a name means, or None for a new one, and for one that
         was removed."""
         key = name_key(name)
-        found = find_entries(
-            self._connection, list_name, [name], with_earlier=True
-        ).get(key)
+        found = find_one(self._connection, list_name, name, with_earlier=True)
         if found is not None and found.listed and name_key(found.name) == key:
             return found
         return self._earlier.get((list_name, key), found)
 
     def is_removed(self, list_name: ListName, name: str) -> bool:
-        """Tell whether a user removed the entry of a name, so that the name goes too."""
+        """Tell whether a user removed the entry of a name, so that the name goes
+        too."""
         earlier = (list_name, name_key(name))
         return earlier in self._earlier and self.find(list_name, name) is None
 

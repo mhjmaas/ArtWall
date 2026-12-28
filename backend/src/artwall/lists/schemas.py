@@ -4,7 +4,14 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    ValidationInfo,
+    field_validator,
+)
 
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
@@ -45,7 +52,15 @@ def checked_description(value: object) -> str:
     return description
 
 
-class AboutInput(NameInput):
+class EntryInput(BaseModel):
+    """An entry by its ID, because two can have one name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: StrictInt
+
+
+class AboutInput(EntryInput):
     """What belongs in an entry, and whether the Curator may use it. What is left
     out stays as it is."""
 
@@ -58,16 +73,28 @@ class AboutInput(NameInput):
         return None if value is None else checked_description(value)
 
 
-class RenameInput(NameInput):
-    """A new name for an entry, and whether to combine it with one of that name."""
+class RenameInput(EntryInput):
+    """A new name for an entry."""
 
     to: str
-    combine: bool = False
 
     @field_validator("to", mode="before")
     @classmethod
     def _check_to(cls, value: object) -> str:
         return checked_name(value)
+
+
+class CombineInput(EntryInput):
+    """The entry that another one goes on as, by its ID."""
+
+    into: StrictInt
+
+    @field_validator("into")
+    @classmethod
+    def _check_into(cls, value: int, info: ValidationInfo) -> int:
+        if value == info.data.get("id"):
+            raise problem(told("not-accepted"))
+        return value
 
 
 class ChosenInput(NameInput):

@@ -14,9 +14,10 @@ from typing import NamedTuple
 
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, find_starter
+from artwall.artworks.texts import text_to_show
 from artwall.catalog.language import shown_language
 from artwall.catalog.lists.in_searches import ids_in_searches, replace_in_searches
-from artwall.catalog.lists.texts import EntryTexts, add_texts, text_to_show
+from artwall.catalog.lists.texts import EntryTexts, add_texts
 from artwall.languages.offered import NOT_KNOWN
 
 
@@ -44,13 +45,14 @@ def find_entries(
     decides it. Names that nothing has are left out. An entry can be one that no list
     shows.
 
-    When a name means two entries, one that a list shows goes first, then the one that has
-    the name in the language of the catalog, then one that shows it for want of another,
-    and then the older one.
+    When a name means two entries, one that a list shows goes first, then the one that
+    has the name in the language of the catalog, then one that shows it for want of
+    another, then one that was called so before, and then the older one.
 
-    A name whose language is not known no longer shows once the entry has another one. It
-    only tells what the entry was called before, so a user can give it to a new entry.
-    With_earlier finds the entry by such a name too, for what still asks for it."""
+    A name whose language is not known no longer shows once the entry has another one.
+    It only tells what the entry was called before, so a user can give it to a new
+    entry. With_earlier finds the entry by such a name too, for what still asks for
+    it."""
     keys = [name_key(name) for name in names]
     found: dict[str, Entry] = {}
     for key, entry_id, name, listed in connection.execute(
@@ -61,7 +63,7 @@ def find_entries(
         " AND (:with_earlier OR language != :not_known"
         " OR one.name_key = entry.name_key)"
         " ORDER BY listed DESC, language = :chosen DESC,"
-        " one.name_key = entry.name_key DESC, id",
+        " one.name_key = entry.name_key DESC, language = :not_known DESC, id",
         {
             "keys": json.dumps(keys),
             "list_name": list_name,
@@ -72,6 +74,41 @@ def find_entries(
     ):
         found.setdefault(key, Entry(entry_id, name, bool(listed)))
     return found
+
+
+def find_one(
+    connection: sqlite3.Connection,
+    list_name: ListName,
+    name: str,
+    *,
+    with_earlier: bool = False,
+) -> Entry | None:
+    """Return what one name means, or None when nothing has it."""
+    found = find_entries(connection, list_name, [name], with_earlier=with_earlier)
+    return found.get(name_key(name))
+
+
+def find_shown(
+    connection: sqlite3.Connection, list_name: ListName, name: str
+) -> Entry | None:
+    """Return the entry that a list shows under a name, or None when a user sees none,
+    also when one has the name in another language."""
+    found = find_one(connection, list_name, name)
+    # One that shows the name goes before all others.
+    is_shown = found and found.listed and name_key(found.name) == name_key(name)
+    return found if is_shown else None
+
+
+def find_unlisted(
+    connection: sqlite3.Connection, list_name: ListName, name: str
+) -> Entry | None:
+    """Return the entry of a name that no list shows, or None."""
+    row = connection.execute(
+        "SELECT id, name FROM list_entries JOIN entry_texts ON entry_id = id"
+        " WHERE entry_texts.name_key = ? AND list_name = ? AND NOT listed ORDER BY id",
+        (name_key(name), list_name),
+    ).fetchone()
+    return None if row is None else Entry(row["id"], row["name"], False)
 
 
 def find_ids(
@@ -146,8 +183,8 @@ def keys_of_entries(
 
 
 def go_on_as(connection: sqlite3.Connection, old: int, new: int) -> None:
-    """Let everything that points to an entry point to another one, and forget it with its
-    texts.
+    """Let everything that points to an entry point to another one, and forget it with
+    its texts.
 
     A work that has both keeps the first of the two, with its origin. One that has either
     forgets that the other was taken off."""

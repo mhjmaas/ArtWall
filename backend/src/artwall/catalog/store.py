@@ -397,8 +397,8 @@ class Catalog:
     def save_edit(self, artwork_id: str, edit: ArtworkEdit) -> ArtworkRecord | None:
         """Save what a user changed, and return the artwork, or None if unknown.
 
-        The file may have changed since, so a former Artwork ID will do. What is kept for
-        each snapshot is worked out again when it is next read.
+        The file may have changed since, so a former Artwork ID will do. What is kept
+        for each snapshot is worked out again when it is next read.
         """
         with self._saving() as connection:
             return save_edit(connection, artwork_id, edit)
@@ -414,8 +414,8 @@ class Catalog:
         """Save what the Curator found, and return the artwork, or None if unknown.
 
         Raises NotArtError for what is no art (any more). Without publish, the snapshot
-        stays until publish() is called, so that open walls follow many saves at a limited
-        rate.
+        stays until publish() is called, so that open walls follow many saves at a
+        limited rate.
         """
         with self._saving() as connection:
             return save_curation(

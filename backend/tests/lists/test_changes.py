@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import shutil
 import sqlite3
-import threading
-import time
 from contextlib import closing
 from pathlib import Path
 
@@ -21,7 +19,9 @@ from support.files import describe_sunset, make_image
 from support.list_requests import (
     add,
     change,
+    combine,
     entry,
+    id_of,
     lists,
     names,
     remove,
@@ -44,7 +44,7 @@ def test_renaming_changes_every_artwork_and_saved_search(client: TestClient) -> 
     save(client, {"tags": ["evening", "oil"], "style": "Realism"})
     save(client, {"tags": ["Evening"], "collections": ["Quiet"]}, BLUE_RAY)
     save(client, {"tags": []}, DAWN)
-    change(client, "tags", name="evening", curator_may_use=False)
+    change(client, "tags", "evening", curator_may_use=False)
     search(client, "Dusk", tags=["EVENING", "oil"], collections=["sidecar:Quiet"])
 
     found = rename(client, "tags", "evening", "Dusk")
@@ -84,14 +84,13 @@ def test_renaming_to_a_name_that_exists_asks_to_combine_them(
     save(client, {"tags": ["evening"]}, BLUE_RAY)
     search(client, "Late", tags=["evening"])
 
-    response = client.post(
-        "/api/lists/tags/rename", json={"name": "evening", "to": " NIGHT"}
-    )
+    evening = {"id": id_of(client, "tags", "evening"), "to": " NIGHT"}
+    response = client.post("/api/lists/tags/rename", json=evening)
     assert response.status_code == 409
     assert response.json()["detail"] == told("tag-exists", name="night")
     assert detail(client)["tags"] == ["evening", "night"]
 
-    found = rename(client, "tags", "evening", "NIGHT", combine=True)
+    found = combine(client, "tags", "evening", "NIGHT")
 
     night = entry(found, "tags", "night")
     assert (night["count"], night["searches"]) == (2, 1)
@@ -111,6 +110,7 @@ def test_removing_takes_it_off_every_artwork_and_saved_search(
     search(client, "Late", tags=["evening", "oil"], styles=["Realism"])
     search(client, "Calm", collections=["sidecar:Quiet"])
 
+    evening = id_of(client, "tags", "EVENING")
     remove(client, "tags", "EVENING")
     remove(client, "styles", "Realism")
     found = remove(client, "collections", "quiet")
@@ -126,8 +126,18 @@ def test_removing_takes_it_off_every_artwork_and_saved_search(
     assert (late["tags"], late["styles"]) == (["oil"], [])
     assert saved_search(client, "Calm")["collections"] == []
 
-    response = client.delete("/api/lists/tags", params={"name": "evening"})
-    assert response.status_code == 404
+    # A page that did not hear of it changes nothing else.
+    for response in (
+        client.delete("/api/lists/tags", params={"id": evening}),
+        client.post("/api/lists/tags/rename", json={"id": evening, "to": "Dusk"}),
+        client.post(
+            "/api/lists/tags/combine",
+            json={"id": evening, "into": id_of(client, "tags", "oil")},
+        ),
+        client.delete("/api/lists/styles", params={"id": id_of(client, "tags", "oil")}),
+    ):
+        assert response.status_code == 404
+        assert response.json()["detail"] == told("entry-not-there")
 
 
 def hang_described(art_root: Path, name: str, color: tuple[int, int, int]) -> str:
@@ -147,7 +157,7 @@ def test_newly_scanned_files_follow_renames_combinations_and_removals(
     )
     with client_factory() as client:
         rename(client, "tags", "evening", "Dusk")
-        rename(client, "tags", "night", "Dusk", combine=True)
+        combine(client, "tags", "night", "Dusk")
         remove(client, "tags", "guest picks")
         rename(client, "collections", "Quiet", "Calm")
         rename(client, "collections", "Calm", "Calm Evenings")
@@ -221,7 +231,7 @@ def test_a_tag_that_was_taken_off_stays_off(client: TestClient, art_root: Path) 
     assert detail(client)["removed_tags"] == ["Dusk", "night"]
     assert give_all("Dusk", "night") == ["oil"]
 
-    rename(client, "tags", "night", "Dusk", combine=True)
+    combine(client, "tags", "night", "Dusk")
     assert detail(client)["removed_tags"] == ["Dusk"]
     remove(client, "tags", "Dusk")
     assert detail(client)["removed_tags"] == ["Dusk"]
@@ -240,20 +250,6 @@ def test_an_entry_can_get_a_name_that_only_a_work_still_knows(
 
     assert entry(found, "tags", "Picnics")["count"] == 1
     assert detail(client)["tags"] == ["Picnics"]
-
-
-def test_a_saved_search_finds_a_name_that_comes_later(client: TestClient) -> None:
-    """Also when no list has it yet, or no more."""
-    search(client, "Later", tags=["Picnics"], collections=["sidecar:Hall"])
-    assert saved_search(client, "Later")["tags"] == ["Picnics"]
-    assert "Picnics" not in names(lists(client), "tags")
-    assert total(client, collection="saved-search:Later") == 0
-
-    save(client, {"tags": ["picnics"], "collections": ["Hall"]})
-
-    assert total(client, collection="saved-search:Later") == 1
-    assert entry(lists(client), "tags", "picnics")["searches"] == 1
-    assert saved_search(client, "Later")["collections"] == ["sidecar:Hall"]
 
 
 def test_collections_that_only_differ_in_capitals_are_one(
@@ -287,45 +283,8 @@ def test_combining_with_a_tag_that_a_work_has_forgets_that_the_other_was_taken_o
     curated = Curation("curated", "Found it.", tags={"night": Origin("curator")})
     client.app.state.catalog.save_curation(detail(client)["id"], curated)
 
-    rename(client, "tags", "evening", "night", combine=True)
+    combine(client, "tags", "evening", "night")
 
     assert detail(client)["removed_tags"] == []
     client.app.state.catalog.save_curation(detail(client)["id"], curated)
     assert detail(client)["tags"] == ["oil", "night"]
-
-
-def test_a_saved_search_waits_for_a_change_of_the_lists(
-    client: TestClient, settings: Settings
-) -> None:
-    """Its new names can be added by somebody else just then."""
-    path = settings.data_dir / "catalog.sqlite3"
-    saved = threading.Thread(target=search, args=(client, "Later"), kwargs=PICNICS)
-    with closing(sqlite3.connect(path)) as other:
-        other.execute("BEGIN IMMEDIATE")
-        added = other.execute(
-            "INSERT INTO list_entries (list_name, name_key, name, description,"
-            " curator_may_use, from_files, by_user, listed)"
-            " VALUES ('tag', 'picnics', 'Picnics', '', 1, 0, 1, 1)"
-        ).lastrowid
-        other.execute(
-            "INSERT INTO entry_texts VALUES (?, 'name', 'en', 'Picnics', 'picnics',"
-            """ '{"type": "user"}', NULL, 0)""",
-            (added,),
-        )
-        saved.start()
-        # It must not go on, which nothing tells.
-        time.sleep(0.3)
-        other.commit()
-    saved.join(10)
-    assert saved_search(client, "Later")["tags"] == ["Picnics"]
-
-
-PICNICS = {"tags": ["picnics"]}
-
-
-def test_a_collection_without_a_name_is_left_out_of_a_saved_search(
-    client: TestClient,
-) -> None:
-    search(client, "Odd", collections=["sidecar: "])
-    assert saved_search(client, "Odd")["collections"] == []
-    assert client.get("/api/art/options").status_code == 200

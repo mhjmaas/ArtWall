@@ -10,7 +10,7 @@ from artwall.core.codes import told
 from support.client import ClientFactory
 from support.edit_requests import detail, save
 from support.files import describe_sunset
-from support.list_requests import add, change, entry, lists, names, remove
+from support.list_requests import add, change, entry, id_of, lists, names, remove
 from support.told_codes import refused_fields
 
 
@@ -128,28 +128,27 @@ def test_an_entry_says_what_belongs_there_and_whether_the_curator_may_use_it(
     change(
         client,
         "tags",
-        name="Evening",
+        "Evening",
         description="  Dusk or night,\r\noutdoors. ",
         curator_may_use=False,
     )
-    found = change(client, "tags", name="evening", description="")
+    found = change(client, "tags", "evening", description="")
 
     evening = entry(found, "tags", "evening")
     assert (evening["description"], evening["curator_may_use"]) == ("", False)
-    found = change(client, "tags", name="evening", description="Dusk.\nOutdoors.")
+    found = change(client, "tags", "evening", description="Dusk.\nOutdoors.")
     assert entry(found, "tags", "evening")["description"] == "Dusk.\nOutdoors."
-    found = change(client, "tags", name="evening", description=None)
+    found = change(client, "tags", "evening", description=None)
     assert entry(found, "tags", "evening")["description"] == "Dusk.\nOutdoors."
     # Nothing that artworks show changed.
     assert client.get("/api/art").json()["snapshot"] == snapshot
 
-    response = client.patch(
-        "/api/lists/tags", json={"name": "moods", "description": ""}
-    )
+    response = client.patch("/api/lists/tags", json={"id": 0, "description": ""})
     assert response.status_code == 404
     assert response.json()["detail"] == told("entry-not-there")
     response = client.patch(
-        "/api/lists/tags", json={"name": "evening", "description": "x" * 2001}
+        "/api/lists/tags",
+        json={"id": id_of(client, "tags", "evening"), "description": "x" * 2001},
     )
     assert refused_fields(response) == {
         "description": told("text-too-long", most=2_000)
@@ -162,7 +161,7 @@ def test_starting_from_scratch_and_bringing_back_the_starter_lists(
     """Entries that works have stay; what the user changed stays as they left it."""
     save(client, {"tags": ["evening", "Picnics"], "style": "Realism"})
     add(client, "tags", "Kites")
-    change(client, "tags", name="evening", description="Only dusk.")
+    change(client, "tags", "evening", description="Only dusk.")
     starter_tags = len(lists(client)["tags"]) - 2
 
     response = client.delete("/api/lists/tags/unused")

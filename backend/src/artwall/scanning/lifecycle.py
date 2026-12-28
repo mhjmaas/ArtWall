@@ -215,8 +215,8 @@ class ScanManager:
             self._changes.note_activity()
 
     def announce_edit(self) -> None:
-        """Tell everyone who follows the status that an edit changed the catalog, or that
-        it shows its names in another language."""
+        """Tell everyone who follows the status that an edit changed the catalog, or
+        that it shows its names in another language."""
         commit, shown = self.catalog.last_commit(), self._language.shown()
         with self._condition:
             self._keep_newer(commit)

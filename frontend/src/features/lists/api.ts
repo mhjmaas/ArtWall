@@ -2,7 +2,6 @@
 
 import { requestValidated } from "@/lib/api";
 import { isCount, isRecord } from "@/lib/guards";
-import { toAddress } from "@/lib/navigation/addressText";
 
 const ADDRESS = "/api/lists";
 
@@ -21,6 +20,8 @@ export function byList<T>(make: (list: ListName) => T): Record<ListName, T> {
 
 /** A style, tag, or collection, with how much uses it. */
 export interface ListEntry {
+  /** Tells it apart from another one, also when both show the same name. */
+  id: number;
   name: string;
   /** What belongs here, in a sentence. Empty when the user has not said. */
   description: string;
@@ -38,6 +39,7 @@ export type Lists = Record<ListName, ListEntry[]>;
 function isListEntry(value: unknown): value is ListEntry {
   return (
     isRecord(value) &&
+    typeof value.id === "number" &&
     typeof value.name === "string" &&
     typeof value.description === "string" &&
     typeof value.curator_may_use === "boolean" &&
@@ -80,27 +82,32 @@ export function addEntry(list: ListName, name: string): Promise<Lists> {
 /** Change what belongs in an entry, or whether the Curator may use it. */
 export function describeEntry(
   list: ListName,
-  name: string,
+  { id }: ListEntry,
   about: { description?: string; curator_may_use?: boolean },
 ): Promise<Lists> {
-  return send(`${ADDRESS}/${list}`, "PATCH", { name, ...about });
+  return send(`${ADDRESS}/${list}`, "PATCH", { id, ...about });
 }
 
-/** Rename an entry everywhere, or combine it with the one that has the new name. */
+/** Give an entry another name everywhere. */
 export function renameEntry(
   list: ListName,
-  name: string,
+  { id }: ListEntry,
   to: string,
-  combine: boolean,
 ): Promise<Lists> {
-  return send(`${ADDRESS}/${list}/rename`, "POST", { name, to, combine });
+  return send(`${ADDRESS}/${list}/rename`, "POST", { id, to });
 }
 
-export function removeEntry(list: ListName, name: string): Promise<Lists> {
-  return send(
-    `${ADDRESS}/${list}?name=${toAddress(name)}`,
-    "DELETE",
-  );
+/** Let an entry go on as another one everywhere. */
+export function combineEntries(
+  list: ListName,
+  { id }: ListEntry,
+  into: ListEntry,
+): Promise<Lists> {
+  return send(`${ADDRESS}/${list}/combine`, "POST", { id, into: into.id });
+}
+
+export function removeEntry(list: ListName, { id }: ListEntry): Promise<Lists> {
+  return send(`${ADDRESS}/${list}?id=${id}`, "DELETE");
 }
 
 /** Remove the entries of a list that no work has. */
