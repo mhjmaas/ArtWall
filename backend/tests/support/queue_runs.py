@@ -86,7 +86,7 @@ class FakeCurating:
             self.catalog.save_curation(
                 work.artwork_id, Curation("curated", "Found it."), publish=False
             )
-            return WorkResult("curated", "Curated.")
+            return WorkResult("curated", told("curated"))
         finally:
             self.running -= 1
 

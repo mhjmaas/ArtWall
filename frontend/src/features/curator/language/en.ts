@@ -1,5 +1,5 @@
 import { english } from "@/lib/language/writing";
-import type { TestLineId } from "../api";
+import type { TestLineId } from "@/features/curator/api";
 
 const { counted, dayAndTime, decimal } = english;
 

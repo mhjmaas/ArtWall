@@ -10,6 +10,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from artwall.app import create_app
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import rescan
 from support.curating import (
@@ -55,7 +56,7 @@ def test_without_a_model_the_run_does_not_start(client: TestClient) -> None:
     refused = client.post("/api/curator/queue/start")
 
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Connect the Curator’s model first."
+    assert refused.json()["detail"] == told("no-model")
     assert queue_status(client)["state"] == "no-model"
 
 
@@ -72,7 +73,7 @@ def test_curate_again_goes_first_and_waits_in_the_queue_while_it_is_paused(
     assert details(client, welle)["curation_status"] == "waiting"
     scripts.extend(matching_each("La Rochelle") for _ in range(3))
     ask(client, "continue")
-    assert ended(client, welle) == {"result": "curated", "message": "Curated."}
+    assert ended(client, welle) == {"result": "curated", "message": told("curated")}
     done = queue_until(client, lambda status: status["state"] == "done")
     assert done["finished"][-1]["id"] == welle
 
@@ -88,7 +89,7 @@ def test_a_work_that_reaches_a_limit_three_times_is_unable_to_match(
 
     assert ended(client, signac) == {
         "result": "unable-to-match",
-        "message": "Unable to match. The notes say why.",
+        "message": told("no-match-found"),
     }
     work = details(client, signac)
     assert work["curation_status"] == "unable-to-match"
@@ -164,7 +165,7 @@ def test_a_scan_that_moves_a_busy_work_loses_nothing_of_what_the_curator_found(
 
     script.gate.set()
 
-    assert ended(client, signac) == {"result": "curated", "message": "Curated."}
+    assert ended(client, signac) == {"result": "curated", "message": told("curated")}
     moved = details(client, artwork_id(client, "Moved.jpg"))
     assert (moved["title"], moved["curation_status"]) == ("La Rochelle", "curated")
     assert queue_status(client)["counts"]["waiting"] == 0

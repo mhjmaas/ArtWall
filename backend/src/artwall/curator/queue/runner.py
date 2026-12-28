@@ -24,9 +24,10 @@ from artwall.catalog.queue.entries import Queued
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.catalog.queue.selection import Selection
 from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 from artwall.core.limited_rate import LimitedRate
 from artwall.core.status_feed import Status, StatusFeed
-from artwall.curator.curating.work import NOTHING_CHANGED, WorkResult
+from artwall.curator.curating.work import NOT_THERE, WorkResult
 from artwall.curator.exceptions import (
     AlreadyCuratingError,
     NoArtworkError,
@@ -36,7 +37,7 @@ from artwall.curator.queue.model_wait import ModelWait
 from artwall.curator.queue.pace import Pace
 from artwall.curator.queue.status import GAVE_UP, finished_work, queue_status
 from artwall.curator.queue.wikiart_wait import WikiArtWait
-from artwall.curator.queue.works import Busy, Works
+from artwall.curator.queue.works import Busy, Ended, Works
 from artwall.curator.steps import Step
 from artwall.curator.wikiart_hour import WikiArtHour
 from artwall.curator.workbench import Doing, OnDoing, OnStep
@@ -52,7 +53,6 @@ FOLLOW_SECONDS = 5.0
 # How often it looks for what nobody tells it, such as a model that was connected.
 LOOK_SECONDS = 5.0
 FINISHED_SHOWN = 4
-GONE = "This work is no longer in your art folder."
 
 
 class CuratorQueue:
@@ -343,9 +343,7 @@ class CuratorQueue:
                 result = await self._curate(work, stepped, does)
             except Exception:  # A model and sources fail in many ways.
                 logger.exception("Curating an artwork failed")
-                result = WorkResult(
-                    "failed", f"Something went wrong. {NOTHING_CHANGED}", "error"
-                )
+                result = WorkResult("failed", told("went-wrong"), "error")
             label.ended, label.waiting = await self._settle(work, busy, result)
         finally:
             label.running = False
@@ -356,7 +354,7 @@ class CuratorQueue:
 
     async def _settle(
         self, work: Queued, busy: Busy, result: WorkResult
-    ) -> tuple[dict[str, str], bool]:
+    ) -> tuple[Ended, bool]:
         """Keep what came of a work. Return how it ended for its label, and whether
         it waits in the queue again."""
         artwork_id = work.artwork_id
@@ -365,7 +363,7 @@ class CuratorQueue:
             self._pace.forget()
         else:
             self._model_wait.answered(busy.started)
-        failed = {"result": "failed", "message": result.message}
+        failed: Ended = {"result": "failed", "message": result.message}
         if result.result == "waits":
             self._wikiart_wait.add(artwork_id)
         else:
@@ -376,17 +374,14 @@ class CuratorQueue:
         record = await run_in_threadpool(self._catalog.find, artwork_id)
         if record is None or result.result == "gone":
             await run_in_threadpool(self._queue.leave, artwork_id)
-            return {
-                **failed,
-                "message": GONE if record is None else result.message,
-            }, False
+            message = NOT_THERE if record is None else result.message
+            return {"result": "failed", "message": message}, False
         if result.result == "failed":
             reason = GAVE_UP[result.failure or "error"]
             if not await run_in_threadpool(self._queue.failed, artwork_id, reason):
-                return {**failed, "message": f"{result.message} It tries again."}, True
-            result = WorkResult(
-                "unable-to-match", "Unable to match. The notes say why."
-            )
+                message = told("tries-again", why=result.message)
+                return {"result": "failed", "message": message}, True
+            result = WorkResult("unable-to-match", told("no-match-found"))
             record = await run_in_threadpool(self._catalog.find, artwork_id)
         self._pace.count(artwork_id)
         if record is not None:

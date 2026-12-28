@@ -3,6 +3,7 @@ import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { reasonOf, refusedFields, whyRefused } from "@/lib/requestErrors";
 import { nameKey } from "@/lib/searchText";
+import { inPlainWords } from "@/lib/told";
 import {
   addEntry,
   bringBackStarterLists,
@@ -207,7 +208,7 @@ export default function ListsPanel({
       )}
       {proposing.ended && (
         <p className="proposal-ended" role="status">
-          {proposing.ended.message}
+          {inPlainWords(proposing.ended.message, shared)}
         </p>
       )}
       <ListTabs

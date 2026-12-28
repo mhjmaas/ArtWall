@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.curating import (
     details,
     looking_at,
@@ -57,7 +58,7 @@ def test_a_work_waits_for_wikiart_with_nothing_saved(
     assert [after[name] for name in unchanged] == [before[name] for name in unchanged]
     label = statuses(client)[signac]
     assert label["waiting"] is True
-    assert label["ended"]["message"].startswith("This work waits until WikiArt can be")
+    assert label["ended"]["message"] == told("waits-for-wikiart")
 
 
 def test_waiting_is_no_failed_try(

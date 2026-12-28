@@ -115,7 +115,7 @@ def test_the_time_limit_holds_while_it_gathers(
     ended = curated(client, winter)
 
     assert ended["result"] == "failed"
-    assert ended["message"].startswith("Stopped after 0.4 seconds")
+    assert ended["message"] == told("stopped-by-time", seconds=0.4)
     assert script.requests == []
     [task] = CuratorLog(settings.data_dir).tasks()
     kept = CuratorLog(settings.data_dir).task(task.id)

@@ -1,13 +1,15 @@
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import QueueBar from "./QueueBar";
 import type { QueueAction, QueueStatus } from "./queueApi";
-import { count, works } from "./queueWords";
+import { messages } from "./language/queue/messages";
 import type { Queue } from "./useQueue";
 
 interface QueueMenuProgressProps {
   status: QueueStatus;
   queue: Queue;
   /** What the user can do about the queue now, if anything. */
-  offer: { label: string; action: QueueAction } | undefined;
+  offer: QueueAction | undefined;
 }
 
 /** Under the Curator in the menu: how far it is, with a way to pause it and go on. */
@@ -16,6 +18,13 @@ export default function QueueMenuProgress({
   queue,
   offer,
 }: QueueMenuProgressProps) {
+  const { actions, progress } = useMessages(messages);
+  const { tryAgain } = useMessages(sharedMessages);
+  const labels: Partial<Record<QueueAction, string>> = {
+    pause: actions.pause,
+    continue: actions.continue,
+    "try-again": tryAgain,
+  };
   const standsStill = status.state === "paused" || status.state === "lost";
   return (
     <>
@@ -26,7 +35,7 @@ export default function QueueMenuProgress({
         <div>
           <QueueBar status={status} />
           <small>
-            {count(status.done)} of {works(status.of)}
+            {progress.doneOf(status.done, status.of)}
           </small>
         </div>
         {offer && (
@@ -34,9 +43,9 @@ export default function QueueMenuProgress({
             type="button"
             className="text-link"
             aria-busy={queue.asking}
-            onClick={() => queue.ask(offer.action)}
+            onClick={() => queue.ask(offer)}
           >
-            {offer.label}
+            {labels[offer]}
           </button>
         )}
       </div>

@@ -1,6 +1,9 @@
 /** Telling where an artwork's values came from, as the Curator's notes do. */
 
 import type { CompleteArtwork, Origin } from "@/lib/completeArtwork";
+import type { CuratingWords } from "./messages";
+
+type Words = CuratingWords["origins"];
 
 /** Who gave some of the values, and which. */
 export interface OriginRow {
@@ -16,30 +19,23 @@ export interface SourceLink {
 
 const SINGLE = ["title", "artist", "year", "style", "description"] as const;
 const NAMES = ["tags", "collections"] as const;
+export type OriginField = (typeof SINGLE)[number] | (typeof NAMES)[number];
 
-function whoGave(origin: Origin): string {
-  if (origin.type === "file") {
-    return "Your file";
-  }
-  if (origin.type === "user") {
-    return "You";
-  }
-  return origin.type === "source" ? (origin.name ?? "A source") : "Curator";
-}
+const whoGave = (origin: Origin, words: Words): string =>
+  origin.type === "source"
+    ? (origin.name ?? words.unnamedSource)
+    : words.who[origin.type];
 
-/** What the Curator rewrote from a source says so, as the source has a row. */
-function groupOf(origin: Origin): string {
-  return origin.type === "curator" && origin.name
-    ? `rewritten from ${origin.name}`
-    : "";
-}
+/** The source from which the Curator rewrote a value, which has a row of its own. */
+const rewrittenFrom = (origin: Origin): string | null =>
+  (origin.type === "curator" && origin.name) || null;
 
 /** Every origin with the values that it gave, in the order of the label. */
 function originsByField(
   artwork: CompleteArtwork,
   only: (origin: Origin) => boolean = () => true,
-): [string, Origin][] {
-  const found: [string, Origin][] = [];
+): [OriginField, Origin][] {
+  const found: [OriginField, Origin][] = [];
   for (const field of SINGLE) {
     const origin = artwork.origins[field];
     if (origin && artwork[field] !== null && only(origin)) {
@@ -55,33 +51,43 @@ function originsByField(
 }
 
 /** Group the values by who gave them, as in "Wikidata: Title, artist, year". */
-export function originRows(artwork: CompleteArtwork): OriginRow[] {
-  return grouped(originsByField(artwork));
+export function originRows(
+  artwork: CompleteArtwork,
+  words: Words,
+): OriginRow[] {
+  return grouped(originsByField(artwork), words);
 }
 
 /** Only what the Curator and the sources gave, which the Curator changed. */
-export function curatedRows(artwork: CompleteArtwork): OriginRow[] {
+export function curatedRows(
+  artwork: CompleteArtwork,
+  words: Words,
+): OriginRow[] {
   return grouped(
     originsByField(artwork, ({ type }) => type === "source" || type === "curator"),
+    words,
   );
 }
 
-function grouped(origins: [string, Origin][]): OriginRow[] {
-  const grouped = new Map<string, OriginRow & { fields: string[] }>();
+function grouped(origins: [OriginField, Origin][], words: Words): OriginRow[] {
+  const rows = new Map<
+    string,
+    { who: string; from: string | null; fields: OriginField[] }
+  >();
   for (const [field, origin] of origins) {
-    const who = whoGave(origin);
-    const how = groupOf(origin);
-    const key = `${who}\n${how}`;
-    const row = grouped.get(key) ?? { who, what: how, fields: [] };
+    const who = whoGave(origin, words);
+    const from = rewrittenFrom(origin);
+    const key = `${who}\n${from ?? ""}`;
+    const row = rows.get(key) ?? { who, from, fields: [] };
     if (!row.fields.includes(field)) {
       row.fields.push(field);
     }
-    grouped.set(key, row);
+    rows.set(key, row);
   }
-  return [...grouped.values()].map(({ who, what, fields }) => {
-    const named = [fields.join(", "), what].filter(Boolean).join(", ");
-    return { who, what: named.charAt(0).toUpperCase() + named.slice(1) };
-  });
+  return [...rows.values()].map(({ who, from, fields }) => ({
+    who,
+    what: words.what(fields, from),
+  }));
 }
 
 /** The pages of the sources that values came from, each once. */

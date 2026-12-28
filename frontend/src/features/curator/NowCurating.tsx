@@ -1,8 +1,8 @@
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import CuratorSteps, { doingNow } from "./CuratorSteps";
+import { messages } from "./language/queue/messages";
 import { thumbnailOf, type QueueStatus } from "./queueApi";
-import { lookingAt } from "./queueWords";
 import WorkPicture from "./WorkPicture";
 
 /**
@@ -11,6 +11,8 @@ import WorkPicture from "./WorkPicture";
  * Without any, the last one that it finished.
  */
 export default function NowCurating({ status }: { status: QueueStatus }) {
+  const words = useMessages(messages);
+  const { now } = words;
   const shared = useMessages(sharedMessages);
   const [first, ...others] = status.busy;
   const last = status.finished[0];
@@ -21,34 +23,32 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
   return (
     <section
       className={`queue-now ${others.length ? "queue-now-many" : ""}`}
-      aria-label="What the Curator looks at"
+      aria-label={now.name}
     >
       <WorkPicture work={shown} className="max-sm:hidden" />
       <article
         className={`label-card queue-label ${first ? "queue-steps-label" : ""}`}
       >
         <p className="queue-soft queue-head">
-          {first ? lookingAt(first) : "Last one"}
+          {first ? now.lookingAt(first.minutes) : now.last}
         </p>
         <h2 className="queue-title">{shown.title}</h2>
         {shown.artist && <p className="queue-artist">{shown.artist}</p>}
         {first && <CuratorSteps work={first} />}
         {others.length > 0 && (
-          <p className="queue-soft sm:hidden">
-            and {others.length} more at the same time
-          </p>
+          <p className="queue-soft sm:hidden">{now.others(others.length)}</p>
         )}
       </article>
       {others.length > 0 && (
         <article className="label-card queue-label queue-also max-sm:hidden">
-          <h3>Also at work</h3>
+          <h3>{now.alsoAtWork}</h3>
           <ul>
             {others.map((work) => (
               <li key={work.id}>
                 <img src={thumbnailOf(work.id)} alt="" />
                 <div>
                   <b>{work.title}</b>
-                  <span>{doingNow(work, shared)}</span>
+                  <span>{doingNow(work, words, shared)}</span>
                 </div>
               </li>
             ))}

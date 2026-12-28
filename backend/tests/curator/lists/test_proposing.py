@@ -46,7 +46,7 @@ def test_the_curator_proposes_the_lists_in_the_background(
 
     assert ended["ended"] == {
         "result": "proposal",
-        "message": "The Curator has a suggestion.",
+        "message": told("lists-ready"),
     }
     waiting = proposal(client)["proposal"]
     assert waiting["styles"] == [
@@ -77,7 +77,7 @@ def test_only_one_proposal_is_made_at_a_time(
     again = client.post("/api/curator/lists")
 
     assert again.status_code == 409
-    assert again.json()["detail"] == "The Curator is suggesting lists already."
+    assert again.json()["detail"] == told("lists-suggested-already")
     client.post("/api/curator/lists/stop")
 
 
@@ -87,7 +87,7 @@ def test_without_a_model_nothing_is_proposed(client: TestClient) -> None:
     response = client.post("/api/curator/lists")
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "Connect the Curator’s model first."
+    assert response.json()["detail"] == told("no-model")
     assert work(client)["running"] is False
 
 
@@ -126,7 +126,7 @@ def test_stop_ends_it_and_the_lists_stay_as_they_are(
     assert response.json()["running"] is False
     assert response.json()["ended"] == {
         "result": "stopped",
-        "message": "Stopped. Your lists stay as they are.",
+        "message": told("lists-stopped"),
     }
     assert proposal(client)["proposal"] is None
 
@@ -156,8 +156,7 @@ def test_at_a_limit_before_a_proposal_the_lists_stay_as_they_are(
 
     assert finished(client)["ended"] == {
         "result": "nothing",
-        "message": "Stopped after 3 requests to the model without a suggestion."
-        " Your lists stay as they are.",
+        "message": told("lists-stopped-by-requests", requests=3),
     }
     assert proposal(client)["proposal"] is None
 
@@ -200,7 +199,7 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
 
     assert finished(client)["ended"] == {
         "result": "suggestions",
-        "message": "The Curator has 2 suggestions.",
+        "message": told("lists-additions", entries=2),
     }
     found = proposal(client)
     assert found["proposal"] is None

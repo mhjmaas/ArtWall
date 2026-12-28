@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.curating import choosing_each, details, matching_each, start
 from support.curator_runs import artwork_id
 from support.list_requests import add
@@ -59,7 +60,7 @@ def test_without_a_model_or_anything_to_look_at_nothing_is_queued(
 
     assert nothing.status_code == 422
     assert no_model.status_code == 409
-    assert no_model.json()["detail"] == "Connect the Curator’s model first."
+    assert no_model.json()["detail"] == told("no-model")
     assert queue_status(client)["counts"]["waiting"] == 0
 
 

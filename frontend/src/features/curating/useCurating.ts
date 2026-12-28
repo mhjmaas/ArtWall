@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { openEvents } from "@/lib/api";
-import { reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import {
   CURATING_EVENTS,
@@ -9,6 +11,7 @@ import {
   type WorkStatus,
   requestWork,
 } from "./api";
+import { messages } from "./messages";
 
 const RECONNECT_MS = 3000;
 
@@ -30,7 +33,9 @@ export function useCurating(
 ): Curating {
   const [statuses, setStatuses] = useState<Record<string, WorkStatus>>({});
   const [followed, setFollowed] = useState<string | null>(null);
-  const [problem, setProblem] = useState<{ id: string; text: string } | null>(
+  const { notes } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const [problem, setProblem] = useState<{ id: string; reason: Error } | null>(
     null,
   );
   const busyRef = useRef<Record<string, boolean>>({});
@@ -97,7 +102,10 @@ export function useCurating(
   return {
     // How an earlier task ended is told only on the page that started it.
     status: status && (status.running || followed === artworkId) ? status : null,
-    problem: problem?.id === artworkId ? problem.text : null,
+    problem:
+      problem?.id === artworkId
+        ? notes.notStarted(reasonOf(problem.reason, shared))
+        : null,
     start: () => {
       setProblem(null);
       setFollowed(artworkId);
@@ -105,10 +113,7 @@ export function useCurating(
       // The events tell that it runs, and they may tell that it is done before
       // this answer comes.
       startCurating(artworkId).catch((reason: unknown) =>
-        setProblem({
-          id: artworkId,
-          text: `The Curator could not start. ${reasonOf(reason)}`,
-        }),
+        setProblem({ id: artworkId, reason: asError(reason) }),
       );
     },
   };

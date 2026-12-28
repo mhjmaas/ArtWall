@@ -1,20 +1,18 @@
+import { useMessages } from "@/hooks/useMessages";
 import { useEffect, useRef } from "react";
 import MenuLink from "@/components/MenuLink";
 import type { PageLink } from "@/lib/navigation/routing";
 import type { CuratorModel } from "./api";
 import QueueMenuProgress from "./QueueMenuProgress";
 import { isUnderWay, type QueueAction, type QueueState } from "./queueApi";
-import { menuLine, NO_MODEL } from "./queueWords";
+import { messages } from "./language/queue/messages";
+import { menuLine } from "./queueWords";
 import type { Queue } from "./useQueue";
 
 /** What the menu offers to do about the queue, in the states where it does. */
 const OFFERS: Partial<
-  Record<QueueState, { label: string; action: QueueAction }>
-> = {
-  working: { label: "Pause", action: "pause" },
-  paused: { label: "Continue", action: "continue" },
-  lost: { label: "Try again", action: "try-again" },
-};
+  Record<QueueState, QueueAction>
+> = { working: "pause", paused: "continue", lost: "try-again" };
 
 interface CuratorMenuRowProps {
   /** The Curator's page. */
@@ -35,6 +33,7 @@ export default function CuratorMenuRow({
   queue,
   curateThese,
 }: CuratorMenuRowProps) {
+  const words = useMessages(messages);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const { status } = queue;
   // The model is read once, and the queue tells when it is gone since.
@@ -42,9 +41,9 @@ export default function CuratorMenuRow({
   const shown = connected ? status : null;
   let line: string | null = null;
   if (model && !connected) {
-    line = NO_MODEL;
+    line = words.menu.noModel;
   } else if (model && shown) {
-    line = menuLine(shown, model.model);
+    line = menuLine(shown, model.model, words);
   }
 
   const offer = shown ? OFFERS[shown.state] : undefined;

@@ -2,6 +2,7 @@ import { dutch } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 import { adding } from "./adding/nl";
 import { curator, curatorModel } from "./curator/nl";
+import { curatorEndings } from "./curator-endings/nl";
 import {
   curatorFailures,
   curatorReasons,
@@ -21,6 +22,7 @@ export const codes: CodeWords = {
   "curator-steps": curatorSteps,
   "curator-failures": curatorFailures,
   "curator-reasons": curatorReasons,
+  "curator-endings": curatorEndings,
   lookup,
   sending,
   "web-search": webSearch,

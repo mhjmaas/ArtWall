@@ -1,4 +1,3 @@
-import { dayAndMonth } from "@/lib/dates";
 import { followInPage } from "@/lib/navigation/routing";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
@@ -11,7 +10,8 @@ import {
   type FinishedWork,
   type QueueStatus,
 } from "./queueApi";
-import { count, heading, headingText, wikiArtWait } from "./queueWords";
+import { messages, type QueueWords } from "./language/queue/messages";
+import { headingText, wikiArtWait } from "./queueWords";
 
 interface QueueLink {
   href: string;
@@ -25,11 +25,13 @@ export interface QueueLinks {
   work: (id: string) => QueueLink;
 }
 
-function about(work: FinishedWork): string {
+function about(work: FinishedWork, { progress }: QueueWords): string {
   if (work.status === "unable-to-match") {
-    return work.notes ? `Unable to match: ${work.notes}` : "Unable to match";
+    return progress.unmatched(work.notes);
   }
-  return [work.artist, work.style].filter(Boolean).join(", ") || "Curated";
+  return (
+    [work.artist, work.style].filter(Boolean).join(", ") || progress.curated
+  );
 }
 
 /** How far the Curator is: the count, the time left, each status, and the works
@@ -44,19 +46,23 @@ export default function QueueProgress({
   /** Ask what to curate again in all art. */
   onCurateAgain: () => void;
 }) {
-  const { statuses } = useMessages(sharedMessages).labels;
-  const waits = wikiArtWait(status);
+  const words = useMessages(messages);
+  const { progress } = words;
+  const { labels, number } = useMessages(sharedMessages);
+  const waits = wikiArtWait(status, words);
   return (
     <section
       className="label-card queue-label queue-progress"
-      aria-label="How far the Curator is"
+      aria-label={progress.name}
     >
-      <h1 className="queue-title">{heading(status.state)}</h1>
+      <h1 className="queue-title">{words.headings[status.state]}</h1>
       <p className="queue-soft" role="status">
-        {headingText(status)}
+        {headingText(status, words)}
       </p>
       <p className="queue-count">
-        {count(status.done)} <span>of {count(status.of)} works</span>
+        {progress.done(status.done, status.of, (small) => (
+          <span>{small}</span>
+        ))}
       </p>
       <QueueBar status={status} />
       {waits && (
@@ -66,9 +72,8 @@ export default function QueueProgress({
       )}
       {status.web_spent_until && (
         <p role="status" className="queue-waits">
-          <b>The web searches for this month are used up.</b> The Curator goes on
-          without them until {dayAndMonth(status.web_spent_until)}. You can allow
-          more under Metadata sources.
+          <b>{progress.web.spent}</b>{" "}
+          {progress.web.until(status.web_spent_until)}
         </p>
       )}
       <div className="queue-tally">
@@ -76,8 +81,8 @@ export default function QueueProgress({
           const link = links.status(id);
           return (
             <a key={id} href={link.href} onClick={followInPage(link.onOpen)}>
-              {statuses[id]}
-              <b>{count(status.counts[id])}</b>
+              {labels.statuses[id]}
+              <b>{number(status.counts[id])}</b>
             </a>
           );
         })}
@@ -89,13 +94,13 @@ export default function QueueProgress({
           className="text-link queue-again"
           onClick={onCurateAgain}
         >
-          Curate everything again
+          {progress.everythingAgain}
         </button>
       )}
       {status.finished.length > 0 && (
         <>
           <h2 className="queue-subhead" id="just-done">
-            Just done
+            {progress.justDone}
           </h2>
           <ul className="queue-done" aria-labelledby="just-done">
             {status.finished.map((work) => {
@@ -106,7 +111,7 @@ export default function QueueProgress({
                     <img src={thumbnailOf(work.id)} alt="" />
                     <span>
                       <b>{work.title}</b>
-                      <span>{about(work)}</span>
+                      <span>{about(work, words)}</span>
                     </span>
                   </a>
                 </li>

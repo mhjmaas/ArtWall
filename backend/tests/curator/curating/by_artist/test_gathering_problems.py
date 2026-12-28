@@ -174,7 +174,9 @@ def test_a_work_that_is_gone_or_no_art_any_more_asks_no_model(
     ended = curated(client, work)
 
     assert ended["result"] == "gone"
-    assert ("no longer art" in ended["message"]) is is_there
+    assert ended["message"] == (
+        told("no-art-any-more") if is_there else told("work-gone")
+    )
     assert script.requests == []
 
 

@@ -28,7 +28,7 @@ from support.scripted_model import Script, Turn
 from support.wikiart_requests import allow
 
 SPENT = "WikiArt was asked as often as it allows in an hour."
-WAITS = "This work waits until WikiArt can be asked again."
+WAITS = told("waits-for-wikiart")
 WORDS = "Signac La Rochelle"
 IN_WIKIART: Turn = [("search_sources", {"where": "wikiart", "words": WORDS})]
 BY_ARTIST: Turn = [("list_artist_works", {"where": "wikiart", "artist": "Paul Signac"})]

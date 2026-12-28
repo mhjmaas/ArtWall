@@ -73,7 +73,7 @@ def test_without_a_match_the_details_stay_and_the_candidates_are_kept(
 
     assert ended == {
         "result": "unable-to-match",
-        "message": "Unable to match. The notes say why.",
+        "message": told("no-match-found"),
     }
     work = details(client, signac)
     assert (work["title"], work["artist"], work["year"]) == (

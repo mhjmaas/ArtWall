@@ -4,7 +4,7 @@ import type { Candidate, CompleteArtwork } from "@/lib/completeArtwork";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { inPlainWords } from "@/lib/told";
-import { messages } from "./messages";
+import { messages, type CuratingWords } from "./messages";
 import { originRows, sourceLinks } from "./origins";
 import type { Curating } from "./useCurating";
 
@@ -16,28 +16,28 @@ interface CuratorNotesProps {
 }
 
 /** What the notes say when the Curator wrote none. */
-function standingNote(artwork: CompleteArtwork): string {
+function standingNote(
+  artwork: CompleteArtwork,
+  { without }: CuratingWords["notes"],
+): string {
   if (artwork.kind !== "art") {
-    return "The Curator only looks at art, so it leaves this work alone.";
+    return without.notArt;
   }
   switch (artwork.curation_status) {
     case "waiting":
-      return "The Curator has not looked at this work yet. It is in the queue.";
+      return without.waiting;
     case "checked-by-you":
-      return "You changed or confirmed these details. The Curator never changes what you filled in.";
+      return without.checkedByYou;
     case "not-curated":
-      return "The Curator has not looked at this work yet.";
+      return without.notCurated;
     default:
       return "";
   }
 }
 
-function works(count: number): string {
-  return count === 1 ? "1 work" : `${count} works`;
-}
-
 function CandidateItem({ candidate }: { candidate: Candidate }) {
-  const title = candidate.title ?? "Untitled";
+  const { notes } = useMessages(messages);
+  const title = candidate.title ?? notes.untitled;
   const about = [candidate.artist, candidate.year, candidate.source]
     .filter((part) => part !== null)
     .join(", ");
@@ -65,17 +65,18 @@ function NotesBody({
   curating,
   onLookItUp,
 }: CuratorNotesProps & { id: string; artwork: CompleteArtwork }) {
-  const { notes } = useMessages(messages);
+  const { notes, origins } = useMessages(messages);
   const shared = useMessages(sharedMessages);
   const { status, problem } = curating;
   const unmatched = artwork.curation_status === "unable-to-match";
-  const note = artwork.curators_notes ?? standingNote(artwork);
-  const rows = originRows(artwork);
+  const note = artwork.curators_notes ?? standingNote(artwork, notes);
+  const rows = originRows(artwork, origins);
   const candidates = unmatched ? artwork.curator_candidates : [];
   const running = status?.running ?? false;
   const waiting =
     (status?.waiting ?? false) || artwork.curation_status === "waiting";
   const latest = status?.steps.at(-1);
+  const ended = status?.ended;
   return (
     <section id={id} className="curator-notes" aria-label={notes.name}>
       {note && <p>{note}</p>}
@@ -91,7 +92,7 @@ function NotesBody({
       )}
       {candidates.length > 0 && (
         <details className="curator-more">
-          <summary>It considered {works(candidates.length)}</summary>
+          <summary>{notes.considered(candidates.length)}</summary>
           <ul className="curator-candidates">
             {candidates.map((candidate, index) => (
               // The same result may come from two searches.
@@ -102,7 +103,7 @@ function NotesBody({
       )}
       {artwork.curator_steps.length > 0 && (
         <details className="curator-more">
-          <summary>What it did</summary>
+          <summary>{notes.whatItDid}</summary>
           <ol className="curator-steps">
             {artwork.curator_steps.map((step, index) => (
               <li key={index}>{inPlainWords(step, shared)}</li>
@@ -119,33 +120,33 @@ function NotesBody({
             target="_blank"
             rel="noopener noreferrer"
           >
-            Open on {name}
+            {notes.openOn(name)}
           </a>
         ))}
         {unmatched && onLookItUp && (
           <button type="button" className="text-link" onClick={onLookItUp}>
-            Look it up yourself
+            {notes.lookItUp}
           </button>
         )}
         {artwork.kind === "art" &&
           !running &&
           (waiting ? (
-            <span className="curator-waiting">Waiting in the queue</span>
+            <span className="curator-waiting">{notes.waiting}</span>
           ) : (
             <button
               type="button"
               className="text-link"
               onClick={curating.start}
             >
-              Curate again
+              {notes.curateAgain}
             </button>
           ))}
       </div>
       {/* Always there, so that a new text in it is announced. */}
       <p role="status" className="curator-progress">
         {running
-          ? `The Curator is looking at this work…${latest ? ` ${inPlainWords(latest, shared)}` : ""}`
-          : (problem ?? status?.ended?.message)}
+          ? notes.looking(latest ? inPlainWords(latest, shared) : null)
+          : (problem ?? (ended && inPlainWords(ended.message, shared)))}
       </p>
     </section>
   );

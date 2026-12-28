@@ -1,6 +1,8 @@
+import { useMessages } from "@/hooks/useMessages";
 import ConnectionBox from "@/components/ConnectionBox";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
 import CuratorSteps from "./CuratorSteps";
+import { messages, type QueueWords } from "./language/queue/messages";
 import {
   thumbnailOf,
   type BusyWork,
@@ -9,7 +11,7 @@ import {
   type QueueState,
   type QueueStatus,
 } from "./queueApi";
-import { heading, headingText, lookingAt, timeLeft } from "./queueWords";
+import { headingText, timeLeft } from "./queueWords";
 import WorkPicture from "./WorkPicture";
 
 interface TryingWorksProps {
@@ -21,23 +23,35 @@ interface TryingWorksProps {
 
 /** Why it stands still, and what the user can do about it. */
 const STOPPED: Partial<
-  Record<QueueState, { more?: string; label?: string; action?: QueueAction }>
+  Record<
+    QueueState,
+    { label?: keyof QueueWords["actions"]; action?: QueueAction }
+  >
 > = {
-  lost: {
-    more: "Check whether the computer with the model is on.",
-    label: "Try again now",
-    action: "try-again",
-  },
-  pausing: { label: "Continue", action: "continue" },
-  paused: { label: "Continue", action: "continue" },
-  "no-model": { more: "Change the setup to connect one." },
+  lost: { label: "tryAgainNow", action: "try-again" },
+  pausing: { label: "continue", action: "continue" },
+  paused: { label: "continue", action: "continue" },
+  "no-model": {},
 };
+
+/** The same in words. */
+function whyStopped(status: QueueStatus, words: QueueWords): string {
+  switch (status.state) {
+    case "lost":
+      return words.trying.lost;
+    case "no-model":
+      return words.trying.noModel;
+    default:
+      return headingText(status, words);
+  }
+}
 
 const JUST_DONE = 3;
 
 const isWaiting = (work: CompleteArtwork) => work.curation_status === "waiting";
 
 function DoneWork({ work }: { work: FinishedWork }) {
+  const { progress, trying } = useMessages(messages);
   return (
     <div className="trying-done-work">
       <img src={thumbnailOf(work.id)} alt="" />
@@ -46,10 +60,8 @@ function DoneWork({ work }: { work: FinishedWork }) {
         {work.artist && <span>{work.artist}</span>}
         <span>
           {work.status === "unable-to-match"
-            ? "Unable to match"
-            : work.style
-              ? `Curated. Style: ${work.style}`
-              : "Curated"}
+            ? progress.unmatched(null)
+            : trying.curated(work.style)}
         </span>
       </p>
     </div>
@@ -69,16 +81,23 @@ function Now({
   more: number;
   stopped: boolean;
 }) {
+  const { now } = useMessages(messages);
   return (
     <section
       className={`label-card trying-now ${stopped ? "" : "trying-now-steady"}`}
-      aria-label="What the Curator looks at"
+      aria-label={now.name}
     >
       <WorkPicture work={work} />
       <div className="trying-now-words">
         <p className="queue-soft queue-head trying-head">
-          <span>{busy ? lookingAt(busy) : stopped ? "Stopped at" : "Next"}</span>
-          {more > 0 && <span>and {more} more at the same time</span>}
+          <span>
+            {busy
+              ? now.lookingAt(busy.minutes)
+              : stopped
+                ? now.stoppedAt
+                : now.next}
+          </span>
+          {more > 0 && <span>{now.others(more)}</span>}
         </p>
         <h2 className="queue-title">{work.title}</h2>
         {work.artist && <p className="queue-artist">{work.artist}</p>}
@@ -93,6 +112,7 @@ function Now({
 /** The Curator at work on the first few works, for a user who meets it now: what it
  * does, how far it is, and why it decided what it did. */
 export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) {
+  const words = useMessages(messages);
   const tried = new Set(works.map(({ id }) => id));
   const busy = status.busy.filter(({ id }) => tried.has(id));
   const busyIds = new Set(busy.map(({ id }) => id));
@@ -100,7 +120,7 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
   const done = works.length - waiting.length;
   const now = busy[0] ?? waiting[0];
   const stopped = STOPPED[status.state];
-  const { action } = stopped ?? {};
+  const { action, label } = stopped ?? {};
   const [latest, ...before] = status.finished
     .filter(({ id }) => tried.has(id))
     .slice(0, JUST_DONE);
@@ -110,9 +130,9 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
         <div className="label-card trying-stopped">
           <ConnectionBox
             state="trouble"
-            title={heading(status.state)}
-            more={[headingText(status), stopped.more].filter(Boolean).join(" ")}
-            tryAgain={stopped.label}
+            title={words.headings[status.state]}
+            more={whyStopped(status, words)}
+            tryAgain={label && words.actions[label]}
             onTryAgain={action && (() => onAsk(action))}
           />
         </div>
@@ -127,18 +147,17 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
       )}
       <section
         className="label-card queue-label"
-        aria-label="How far the Curator is"
+        aria-label={words.progress.name}
       >
         <div className="trying-far">
           <p className="queue-count" role="status">
-            {done}{" "}
-            <span>
-              of {works.length} {works.length === 1 ? "work" : "works"} done
-            </span>
+            {words.trying.done(done, works.length, (small) => (
+              <span>{small}</span>
+            ))}
           </p>
-          {!stopped && <p className="queue-soft">{timeLeft(status)}</p>}
+          {!stopped && <p className="queue-soft">{timeLeft(status, words)}</p>}
         </div>
-        <ul className="trying-strip" aria-label="The works it tries">
+        <ul className="trying-strip" aria-label={words.trying.works}>
           {works.map((work) => {
             const state = busyIds.has(work.id)
               ? "now"
@@ -149,7 +168,7 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
               <li key={work.id} data-state={state}>
                 <img
                   src={thumbnailOf(work.id)}
-                  alt={`${work.title}, ${state}`}
+                  alt={words.trying.work[state](work.title)}
                 />
               </li>
             );
@@ -157,7 +176,7 @@ export default function TryingWorks({ works, status, onAsk }: TryingWorksProps) 
         </ul>
         {latest && (
           <>
-            <h3 className="queue-subhead">Just done</h3>
+            <h3 className="queue-subhead">{words.progress.justDone}</h3>
             <div className="trying-done">
               <div>
                 <DoneWork work={latest} />

@@ -2,7 +2,7 @@ import MenuLink from "@/components/MenuLink";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
 import CuratorMenuRow from "@/features/curator/CuratorMenuRow";
 import type { CuratorModel } from "@/features/curator/api";
-import { curateThese } from "@/features/curator/queueWords";
+import { messages as queueMessages } from "@/features/curator/language/queue/messages";
 import type { Queue } from "@/features/curator/useQueue";
 import { RandomMenuSection } from "@/features/random-work/RandomWork";
 import type { RandomWork } from "@/features/random-work/useRandomWork";
@@ -63,6 +63,7 @@ export default function Menu({
   onRescan,
 }: MenuProps) {
   const { menu } = useMessages(messages);
+  const { again } = useMessages(queueMessages);
   const { addPicture } = useMessages(sharedMessages).wall;
   const { works, staleness } = state;
   return (
@@ -112,7 +113,7 @@ export default function Menu({
               curateThese={
                 filtered && works > 0
                   ? {
-                      label: curateThese(works),
+                      label: again.these(works),
                       onOpen: () => onCurateAgain("wall"),
                     }
                   : null

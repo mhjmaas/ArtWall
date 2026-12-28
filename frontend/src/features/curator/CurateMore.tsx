@@ -1,7 +1,9 @@
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { useEffect, useState } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import { askQueue, requestQueue } from "./queueApi";
-import { works } from "./queueWords";
+import { messages } from "./language/queue/messages";
 
 /**
  * After the user marked folders, once the Curator's first run has started: asks
@@ -9,8 +11,10 @@ import { works } from "./queueWords";
  * Not curated.
  */
 export default function CurateMore({ marked }: { marked: number }) {
+  const { newArt } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [more, setMore] = useState(0);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
 
   useEffect(() => {
     if (!marked) {
@@ -32,22 +36,25 @@ export default function CurateMore({ marked }: { marked: number }) {
     setProblem(null);
     askQueue("more").then(
       () => setMore(0),
-      (reason: unknown) =>
-        setProblem(`They could not be added. ${reasonOf(reason)}`),
+      (reason: unknown) => setProblem(asError(reason)),
     );
   };
   return (
     <div className="curate-more" role="status">
       <span>
-        <b>Curate {works(more).replace(" ", " more ")}?</b> The Curator has not
-        looked at them yet.
-        {problem && <span role="alert"> {problem}</span>}
+        <b>{newArt.ask(more)}</b> {newArt.why}
+        {problem && (
+          <span role="alert">
+            {" "}
+            {newArt.notAdded(reasonOf(problem, shared))}
+          </span>
+        )}
       </span>
       <button type="button" className="text-link" onClick={curate}>
-        Curate them
+        {newArt.curate}
       </button>
       <button type="button" className="text-link" onClick={() => setMore(0)}>
-        Not now
+        {newArt.notNow}
       </button>
     </div>
   );

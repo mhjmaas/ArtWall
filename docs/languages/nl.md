@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, and in Settings the menu and all but the Curator’s model and log are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
+The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, Settings, and all of the Curator but what Artwall adds to its notes are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -62,6 +62,12 @@ What holds for every language comes first, and then what Dutch makes of it.
 | Add details, on a label | "**Aanvullen**", because "Gegevens toevoegen" does not fit beside the file |
 | Curator's notes, What it did | "**Notities van de Curator**", and only "Notities" on a label, where there is no room for more. "Wat de Curator deed" |
 | Curator's model, log, queue | "**Model** van de Curator", "**Logboek** van de Curator", "In de **wachtrij**" |
+| to pause, to go on | "**Pauzeren**", "**Verdergaan**" |
+| request to the model | "Gestopt na 40 **vragen** aan het model" |
+| tools of the model | "de **hulpmiddelen**" |
+| It considered 2 works | "De Curator **overwoog** 2 werken" |
+| rewritten from Museum | "**herschreven op basis van** Museum" |
+| Open on Museum | "**Openen bij** Museum" |
 | suggestion | "**Suggesties** van de Curator" |
 | favorite | "**Favoriet**", "**Favorieten**" |
 | saved search | "**Opgeslagen zoekopdracht**", "Opslaan als collectie" |
@@ -193,7 +199,7 @@ The voices are the same in every language. Artwall tells the model about them in
 
 ## Artwall's own sentences
 
-They stand in the Curator's notes and steps. Words between braces are values, and the bare name of a source stands for how Dutch says it.
+They stand in the Curator's notes and steps. All of the steps are in `lib/language/codes/curator-steps/` and `curator-failures/`, and these tables show how they sound: what it does now is in the present tense without a subject, and what it did ends in a past participle. A reason after a colon is a sentence of its own. Words between braces are values, and the bare name of a source stands for how Dutch says it.
 
 ### In the Curator's notes
 
@@ -240,6 +246,7 @@ They stand in the Curator's notes and steps. Words between braces are values, an
 | --- | --- |
 | Could not search {source}: {why} | Kon niet zoeken in {source}: {why} |
 | Could not read a page: {why} | Kon een pagina niet lezen: {why} |
+| {why} Go on without the web. | {why} De Curator gaat verder zonder het web. It told the model what to do, and tells a user what the Curator does |
 | Found no works by {artist} in {source} | Geen werken van {artist} gevonden in {source} |
 | Found nothing more about “{title}” in Wikipedia | Verder niets gevonden over “{title}” op Wikipedia |
 | Asked for something that is not there, and tries another way | Vroeg om iets wat er niet is, en probeert het anders |

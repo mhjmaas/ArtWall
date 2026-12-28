@@ -1,6 +1,9 @@
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { useEffect, useState } from "react";
 import { openEvents } from "@/lib/api";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError, reasonOf } from "@/lib/requestErrors";
+import { messages } from "./language/queue/messages";
 import {
   askQueue,
   isQueueStatus,
@@ -26,7 +29,9 @@ export interface Queue {
 /** Follow the Curator's queue as it changes, and ask it to do something. */
 export function useQueue(): Queue {
   const [status, setStatus] = useState<QueueStatus | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { notDone } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const [problem, setProblem] = useState<Error | null>(null);
   const [asking, setAsking] = useState(false);
 
   useEffect(() => {
@@ -67,7 +72,7 @@ export function useQueue(): Queue {
 
   return {
     status,
-    problem,
+    problem: problem && notDone(reasonOf(problem, shared)),
     asking,
     ask: (action) => {
       if (asking) {
@@ -78,9 +83,7 @@ export function useQueue(): Queue {
       // The events tell what changed, also before this answer comes, so the
       // answer would only be older news.
       askQueue(action)
-        .catch((reason: unknown) =>
-          setProblem(`The Curator could not do that. ${reasonOf(reason)}`),
-        )
+        .catch((reason: unknown) => setProblem(asError(reason)))
         .finally(() => setAsking(false));
     },
   };

@@ -9,6 +9,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from artwall.catalog.curation import NotArtError
 from artwall.catalog.queue.entries import Queued
+from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.task import curating_task
 from artwall.curator.curating.tool import Saved
 from artwall.curator.curator import Curator
@@ -16,9 +17,8 @@ from artwall.curator.exceptions import NoModelError
 from artwall.curator.task import TaskOutcome
 from artwall.curator.workbench import OnDoing, OnStep
 
-NOTHING_CHANGED = "Nothing about this work changed."
-NO_ART = f"This work is no longer art. {NOTHING_CHANGED}"
-NOT_THERE = "This work is no longer in your art folder."
+NO_ART = told("no-art-any-more")
+NOT_THERE = told("work-gone")
 
 # How it went: saved, failed in a way that is worth trying again, the model did not
 # answer, there is no model, the work is gone or no art any more, or it waits until
@@ -33,19 +33,26 @@ Failure = Literal["time", "requests", "answers", "error"]
 
 @dataclass(frozen=True)
 class WorkResult:
-    """How curating a work went, with a message in plain words."""
+    """How curating a work went."""
 
     result: Result
-    message: str
+    message: ToldCode
+    """What a user is told of it, and for one that failed only why."""
     failure: Failure | None = None
 
 
-def _failure_of(outcome: TaskOutcome) -> Failure:
+def _failed(outcome: TaskOutcome) -> WorkResult:
+    """Tell why a task did not come to its end."""
+    limits = outcome.limits
     if outcome.stopped == "time":
-        return "time"
+        why = told("stopped-by-time", seconds=limits.seconds)
+        return WorkResult("failed", why, "time")
     if outcome.stopped == "requests":
-        return "requests"
-    return "answers"
+        why = told("stopped-by-requests", requests=limits.requests)
+        return WorkResult("failed", why, "requests")
+    if outcome.problem == "misused tools":
+        return WorkResult("failed", told("tools-misused"), "answers")
+    return WorkResult("failed", told("answers-unusable"), "answers")
 
 
 async def _gone(curator: Curator, artwork_id: str) -> WorkResult:
@@ -69,26 +76,17 @@ async def curate_work(
         )
         outcome = await curator.run(task, on_step=on_step, on_doing=on_doing)
     except NoModelError:
-        return WorkResult("no-model", f"The Curator has no model. {NOTHING_CHANGED}")
+        return WorkResult("no-model", told("works-without-model"))
     if outcome.problem == "gone":
         return await _gone(curator, work.artwork_id)
     if outcome.problem == "unreachable":
-        return WorkResult("lost", f"The model does not answer. {NOTHING_CHANGED}")
+        return WorkResult("lost", told("model-lost"))
     if outcome.waits:
-        return WorkResult(
-            "waits",
-            "This work waits until WikiArt can be asked again.",
-        )
+        return WorkResult("waits", told("waits-for-wikiart"))
     if not outcome.done:
-        return WorkResult(
-            "failed", f"{outcome.result}. {NOTHING_CHANGED}", _failure_of(outcome)
-        )
+        return _failed(outcome)
     if saved.curation is None:
-        return WorkResult(
-            "failed",
-            f"The Curator ended without saving details. {NOTHING_CHANGED}",
-            "answers",
-        )
+        return WorkResult("failed", told("nothing-saved"), "answers")
     try:
         # By the ID that it had when the task began, also when a scan renamed it since.
         record = await run_in_threadpool(
@@ -103,5 +101,5 @@ async def curate_work(
     if record is None:
         return WorkResult("gone", NOT_THERE)
     if record.curation_status == "curated":
-        return WorkResult("curated", "Curated.")
-    return WorkResult("unable-to-match", "Unable to match. The notes say why.")
+        return WorkResult("curated", told("curated"))
+    return WorkResult("unable-to-match", told("no-match-found"))

@@ -4,6 +4,7 @@
 import { requestResponse, requestValidated } from "@/lib/api";
 import { isCount, isRecord } from "@/lib/guards";
 import { isSteps, type Step } from "@/lib/curatorStep";
+import { isTold, type Told } from "@/lib/told";
 import { toAddress } from "@/lib/navigation/addressText";
 import { isLists, LIST_NAMES, type ListName, type Lists } from "./api";
 
@@ -20,7 +21,7 @@ export interface ProposingStatus {
   percent: number;
   /** Its latest steps, the last one last. */
   steps: Step[];
-  ended: { result: string; message: string } | null;
+  ended: { result: string; message: Told } | null;
 }
 
 /** A style, tag, or collection that the Curator suggests. */
@@ -78,7 +79,7 @@ export function isProposingStatus(value: unknown): value is ProposingStatus {
     (value.ended === null ||
       (isRecord(value.ended) &&
         typeof value.ended.result === "string" &&
-        typeof value.ended.message === "string"))
+        isTold(value.ended.message)))
   );
 }
 

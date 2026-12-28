@@ -55,8 +55,7 @@ def test_a_match_that_no_source_returned_in_this_task_is_refused(
     )
     assert ended == {
         "result": "failed",
-        "message": "The Curator ended without saving details. Nothing about this"
-        " work changed.",
+        "message": told("nothing-saved"),
     }
     unchanged(client, signac)
     # Users hear it in their own words.
@@ -92,7 +91,7 @@ def test_only_art_is_curated(client: TestClient) -> None:
         )
 
         assert response.status_code == 422
-        assert response.json()["detail"] == "Only art is curated."
+        assert response.json()["detail"] == told("only-art-curated")
 
 
 def test_save_details_only_saves_the_work_of_its_task(
@@ -159,10 +158,7 @@ def test_when_the_answers_stay_invalid_nothing_changes(
     ended = curated(client, signac)
 
     assert ended["result"] == "failed"
-    assert ended["message"] == (
-        "Stopped: the model kept asking for what its tools cannot do."
-        " Nothing about this work changed."
-    )
+    assert ended["message"] == told("tools-misused")
     unchanged(client, signac)
 
 
@@ -174,9 +170,7 @@ def test_when_the_task_reaches_a_limit_nothing_changes(
 
     ended = curated(client, signac)
 
-    assert ended["message"] == (
-        "Stopped after 40 requests to the model. Nothing about this work changed."
-    )
+    assert ended["message"] == told("stopped-by-requests", requests=40)
     unchanged(client, signac)
 
 
@@ -192,7 +186,7 @@ def test_when_the_model_does_not_answer_nothing_changes(
 
     assert ended == {
         "result": "lost",
-        "message": "The model does not answer. Nothing about this work changed.",
+        "message": told("model-lost"),
     }
     unchanged(client, signac)
 
@@ -209,7 +203,7 @@ def test_only_one_task_runs_for_an_artwork_at_a_time(
     script.gate.set()
 
     assert again.status_code == 409
-    assert again.json()["detail"] == "The Curator is curating this work already."
+    assert again.json()["detail"] == told("curated-already")
 
 
 @pytest.mark.parametrize("unknown", ["sha256:0:nothing.jpg"])
@@ -225,4 +219,4 @@ def test_without_a_model_nothing_is_curated(client: TestClient, signac: str) -> 
     response = client.post("/api/curator/curating", json={"id": signac})
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "Connect the Curator’s model first."
+    assert response.json()["detail"] == told("no-model")

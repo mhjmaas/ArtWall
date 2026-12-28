@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 from collections import OrderedDict, deque
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, TypedDict
 
 from artwall.core.codes import ToldCode
 from artwall.curator.steps import Step
@@ -35,6 +35,13 @@ class Busy:
         return int((time.monotonic() - self.started) // 60)
 
 
+class Ended(TypedDict):
+    """How the Curator ended with a work, for its label."""
+
+    result: str
+    message: ToldCode
+
+
 class Work:
     """How the Curator does with one artwork."""
 
@@ -42,7 +49,7 @@ class Work:
         self.waiting = waiting
         self.running = not waiting
         self.steps: deque[ToldCode] = deque(maxlen=STEPS_SHOWN)
-        self.ended: dict[str, str] | None = None
+        self.ended: Ended | None = None
 
     def status(self) -> dict[str, Any]:
         return {

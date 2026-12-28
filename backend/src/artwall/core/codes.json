@@ -339,6 +339,36 @@
       "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
     }
   },
+  "curator-endings": {
+    "curated": {},
+    "no-match-found": {},
+    "no-art-any-more": {},
+    "work-gone": {},
+    "works-without-model": {},
+    "model-lost": {},
+    "waits-for-wikiart": {},
+    "tries-again": {
+      "why": { "code": "stopped-by-time", "values": { "seconds": 600 } }
+    },
+    "stopped-by-requests": { "requests": 40 },
+    "stopped-by-time": { "seconds": 600 },
+    "tools-misused": {},
+    "answers-unusable": {},
+    "nothing-saved": {},
+    "went-wrong": {},
+    "lists-stopped": {},
+    "lists-without-model": {},
+    "lists-went-wrong": {},
+    "lists-none": {},
+    "lists-stopped-by-requests": { "requests": 200 },
+    "lists-stopped-by-time": { "seconds": 1800 },
+    "lists-tools-misused": {},
+    "lists-answers-unusable": {},
+    "lists-model-unreachable": {},
+    "lists-ready": {},
+    "lists-nothing-new": {},
+    "lists-additions": { "entries": 3 }
+  },
   "sending": {
     "practice-sent": {},
     "now-on-frame": { "frame": "Living Room" },

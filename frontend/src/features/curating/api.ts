@@ -15,8 +15,7 @@ const RESULTS = ["curated", "unable-to-match", "failed"] as const;
 /** How a task on a work ended. */
 export interface Ended {
   result: (typeof RESULTS)[number];
-  /** In plain words, such as "Unable to match. The notes say why." */
-  message: string;
+  message: Told;
 }
 
 /** How the Curator does with one work. */
@@ -33,7 +32,7 @@ function isEnded(value: unknown): value is Ended {
   return (
     isRecord(value) &&
     RESULTS.some((result) => result === value.result) &&
-    typeof value.message === "string"
+    isTold(value.message)
   );
 }
 
