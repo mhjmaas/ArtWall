@@ -252,10 +252,11 @@ def words_left(page: Shown, name: str = "Your picture") -> Locator:
 
 
 def wait_for_preview(page: Page, height: int) -> None:
-    """Wait until the Frame shows a picture that is this high."""
+    """Wait until the Frame shows a picture that is this high. It shows none until the
+    browser has drawn one, which can be after the server received the file."""
     page.wait_for_function(
         "(height) => document.querySelector('.adding-picture img')"
-        ".naturalHeight === height",
+        "?.naturalHeight === height",
         arg=height,
     )
 

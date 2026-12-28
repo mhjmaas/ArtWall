@@ -24,6 +24,7 @@ from pages.edit_languages import IN_DUTCH, IN_ENGLISH, edit, opened_work, title
 from pages.language import speak
 from pages.sources import problems
 from support.files import describe_sunset
+from support.waiting import wait_until
 
 
 def test_a_text_in_another_language_tells_so_and_stays_as_it_is(
@@ -65,6 +66,26 @@ def test_a_title_that_is_typed_stands_beside_the_english_one(
         speak(page, "en")
 
         expect(page.get_by_role("heading", level=1)).to_have_text("The Sunset")
+
+
+def test_the_title_follows_a_switch_while_the_wall_still_loads(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    """The page then opens with a wall from after the switch, and nothing else tells it
+    that its artwork is from before."""
+    dutch = {"title": IN_DUTCH, "language": "nl"}
+    with opened_work(browser, art_root, tmp_path, IN_ENGLISH, dutch) as (page, _):
+        speak(page, "nl")
+        held: list[Route] = []
+        page.route("**/api/art?*", held.append)
+        page.reload(wait_until="domcontentloaded")
+        heading = page.get_by_role("heading", level=1)
+        expect(heading).to_have_text(IN_DUTCH)
+        wait_until(page, lambda: bool(held), "the page to ask for the wall")
+
+        speak(page, "en")
+
+        expect(heading).to_have_text("The Sunset")
 
 
 def test_an_emptied_title_shows_the_one_that_comes_in_grey(

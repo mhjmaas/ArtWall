@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "@/hooks/useLanguage";
 import { type Artwork } from "@/lib/api";
 import { asError } from "@/lib/requestErrors";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
@@ -11,14 +12,23 @@ interface LoadedArtwork {
   replace: (artwork: CompleteArtwork) => void;
 }
 
-/** Count the snapshots after the first one, which the page opened with. */
+/**
+ * Count the snapshots after the first one, which the page opened with. Until that is
+ * there, a switch of the language counts: the first snapshot can be from after it, while
+ * the artwork loaded before.
+ */
 function useLaterSnapshots(snapshot: number | null): number {
-  const [seen, setSeen] = useState({ snapshot, later: 0 });
-  if (snapshot === seen.snapshot) {
+  const { served } = useLanguage();
+  const [seen, setSeen] = useState({ snapshot, served, later: 0 });
+  if (snapshot === seen.snapshot && served === seen.served) {
     return seen.later;
   }
-  const later = seen.later + (seen.snapshot === null ? 0 : 1);
-  setSeen({ snapshot, later });
+  const isLater =
+    seen.snapshot === null
+      ? served !== seen.served
+      : snapshot !== seen.snapshot;
+  const later = seen.later + (isLater ? 1 : 0);
+  setSeen({ snapshot, served, later });
   return later;
 }
 
