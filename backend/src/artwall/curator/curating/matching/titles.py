@@ -13,7 +13,13 @@ from collections.abc import Sequence
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
-from artwall.artworks.words import GENERAL_WORDS, has_word, share_most, words_of
+from artwall.artworks.words import (
+    GENERAL_WORDS,
+    has_word,
+    share_most,
+    versions_in,
+    words_of,
+)
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.advice import GIVE_UP, NOT_RECOGNIZED
 from artwall.curator.curating.matching.artists import is_by, told_artist
@@ -42,11 +48,6 @@ CANNOT_LOOK = (
     f" artist. A result by the same artist with same_picture is accepted. {GIVE_UP}"
 )
 MAX_TITLE_IN_NOTES = 80
-# What says that it is another work than the one that is called the same.
-_OTHER_VERSIONS = frozenset(
-    "copy replica reproduction sketch study variant version"
-    " kopie skizze studie fassung copie esquisse etude schets".split()
-)
 
 
 def has_same_title(
@@ -82,7 +83,9 @@ def _says_the_same(one: str, other: str, artists: set[str]) -> bool:
     if searchable(one) == searchable(other):
         return True
     ours, theirs = words_of(one) - artists, words_of(other) - artists
-    if _numbers(one) != _numbers(other) or (ours ^ theirs) & _OTHER_VERSIONS:
+    if _numbers(one) != _numbers(other) or versions_in(one, artists) != versions_in(
+        other, artists
+    ):
         return False
     return share_most(ours, theirs)
 

@@ -9,8 +9,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
 from artwall.artworks.alike_artists import AlikeArtists
-from artwall.artworks.artist_names import is_shouted, written_out
-from artwall.artworks.one_artist import are_family
+from artwall.artworks.artist_names import is_shouted, tell_apart, written_out
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import Curation
@@ -81,7 +80,7 @@ class KnownArtists:
         for one in self._known:
             # A son is not his father, whom another language calls by the same name.
             others = (
-                name for name in one.other_names if not are_family([name], [one.name])
+                name for name in one.other_names if not tell_apart([name], [one.name])
             )
             for written in dict.fromkeys(map(written_out, (one.name, *others))):
                 if written:

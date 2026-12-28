@@ -31,6 +31,10 @@ Changed:
 - Two artists in your art become one when a source knows that they are the same person, such as
   Rembrandt and Rembrandt van Rijn. The names that you typed stay. When that happens while you
   save an artwork or add a picture, Artwall says so.
+- Artwall understands names and titles in English, Dutch, German, French, Spanish, and
+  Italian. A follower, a copy, or the workshop of Rembrandt is not Rembrandt in any of them,
+  "Pieter Bruegel de Oude" and "Pieter Bruegel the Elder" are the same artist, and
+  "anoniem" and "unbekannt" are nobody.
 - Renaming a style, tag, or collection is instant, also with a large collection of art.
 
 Fixed:

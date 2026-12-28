@@ -4,28 +4,25 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from difflib import SequenceMatcher, get_close_matches
 
+from artwall.artworks.phrases import Phrases, plain_words, words_in_all
 from artwall.artworks.search_text import searchable
+from artwall.languages.words.together import in_all, meaning_in_all
 
 # Short words that titles in the languages of most sources share by chance.
-_SMALL_WORDS = frozenset(
-    "a an and at by for from in near of on or the to with"
-    " am an auf aus bei bild das dem den der des die ein eine im in mit nach und von"
-    " vor zu zum zur"
-    " au aux avec d dans de des du en et l la le les par pres sous sur un une"
-    " aan bij de een en het in met naar op te uit van voor"
-    " al alla con da dal del della di e el gli i il las lo los nel nella per un una y"
-    " untitled painting".split()
-)
+SMALL_WORDS = words_in_all(lambda one: one.small)
+_SAYING_LITTLE = SMALL_WORDS | words_in_all(lambda one: one.pictures)
 # Words that say what kind of work it is, so that many works have them.
-GENERAL_WORDS = frozenset(
-    "composition head landscape life nature portrait scene self still study view"
-    " bildnis kopf landschaft selbstbildnis selbstportrat stillleben studie"
-    " autoportrait etude morte paysage tete vue"
-    " landschap portret stilleven zelfportret".split()
-)
+GENERAL_WORDS = words_in_all(lambda one: one.kinds)
+_UNTITLED = Phrases(dict.fromkeys(in_all(lambda one: one.untitled), True))
+_VERSIONS = Phrases(meaning_in_all(lambda one: one.versions))
+# "Nach" and "naar" are small words in a title, but say in a name that somebody else
+# made the work.
+_SMALL_IN_NAMES = _SAYING_LITTLE - words_in_all(lambda one: one.by_another)
+BRACKETS = re.compile(r"\([^()]*\)")
 _APOSTROPHES = ("'", "’")
 _WORDS_OF_NAMES = re.compile(r"([^\W\d_]+)([.'’]?)")
 
@@ -71,22 +68,77 @@ def share_most(ours: set[str], theirs: set[str]) -> bool:
 
 def words_of(text: str) -> set[str]:
     """Return the words of a text that say something, without accents."""
-    words = re.findall(r"[^\W\d_]+", searchable(text))
-    return {word for word in words if word not in _SMALL_WORDS}
+    return set(words_in_order(text))
 
 
-def names_in(text: str) -> list[str]:
-    """Return the words of a person's name in their order, with the initials: a capital,
-    or a letter with a dot. As words of a title those say little. The letter of "d'Arcy"
-    and the number of "Hiroshige I" are no initials."""
-    found = _WORDS_OF_NAMES.findall(unicodedata.normalize("NFC", text))
-    names = []
-    for place, (letters, mark) in enumerate(found, 1):
+def words_in_order(text: str) -> list[str]:
+    """Return those words as they follow each other."""
+    words = without_untitled(plain_words(text))
+    return [word for word in words if word not in _SAYING_LITTLE]
+
+
+def without_untitled(words: Sequence[str]) -> list[str]:
+    """Return the words of a title without those that stand in place of one, such as
+    "Sans titre"."""
+    found: list[str] = []
+    place = 0
+    while place < len(words):
+        if untitled := _UNTITLED.at(words, place):
+            place += untitled.length
+        else:
+            found.append(words[place])
+            place += 1
+    return found
+
+
+def versions_in(title: str, artists: Collection[str]) -> set[str]:
+    """Return what a title says that makes it another work than the one that is called
+    the same, such as "study", in any language. The names of artists do not count."""
+    return _VERSIONS.among([one for one in plain_words(title) if one not in artists])
+
+
+@dataclass(frozen=True)
+class NameWord:
+    """A word of a person's name, as it is written."""
+
+    word: str
+    """Without capitals and accents."""
+    letters: str
+    has_dot: bool
+    start: int
+    in_brackets: bool
+    """Whether it stands between parentheses, where more about the artist does."""
+    is_name: bool
+    """Whether it can be a name or an initial, and is no small word."""
+
+    @property
+    def end(self) -> int:
+        """Where the next character is."""
+        return self.start + len(self.letters)
+
+
+def name_words(name: str) -> list[NameWord]:
+    """Return every word of a person's name in its order. An initial is a capital, or a
+    letter with a dot. The letter of "d'Arcy" and the number of "Hiroshige I" are no
+    initials. The name is in the usual form of its letters (NFC)."""
+    found = list(_WORDS_OF_NAMES.finditer(name))
+    words = []
+    brackets = [one.span() for one in BRACKETS.finditer(name)]
+    for place, one in enumerate(found, 1):
+        letters, mark = one.groups()
         word = searchable(letters)
         is_number = letters == "I" and not mark and 1 < place == len(found)
         is_initial = len(letters) == 1 and (letters.isupper() or mark == ".")
-        if word not in _SMALL_WORDS or (
+        is_name = word not in _SMALL_IN_NAMES or (
             is_initial and not is_number and mark not in _APOSTROPHES
-        ):
-            names.append(word)
-    return names
+        )
+        inside = any(start < one.start() < end for start, end in brackets)
+        words.append(NameWord(word, letters, mark == ".", one.start(), inside, is_name))
+    return words
+
+
+def names_in(text: str) -> list[str]:
+    """Return the words of a person's name in their order, with the initials. As words
+    of a title those say little."""
+    words = name_words(unicodedata.normalize("NFC", text))
+    return [one.word for one in words if one.is_name]

@@ -215,6 +215,22 @@ def test_a_section_after_a_list_is_kept() -> None:
     assert prose(text) == "One.\n\nTwo."
 
 
+@pytest.mark.parametrize(
+    "heading",
+    [
+        *("References", "See also", "Further reading", "External links"),
+        *("Referenties", "Zie ook", "Bronnen", "Literatuur", "Externe links"),
+        *("Einzelnachweise", "Siehe auch", "Literatur", "Weblinks", "Anmerkungen"),
+        *("Références", "Voir aussi", "Notes et références", "Liens externes"),
+        *("Referencias", "Véase también", "Bibliografía", "Enlaces externos"),
+        *("Note", "Voci correlate", "Bibliografia", "Collegamenti esterni"),
+    ],
+)
+def test_a_description_stops_before_its_references(heading: str) -> None:
+    """In each language that is read."""
+    assert prose(f"One.\n\n== {heading} ==\nA book.") == "One."
+
+
 def result(**known: Any) -> SourceResult:
     empty = dict.fromkeys(("title", "artist", "year", "style", "description"))
     return SourceResult(**{**empty, "tags": (), "picture": None, "link": None, **known})

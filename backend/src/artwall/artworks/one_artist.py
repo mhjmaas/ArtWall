@@ -4,10 +4,9 @@ stay two."""
 
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import replace
 
-from artwall.artworks.artist_names import is_shouted, tell_apart, written_out
+from artwall.artworks.artist_names import is_shouted, written_out
 from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import (
@@ -19,7 +18,6 @@ from artwall.artworks.texts import (
     with_text,
 )
 from artwall.artworks.told_artist import ToldArtist
-from artwall.artworks.words import names_in
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 Names = dict[str, Text]
@@ -34,17 +32,6 @@ def names_given(names: Texts) -> list[str]:
 def keys_given(names: Texts) -> set[str]:
     """Return the keys of those names."""
     return {name_key(name) for name in names_given(names)}
-
-
-def are_family(some: Iterable[str], others: Iterable[str]) -> bool:
-    """Tell whether all names of one artist and all of another say that these are two,
-    however alike the names are: a father and a son, or a follower. One name can leave
-    out what another one says, so each artist counts with all of theirs."""
-    ours, theirs = (
-        list({word for name in names for word in names_in(name)})
-        for names in (some, others)
-    )
-    return tell_apart(ours, theirs)
 
 
 def with_name_typed(names: Texts, chosen: str) -> Names:

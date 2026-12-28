@@ -13,9 +13,9 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
+from artwall.artworks.artist_names import tell_apart
 from artwall.artworks.one_artist import (
     Names,
-    are_family,
     is_told_artist,
     keys_given,
     names_given,
@@ -109,7 +109,7 @@ def _is_in_doubt(artist: _Artist, told: ToldArtist) -> bool:
     came_from_it = any(one.origin == told.origin for one in artist.names.values())
     if came_from_it or _has_id(artist, told.wikidata_id):
         return False
-    return are_family(names_given(artist.names), told.names.values())
+    return tell_apart(names_given(artist.names), told.names.values())
 
 
 def _artist_of_work(
@@ -185,7 +185,7 @@ def _others_who_are_the_same(
     return [
         one
         for one in sorted(found - {artist.id})
-        if not are_family(names, names_given(_read(connection, one).names))
+        if not tell_apart(names, names_given(_read(connection, one).names))
     ]
 
 

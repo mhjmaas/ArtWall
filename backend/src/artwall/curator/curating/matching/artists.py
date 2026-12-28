@@ -8,11 +8,10 @@ from __future__ import annotations
 
 from artwall.art_root.file_names import NamedWork, read_file_name
 from artwall.artworks.artist_names import (
-    BY_ANOTHER,
-    NUMBERS,
     is_nobody,
     last_name,
     same_artist,
+    says_somebody_else,
 )
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.words import has_word, share_most, words_of
@@ -57,7 +56,7 @@ def is_by(record: ArtworkRecord, artist: str | None) -> bool:
     if any(same_artist(one, artist) for one in (told, *(one.artist for one in named))):
         return True
     names = words_of(artist)
-    if told or names & (BY_ANOTHER | NUMBERS):
+    if told or says_somebody_else(artist):
         return False
     # Without the artist that the name tells, who can be a relative.
     rest = [one.title for one in named] or file_names_of(record)

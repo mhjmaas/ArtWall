@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from artwall.artworks.search_text import name_key
+from artwall.artworks.artist_names import is_nobody
 from artwall.languages.offered import NOT_KNOWN, main_part
 from artwall.lookup.result import NamedArtist
 
@@ -26,7 +26,6 @@ MOST_WORDS_IN_TAG = 4
 _LANGUAGES = ("en", "", "nl")
 """In this order, with "" for a text that does not tell its language."""
 _SKOS = "http://www.w3.org/2004/02/skos/core#"
-_NOBODY = frozenset(("anonymous", "anoniem", "unknown", "onbekend"))
 _SOMEBODY = "historical persons"
 """Said of most portraits, next to the name."""
 _WHOLE_PICTURE = "/full/max/"
@@ -73,7 +72,7 @@ def _names_of(creator: object) -> list[str]:
     an artist whom nobody knows."""
     names = _texts(_labels(creator, "prefLabel"))
     name = _best(_called(creator))
-    if not name or name_key(name) in _NOBODY:
+    if is_nobody(name):
         return []
     others = [text for _, text in (*names, *_texts(_labels(creator, "altLabel")))]
     return [name, *others]

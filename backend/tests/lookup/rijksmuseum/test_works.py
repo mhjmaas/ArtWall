@@ -76,6 +76,8 @@ def test_texts_and_names_have_the_language_that_the_museum_marks() -> None:
         ("Utagawa Hiroshige (I)", ["Utagawa Hiroshige"]),
         ("Utagawa Hiroshige (II)", ["Utagawa Hiroshige (II)"]),
         ("anonymous", []),
+        ("Anoniem", []),
+        ("onbekende kunstenaar", []),
     ],
 )
 def test_an_artist_is_only_a_name(name: str, artist: list[str]) -> None:

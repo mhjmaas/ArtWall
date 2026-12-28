@@ -11,6 +11,8 @@ import re
 from dataclasses import dataclass
 from urllib.parse import unquote
 
+from artwall.artworks.search_text import searchable
+from artwall.languages.words.together import in_all
 from artwall.lookup.found_text import clean_text, shortened
 from artwall.lookup.result import SourceResult
 from artwall.lookup.source import WikidataSites
@@ -46,45 +48,7 @@ _PAGES = (
     ),
 )
 _HEADING = re.compile(r"^(={2,6})\s*(.+?)\s*\1$")
-_WITHOUT_PROSE = frozenset(
-    (
-        "see also",
-        "references",
-        "notes",
-        "notes and references",
-        "citations",
-        "sources",
-        "bibliography",
-        "further reading",
-        "external links",
-        "siehe auch",
-        "literatur",
-        "einzelnachweise",
-        "weblinks",
-        "anmerkungen",
-        "voir aussi",
-        "notes et références",
-        "références",
-        "bibliographie",
-        "liens externes",
-        "articles connexes",
-        "zie ook",
-        "externe links",
-        "externe link",
-        "literatuur",
-        "bronnen",
-        "noten",
-        "véase también",
-        "referencias",
-        "bibliografía",
-        "enlaces externos",
-        "note",
-        "bibliografia",
-        "voci correlate",
-        "altri progetti",
-        "collegamenti esterni",
-    )
-)
+_WITHOUT_PROSE = frozenset(map(searchable, in_all(lambda one: one.without_description)))
 """Sections that list other pages and books, in the languages that are read."""
 
 
@@ -194,6 +158,6 @@ def prose(text: str) -> str:
         level = len(heading[1])
         if left_out and level > left_out:
             continue  # A part of the section that is left out.
-        left_out = level if heading[2].lower() in _WITHOUT_PROSE else 0
+        left_out = level if searchable(heading[2]) in _WITHOUT_PROSE else 0
         kept.append("")
     return clean_text("\n".join(kept))

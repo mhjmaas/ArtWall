@@ -11,7 +11,7 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Its page | The rules and words of the language, with the same parts as [`nl.md`](nl.md). Start here |
 | The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, and the language in `lib/language/language.ts` and `writing.ts`. The type check names what is missing. Also the starter lists with their sentences, in `backend/src/artwall/artworks/starter_lists.nl.toml`, and the options page in Home Assistant, in `home_assistant/translations/` |
 | Small words | About 30 of the most usual ones, such as "the", "and", and "is", by which Artwall tells the language of a text |
-| Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger" |
+| Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger". They are with the next two and the headings on Wikipedia in one file, such as `backend/src/artwall/languages/words/dutch.py` |
 | Words for nobody | "Unknown", "anonymous", and "unknown artist" |
 | Words in titles | Articles and other small words that do not count, kinds of work such as "portrait" and "landscape", and what makes it another work, such as "study", "sketch", and "copy" |
 | Decades and centuries | How it writes them, such as "jaren 1880", because the check of the years leaves them out |
@@ -19,7 +19,16 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Sorting | Its own order of letters, if that differs from English. In Swedish, Åkerman comes after Zorn |
 | How to talk to the model | One line in English on the form of address and the quotation marks |
 
-Artwall compares titles and artists with the words of all languages together, because it often does not know which language a title is in. So these words are there for German, French, Spanish, and Italian too, although Artwall is not offered in them: files and sources have names in those languages.
+Artwall compares titles and artists with the words of all languages together, because it often does not know which language a title is in. So these words are there for German, French, Spanish, and Italian too, although Artwall is not offered in them: files and sources have names in those languages. `languages/words/parts.py` tells what each part of the file is for, and `languages/words/together.py` lists the languages.
+
+**A word can say something else in another language**, and then it makes two artists one, or hides a match:
+
+- **A word that is somebody's name** needs the words around it: "Schüler von" and not "Schüler", "stijl van" and not "stijl".
+- **"Nach" and "naar" do not count in a title**, but in a name they say that somebody else made the work. The Italian "da" says so too, but it is also a part of names. So "da Rembrandt" is somebody else than Rembrandt, because it starts with "da" and he has none, while Leonardo da Vinci is himself however he is written.
+- **"De Jonge" and "Le Jeune" are ages and last names.** Artwall tries both, and Jan de Jonge stays another artist than Jan Steen.
+- **A word that says much in a title in any language** is no small word: "door" is Dutch for "by", and "sin" is Spanish for "without".
+
+So add names and titles with such words to `backend/tests/support/names_in_languages.py` and `backend/tests/curator/curating/matching/test_titles.py`, together with the words.
 
 ## Trying the small words
 

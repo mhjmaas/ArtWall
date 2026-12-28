@@ -18,7 +18,9 @@ from itertools import chain, zip_longest
 from typing import Any
 from urllib.parse import urlencode
 
+from artwall.artworks.artist_names import JOINING_WORDS
 from artwall.artworks.search_text import searchable
+from artwall.artworks.words import SMALL_WORDS
 from artwall.core.codes import told
 from artwall.lookup.client import SourceClient
 from artwall.lookup.each import fetch_each
@@ -32,45 +34,7 @@ PAINTING = {"type": "painting"}
 """Asked for first when there are many works, because the prints and photos of a
 well-known work are many more than its painting."""
 
-_NOT_ALONE = frozenset(
-    [
-        "a",
-        "an",
-        "and",
-        "at",
-        "by",
-        "das",
-        "de",
-        "del",
-        "den",
-        "der",
-        "des",
-        "die",
-        "di",
-        "du",
-        "een",
-        "el",
-        "en",
-        "het",
-        "in",
-        "la",
-        "le",
-        "les",
-        "of",
-        "on",
-        "ten",
-        "ter",
-        "the",
-        "und",
-        "van",
-        "vom",
-        "von",
-        "with",
-        "zu",
-        "zum",
-        "zur",
-    ]
-)
+_NOT_ALONE = SMALL_WORDS | JOINING_WORDS
 """What is no artist and no title without other words."""
 _AROUND = " ,;:.-–—|()\"'“”‘’"
 

@@ -8,16 +8,17 @@ from itertools import groupby
 
 from artwall.art_root.file_names import read_file_names
 from artwall.artworks.artist_names import is_nobody
+from artwall.artworks.phrases import words_in_all
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import searchable
-from artwall.artworks.words import GENERAL_WORDS, words_of
+from artwall.artworks.words import GENERAL_WORDS, without_untitled, words_of
 from artwall.curator.tools.words import fitting
 
 # What cameras, phones, and programs call a picture, and what says that it has no title.
 _NO_TITLE = frozenset(
-    "copy dsc dscf dscn dcim download foto image img mvimg photo picture pxl sam scan"
-    " screenshot unnamed untitled whatsapp".split()
-)
+    "dsc dscf dscn dcim download foto image img mvimg photo picture pxl sam scan"
+    " screenshot unnamed whatsapp".split()
+) | words_in_all(lambda one: one.versions["copy"])
 # The number of a copy or a year at the end, as in "Cloud Study (2)".
 _NUMBERS_AT_THE_END = re.compile(r"(\s*\(\d{1,4}\))+\s*$")
 # What is left of an apostrophe in the name of a file, as in "Leonardo da Vinci_s".
@@ -30,7 +31,7 @@ _ENDINGS = re.compile(
     r"\s+(?i:from)\s|\s*[(\[]|,\s|\s-\s|[–—]|\s(?![IVXLCDM]+$)[A-Z]{2,3}$"
 )
 # What stands before the number of a work, and tells as little as that.
-_COUNTING = frozenset("no nr number opus plate".split())
+_COUNTING = words_in_all(lambda one: one.numbering)
 
 
 def searches_for(record: ArtworkRecord) -> list[str]:
@@ -65,7 +66,7 @@ def artist_of(record: ArtworkRecord) -> str | None:
 
 def _key(words: str) -> str:
     """Return what searches for the same words have in common, in any order."""
-    return " ".join(sorted(set(_plain_words(words))))
+    return " ".join(sorted(set(_words_and_numbers(words))))
 
 
 def _title_of(record: ArtworkRecord, artist: str) -> str | None:
@@ -111,9 +112,9 @@ def _without_artist(title: str, artist: str) -> str:
 
     The name is words in a row that are all in it, with the last name among them,
     because titles have first names too."""
-    names = _plain_words(artist)
+    names = _words_and_numbers(artist)
     # As in "Signac, Paul" and "Paul Signac".
-    last = _plain_words(artist.partition(",")[0])[-1:]
+    last = _words_and_numbers(artist.partition(",")[0])[-1:]
     parts = [
         (list(words), of_name)
         for of_name, words in groupby(title.split(), lambda one: _is_in(one, names))
@@ -133,17 +134,17 @@ def _without_artist(title: str, artist: str) -> str:
 
 
 def _says(words: list[str]) -> bool:
-    return any(map(_plain_words, words))
+    return any(map(_words_and_numbers, words))
 
 
-def _plain_words(text: str) -> list[str]:
+def _words_and_numbers(text: str) -> list[str]:
     return re.findall(r"\w+", searchable(text))
 
 
 def _is_in(word: str, names: list[str]) -> bool:
     """Tell whether a word of a title, with its punctuation, is one of the names, also
     as in "Monet's"."""
-    plain = _plain_words(word)
+    plain = _words_and_numbers(word)
     if len(plain) > 1 and plain[-1] == "s":
         plain.pop()
     return bool(plain) and all(one in names for one in plain)
@@ -157,5 +158,5 @@ def _tells_something(title: str) -> bool:
         and word not in _NO_TITLE
         # One letter says little, but one sign can be a whole word.
         and (len(word) > 1 or not word.isascii())
-        for word in _plain_words(title)
+        for word in without_untitled(_words_and_numbers(title))
     )

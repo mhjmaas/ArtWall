@@ -91,7 +91,8 @@ class AlikeArtists:
             theirs = self._words[number]
             score = alikeness(" ".join(sorted(theirs)), whole)
             if (
-                score >= _WHOLE_NAMES_ALIKE and not tell_apart(words, theirs)
+                score >= _WHOLE_NAMES_ALIKE
+                and not tell_apart([name], [self._names[number]])
             ) or same_artist(name, self._names[number], LOOSE):
                 found[number] = score
         return found

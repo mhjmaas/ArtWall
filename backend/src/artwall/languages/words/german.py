@@ -1,0 +1,58 @@
+"""The words of German."""
+
+from __future__ import annotations
+
+from artwall.languages.words.parts import LanguageWords
+
+WORDS = LanguageWords(
+    by_another={
+        "after": "nach",
+        "assistant": "Assistent, Werkstattmitarbeiter",
+        "circle": "Umkreis, Umfeld, Kreis des, Kreis von, Kreis um",
+        "copy": "Kopie",
+        "copyist": "Kopist",
+        "follower": "Nachfolger",
+        "imitator": "Nachahmer, Nachahmung",
+        "manner": "Manier, Art des, Art von",
+        # Many people are called Schüler, and some Art.
+        "pupil": "Schüler des, Schüler von",
+        "school": "Schule",
+        "style": "Stil des, Stil von",
+        "workshop": "Werkstatt",
+    },
+    unsure=("zugeschrieben, Zuschreibung, möglicherweise, wahrscheinlich, vermutlich"),
+    elder="der Ältere, der Aeltere, die Ältere, d. Ä.",
+    younger="der Jüngere, der Juengere, die Jüngere, d. J.",
+    nobody=(
+        "anonym, anonymer, anonyme, Anonymus, unbekannt, unbekannter, unbekannte,"
+        " unbekanntes, nicht identifiziert, nicht identifizierter, Künstler, Künstlerin"
+    ),
+    beside_nobody="Maler, Malerin, Meister",
+    joining="der, von, zu",
+    small=(
+        "am, an, auf, aus, bei, beim, das, dem, den, der, des, die, durch, ein, eine,"
+        " einem, einen, einer, eines, im, in, mit, nach, und, unter, vom, von, vor,"
+        " zu, zum, zur"
+    ),
+    pictures="Bild, Gemälde",
+    untitled="ohne Titel",
+    kinds=(
+        "Ansicht, Bildnis, Komposition, Kopf, Landschaft, Porträt, Selbstbildnis,"
+        " Selbstporträt, Stillleben, Stilleben, Studie, Szene"
+    ),
+    versions={
+        "copy": "Kopie",
+        "replica": "Replik",
+        "reproduction": "Reproduktion",
+        "sketch": "Skizze, Entwurf",
+        "study": "Studie",
+        "variant": "Variante",
+        "version": "Fassung",
+    },
+    numbering="Nr, Nummer",
+    without_description=(
+        "siehe auch, Einzelnachweise, Anmerkungen, Anmerkungen und Einzelnachweise,"
+        " Einzelnachweise und Anmerkungen, Fußnoten, Belege, Quellen, Literatur,"
+        " Literatur und Quellen, Quellen und Literatur, Weblinks, Weblink"
+    ),
+)

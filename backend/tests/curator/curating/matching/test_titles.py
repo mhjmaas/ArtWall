@@ -7,7 +7,7 @@ from dataclasses import replace
 import pytest
 
 from artwall.artworks.record import ArtworkRecord, Place
-from artwall.curator.curating.matching.titles import has_same_title
+from artwall.curator.curating.matching.titles import has_same_title, same_title
 
 RECORD = ArtworkRecord(
     id="work",
@@ -81,6 +81,71 @@ def test_another_title(own: str, title: str, artist: str) -> None:
 def test_a_title_in_another_language_counts() -> None:
     assert same("Die Welle Hagemeister", "The Wave", "Karl Hagemeister", "Die Welle")
     assert not same("Winter Landscape", "The Flood", "Alfred Sisley", "Landschaft")
+
+
+@pytest.mark.parametrize(
+    ("own", "title"),
+    [
+        # Only the kind of work is the same.
+        ("Retrato de una mujer", "Retrato de un hombre"),
+        ("Ritratto di donna", "Ritratto di uomo"),
+        ("Stilleven met vis en fruit", "Stilleven met bloemen"),
+        # The file has a title of a kind with one more word, which fits many works.
+        ("Paysage avec un pont à Arles en hiver", "Paysage d’hiver"),
+        (
+            "Naturaleza muerta con frutas y botella roja MoMA",
+            "Naturaleza muerta con frutas",
+        ),
+        ("Natura morta con frutta e bottiglia rossa MoMA", "Natura morta con frutta"),
+        # They share small words.
+        ("La casa de las flores", "La niña de las trenzas"),
+        ("Il ponte sul fiume", "Il gatto sul tetto"),
+        # They have no title.
+        ("Ohne Titel", "Ohne Titel"),
+        ("Sin título (rojo)", "Sin título (azul)"),
+    ],
+)
+def test_a_kind_of_work_and_small_words_are_no_title(own: str, title: str) -> None:
+    assert not same(own, title, "Somebody Else")
+
+
+@pytest.mark.parametrize(
+    ("own", "title"),
+    [
+        ("Matisse The Red Studio MoMA New York 1911", "The Red Studio"),
+        ("Zurbarán Agnus Dei Prado Madrid", "Agnus Dei"),
+        ("Gilbert All is Vanity framed print", "All is Vanity"),
+        ("The Sin", "The Sin"),
+        ("Dorothea Lange The Open Door", "The Open Door"),
+        ("Gainsborough Nell Gwyn portrait large file", "Portrait of Nell Gwyn"),
+        ("El baño del caballo Sorolla", "El baño del caballo"),
+    ],
+)
+def test_a_word_that_is_small_in_another_language_still_counts(
+    own: str, title: str
+) -> None:
+    assert same(own, title, "Somebody Else")
+
+
+@pytest.mark.parametrize(
+    "version",
+    [
+        *("Study for The Jewish Bride", "Copy of The Jewish Bride"),
+        *("Studie voor The Jewish Bride", "Schets voor The Jewish Bride"),
+        *("Skizze zu The Jewish Bride", "Fassung von The Jewish Bride"),
+        *("Esquisse pour The Jewish Bride", "Copie de The Jewish Bride"),
+        *("Boceto para The Jewish Bride", "Estudio para The Jewish Bride"),
+        *("Bozzetto per The Jewish Bride", "Studio per The Jewish Bride"),
+    ],
+)
+def test_a_study_a_sketch_and_a_copy_are_other_works(version: str) -> None:
+    assert not same_title([version], ["The Jewish Bride"], "Rembrandt")
+    assert same_title([version], [version.lower()], "Rembrandt")
+
+
+def test_a_studio_in_a_title_is_no_study() -> None:
+    title = "The Studio of the Painter with a Model"
+    assert same_title([title], ["The Painter with a Model in the Studio"], "Corot")
 
 
 def test_the_name_of_any_copy_counts() -> None:

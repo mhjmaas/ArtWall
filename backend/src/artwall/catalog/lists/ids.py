@@ -13,7 +13,7 @@ import sqlite3
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
-from artwall.artworks.one_artist import are_family
+from artwall.artworks.artist_names import tell_apart
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType, find_starter
 from artwall.artworks.texts import text_to_show
@@ -80,7 +80,7 @@ def find_entries(
             "chosen": shown_language(connection),
         },
     ):
-        if to_filter or list_name != "artist" or not are_family([key], [name]):
+        if to_filter or list_name != "artist" or not tell_apart([key], [name]):
             found.setdefault(key, Entry(entry_id, name, bool(listed)))
     if list_name == "artist":
         for key, entry_id, name in connection.execute(
@@ -89,7 +89,7 @@ def find_entries(
             " AND earlier.name_key IN (SELECT value FROM json_each(?))",
             (json.dumps(keys),),
         ):
-            if to_filter or not are_family([key], [name]):
+            if to_filter or not tell_apart([key], [name]):
                 found.setdefault(key, Entry(entry_id, name, False))
     return found
 
