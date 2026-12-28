@@ -169,5 +169,5 @@ def save_curation(
         # The Curator saw the picture from before its file changed.
         add(connection, [record.id], "rest", None)
     for one in curation.suggestions:
-        suggest_for_work(connection, one, record.id)
+        suggest_for_work(connection, one, record.id, curation.language)
     return record

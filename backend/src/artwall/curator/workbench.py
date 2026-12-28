@@ -17,6 +17,7 @@ from artwall.curator.source_order import SourceOrder, SwitchedOn
 from artwall.curator.steps import Step
 from artwall.curator.unanswered import Unanswered
 from artwall.curator.web_task import WebTask
+from artwall.languages.offered import ENGLISH
 from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.results.recent import RecentResults
 from artwall.lookup.sources.source import WIKIART_ID, WIKIPEDIA_ID
@@ -80,6 +81,8 @@ class Workbench:
     steps: list[Step] = field(default_factory=list)
     # The full record of the task, for the Curator's log.
     entries: list[Entry] = field(default_factory=list)
+    # The language in which the Curator writes in this task.
+    language: str = ENGLISH
     # The work of art that the task is about, by ID, if it is about one.
     artwork_id: str | None = None
     # What the task tells its model to do in the situations that tools name.

@@ -23,7 +23,9 @@ async def read_lists(ctx: RunContext[Workbench]) -> Answer:
     """Return the styles, tags, and collections to choose from, each with what
     belongs there and whether you may use it."""
     ctx.deps.doing(told("reading-lists"))
-    lists = await run_in_threadpool(ctx.deps.library.catalog.lists.lists)
+    lists = await run_in_threadpool(
+        ctx.deps.library.catalog.lists.for_curator, ctx.deps.language
+    )
     value = {
         PLURALS[list_name]: [
             {

@@ -1,11 +1,13 @@
-"""Searching Wikipedia for works of art by words, in three requests at most.
+"""Searching Wikipedia for works of art by words, in three requests at most, and in four
+for a language other than English.
 
 1. The full-text search finds articles, with their introductions.
 2. Wikidata has the facts of what they are about, and tells which are works of art.
    Most articles that a search finds are not: artists, towns, songs.
 3. One more has the names of the artists and the other things those refer to.
 
-Only the English Wikipedia is searched, because it has the most articles about art.
+The English Wikipedia is always searched, because it has the most articles about art.
+That of the language that somebody writes in goes before it.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 from urllib.parse import quote
 
+from artwall.languages.offered import ENGLISH
 from artwall.lookup.sources.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     Fetch,
@@ -23,7 +26,6 @@ from artwall.lookup.wikidata.asking import (
 )
 from artwall.lookup.wikidata.search import MAX_WORKS, works_of
 
-SEARCHED_LANGUAGE = "en"
 MAX_ARTICLES = 10
 """More than are returned, because many are not about a work of art."""
 
@@ -39,14 +41,35 @@ def article_link(sites: WikidataSites, language: str, title: str) -> str:
 
 
 async def search_wikipedia(
-    fetch: Fetch, sites: WikidataSites, words: str
+    fetch: Fetch, sites: WikidataSites, words: str, language: str = ENGLISH
 ) -> list[dict[str, Any]]:
     """Return up to five works of art with an article that has the words, in the
-    order of Wikipedia. The facts are from Wikidata, and the description is the
-    introduction of the article."""
+    order of Wikipedia, and before them as many with one in another language, if given.
+    The facts are from Wikidata, and the description is the introduction of the
+    article."""
+    # By item. One with an article in both has the one in the language.
+    articles: dict[str, tuple[str, dict[str, Any]]] = {}
+    for one in dict.fromkeys((language, ENGLISH)):
+        for item, page in await _articles_with(fetch, sites, words, one):
+            articles.setdefault(item, (one, page))
+    works = await works_of(fetch, sites, list(articles))
+    found: dict[str, list[dict[str, Any]]] = {}
+    for work in works:
+        one, page = articles[work["id"]]
+        link = article_link(sites, one, str(page.get("title")))
+        read = {**work, **_introduction(page, one), "link": link}
+        found.setdefault(one, []).append(read)
+    return [work for in_one in found.values() for work in in_one[:MAX_WORKS]]
+
+
+async def _articles_with(
+    fetch: Fetch, sites: WikidataSites, words: str, language: str
+) -> list[tuple[str, dict[str, Any]]]:
+    """Return the articles in a language that have the words, each after the item in
+    Wikidata that it is about."""
     found = await fetch(
         api_address(
-            f"{site_of(sites, SEARCHED_LANGUAGE)}/w/api.php",
+            f"{site_of(sites, language)}/w/api.php",
             action="query",
             generator="search",
             gsrsearch=words,
@@ -65,22 +88,8 @@ async def search_wikipedia(
         raise unexpected("Wikipedia")
     # The pages come in another order than that of the search.
     pages = sorted(pages_of(found), key=_place)
-    articles: dict[str, dict[str, Any]] = {}
-    for page in pages:
-        item = value_at(page, "pageprops", "wikibase_item")
-        if isinstance(item, str):
-            articles.setdefault(item, page)
-    works = await works_of(fetch, sites, list(articles))
-    return [
-        {
-            **work,
-            **_introduction(articles[work["id"]]),
-            "link": article_link(
-                sites, SEARCHED_LANGUAGE, str(articles[work["id"]].get("title"))
-            ),
-        }
-        for work in works[:MAX_WORKS]
-    ]
+    items = ((value_at(one, "pageprops", "wikibase_item"), one) for one in pages)
+    return [(item, page) for item, page in items if isinstance(item, str)]
 
 
 def pages_of(answer: object) -> list[dict[str, Any]]:
@@ -91,9 +100,9 @@ def pages_of(answer: object) -> list[dict[str, Any]]:
     return [page for page in pages if isinstance(page, dict)]
 
 
-def _introduction(page: dict[str, Any]) -> dict[str, Any]:
+def _introduction(page: dict[str, Any], language: str) -> dict[str, Any]:
     text = page.get("extract")
-    told = {SEARCHED_LANGUAGE: text} if isinstance(text, str) else {}
+    told = {language: text} if isinstance(text, str) else {}
     return {"description": text, "descriptions": told}
 
 

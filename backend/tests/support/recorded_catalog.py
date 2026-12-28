@@ -42,6 +42,12 @@ BELOW_TREES: tuple[ToldCode, ...] = (
     {"code": "gave-up-after-time", "values": {}},
 )
 
+# What the Curator suggested for the tags, in Dutch and in English, from structure 24 on.
+SUGGESTED = {
+    "Golven": "De golven van de zee en het strand, als het hard waait.",
+    "Waves": "The sea in motion, when there is a lot of wind.",
+}
+
 
 def recorded() -> list[int]:
     """Return the structures of which a catalog was recorded."""
@@ -76,7 +82,7 @@ def _record(folder: Path) -> None:
     from fastapi.testclient import TestClient
 
     from artwall.app import create_app
-    from artwall.catalog.saving.curation import Curation
+    from artwall.catalog.saving.curation import Curation, Suggested
     from artwall.catalog.schema import STRUCTURE_VERSION
     from artwall.core.config import Settings
     from support.client import wait_for_initial_scan
@@ -159,6 +165,10 @@ def _record(folder: Path) -> None:
             "Found it.",
             match_not_confirmed=True,
             artwalls_notes=BELOW_TREES,
+            # From structure 24 on, with the language that they are in.
+            suggestions=tuple(
+                Suggested("tag", name, about) for name, about in SUGGESTED.items()
+            ),
         )
         catalog.save_curation(trees, found)
         # From structure 16 on.

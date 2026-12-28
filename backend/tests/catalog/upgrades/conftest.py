@@ -1,7 +1,9 @@
-"""The older catalogs that the tests of combining copies start Artwall on."""
+"""The settings for a recorded catalog, and the older catalogs that the tests of
+combining copies start Artwall on."""
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 
 import pytest
@@ -13,6 +15,19 @@ from artwall.first_setup.store import SetupStore
 from support.client import wait_for_scan_status
 from support.lookup_requests import NOWHERE
 from support.old_catalogs import Fill, Upgrade, old_catalog
+from support.recorded_catalog import ART
+
+
+@pytest.fixture
+def recorded_settings(tmp_path: Path) -> Settings:
+    shutil.copytree(ART, tmp_path / "art")
+    return Settings(
+        art_root=tmp_path / "art",
+        data_dir=tmp_path / "data",
+        # A queue without a model does not tell that it is paused.
+        curator_address=f"{NOWHERE}/v1",
+        curator_model="any",
+    )
 
 
 @pytest.fixture

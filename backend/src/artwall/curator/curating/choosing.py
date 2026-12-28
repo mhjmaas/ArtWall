@@ -17,6 +17,7 @@ from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.lists import PLURALS
+from artwall.curator.writing import as_written
 from artwall.lookup.results.found_text import shortened
 from artwall.lookup.results.recent import FoundResult
 
@@ -115,11 +116,11 @@ def usable(
 
 
 def suggested(
-    lists: Lists, list_name: ListName, given: Iterable[str]
+    lists: Lists, list_name: ListName, given: Iterable[str], language: str
 ) -> tuple[list[Suggested], list[str]]:
     """Return new entries for a list, each given as its name with what belongs there,
     without those that the list has or that cannot be read, and what to tell about
-    those."""
+    those. The language is the one to write in."""
     entries = by_any_name(lists[list_name])
     new, left_out = [], []
     for text in given:
@@ -133,7 +134,8 @@ def suggested(
             # A part of a name is another name.
             left_out.append(UNREADABLE.format(text=shortened(plain(text), MAX_NAME)))
         else:
-            new.append(Suggested(list_name, name, fitted(belongs[0], MAX_BELONGS)))
+            description = as_written(belongs[0], language)
+            new.append(Suggested(list_name, name, fitted(description, MAX_BELONGS)))
     return new, left_out
 
 

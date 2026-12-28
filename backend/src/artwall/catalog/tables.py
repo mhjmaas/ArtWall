@@ -245,6 +245,8 @@ CREATE TABLE IF NOT EXISTS list_suggestions (
     reason TEXT NOT NULL,
     starter INTEGER NOT NULL,
     dismissed INTEGER NOT NULL,
+    -- That of the name, the description, and the reason.
+    language TEXT NOT NULL DEFAULT 'en',
     PRIMARY KEY (list_name, name_key)
 );
 -- The works for which the Curator suggested an entry while curating, which get it

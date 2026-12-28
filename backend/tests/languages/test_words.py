@@ -1,4 +1,4 @@
-"""The words that each language brings to compare names and titles by."""
+"""The words that each language brings, and that it brings all of them."""
 
 from __future__ import annotations
 
@@ -34,6 +34,19 @@ def test_a_language_has_every_part(language: str) -> None:
     assert empty == {part for code, part in WITHOUT if code == language}
     assert set(words.by_another) >= MOSTLY
     assert set(words.versions) == set(WORDS["en"].versions)
+
+
+def test_an_offered_language_tells_how_to_write_in_it() -> None:
+    assert [one for one in OFFERED if WORDS[one].writing is None] == []
+
+
+@pytest.mark.parametrize("language", WORDS)
+def test_the_usual_words_are_about_thirty_single_small_ones(language: str) -> None:
+    usual = phrases_of(WORDS[language].usual)
+
+    assert 30 <= len(usual) <= 40
+    assert len(set(usual)) == len(usual)
+    assert all(word.isalpha() and word.islower() for word in usual)
 
 
 @pytest.mark.parametrize("part", ["by_another", "versions", "ages"])

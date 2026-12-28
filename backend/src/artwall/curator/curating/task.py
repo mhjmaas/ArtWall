@@ -19,6 +19,7 @@ from artwall.curator.curating.gathering import gathered
 from artwall.curator.curating.goal import goal_of
 from artwall.curator.curating.tool import Saved, save_details_tool
 from artwall.curator.curating.web_naming import name_web_work
+from artwall.curator.suggested_before import told_before
 from artwall.curator.task import Task, TaskLimits, ToolName
 from artwall.curator.tools.answers import reported
 from artwall.curator.wikiart_hour import WikiArtHour
@@ -79,9 +80,15 @@ async def curating_task(
     """Return the task for a work of art that looks at what the user chose, with the
     settings and lists as they are now. It brings the entries of the lists to choose
     from, which the model needs no tool for, and asks for nothing from a list without
-    any. Its tool keeps what it accepts in saved, until the task is done."""
+    any. Its tool keeps what it accepts in saved, until the task is done.
+
+    The Curator writes in the language that is chosen now, to the end of the task."""
     web = await run_in_threadpool(library.web.state) == "ready"
-    lists = await run_in_threadpool(library.catalog.lists.lists)
+    language = await run_in_threadpool(library.catalog.lists.language)
+    lists = await run_in_threadpool(library.catalog.lists.for_curator, language)
+    before = await run_in_threadpool(
+        library.catalog.lists.suggested_elsewhere, language
+    )
     asked = without_empty_lists(lists, choices)
     details = "details" in asked.parts
     spent_until = await run_in_threadpool(WikiArtHour(library).spent_until)
@@ -99,12 +106,14 @@ async def curating_task(
     if chosen:
         entries = json.dumps(to_choose_from(lists, asked), ensure_ascii=False)
         request.append(f"{THE_LISTS}\n{entries}")
+    if choices.parts - {"details"}:
+        request += told_before(before)
     # What differs for each work comes last, and the evidence after that, because a
     # model server can keep the start of a request, and use it again for the next work.
     request.append(f"Curate the work of art with the ID “{artwork_id}”.")
     return Task(
         name="Curating",
-        goal=goal_of(choices, asked, elsewhere=elsewhere, web=web),
+        goal=goal_of(choices, asked, language, elsewhere=elsewhere, web=web),
         request="\n\n".join(request),
         tools=tools,
         extra=(
@@ -112,6 +121,7 @@ async def curating_task(
             Tool(reported(save_details_tool(artwork_id, saved, choices))),
         ),
         limits=LIMITS,
+        language=language,
         gather=partial(gathered, artwork_id=artwork_id, choices=asked),
         without_wikiart=without_wikiart,
         forget=saved.forget,

@@ -8,6 +8,9 @@ Added:
   Artwall. Every open page follows at once, and so do the styles and tags that Artwall brings.
   Titles and descriptions without a Dutch text show in English. Nothing changes until somebody
   chooses it.
+- The Curator writes in the language that you chose: the descriptions and notes of new art, and
+  its suggestions for the lists. It reads Wikipedia in that language first. What it wrote before
+  stays in English, until you have a work curated again.
 - The first-time setup of a new Artwall asks for the language first. The language of Home
   Assistant is chosen already, or that of the browser when Home Assistant is in English. An
   Artwall that you had before stays in English.

@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { inWords } from "@/lib/requestErrors";
@@ -40,6 +41,7 @@ export default function ProposalRow({
   const descriptionProblemId = useId();
   const problems = inWords(entry.refused, shared);
   const { proposed } = entry;
+  const lang = useLangOf()(proposed.language);
   return (
     <li className="proposal-row" data-left={!entry.keep || undefined}>
       <div className="proposal-line">
@@ -51,12 +53,18 @@ export default function ProposalRow({
           />
           <span>
             <b>
-              <span>{entry.name}</span>{" "}
+              <span lang={entry.name === proposed.name ? lang : undefined}>
+                {entry.name}
+              </span>{" "}
               <em data-new={!proposed.starter || undefined}>
                 {proposed.starter ? review.starter : review.new}
               </em>
             </b>
-            <small>{entry.isPutBack ? review.reasonPutBack : proposed.reason}</small>
+            {entry.isPutBack ? (
+              <small>{review.reasonPutBack}</small>
+            ) : (
+              <small lang={lang}>{proposed.reason}</small>
+            )}
           </span>
         </label>
         <button

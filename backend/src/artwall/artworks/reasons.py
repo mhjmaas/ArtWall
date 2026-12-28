@@ -7,6 +7,7 @@ from collections.abc import Mapping
 
 from artwall.core.codes import ToldCode
 from artwall.languages.showing import language_to_show
+from artwall.languages.telling import written_in
 
 Reason = Mapping[str, str]
 """What it says, by the codes of the languages. Empty when the Curator gave none."""
@@ -16,8 +17,9 @@ _WHY = "why"
 
 
 def in_language(why: str, language: str) -> Reason:
-    """Return a reason that was written in one language."""
-    return {language: why} if why else {}
+    """Return a reason of the Curator, who was asked to write in a language. One that
+    clearly tells another is kept as one in that."""
+    return {written_in(why, language): why} if why else {}
 
 
 def reason_to_show(reason: Reason, chosen: str) -> str:
@@ -27,7 +29,8 @@ def reason_to_show(reason: Reason, chosen: str) -> str:
 
 
 def with_language(told: ToldCode, language: str) -> ToldCode:
-    """Return a code as it is kept: a reason in it by the language that it is in."""
+    """Return a code as it is kept, when the Curator was asked to write in a language: a
+    reason in it by the language that it is in."""
     if told["code"] not in _WITH_A_REASON:
         return told
     values = told["values"]

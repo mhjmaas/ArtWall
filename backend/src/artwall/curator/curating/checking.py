@@ -38,7 +38,7 @@ from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.tools.references import reference_in
 from artwall.curator.workbench import Workbench
-from artwall.languages.offered import ENGLISH
+from artwall.curator.writing import as_written
 from artwall.lookup.results.found_text import shortened
 
 TOO_LONG = (
@@ -51,8 +51,6 @@ NO_RESULT = (
     " “no clear match”."
 )
 NO_SUCH_INPUT = "save_details has no input {names}, so Artwall left that out."
-WRITES_IN = ENGLISH
-"""The language in which the Curator writes, as its goal says."""
 MOST_NAMES = 20
 MOST_NEW = 5
 
@@ -147,7 +145,9 @@ class _Checking:
         collections = self._names("collection", given.collections)
         curation = Curation(
             status=status,
-            notes=fitted(plain(given.notes), MAX_NOTES),
+            notes=fitted(
+                as_written(plain(given.notes), self.workbench.language), MAX_NOTES
+            ),
             fields=fields,
             tags=dict.fromkeys(tags, CURATOR),
             collections=dict.fromkeys(collections, CURATOR),
@@ -157,7 +157,7 @@ class _Checking:
             match=candidate(match.found) if match else None,
             match_not_confirmed=bool(match and match.not_confirmed),
             candidates=() if match else self._considered(),
-            language=WRITES_IN,
+            language=self.workbench.language,
         )
         self._tell_what_stays({*fields}, tags, collections, changing)
         return Checked(curation, match, artist, self.changes)
@@ -176,7 +176,7 @@ class _Checking:
     def _description(self) -> tuple[Value, Origin]:
         text, origin, cut = described(self.workbench, self.given, self.match)
         self._tell(cut)
-        return text, origin
+        return as_written(text, self.workbench.language), origin
 
     def _style(self, given: str) -> tuple[Value, Origin]:
         """Return the style with its origin, or refuse one that is not in the lists."""
@@ -201,7 +201,9 @@ class _Checking:
         new: list[Suggested] = []
         for list_name, given in self.given.new_entries.items():
             first = self._first(given, f"new {PLURALS[list_name]}", MOST_NEW)
-            entries, left_out = suggested(self.work.lists, list_name, first)
+            entries, left_out = suggested(
+                self.work.lists, list_name, first, self.workbench.language
+            )
             new += entries
             self._tell(*left_out)
         return tuple(new)
@@ -211,7 +213,7 @@ class _Checking:
         first = self._first(
             self.given.considered, "considered results", MOST_CONSIDERED
         )
-        results, left_out = considered_in(self.workbench, first, WRITES_IN)
+        results, left_out = considered_in(self.workbench, first)
         self._tell(left_out)
         return results
 

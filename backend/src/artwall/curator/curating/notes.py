@@ -9,6 +9,7 @@ from artwall.curator.curating.checking import Checked, Work
 from artwall.curator.curating.given import Given
 from artwall.curator.curating.questions import Unsettled
 from artwall.curator.curating.texts import MAX_REASON, MAX_SOURCE_NAME, fitted, plain
+from artwall.curator.writing import as_written
 from artwall.lookup.results.found_text import shortened
 
 # Of the sources that did not answer, so that the sentence stays short.
@@ -30,7 +31,8 @@ def artwalls_notes(
         yield told("earlier-match-not-confirmed")
     if about.gives_up and about.recognized:
         source = shortened(about.recognized[0].source.name, MAX_SOURCE_NAME)
-        why = fitted(plain(given.why_not_the_same or ""), MAX_REASON)
+        why = plain(given.why_not_the_same or "")
+        why = fitted(as_written(why, details.curation.language), MAX_REASON)
         yield (
             told("curator-disagrees", source=source, why=why)
             if why

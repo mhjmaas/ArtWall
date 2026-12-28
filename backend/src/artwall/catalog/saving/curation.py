@@ -29,6 +29,7 @@ from artwall.catalog.saving.what_stays import (
 )
 from artwall.core.codes import ToldCode
 from artwall.languages.offered import ENGLISH
+from artwall.languages.telling import written_in
 
 # What a work keeps when a new run finds no match.
 KEPT_STATUSES: tuple[CurationStatus, ...] = ("curated", "checked-by-you")
@@ -84,8 +85,8 @@ class Curation:
     suggestions: tuple[Suggested, ...] = ()
     # What Artwall tells below the notes.
     artwalls_notes: tuple[ToldCode, ...] = ()
-    # The language in which the Curator wrote the notes, its reasons, and a description.
-    # Why each result is another work has its language in the candidates.
+    # The language in which the Curator was asked to write. A text that clearly tells
+    # another one is kept as one in that.
     language: str = ENGLISH
 
 
@@ -246,14 +247,22 @@ def apply_curation(
     collections = curation.collections if "collections" in choices.parts else {}
     status = _status(earlier or record.curation_status, curation, choices)
     kept = _without_the_curators(record, curation, choices, switched_off or {})
+    description, _ = fields.get("description", ("", CURATOR))
     changed = _with_new_values(
-        curated(kept, fields, curation.language, curation.titles),
+        curated(
+            kept,
+            fields,
+            written_in(str(description), curation.language),
+            curation.titles,
+        ),
         {name: one for name, one in fields.items() if name not in TEXT_FIELDS},
         tags,
         collections,
     )
     return replace(
-        with_notes(changed, curation.notes, curation.language),
+        with_notes(
+            changed, curation.notes, written_in(curation.notes, curation.language)
+        ),
         curation_status=status,
         match_not_confirmed=_match_not_confirmed(record, curation, choices, fields),
         artwalls_notes=tuple(

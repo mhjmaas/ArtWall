@@ -5,6 +5,12 @@ from __future__ import annotations
 from artwall.languages.words.parts import LanguageWords
 
 WORDS = LanguageWords(
+    called="Spanish",
+    usual=(
+        "el, la, los, las, de, del, y, que, en, un, una, es, por, con, para, se,"
+        " su, sus, al, lo, como, más, está, son, no, este, esta, pero, sobre, a,"
+        " entre, nos, cuando, fue, ya, muy"
+    ),
     by_another={
         "after": "según, a partir de, a partir del",
         "assistant": "ayudante",

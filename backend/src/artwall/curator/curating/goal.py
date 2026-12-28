@@ -10,6 +10,7 @@ from __future__ import annotations
 from artwall.catalog.saving.choices import Choices, Part
 from artwall.curator.curating.choosing import LIST_OF
 from artwall.curator.curating.texts import listed
+from artwall.curator.writing import ABOUT_A_WORK, called, told_about
 
 LOOK_UP = "Fill in the details of one work of art in the user's collection."
 CHOOSE = (
@@ -57,7 +58,7 @@ WEB = (
 )
 DESCRIBE = (
     "Artwall takes the title, artist, year, and link from the result that you save."
-    " When you may change the description, write it in English from a text about that"
+    " When you may change the description, write it in {language} from a text about that"
     " result: one in “to_describe_it”, or else one that find_description finds. Never"
     " add facts of your own. Without a text, leave the description out."
 )
@@ -88,10 +89,13 @@ SAVE = (
 )
 
 
-def goal_of(choices: Choices, asked: Choices, *, elsewhere: bool, web: bool) -> str:
+def goal_of(
+    choices: Choices, asked: Choices, language: str, *, elsewhere: bool, web: bool
+) -> str:
     """Return the goal of a task for what the user chose, given also without the parts
-    for which there is nothing to choose. Elsewhere tells whether WikiArt or Wikipedia
-    is on, and web whether the web can be searched."""
+    for which there is nothing to choose. The language is the one to write in. Elsewhere
+    tells whether WikiArt or Wikipedia is on, and web whether the web can be
+    searched."""
     chosen = [part for part in LIST_OF if part in asked.parts]
     if "details" in asked.parts:
         paragraphs = [
@@ -101,7 +105,7 @@ def goal_of(choices: Choices, asked: Choices, *, elsewhere: bool, web: bool) -> 
             SEARCH_ON.format(
                 elsewhere=ELSEWHERE if elsewhere else "", web=WEB if web else ""
             ),
-            DESCRIBE,
+            DESCRIBE.format(language=called(language)),
         ]
     else:
         # Without any part, it tells for which ones there is nothing to choose.
@@ -111,7 +115,8 @@ def goal_of(choices: Choices, asked: Choices, *, elsewhere: bool, web: bool) -> 
     if chosen:
         paragraphs.append(_choosing(asked, chosen))
     did = "found" if "details" in asked.parts else "chose"
-    return "\n\n".join([*paragraphs, SAVE.format(did=did)])
+    paragraphs += [SAVE.format(did=did), told_about(ABOUT_A_WORK, language)]
+    return "\n\n".join(paragraphs)
 
 
 def _choosing(asked: Choices, chosen: list[Part]) -> str:

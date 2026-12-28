@@ -212,7 +212,7 @@ The first filter is the title, and the others stand below it. Only the first wor
 
 ## How the Curator writes
 
-The voices are the same in every language. Artwall tells the model about them in English, with a line on the form of address and the quotation marks of the language.
+The voices are the same in every language. Artwall tells the model about them in English, with a line on the form of address and the quotation marks of the language (`backend/src/artwall/languages/words/dutch.py`): "ik" and "je", never "u", and high double marks, which Artwall also puts in place of any others by itself.
 
 | | Voice | Example |
 | --- | --- | --- |

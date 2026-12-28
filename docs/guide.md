@@ -240,7 +240,8 @@ The first-time setup offers to try a few works first. After that, **Start curati
 - A match is confirmed only when Artwall itself recognized your work in the picture of the source. Otherwise, such as when the source has no picture, or when only the Curator is sure, it saves the details, and the label says "Match not confirmed". A title from the web also needs a proof, because a page can show other works too: the caption of the picture, the name of your file, or another website that shows the work. Below the notes you read why a match is not confirmed. Look at these works yourself: under **Filters**, **Kind and status** finds them all. The mark goes away once you save details of the work, or when the Curator curates it again and Artwall recognizes the work. Works that were curated before Artwall had this mark do not have it.
 - It gives every work the style in your lists that suits it best, also without a clear match. When the source names a style, it takes the one in your lists that it belongs to. Otherwise it judges by the picture, the artist, and the year. When none fits, you read why below the notes.
 - It looks in the picture for the tags that fit: the subject, the place, the season or time of day, and the technique.
-- It never changes what you filled in, cleared, or removed yourself.
+- It writes in the language of Artwall, and looks for an article on Wikipedia in that language first.
+- It never changes what you filled in, cleared, or removed yourself, in any language.
 
 The **Curator's notes** on an artwork's label tell what it did and why. **Curate again** there does one work again. Below a line in the notes, Artwall itself tells what you may want to know about the latest run, such as why a match is not confirmed or that a source did not answer. When the Curator tries a work three times and cannot finish it, the notes stay and Artwall tells why below them, until the Curator succeeds. After you changed your lists, sources, or model, the Curator's page does the same for everything: with **Curate everything again** while the Curator still has work, and with **Curate again** once it is done. With filters on, **Curate these** in the menu does it for those works.
 
@@ -262,7 +263,7 @@ You can always choose another one under **Language** in Settings. It is for ever
 
 The styles and tags that Artwall brings change along, and your filters and saved searches keep finding the same works. A title, a description, or a name of your own that has no Dutch text shows in English. Nothing is lost by switching: choose English again, and everything is as it was.
 
-What the Curator writes is in English for now. Your folders and files keep their names, and the Curator's log is always in English.
+New art gets its description and the Curator's notes in the language that you chose, and so do its suggestions for your lists. When you ask it to curate a work again, it writes in that language too, and a description that it wrote in the other one stays. A work that it is busy with while you switch is finished in the language in which it began. Now and then a model answers in another language. Then Artwall asks once more, and otherwise keeps the text as it came. Your folders and files keep their names, and the Curator's log is always in English.
 
 If you cannot read the language that Artwall is in, open the menu with the three dots and its last line, which is Settings. The line that starts with "Language:" leads to the choice.
 

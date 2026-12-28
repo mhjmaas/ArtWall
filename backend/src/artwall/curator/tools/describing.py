@@ -122,7 +122,9 @@ async def _read_article(
     courtesy = workbench.library.courtesy
     async with SourceClient(wikipedia, courtesy, priority=Priority.CURATOR) as client:
         item = await item_of(client.fetch, courtesy.wikidata, result)
-        article = item and await article_about(client.fetch, courtesy.wikidata, item)
+        article = item and await article_about(
+            client.fetch, courtesy.wikidata, item, workbench.language
+        )
     if not article:
         return _Read((nothing_more_about(result.title),))
     read = replace(result, description=article.text, link=article.link, details_id=None)

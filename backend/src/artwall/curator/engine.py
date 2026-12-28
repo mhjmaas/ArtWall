@@ -110,6 +110,7 @@ async def _run_once(
     """Run a task from its start. Raises HiddenSinceError when it has to start again."""
     workbench.artwork_id = task.artwork_id
     workbench.advice = task.advice
+    workbench.language = task.language
     workbench.without_wikiart = task.without_wikiart
     workbench.web.offered = "search_web" in task.tools
     instructions = f"{RULES}{PROGRAMS if ways.code else ''}\n\nGoal: {task.goal}"

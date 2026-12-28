@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from pydantic_ai import Tool
 
+from artwall.catalog.lists.suggestions import SuggestedBefore
 from artwall.curator.lists.tool import Accepted, propose_lists_tool
+from artwall.curator.suggested_before import told_before
 from artwall.curator.task import Task, TaskLimits
 from artwall.curator.tools.answers import reported
+from artwall.curator.writing import ABOUT_LISTS, told_about
+from artwall.languages.offered import ENGLISH
 
 GOAL = (
     "Propose the complete lists of styles, tags, and collections that suit this"
@@ -32,12 +36,19 @@ GOAL = (
 LIMITS = TaskLimits(requests=200, seconds=30 * 60)
 
 
-def proposing_task(accepted: Accepted, limits: TaskLimits = LIMITS) -> Task:
-    """Return the task, whose tool keeps the proposal that it accepts in accepted."""
+def proposing_task(
+    accepted: Accepted,
+    limits: TaskLimits = LIMITS,
+    language: str = ENGLISH,
+    before: SuggestedBefore | None = None,
+) -> Task:
+    """Return the task, whose tool keeps the proposal that it accepts in accepted. The
+    Curator writes in the language, and hears what it suggested before in others."""
+    told = told_before(before) if before else []
     return Task(
         name="Proposing the lists",
-        goal=GOAL,
-        request="Study the art, and propose the lists.",
+        goal=f"{GOAL}\n\n{told_about(ABOUT_LISTS, language)}",
+        request="\n\n".join(["Study the art, and propose the lists.", *told]),
         tools=(
             "look_through_art_folders",
             "find_art",
@@ -47,5 +58,6 @@ def proposing_task(accepted: Accepted, limits: TaskLimits = LIMITS) -> Task:
         ),
         extra=(Tool(reported(propose_lists_tool(accepted))),),
         limits=limits,
+        language=language,
         forget=accepted.forget,
     )

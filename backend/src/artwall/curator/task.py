@@ -17,6 +17,7 @@ from artwall.curator.log import Entry
 from artwall.curator.situations import Advice
 from artwall.curator.steps import Step
 from artwall.curator.workbench import Workbench
+from artwall.languages.offered import ENGLISH
 
 ToolName = Literal[
     "look_through_art_folders",
@@ -107,6 +108,9 @@ class Task:
     # tools.answers.reported, so that it reports its steps as the others do.
     extra: tuple[Tool[Workbench], ...] = ()
     limits: TaskLimits = TaskLimits()
+    # The language in which the Curator writes, as the goal says. A task keeps it to its
+    # end, also when somebody switches Artwall meanwhile.
+    language: str = ENGLISH
     # What gathers its evidence before the model is asked, within its time.
     gather: Gather | None = None
     # What it tells the model to do in the situations that tools name. Without it, the

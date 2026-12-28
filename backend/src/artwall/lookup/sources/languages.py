@@ -16,7 +16,7 @@ _BUILT_IN: dict[str, tuple[str, ...] | None] = {
     # It looks at the labels in every language.
     WIKIDATA_ID: None,
     RIJKSMUSEUM_ID: (ENGLISH, "nl"),
-    # Artwall only searches the English one.
+    # A lookup by hand only searches the English one.
     WIKIPEDIA_ID: (ENGLISH,),
 }
 

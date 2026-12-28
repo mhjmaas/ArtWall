@@ -126,3 +126,9 @@ def curate(client: TestClient, path: str, **found: Any) -> dict[str, Any]:
 
 def by_curator(*tags: str) -> dict[str, Origin]:
     return {name: Origin("curator") for name in tags}
+
+
+def suggested_tags(client: TestClient) -> dict[str, str]:
+    """Return the tags that the Curator suggested, each with its language."""
+    waits = client.get("/api/lists/proposal").json()["suggestions"]["tags"]
+    return {one["name"]: one["language"] for one in waits}

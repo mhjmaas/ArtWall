@@ -85,3 +85,9 @@ def entries(page: Page, list_name: str) -> dict[str, dict[str, Any]]:
     """Return what the server has in a list, by name."""
     found = page.request.get("/api/lists").json()[list_name.lower()]
     return {one["name"]: one for one in found}
+
+
+def suggested_in(page: Page, language: str) -> Locator:
+    """Return what the Curator suggests for the lists that is marked, for a screen
+    reader, as in another language than the page."""
+    return page.locator(f".proposal-suggestions [lang={language}]")

@@ -5,6 +5,12 @@ from __future__ import annotations
 from artwall.languages.words.parts import LanguageWords
 
 WORDS = LanguageWords(
+    called="Italian",
+    usual=(
+        "il, lo, la, i, gli, le, di, del, della, dei, delle, che, e, è, un, una,"
+        " in, con, per, su, si, sono, da, dal, nel, nella, al, come, non, questo,"
+        " questa, l, a, fu, suo, loro"
+    ),
     by_another={
         "after": "derivazione da, tratto da",
         "assistant": "aiuto di, aiuto del",

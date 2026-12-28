@@ -23,11 +23,14 @@ from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
 from artwall.core.codes import told
 from artwall.core.text import tidy_name
 from artwall.curator.exceptions import RefusedError
+from artwall.curator.lists.another_language import another_language_in
 from artwall.curator.lists.coverage import Coverage, coverage_of
 from artwall.curator.steps import Step
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
+from artwall.curator.writing import as_written
+from artwall.languages.telling import written_in
 
 NOT_ACCEPTED = Step(
     told("lists-not-accepted"),
@@ -75,10 +78,12 @@ class Accepted:
     """What the tool accepted, which a task hands on once it ends."""
 
     proposal: Proposal | None = None
+    asked_for_language: bool = False
+    """Whether the Curator was asked for entries in the language to write in."""
 
     def forget(self) -> None:
         """Forget it, because the task starts again."""
-        self.proposal = None
+        self.proposal, self.asked_for_language = None, False
 
 
 def _works(count: int) -> str:
@@ -138,10 +143,10 @@ def _proposed(
             name = starter.names[language]
         if name_key(name) in entries:
             continue
-        description = one.what_belongs_here.strip() or (
+        description = as_written(one.what_belongs_here.strip(), language) or (
             starter.sentences[language] if starter else ""
         )
-        reason = one.reason.strip()
+        reason = as_written(one.reason.strip(), language)
         if not name_key(name):
             raise RefusedError(NOT_ACCEPTED, "Give every entry a name.")
         if not description or not reason:
@@ -153,6 +158,7 @@ def _proposed(
             description=description,
             reason=reason,
             starter=starter is not None,
+            language=written_in(f"{description} {reason}", language),
         )
     return tuple(entries.values())
 
@@ -164,7 +170,11 @@ def _left_out(lists: ProposedLists, language: str) -> ProposedLists:
         proposed = {name_key(entry.name) for entry in lists[list_name]}
         left_out[list_name] = tuple(
             ProposedEntry(
-                one.names[language], one.sentences[language], "", starter=True
+                one.names[language],
+                one.sentences[language],
+                "",
+                starter=True,
+                language=language,
             )
             for one in starters
             if name_key(one.names[language]) not in proposed
@@ -248,15 +258,21 @@ def propose_lists_tool(
         given = {"style": styles, "tag": tags, "collection": collections}
         _check_sizes(given)
         _check_collections(collections, [folder["folder"] for folder in folders])
-        language = await run_in_threadpool(catalog.lists.language)
+        language = ctx.deps.language
         lists = {name: _proposed(name, given[name], language) for name in LIST_NAMES}
         accepted.proposal = Proposal(
             lists,
             _left_out(lists, language),
             coverage.folders_seen,
             coverage.folders,
+            language,
         )
         value = {"accepted": ACCEPTED, "looked_into": _looked_into(coverage)}
+        in_another = another_language_in(lists, language)
+        # It is kept already, because a second one can fail.
+        if in_another and not accepted.asked_for_language:
+            accepted.asked_for_language = True
+            value["in_another_language"] = in_another
         step = Step(
             told(
                 "lists-suggested",

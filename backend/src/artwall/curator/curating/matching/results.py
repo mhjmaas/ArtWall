@@ -15,6 +15,7 @@ from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
+from artwall.curator.writing import as_written
 from artwall.lookup.results.in_languages import (
     artist_told,
     descriptions_of,
@@ -56,11 +57,12 @@ def facts_of(found: FoundResult) -> dict[OriginField, tuple[Value, Origin]]:
 
 
 def considered_in(
-    workbench: Workbench, given: Iterable[str], language: str
+    workbench: Workbench, given: Iterable[str]
 ) -> tuple[tuple[Candidate, ...], str]:
     """Return the results that the Curator considered, each given as its reference with
-    why it is another work, in the language in which it writes. Those that name none are
-    left out, and the other text tells that."""
+    why it is another work. Those that name none are left out, and the other text tells
+    that."""
+    language = workbench.language
     results, unread = [], 0
     for text in given:
         # The reason can name another result.
@@ -71,7 +73,7 @@ def considered_in(
             unread += 1
             continue
         why = plain(text[:MAX_ACCEPTED].partition(found.reference)[2])
-        why = fitted(why.lstrip(" :–—-])"), MAX_REASON)
+        why = fitted(as_written(why.lstrip(" :–—-])"), language), MAX_REASON)
         results.append(candidate(found, in_language(why, language)))
     if not unread:
         return tuple(results), ""

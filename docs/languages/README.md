@@ -10,14 +10,14 @@ Any language in Latin letters can be added this way. Another script also needs a
 | --- | --- |
 | Its page | The rules and words of the language, with the same parts as [`nl.md`](nl.md). Start here |
 | The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, the language with its own name in `lib/language/language.ts` and `writing.ts`, and what its page says before a script runs in `frontend/vite.config.ts`. The type check names what is missing. Also the starter lists with their sentences, in `backend/src/artwall/artworks/starter_lists.nl.toml`, and the options page in Home Assistant, in `home_assistant/translations/` |
-| Small words | About 30 of the most usual ones, such as "the", "and", and "is", by which Artwall tells the language of a text |
-| Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger". They are with the next two and the headings on Wikipedia in one file, such as `backend/src/artwall/languages/words/dutch.py` |
+| Small words | About 30 of the most usual ones, such as "the", "and", and "is", by which Artwall tells the language of a text: `usual` in the file that the next row names |
+| Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger". They are with the small words, the next two, the headings on Wikipedia, and how to talk to the model in one file, such as `backend/src/artwall/languages/words/dutch.py` |
 | Words for nobody | "Unknown", "anonymous", and "unknown artist" |
 | Words in titles | Articles and other small words that do not count, kinds of work such as "portrait" and "landscape", and what makes it another work, such as "study", "sketch", and "copy" |
 | Decades and centuries | How it writes them, such as "jaren 1880", because the check of the years leaves them out |
 | Headings on Wikipedia | Those of parts without a description, such as "References" and "See also" |
 | Sorting | Its own order of letters, if that differs from English. In Swedish, Åkerman comes after Zorn. `backend/src/artwall/artworks/name_order.py` is the one place for it |
-| How to talk to the model | One line in English on the form of address and the quotation marks |
+| How to talk to the model | What the language is called in English, and in a few English words what a description does without, how somebody talks to the user, and the quotation marks: `called` and `writing` in that file. `backend/src/artwall/curator/writing.py` makes the one line for the model of it |
 
 Artwall compares titles and artists with the words of all languages together, because it often does not know which language a title is in. So these words are there for German, French, Spanish, and Italian too, although Artwall is not offered in them: files and sources have names in those languages. `languages/words/parts.py` tells what each part of the file is for, and `languages/words/together.py` lists the languages.
 
@@ -32,7 +32,13 @@ So add names and titles with such words to `backend/tests/support/names_in_langu
 
 ## Trying the small words
 
-Try them on about 20 texts of Wikipedia, together with the lists of all other languages, because one can be taken for another. Every whole text has to be recognized. A rough list did that for eight languages, but not for Polish, Czech, and Hungarian, which needed a better one.
+`backend/tests/languages/texts/` has 20 texts for each language in a file of its own, such as `nl.txt`, with an empty line between them. They are written for Artwall, so that nobody else has rights in them: write them anew, like the Curator's descriptions and notes, and in words of their own. `test_telling.py` tries them together with the lists of all other languages, because one can be taken for another. Every whole text has to be recognized, and none of its sentences may be taken for another language.
+
+- **A word that several languages have**, such as "in" and "de", belongs in the list of each of them, so that it tells nothing.
+- **A word that is usual in names**, such as "van" and "von", belongs in none.
+- **Accents count:** "è" is Italian, and "e" is not only that.
+
+Try the list on about 20 texts of Wikipedia as well, without keeping those. The six lists recognized all of 116 introductions about paintings, and took none of their sentences for another language. A rough list did that for eight languages, but not for Polish, Czech, and Hungarian, which needed a better one.
 
 ## Whether it fits
 

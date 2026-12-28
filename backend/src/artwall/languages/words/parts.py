@@ -1,9 +1,11 @@
-"""What each language brings to compare names and titles by.
+"""What each language brings to compare names and titles by, to tell which language a
+text is in, and to write in it.
 
-Each part is a text with words and phrases, with commas between them. Letter case and
-accents do not count. The languages are compared together, because nobody tells which one
-a name is in. So a word that is a name, or says something else, in any of them needs
-more words around it: "stijl van" and not "stijl", because of De Stijl.
+Most parts are a text with words and phrases, with commas between them. Letter case and
+accents do not count, but for the usual words. The languages are compared together,
+because nobody tells which one a name is in. So a word that is a name, or says something
+else, in any of them needs more words around it: "stijl van" and not "stijl", because of
+De Stijl.
 """
 
 from __future__ import annotations
@@ -35,9 +37,29 @@ Version = Literal[
 
 
 @dataclass(frozen=True)
+class Writing:
+    """How a text for a user is written in a language. The Curator's model is told so in
+    English."""
+
+    on_a_label: str
+    """What a description does without, as the label in a museum: "without “I” or
+    “you”"."""
+    to_the_user: str
+    """How somebody talks to the user: "with “I” and “you”"."""
+    marks: tuple[str, str]
+    """The quotation marks before and after a title or somebody's words."""
+
+
+@dataclass(frozen=True)
 class LanguageWords:
     """The words of one language."""
 
+    called: str
+    """The language itself, in English, for the Curator's model."""
+    usual: str
+    """About 30 of the most usual small words, by which a text tells its language. One
+    that several languages have belongs in the list of each. One that is usual in names,
+    such as "van" and "von", is left out. Accents count."""
     by_another: Mapping[ByAnother, str]
     """Around the name of an artist who did not make the work."""
     unsure: str
@@ -73,3 +95,5 @@ class LanguageWords:
     as "da Cortona", so it only tells an artist from one whose name is without it."""
     names_with_it_at_the_start: str = ""
     """How such a name of a well-known artist starts, who stays himself."""
+    writing: Writing | None = None
+    """Only for a language that Artwall is offered in."""

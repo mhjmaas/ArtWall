@@ -5,6 +5,12 @@ from __future__ import annotations
 from artwall.languages.words.parts import LanguageWords
 
 WORDS = LanguageWords(
+    called="German",
+    usual=(
+        "der, die, das, und, ist, ein, eine, einen, einem, den, dem, des, mit, im,"
+        " in, auf, zu, nicht, sich, auch, es, er, sie, als, an, für, wie, aus, nach,"
+        " bei, sind, ich, wird, hat, noch, vom"
+    ),
     by_another={
         "after": "nach",
         "assistant": "Assistent, Werkstattmitarbeiter",

@@ -270,10 +270,15 @@ export const en = {
   suggestions: {
     name: "The Curator’s suggestions",
     suggests: {
-      styles: (name: string) => `The Curator suggests a style: ${name}.`,
-      tags: (name: string) => `The Curator suggests a tag: ${name}.`,
-      collections: (name: string) =>
-        `The Curator suggests a collection: ${name}.`,
+      styles: (name: string, marked: (words: string) => ReactNode) => (
+        <>The Curator suggests a style: {marked(name)}.</>
+      ),
+      tags: (name: string, marked: (words: string) => ReactNode) => (
+        <>The Curator suggests a tag: {marked(name)}.</>
+      ),
+      collections: (name: string, marked: (words: string) => ReactNode) => (
+        <>The Curator suggests a collection: {marked(name)}.</>
+      ),
     },
     /** Why, when the Curator said nothing itself. */
     fits: (list: ListName, count: number) =>

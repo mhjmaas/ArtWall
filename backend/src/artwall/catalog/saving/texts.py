@@ -125,8 +125,8 @@ def curated(
     titles: Mapping[str, str] | None = None,
 ) -> ArtworkRecord:
     """Return a work with the texts among what the Curator found, none of which a user
-    typed before. The language is the one that the Curator writes in. Titles has those of
-    the match in every language that its source marks.
+    typed before. The language is that of the description, when the Curator wrote one.
+    Titles has those of the match in every language that its source marks.
 
     After another match, everything else that the work has is outdated, but not what a
     user typed or a file told: it stays, and is about another work."""

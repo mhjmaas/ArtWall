@@ -227,9 +227,15 @@ export const nl: typeof en = {
   suggestions: {
     name: "Suggesties van de Curator",
     suggests: {
-      styles: (name) => `De Curator stelt een stijl voor: ${name}.`,
-      tags: (name) => `De Curator stelt een tag voor: ${name}.`,
-      collections: (name) => `De Curator stelt een collectie voor: ${name}.`,
+      styles: (name, marked) => (
+        <>De Curator stelt een stijl voor: {marked(name)}.</>
+      ),
+      tags: (name, marked) => (
+        <>De Curator stelt een tag voor: {marked(name)}.</>
+      ),
+      collections: (name, marked) => (
+        <>De Curator stelt een collectie voor: {marked(name)}.</>
+      ),
     },
     fits: (list, count) => {
       const fit = plural(count, { one: "past", other: "passen" });

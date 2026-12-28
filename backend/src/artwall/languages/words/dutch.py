@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from artwall.languages.words.parts import LanguageWords
+from artwall.languages.words.parts import LanguageWords, Writing
 
 WORDS = LanguageWords(
+    called="Dutch",
+    usual=(
+        "de, het, een, en, in, is, zijn, was, dat, die, op, te, met, voor, niet,"
+        " aan, er, om, ook, als, bij, door, naar, uit, maar, hij, ik, je, deze, dit,"
+        " wordt, over, heeft, ze, hun, nog"
+    ),
     by_another={
         "after": "naar",
         "assistant": "assistent",
@@ -49,5 +55,10 @@ WORDS = LanguageWords(
         "zie ook, referenties, noten, voetnoten, noten en referenties, bronnen,"
         " bronnen en noten, bronnen en referenties, literatuur, bibliografie,"
         " externe links, externe link, externe koppelingen"
+    ),
+    writing=Writing(
+        on_a_label="without “ik” or “je”",
+        to_the_user="with “ik” and “je”, never “u”",
+        marks=("“", "”"),
     ),
 )

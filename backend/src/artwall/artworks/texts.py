@@ -43,6 +43,19 @@ def text_to_show(texts: Texts, chosen: str) -> str:
     return "" if language is None else texts[language].text
 
 
+def text_to_go_by(texts: Texts, chosen: str) -> str:
+    """Return the text that says what is true now, for somebody who acts on it: the one
+    that shows, or when that is outdated, the one that it was made from."""
+    language = language_shown(texts, chosen)
+    if language is None:
+        return ""
+    shown = texts[language]
+    original = texts.get(shown.made_from or "")
+    if shown.outdated and original is not None and original.text:
+        return original.text
+    return shown.text
+
+
 def is_missing(texts: Texts, language: str) -> bool:
     """Tell whether something has a text, but none in this language, or only an outdated
     one. Where a user cleared it, it is not missing, and the name of a file is no text.

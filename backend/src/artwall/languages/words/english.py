@@ -2,9 +2,15 @@
 
 from __future__ import annotations
 
-from artwall.languages.words.parts import LanguageWords
+from artwall.languages.words.parts import LanguageWords, Writing
 
 WORDS = LanguageWords(
+    called="English",
+    usual=(
+        "the, of, and, to, is, was, it, that, for, with, as, his, her, on, are,"
+        " this, by, from, at, which, its, their, they, but, not, has, you, who,"
+        " were, in, a, an, he, she, have"
+    ),
     by_another={
         "after": "after",
         "assistant": "assistant, assistants",
@@ -47,5 +53,10 @@ WORDS = LanguageWords(
         "see also, references, notes, notes and references, references and notes,"
         " footnotes, citations, works cited, sources, bibliography, further reading,"
         " external links, external link"
+    ),
+    writing=Writing(
+        on_a_label="without “I” or “you”",
+        to_the_user="with “I” and “you”",
+        marks=("“", "”"),
     ),
 )

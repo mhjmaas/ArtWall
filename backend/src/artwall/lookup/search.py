@@ -9,6 +9,7 @@ from typing import Any
 from artwall.artworks.search_text import name_key
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.core.codes import told
+from artwall.languages.offered import ENGLISH
 from artwall.lookup.asking.client import SourceClient
 from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.asking.each import fetch_each
@@ -50,12 +51,14 @@ async def search(
     *,
     priority: Priority = Priority.BY_HAND,
     fresh: bool = False,
+    language: str = ENGLISH,
 ) -> list[SourceResult]:
     """Return up to ten results in the source's order, five of Wikidata
     and Wikipedia.
 
     Raises SourceError. Manual lookup searches by hand, and the Curator with its own
-    priority.
+    priority, and in the language in which it writes: of Wikipedia, that returns up to
+    five in that language before the English ones.
 
     A source also answers with works that do not match, so none is a match by itself.
     What the source answered before is used again, unless the search is fresh.
@@ -78,7 +81,9 @@ async def search(
             works = await search_wikidata(client.fetch, courtesy.wikidata, words)
             return [read_from_wikidata(source, work) for work in works]
         if source.id == WIKIPEDIA_ID:
-            works = await search_wikipedia(client.fetch, courtesy.wikidata, words)
+            works = await search_wikipedia(
+                client.fetch, courtesy.wikidata, words, language
+            )
             return [read_from_wikidata(source, work) for work in works]
         if source.id == RIJKSMUSEUM_ID:
             works = await search_rijksmuseum(client, courtesy.rijksmuseum, words)

@@ -27,7 +27,8 @@ from artwall.lookup.wikidata.asking import (
 from artwall.lookup.wikipedia.search import article_link, pages_of, site_of
 
 LANGUAGES = ("en", "de", "fr", "nl", "es", "it")
-"""The Wikipedias to look in, the first ones first."""
+"""The Wikipedias to look in, the first ones first, after that of the language in which
+somebody writes."""
 ENOUGH = 200
 """How many characters tell more than who painted it and when, as a stub does."""
 MAX_TEXT = 6_000
@@ -96,13 +97,14 @@ async def item_of(
 
 
 async def article_about(
-    fetch: Fetch, sites: WikidataSites, item: str
+    fetch: Fetch, sites: WikidataSites, item: str, first: str = LANGUAGES[0]
 ) -> Article | None:
-    """Return the first article about an item that tells more than a stub, or None."""
+    """Return the first article about an item that tells more than a stub, or None. That
+    in the first language goes before all others."""
     entities = await entities_of(
         fetch, f"{sites.wikidata}/w/api.php", [item], "sitelinks", "details"
     )
-    for language in LANGUAGES:
+    for language in dict.fromkeys((first, *LANGUAGES)):
         title = value_at(entities, item, "sitelinks", f"{language}wiki", "title")
         if not isinstance(title, str):
             continue

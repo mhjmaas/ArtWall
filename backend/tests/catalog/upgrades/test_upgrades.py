@@ -28,11 +28,15 @@ from support.edit_requests import USER, detail
 from support.file_name_requests import file_names
 from support.files import file_snapshot
 from support.language_requests import speak
-from support.list_requests import entry, lists, names, saved_search
-from support.lookup_requests import NOWHERE
+from support.list_requests import (
+    entry,
+    lists,
+    names,
+    saved_search,
+    suggested_tags,
+)
 from support.queue_requests import queue_status
 from support.recorded_catalog import (
-    ART,
     BELOW_TREES,
     GONE,
     LENT_OUT,
@@ -45,18 +49,6 @@ from support.recorded_catalog import (
     recorded,
     tables,
 )
-
-
-@pytest.fixture
-def recorded_settings(tmp_path: Path) -> Settings:
-    shutil.copytree(ART, tmp_path / "art")
-    return Settings(
-        art_root=tmp_path / "art",
-        data_dir=tmp_path / "data",
-        # A queue without a model does not tell that it is paused.
-        curator_address=f"{NOWHERE}/v1",
-        curator_model="any",
-    )
 
 
 def structure_of(path: Path) -> int:
@@ -144,6 +136,8 @@ def test_every_released_catalog_keeps_what_a_user_did(
             speak(client, "nl")
             tags = [one for one in lists(client)["tags"] if one["name"] == "haven"]
             assert [one["combine_into"] for one in tags] == [None, None]
+        if structure >= 24:
+            assert suggested_tags(client) == {"Golven": "nl", "Waves": "en"}
     assert structure_of(data_dir / "catalog.sqlite3") == STRUCTURE_VERSION
     assert (data_dir / COPY_NAME).exists() == (structure < STRUCTURE_VERSION)
     schema.initialize_database(data_dir, data_dir / "new.sqlite3")

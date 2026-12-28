@@ -1,6 +1,7 @@
 """Asking the Curator again before a work is saved: for a style and tags when it would
 end up without them, about a picture that Artwall recognized, to search the web first,
-and which artist of the user's art a match is by.
+which artist of the user's art a match is by, and for a text that came in another
+language.
 
 What a work ends up with is what saving would make of it, by the rules of the catalog.
 Each is asked for once in a task, and all that is known at once, so that a task
@@ -9,7 +10,7 @@ always comes to its end. Which artist it is, is asked once for each name.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -31,7 +32,9 @@ from artwall.curator.curating.matching.overruled import (
     overruled,
 )
 from artwall.curator.curating.texts import plain
+from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
+from artwall.curator.writing import as_written, called, in_another_language
 from artwall.lookup.results.recent import FoundResult
 
 NO_STYLE = (
@@ -54,6 +57,8 @@ NO_TAGS = (
     " in the lists that fit, but none that the user removed. If none fits, leave it at"
     " this."
 )
+IN_ITS_LANGUAGE = "Write these in {language}: {texts}."
+SAVED_IN_ANOTHER = " Save the details again with everything else the same, and with these in {language}."
 WEB_FIRST = (
     "You did not search the web yet, and it may have this work. Search it with"
     " search_web before you say “no clear match”. When that finds nothing either, save"
@@ -76,6 +81,10 @@ class Unsettled:
     no_tags: bool
     """It would end up without tags that say something about it, although the Curator
     was to look at them and has some to choose from."""
+    language: str
+    """The one to write in."""
+    in_another_language: str
+    """What the Curator wrote in another one, if anything."""
     artist: WhichArtist
     recognized: Sequence[FoundResult]
     """The results in which Artwall recognized it, while the Curator found no match or
@@ -102,6 +111,8 @@ async def unsettled(
     in_doubt = gives_up or (work.is_looked_up and curation.match_not_confirmed)
     stays = why_it_stays(stored, "style", choices, curation.status) is not None
     no_style = not after.style and not stays
+    why_no_style = plain(given.why_no_style or "") if no_style else ""
+    why_no_style = as_written(why_no_style, workbench.language)
     silent = workbench.unanswered.silent(work.known.id) if gives_up else []
     if gives_up and workbench.web.silent:
         silent.append(workbench.web.silent)
@@ -109,14 +120,36 @@ async def unsettled(
         gives_up=gives_up,
         not_confirmed=after.match_not_confirmed,
         no_style=no_style,
-        why_no_style=plain(given.why_no_style or "") if no_style else "",
+        why_no_style=why_no_style,
         no_tags="tags" in choices.parts and _lacks_tags(work, curation, after),
+        language=workbench.language,
+        in_another_language=in_another_language(
+            _texts_in(
+                curation, why_no_style, given.why_not_the_same if gives_up else ""
+            ),
+            workbench.language,
+        ),
         artist=details.artist,
         recognized=overruled(workbench, work.known) if in_doubt else (),
         in_another_picture=about_another_picture(workbench, work.known, details.match),
         web=await _web(workbench) if gives_up else "",
         silent=silent,
     )
+
+
+def _texts_in(
+    curation: Curation, why_no_style: str, why_not_the_same: str | None
+) -> Iterator[tuple[str, str]]:
+    """Return what the Curator wrote for the user, by the inputs that it gave it as."""
+    if "description" in curation.fields:
+        yield "description", str(curation.fields["description"][0])
+    yield "notes", curation.notes
+    yield "why_no_style", why_no_style
+    yield "why_not_the_same", plain(why_not_the_same or "")
+    for candidate in curation.candidates:
+        yield from (("considered", why) for why in candidate.why.values())
+    for one in curation.suggestions:
+        yield f"new_{PLURALS[one.list_name]}", one.description
 
 
 def _lacks_tags(work: Work, curation: Curation, after: ArtworkRecord) -> bool:
@@ -184,11 +217,24 @@ class Questions:
             problems.append(no_style + HOW_TO_CHOOSE)
         if problems and about.no_tags:
             problems.append(TAGS_AS_WELL)
+        if problems and about.in_another_language and self._is_new("language"):
+            problems.append(_in_its_language(about))
         return {**told, "problem": " ".join(problems)} if problems else {}
 
     def after_saving(self, about: Unsettled) -> dict[str, str]:
-        """Return what to ask about a work that was saved without tags, or nothing when
-        it has some or that was asked before."""
-        if not about.no_tags or not self._is_new("tags"):
-            return {}
-        return {"tags_missing": NO_TAGS}
+        """Return what to ask about a work that was saved without tags, or with a text in
+        another language, or nothing when it was asked before. The work is kept as it is
+        meanwhile, so that it never loses its match for this."""
+        asked = {}
+        if about.no_tags and self._is_new("tags"):
+            asked["tags_missing"] = NO_TAGS
+        if about.in_another_language and self._is_new("language"):
+            again = SAVED_IN_ANOTHER.format(language=called(about.language))
+            asked["in_another_language"] = _in_its_language(about) + again
+        return asked
+
+
+def _in_its_language(about: Unsettled) -> str:
+    return IN_ITS_LANGUAGE.format(
+        language=called(about.language), texts=about.in_another_language
+    )

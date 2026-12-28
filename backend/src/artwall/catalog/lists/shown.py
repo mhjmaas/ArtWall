@@ -6,13 +6,13 @@ from __future__ import annotations
 import sqlite3
 from collections import Counter, defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from artwall.artworks.name_order import name_order
 from artwall.artworks.origins import ARTWALL
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.artworks.texts import Texts
+from artwall.artworks.texts import Texts, text_to_go_by, text_to_show
 from artwall.catalog.lists.entries import LIST_NAMES
 from artwall.catalog.lists.ids import find_entries, names_of_entries
 from artwall.catalog.lists.other_languages import other_languages
@@ -103,6 +103,27 @@ def read_entries(
             )
         )
     return lists
+
+
+def read_in(
+    connection: sqlite3.Connection,
+    lists: dict[ListName, list[ListEntry]],
+    language: str,
+) -> dict[ListName, list[ListEntry]]:
+    """Return the lists with their names in a language, and with what belongs in each
+    entry now: in another one where the sentence in this one is outdated."""
+    texts = read_texts(connection)
+    return {
+        list_name: [
+            replace(
+                entry,
+                name=text_to_show(texts[entry.id].names, language),
+                description=text_to_go_by(texts[entry.id].sentences, language),
+            )
+            for entry in entries
+        ]
+        for list_name, entries in lists.items()
+    }
 
 
 def _that_stay(sentences: Texts, chosen: str) -> tuple[str, ...]:

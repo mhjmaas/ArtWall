@@ -25,7 +25,6 @@ from artwall.catalog.lists.suggestions import (
     suggest,
 )
 from artwall.catalog.lists.texts import read_texts
-from artwall.catalog.texts.language import shown_language
 from artwall.languages.offered import ENGLISH
 
 
@@ -39,7 +38,8 @@ class Proposal:
     # The folders of art that it looked into, of all.
     folders_seen: int
     folders: int
-    # That of Artwall when it was made. What a user makes of it is in the same one.
+    # The one in which the Curator was asked to write. What a user makes of it is in the
+    # same one. An entry that the Curator wrote in another one tells that.
     language: str = ENGLISH
 
 
@@ -62,22 +62,27 @@ def proposal_payload(proposal: Proposal) -> dict[str, object]:
     }
 
 
-def _entries_from(payload: dict[str, Any]) -> ProposedLists:
+def _entries_from(payload: dict[str, Any], language: str) -> ProposedLists:
     return {
-        list_name: tuple(ProposedEntry(**entry) for entry in payload[f"{list_name}s"])
+        list_name: tuple(
+            ProposedEntry(**{"language": language, **entry})
+            for entry in payload[f"{list_name}s"]
+        )
         for list_name in LIST_NAMES
     }
 
 
 def proposal_from(payload: dict[str, Any]) -> Proposal:
     """Return a proposal that the catalog kept."""
+    # One from before Artwall spoke more than one language has none, and neither do the
+    # entries of one from before the Curator did.
+    language = payload.get("language", ENGLISH)
     return Proposal(
-        lists=_entries_from(payload),
-        left_out=_entries_from(payload["left_out"]),
+        lists=_entries_from(payload, language),
+        left_out=_entries_from(payload["left_out"], language),
         folders_seen=payload["folders_seen"],
         folders=payload["folders"],
-        # One from before Artwall spoke more than one language has none.
-        language=payload.get("language", ENGLISH),
+        language=language,
     )
 
 
@@ -88,11 +93,10 @@ def keep_proposal(connection: sqlite3.Connection, proposal: Proposal) -> int | N
     row = connection.execute("SELECT confirmed FROM list_proposal").fetchone()
     if row is not None and row["confirmed"]:
         return suggest(connection, proposal.lists)
-    language = shown_language(connection)
     connection.execute(
         "INSERT INTO list_proposal (one, proposal, confirmed) VALUES (1, ?, 0)"
         " ON CONFLICT (one) DO UPDATE SET proposal = excluded.proposal",
-        (json.dumps(proposal_payload(replace(proposal, language=language))),),
+        (json.dumps(proposal_payload(proposal)),),
     )
     return None
 
@@ -116,6 +120,7 @@ class Chosen:
 
     name: str
     description: str
+    language: str = ENGLISH
 
 
 ChosenLists = dict[ListName, list[Chosen]]
@@ -125,12 +130,10 @@ ChosenLists = dict[ListName, list[Chosen]]
 class Replacement:
     """What confirming a proposal changes in the lists."""
 
-    # That of the names and descriptions, whatever Artwall was switched to since.
-    language: str
     # By list: the entries to add, and by ID those to give another description and those
     # to remove.
     added: dict[ListName, list[Chosen]] = field(default_factory=dict)
-    described: dict[ListName, list[tuple[int, str]]] = field(default_factory=dict)
+    described: dict[ListName, list[tuple[int, Chosen]]] = field(default_factory=dict)
     removed: dict[ListName, list[int]] = field(default_factory=dict)
     # How many entries stay as they are, though the user's choice differs: because
     # works or saved searches have them, or because the user made or changed them.
@@ -160,8 +163,9 @@ def plan_replacement(
     the user made or changed, which also keeps what it says.
     """
     proposal = waiting_proposal(connection)
-    language = proposal.language if proposal else shown_language(connection)
-    plan = Replacement(language)
+    if proposal is not None:
+        chosen = _in_their_languages(proposal, chosen)
+    plan = Replacement()
     for list_name in LIST_NAMES:
         kept, plan.added[list_name] = _by_entry(connection, list_name, chosen)
         described = plan.described[list_name] = []
@@ -174,18 +178,42 @@ def plan_replacement(
             entry_id = row["id"]
             one = kept.get(entry_id)
             changes = one is None or one.description != text_to_show(
-                texts[entry_id].sentences, language
+                texts[entry_id].sentences, one.language
             )
             if row["by_user"]:
                 plan.kept_yours += changes
             elif one is not None:
                 if changes:
-                    described.append((entry_id, one.description))
+                    described.append((entry_id, one))
             elif works[entry_id] or searches[entry_id]:
                 plan.kept_used += 1
             else:
                 removed.append(entry_id)
     return plan
+
+
+def _in_their_languages(proposal: Proposal, chosen: ChosenLists) -> ChosenLists:
+    """Return the chosen entries, each in the language that its texts are in, whatever
+    Artwall was switched to since: what the Curator wrote and the user left as it was in
+    that of the entry, and anything else in that of the proposal."""
+    languages = {
+        (list_name, name_key(one.name), one.description): one.language
+        for lists in (proposal.left_out, proposal.lists)
+        for list_name, entries in lists.items()
+        for one in entries
+    }
+    return {
+        list_name: [
+            replace(
+                one,
+                language=languages.get(
+                    (list_name, name_key(one.name), one.description), proposal.language
+                ),
+            )
+            for one in entries
+        ]
+        for list_name, entries in chosen.items()
+    }
 
 
 def _by_entry(
@@ -204,14 +232,14 @@ def _by_entry(
 def replace_lists(connection: sqlite3.Connection, plan: Replacement) -> None:
     """Replace the lists as planned, and be done with the proposal."""
     for list_name in LIST_NAMES:
-        for entry_id, text in plan.described[list_name]:
-            say(connection, entry_id, text, CURATOR, plan.language)
+        for entry_id, one in plan.described[list_name]:
+            say(connection, entry_id, one.description, CURATOR, one.language)
         connection.executemany(
             "UPDATE list_entries SET listed = 0 WHERE id = ?",
             [(entry_id,) for entry_id in plan.removed[list_name]],
         )
         for one in plan.added[list_name]:
-            _add(connection, list_name, one, plan.language)
+            _add(connection, list_name, one)
     forget_unlisted(connection)
     connection.execute(
         "INSERT INTO list_proposal (one, proposal, confirmed) VALUES (1, NULL, 1)"
@@ -219,18 +247,16 @@ def replace_lists(connection: sqlite3.Connection, plan: Replacement) -> None:
     )
 
 
-def _add(
-    connection: sqlite3.Connection, list_name: ListName, one: Chosen, language: str
-) -> None:
+def _add(connection: sqlite3.Connection, list_name: ListName, one: Chosen) -> None:
     starter = find_starter(list_name, one.name)
     if starter is not None:
-        add_starter_again(connection, list_name, starter, one.description, language)
+        add_starter_again(connection, list_name, starter, one.description, one.language)
         return
     add_entry(
         connection,
         list_name,
         one.name,
-        language=language,
+        language=one.language,
         origin=CURATOR,
         description=one.description,
         beside_hidden=True,

@@ -115,7 +115,7 @@ The title, the description, and the Curator's notes of a work can have a text in
 - **What a user takes over by hand**, from a result or from another work, comes in every language that Artwall offers, each with its origin (`lookup/results/found_values.py`). The page only sends the text that it showed and where that is from, and the server reads the others. They replace what is there, but not what a user typed or emptied in another language than that of the form. A title that is the same in another language comes too, because the user has looked at it. When there is none in the language of the form, the text there goes, so that the wall shows what the form showed. When a user typed or emptied the one in the language of the source, theirs stays, and the words are kept in the language of the form (`with_found` in `catalog/saving/texts.py`).
 - **The results that the Curator considered** are kept with their texts in the languages that Artwall offers, so they follow a switch. No text is kept twice when its source tells the language anyway.
 - **Any other text from a source** has the language of the source: English from WikiArt and the American museums that Artwall brings, and that of the article from Wikipedia. What another source or a web page tells is in a language that is not known, and so is what a file tells, unless its sidecar says it.
-- **What the Curator writes** is in English. Once a user typed or emptied a detail in any language, the Curator changes nothing of it (`catalog/saving/texts.py`).
+- **What the Curator writes** is in [the language that is chosen when its task begins](#the-language-of-the-curator). A text that clearly came in another language is kept as one in that. Once a user typed or emptied a detail in any language, the Curator changes nothing of it (`catalog/saving/texts.py`).
 - **A translation is outdated** when the text that it was made from changes, or when the work gets another match, which its title or its artist tells. What a user typed never is, and neither is what a file told. A title of a file in another language stays beside those of a match, and goes on to show where the match has none, also before one whose language is not known.
 - **A work lacks something** in a language when a detail has a text, but none there. An outdated one counts as none, there and in the others, because nothing good can be made from it. So whoever only uses one language never lacks what is outdated. Only art counts, and neither the name of a file nor what a user emptied does. `GET /api/language` tells how many works do, counted once for each snapshot.
 - **They go along** with a changed file, a copy that becomes a work of its own, and a missing work.
@@ -262,7 +262,7 @@ A new visit has no history, and in Home Assistant even a look at another page of
 Only the server contacts sources, with the search words and what the settings say, and never with your pictures. It does so when a user looks something up or tests a source, and when the Curator works. An answer may take 8 seconds and 3MB, or 5MB for a picture. A key goes where an address has `{key}`, or otherwise in the header `X-Api-Key`, and never on to another server.
 
 - **Wikidata:** at most three requests per search, limited to kinds of art, with up to 5 results. The same answers have the titles of the articles in the languages that Artwall offers. Pictures come from Wikimedia Commons.
-- **Wikipedia:** Artwall finds an article through Wikidata and never by guessing its title. It takes the first one in English, German, French, Dutch, Spanish, or Italian with at least 200 characters of prose, and reads up to 6,000. The texts have the license CC BY-SA 4.0.
+- **Wikipedia:** Artwall finds an article through Wikidata and never by guessing its title. It takes the first one in the language in which the Curator writes, or else in English, German, French, Dutch, Spanish, or Italian, with at least 200 characters of prose, and reads up to 6,000. A lookup by hand searches the English Wikipedia. The Curator also searches that of its own language: those results come first, up to 5, and then as many English ones of other works. The texts have the license CC BY-SA 4.0.
 - **WikiArt:** at most three requests per search. It allows 400 requests and 10 sessions an hour, which Artwall counts, also across restarts. The Curator leaves the last 40 for lookups by hand. WikiArt can also answer that its limit is reached while Artwall counted fewer, such as when another Artwall at home asked it too. It does not say until when, so nobody asks it for 15 minutes, and then Artwall tries again. While WikiArt does not answer at all, works that wait go on waiting in the same way. Signing in that failed for this is none of the 10.
 - **The Art Institute of Chicago** refuses its pictures to servers, so its results have a link instead, and cannot be compared by their pictures.
 - **The Cleveland Museum of Art** gives artists with where and when they lived, which Artwall leaves out. A work that is only "after" or "attributed to" someone says so before the name.
@@ -329,6 +329,22 @@ When web search is on and there are searches left, a task that looks at the deta
 The model never gives an address, only the references of its own task, and the text of a page reaches it only inside the answer of a tool, shortened and without markup or invisible characters.
 
 Pictures travel inside the request, so the model never has to reach Artwall. A request may take 15 minutes and 8MB, and follows no redirects.
+
+### The language of the Curator
+
+The Curator writes in the language that is chosen when a task begins, and keeps that to its end, also when somebody switches Artwall meanwhile (`Task.language`). The goal, the tools, and the advice are in English, with one line on the language: its form of address and its quotation marks (`curator/writing.py`, with the words that the language brings in `languages/words/`). A description reads like the label in a museum, and the notes are the Curator talking to the user. The lists come with their names in that language, and with what belongs in each entry. Where that is outdated, it comes from the text that it was made from.
+
+**Artwall tells the language of a text by itself** (`languages/telling.py`), because no model has to be asked for that:
+
+- It counts the small words of six languages in the text. A language counts only when it has at least three more of them than any other, so the language of a short text is not known.
+- It looks at the text as a whole, and at each sentence. One English sentence in a Dutch description is found when it has enough small words.
+- What stands between quotation marks does not count, and neither does a word with a capital within a sentence, because a title can be in any language.
+
+**When something came in another language**, the save is kept and the Curator is asked once to save again. So a work never loses its match for this. What still comes in another language is kept as a text in that one, shows for want of a better one, and is missing in the chosen language. This goes for the description, the notes, each reason, and what belongs in a suggested entry, and in the same way for the lists that it suggests. A text without a clear lead counts as written in the language that was asked for.
+
+**Quotation marks** become those of the language without asking (`languages/quotation_marks.py`). Apostrophes stay, and so does what is quoted within a quotation.
+
+**A suggestion for the lists keeps its language**, and is added in that one. Artwall knows a starter entry by its name in every language, so one that was dismissed as "harbour" is not suggested as "haven". Of other entries nobody knows what they are called elsewhere. So the Curator is told what it suggested before in other languages, waiting or dismissed, up to 100 of each for each list, and not to suggest that again under another name. In the same language Artwall recognizes the name itself, and the Curator hears nothing of it.
 
 ### What it may save
 

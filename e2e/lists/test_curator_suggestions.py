@@ -15,7 +15,8 @@ from pages.curator_notes import (
     saving,
     status,
 )
-from pages.lists import PANEL, name_of, show
+from pages.language import speak
+from pages.lists import PANEL, name_of, show, suggested_in
 from pages.setup import open_part
 from pages.wall_menu import open_menu
 from support.fake_source import Museum
@@ -48,6 +49,11 @@ def test_a_suggestion_tells_how_many_works_it_fits_and_adding_gives_it_to_them(
         expect(hints).to_contain_text(
             "The Curator suggests a style: Pointillism. 1 work fits none of yours well."
         )
+        # It stays in the language in which the Curator wrote it.
+        speak(page, "nl")
+        expect(suggested_in(page, "en")).to_have_text(["Pointillism"])
+        speak(page, "en")
+        expect(suggested_in(page, "en")).to_have_count(0)
         hints.get_by_role("button", name="Add it").click()
 
         show(page, "Styles")

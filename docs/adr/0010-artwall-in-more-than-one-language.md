@@ -79,7 +79,7 @@ Each name of an entry, and each sentence about what belongs there, is a row by e
 - **Combining keeps what the entry that stays shows.** When a name that it takes over would show in its place, the one that showed becomes the name in the chosen language, as a rename does.
 - **Two entries can show the same name**, when a translation of one is the name of another. Artwall never combines them by itself. A work that is stored again keeps the entries that it has, also when the name alone would mean the other one. A user can combine them, or keep both, which `kept_apart` remembers by their IDs.
 - **An address has the name, and only where it must the ID.** "haven~72" is the tag 72, read as a name first. The ID is added when the name leads to another entry in any language that Artwall is offered in, and not only in the chosen one: an address does not tell in which language it was made, so "haven" would find another tag after a switch. So somebody who uses English, with a tag "haven" of their own, has the ID in its address as well, because the tag "harbour" is called so in Dutch. Saved searches are sent and told in the same way.
-- **What the Curator suggested** is in the language that is chosen when the user adds it, because the user read it there.
+- **What the Curator suggested** is added in the language in which the Curator wrote it, which the suggestion keeps (structure 24). It shows as it is after a switch, so the chosen language would be the wrong one.
 
 ## The texts of a work
 
@@ -126,6 +126,15 @@ Wikidata and the Rijksmuseum answer with the names of most well-known works and 
 - **Only different IDs in Wikidata are no question.** That a user typed both names, or that one tells of a son, keeps Artwall from combining by itself, and not the user.
 - **The one whose name was typed stays,** with their name in the language of the form, because that is what the line says. In other languages the rule above goes on: what a user typed goes before a source.
 - **A name whose language nobody knows becomes the English one** when English showed it and the artist gets a name in another language, also by becoming one with somebody. Otherwise that name would show in English too. A title is never guessed to be English like this, but an artist differs. The name counts for all of their works, so a user who names them in Dutch would rename them in English everywhere, without seeing it. A title is of one work. Most names are also right in several languages, while a title in the wrong one would count as there, and nobody would translate it. The price is that an old Dutch name can count as English. Then an English one from a source does not replace it, and a user has to type it.
+
+## What the Curator writes
+
+The Curator writes in the chosen language alone, and not in English as well, because most people keep one language ([How it works](../how-it-works.md#the-language-of-the-curator)).
+
+- **What the model is told stays in English**, with one line on the language. Four models that were tried all wrote in the language that was asked for with that. So whoever only uses English has the same Curator as before, and a new language brings a few words and no translated prompts.
+- **Artwall tells the language of a text by its small words**, and not the model. That is free, and right for every text of some length. It decides only on a clear lead, because a text that is wrongly taken for another language would be asked for again and stored in the wrong place. A short title tells nothing this way.
+- **A text in the wrong language is no reason to refuse a save.** The match is worth more than the words, and a refused save counts as a failed try. So the first save is kept while the Curator is asked once more.
+- **The Curator hears of earlier suggestions only when they are in another language.** In the same one, the name tells by itself that it is the same suggestion.
 
 ## Considered options
 

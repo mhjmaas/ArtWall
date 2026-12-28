@@ -57,6 +57,7 @@ def test_the_curator_proposes_the_lists_in_the_background(
             "reason": "From the folder By Artist/Signac",
             "starter": False,
             "works": 0,
+            "language": "en",
         }
     ]
     assert waiting["tags"][0]["starter"] is True
@@ -212,6 +213,7 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
                 "reason": "From the folder Seascapes",
                 "starter": False,
                 "works": 0,
+                "language": "en",
             }
         ],
         "tags": [
@@ -221,6 +223,7 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
                 "reason": "Dusk in many folders",
                 "starter": True,
                 "works": 0,
+                "language": "en",
             }
         ],
         "collections": [],

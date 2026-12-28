@@ -38,13 +38,15 @@ from artwall.catalog.lists.proposal import (
     waiting_proposal,
 )
 from artwall.catalog.lists.same_names import keep_apart
-from artwall.catalog.lists.shown import ListEntry, read_entries
+from artwall.catalog.lists.shown import ListEntry, read_entries, read_in
 from artwall.catalog.lists.spelling import shown_names
 from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.lists.suggestions import (
     ProposedLists,
+    SuggestedBefore,
     add_suggestion,
     dismiss_suggestion,
+    suggested_elsewhere,
     waiting_suggestions,
 )
 from artwall.catalog.lists.texts import read_texts
@@ -82,6 +84,12 @@ class ListStore:
         """Return every list with how many artworks and saved searches use each."""
         with self._connect() as connection:
             return self._read(connection)
+
+    def for_curator(self, language: str) -> Lists:
+        """Return the lists as the Curator reads them when it writes in a language,
+        whichever one the lists show."""
+        with self._connect() as connection:
+            return read_in(connection, self._read(connection), language)
 
     def language(self) -> str:
         """Return the code of the language that the lists show their names in."""
@@ -238,6 +246,11 @@ class ListStore:
         """Return the Curator's suggestions that wait for the user."""
         with self._connect() as connection:
             return waiting_suggestions(connection)
+
+    def suggested_elsewhere(self, language: str) -> SuggestedBefore:
+        """Return what the Curator suggested in other languages than this one."""
+        with self._connect() as connection:
+            return suggested_elsewhere(connection, language)
 
     def dismiss_proposal(self) -> None:
         """Be done with the Curator's proposal, and leave the lists as they are."""

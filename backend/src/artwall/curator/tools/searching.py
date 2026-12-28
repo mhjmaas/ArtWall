@@ -156,7 +156,13 @@ async def _ask(
         source,
         request,
         artwork_id,
-        search(source, words, workbench.library.courtesy, priority=Priority.CURATOR),
+        search(
+            source,
+            words,
+            workbench.library.courtesy,
+            priority=Priority.CURATOR,
+            language=workbench.language,
+        ),
         most_seconds,
     )
     if users is None:

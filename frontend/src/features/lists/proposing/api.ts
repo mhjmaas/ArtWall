@@ -34,6 +34,8 @@ export interface ProposedEntry {
   starter: boolean;
   /** The works for which the Curator suggested it while curating. */
   works: number;
+  /** The code of the one that the Curator wrote it in. */
+  language: string;
 }
 
 export type ProposedLists = Record<ListName, ProposedEntry[]>;
@@ -90,7 +92,8 @@ function isProposedEntry(value: unknown): value is ProposedEntry {
     typeof value.description === "string" &&
     typeof value.reason === "string" &&
     typeof value.starter === "boolean" &&
-    isCount(value.works)
+    isCount(value.works) &&
+    typeof value.language === "string"
   );
 }
 
