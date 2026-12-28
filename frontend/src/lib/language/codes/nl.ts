@@ -81,6 +81,15 @@ export const codes: CodeWords = {
       "Deze stijl is te lang geleden gevonden. Zoek hem opnieuw op, of kies er een uit de lijst.",
     "nothing-to-save": "Er is niets om op te slaan.",
   },
+  lists: {
+    "list-not-there": "Deze lijst is er niet.",
+    "entry-not-there": "Dit staat niet in deze lijst.",
+    "suggestion-not-there": "De Curator stelt dit niet voor.",
+    "no-lists-suggested": "Er wacht geen voorstel van de Curator.",
+    "style-exists": ({ name }) => `Er is al een stijl “${name}”.`,
+    "tag-exists": ({ name }) => `Er is al een tag “${name}”.`,
+    "collection-exists": ({ name }) => `Er is al een collectie “${name}”.`,
+  },
   folders: {
     "folder-not-there": () => "Deze map zit niet in je kunstmap.",
   },

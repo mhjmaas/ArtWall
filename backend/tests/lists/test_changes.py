@@ -7,6 +7,7 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.client import ClientFactory, rescan
 from support.edit_requests import USER, detail, save
 from support.files import describe_sunset, make_image
@@ -80,7 +81,7 @@ def test_renaming_to_a_name_that_exists_asks_to_combine_them(
         "/api/lists/tags/rename", json={"name": "evening", "to": " NIGHT"}
     )
     assert response.status_code == 409
-    assert response.json()["detail"] == "There is a tag “night” already."
+    assert response.json()["detail"] == told("tag-exists", name="night")
     assert detail(client)["tags"] == ["evening", "night"]
 
     found = rename(client, "tags", "evening", "NIGHT", combine=True)

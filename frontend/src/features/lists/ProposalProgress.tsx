@@ -1,6 +1,7 @@
 import TakenStep from "@/components/TakenStep";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 import type { ProposingStatus } from "./proposalApi";
-import { count } from "./wording";
 
 interface ProposalProgressProps {
   status: ProposingStatus;
@@ -15,41 +16,40 @@ export default function ProposalProgress({
   stopLabel,
   onStop,
 }: ProposalProgressProps) {
+  const words = useMessages(messages);
+  const { progress } = words;
   const { folders, folders_seen: seen, steps } = status;
   const share = folders ? Math.round((seen / folders) * 100) : 0;
   return (
     <section className="proposal" aria-labelledby="proposal-progress">
-      <h2 id="proposal-progress">The Curator is studying your art</h2>
-      <p className="proposal-soft">
-        It decides how much to look at, and covers most of your art.
-      </p>
+      <h2 id="proposal-progress">{progress.title}</h2>
+      <p className="proposal-soft">{progress.about}</p>
       <div role="status">
         <p className="proposal-count">
-          <span className="sr-only">Looked at </span>
-          {count(seen)} <span>of {count(folders)} folders</span>
+          <span className="sr-only">{progress.lookedAt} </span>
+          {words.count(seen)} <span>{progress.ofFolders(folders)}</span>
         </p>
         <div
           className="proposal-bar"
           role="img"
-          aria-label={`${share} percent of the folders`}
+          aria-label={progress.share(share)}
         >
           <i style={{ width: `${share}%` }} />
         </div>
         <p className="proposal-soft proposal-works">
-          {count(status.works_seen)} {status.works_seen === 1 ? "work" : "works"}{" "}
-          looked at, in folders that hold {status.percent}% of your art
+          {progress.works(status.works_seen, status.percent)}
         </p>
       </div>
-      <h3>Just now</h3>
+      <h3>{progress.justNow}</h3>
       {steps.length ? (
-        <ul className="proposal-steps" aria-label="Latest steps">
+        <ul className="proposal-steps" aria-label={progress.steps}>
           {steps.map((step, index) => (
             // The same step can be taken twice in a row.
             <TakenStep key={`${index} ${step.text}`} step={step} />
           ))}
         </ul>
       ) : (
-        <p className="proposal-soft">Starting…</p>
+        <p className="proposal-soft">{progress.starting}</p>
       )}
       <div className="proposal-actions">
         <button type="button" className="button" onClick={onStop}>

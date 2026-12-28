@@ -23,6 +23,7 @@ from artwall.catalog.lists.store import (
     UnknownEntryError,
 )
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
 from artwall.lists.schemas import AboutInput, ConfirmInput, NameInput, RenameInput
 
@@ -56,22 +57,25 @@ def _list_name(name: str) -> ListName:
     try:
         return _LISTS[name]
     except KeyError as error:
-        raise HTTPException(status_code=404, detail="There is no such list.") from error
+        raise refused(404, "list-not-there") from error
 
 
 def _unknown(error: UnknownEntryError) -> HTTPException:
-    return HTTPException(status_code=404, detail="This list does not have it.")
+    return refused(404, "entry-not-there")
 
 
 def _no_suggestion(error: UnknownEntryError) -> HTTPException:
-    return HTTPException(status_code=404, detail="The Curator does not suggest it.")
+    return refused(404, "suggestion-not-there")
 
 
 def _exists(error: EntryExistsError) -> HTTPException:
-    return HTTPException(
-        status_code=409,
-        detail=f"There is a {error.list_name} “{error.name}” already.",
-    )
+    match error.list_name:
+        case "style":
+            return refused(409, "style-exists", name=error.name)
+        case "tag":
+            return refused(409, "tag-exists", name=error.name)
+        case "collection":
+            return refused(409, "collection-exists", name=error.name)
 
 
 def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIRouter:
@@ -113,9 +117,7 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         try:
             lists = store.confirm(chosen)
         except NoProposalError as error:
-            raise HTTPException(
-                status_code=409, detail="No suggestion of the Curator waits."
-            ) from error
+            raise refused(409, "no-lists-suggested") from error
         on_changed()
         return lists_payload(lists)
 

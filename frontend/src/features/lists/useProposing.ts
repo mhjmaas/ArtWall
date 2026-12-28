@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { openEvents } from "@/lib/api";
-import { reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import type { ListName } from "./api";
+import { messages } from "./messages";
 import {
   dismissProposal,
   dismissSuggestion,
@@ -14,6 +17,14 @@ import {
   type Waiting,
 } from "./proposalApi";
 
+/** What did not work, by its message. */
+type Failed =
+  | "notLoaded"
+  | "notStarted"
+  | "notStopped"
+  | "notPutAside"
+  | "notDismissed";
+
 const RECONNECT_MS = 3000;
 
 export interface ProposingState {
@@ -23,7 +34,7 @@ export interface ProposingState {
   waiting: Waiting | null;
   /** How the suggestion that this page followed ended. */
   ended: ProposingStatus["ended"];
-  /** Why the last request failed. */
+  /** Why the last request failed, in words. */
   problem: string | null;
   start: () => void;
   stop: () => void;
@@ -42,9 +53,14 @@ export interface ProposingState {
  * is done, and when the page opens.
  */
 export function useProposing(): ProposingState {
+  const { asking } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [status, setStatus] = useState<ProposingStatus | null>(null);
   const [waiting, setWaiting] = useState<Waiting | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<{
+    failed: Failed;
+    reason: Error;
+  } | null>(null);
   const [round, setRound] = useState(0);
   const [followed, setFollowed] = useState(false);
   const runningRef = useRef<boolean | null>(null);
@@ -53,9 +69,7 @@ export function useProposing(): ProposingState {
     const controller = new AbortController();
     requestWaiting(controller.signal).then(setWaiting, (reason: unknown) => {
       if (!controller.signal.aborted) {
-        setProblem(
-          `What the Curator suggested could not be loaded. ${reasonOf(reason)}`,
-        );
+        setProblem({ failed: "notLoaded", reason: asError(reason) });
       }
     });
     return () => controller.abort();
@@ -94,9 +108,11 @@ export function useProposing(): ProposingState {
     };
   }, []);
 
-  const attempt = (request: () => Promise<unknown>, failed: string) => {
+  const attempt = (request: () => Promise<unknown>, failed: Failed) => {
     setProblem(null);
-    request().catch((reason: unknown) => setProblem(`${failed} ${reasonOf(reason)}`));
+    request().catch((reason: unknown) =>
+      setProblem({ failed, reason: asError(reason) }),
+    );
   };
   const without = (list: ListName, name: string) =>
     setWaiting(
@@ -114,26 +130,26 @@ export function useProposing(): ProposingState {
     status,
     waiting,
     ended: followed ? (status?.ended ?? null) : null,
-    problem,
+    problem: problem && asking[problem.failed](reasonOf(problem.reason, shared)),
     start: () =>
       attempt(async () => {
         // The events tell that it runs, and they may tell that it is done before
         // this answer comes.
         await startProposing();
         setFollowed(true);
-      }, "The Curator could not start."),
-    stop: () => attempt(stopProposing, "The Curator could not be stopped."),
+      }, "notStarted"),
+    stop: () => attempt(stopProposing, "notStopped"),
     dismiss: () =>
       attempt(async () => {
         await dismissProposal();
         setWaiting((latest) => latest && { ...latest, proposal: null });
-      }, "The suggestion could not be put aside."),
+      }, "notPutAside"),
     added: without,
     dismissSuggestion: (list, name) =>
       attempt(async () => {
         await dismissSuggestion(list, name);
         without(list, name);
-      }, "The suggestion could not be dismissed."),
+      }, "notDismissed"),
     used: () => setWaiting((latest) => latest && { ...latest, proposal: null }),
   };
 }

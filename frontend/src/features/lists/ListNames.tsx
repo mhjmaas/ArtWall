@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
 import { nameKey, tidyName } from "@/lib/searchText";
 import type { ListEntry, ListName } from "./api";
-import { COLLECTION_IDEAS, count, LIST_WORDS } from "./wording";
+import { messages } from "./messages";
 
 interface ListNamesProps {
   list: ListName;
@@ -26,8 +27,7 @@ export default function ListNames({
   onStarter,
 }: ListNamesProps) {
   const [typed, setTyped] = useState("");
-  const words = LIST_WORDS[list];
-  const addWhat = `Add a ${words.one}`;
+  const words = useMessages(messages);
 
   const add = () => {
     const name = tidyName(typed);
@@ -46,7 +46,7 @@ export default function ListNames({
   return (
     <div>
       {entries.length > 0 ? (
-        <ul className="list-names" aria-label={words.name}>
+        <ul className="list-names" aria-label={words.names[list]}>
           {entries.map((entry) => (
             <li key={nameKey(entry.name)}>
               <button
@@ -56,24 +56,20 @@ export default function ListNames({
               >
                 <span className="list-name">
                   <b>{entry.name}</b>
-                  {entry.from_files && <small>From your files</small>}
+                  {entry.from_files && <small>{words.fromFiles}</small>}
                 </span>
-                <span className="list-count">{count(entry.count)}</span>
+                <span className="list-count">{words.count(entry.count)}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="list-empty">
-          {list === "collections"
-            ? `No collections yet. A collection is your own choice of works, such as ${COLLECTION_IDEAS}.`
-            : `No ${words.name.toLowerCase()} yet. Add your own, or bring back the starter lists.`}
-        </p>
+        <p className="list-empty">{words.empty[list]}</p>
       )}
       <input
         className="input-field list-add"
-        aria-label={addWhat}
-        placeholder={addWhat}
+        aria-label={words.add[list]}
+        placeholder={words.add[list]}
         autoComplete="off"
         enterKeyHint="done"
         value={typed}
@@ -87,10 +83,10 @@ export default function ListNames({
       />
       <div className="list-actions">
         <button type="button" className="text-link" onClick={onScratch}>
-          Start from scratch
+          {words.fromScratch}
         </button>
         <button type="button" className="text-link" onClick={onStarter}>
-          Bring back the starter lists
+          {words.bringBack}
         </button>
       </div>
     </div>

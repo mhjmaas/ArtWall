@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
 import { tidyName } from "@/lib/searchText";
 import type { ListEntry, ListName } from "./api";
-import { LIST_WORDS, switchText } from "./wording";
+import { messages } from "./messages";
 
 interface EntryFormProps {
   list: ListName;
@@ -22,6 +23,7 @@ export default function EntryForm({
   onSwitch,
   onRemove,
 }: EntryFormProps) {
+  const words = useMessages(messages).entry;
   const [name, setName] = useState(entry.name);
   const [description, setDescription] = useState(entry.description);
   const textId = useId();
@@ -38,7 +40,7 @@ export default function EntryForm({
   return (
     <div className="list-entry">
       <label className="list-label">
-        Name
+        {words.name}
         <input
           className="input-field"
           autoComplete="off"
@@ -61,11 +63,11 @@ export default function EntryForm({
         />
       </label>
       <label className="list-label">
-        What belongs here
+        {words.description}
         <textarea
           className="input-field list-description"
           rows={4}
-          placeholder="Say it in a sentence, as you would to a person."
+          placeholder={words.descriptionExample}
           value={description}
           onChange={(event) => setDescription(event.target.value)}
           onBlur={() => {
@@ -77,21 +79,21 @@ export default function EntryForm({
       </label>
       <div className="switch-row">
         <span>
-          <span>The Curator may use it</span>
-          <small id={textId}>{switchText(entry)}</small>
+          <span>{words.curatorMayUse}</span>
+          <small id={textId}>{words.switched(entry)}</small>
         </span>
         <button
           type="button"
           className="switch"
           role="switch"
           aria-checked={entry.curator_may_use}
-          aria-label="The Curator may use it"
+          aria-label={words.curatorMayUse}
           aria-describedby={textId}
           onClick={() => onSwitch(!entry.curator_may_use)}
         />
       </div>
       <button type="button" className="text-link" onClick={onRemove}>
-        Remove this {LIST_WORDS[list].one}
+        {words.remove[list]}
       </button>
     </div>
   );

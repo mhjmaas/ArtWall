@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
 import { nameKey, tidyName } from "@/lib/searchText";
 import { byList, LIST_NAMES, type ListName } from "./api";
 import ListQuestion from "./ListQuestion";
@@ -8,8 +9,9 @@ import {
   type ChosenEntry,
   type Proposal,
   type ProposedEntry,
+  type Replacement,
 } from "./proposalApi";
-import { listSizes, LIST_WORDS, replaceQuestion, type Question } from "./wording";
+import { messages } from "./messages";
 
 type Chosen = Record<ListName, ChosenEntry[]>;
 
@@ -24,15 +26,18 @@ interface ProposalReviewProps {
   problem: string | null;
 }
 
-const PUT_BACK = "Put back from the starter lists";
-
-function reviewed(list: ListName, entries: ProposedEntry[]): ReviewedEntry[] {
+function reviewed(
+  list: ListName,
+  entries: ProposedEntry[],
+  isPutBack = false,
+): ReviewedEntry[] {
   return entries.map((proposed) => ({
     id: `${list} ${nameKey(proposed.name)}`,
     proposed,
     name: proposed.name,
     description: proposed.description,
     keep: true,
+    isPutBack,
   }));
 }
 
@@ -48,16 +53,19 @@ export default function ProposalReview({
   onKeep,
   problem,
 }: ProposalReviewProps) {
+  const words = useMessages(messages);
+  const { review } = words;
   const [list, setList] = useState<ListName>("styles");
   const [rows, setRows] = useState(() =>
     byList((name) => reviewed(name, proposal[name])),
   );
   const [putBack, setPutBack] = useState<ListName[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
-  const [asked, setAsked] = useState<{ question: Question; chosen: Chosen } | null>(
-    null,
-  );
-  const [askProblem, setAskProblem] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{
+    replacement: Replacement;
+    chosen: Chosen;
+  } | null>(null);
+  const [notCompared, setNotCompared] = useState(false);
   // Only the answer to the latest question counts.
   const askedRef = useRef(0);
 
@@ -80,17 +88,17 @@ export default function ProposalReview({
   const leftOut = proposal.left_out[list].map(({ name }) => name);
   const back = putBack.includes(list);
   const ask = () => {
-    setAskProblem(null);
+    setNotCompared(false);
     const asking = ++askedRef.current;
     requestReplacement(chosen).then(
       (replacement) => {
         if (asking === askedRef.current) {
-          setAsked({ question: replaceQuestion(replacement), chosen });
+          setAsked({ replacement, chosen });
         }
       },
       () => {
         if (asking === askedRef.current) {
-          setAskProblem("What the lists would become could not be worked out.");
+          setNotCompared(true);
         }
       },
     );
@@ -98,12 +106,15 @@ export default function ProposalReview({
 
   return (
     <section className="proposal" aria-labelledby="proposal-review">
-      <h2 id="proposal-review">The Curator’s suggestion</h2>
+      <h2 id="proposal-review">{review.title}</h2>
       <p className="proposal-soft">
-        {listSizes(sizes)}, from {proposal.folders_seen} of your {proposal.folders}{" "}
-        folders. Remove what you do not want.
+        {review.about({
+          sizes,
+          seen: proposal.folders_seen,
+          folders: proposal.folders,
+        })}
       </p>
-      <div className="lists-tabs" role="group" aria-label="Suggested lists">
+      <div className="lists-tabs" role="group" aria-label={review.lists}>
         {LIST_NAMES.map((name) => (
           <button
             key={name}
@@ -117,12 +128,12 @@ export default function ProposalReview({
               setAsked(null);
             }}
           >
-            {LIST_WORDS[name].name}
+            {words.names[name]}
           </button>
         ))}
       </div>
       {rows[list].length ? (
-        <ul className="proposal-rows" aria-label="Suggested entries">
+        <ul className="proposal-rows" aria-label={review.entries}>
           {rows[list].map((entry) => (
             <ProposalRow
               key={entry.id}
@@ -134,19 +145,15 @@ export default function ProposalReview({
           ))}
         </ul>
       ) : (
-        <p className="list-empty">
-          It suggests no {LIST_WORDS[list].name.toLowerCase()}.
-        </p>
+        <p className="list-empty">{review.empty[list]}</p>
       )}
       <p className="proposal-left">
         <span>
           {back
-            ? `Put back: ${leftOut.join(", ")}.`
+            ? review.arePutBack(leftOut)
             : leftOut.length
-              ? `Left out from the starter lists: ${leftOut.join(", ")}.`
-              : list === "collections"
-                ? "Collections never come from the starter lists."
-                : `It keeps every starter ${LIST_WORDS[list].one}.`}
+              ? review.leftOut(leftOut)
+              : review.keepsAll[list]}
         </span>
         {leftOut.length > 0 && !back && (
           <button
@@ -158,36 +165,27 @@ export default function ProposalReview({
                 ...latest,
                 [list]: [
                   ...latest[list],
-                  ...reviewed(
-                    list,
-                    proposal.left_out[list].map((entry) => ({
-                      ...entry,
-                      reason: PUT_BACK,
-                    })),
-                  ),
+                  ...reviewed(list, proposal.left_out[list], true),
                 ],
               }));
             }}
           >
-            Put them back
+            {review.putBack}
           </button>
         )}
       </p>
       <div className="proposal-actions">
         <button type="button" className="button button-filled" onClick={ask}>
-          Use these lists
+          {review.use}
         </button>
         <button type="button" className="button" onClick={onKeep}>
           {keepLabel}
         </button>
       </div>
-      <p className="proposal-soft proposal-foot">
-        Entries that your works have, and those that you made or changed, stay. You
-        can change everything later.
-      </p>
+      <p className="proposal-soft proposal-foot">{review.foot}</p>
       {asked && (
         <ListQuestion
-          question={asked.question}
+          question={words.questions.replace(asked.replacement)}
           onConfirm={() => {
             setAsked(null);
             onUse(asked.chosen);
@@ -195,9 +193,9 @@ export default function ProposalReview({
           onCancel={() => setAsked(null)}
         />
       )}
-      {(askProblem ?? problem) && (
+      {(notCompared || problem) && (
         <p className="lists-problem" role="alert">
-          {askProblem ?? problem}
+          {notCompared ? review.notCompared : problem}
         </p>
       )}
     </section>

@@ -6,10 +6,12 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.client import ClientFactory
 from support.edit_requests import detail, save
 from support.files import describe_sunset
 from support.list_requests import add, change, entry, lists, names, remove
+from support.told_codes import refused_fields
 
 
 def test_artwall_starts_with_styles_and_tags_but_no_collections(
@@ -105,12 +107,18 @@ def test_an_entry_that_is_there_is_not_added_again(client: TestClient) -> None:
     """Names that only differ in letter case or spaces are the same entry."""
     response = client.post("/api/lists/styles", json={"name": "IMPRESSIONISM "})
     assert response.status_code == 409
-    assert response.json()["detail"] == "There is a style “Impressionism” already."
+    assert response.json()["detail"] == told("style-exists", name="Impressionism")
 
-    for name in ("", "   ", "x" * 101):
+    for name, problem in (
+        ("", told("name-missing")),
+        ("   ", told("name-missing")),
+        ("x" * 101, told("text-too-long", most=100)),
+    ):
         response = client.post("/api/lists/tags", json={"name": name})
-        assert response.status_code == 422, name
-    assert client.post("/api/lists/moods", json={"name": "calm"}).status_code == 404
+        assert refused_fields(response) == {"name": problem}
+    response = client.post("/api/lists/moods", json={"name": "calm"})
+    assert response.status_code == 404
+    assert response.json()["detail"] == told("list-not-there")
 
 
 def test_an_entry_says_what_belongs_there_and_whether_the_curator_may_use_it(
@@ -139,10 +147,13 @@ def test_an_entry_says_what_belongs_there_and_whether_the_curator_may_use_it(
         "/api/lists/tags", json={"name": "moods", "description": ""}
     )
     assert response.status_code == 404
+    assert response.json()["detail"] == told("entry-not-there")
     response = client.patch(
         "/api/lists/tags", json={"name": "evening", "description": "x" * 2001}
     )
-    assert response.status_code == 422
+    assert refused_fields(response) == {
+        "description": told("text-too-long", most=2_000)
+    }
 
 
 def test_starting_from_scratch_and_bringing_back_the_starter_lists(

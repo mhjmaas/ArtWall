@@ -1,4 +1,7 @@
 import { useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { fieldProblems, reasonOf } from "@/lib/requestErrors";
 import { nameKey } from "@/lib/searchText";
 import {
   addEntry,
@@ -14,7 +17,9 @@ import {
 } from "./api";
 import EntryForm from "./EntryForm";
 import ListNames from "./ListNames";
+import type { Question } from "./en";
 import ListQuestion from "./ListQuestion";
+import { messages, type ListWords } from "./messages";
 import ProposalProgress from "./ProposalProgress";
 import ProposalReview from "./ProposalReview";
 import ProposeOffer from "./ProposeOffer";
@@ -22,17 +27,10 @@ import { addSuggestion, confirmProposal } from "./proposalApi";
 import Suggestions from "./Suggestions";
 import { useLists } from "./useLists";
 import type { ProposingState } from "./useProposing";
-import {
-  combineQuestion,
-  LIST_WORDS,
-  removeQuestion,
-  scratchQuestion,
-  type Question,
-} from "./wording";
 
 /** A question with what to do when the user says yes. */
 interface Asked {
-  question: Question;
+  question: (questions: ListWords["questions"]) => Question;
   confirm: () => void;
 }
 
@@ -44,19 +42,13 @@ export interface ProposalWords {
   keep: string;
 }
 
-const LATER_WORDS: ProposalWords = {
-  offer: "Ask the Curator for suggestions",
-  stop: "Stop, and keep the lists",
-  keep: "Keep the lists as they are",
-};
-
 interface ListsPanelProps {
   /** A model is connected, so that the Curator can suggest lists. */
   canAsk: boolean;
   /** The Curator's suggestion, which the page around may follow too. */
   proposing: ProposingState;
   /** Other words, such as for the first-time setup. */
-  words?: ProposalWords;
+  proposalWords?: ProposalWords;
   /** The Curator's suggestion was used. */
   onUsed?: () => void;
 }
@@ -69,9 +61,12 @@ interface ListsPanelProps {
 export default function ListsPanel({
   canAsk,
   proposing,
-  words = LATER_WORDS,
+  proposalWords,
   onUsed,
 }: ListsPanelProps) {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const { offer, stop, keep } = proposalWords ?? words.asking;
   const state = useLists();
   const [list, setList] = useState<ListName>("styles");
   // The key of the chosen entry of each list; the first one until a user chooses.
@@ -84,21 +79,28 @@ export default function ListsPanel({
   if (!lists) {
     return state.loadError ? (
       <div className="lists-problem" role="alert">
-        <p>The lists could not be loaded. {state.loadError}</p>
+        <p>{words.notLoaded(reasonOf(state.loadError, shared))}</p>
         <button type="button" className="button" onClick={state.reload}>
-          Try again
+          {shared.tryAgain}
         </button>
       </div>
     ) : (
-      <p role="status">Loading the lists…</p>
+      <p role="status">{words.loading}</p>
     );
   }
 
+  const problem = state.changeError
+    ? words.notSaved(
+        // The panel has one place for what is wrong with any of its fields.
+        Object.values(fieldProblems(state.changeError, shared))[0] ??
+          reasonOf(state.changeError, shared),
+      )
+    : proposing.problem;
   if (proposing.status?.running) {
     return (
       <ProposalProgress
         status={proposing.status}
-        stopLabel={words.stop}
+        stopLabel={stop}
         onStop={proposing.stop}
       />
     );
@@ -118,9 +120,9 @@ export default function ListsPanel({
             }
           })
         }
-        keepLabel={words.keep}
+        keepLabel={keep}
         onKeep={proposing.dismiss}
-        problem={state.changeError ?? proposing.problem}
+        problem={problem}
       />
     );
   }
@@ -130,7 +132,7 @@ export default function ListsPanel({
     entries.find(({ name }) => nameKey(name) === chosen[list]) ?? entries[0];
   const choose = (name: string) =>
     setChosen((latest) => ({ ...latest, [list]: nameKey(name) }));
-  const ask = (question: Question, confirm: () => void) =>
+  const ask = (question: Asked["question"], confirm: () => void) =>
     setAsked({ question, confirm });
   const change = (request: () => Promise<Lists>, then?: () => void) => {
     setAsked(null);
@@ -157,7 +159,7 @@ export default function ListsPanel({
       change(() => renameEntry(list, from.name, to, false), follow);
       return;
     }
-    ask(combineQuestion(from, other), () =>
+    ask((questions) => questions.combine(from, other), () =>
       change(() => renameEntry(list, from.name, other.name, true), follow),
     );
   };
@@ -166,7 +168,7 @@ export default function ListsPanel({
     <>
       {canAsk && (
         <ProposeOffer
-          label={words.offer}
+          label={offer}
           onStart={proposing.start}
         />
       )}
@@ -175,7 +177,7 @@ export default function ListsPanel({
           {proposing.ended.message}
         </p>
       )}
-      <div className="lists-tabs" role="group" aria-label="Lists">
+      <div className="lists-tabs" role="group" aria-label={words.lists}>
         {LIST_NAMES.map((name) => (
           <button
             key={name}
@@ -186,7 +188,7 @@ export default function ListsPanel({
               setAsked(null);
             }}
           >
-            {LIST_WORDS[name].name}
+            {words.names[name]}
           </button>
         ))}
       </div>
@@ -200,7 +202,11 @@ export default function ListsPanel({
           onAdd={(name) => change(() => addEntry(list, name), () => choose(name))}
           onScratch={() =>
             ask(
-              scratchQuestion(list, entries.filter(({ count }) => !count).length),
+              (questions) =>
+                questions.fromScratch(
+                  list,
+                  entries.filter(({ count }) => !count).length,
+                ),
               () => change(() => removeUnused(list)),
             )
           }
@@ -223,7 +229,7 @@ export default function ListsPanel({
               )
             }
             onRemove={() =>
-              ask(removeQuestion(list, entry), () =>
+              ask((questions) => questions.remove(list, entry), () =>
                 change(() => removeEntry(list, entry.name)),
               )
             }
@@ -243,7 +249,7 @@ export default function ListsPanel({
       />
       {asked && (
         <ListQuestion
-          question={asked.question}
+          question={asked.question(words.questions)}
           onConfirm={asked.confirm}
           onCancel={() => {
             setAsked(null);
@@ -251,9 +257,9 @@ export default function ListsPanel({
           }}
         />
       )}
-      {(state.changeError ?? proposing.problem) && (
+      {problem && (
         <p className="lists-problem" role="alert">
-          {state.changeError ?? proposing.problem}
+          {problem}
         </p>
       )}
     </>

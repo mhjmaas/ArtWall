@@ -8,6 +8,7 @@ import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import LogPanel from "@/features/curator/LogPanel";
 import { useCuratorLog } from "@/features/curator/useCuratorLog";
 import ListsPanel from "@/features/lists/ListsPanel";
+import { messages as listMessages } from "@/features/lists/messages";
 import { useProposing } from "@/features/lists/useProposing";
 import SourcesOverview from "@/features/lookup/sources/SourcesOverview";
 import { sourcesLevel } from "@/features/lookup/sources/sourcesLevel";
@@ -90,6 +91,7 @@ export default function SetupScreen({
 }: SetupScreenProps) {
   const folderWords = useMessages(folderMessages);
   const startOverWords = useMessages(startOverMessages);
+  const listWords = useMessages(listMessages);
   const sourceWords = useMessages(sourceMessages);
   const webWords = useMessages(webMessages);
   const folders = useFolders();
@@ -122,10 +124,7 @@ export default function SetupScreen({
         },
         {
           id: "lists",
-          name: "Styles, tags and collections",
-          note: "What the Curator sorts into",
-          title: "What your art is sorted into",
-          hint: "The Curator chooses only from these lists. A sentence about what belongs in each helps it choose well.",
+          ...listWords.part,
           content: (
             <ListsPanel
               canAsk={model?.connected ?? false}

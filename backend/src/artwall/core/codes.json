@@ -157,6 +157,15 @@
     "web-service-unreachable": { "service": "tavily" },
     "page-is-something-else": { "site": "museum.example" }
   },
+  "lists": {
+    "list-not-there": {},
+    "entry-not-there": {},
+    "suggestion-not-there": {},
+    "no-lists-suggested": {},
+    "style-exists": { "name": "Impressionism" },
+    "tag-exists": { "name": "night" },
+    "collection-exists": { "name": "Quiet Evenings" }
+  },
   "folders": {
     "folder-not-there": { "folder": "Albums/Nested" }
   },

@@ -1,25 +1,14 @@
+import { useMessages } from "@/hooks/useMessages";
 import { nameKey } from "@/lib/searchText";
 import type { ListName } from "./api";
 import type { ProposedEntry } from "./proposalApi";
-import { LIST_WORDS } from "./wording";
+import { messages } from "./messages";
 
 interface SuggestionsProps {
   list: ListName;
   suggestions: ProposedEntry[];
   onAdd: (entry: ProposedEntry) => void;
   onDismiss: (entry: ProposedEntry) => void;
-}
-
-/** Why the Curator suggests an entry: what it said, or the works that it fits. */
-function reasonOf(list: ListName, { reason, works }: ProposedEntry): string {
-  if (reason || !works) {
-    return reason;
-  }
-  const counted = works === 1 ? "1 work" : `${works.toLocaleString("en-GB")} works`;
-  if (list === "styles") {
-    return `${counted} ${works === 1 ? "fits" : "fit"} none of yours well.`;
-  }
-  return `It fits ${counted}.`;
 }
 
 /** What later suggestions of the Curator add to a list, until the user decides. */
@@ -29,28 +18,29 @@ export default function Suggestions({
   onAdd,
   onDismiss,
 }: SuggestionsProps) {
+  const words = useMessages(messages).suggestions;
   if (!suggestions.length) {
     return null;
   }
   return (
-    <ul className="proposal-suggestions" aria-label="The Curator’s suggestions">
+    <ul className="proposal-suggestions" aria-label={words.name}>
       {suggestions.map((entry) => (
         <li key={nameKey(entry.name)} className="proposal-note">
           <p>
-            <b>
-              The Curator suggests a {LIST_WORDS[list].one}: {entry.name}.
-            </b>{" "}
-            {reasonOf(list, entry)}
+            <b>{words.suggests[list](entry.name)}</b>{" "}
+            {/* What the Curator said, or else the works that it fits. */}
+            {entry.reason ||
+              (entry.works > 0 && words.fits(list, entry.works))}
           </p>
           <button type="button" className="text-link" onClick={() => onAdd(entry)}>
-            Add it
+            {words.add}
           </button>
           <button
             type="button"
             className="text-link"
             onClick={() => onDismiss(entry)}
           >
-            No, thanks
+            {words.dismiss}
           </button>
         </li>
       ))}

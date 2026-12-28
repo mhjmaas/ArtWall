@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi.testclient import TestClient
 
 from artwall.artworks.starter_lists import starter_entries
+from artwall.core.codes import told
 from support.edit_requests import save
 from support.list_requests import add, change, entry, lists, names, rename, search
 from support.proposing import chosen, confirmed, proposal, waiting
@@ -150,7 +151,7 @@ def test_only_a_proposal_that_waits_can_be_confirmed(client: TestClient) -> None
     response = client.post("/api/lists/proposal/confirm", json=chosen({}))
 
     assert response.status_code == 409
-    assert response.json()["detail"] == "No suggestion of the Curator waits."
+    assert response.json()["detail"] == told("no-lists-suggested")
     assert lists(client) == before
 
 

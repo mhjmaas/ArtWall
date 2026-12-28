@@ -77,6 +77,16 @@ export const codes: CodeWords = {
       "This style was found too long ago. Look it up again, or choose one from the list.",
     "nothing-to-save": "There is nothing to save.",
   },
+  lists: {
+    "list-not-there": "There is no such list.",
+    "entry-not-there": "This list does not have it.",
+    "suggestion-not-there": "The Curator does not suggest it.",
+    "no-lists-suggested": "No suggestion of the Curator waits.",
+    "style-exists": ({ name }) => `There is a style “${name}” already.`,
+    "tag-exists": ({ name }) => `There is a tag “${name}” already.`,
+    "collection-exists": ({ name }) =>
+      `There is a collection “${name}” already.`,
+  },
   folders: {
     "folder-not-there": () => "This folder is not in your art folder.",
   },

@@ -7,6 +7,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from artwall.catalog.edit import MAX_LENGTHS
+from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 
 MAX_NAME = MAX_LENGTHS["tags"]
@@ -17,9 +18,9 @@ def checked_name(value: object) -> str:
     """Return a name as it is stored, or tell what is wrong with it."""
     name = tidy_text(value)
     if not name:
-        raise problem("Enter a name.")
+        raise problem(told("name-missing"))
     if len(name) > MAX_NAME:
-        raise problem(f"Use at most {MAX_NAME} characters.")
+        raise problem(told("text-too-long", most=MAX_NAME))
     return name
 
 
@@ -40,7 +41,7 @@ def checked_description(value: object) -> str:
     """Return what belongs in an entry as it is stored, or tell what is wrong."""
     description = tidy_text(value, line_breaks=True)
     if len(description) > MAX_DESCRIPTION:
-        raise problem(f"Use at most {MAX_DESCRIPTION:,} characters.")
+        raise problem(told("text-too-long", most=MAX_DESCRIPTION))
     return description
 
 

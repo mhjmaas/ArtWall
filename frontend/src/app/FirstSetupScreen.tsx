@@ -209,7 +209,7 @@ export default function FirstSetupScreen({
           <ListsPanel
             canAsk={model !== null}
             proposing={proposing}
-            words={FIRST_WORDS}
+            proposalWords={FIRST_WORDS}
             onUsed={() => goTo("ready")}
           />
         </StepPanel>

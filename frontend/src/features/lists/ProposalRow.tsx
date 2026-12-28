@@ -1,3 +1,5 @@
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./messages";
 import type { ProposedEntry } from "./proposalApi";
 
 /** An entry of the suggestion, with what the user made of it. */
@@ -7,6 +9,8 @@ export interface ReviewedEntry {
   name: string;
   description: string;
   keep: boolean;
+  /** The Curator left it out, and the user wants it after all. */
+  isPutBack: boolean;
 }
 
 interface ProposalRowProps {
@@ -23,6 +27,7 @@ export default function ProposalRow({
   onChange,
   onEdit,
 }: ProposalRowProps) {
+  const { entry: entryWords, review } = useMessages(messages);
   const { proposed } = entry;
   return (
     <li className="proposal-row" data-left={!entry.keep || undefined}>
@@ -37,10 +42,10 @@ export default function ProposalRow({
             <b>
               <span>{entry.name}</span>{" "}
               <em data-new={!proposed.starter || undefined}>
-                {proposed.starter ? "Starter" : "New"}
+                {proposed.starter ? review.starter : review.new}
               </em>
             </b>
-            <small>{proposed.reason}</small>
+            <small>{entry.isPutBack ? review.reasonPutBack : proposed.reason}</small>
           </span>
         </label>
         <button
@@ -49,13 +54,13 @@ export default function ProposalRow({
           aria-expanded={editing}
           onClick={() => onEdit(!editing)}
         >
-          {editing ? "Done" : "Edit"}
+          {editing ? review.done : review.edit}
         </button>
       </div>
       {editing && (
         <div className="proposal-edit">
           <label className="list-label">
-            Name
+            {entryWords.name}
             <input
               className="input-field"
               value={entry.name}
@@ -64,12 +69,12 @@ export default function ProposalRow({
             />
           </label>
           <label className="list-label">
-            What belongs here
+            {entryWords.description}
             <textarea
               className="input-field list-description"
               rows={3}
               value={entry.description}
-              placeholder="Say it in a sentence, as you would to a person."
+              placeholder={entryWords.descriptionExample}
               onChange={(event) => onChange({ description: event.target.value })}
             />
           </label>
