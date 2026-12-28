@@ -7,11 +7,17 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 
+from artwall.artworks.origins import USER as FROM_USER
+from artwall.artworks.texts import Text
+from artwall.catalog.lists.ids import find_entries, insert_entry
 from artwall.catalog.lists.shown import by_any_name
+from artwall.catalog.lists.texts import EntryTexts
 from artwall.catalog.saving.curation import Suggested
 from artwall.core.codes import told
+from support.artist_names import catalog_of
 from support.client import ClientFactory, rescan
 from support.edit_requests import USER, detail, save
 from support.files import describe_sunset, make_image
@@ -215,3 +221,35 @@ def test_the_curator_is_checked_against_the_entry_that_is_saved(
     counts = {one["id"]: one["count"] for one in lists(client)["tags"]}
     assert counts[listed["beer"].id] == counts[bear] == 1
     assert counts[drink] == 0
+
+
+@pytest.mark.parametrize(
+    "called",
+    [
+        ({"en": "quay", "nl": "kade"}, {"de": "quay", "fr": "quai"}),
+        ({"fr": "quay", "de": "Kai"}, {"und": "quay"}),
+        ({"de": "Kai", "und": "quay"}, {"fr": "quay", "it": "molo"}),
+        ({"fr": "quai", "nl": "quay"}, {"en": "quay"}),
+    ],
+)
+def test_a_name_means_in_a_language_what_it_means_after_a_switch_to_it(
+    client: TestClient, called: tuple[dict[str, str], ...]
+) -> None:
+    """Without switching, SQL works out what shows in that language, by the rule of
+    language_to_show."""
+    with catalog_of(client) as connection:
+        for names_of_one in called:
+            texts = {one: Text(name, FROM_USER) for one, name in names_of_one.items()}
+            insert_entry(connection, "tag", EntryTexts(texts), listed=True)
+
+    def meant(language: str | None) -> int:
+        with catalog_of(client) as connection:
+            found = find_entries(
+                connection, "tag", ["quay"], with_earlier=True, language=language
+            )
+        return found["quay"].id
+
+    foretold = {language: meant(language) for language in ("en", "nl")}
+    for language, entry_id in foretold.items():
+        speak(client, language)
+        assert meant(None) == entry_id

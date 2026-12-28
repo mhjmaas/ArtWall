@@ -138,6 +138,20 @@
     resize: vertical;
   }
 
+  .list-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 18px;
+    padding: 8px 14px;
+    background: var(--color-note);
+  }
+
+  .list-note p {
+    flex: 1 1 220px;
+    margin: 6px 0;
+  }
+
   .same-names {
     margin-top: 18px;
   }

@@ -110,6 +110,16 @@ def named_option(page: Page, kind: str, name: str) -> Locator:
     )
 
 
+def line_below(options: Locator) -> Locator:
+    """Return the small line below the names of options."""
+    return options.locator(".line-below")
+
+
+def count_of(option: Locator) -> Locator:
+    """Return the number of works of an option."""
+    return option.locator(".option-count")
+
+
 def matches(page: Page, kind: str) -> list[str]:
     """Return what the Matches tab lists of a kind, in order."""
     return [name for name, _ in matched_names(page, kind)]

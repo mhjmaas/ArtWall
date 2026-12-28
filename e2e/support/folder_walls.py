@@ -87,6 +87,11 @@ def heading_words(page: Page) -> list[list[str]]:
     ]
 
 
+def heading_line(page: Page, words: str) -> Locator:
+    """Return a small line of a heading on the wall."""
+    return page.locator("#wall .hung-heading p", has_text=words)
+
+
 def slider(page: Page) -> Locator:
     """Return the wall map's control."""
     return page.get_by_role("slider", name="Position along the wall")

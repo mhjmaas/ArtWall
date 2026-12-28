@@ -7,8 +7,8 @@ import re
 
 from playwright.sync_api import Page
 
-from pages.filter_drawer import open_filters
-from pages.lists import names
+from pages.filter_drawer import drawer, line_below, open_filters
+from pages.lists import emptied_note, list_tab, names
 from pages.setup import part_card
 from pages.wall_menu import group_choice, open_menu
 from support.folder_walls import wait_for_headings
@@ -24,7 +24,7 @@ def filter_two_tags_of_one_name(visit: Visit) -> None:
     page = to_wall(visit)
     open_filters(page)
     page.get_by_role("tab", name="Tags").click()
-    page.locator(".option .line-below").first.wait_for()
+    line_below(drawer(page)).first.wait_for()
 
 
 @SAME_NAMES.screen
@@ -42,7 +42,7 @@ def groups_of_one_name(visit: Visit) -> None:
 def _lists(page: Page, name: str | re.Pattern[str]) -> None:
     page.goto("/setup/lists", wait_until="domcontentloaded")
     part_card(page).wait_for()
-    page.locator(".lists-tabs").get_by_role("button", name=name).click()
+    list_tab(page, name).click()
 
 
 @SAME_NAMES.screen
@@ -73,7 +73,7 @@ def text_emptied_in_one_language(visit: Visit) -> None:
         page.get_by_role(
             "textbox", name=re.compile("What belongs here|Wat hier hoort")
         ).fill("")
-        page.locator(".list-emptied").wait_for()
+        emptied_note(page).wait_for()
 
     empty()
     visit.again = empty

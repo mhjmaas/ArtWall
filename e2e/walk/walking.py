@@ -122,18 +122,27 @@ class _Quiet:
         self._visit = visit
         self._asked: set[Request] = set()
         page = visit.page
+        self._heard = 0
         page.on("request", self._ask)
-        page.on("requestfinished", self._asked.discard)
-        page.on("requestfailed", self._asked.discard)
+        page.on("requestfinished", self._answered)
+        page.on("requestfailed", self._answered)
 
     def _ask(self, request: Request) -> None:
         # The events of the server never end.
         if request.resource_type != "eventsource":
+            self._heard += 1
             self._asked.add(request)
 
+    def _answered(self, request: Request) -> None:
+        self._heard += 1
+        self._asked.discard(request)
+
     def _has_all(self) -> bool:
+        """Look again when anything came in meanwhile: the page may have more to ask
+        after an answer, such as the filters of a wall that has changed."""
+        heard = self._heard
         next_frames(self._visit.page, 3)
-        return self._asked <= self._visit.held
+        return heard == self._heard and self._asked <= self._visit.held
 
     def wait(self) -> None:
         """Wait until the page has everything that it asked for, and shows it. One that

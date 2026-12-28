@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType, ListName
-from artwall.artworks.texts import Text, Texts, combined, with_text
+from artwall.artworks.texts import Text, Texts, combined, with_text, with_typed_first
 from artwall.catalog.lists.entries import forget_earlier_name
 from artwall.catalog.lists.ids import Entry, find_unlisted, forget_unlisted, go_on_as
 from artwall.catalog.lists.in_searches import replace_in_searches
@@ -46,12 +46,14 @@ def combine_entries(
     connection: sqlite3.Connection, list_name: ListName, entry: Entry, target: Entry
 ) -> None:
     """Let one entry go on as another one, which is the user's now. That one takes over
-    the names and sentences in the languages that it lacks, and shows what it showed."""
+    the names and sentences in the languages that it lacks, and shows what it showed.
+    Only a sentence that Artwall brought gives way to one that a user typed."""
     texts = read_texts(connection, [entry.id, target.id])
     theirs, ours = texts[entry.id], texts[target.id]
     chosen = shown_language(connection)
     names = combined(ours.names, theirs.names, chosen)
-    sentences = combined(ours.sentences, theirs.sentences, chosen)
+    typed_first = with_typed_first(ours.sentences, theirs.sentences, chosen)
+    sentences = combined(typed_first, theirs.sentences, chosen)
     go_on_as(connection, entry.id, target.id)
     replace_texts(connection, target.id, EntryTexts(names, sentences))
     remember_lost(connection, list_name, _all(theirs.names), _all(names), target.id)

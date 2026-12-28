@@ -12,7 +12,7 @@ interface ProposeOfferProps {
 export default function ProposeOffer({ label, onStart }: ProposeOfferProps) {
   const { asking } = useMessages(messages);
   return (
-    <div className="proposal-note proposal-offer">
+    <div className="list-note proposal-offer">
       <p>
         <b>{asking.canSuggest}</b> {asking.how}
       </p>

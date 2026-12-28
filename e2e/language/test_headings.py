@@ -15,7 +15,8 @@ const hangs = [{ key: "", name: "", count: 1240 }, { key: "Art/Sea", name: "Art/
 return Object.entries(sharedMessages).map(([, words]) =>
   %s.map((chosen) => {
     const filters = { ...initialFilters, ...chosen };
-    const [atRoot, inFolder] = wallSections(hangs, { filters, group: "folder", called: {} }, words);
+    const wall = { filters, group: "folder", called: {} };
+    const [atRoot, inFolder] = wallSections(hangs, wall, words);
     return [
       atRoot.heading?.title, atRoot.heading?.detail,
       atRoot.name, atRoot.heading?.note, inFolder.heading.detail, inFolder.heading.note,

@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from artwall.artworks.origins import FILE, USER, Origin
+from artwall.artworks.origins import ARTWALL, FILE, USER, Origin
 from artwall.languages.offered import NOT_KNOWN
 from artwall.languages.showing import language_to_show
 
@@ -174,6 +174,40 @@ def combined(ours: Texts, theirs: Texts, chosen: str) -> dict[str, Text]:
         language: text if language in ours else _after(text, theirs, both)
         for language, text in both.items()
     }
+
+
+def with_typed_first(ours: Texts, theirs: Texts, chosen: str) -> dict[str, Text]:
+    """Return ours with what a user typed among theirs in place of what Artwall brought,
+    for something that is about to take over theirs.
+
+    Artwall's translation of a text that gives way goes too, or it would show in the
+    place of what the user typed. What a user typed among ours stays."""
+    typed = {
+        language: text
+        for language, text in theirs.items()
+        if text.text and text.origin == USER
+    }
+    shown = language_shown(ours, chosen)
+    shows_artwalls = shown is not None and ours[shown].origin == ARTWALL
+    if not shows_artwalls:
+        typed = {
+            language: text
+            for language, text in typed.items()
+            if language in ours and ours[language].origin == ARTWALL
+        }
+    # Nobody knows which one a text in an unknown language would have to replace.
+    gone = {
+        language
+        for language, text in ours.items()
+        if text.origin == ARTWALL and (language in typed or NOT_KNOWN in typed)
+    }
+    gone |= {
+        language
+        for language, text in ours.items()
+        if text.origin == ARTWALL and text.made_from in gone
+    }
+    kept = {one: text for one, text in ours.items() if one not in gone}
+    return {**typed, **kept}
 
 
 def united(ours: Texts, theirs: Texts) -> dict[str, Text]:

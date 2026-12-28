@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { useMessages } from "@/hooks/useMessages";
 import type { ListEntry, ListName } from "./api";
 import { messages } from "./messages";
@@ -11,6 +12,7 @@ interface SameNamesProps {
   /** Let the newer one go on as the older one. */
   onCombine: () => void;
   onKeepBoth: () => void;
+  ref: Ref<HTMLDivElement>;
 }
 
 /** Suggests to combine two entries that show the same name, until the user decides. */
@@ -21,6 +23,7 @@ export default function SameNames({
   busy,
   onCombine,
   onKeepBoth,
+  ref,
 }: SameNamesProps) {
   const words = useMessages(messages).sameName;
   const title = words.title[list];
@@ -44,7 +47,12 @@ export default function SameNames({
     </button>
   );
   return (
-    <div className="proposal-note same-names" role="group" aria-label={title}>
+    <div
+      ref={ref}
+      className="list-note same-names" role="group"
+      aria-label={title}
+      tabIndex={-1}
+    >
       <p>
         <b>{title}</b>{" "}
         {isStarterBesideYours

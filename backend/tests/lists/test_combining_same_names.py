@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from artwall.app import create_app
 from artwall.core.codes import told
+from support.artist_names import catalog_of
 from support.edit_requests import BLUE_RAY, SUNSET, detail, save
 from support.language_requests import speak
 from support.list_requests import add, change, id_of, lists, saved_search, search, total
@@ -123,6 +124,57 @@ def test_kept_apart_they_are_not_suggested_again(client: TestClient, kind: str) 
         assert suggested(again) == {}
         speak(again, "nl")
         assert suggested(again) == left
+
+
+def say(client: TestClient, entry: dict[str, Any], text: str, language: str) -> None:
+    about = {"id": entry["id"], "description": text, "language": language}
+    client.patch("/api/lists/tags", json=about).raise_for_status()
+
+
+def described(client: TestClient, language: str) -> str:
+    """Return what the one tag that is left says in a language."""
+    speak(client, language)
+    name = "haven" if language == "nl" else "harbour"
+    [left] = [one for one in lists(client)["tags"] if one["name"] == name]
+    return str(left["description"])
+
+
+@pytest.mark.parametrize("typed_in", ["en", "nl"])
+def test_what_a_user_typed_goes_before_what_artwall_brings(
+    client: TestClient, typed_in: str
+) -> None:
+    """Also when that one is older. No translation of Artwall's own hides it."""
+    older, younger = twins(client, "tags")
+    say(client, younger, "Only our quay.", typed_in)
+    both = {"id": younger["id"], "into": older["id"]}
+    client.post("/api/lists/tags/combine", json=both).raise_for_status()
+    assert described(client, "nl") == "Only our quay."
+    in_english = described(client, "en")
+    assert (in_english == "Only our quay.") == (typed_in == "en")
+    assert in_english
+
+
+def test_a_text_from_before_artwall_kept_languages_goes_first_too(
+    client: TestClient,
+) -> None:
+    older, younger = twins(client, "tags")
+    say(client, younger, "Only our quay.", "nl")
+    with catalog_of(client) as connection:
+        connection.execute(
+            "UPDATE entry_texts SET language = 'und' WHERE text = 'Only our quay.'"
+        )
+    both = {"id": younger["id"], "into": older["id"]}
+    client.post("/api/lists/tags/combine", json=both).raise_for_status()
+    assert described(client, "nl") == described(client, "en") == "Only our quay."
+
+
+def test_of_two_that_a_user_typed_the_older_one_stays(client: TestClient) -> None:
+    older, younger = twins(client, "tags")
+    say(client, older, "Any quay.", "nl")
+    say(client, younger, "Only our quay.", "nl")
+    both = {"id": younger["id"], "into": older["id"]}
+    client.post("/api/lists/tags/combine", json=both).raise_for_status()
+    assert described(client, "nl") == "Any quay."
 
 
 def test_of_three_each_pair_is_asked_for(client: TestClient) -> None:

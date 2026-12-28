@@ -7,7 +7,7 @@ from pathlib import Path
 from playwright.sync_api import Browser, Locator, Page, expect
 
 from pages.language import speak
-from pages.lists import field, names, opened_lists, question
+from pages.lists import field, lines_below, names, opened_lists, question
 
 
 def test_each_of_two_tags_with_one_name_is_changed_by_itself(
@@ -37,6 +37,8 @@ def test_each_of_two_tags_with_one_name_is_changed_by_itself(
         question(page).get_by_role("button", name="Verwijderen").click()
 
         expect(both).to_have_count(1)
+        chosen = names(page, "Tags").get_by_role("button", pressed=True)
+        expect(chosen).to_be_focused()
         page.request.put("/api/language", data={"language": "en"})
         found = page.request.get("/api/lists").json()["tags"]
         assert "harbour" in {one["name"] for one in found}
@@ -76,13 +78,14 @@ def test_settings_suggests_to_combine_two_of_one_name(
         both = names(page, "Tags").get_by_role("button").filter(has_text="haven")
         expect(both).to_have_count(2)
         # What tells them apart stands below the one that has another name.
-        expect(both.locator("small")).to_have_text(["harbour", "In het Engels"])
-        expect(both.first.locator("small")).to_have_attribute("lang", "en")
+        expect(lines_below(both)).to_have_text(["harbour", "In het Engels"])
+        expect(lines_below(both.first)).to_have_attribute("lang", "en")
         both.last.click()
 
         asked.get_by_role("button", name="Samenvoegen").click()
 
         expect(both).to_have_count(1)
+        expect(both).to_be_focused()
         expect(both).to_have_attribute("aria-pressed", "true")
         expect(asked).to_have_count(0)
         show_dutch(page, "Stijlen")
@@ -103,6 +106,9 @@ def test_who_keeps_both_is_not_asked_again(
         keep.focus()
         page.keyboard.press("Enter")
         expect(asked).to_have_count(0)
+        # The keyboard goes on in the list.
+        first = names(page, "Tags").get_by_role("button").first
+        expect(first).to_be_focused()
 
         page.reload()
 
@@ -120,7 +126,7 @@ def test_a_name_and_a_text_say_what_is_only_there_in_english(
         # A starter tag has its name and its sentence in both.
         winter = names(page, "Tags").get_by_role("button").filter(has_text="winter")
         winter.first.click()
-        expect(winter.first.locator("small")).to_have_count(0)
+        expect(lines_below(winter.first)).to_have_count(0)
         text = field(page, "Wat hier hoort")
         expect(text).not_to_have_value("")
         only_here = page.get_by_text("Alleen leeg in het Nederlands.")
@@ -137,7 +143,7 @@ def test_a_name_and_a_text_say_what_is_only_there_in_english(
 
         show_dutch(page, "Collecties")
         evenings = names(page, "Collecties").get_by_role("button")
-        expect(evenings.locator("small")).to_have_text(["In het Engels"])
+        expect(lines_below(evenings)).to_have_text(["In het Engels"])
 
 
 def test_in_english_nothing_tells_of_other_languages(
@@ -150,5 +156,18 @@ def test_in_english_nothing_tells_of_other_languages(
         text.fill("")
         with page.expect_response("**/api/lists/styles"):
             text.blur()
-        expect(names(page, "Styles").locator("small")).to_have_count(0)
+        expect(lines_below(names(page, "Styles"))).to_have_count(0)
         assert page.get_by_text("Empty in English only").count() == 0
+
+
+def test_the_next_pair_gets_the_focus(
+    browser: Browser, art_root: Path, tmp_path: Path
+) -> None:
+    with opened_lists(browser, art_root, tmp_path / "data") as page:
+        assert page.request.post("/api/lists/tags", data={"name": "herfst"}).ok
+        in_dutch_with_two(page)
+        asked = suggestion(page, "Twee tags heten nu hetzelfde.")
+        expect(asked).to_contain_text("haven")
+        asked.get_by_role("button", name="Allebei houden").press("Enter")
+        expect(asked).to_contain_text("herfst")
+        expect(asked).to_be_focused()

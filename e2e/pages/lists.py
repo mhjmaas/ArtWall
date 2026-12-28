@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -48,6 +49,21 @@ def name_of(page: Page, list_name: str, name: str) -> Locator:
         .get_by_role("button")
         .filter(has=page.get_by_text(name, exact=True))
     )
+
+
+def lines_below(entries: Locator) -> Locator:
+    """Return the small lines below the names of entries."""
+    return entries.locator("small")
+
+
+def list_tab(page: Page, name: str | re.Pattern[str]) -> Locator:
+    """Return the button of a list, whatever the language of the page."""
+    return page.locator(".lists-tabs").get_by_role("button", name=name, exact=True)
+
+
+def emptied_note(page: Page) -> Locator:
+    """Return what stands under an emptied text that another language still has."""
+    return page.locator(".list-emptied")
 
 
 def field(page: Page, name: str) -> Locator:

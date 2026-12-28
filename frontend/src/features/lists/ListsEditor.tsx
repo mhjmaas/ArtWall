@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { refusedFields } from "@/lib/requestErrors";
@@ -71,6 +71,29 @@ export default function ListsEditor({
   const [asked, setAsked] = useState<Asked | null>(null);
   // Starts the form of the entry over, after a question about its name.
   const [formRound, setFormRound] = useState(0);
+  const columnsRef = useRef<HTMLDivElement>(null);
+  const sameNamesRef = useRef<HTMLDivElement>(null);
+  // How often a question was answered that is gone since.
+  const [answers, setAnswers] = useState(0);
+  const answered = () => setAnswers((count) => count + 1);
+
+  // The focus was on the answer. It goes on to the next pair of one name, or to the entry
+  // that is chosen now.
+  useEffect(() => {
+    if (answers === 0 || document.activeElement !== document.body) {
+      return;
+    }
+    const next =
+      sameNamesRef.current ??
+      columnsRef.current?.querySelector<HTMLElement>(
+        ".list-names [aria-pressed=true], .list-add",
+      );
+    // Only the keyboard has to see where it is. A click leaves the page where it was.
+    next?.focus({ preventScroll: true });
+    if (next?.matches(":focus-visible")) {
+      next.scrollIntoView({ block: "nearest" });
+    }
+  }, [answers]);
   const entries = lists[list];
   const entry = chosen.of(list, entries);
   // One pair at a time. Combining or keeping them brings the next.
@@ -183,7 +206,11 @@ export default function ListsEditor({
           setAsked(null);
         }}
       />
-      <div className="lists-columns" aria-busy={state.changing}>
+      <div
+        ref={columnsRef}
+        className="lists-columns"
+        aria-busy={state.changing}
+      >
         <ListNames
           key={list}
           list={list}
@@ -235,7 +262,7 @@ export default function ListsEditor({
             }
             onRemove={() =>
               ask((questions) => questions.remove(list, entry), () =>
-                void change(() => removeEntry(list, entry)),
+                void change(() => removeEntry(list, entry)).then(answered),
               )
             }
           />
@@ -243,6 +270,7 @@ export default function ListsEditor({
       </div>
       {newer && older && (
         <SameNames
+          ref={sameNamesRef}
           key={`${older.id} ${newer.id}`}
           list={list}
           older={older}
@@ -250,10 +278,12 @@ export default function ListsEditor({
           busy={state.changing}
           onCombine={() =>
             void change(() => combineEntries(list, newer, older), {
-              then: () => chosen.follow(list, newer, older),
-            })
+              then: () => chosen.choose(list, older),
+            }).then(answered)
           }
-          onKeepBoth={() => void change(() => keepBoth(list, newer, older))}
+          onKeepBoth={() =>
+            void change(() => keepBoth(list, newer, older)).then(answered)
+          }
         />
       )}
       <Suggestions

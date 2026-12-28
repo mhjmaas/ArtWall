@@ -7,6 +7,7 @@ import threading
 from collections import Counter
 from dataclasses import dataclass
 
+from artwall.artworks.name_filters import SAVED_SEARCH
 from artwall.artworks.name_order import name_order
 from artwall.artworks.periods import PERIODS
 from artwall.catalog.files.folders import count_folders
@@ -156,7 +157,7 @@ class FilterOptionsReader:
         return CollectionOption(
             source="saved-search",
             name=stored.search["name"],
-            value=f"saved-search:{stored.search['name']}",
+            value=SAVED_SEARCH + stored.search["name"],
             count=summary.count,
             cover=summary.cover,
         )

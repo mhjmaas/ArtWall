@@ -14,7 +14,8 @@ import pytest
 from playwright.sync_api import Browser, Locator, Page, expect
 
 from artwall.core.addresses import to_address
-from pages.filter_drawer import open_library
+from pages.detail import wait_for_details
+from pages.filter_drawer import count_of, line_below, open_library
 from pages.language import speak
 from pages.wall import wait_for_titles
 from support.described_works import hang_works
@@ -25,6 +26,7 @@ WORKS: dict[str, dict[str, Any]] = {
     "Boats": {"title": "Boats", "tags": ["harbour"]},
     "Ropes": {"title": "Ropes", "tags": ["harbour"]},
     "Own": {"title": "Our quay"},
+    "Zoom": {"title": "Buoy", "tags": ["~5"]},
     "Numbered": {"title": "Pier", "tags": ["pier~12"]},
 }
 
@@ -74,9 +76,9 @@ def test_each_of_two_tags_filters_by_itself(
         # What tells them apart, and how many works each has.
         starter = both.filter(has_text="harbour")
         own = both.filter(has_not_text="harbour")
-        expect(starter.locator(".line-below")).to_have_attribute("lang", "en")
-        expect(starter.locator(".option-count")).to_have_text("2")
-        expect(own.locator(".option-count")).to_have_text("1")
+        expect(line_below(starter)).to_have_attribute("lang", "en")
+        expect(count_of(starter)).to_have_text("2")
+        expect(count_of(own)).to_have_text("1")
 
         options = page.request.get("/api/art/options").json()["tags"]
         values = {
@@ -113,7 +115,7 @@ def test_each_of_two_tags_filters_by_itself(
                 page, lambda now=value: tags_in_address(page) == [now], "its address"
             )
             row.get_by_role("checkbox").uncheck()
-            wait_for_titles(page, ["Boats", "Pier", "Our quay", "Ropes"])
+            wait_for_titles(page, ["Boats", "Pier", "Our quay", "Ropes", "Buoy"])
 
 
 def test_one_line_tells_what_matches_and_which_one_it_is(
@@ -125,7 +127,7 @@ def test_one_line_tells_what_matches_and_which_one_it_is(
             page.get_by_role("searchbox").fill(words)
             page.get_by_role("tab", name="Tags").click()
             expect(both).to_have_count(count)
-            lines = both.locator(".line-below")
+            lines = line_below(both)
             expect(lines).to_have_text(["harbour"])
 
 
@@ -140,19 +142,20 @@ def test_a_label_opens_the_wall_of_its_own_tag(
             page.goto("/", wait_until="domcontentloaded")
             page.get_by_role("link", name=title).first.click()
             tags = page.get_by_role("list", name="Tags")
-            page.wait_for_function(
-                "document.querySelector('.detail-label')?.ariaBusy === 'false'"
-            )
+            wait_for_details(page)
             tags.get_by_role("button", name="haven", exact=True).click()
             wait_for_titles(page, titles)
 
 
+@pytest.mark.parametrize(
+    ("name", "title"), [("pier~12", "Pier"), ("~5", "Buoy")], ids=["number", "only"]
+)
 def test_a_name_that_ends_in_a_number_shows_as_it_is(
-    browser: Browser, tmp_path: Path
+    browser: Browser, tmp_path: Path, name: str, title: str
 ) -> None:
     with gallery(browser, tmp_path) as page:
-        page.goto("/?tag=pier~12", wait_until="domcontentloaded")
-        wait_for_titles(page, ["Pier"])
-        token = page.get_by_role("button", name="Filter pier~12 weghalen")
-        expect(token).to_have_text("pier~12")
-        assert tags_in_address(page) == ["pier~12"]
+        page.goto(f"/?tag={name}", wait_until="domcontentloaded")
+        wait_for_titles(page, [title])
+        token = page.get_by_role("button", name=f"Filter {name} weghalen")
+        expect(token).to_have_text(name)
+        assert tags_in_address(page) == [name]

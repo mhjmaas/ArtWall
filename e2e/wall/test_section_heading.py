@@ -17,6 +17,7 @@ from support.folder_walls import (
     PHONE,
     TABLET,
     fill_folders,
+    heading_line,
     heading_words,
     open_folders,
     slider,
@@ -167,5 +168,5 @@ def test_two_groups_with_one_name_say_which_one_they_are(
             next_frames(page)
         assert seen == [["haven", "harbour", "2 werken"], ["haven", "1 werk"]]
         page.keyboard.press("Home")
-        other = page.locator("#wall .hung-heading p", has_text="harbour")
+        other = heading_line(page, "harbour")
         expect(other).to_have_attribute("lang", "en")

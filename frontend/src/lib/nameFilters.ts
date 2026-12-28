@@ -47,8 +47,9 @@ export function filteredName(field: NameField, value: string): string | null {
  * an address: `{ tag: { "haven~72": "haven" } }`. */
 export type FilterCalls = Readonly<Record<string, Readonly<Record<string, string>>>>;
 
-// Stands behind the name of an entry when that alone means another one.
-const ID = /~[1-9]\d*$/;
+// Stands behind the name of an entry when that alone means another one, as the server has
+// it in catalog/lists/in_filters.py. Without a name before it, it is a name itself.
+const ID = /(?<=.)~[1-9]\d{0,17}$/s;
 
 /** What the screen calls the entry of a filter, by its value and the name in that. A name
  * can really end as one with an ID does, which only the server can tell. Until it has, it

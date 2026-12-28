@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from itertools import chain
 from typing import Any, Literal
 
-from artwall.artworks.name_filters import NameField
+from artwall.artworks.name_filters import SAVED_SEARCH, NameField
 from artwall.artworks.name_order import name_order
 from artwall.artworks.periods import PERIODS
 from artwall.artworks.search_text import name_key
@@ -199,7 +199,7 @@ def _by_collection(
         orders = matching_orders(connection, all_of([matching, found]))
         if orders:
             name = one.search["name"]
-            searches.append(_group_of(f"saved-search:{name}", name, orders))
+            searches.append(_group_of(SAVED_SEARCH + name, name, orders))
     if picked:
         # Collections can be picked in any spelling, and saved searches cannot.
         ids = set(ids_in_filter(connection, "collection", names))

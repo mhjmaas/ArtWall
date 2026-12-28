@@ -1,8 +1,9 @@
 """What a filter calls an entry, also when two show the same name.
 
 A filter has the name that shows. When that leads to another entry in any language that
-Artwall can be in, "~" and the ID of the entry stand behind it, as in "haven~45". It is read first as a name, so that a name that
-ends in such a number is still one, and only then as a name with an ID.
+Artwall can be in, "~" and the ID of the entry stand behind it, as in "haven~45". It is
+read first as a name, so that a name that ends in such a number is still one, and only
+then as a name with an ID.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from artwall.artworks.starter_lists import EntryType
 from artwall.catalog.lists.ids import Entry, find_entries
 from artwall.languages.offered import OFFERED
 
-# No ID of SQLite has more digits.
+# The browser has the same in lib/nameFilters.ts. More digits are no ID of SQLite.
 _WITH_ID = re.compile(r"(.+)~([1-9][0-9]{0,17})", re.DOTALL)
 
 

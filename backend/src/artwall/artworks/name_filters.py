@@ -23,6 +23,9 @@ _LITERALLY = "~~"
 STORED = "sidecar:"
 """Comes before the name of a collection of the lists, unlike before a saved search."""
 
+SAVED_SEARCH = "saved-search:"
+"""Comes before the name of a saved search, which is a collection too."""
+
 NameField = Literal["artist", "style"]
 
 # What stood for the works without a name before there were codes. Old addresses work
