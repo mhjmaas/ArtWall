@@ -13,10 +13,11 @@ from artwall.catalog.upgrades.steps import (
     upgrade_catalog,
 )
 from artwall.core.database import connect_database
+from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 # Goes up with every change to the tables, or to what their values mean. From the first
 # release on, each change needs a step in upgrades/steps.py and a recorded catalog.
-STRUCTURE_VERSION = 18
+STRUCTURE_VERSION = 19
 
 # Of the artworks, and of those that are missing, in the same order.
 _ARTWORK_COLUMNS = """\
@@ -145,11 +146,19 @@ CREATE TABLE IF NOT EXISTS folder_marks (
     folder TEXT PRIMARY KEY,
     kind TEXT NOT NULL
 );
--- The styles, tags, and collections, by a hidden ID that is never used again. Names
--- that only differ in letter case or spaces are one entry, by their key.
+-- The language that list_entries shows its names in, in one row. It follows the choice
+-- in language.json.
+CREATE TABLE IF NOT EXISTS shown_language (
+    one INTEGER PRIMARY KEY CHECK (one = 1),
+    language TEXT NOT NULL
+);
+INSERT OR IGNORE INTO shown_language (one, language) VALUES (1, '{ENGLISH}');
+-- The styles, tags, and collections, by a hidden ID that is never used again. Two can
+-- show the same name, when that of one is the translation of another.
 CREATE TABLE IF NOT EXISTS list_entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     list_name TEXT NOT NULL,
+    -- What shows of its names and sentences in entry_texts, in the shown language.
     name_key TEXT NOT NULL,
     name TEXT NOT NULL,
     description TEXT NOT NULL,
@@ -157,13 +166,33 @@ CREATE TABLE IF NOT EXISTS list_entries (
     from_files INTEGER NOT NULL,
     -- A user made it, or changed it, which a proposal of the Curator never undoes.
     by_user INTEGER NOT NULL,
-    -- The name of the starter entry that it is, also after a user renamed it.
+    -- The English name of the starter entry that it is, also after a user renamed it.
     starter TEXT,
     -- It is there to choose from, also without artworks. The others are only here
     -- because an artwork, a saved search, or an earlier name still points to them.
-    listed INTEGER NOT NULL,
-    UNIQUE (list_name, name_key)
+    listed INTEGER NOT NULL
 );
+-- The names of each entry, and the sentences about what belongs there, by language.
+CREATE TABLE IF NOT EXISTS entry_texts (
+    entry_id INTEGER NOT NULL,
+    -- "name" or "sentence".
+    part TEXT NOT NULL,
+    -- Its code, or "{NOT_KNOWN}" when it is not known.
+    language TEXT NOT NULL,
+    -- Empty for a sentence that a user cleared in this language.
+    text TEXT NOT NULL,
+    -- What the spellings of a name have in common. NULL for a sentence.
+    name_key TEXT,
+    -- Who gave it, as JSON.
+    origin TEXT NOT NULL,
+    -- The language of the text that this is a translation of, if it is one.
+    made_from TEXT,
+    -- That text changed since. Never for what a user typed.
+    outdated INTEGER NOT NULL,
+    PRIMARY KEY (entry_id, part, language)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS entry_texts_name
+    ON entry_texts (name_key);
 -- The names from before a user renamed, combined, or removed an entry, by their keys,
 -- so that newly scanned files follow: the entry now, or NULL when it was removed.
 CREATE TABLE IF NOT EXISTS earlier_names (

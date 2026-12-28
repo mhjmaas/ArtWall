@@ -12,14 +12,14 @@ import json
 import sqlite3
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from functools import lru_cache
 from itertools import count
 
-from artwall.artworks.origins import NameOrigins, Origin
+from artwall.artworks.origins import NameOrigins, Origin, origin_from, origin_text
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.filters.conditions import Condition
-from artwall.catalog.lists.ids import EntryIds, names_of_entries
+from artwall.catalog.lists.entry_ids import EntryIds
+from artwall.catalog.lists.ids import names_of_entries
 
 _Row = tuple[int, int, bool, int, str | None]
 
@@ -59,9 +59,12 @@ def names_of_works(
         if taken_off:
             (names.removed_tags if is_tag else names.removed_collections).append(name)
         else:
-            (names.tags if is_tag else names.collections)[name] = (
-                None if origin is None else _origin_from(origin)
-            )
+            hung = names.tags if is_tag else names.collections
+            given_by = None if origin is None else origin_from(origin)
+            # Of two entries that show the same name, the one that the Curator may not
+            # take off again tells where the name is from.
+            if name not in hung or (given_by is None or given_by.type != "curator"):
+                hung[name] = given_by
     return found
 
 
@@ -131,7 +134,7 @@ def next_number(connection: sqlite3.Connection) -> int:
 
 def style_of(record: ArtworkRecord, ids: EntryIds) -> int | None:
     """Return the ID of the style that a work has."""
-    return ids.find_or_add("style", record.style) if record.style else None
+    return ids.having("style", record.style)[0].id if record.style else None
 
 
 def store_names(
@@ -180,38 +183,34 @@ def copy_names(
 
 
 def _rows_of(number: int, record: ArtworkRecord, ids: EntryIds) -> Iterator[_Row]:
-    parts: tuple[tuple[ListName, Sequence[str], NameOrigins, bool], ...] = (
-        ("tag", record.tags, record.origins.tags, False),
-        ("collection", record.collections, record.origins.collections, False),
-        ("tag", record.removed_tags, {}, True),
-        ("collection", record.removed_collections, {}, True),
+    parts: tuple[tuple[ListName, Sequence[str], NameOrigins, Sequence[str]], ...] = (
+        ("tag", record.tags, record.origins.tags, record.removed_tags),
+        (
+            "collection",
+            record.collections,
+            record.origins.collections,
+            record.removed_collections,
+        ),
     )
-    positions = count()
-    for list_name, names, origins, taken_off in parts:
-        # Names that only differ in letter case or spaces are one, the first of them.
-        first: dict[int, str] = {}
+    hung: dict[int, str | None] = {}
+    taken_off: dict[int, None] = {}
+    for list_name, names, origins, removed in parts:
         for name in names:
-            first.setdefault(ids.find_or_add(list_name, name), name)
-        for entry_id, name in first.items():
+            own = ids.having(list_name, name)
             origin = origins.get(name)
-            yield (
-                number,
-                entry_id,
-                taken_off,
-                next(positions),
-                None if origin is None else _origin_text(origin),
-            )
-
-
-# Works share few origins.
-@lru_cache(maxsize=10_000)
-def _origin_text(origin: Origin) -> str:
-    return json.dumps(origin.as_dict())
-
-
-@lru_cache(maxsize=10_000)
-def _origin_from(text: str) -> Origin:
-    try:
-        return Origin(**json.loads(text))
-    except (TypeError, json.JSONDecodeError) as error:
-        raise ValueError("Invalid origin in catalog") from error
+            given_by = None if origin is None else origin_text(origin)
+            for one in own:
+                # Names that only differ in letter case or spaces are one, the first of
+                # them. Two entries that show the same name each keep their own origin.
+                hung.setdefault(one.id, given_by if len(own) == 1 else one.origin)
+        for name in removed:
+            taken_off.update((one.id, None) for one in ids.without(list_name, name))
+        for name in names:
+            # Another entry that shows the same name stays off.
+            taken_off.update((one.id, None) for one in ids.taken_off(list_name, name))
+    positions = count()
+    for entry_id, given_by in hung.items():
+        yield number, entry_id, False, next(positions), given_by
+    for entry_id in taken_off:
+        if entry_id not in hung:
+            yield number, entry_id, True, next(positions), None

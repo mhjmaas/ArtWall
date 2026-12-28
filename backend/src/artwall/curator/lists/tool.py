@@ -12,7 +12,11 @@ from pydantic import BaseModel, Field
 from pydantic_ai import RunContext
 
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName, starter_entries
+from artwall.artworks.starter_lists import (
+    ListName,
+    find_starter,
+    starter_entries,
+)
 from artwall.catalog.lists.entries import LIST_NAMES
 from artwall.catalog.lists.proposal import Proposal
 from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
@@ -117,21 +121,22 @@ ACCEPTED = (
 
 
 def _proposed(
-    list_name: ListName, given: list[EntryInput]
+    list_name: ListName, given: list[EntryInput], language: str
 ) -> tuple[ProposedEntry, ...]:
-    """Return the entries of a list. A starter entry has the starter spelling, and
-    its sentence unless the model gave one."""
-    starter = {
-        name_key(name): (name, description)
-        for name, description in starter_entries()[list_name].items()
-    }
+    """Return the entries of a list. A starter entry, which the model can give in any
+    language, has its name in that of the lists, and its sentence unless the model gave
+    one."""
     entries: dict[str, ProposedEntry] = {}
     for one in given:
         name = tidy_name(one.name)
+        starter = find_starter(list_name, name)
+        if starter:
+            name = starter.names[language]
         if name_key(name) in entries:
             continue
-        listed = starter.get(name_key(name))
-        description = one.what_belongs_here.strip() or (listed and listed[1]) or ""
+        description = one.what_belongs_here.strip() or (
+            starter.sentences[language] if starter else ""
+        )
         reason = one.reason.strip()
         if not name_key(name):
             raise RefusedError(NOT_ACCEPTED, "Give every entry a name.")
@@ -140,23 +145,25 @@ def _proposed(
                 NOT_ACCEPTED, f"Say what belongs in “{name}”, and why it suits the art."
             )
         entries[name_key(name)] = ProposedEntry(
-            name=listed[0] if listed else name,
+            name=name,
             description=description,
             reason=reason,
-            starter=listed is not None,
+            starter=starter is not None,
         )
     return tuple(entries.values())
 
 
-def _left_out(lists: ProposedLists) -> ProposedLists:
+def _left_out(lists: ProposedLists, language: str) -> ProposedLists:
     """Return the starter entries that a proposal leaves out."""
     left_out: ProposedLists = {}
-    for list_name, starter in starter_entries().items():
+    for list_name, starters in starter_entries().items():
         proposed = {name_key(entry.name) for entry in lists[list_name]}
         left_out[list_name] = tuple(
-            ProposedEntry(name, description, "", starter=True)
-            for name, description in starter.items()
-            if name_key(name) not in proposed
+            ProposedEntry(
+                one.names[language], one.sentences[language], "", starter=True
+            )
+            for one in starters
+            if name_key(one.names[language]) not in proposed
         )
     return left_out
 
@@ -227,16 +234,21 @@ def propose_lists_tool(
         """Propose the complete lists of styles, tags, and collections, which
         replace the user's lists once they confirm them. It is refused until you
         have looked into folders that together hold most of the art."""
-        folders = await run_in_threadpool(ctx.deps.library.catalog.curators_art.folders)
+        catalog = ctx.deps.library.catalog
+        folders = await run_in_threadpool(catalog.curators_art.folders)
         coverage = coverage_of(folders, ctx.deps.seen)
         if not coverage.most:
             raise RefusedError(NOT_ACCEPTED, _not_yet(coverage))
         given = {"style": styles, "tag": tags, "collection": collections}
         _check_sizes(given)
         _check_collections(collections, [folder["folder"] for folder in folders])
-        lists = {name: _proposed(name, given[name]) for name in LIST_NAMES}
+        language = await run_in_threadpool(catalog.lists.language)
+        lists = {name: _proposed(name, given[name], language) for name in LIST_NAMES}
         accepted.proposal = Proposal(
-            lists, _left_out(lists), coverage.folders_seen, coverage.folders
+            lists,
+            _left_out(lists, language),
+            coverage.folders_seen,
+            coverage.folders,
         )
         value = {"accepted": ACCEPTED, "looked_into": _looked_into(coverage)}
         step = Step(

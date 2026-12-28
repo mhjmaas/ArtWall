@@ -114,6 +114,9 @@ export const codes: CodeWords = {
   folders: {
     "folder-not-there": () => "Deze map zit niet in je kunstmap.",
   },
+  language: {
+    "language-not-offered": "Artwall heeft deze taal niet.",
+  },
   "starting-over": {
     "catalog-not-copied":
       "Artwall kon geen kopie van je catalogus bewaren en is daarom niet opnieuw begonnen. Je catalogus, instellingen en sleutels zijn zoals ze waren. Misschien is de schijf vol.",

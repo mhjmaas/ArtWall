@@ -19,6 +19,7 @@ from artwall.core.settings_file import SettingsFile
 from artwall.curator.connection import Connection
 from artwall.curator.store import ModelStore
 from artwall.first_setup.store import SetupStore
+from artwall.language_choice.store import LanguageStore
 from artwall.lookup.contact import ContactStore
 from artwall.lookup.store import SourceStore
 from artwall.sending.frames.store import FrameStore
@@ -40,6 +41,10 @@ STORES = {
 
 LATER = Path(__file__).parent / "later_settings"
 """Files of each structure since, as `<name>-<structure>.json`, by the same rule."""
+
+
+NEW = {"language.json": LanguageStore}
+"""Those that came after the first release, so that it wrote none."""
 
 
 @pytest.fixture
@@ -88,14 +93,16 @@ def test_a_file_of_a_later_structure_keeps_all_that_it_holds(
     name = f"{path.stem.rpartition('-')[0]}.json"
     shutil.copy(path, tmp_path / name)
     prepare_data(tmp_path)
-    file = STORES[name](tmp_path).file
+    file = (STORES | NEW)[name](tmp_path).file
     file.write(file.read())
     stored = json.loads((tmp_path / name).read_text(encoding="utf-8"))
     recorded = json.loads(path.read_text(encoding="utf-8"))
-    assert without_new(stored["holds"], recorded["holds"]) == recorded["holds"]
+    if "structure" in recorded:
+        stored, recorded = stored["holds"], recorded["holds"]
+    assert without_new(stored, recorded) == recorded
 
 
-@pytest.mark.parametrize("name", STORES)
+@pytest.mark.parametrize("name", STORES | NEW)
 def test_a_file_of_a_newer_artwall_keeps_it_from_starting(
     tmp_path: Path, name: str
 ) -> None:

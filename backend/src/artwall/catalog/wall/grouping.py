@@ -23,7 +23,7 @@ from artwall.catalog.filters.active import (
 )
 from artwall.catalog.filters.collections import parse_collection_filters
 from artwall.catalog.filters.conditions import Condition, all_of
-from artwall.catalog.lists.ids import find_ids
+from artwall.catalog.lists.ids import find_ids, keys_of_entries
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.core.text import tidy_name
@@ -159,10 +159,13 @@ def _by_artist(connection: sqlite3.Connection, matching: Condition) -> list[Grou
 
 def _by_style(connection: sqlite3.Connection, matching: Condition) -> list[Group]:
     names = all_names(connection, "style")
+    keys = keys_of_entries(connection, "style", names)
     groups = []
     for style_id, orders in _by_value(connection, matching, "style_id").items():
-        name = None if style_id is None else names[style_id]
-        groups.append(Group(name_key(name or ""), name, orders, style_id))
+        if style_id is None:
+            groups.append(Group(_NONE_KEY, None, orders))
+        else:
+            groups.append(Group(keys[style_id], names[style_id], orders, style_id))
     return groups
 
 
@@ -171,6 +174,7 @@ def _by_entries(
 ) -> list[Group]:
     """Group by the tags or the collections, with the works without any as the last."""
     names = all_names(connection, list_name)
+    keys = keys_of_entries(connection, list_name, names)
     orders: defaultdict[int, array[int]] = defaultdict(lambda: array("i"))
     others = array("i")
     for order, entry_ids in entries_of_matches(connection, matching):
@@ -181,7 +185,7 @@ def _by_entries(
         if not own:
             others.append(order)
     groups = [
-        Group(name_key(names[entry_id]), names[entry_id], found, entry_id)
+        Group(keys[entry_id], names[entry_id], found, entry_id)
         for entry_id, found in orders.items()
     ]
     return [*groups, Group(_NONE_KEY, None, others)] if others else groups
@@ -190,7 +194,13 @@ def _by_entries(
 def _in_order(groups: Iterable[Group]) -> list[Group]:
     """Order the groups by name, with the works without one at the end."""
     return sorted(
-        groups, key=lambda group: (group.name is None, _name_order(group.name or ""))
+        groups,
+        key=lambda group: (
+            group.name is None,
+            _name_order(group.name or ""),
+            # Of two entries that show the same name, the older one.
+            group.entry_id or 0,
+        ),
     )
 
 
@@ -212,16 +222,16 @@ def _by_collection(
     names = [one["name"] for one in picked if one["source"] == "sidecar"]
     searched = {one["name"] for one in picked if one["source"] == "saved-search"}
     stored = [
-        replace(group, key=f"sidecar:{group.name}")
+        replace(group, key=_key_of_collection(group))
         for group in _by_entries(connection, matching, "collection")
         if group.entry_id is not None
     ]
     searches = []
-    for search in saved_searches.list_from(connection):
-        found = filter_condition(connection, saved_filters(search), saved_searches)
+    for one in saved_searches.stored(connection):
+        found = filter_condition(connection, saved_filters(one), saved_searches)
         orders = matching_orders(connection, all_of([matching, found]))
         if orders:
-            name = search["name"]
+            name = one.search["name"]
             searches.append(_group_of(f"saved-search:{name}", name, orders))
     if picked:
         # Collections can be picked in any spelling, and saved searches cannot.
@@ -243,6 +253,13 @@ def _by_collection(
     others = [one for one in matching_orders(connection, matching) if one not in hung]
     rest = [_group_of(_NONE_KEY, None, others)] if others else []
     return [*favorites, *named, *rest]
+
+
+def _key_of_collection(group: Group) -> str:
+    """Return the key of a stored collection, which has its name as it is spelled, and what
+    tells it from another one that shows the same name."""
+    name = group.name or ""
+    return f"sidecar:{name}{group.key.removeprefix(name_key(name))}"
 
 
 def _group_of(key: str, name: str | None, orders: list[int]) -> Group:

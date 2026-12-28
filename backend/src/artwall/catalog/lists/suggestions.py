@@ -7,10 +7,12 @@ import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from artwall.artworks.origins import CURATOR
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.curation import Suggested, with_suggested
+from artwall.catalog.language import shown_language
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, find_entry
 from artwall.catalog.records import detailed_record, update_record
 
@@ -124,9 +126,18 @@ def add_suggestion(
     if row is None:
         return False
     add_entry(
-        connection, list_name, row["name"], description=row["description"], by_user=True
+        connection,
+        list_name,
+        row["name"],
+        # The user read it, and wants it in the list that shows in this language.
+        language=shown_language(connection),
+        origin=CURATOR,
+        description=row["description"],
+        by_user=True,
     )
-    _give(connection, list_name, name_key(name), row["name"])
+    entry = find_entry(connection, list_name, row["name"])
+    if entry is not None:
+        _give(connection, list_name, name_key(name), entry.name)
     return True
 
 

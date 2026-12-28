@@ -13,6 +13,7 @@ from typing import Any
 from artwall.art_root.known_files import KnownFiles, files_differ
 from artwall.art_root.watcher import ArtRootWatcher
 from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.language_store import NOTHING_SHOWN, CatalogLanguage
 from artwall.catalog.missing import Missing
 from artwall.catalog.snapshot import CatalogCommit
 from artwall.catalog.store import Catalog
@@ -70,6 +71,8 @@ class ScanManager:
         # The newest one, which is also the pending or the active one.
         self._last = NO_SCAN
         self._commit: CatalogCommit | None = None
+        self._language = CatalogLanguage(settings.data_dir)
+        self._shown = NOTHING_SHOWN
         # Reported by the watcher, and not yet compared with a scan or the catalog.
         self._changes = ArtChanges(self._condition)
         # They differ from the catalog, and an automatic scan follows them.
@@ -97,6 +100,7 @@ class ScanManager:
     def start(self) -> None:
         """Start working in the background, with the startup scan first."""
         self._commit = self.catalog.last_commit()
+        self._shown = self._language.shown()
         self.request_execution("startup")
         self._worker_thread.start()
         self._watch_supervisor.start()
@@ -211,10 +215,14 @@ class ScanManager:
             self._changes.note_activity()
 
     def announce_edit(self) -> None:
-        """Tell everyone who follows the status that an edit changed the catalog."""
-        commit = self.catalog.last_commit()
+        """Tell everyone who follows the status that an edit changed the catalog, or that
+        it shows its names in another language."""
+        commit, shown = self.catalog.last_commit(), self._language.shown()
         with self._condition:
             self._keep_newer(commit)
+            # As for the commit, another edit can have told a newer one.
+            if shown.snapshot >= self._shown.snapshot:
+                self._shown = shown
             self._send_locked()
 
     def status(self) -> dict[str, Any]:
@@ -234,6 +242,7 @@ class ScanManager:
             self._watcher.error,
             self._is_stale(),
             self._is_changing(),
+            self._shown.language,
         )
 
     def _is_changing(self) -> bool:

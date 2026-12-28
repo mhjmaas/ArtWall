@@ -7,59 +7,70 @@ writing any."""
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Callable, Sequence
-from dataclasses import replace
-from functools import cache
 
-from artwall.artworks.origins import NameOrigins
-from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.entries import find_entry, forget_earlier_name
-from artwall.catalog.lists.ids import (
-    Entry,
-    find_ids,
-    forget_unlisted,
-    go_on_as,
-)
+from artwall.catalog.language import shown_language
+from artwall.catalog.lists.entries import forget_earlier_name
+from artwall.catalog.lists.ids import Entry, find_entries, forget_unlisted, go_on_as
 from artwall.catalog.lists.in_searches import replace_in_searches
+from artwall.catalog.lists.texts import (
+    EntryTexts,
+    Text,
+    Texts,
+    add_texts,
+    change_text,
+    read_texts,
+    show_texts,
+    take_over,
+)
 from artwall.core.text import tidy_name
-
-# What becomes of a name from a file: the name of its entry, or None when it goes.
-_Follow = Callable[[str], str | None]
 
 
 def rename_entry(
     connection: sqlite3.Connection, list_name: ListName, entry: Entry, name: str
 ) -> None:
-    """Give an entry a name that no other one of the list has. It is the user's now."""
+    """Give an entry a name in the language of the catalog, which no other one of the list
+    has. It is the user's now. Its names in other languages stay."""
     # What was taken off a work under the new name, before the list had it.
-    for unlisted in find_ids(connection, list_name, [name]):
-        if unlisted != entry.id:
-            go_on_as(connection, unlisted, entry.id)
-    if name_key(name) != name_key(entry.name):
-        _remember(connection, list_name, entry.name, entry.id)
+    unlisted = find_entries(connection, list_name, [name]).get(name_key(name))
+    if unlisted is not None and unlisted.id != entry.id:
+        go_on_as(connection, unlisted.id, entry.id)
+    language = shown_language(connection)
+    before = read_texts(connection, [entry.id])[entry.id].names
+    change_text(connection, entry.id, "name", language, Text(tidy_name(name), USER))
+    after = read_texts(connection, [entry.id])[entry.id].names
+    _remember_lost(connection, list_name, before, after, entry.id)
     forget_earlier_name(connection, list_name, name)
-    connection.execute(
-        "UPDATE list_entries SET name = ?, name_key = ?, by_user = 1 WHERE id = ?",
-        (tidy_name(name), name_key(name), entry.id),
-    )
+    connection.execute("UPDATE list_entries SET by_user = 1 WHERE id = ?", (entry.id,))
 
 
 def combine_entries(
     connection: sqlite3.Connection, list_name: ListName, entry: Entry, target: Entry
 ) -> None:
-    """Let one entry go on as another one, which is the user's now."""
+    """Let one entry go on as another one, which is the user's now. That one takes over the
+    names and sentences in the languages that it lacks."""
+    texts = read_texts(connection, [entry.id, target.id])
+    theirs, ours = texts[entry.id], texts[target.id]
+    taken = EntryTexts(
+        take_over(ours.names, theirs.names),
+        take_over(ours.sentences, theirs.sentences),
+    )
     go_on_as(connection, entry.id, target.id)
-    _remember(connection, list_name, entry.name, target.id)
-    forget_earlier_name(connection, list_name, target.name)
+    add_texts(connection, target.id, taken)
+    show_texts(connection, [target.id])
+    names = {**ours.names, **taken.names}
+    _remember_lost(connection, list_name, theirs.names, names, target.id)
+    for one in names.values():
+        forget_earlier_name(connection, list_name, one.text)
     connection.execute("UPDATE list_entries SET by_user = 1 WHERE id = ?", (target.id,))
 
 
 def remove_entry(
     connection: sqlite3.Connection, list_name: ListName, entry: Entry
 ) -> None:
-    """Take an entry off its list, every work, and every saved search.
+    """Take an entry off its list, every work, and every saved search, in every language.
 
     Where a user took it off before, it stays off, also when the name is added again. A
     style that goes has no origin, so that a style can be chosen for the work again."""
@@ -76,87 +87,25 @@ def remove_entry(
     connection.execute(
         "UPDATE earlier_names SET entry_id = NULL WHERE entry_id = ?", (entry.id,)
     )
-    _remember(connection, list_name, entry.name, None)
+    names = read_texts(connection, [entry.id])[entry.id].names
+    _remember_lost(connection, list_name, names, {}, None)
     connection.execute("UPDATE list_entries SET listed = 0 WHERE id = ?", (entry.id,))
     forget_unlisted(connection)
 
 
-def _remember(
-    connection: sqlite3.Connection, list_name: ListName, name: str, now: int | None
+def _remember_lost(
+    connection: sqlite3.Connection,
+    list_name: ListName,
+    before: Texts,
+    after: Texts,
+    now: int | None,
 ) -> None:
-    """Remember which entry has an earlier name now, or that none has."""
-    connection.execute(
+    """Remember which entry has the names now that an entry had before and lacks after, or
+    that none has."""
+    kept = {name_key(one.text) for one in after.values()}
+    lost = {name_key(one.text) for one in before.values()} - kept
+    connection.executemany(
         "INSERT OR REPLACE INTO earlier_names (list_name, name_key, entry_id)"
         " VALUES (?, ?, ?)",
-        (list_name, name_key(name), now),
+        [(list_name, key, now) for key in lost],
     )
-
-
-def tags_following_lists(
-    connection: sqlite3.Connection, tags: Sequence[str]
-) -> tuple[str, ...]:
-    """Return tags from a file as a newly scanned artwork gets them."""
-    return _followed(tags, {}, _following(connection, "tag"))[0]
-
-
-def following_lists(
-    connection: sqlite3.Connection,
-) -> Callable[[ArtworkRecord], ArtworkRecord]:
-    """Return what gives a newly scanned artwork the names of the lists."""
-    follow_tag = _following(connection, "tag")
-    follow_collection = _following(connection, "collection")
-
-    def follow(record: ArtworkRecord) -> ArtworkRecord:
-        origins = record.origins
-        tags, of_tags = _followed(record.tags, origins.tags, follow_tag)
-        collections, of_collections = _followed(
-            record.collections, origins.collections, follow_collection
-        )
-        return replace(
-            record,
-            tags=tags,
-            collections=collections,
-            origins=replace(origins, tags=of_tags, collections=of_collections),
-        )
-
-    return follow
-
-
-def _following(connection: sqlite3.Connection, list_name: ListName) -> _Follow:
-    """Return what becomes of a name from a file.
-
-    An earlier name gets that of its entry now, or is left out when the entry was
-    removed, and the others are spelled as the list does.
-    """
-    earlier: dict[str, str | None] = dict(
-        connection.execute(
-            "SELECT earlier.name_key, name FROM earlier_names AS earlier"
-            " LEFT JOIN list_entries ON id = entry_id WHERE earlier.list_name = ?",
-            (list_name,),
-        ).fetchall()
-    )
-
-    @cache
-    def follow(name: str) -> str | None:
-        if name_key(name) in earlier:
-            return earlier[name_key(name)]
-        found = find_entry(connection, list_name, name)
-        return tidy_name(name) if found is None else found.name
-
-    return follow
-
-
-def _followed(
-    names: Sequence[str], origins: NameOrigins, follow: _Follow
-) -> tuple[tuple[str, ...], NameOrigins]:
-    """Return the names as they are now, each of them once, with their origins."""
-    kept: dict[str, str] = {}
-    kept_origins = {}
-    for name in names:
-        new = follow(name)
-        if new is None or name_key(new) in kept:
-            continue
-        kept[name_key(new)] = new
-        if name in origins:
-            kept_origins[new] = origins[name]
-    return tuple(kept.values()), kept_origins

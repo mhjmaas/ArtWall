@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from support.client import ClientFactory, rescan
 from support.files import make_image
+from support.language_requests import speak
 
 WORKS: dict[str, dict[str, Any]] = {
     "A/Beach": {
@@ -280,3 +281,48 @@ def test_an_unknown_group_is_refused(wall: TestClient) -> None:
     """Only what the wall can be grouped by is accepted."""
     for address in ("/api/art", "/api/art/sections", "/api/art/random"):
         assert wall.get(address, params={"group": "color"}).status_code == 422
+
+
+def test_groups_follow_the_language(wall: TestClient) -> None:
+    """With the same counts, and in the order of the names that show."""
+    for title, tags, style in (
+        ("Beach", ["harbour", "winter", "trees"], "Baroque"),
+        ("Cliff", ["harbour", "autumn"], "Ancient Art"),
+        ("Fog", ["trees"], "Cubism"),
+    ):
+        address = f"/api/art/{id_of(wall, title)}"
+        details = {"tags": tags, "style": style}
+        assert wall.patch(address, json=details).status_code == 200
+    english = {by: sections_of(wall, group=by) for by in ("tag", "style")}
+    assert english == {
+        "tag": [
+            ("autumn", 1),
+            ("harbour", 2),
+            ("sea", 1),
+            ("trees", 3),
+            ("winter", 1),
+        ],
+        "style": [("Ancient Art", 1), ("Baroque", 1), ("Cubism", 1), (NONE, 2)],
+    }
+
+    speak(wall, "nl")
+
+    assert sections_of(wall, group="tag") == [
+        ("haven", 2),
+        ("herfst", 1),
+        ("sea", 1),
+        ("trees", 3),
+        ("winter", 1),
+    ]
+    assert sections_of(wall, group="style") == [
+        ("Barok", 1),
+        ("Kubisme", 1),
+        ("Kunst uit de oudheid", 1),
+        (NONE, 2),
+    ]
+    # The names of before the switch pick the same groups.
+    picked = {"group": "tag", "tag": ["harbour", "winter"]}
+    assert sections_of(wall, **picked) == [("haven", 2), ("winter", 1)]
+
+    speak(wall, "en")
+    assert {by: sections_of(wall, group=by) for by in ("tag", "style")} == english

@@ -219,6 +219,8 @@ def test_new_files_follow_what_was_renamed_and_removed_before(
             ("collection", "quiet", "Calm"),
         ],
     )
+    # As a rename leaves the list.
+    old.execute("DELETE FROM list_entries WHERE name_key = 'evening'")
     old.execute("INSERT INTO list_entries VALUES ('tag', 'dusk', 'Dusk', '', 1, 0, 1)")
     old.commit()
 

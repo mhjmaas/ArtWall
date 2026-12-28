@@ -33,6 +33,7 @@ def public_status(
     watch_error: str | None,
     stale: bool,
     changing: bool,
+    language: str,
 ) -> dict[str, Any]:
     """Describe a scan, and the catalog as the last successful one left it."""
     return {
@@ -49,4 +50,5 @@ def public_status(
         "watch_error": watch_error,
         "stale": stale,
         "changing": changing,
+        "language": language,
     }

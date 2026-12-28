@@ -12,6 +12,7 @@ from pathlib import Path
 
 from artwall.catalog.upgrades.copies import combine_copies
 from artwall.catalog.upgrades.entry_ids import give_entries_ids
+from artwall.catalog.upgrades.entry_texts import give_entries_texts
 from artwall.catalog.upgrades.label_codes import make_labels_codes
 from artwall.catalog.upgrades.note_codes import split_notes
 from artwall.catalog.upgrades.step_codes import make_steps_codes
@@ -107,6 +108,7 @@ STEPS: Mapping[int, Step] = {
     15: make_steps_codes,
     16: split_notes,
     17: give_entries_ids,
+    18: give_entries_texts,
 }
 """The step away from each structure since the oldest."""
 

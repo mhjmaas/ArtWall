@@ -460,6 +460,9 @@
     "own-disk-full": {},
     "crop-refused": {}
   },
+  "language": {
+    "language-not-offered": {}
+  },
   "starting-over": {
     "catalog-not-copied": {},
     "not-everything-removed": {}

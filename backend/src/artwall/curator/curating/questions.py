@@ -126,7 +126,9 @@ def _lacks_tags(work: Work, curation: Curation, after: ArtworkRecord) -> bool:
         for name in after.tags
     )
     removed = {name_key(name) for name in work.stored.removed_tags}
-    return not says_something and not may_use(work.lists, "tag").keys() <= removed
+    return not says_something and not all(
+        name_key(name) in removed for name in may_use(work.lists, "tag").values()
+    )
 
 
 async def _web(workbench: Workbench) -> Literal["not searched", "spent", ""]:

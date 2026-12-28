@@ -7,7 +7,9 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from artwall.artworks.origins import USER
 from artwall.artworks.starter_lists import ListName
+from artwall.catalog.language import shown_language
 from artwall.catalog.lists.changes import combine_entries, remove_entry, rename_entry
 from artwall.catalog.lists.counts import count_searches, count_works
 from artwall.catalog.lists.entries import (
@@ -88,13 +90,19 @@ class ListStore:
         with self._connect() as connection:
             return self._read(connection)
 
+    def language(self) -> str:
+        """Return the code of the language that the lists show their names in."""
+        with self._connect() as connection:
+            return shown_language(connection)
+
     def switched_off(self) -> dict[ListName, set[str]]:
         """Return the keys of the names that the Curator may not use, by list."""
         with self._connect() as connection:
             return switched_off(connection)
 
     def spelling(self, list_name: ListName, name: str) -> str | None:
-        """Return a name as the list spells it, or None if it is not there."""
+        """Return the name that the entry shows which a name means in any language, or
+        None if it is not there."""
         with self._connect() as connection:
             found = find_entry(connection, list_name, name)
             return None if found is None else found.name
@@ -102,7 +110,14 @@ class ListStore:
     def add(self, list_name: ListName, name: str) -> Lists:
         """Add a name of the user's to a list, also without any artwork."""
         with self._connect(write=True) as connection:
-            if not add_entry(connection, list_name, name, by_user=True):
+            if not add_entry(
+                connection,
+                list_name,
+                name,
+                language=shown_language(connection),
+                origin=USER,
+                by_user=True,
+            ):
                 listed = find_entry(connection, list_name, name)
                 raise EntryExistsError(list_name, listed.name if listed else name)
             # The edit form offers the lists with the options of the snapshot.
@@ -116,7 +131,8 @@ class ListStore:
         description: str | None = None,
         curator_may_use: bool | None = None,
     ) -> Lists:
-        """Change what belongs in an entry, and whether the Curator may use it."""
+        """Change what belongs in an entry, in the chosen language, and whether the
+        Curator may use it."""
         with self._connect(write=True) as connection:
             entry = _entry(connection, list_name, name)
             describe_entry(connection, entry, description, curator_may_use)
@@ -125,8 +141,9 @@ class ListStore:
     def rename(
         self, list_name: ListName, name: str, to: str, combine: bool = False
     ) -> Lists:
-        """Rename an entry, which every artwork and saved search with it follows. A
-        name that the list has already combines the two, when asked to."""
+        """Rename an entry in the chosen language, which every artwork and saved search
+        with it follows. A name that the list has already, in any language, combines the
+        two when asked to."""
         with self._connect(write=True) as connection:
             listed = _entry(connection, list_name, name)
             target = find_entry(connection, list_name, to)

@@ -11,6 +11,7 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.choices import Choices, Part
 from artwall.catalog.curation import CURATOR, Suggested
+from artwall.catalog.lists.entries import by_any_name
 from artwall.catalog.lists.store import Lists
 from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import RefusedError
@@ -74,12 +75,10 @@ def to_choose_from(lists: Lists, choices: Choices) -> dict[str, list[dict[str, s
 
 
 def may_use(lists: Lists, list_name: ListName) -> dict[str, str]:
-    """Return the names that the Curator may use, by their keys."""
-    return {
-        name_key(entry.name): entry.name
-        for entry in lists[list_name]
-        if entry.curator_may_use
-    }
+    """Return the names that the Curator may use as they show, by the keys of every name
+    that means one of them."""
+    usable = [entry for entry in lists[list_name] if entry.curator_may_use]
+    return {key: entry.name for key, entry in by_any_name(usable).items()}
 
 
 def the_style(lists: Lists, given: str) -> str:
@@ -121,7 +120,7 @@ def suggested(
     """Return new entries for a list, each given as its name with what belongs there,
     without those that the list has or that cannot be read, and what to tell about
     those."""
-    entries = {name_key(entry.name): entry for entry in lists[list_name]}
+    entries = by_any_name(lists[list_name])
     new, left_out = [], []
     for text in given:
         name, *belongs = _BETWEEN.split(plain(text[:MAX_ACCEPTED]), maxsplit=1)

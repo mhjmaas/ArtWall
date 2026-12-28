@@ -68,7 +68,7 @@ def style_options(connection: sqlite3.Connection, unstyled: int) -> list[NameOpt
         for name, count in connection.execute(
             "SELECT name, COUNT(*) FROM artworks"
             " JOIN list_entries ON list_entries.id = style_id"
-            " GROUP BY style_id ORDER BY name_key"
+            " GROUP BY style_id ORDER BY name_key, style_id"
         )
     ]
     return [*options, *without_name(unstyled)]

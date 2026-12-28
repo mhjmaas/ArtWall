@@ -14,6 +14,8 @@ from pathlib import Path
 from typing import Any
 
 import yaml
+from artwall.artworks.starter_lists import starter_entries
+from artwall.languages.offered import OFFERED
 
 ROOT = Path(__file__).parents[2]
 LANGUAGE_PAGES = ROOT / "docs" / "languages"
@@ -122,8 +124,38 @@ def _leaves(words: Mapping[str, Any], path: str = "") -> Iterator[tuple[str, str
             yield f"{path}{name}", str(value)
 
 
+def starter_lists(language: str) -> Iterator[Text]:
+    """List the names of the starter styles and tags, and what belongs in each."""
+    # Only for a language that Artwall offers. One for tests has none.
+    if language not in OFFERED:
+        return
+    for list_name, entries in starter_entries().items():
+        plural = f"{list_name}s"
+        for one in entries:
+            for part, about, texts in (
+                ("name", f"A name in the list of {plural}.", one.names),
+                (
+                    "sentence",
+                    f"What belongs in the {list_name} “{one.id}”, in Settings.",
+                    one.sentences,
+                ),
+            ):
+                yield Text(
+                    message=f"starter lists: {plural}.{one.id}.{part}",
+                    where=f"Starter lists › {plural} › {one.id} › {part}",
+                    about=about,
+                    english=texts["en"],
+                    translation=texts[language],
+                    version=version_of(texts["en"], texts[language]),
+                )
+
+
 # Each part of Artwall that has texts of its own, in the order of the spreadsheet.
-PARTS: tuple[Callable[[str], Iterator[Text]], ...] = (interface, options_page)
+PARTS: tuple[Callable[[str], Iterator[Text]], ...] = (
+    interface,
+    starter_lists,
+    options_page,
+)
 
 
 def _check(language: str) -> None:

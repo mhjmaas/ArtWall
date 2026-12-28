@@ -21,7 +21,7 @@ from artwall.catalog.lists.counts import count_works
 from artwall.catalog.lists.entries import entry_names
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.queries import MatchSummary, summarize_matches
-from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
+from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.wall.sections import EVERY_WORK
@@ -120,7 +120,7 @@ class FilterOptionsReader:
             stored = self._stored.read(connection)
             searches = [
                 self._saved_search(connection, search)
-                for search in self._saved_searches.list_from(connection)
+                for search in self._saved_searches.stored(connection)
             ]
             return FilterOptions(
                 snapshot=snapshot_version(connection),
@@ -139,9 +139,9 @@ class FilterOptionsReader:
             )
 
     def _saved_search(
-        self, connection: sqlite3.Connection, search: SavedSearch
+        self, connection: sqlite3.Connection, stored: StoredSearch
     ) -> CollectionOption:
-        filters = saved_filters(search)
+        filters = saved_filters(stored)
         found = self._found.read(connection)
         key = repr(filters)
         summary = found.get(key)
@@ -151,7 +151,7 @@ class FilterOptionsReader:
             found[key] = summary
         return CollectionOption(
             source="saved-search",
-            name=search["name"],
+            name=stored.search["name"],
             count=summary.count,
             cover=summary.cover,
         )
@@ -245,7 +245,7 @@ def _sidecar_collections(
     options = []
     names = all_names(connection, "collection")
     for entry_id, name in sorted(
-        names.items(), key=lambda one: (one[1].casefold(), one[1])
+        names.items(), key=lambda one: (one[1].casefold(), one[1], one[0])
     ):
         if entry_id not in covers:
             continue

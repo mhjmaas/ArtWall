@@ -105,7 +105,7 @@ class GroupedWalls:
             favorites = tuple(matching_orders(connection, Condition("favorite = 1")))
         searches = ""
         if grouping == "collection" or filters.collections:
-            searches = repr(self._saved_searches.list_from(connection))
+            searches = repr(self._saved_searches.stored(connection))
         version = snapshot_version(connection)
         return version, grouping, repr(filters), favorites, searches
 

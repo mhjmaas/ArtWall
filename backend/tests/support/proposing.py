@@ -79,7 +79,10 @@ def proposal(client: TestClient) -> dict[str, Any]:
 def waiting(client: TestClient, **lists: list[str]) -> None:
     """Keep a proposal for the user, as the Curator does, with the starter
     entries that it leaves out."""
-    starter = starter_entries()
+    starter = {
+        list_name: {one.names["en"]: one.sentences["en"] for one in entries}
+        for list_name, entries in starter_entries().items()
+    }
     proposed: ProposedLists = {
         list_name: tuple(
             ProposedEntry(

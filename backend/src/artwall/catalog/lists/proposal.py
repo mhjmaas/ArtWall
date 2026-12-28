@@ -8,9 +8,16 @@ from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from artwall.artworks.origins import CURATOR
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.entries import LIST_NAMES, add_entry
+from artwall.artworks.starter_lists import ListName, find_starter
+from artwall.catalog.language import shown_language
+from artwall.catalog.lists.entries import (
+    LIST_NAMES,
+    add_entry,
+    add_starter_entry,
+    say,
+)
 from artwall.catalog.lists.ids import find_entries, forget_unlisted
 from artwall.catalog.lists.suggestions import (
     ProposedEntry,
@@ -182,18 +189,32 @@ def _by_entry(
 def replace_lists(connection: sqlite3.Connection, plan: Replacement) -> None:
     """Replace the lists as planned, and be done with the proposal."""
     for list_name in LIST_NAMES:
-        connection.executemany(
-            "UPDATE list_entries SET description = ? WHERE id = ?",
-            [(text, entry_id) for entry_id, text in plan.described[list_name]],
-        )
+        for entry_id, text in plan.described[list_name]:
+            say(connection, entry_id, text, CURATOR)
         connection.executemany(
             "UPDATE list_entries SET listed = 0 WHERE id = ?",
             [(entry_id,) for entry_id in plan.removed[list_name]],
         )
         for one in plan.added[list_name]:
-            add_entry(connection, list_name, one.name, description=one.description)
+            _add(connection, list_name, one)
     forget_unlisted(connection)
     connection.execute(
         "INSERT INTO list_proposal (one, proposal, confirmed) VALUES (1, NULL, 1)"
         " ON CONFLICT (one) DO UPDATE SET proposal = NULL, confirmed = 1"
+    )
+
+
+def _add(connection: sqlite3.Connection, list_name: ListName, one: Chosen) -> None:
+    starter = find_starter(list_name, one.name)
+    if starter is not None:
+        add_starter_entry(connection, list_name, starter, one.description)
+        return
+    # The user read it, and wants it in the list that shows in this language.
+    add_entry(
+        connection,
+        list_name,
+        one.name,
+        language=shown_language(connection),
+        origin=CURATOR,
+        description=one.description,
     )

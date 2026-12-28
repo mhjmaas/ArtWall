@@ -11,7 +11,7 @@ from artwall.artworks.search_text import search_paths
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.files.table import StoredFile, add_files
-from artwall.catalog.lists.ids import EntryIds
+from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import next_number, style_of, update_names
 from artwall.catalog.records import delete_works
 

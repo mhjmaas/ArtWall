@@ -5,10 +5,31 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 
 # Among the styles, null stands for the works without one.
 _COLUMNS = ("styles", "tags", "collections")
+
+
+@dataclass(frozen=True)
+class EntriesToFilter:
+    """The styles, tags, and collections to filter by, by their IDs. None is for a kind
+    that filters nothing, and an empty one matches nothing."""
+
+    # None among them stands for the works without a style.
+    styles: Sequence[int | None] | None = None
+    tags: Sequence[int] | None = None
+    collections: Sequence[int] | None = None
+
+
+def entries_of_search(row: sqlite3.Row) -> EntriesToFilter:
+    """Return what a saved search filters by, from its row."""
+    return EntriesToFilter(
+        styles=decode_ids(row["styles"]) or None,
+        tags=[one for one in decode_ids(row["tags"]) if one] or None,
+        collections=[one for one in decode_ids(row["collections"]) if one] or None,
+    )
 
 
 def encode_ids(ids: Iterable[int | None]) -> str:

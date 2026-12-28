@@ -17,7 +17,9 @@ from artwall.catalog.store import Catalog
 from artwall.core.addresses import from_address
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan, wait_for_initial_scan
+from support.edit_requests import save
 from support.files import make_image, put_in
+from support.language_requests import speak
 
 
 def options_of(client: TestClient) -> dict[str, Any]:
@@ -215,3 +217,32 @@ def test_options_are_prepared_at_startup_from_the_existing_catalog(
             assert prepared.wait(5)
         finally:
             scan_may_go_on.set()
+
+
+def test_options_follow_the_language(client: TestClient) -> None:
+    """With the same counts, and sorted by the names that show."""
+    save(client, {"tags": ["harbour", "autumn", "winter"], "style": "Ancient Art"})
+    save(client, {"tags": ["harbour"], "style": "Cubism"}, "Albums/Dawn.jpg")
+    english = options_of(client)
+
+    speak(client, "nl")
+
+    dutch = options_of(client)
+    assert dutch["snapshot"] == english["snapshot"] + 1
+    assert dutch["tags"] == [
+        {"name": "haven", "count": 2},
+        {"name": "herfst", "count": 1},
+        {"name": "winter", "count": 1},
+    ]
+    assert dutch["styles"] == [
+        {"name": "Kubisme", "count": 1},
+        {"name": "Kunst uit de oudheid", "count": 1},
+        {"name": None, "count": 1},
+    ]
+    choices = dutch["style_choices"]
+    assert choices == sorted(choices, key=lambda name: name.lower())
+    assert dutch["tag_choices"][0] == "haven"
+    assert set(dutch["tag_choices"]).isdisjoint({"harbour", "autumn"})
+
+    speak(client, "en")
+    assert {**options_of(client), "snapshot": 0} == {**english, "snapshot": 0}

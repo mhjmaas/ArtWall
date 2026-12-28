@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, Settings, and all of the Curator are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
+The wall, the filters, the menu, an artwork's page, editing it, the lookup, adding a picture, sending to a Frame, the first-time setup, Settings, all of the Curator, and the starter lists are in Dutch yet, and only the API can choose it. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -255,6 +255,8 @@ They stand in the Curator's notes and steps. What Artwall tells below the notes 
 | WikiArt was asked as often as it allows in an hour. | WikiArt is dit uur zo vaak gevraagd als het toestaat. |
 
 ## The starter lists
+
+These tables are for reading. Artwall takes the names and sentences from `backend/src/artwall/artworks/starter_lists.nl.toml`, and a test tells when the two differ.
 
 Styles start with a capital, as entries in a list, with small letters after that but for names. Tags have small letters.
 

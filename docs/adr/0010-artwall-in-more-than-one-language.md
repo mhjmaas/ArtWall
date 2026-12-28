@@ -38,11 +38,34 @@ A name that can differ between languages cannot tell an entry apart. So each sty
 - An ID is never used again, also not after its entry is removed. An entry that is added with the same name is another one.
 - The code above the catalog gets names and gives names. Only `catalog/` knows IDs, so what a name means is decided in one place, `catalog/lists/ids.py`.
 - A name that no list has gets an entry too, which no list shows. Otherwise a tag that a user took off could come back once its entry left the list, and a saved search would lose what it asks for. Such an entry goes when nothing points to it.
-- An entry knows which starter entry it is by its name when it is added, and keeps that when a user renames it.
+- An entry knows which starter entry it is by its name when it is added, in any language, and keeps that when a user renames it.
 - What a work has is kept by a number of the work, and not by its Artwork ID. That ID has 71 characters and changes with the file. With 50,000 works, grouping by tag took almost four times as long with it as with names in the works, and takes less than half as long with the number.
 - Names that only differ in capitals were one filter already, but for collections. The upgrade makes them one everywhere: as a user spelled it, or else as most works do. Entries of the starter lists, and those that a user made or changed, keep their spelling.
 
+## The chosen language
+
+One language counts for everybody. It is in a settings file of its own, `language.json`, because it stays when the catalog is started over (`language_choice/`). Without the file it is English.
+
+- The catalog has the language too, in one row (`shown_language`). So whoever reads a snapshot gets its names, their order, and the language from one transaction, and what is worked out for a snapshot never mixes two languages. At startup the catalog follows the file.
+- A switch raises the number of the snapshot, so all that is kept for one is worked out again, and open pages follow as after an edit. The events that they listen to tell the language.
+- A switch writes no work, because works point to entries. With 50,000 works it takes about 2 ms, and an edit about 1 ms. The filters and groups are then worked out again after either, which takes much longer.
+
+## A text for each language
+
+Each name of an entry, and each sentence about what belongs there, is a row by entry and language in `entry_texts` (structure 19), with its origin, the language that it was made from, and whether it is outdated.
+
+- **One rule for what shows**, `languages/showing.py`: the chosen language, English, any other in the order of their codes, and last a text whose language is not known. A text that was emptied in the chosen language shows as empty, and one that was emptied elsewhere is passed over.
+- **"Not known" is a language of its own**, with the code `und`. A name from a file has it, and so has every name of an older catalog but the original ones of the starter lists. A guess could hide a text behind another one, or have it translated from the wrong language.
+- **What shows is stored with the entry as well** (`name` and `description` of `list_entries`), and worked out again when a text or the language changes. So whatever reads, sorts, or counts names needs no rule. That is for entries, of which there are few, and not for the texts of works.
+- **What a name means** is decided in `find_entries`: in any language, first an entry that has it in the chosen language, then one that shows it for want of another, and then the older one. Files also follow the names from before a rename or a removal, unless an entry shows that name now.
+- **A name in a language that is not known gives way.** Once its entry has another name, it only tells files and addresses what the entry was called before, and a user can give it to a new entry. Otherwise somebody who only uses English could not use a name again after renaming its tag, which always worked.
+- **A translation becomes outdated** when the text that it was made from changes, unless a user typed it. It still shows.
+- **Two entries can show the same name**, when a translation of one is the name of another. Artwall never combines them by itself. A work or a saved search that is stored again keeps the entries that it has, also when the name alone would mean the other one.
+- **What the Curator suggested** is in the language that is chosen when the user adds it, because the user read it there.
+
 ## Considered options
+
+- **Working out in every query which name shows**, in place of storing it with the entry. Every place that reads, sorts, or counts names would need the rule, to save a switch 2 ms.
 
 - **A library.** On one small page with both languages, FormatJS added 7.6 to 15 kB, i18next 25 kB, Lingui 4.4 kB, and Paraglide 3 kB, and messages of our own 0.6 kB. The sentences that code builds are the hard part, and each library needs a function of our own for them. Lingui is the better choice once translators from outside help, because translation tools cannot read TypeScript.
 - **Sentences from the server in the chosen language.** What is stored would stay in its first language, and the server would need tools for translating as well.

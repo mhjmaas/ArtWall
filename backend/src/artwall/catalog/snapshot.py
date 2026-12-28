@@ -11,8 +11,8 @@ from itertools import count
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.codec import ARTWORK_TABLES, row_from_record
-from artwall.catalog.lists.entries import add_names_of_new_works
-from artwall.catalog.lists.ids import EntryIds
+from artwall.catalog.lists.entry_ids import EntryIds
+from artwall.catalog.lists.from_files import NamesFromFiles, add_names_of_new_works
 from artwall.catalog.lists.on_works import next_number, style_of
 from artwall.catalog.matcher import Matches
 from artwall.catalog.missing import Missing, count_missing
@@ -101,8 +101,8 @@ def stage_records(
     readable.
 
     What is stored about an artwork is copied as it is, but for the facts about its file.
-    A new one is completed first, such as with the names of the lists as a user changed
-    them, and those names get their entries."""
+    A new one is completed first, such as without the names that a user removed from the
+    lists, and its names get their entries."""
     connection.execute("DROP TABLE IF EXISTS temp.staged_artworks")
     connection.execute(
         "CREATE TEMP TABLE staged_artworks AS SELECT * FROM artworks WHERE 0"
@@ -130,7 +130,7 @@ def stage_records(
             },
         )
     add_names_of_new_works(connection, staged.new.values())
-    ids = EntryIds(connection)
+    ids = EntryIds(connection, find=NamesFromFiles(connection).find)
     for number, record in staged.new.items():
         _stage(
             connection,

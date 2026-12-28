@@ -302,10 +302,15 @@ def test_a_saved_search_waits_for_a_change_of_the_lists(
     saved = threading.Thread(target=search, args=(client, "Later"), kwargs=PICNICS)
     with closing(sqlite3.connect(path)) as other:
         other.execute("BEGIN IMMEDIATE")
-        other.execute(
+        added = other.execute(
             "INSERT INTO list_entries (list_name, name_key, name, description,"
             " curator_may_use, from_files, by_user, listed)"
             " VALUES ('tag', 'picnics', 'Picnics', '', 1, 0, 1, 1)"
+        ).lastrowid
+        other.execute(
+            "INSERT INTO entry_texts VALUES (?, 'name', 'en', 'Picnics', 'picnics',"
+            """ '{"type": "user"}', NULL, 0)""",
+            (added,),
         )
         saved.start()
         # It must not go on, which nothing tells.

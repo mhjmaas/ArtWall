@@ -21,6 +21,7 @@ from artwall.adding.saving import Saving
 from artwall.adding.waiting import PicturesToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.files.adding import ArtAdder
+from artwall.catalog.language_store import CatalogLanguage
 from artwall.catalog.store import Catalog
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
@@ -51,6 +52,9 @@ from artwall.file_names.router import create_file_name_router
 from artwall.first_setup.router import create_first_setup_router
 from artwall.first_setup.store import SetupStore
 from artwall.folder_marks.router import create_folder_mark_router
+from artwall.language_choice.choice import LanguageChoice
+from artwall.language_choice.router import create_language_router
+from artwall.language_choice.store import LanguageStore
 from artwall.lists.router import create_list_router
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.recent_results import RecentResults
@@ -144,6 +148,11 @@ def create_app(
         prepare_snapshot()
         scan_manager.announce_edit()
 
+    language = LanguageChoice(
+        LanguageStore(settings.data_dir),
+        CatalogLanguage(settings.data_dir),
+        follow_edit,
+    )
     model_store = ModelStore(
         settings.data_dir, defaults=environment_connection(settings)
     )
@@ -276,6 +285,7 @@ def create_app(
     )
     app.include_router(create_file_name_router(catalog.file_names, follow_edit))
     app.include_router(create_list_router(catalog.lists, follow_edit))
+    app.include_router(create_language_router(language))
     app.include_router(create_wikiart_router(sources, courtesy))
     app.include_router(create_source_router(sources, courtesy))
     app.include_router(create_web_search_router(web))
@@ -313,6 +323,7 @@ def create_app(
                     sources.remove_all,
                     web.settings.remove,
                     partial(courtesy.contact.set, None),
+                    language.forget,
                 ),
             )
         )

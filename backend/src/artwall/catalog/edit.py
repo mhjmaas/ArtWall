@@ -7,12 +7,22 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from typing import TypedDict, get_args
 
-from artwall.artworks.origins import USER, NameOrigins, OriginField, Origins
+from artwall.artworks.origins import (
+    FILE,
+    USER,
+    NameOrigins,
+    Origin,
+    OriginField,
+    Origins,
+)
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.entries import add_entry, find_entry
+from artwall.catalog.language import shown_language
+from artwall.catalog.lists.entries import add_entry
+from artwall.catalog.lists.spelling import by_shown_name, shown_names
 from artwall.core.text import tidy_name
+from artwall.languages.offered import NOT_KNOWN
 
 # The kind is not one of them, because it follows the folder until a user chose it.
 _SINGLE_FIELDS: tuple[OriginField, ...] = tuple(
@@ -153,33 +163,47 @@ def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
 def spelled_as_listed(
     connection: sqlite3.Connection, record: ArtworkRecord, edit: ArtworkEdit
 ) -> ArtworkEdit:
-    """Spell new tags and collections as the lists do."""
-    changes = dict(edit.changes)
-    for part, list_name, kept in (
-        ("tags", "tag", record.tags),
-        ("collections", "collection", record.collections),
-    ):
-        if part in changes:
-            changes[part] = tuple(
-                name if name in kept else _as_listed(connection, list_name, name)
-                for name in changes[part]
-            )
-    return replace(edit, changes=EditedFields(**changes))
-
-
-def _as_listed(connection: sqlite3.Connection, list_name: ListName, name: str) -> str:
-    found = find_entry(connection, list_name, name)
-    return name if found is None else found.name
+    """Give new tags and collections the names that their entries show, whichever name in
+    any language was typed."""
+    changes, origins = edit.changes, edit.origins
+    if "tags" in changes:
+        tags = shown_names(connection, "tag", changes["tags"], record.tags)
+        changes = {**changes, "tags": tuple(tags.values())}
+        origins = replace(origins, tags=by_shown_name(origins.tags, tags))
+    if "collections" in changes:
+        names = shown_names(
+            connection, "collection", changes["collections"], record.collections
+        )
+        changes = {**changes, "collections": tuple(names.values())}
+        origins = replace(
+            origins, collections=by_shown_name(origins.collections, names)
+        )
+    return ArtworkEdit(changes, origins)
 
 
 def add_to_lists(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
     """Give the style, tags, and collections of an artwork an entry in the lists.
 
-    A user saved them, so those that are new are the user's.
+    A user saved them, so those that are new are the user's. Only a name that the user
+    typed is in the language of the catalog.
     """
+    origins = record.origins
+    new: list[tuple[ListName, str, Origin]] = [
+        *(("tag", name, origins.tags.get(name, FILE)) for name in record.tags),
+        *(
+            ("collection", name, origins.collections.get(name, FILE))
+            for name in record.collections
+        ),
+    ]
     if record.style:
-        add_entry(connection, "style", record.style, by_user=True)
-    for name in record.tags:
-        add_entry(connection, "tag", name, by_user=True)
-    for name in record.collections:
-        add_entry(connection, "collection", name, by_user=True)
+        new.append(("style", record.style, origins.fields.get("style", FILE)))
+    language = shown_language(connection)
+    for list_name, name, origin in new:
+        add_entry(
+            connection,
+            list_name,
+            name,
+            language=language if origin == USER else NOT_KNOWN,
+            origin=origin,
+            by_user=True,
+        )

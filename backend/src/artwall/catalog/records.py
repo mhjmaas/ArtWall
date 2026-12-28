@@ -13,7 +13,7 @@ from artwall.catalog.codec import (
     record_from_row,
     row_from_record,
 )
-from artwall.catalog.lists.ids import EntryIds
+from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import (
     names_of_works,
     names_on_wall,
@@ -52,7 +52,7 @@ def update_record(
     number: int = connection.execute(
         f"SELECT number FROM {table} WHERE id = ?", (record.id,)
     ).fetchone()[0]
-    ids = EntryIds(connection, number)
+    ids = EntryIds.of_work(connection, number)
     values = row_from_record(record, style_of(record, ids))
     columns = ", ".join(f"{column} = :{column}" for column in values)
     connection.execute(f"UPDATE {table} SET {columns} WHERE id = :id", values)

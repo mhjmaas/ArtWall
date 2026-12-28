@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TypedDict, TypeVar, get_args
 
@@ -17,10 +18,13 @@ from artwall.artworks.name_filters import (
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
-from artwall.catalog.lists.ids import EntryIds, names_of_entries
+from artwall.artworks.starter_lists import ListName
+from artwall.catalog.lists.entry_ids import EntryIds, Own
+from artwall.catalog.lists.ids import Entry, find_entries, names_of_entries
 from artwall.catalog.lists.in_searches import (
-    decode_ids,
+    EntriesToFilter,
     encode_ids,
+    entries_of_search,
     ids_in_searches,
 )
 from artwall.catalog.schema import initialize_database
@@ -43,6 +47,15 @@ class SavedSearch(TypedDict):
     styles: list[str]
     kinds: list[ArtworkKind]
     statuses: list[StatusFilter]
+
+
+@dataclass(frozen=True)
+class StoredSearch:
+    """A saved search as users see it, with the very entries that it filters by. Two of
+    those can show the same name."""
+
+    search: SavedSearch
+    entries: EntriesToFilter
 
 
 class DuplicateSavedSearchError(ValueError):
@@ -77,48 +90,78 @@ def _values_of(value: str, allowed: tuple[T, ...]) -> list[T]:
         raise ValueError("Invalid value in saved search") from error
 
 
-def _record_from_row(row: sqlite3.Row, names: Mapping[int, str]) -> SavedSearch:
+def _stored_search(row: sqlite3.Row, names: Mapping[int, str]) -> StoredSearch:
+    entries = entries_of_search(row)
     styles = [
         NONE if one is None else filter_value("style", names[one])
-        for one in decode_ids(row["styles"])
+        for one in entries.styles or ()
     ]
-    return SavedSearch(
+    search = SavedSearch(
         name=row["name"],
         query=row["text_query"],
         folders=_string_list(row["folders"]),
-        collections=[
-            _COLLECTION + names[one] for one in decode_ids(row["collections"]) if one
-        ],
+        collections=_once(
+            _COLLECTION + names[one] for one in entries.collections or ()
+        ),
         artists=_string_list(row["artists"]),
         years=_string_list(row["years"]),
-        tags=[names[one] for one in decode_ids(row["tags"]) if one],
-        styles=styles,
+        tags=_once(names[one] for one in entries.tags or ()),
+        styles=_once(styles),
         kinds=_values_of(row["kinds"], get_args(ArtworkKind)),
         statuses=_values_of(row["statuses"], get_args(StatusFilter)),
+    )
+    return StoredSearch(search, entries)
+
+
+def _once(names: Iterable[str]) -> list[str]:
+    return list(dict.fromkeys(names))
+
+
+def _entry_ids(connection: sqlite3.Connection, name: str) -> EntryIds:
+    """Return what tells the entries that names in a saved search mean. One that is there
+    already keeps those that it has."""
+
+    def find(list_name: ListName, given: str) -> Entry | None:
+        found = find_entries(connection, list_name, [given], with_earlier=True)
+        return found.get(name_key(given))
+
+    own = connection.execute(
+        "SELECT list_name, name_key, id FROM list_entries WHERE id IN ("
+        "SELECT value FROM saved_searches, json_each(styles) WHERE saved_searches.name"
+        " = :name UNION SELECT value FROM saved_searches, json_each(tags)"
+        " WHERE saved_searches.name = :name UNION SELECT value FROM saved_searches,"
+        " json_each(collections) WHERE saved_searches.name = :name)",
+        {"name": name},
+    ).fetchall()
+    return EntryIds(
+        connection,
+        ((list_name, key, Own(entry_id)) for list_name, key, entry_id in own),
+        find,
     )
 
 
 def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str, str]:
     """Return what is stored for the styles, tags, and collections of a search: the IDs
     of their entries, each once. A name that no list has gets one too."""
-    ids = EntryIds(connection)
-    styles = [filtered_name(value) for value in search["styles"]]
-    found: dict[str, list[int | None]] = {
-        "styles": [
-            None if name is None else ids.find_or_add("style", name)
-            for name in styles
-            if name is None or name_key(name)
-        ],
-        "tags": [
-            ids.find_or_add("tag", name) for name in search["tags"] if name_key(name)
-        ],
-        "collections": [
-            ids.find_or_add("collection", value.removeprefix(_COLLECTION))
-            for value in search["collections"]
-            if name_key(value.removeprefix(_COLLECTION))
-        ],
+    ids = _entry_ids(connection, search["name"])
+
+    def entries(list_name: ListName, names: Iterable[str]) -> list[int]:
+        return [
+            one.id
+            for name in names
+            if name_key(name)
+            for one in ids.having(list_name, name)
+        ]
+
+    styles: list[int | None] = []
+    for name in map(filtered_name, search["styles"]):
+        styles += [None] if name is None else entries("style", [name])
+    collections = (value.removeprefix(_COLLECTION) for value in search["collections"])
+    return {
+        "styles": encode_ids(styles),
+        "tags": encode_ids(entries("tag", search["tags"])),
+        "collections": encode_ids(entries("collection", collections)),
     }
-    return {column: encode_ids(those) for column, those in found.items()}
 
 
 def _in_present_words(search: SavedSearch) -> SavedSearch:
@@ -156,13 +199,13 @@ class SavedSearchStore:
         """Create the catalog when it is missing, or refuse one of another version."""
         initialize_database(self.data_dir, self.db_path)
 
-    def list_from(self, connection: sqlite3.Connection) -> list[SavedSearch]:
-        """List saved searches within an existing catalog transaction."""
+    def stored(self, connection: sqlite3.Connection) -> list[StoredSearch]:
+        """Return the saved searches within an existing catalog transaction."""
         rows = connection.execute("SELECT * FROM saved_searches").fetchall()
         names = names_of_entries(connection, set().union(*ids_in_searches(connection)))
-        records = [_record_from_row(row, names) for row in rows]
         return sorted(
-            records, key=lambda record: (record["name"].casefold(), record["name"])
+            (_stored_search(row, names) for row in rows),
+            key=lambda one: (one.search["name"].casefold(), one.search["name"]),
         )
 
     def list(self) -> list[SavedSearch]:
@@ -170,7 +213,7 @@ class SavedSearchStore:
         self.initialize()
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN")
-            return self.list_from(connection)
+            return [one.search for one in self.stored(connection)]
 
     def create(self, search: SavedSearch) -> SavedSearch:
         """Create a uniquely named saved search."""
@@ -195,7 +238,7 @@ class SavedSearchStore:
                 )
             except sqlite3.IntegrityError as error:
                 raise DuplicateSavedSearchError(search["name"]) from error
-            return self.named(connection, [search["name"]])[0]
+            return self.named(connection, [search["name"]])[0].search
 
     def update(self, name: str, search: SavedSearch) -> SavedSearch:
         """Replace an existing saved search's predicate."""
@@ -212,11 +255,11 @@ class SavedSearchStore:
                     statuses = :statuses
                 WHERE name = :name
                 """,
-                {**_row_values(connection, search), "name": name},
+                {**_row_values(connection, {**search, "name": name}), "name": name},
             )
             if cursor.rowcount == 0:
                 raise SavedSearchNotFoundError(name)
-            return self.named(connection, [name])[0]
+            return self.named(connection, [name])[0].search
 
     def delete(self, name: str) -> None:
         """Delete a saved search by name."""
@@ -230,8 +273,6 @@ class SavedSearchStore:
 
     def named(
         self, connection: sqlite3.Connection, names: Sequence[str]
-    ) -> list[SavedSearch]:
+    ) -> list[StoredSearch]:
         """Return the saved searches with these names, leaving out unknown ones."""
-        return [
-            search for search in self.list_from(connection) if search["name"] in names
-        ]
+        return [one for one in self.stored(connection) if one.search["name"] in names]

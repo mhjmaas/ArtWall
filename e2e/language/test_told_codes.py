@@ -79,7 +79,7 @@ def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> N
             .map(([, one]) => String(one).split("/").at(-1))
             .filter((one) => !one.startsWith("[object"));
         const groups = Object.keys(list).filter((name) => name.startsWith("curator"));
-        return ["adding", "sending", ...groups].flatMap((group) =>
+        return ["adding", "language", "sending", ...groups].flatMap((group) =>
           Object.entries(list[group]).map(([code, values]) => ({
             code,
             values: asWritten(values),

@@ -9,17 +9,19 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName, starter_name
+from artwall.artworks.starter_lists import ListName, find_starter
+from artwall.catalog.language import shown_language
 from artwall.catalog.lists.in_searches import ids_in_searches, replace_in_searches
-from artwall.core.text import tidy_name
+from artwall.catalog.lists.texts import EntryTexts, add_texts, text_to_show
+from artwall.languages.offered import NOT_KNOWN
 
 
 class Entry(NamedTuple):
-    """A style, tag, or collection, as its list spells it."""
+    """A style, tag, or collection, with the name that it shows."""
 
     id: int
     name: str
@@ -27,43 +29,74 @@ class Entry(NamedTuple):
     """A list shows it, so that a user can choose it."""
 
 
+Find = Callable[[ListName, str], Entry | None]
+"""Returns the entry that a name means."""
+
+
 def find_entries(
-    connection: sqlite3.Connection, list_name: ListName, names: Iterable[str]
+    connection: sqlite3.Connection,
+    list_name: ListName,
+    names: Iterable[str],
+    *,
+    with_earlier: bool = False,
 ) -> dict[str, Entry]:
-    """Return what names mean, by their keys: the one place that decides it. Names that
-    nothing has are left out. An entry can be one that no list shows."""
+    """Return what names mean, in any language and by their keys: the one place that
+    decides it. Names that nothing has are left out. An entry can be one that no list
+    shows.
+
+    When a name means two entries, one that a list shows goes first, then the one that has
+    the name in the language of the catalog, then one that shows it for want of another,
+    and then the older one.
+
+    A name whose language is not known no longer shows once the entry has another one. It
+    only tells what the entry was called before, so a user can give it to a new entry.
+    With_earlier finds the entry by such a name too, for what still asks for it."""
     keys = [name_key(name) for name in names]
-    return {
-        key: Entry(entry_id, name, bool(listed))
-        for key, entry_id, name, listed in connection.execute(
-            "SELECT name_key, id, name, listed FROM list_entries WHERE list_name = ?"
-            " AND name_key IN (SELECT value FROM json_each(?))",
-            (list_name, json.dumps(keys)),
-        )
-    }
+    found: dict[str, Entry] = {}
+    for key, entry_id, name, listed in connection.execute(
+        "SELECT one.name_key, id, name, listed FROM entry_texts AS one"
+        " JOIN list_entries AS entry ON id = entry_id"
+        " WHERE one.name_key IN (SELECT value FROM json_each(:keys))"
+        " AND part = 'name' AND list_name = :list_name"
+        " AND (:with_earlier OR language != :not_known"
+        " OR one.name_key = entry.name_key)"
+        " ORDER BY listed DESC, language = :chosen DESC,"
+        " one.name_key = entry.name_key DESC, id",
+        {
+            "keys": json.dumps(keys),
+            "list_name": list_name,
+            "with_earlier": with_earlier,
+            "not_known": NOT_KNOWN,
+            "chosen": shown_language(connection),
+        },
+    ):
+        found.setdefault(key, Entry(entry_id, name, bool(listed)))
+    return found
 
 
 def find_ids(
     connection: sqlite3.Connection, list_name: ListName, names: Iterable[str]
 ) -> list[int]:
-    """Return the IDs of the entries that names mean."""
-    return [one.id for one in find_entries(connection, list_name, names).values()]
+    """Return the IDs of the entries that names in a filter mean."""
+    found = find_entries(connection, list_name, names, with_earlier=True)
+    return list(dict.fromkeys(one.id for one in found.values()))
 
 
 def insert_entry(
     connection: sqlite3.Connection,
     list_name: ListName,
-    name: str,
+    texts: EntryTexts,
     *,
     listed: bool,
-    description: str = "",
     curator_may_use: bool = False,
     from_files: bool = False,
     by_user: bool = False,
 ) -> int:
-    """Add an entry with a name that no other one of the list has, and return its ID.
-    The database never gives an ID twice."""
-    name = tidy_name(name)
+    """Add an entry with its names and sentences, and return its ID. The database never
+    gives an ID twice."""
+    chosen = shown_language(connection)
+    name = text_to_show(texts.names, chosen)
+    starters = (find_starter(list_name, one.text) for one in texts.names.values())
     entry_id = connection.execute(
         "INSERT INTO list_entries (list_name, name_key, name, description,"
         " curator_may_use, from_files, by_user, starter, listed)"
@@ -72,23 +105,24 @@ def insert_entry(
             list_name,
             name_key(name),
             name,
-            description,
+            text_to_show(texts.sentences, chosen),
             curator_may_use,
             from_files,
             by_user,
-            starter_name(list_name, name),
+            next((one.id for one in starters if one), None),
             listed,
         ),
     ).lastrowid
     if entry_id is None:
         raise sqlite3.DatabaseError("The new entry has no ID")
+    add_texts(connection, entry_id, texts)
     return entry_id
 
 
 def names_of_entries(
     connection: sqlite3.Connection, entry_ids: Iterable[int]
 ) -> dict[int, str]:
-    """Return the names of some entries by their IDs."""
+    """Return the names that some entries show, by their IDs."""
     return dict(
         connection.execute(
             "SELECT id, name FROM list_entries"
@@ -98,44 +132,22 @@ def names_of_entries(
     )
 
 
-class EntryIds:
-    """Tells the IDs of names that are stored now, each looked up once.
-
-    For a work that is stored again, a name first means the entry that the work has."""
-
-    def __init__(self, connection: sqlite3.Connection, work: int | None = None) -> None:
-        """Take the number of the work, or None for new ones."""
-        self._connection = connection
-        self._ids: dict[tuple[ListName, str], int] = {}
-        if work is not None:
-            self._ids = {
-                (list_name, key): entry_id
-                for list_name, key, entry_id in connection.execute(
-                    "SELECT list_name, name_key, id FROM list_entries WHERE id IN ("
-                    "SELECT entry_id FROM artwork_entries WHERE work = :work"
-                    " UNION SELECT style_id FROM artworks WHERE number = :work"
-                    " UNION SELECT style_id FROM missing_artworks"
-                    " WHERE number = :work)",
-                    {"work": work},
-                )
-            }
-
-    def find_or_add(self, list_name: ListName, name: str) -> int:
-        """Return the ID of the entry with this name. A new name gets an entry that no
-        list shows, so whoever wants it listed does that first."""
-        key = (list_name, name_key(name))
-        if key not in self._ids:
-            found = find_entries(self._connection, list_name, [name]).get(key[1])
-            self._ids[key] = (
-                insert_entry(self._connection, list_name, name, listed=False)
-                if found is None
-                else found.id
-            )
-        return self._ids[key]
+def keys_of_entries(
+    connection: sqlite3.Connection, list_name: ListName, names: dict[int, str]
+) -> dict[int, str]:
+    """Return a key for each entry of a list by its name, which no other one has. Where
+    two show the same name, the one that the name does not mean gets its ID too."""
+    keys = {entry_id: name_key(name) for entry_id, name in names.items()}
+    if len(set(keys.values())) < len(keys):
+        meant = find_ids(connection, list_name, names.values())
+        for entry_id in keys.keys() - set(meant):
+            keys[entry_id] += f"~{entry_id}"
+    return keys
 
 
 def go_on_as(connection: sqlite3.Connection, old: int, new: int) -> None:
-    """Let everything that points to an entry point to another one, and forget it.
+    """Let everything that points to an entry point to another one, and forget it with its
+    texts.
 
     A work that has both keeps the first of the two, with its origin. One that has either
     forgets that the other was taken off."""
@@ -167,6 +179,7 @@ def go_on_as(connection: sqlite3.Connection, old: int, new: int) -> None:
     )
     replace_in_searches(connection, old, new)
     connection.execute("DELETE FROM list_entries WHERE id = ?", (old,))
+    connection.execute("DELETE FROM entry_texts WHERE entry_id = ?", (old,))
 
 
 def forget_unlisted(connection: sqlite3.Connection) -> None:
@@ -183,4 +196,7 @@ def forget_unlisted(connection: sqlite3.Connection) -> None:
         " AND NOT EXISTS (SELECT 1 FROM missing_artworks"
         " WHERE style_id = list_entries.id)",
         (json.dumps(list(in_searches)),),
+    )
+    connection.execute(
+        "DELETE FROM entry_texts WHERE entry_id NOT IN (SELECT id FROM list_entries)"
     )

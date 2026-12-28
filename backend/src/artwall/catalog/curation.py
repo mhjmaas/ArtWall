@@ -7,7 +7,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Literal
 
-from artwall.artworks.origins import FILE, Origin, OriginField, Origins
+from artwall.artworks.origins import CURATOR, FILE, Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate, CurationStatus
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
@@ -32,7 +32,6 @@ def without_a_match(earlier: CurationStatus) -> CurationStatus:
 # The keys of the names that the Curator may not use, by list.
 SwitchedOff = Mapping[ListName, Collection[str]]
 Value = str | int
-CURATOR = Origin("curator")
 
 
 @dataclass(frozen=True)

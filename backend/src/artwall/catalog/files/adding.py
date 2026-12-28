@@ -16,6 +16,7 @@ from typing import Protocol
 from artwall.art_root.file_names import title_fallback
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
+from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.catalog.edit import (
     ArtworkEdit,
@@ -37,14 +38,15 @@ from artwall.catalog.folder_marks import (
     read_marks,
     set_mark,
 )
-from artwall.catalog.lists.changes import tags_following_lists
-from artwall.catalog.lists.entries import add_entry, add_names_in_use
+from artwall.catalog.lists.entries import add_entry
+from artwall.catalog.lists.from_files import add_names_in_use, tags_following_lists
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
 from artwall.catalog.queue.entries import tidy, was_started
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
+from artwall.languages.offered import NOT_KNOWN
 
 
 class AlreadyThereError(Exception):
@@ -256,7 +258,14 @@ def _hang_new(
     work = _finished(with_changes(work, spelled_as_listed(connection, work, edit)))
     for tag in work.tags:
         if tag not in work.origins.tags:
-            add_entry(connection, "tag", tag, from_files=True)
+            add_entry(
+                connection,
+                "tag",
+                tag,
+                language=NOT_KNOWN,
+                origin=FILE,
+                from_files=True,
+            )
     add_to_lists(connection, work)
     hang(connection, work, mark)
     _take_missing_copies(connection, work)

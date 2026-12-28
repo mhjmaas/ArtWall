@@ -138,6 +138,24 @@ def test_every_message_has_a_row_with_both_languages_and_its_place(
     assert (options["English"], options["Translation"]) == ("Art folder", "Kunstmap")
 
 
+def test_the_starter_lists_have_a_row_for_each_name_and_each_sentence(
+    tmp_path: Path,
+) -> None:
+    rows = made_from_the_real_ones(tmp_path)
+
+    name = rows["starter lists: styles.Baroque.name"]
+    assert (name["English"], name["Translation"]) == ("Baroque", "Barok")
+    assert name["Where"] == "Starter lists › styles › Baroque › name"
+    assert name["About"] == "A name in the list of styles."
+    sentence = rows["starter lists: tags.harbour.sentence"]
+    assert sentence["Translation"] == (
+        "Schepen aan een kade, een haven of een havenstad."
+    )
+    assert sentence["About"] == "What belongs in the tag “harbour”, in Settings."
+    of_lists = [one for one in rows if one.startswith("starter lists: ")]
+    assert len(of_lists) == 2 * (43 + 59)
+
+
 def made_from_the_real_ones(tmp_path: Path) -> dict[str, Row]:
     path = tmp_path / "nl.xlsx"
     ran = run(ROOT, "nl", "--to", str(path))

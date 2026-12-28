@@ -9,6 +9,7 @@ from fastapi.testclient import TestClient
 from artwall.core.codes import told
 from artwall.curator.lists.proposing import ListProposing
 from artwall.curator.task import TaskLimits
+from support.language_requests import speak
 from support.proposing import (
     LOOK_AT_SIGNAC,
     confirmed,
@@ -225,3 +226,42 @@ def test_once_lists_were_confirmed_it_only_suggests_what_they_lack(
         "collections": [],
     }
     assert client.get("/api/lists").json() == before
+
+
+def test_the_starter_entries_in_it_are_in_the_language_of_the_lists(
+    client: TestClient, scripts: list[Script]
+) -> None:
+    """Whichever name the Curator gives them. Using them brings all of their names."""
+    client.delete("/api/lists/tags/unused").raise_for_status()
+    speak(client, "nl")
+    scripts.append(
+        Script(
+            turns=[
+                LOOK_AT_SIGNAC,
+                proposing(
+                    tags=[
+                        {**entry("harbour"), "what_belongs_here": ""},
+                        entry("Haven"),
+                        entry("landschap"),
+                    ]
+                ),
+            ]
+        )
+    )
+    start(client)
+    finished(client)
+
+    waiting = proposal(client)["proposal"]
+    [haven, landscape] = waiting["tags"]
+    assert (haven["name"], haven["starter"]) == ("haven", True)
+    assert haven["description"] == "Schepen aan een kade, een haven of een havenstad."
+    assert (landscape["name"], landscape["starter"]) == ("landschap", True)
+    left_out = [one["name"] for one in waiting["left_out"]["tags"]]
+    assert "avond" in left_out
+    assert {"haven", "harbour", "evening"}.isdisjoint(left_out)
+
+    confirmed(client, tags=[{key: haven[key] for key in ("name", "description")}])
+    speak(client, "en")
+    [harbour] = client.get("/api/lists").json()["tags"]
+    assert harbour["name"] == "harbour"
+    assert harbour["description"].startswith("Ships")

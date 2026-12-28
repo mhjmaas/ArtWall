@@ -28,6 +28,7 @@ from artwall.catalog.filters.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks
 from artwall.catalog.lists.entries import switched_off
+from artwall.catalog.lists.spelling import in_shown_names
 from artwall.catalog.lists.store import ListStore
 from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.matcher import match_files
@@ -454,9 +455,10 @@ class Catalog:
                 return None
             earlier = earlier_status(connection, row["id"])
             before = detailed_record(connection, row)
+            found = in_shown_names(connection, curation)
             record = apply_curation(
                 before,
-                with_known_artist(connection, curation, before, choices),
+                with_known_artist(connection, found, before, choices),
                 choices,
                 earlier=earlier,
                 switched_off=switched_off(connection),
@@ -465,8 +467,7 @@ class Catalog:
             if publish:
                 advance_snapshot(connection)
             leave_queue(connection, record.id)
-            changed = row["id"] != artwork_id
-            if changed and record.curation_status == "unable-to-match":
+            if row["id"] != artwork_id and record.curation_status == "unable-to-match":
                 # The Curator saw the picture from before its file changed.
                 add(connection, [record.id], "rest", None)
             for one in curation.suggestions:

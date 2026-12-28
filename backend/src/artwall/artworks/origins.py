@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from functools import lru_cache
 from typing import Literal
 
-OriginType = Literal["file", "user", "source", "curator"]
+# "artwall" is only for the names and sentences of the starter lists, and never for what
+# an artwork has.
+OriginType = Literal["file", "user", "source", "curator", "artwall"]
 OriginField = Literal["title", "artist", "year", "style", "kind", "description"]
 NameOrigins = Mapping[str, "Origin"]
 
@@ -28,6 +32,24 @@ class Origin:
 
 FILE = Origin("file")
 USER = Origin("user")
+CURATOR = Origin("curator")
+ARTWALL = Origin("artwall")
+
+
+# Few origins stand in very many places.
+@lru_cache(maxsize=10_000)
+def origin_text(origin: Origin) -> str:
+    """Return an origin as the catalog keeps it."""
+    return json.dumps(origin.as_dict())
+
+
+@lru_cache(maxsize=10_000)
+def origin_from(text: str) -> Origin:
+    """Return an origin that the catalog kept."""
+    try:
+        return Origin(**json.loads(text))
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid origin in catalog") from error
 
 
 @dataclass(frozen=True)

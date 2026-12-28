@@ -9,6 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 
 from artwall.artworks.starter_lists import ListName
+from artwall.catalog.lists.entries import ListEntry
 from artwall.catalog.lists.proposal import (
     Chosen,
     ChosenLists,
@@ -38,9 +39,15 @@ _LISTS: dict[str, ListName] = {
 def lists_payload(lists: Lists) -> dict[str, Any]:
     """Return the lists as the API answers them."""
     return {
-        f"{list_name}s": [asdict(entry) for entry in entries]
+        f"{list_name}s": [_entry_payload(entry) for entry in entries]
         for list_name, entries in lists.items()
     }
+
+
+def _entry_payload(entry: ListEntry) -> dict[str, Any]:
+    payload = asdict(entry)
+    del payload["also_called"]  # Only what the server compares names with.
+    return payload
 
 
 def _chosen(confirmed: ConfirmInput) -> ChosenLists:

@@ -9,7 +9,7 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Part | What it is |
 | --- | --- |
 | Its page | The rules and words of the language, with the same parts as [`nl.md`](nl.md). Start here |
-| The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, and the language in `lib/language/language.ts` and `writing.ts`. The type check names what is missing. Also the starter lists with their sentences, and the options page in Home Assistant, in `home_assistant/translations/` |
+| The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, and the language in `lib/language/language.ts` and `writing.ts`. The type check names what is missing. Also the starter lists with their sentences, in `backend/src/artwall/artworks/starter_lists.nl.toml`, and the options page in Home Assistant, in `home_assistant/translations/` |
 | Small words | About 30 of the most usual ones, such as "the", "and", and "is", by which Artwall tells the language of a text |
 | Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger" |
 | Words for nobody | "Unknown", "anonymous", and "unknown artist" |
@@ -38,7 +38,7 @@ Nobody has to read TypeScript to read a translation. This makes `translations/nl
 pnpm run translations nl
 ```
 
-It has a row for every message in the browser, also those for what the server tells, and for the options page in Home Assistant. A new message is in it by itself. One with values has an example, and a row for each form that it has: "1 work" and "12 works", or with a Curator and without one. "Where" and "About" tell where it appears, from the folder of the message and the comment above it, or above the group that it is in, in `en.ts`. What nobody has read yet says "Not yet" and has a color, so a filter on "Read" shows only that.
+It has a row for every message in the browser, also those for what the server tells, one for each name and each sentence of the starter lists, and one for each text of the options page in Home Assistant. A new message is in it by itself. One with values has an example, and a row for each form that it has: "1 work" and "12 works", or with a Curator and without one. "Where" and "About" tell where it appears, from the folder of the message and the comment above it, or above the group that it is in, in `en.ts`. What nobody has read yet says "Not yet" and has a color, so a filter on "Read" shows only that.
 
 **The reader** writes the whole text again under "Better one", or a remark about it, where it can be better. A row that is fine stays as it is, and a row that they did not read is deleted, because all others count as read. Then they save or export the spreadsheet as .xlsx.
 
@@ -49,7 +49,7 @@ pnpm run translations nl --answers <the spreadsheet>
 ```
 
 1. It lists the rows with an answer, and marks the others as read in `docs/languages/read/nl.json`. A row that changed since the spreadsheet was made is not marked. Nor is one with an answer.
-2. Put each answer in the `nl.ts` or `nl.yaml` that its message names, or in the function that makes it, so that all of its forms are right. A word that changes everywhere changes in [`nl.md`](nl.md) too.
+2. Put each answer in the `nl.ts`, the `nl.yaml`, or the `starter_lists.nl.toml` that its message names, or in the function that makes it, so that all of its forms are right. A word that changes everywhere changes in [`nl.md`](nl.md) too.
 3. Run the command with the same spreadsheet again. Answers that were put in as they were written count as read now. What was worded otherwise stays unread, for the next spreadsheet.
 4. Commit the file with what was read, together with the changes.
 
@@ -63,7 +63,7 @@ The command never writes over a spreadsheet with answers. What messages have as 
 - **Nobody is switched to it.** It appears in the list in Settings, and the changelog says so. Only a new installation starts in the language of Home Assistant.
 - **It is never taken away again,** because somebody's wall is in it.
 
-What Artwall has already follows by itself. Starter entries that still have their original name get the new one. Works that were matched before get the names of their sources with an order for translations.
+What Artwall has already follows by itself. Starter entries that still have their original name get the new one, for which the release brings an upgrade step of the catalog. Works that were matched before get the names of their sources with an order for translations.
 
 ## Later releases
 

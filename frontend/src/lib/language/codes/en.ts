@@ -111,6 +111,9 @@ export const codes: CodeWords = {
   folders: {
     "folder-not-there": () => "This folder is not in your art folder.",
   },
+  language: {
+    "language-not-offered": "Artwall does not have this language.",
+  },
   "starting-over": {
     "catalog-not-copied":
       "Artwall could not save a copy of your catalog, so it did not start over. Your catalog, settings and keys are as they were. The disk may be full.",
