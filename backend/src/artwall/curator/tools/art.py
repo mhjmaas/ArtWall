@@ -41,7 +41,10 @@ ArtworkId = Annotated[str, Field(max_length=2_000)]
 
 
 def saw(workbench: Workbench, records: Iterable[ArtworkRecord]) -> None:
-    """Keep that the task has seen these works, for a task that has to see most."""
+    """Keep that the task has seen these works, for a task that has to see most, and that
+    its model hears of them."""
+    records = list(records)
+    workbench.tells_of(records)
     for record in records:
         workbench.seen[record.id] = art_folders_of(record)
 
@@ -71,10 +74,11 @@ async def look_through_art_folders(
     ctx.deps.doing(told("looking-through-folders"))
     folders = await run_in_threadpool(ctx.deps.library.catalog.curators_art.folders)
     start = (page - 1) * FOLDER_PAGE_SIZE
+    shown = folders[start : start + FOLDER_PAGE_SIZE]
+    ctx.deps.tells_of_folders(folder["folder"] for folder in shown)
     value = {
         "folders": [
-            {"folder": folder["folder"], "works": folder["count"]}
-            for folder in folders[start : start + FOLDER_PAGE_SIZE]
+            {"folder": folder["folder"], "works": folder["count"]} for folder in shown
         ],
         "total": len(folders),
         "page": page,
@@ -143,6 +147,7 @@ async def _art(workbench: Workbench, artwork_id: str) -> ArtworkRecord:
     record = await run_in_threadpool(find, artwork_id)
     if record is None:
         raise RefusedError(NOT_THERE, NO_ART)
+    workbench.tells_of([record])
     return record
 
 

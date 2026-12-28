@@ -76,6 +76,10 @@ class Accepted:
 
     proposal: Proposal | None = None
 
+    def forget(self) -> None:
+        """Forget it, because the task starts again."""
+        self.proposal = None
+
 
 def _works(count: int) -> str:
     return f"{count:,} work{'s' if count != 1 else ''}"
@@ -236,6 +240,8 @@ def propose_lists_tool(
         have looked into folders that together hold most of the art."""
         catalog = ctx.deps.library.catalog
         folders = await run_in_threadpool(catalog.curators_art.folders)
+        # What it is told of its lists can name any of them.
+        ctx.deps.tells_of_folders(folder["folder"] for folder in folders)
         coverage = coverage_of(folders, ctx.deps.seen)
         if not coverage.most:
             raise RefusedError(NOT_ACCEPTED, _not_yet(coverage))

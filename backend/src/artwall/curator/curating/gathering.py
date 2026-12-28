@@ -74,6 +74,7 @@ async def gathered(workbench: Workbench, artwork_id: str, choices: Choices) -> E
     if record is None or stored is None:
         raise NoArtworkError(artwork_id)
     workbench.artwork_id = record.id  # A scan can have given it another one since.
+    workbench.tells_of([record])
     looks_up = "details" in choices.parts
     gathering = _Gathering(workbench, record)
     await gathering.read()

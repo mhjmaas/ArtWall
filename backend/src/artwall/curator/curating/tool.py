@@ -42,9 +42,18 @@ CHECK_YOUR_NOTES = (
 
 @dataclass
 class Saved:
-    """What the tool accepted for the work of its task, saved once that ends."""
+    """What the tool accepted for the work of its task, saved once that ends, and what it
+    keeps between two saves."""
 
     curation: Curation | None = None
+    questions: Questions = field(default_factory=Questions)
+    late: dict[str, object] = field(default_factory=dict)
+    """What the source of a match told only while saving. It does not tell that again,
+    so the next answer has it, whatever that is."""
+
+    def forget(self) -> None:
+        """Forget all of it, because the task starts again."""
+        self.curation, self.questions, self.late = None, Questions(), {}
 
     def needs_wikiart(self, is_looked_up: bool) -> bool:
         """Tell whether a work needs WikiArt after a task that could not ask it: it was
@@ -65,10 +74,6 @@ class _Saving:
     artwork_id: str
     saved: Saved
     choices: Choices
-    questions: Questions = field(default_factory=Questions)
-    late: dict[str, object] = field(default_factory=dict)
-    """What the source of a match told only while saving. It does not tell that again,
-    so the next answer has it, whatever that is."""
 
     async def save(self, ctx: RunContext[Workbench], given: Given) -> Answer:
         """Keep the details, or tell what is wrong with them or has to come first."""
@@ -81,7 +86,7 @@ class _Saving:
             self.saved.curation = None
             ctx.deps.is_over = True
             raise
-        late, self.late = self.late, {}
+        late, self.saved.late = self.saved.late, {}
         assert isinstance(answer.value, dict)  # Every answer here is one.
         return replace(answer, value={**answer.value, **late})
 
@@ -92,7 +97,7 @@ class _Saving:
         workbench.doing(told("saving-details"))
         match = await match_in(workbench, work, given)
         if match:
-            self.late = match.late
+            self.saved.late = match.late
         details = await checked(workbench, work, given, match)
         gives_up = work.is_looked_up and match is None
         # By the ID that it has now, by which the requests were noted: a scan can have
@@ -105,7 +110,7 @@ class _Saving:
         # Near its end a task keeps what it gets, because it could end with nothing.
         question: dict[str, object] = {}
         if workbench.can_decide(ctx.usage.requests):
-            question = self.questions.before_saving(
+            question = self.saved.questions.before_saving(
                 about, work.lists, sees_pictures=workbench.sees_pictures
             )
         if question:
@@ -121,7 +126,7 @@ class _Saving:
             return Answer({"waits": step.text}, (*again.steps, step))
         if changed:
             changed["check_your_notes"] = CHECK_YOUR_NOTES
-        asked = self.questions.after_saving(about)
+        asked = self.saved.questions.after_saving(about)
         return Answer(
             {"saved": KEPT, **changed, **asked, **new},
             (
@@ -138,6 +143,7 @@ class _Saving:
         stored = await run_in_threadpool(catalog.find, self.artwork_id)
         if known is None or stored is None or stored.kind != "art":
             raise RefusedError(NOT_ACCEPTED, NO_WORK)
+        workbench.tells_of([known])
         lists = await run_in_threadpool(catalog.lists.lists)
         return Work(known, stored, self.choices, lists)
 

@@ -8,6 +8,7 @@ import json
 from fastapi.testclient import TestClient
 
 from artwall.curator.lists.task import proposing_task
+from artwall.curator.lists.tool import Accepted
 from support.curating import CHOSEN, curated, details
 from support.curator_runs import artwork_id
 from support.fake_tavily import Tavily, tavily_page
@@ -74,6 +75,6 @@ def test_a_page_with_instructions_changes_nothing_else(
 
 
 def test_suggesting_lists_never_gets_the_web() -> None:
-    task = proposing_task([])
+    task = proposing_task(Accepted())
     assert not {"search_web", "read_web_page", "name_web_work"} & set(task.tools)
     assert "search the web" not in json.dumps(task.goal).lower()

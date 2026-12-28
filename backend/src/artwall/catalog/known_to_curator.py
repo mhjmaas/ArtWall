@@ -41,6 +41,12 @@ def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:
     known = replace(
         record, places=tuple(places), relative_path=paths[0] if paths else ""
     )
+    known = replace(
+        known,
+        names_read={
+            field: path for field, path in record.names_read.items() if may_know(field)
+        },
+    )
     if not may_know("title"):
         known = _with_title(known, told)
     if not may_know("artist"):
@@ -48,6 +54,15 @@ def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:
     if not may_know("year"):
         known = replace(known, year=told.year if told else None)
     return known
+
+
+def files_told_by(known: ArtworkRecord) -> set[str]:
+    """Return the files whose names or folders are in what the Curator knows of a work:
+    those that it has, and those that told its details."""
+    told = {
+        path for field, path in known.names_read.items() if told_by_file(known, field)
+    }
+    return told | {place.relative_path for place in known.places}
 
 
 def _with_title(record: ArtworkRecord, told: NamedWork | None) -> ArtworkRecord:

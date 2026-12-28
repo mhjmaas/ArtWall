@@ -67,8 +67,8 @@ Fixed:
 - Opening an artwork right after scrolling the wall keeps its address, so reloading and
   going back lead to that artwork again.
 - Going through the first-time setup quickly no longer jumps back to an earlier step.
-- A picture that you mark as an AI image while Artwall looks it up for the Curator no longer
-  goes to the model.
+- A picture that you mark as an AI image or Other while the Curator works no longer goes to its
+  model from then on, and neither does the name of a folder that you mark so.
 
 ## 0.5.1
 

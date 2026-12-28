@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +22,7 @@ from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition, all_of, any_of
 from artwall.catalog.folder_marks import OWN_KIND, mark_of, read_marks
-from artwall.catalog.known_to_curator import MarkIn, known_to_curator
+from artwall.catalog.known_to_curator import MarkIn, files_told_by, known_to_curator
 from artwall.catalog.lists.ids import find_entries
 from artwall.catalog.lists.on_works import EntriesInRow
 from artwall.catalog.queries import (
@@ -91,6 +91,26 @@ class CuratorsArt:
                 summarize_matches(connection, matching).count,
             )
 
+    def hides(
+        self, works: Mapping[str, Collection[str]], folders: Collection[str]
+    ) -> bool:
+        """Tell whether a user hid any of this from the Curator since: a work, by its
+        ID with the files that told its details, or a folder. A deleted work counts."""
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute("BEGIN")
+            mark_in = _marks(connection)
+            kinds = _kinds(connection, works)
+            for artwork_id, files in works.items():
+                if kinds.get(artwork_id) != "art":
+                    return True
+                outside = {one for one in files if mark_in(parent_of(one)) != "art"}
+                if outside and not outside <= _files_known(connection, artwork_id):
+                    return True
+            others = {folder for folder in folders if mark_in(folder) != "art"}
+            known = _folders(connection) if others else []
+            return not others <= {one["folder"] for one in known}
+
     def folders(self) -> list[FolderSection]:
         """Return the folders that directly hold art and count as art, in the order of
         the wall, with their number of works.
@@ -112,6 +132,32 @@ class CuratorsArt:
 def _marks(connection: sqlite3.Connection) -> MarkIn:
     marks = read_marks(connection)
     return lru_cache(maxsize=None)(lambda folder: mark_of(folder, marks))
+
+
+def _kinds(
+    connection: sqlite3.Connection, artwork_ids: Iterable[str]
+) -> dict[str, str]:
+    """Return the kinds of works by their IDs, or by former ones, also of missing ones."""
+    ids = list(artwork_ids)
+    kinds = dict(
+        connection.execute(
+            "SELECT id, kind FROM artworks WHERE id IN (SELECT value FROM json_each(:ids))"
+            " UNION ALL SELECT id, kind FROM missing_artworks"
+            " WHERE id IN (SELECT value FROM json_each(:ids))",
+            {"ids": json.dumps(ids)},
+        ).fetchall()
+    )
+    for former_id in set(ids) - kinds.keys():
+        if row := find_row(connection, former_id):
+            kinds[former_id] = row["kind"]
+    return kinds
+
+
+def _files_known(connection: sqlite3.Connection, artwork_id: str) -> set[str]:
+    """Return the files of a work that the Curator may know now."""
+    row = find_row(connection, artwork_id)
+    known = [] if row is None else _read(connection, [row["id"]])
+    return {path for work in known for path in files_told_by(work)}
 
 
 def _read(connection: sqlite3.Connection, ids: Sequence[str]) -> list[ArtworkRecord]:
