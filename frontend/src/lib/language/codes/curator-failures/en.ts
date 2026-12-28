@@ -58,7 +58,7 @@ export const curatorReasons: WordsOf<"curator-reasons"> = {
     `You read ${number(pages)} pages in this task, which is all that you can.`,
   "site-refuses": ({ site }) => `${site} lets Artwall read nothing.`,
   "site-busy": ({ site }) => `${site} is busy.`,
-  // Only in steps from before 0.4.0.
+  /** Only in steps from before 0.4.0. */
   "source-off-then": ({ source }) => `${source} is switched off.`,
   "result-of-wikiart":
     "This result is from WikiArt itself, so it has its description already.",

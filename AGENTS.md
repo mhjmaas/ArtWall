@@ -46,7 +46,7 @@ Artwall speaks English and Dutch. No sentence for users is written in a componen
 | `home_assistant/` | The Home Assistant app: its configuration, documentation, and changelog. `repository.yaml` at the root lets Home Assistant find it | YAML, Markdown |
 | `Dockerfile`, `compose.yaml` | The image that runs in Docker and as the app; `.github/workflows/` tries and publishes it | — |
 | `docs/` | How to use Artwall, how it works, developing it, its design by part, its languages, and its API; ADRs and agent docs. `README.md` only introduces and installs: details go here | Markdown |
-| `scripts/` | Development helpers, such as building the frontend only when it changed | JavaScript (Node) |
+| `scripts/` | Development helpers, such as building the frontend only when it changed, and running its modules in Node; in `scripts/translations/` the spreadsheet with all translations, for whoever reads them, and taking in their answers | JavaScript (Node), Python |
 | `reference/` | `ha-framedeck`, linked from the sibling repository; not part of Artwall | — |
 
 The backend's packages in `backend/src/artwall/`, from top to bottom. A package imports only packages below it, and packages on one row do not import each other. The import-linter contract in `backend/pyproject.toml` is the source of truth.

@@ -8,32 +8,21 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
-FRONTEND = Path(__file__).parents[2] / "frontend"
+MODULES = Path(__file__).parents[2] / "scripts" / "frontend-modules.mjs"
 
 RUN = """
-import { createServer } from "vite";
-const server = await createServer({
-  server: { middlewareMode: true, hmr: false, ws: false, watch: null },
-  optimizeDeps: { noDiscovery: true },
-  appType: "custom",
-  logLevel: "error",
-});
-try {
-  const load = (path) => server.ssrLoadModule(path);
-  const answer = await (async () => { %s })();
-  console.log(JSON.stringify(answer));
-} finally {
-  await server.close();
-}
+const { withFrontend } = await import(%s);
+const answer = await withFrontend(async (load) => { %s });
+console.log(JSON.stringify(answer));
 """
 
 
 def run_in_frontend(script: str) -> Any:
     """Run the body of a function in JavaScript, which can load("/src/…") a module, and
     return what it returns."""
+    code = RUN % (json.dumps(MODULES.as_uri()), script)
     ran = subprocess.run(
-        ["node", "--input-type=module", "--eval", RUN % script],
-        cwd=FRONTEND,
+        ["node", "--input-type=module", "--eval", code],
         capture_output=True,
         text=True,
         timeout=50,

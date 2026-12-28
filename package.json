@@ -14,7 +14,8 @@
     "test:e2e": "node scripts/build-frontend-if-changed.mjs && uv run --project e2e pytest e2e",
     "preview": "pnpm run build && pnpm --dir frontend preview",
     "package": "pnpm run build && uv build backend",
-    "typecheck": "pnpm --dir frontend typecheck"
+    "typecheck": "pnpm --dir frontend typecheck",
+    "translations": "uv run --project e2e python -m scripts.translations"
   },
   "devDependencies": {
     "concurrently": "^10.1.0"

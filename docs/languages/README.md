@@ -9,7 +9,7 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Part | What it is |
 | --- | --- |
 | Its page | The rules and words of the language, with the same parts as [`nl.md`](nl.md). Start here |
-| The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, and the language in `lib/language/language.ts` and `writing.ts`. The type check names what is missing. Also the starter lists with their sentences, and the options page in Home Assistant |
+| The text | Every message of the interface and of Artwall's own sentences: an `nl.ts` beside each `en.ts` in `frontend/src/`, and the language in `lib/language/language.ts` and `writing.ts`. The type check names what is missing. Also the starter lists with their sentences, and the options page in Home Assistant, in `home_assistant/translations/` |
 | Small words | About 30 of the most usual ones, such as "the", "and", and "is", by which Artwall tells the language of a text |
 | Words around an artist's name | "Follower of", "workshop of", "after", "attributed to", "the Elder", and "the Younger" |
 | Words for nobody | "Unknown", "anonymous", and "unknown artist" |
@@ -27,8 +27,35 @@ Try them on about 20 texts of Wikipedia, together with the lists of all other la
 
 ## Who reads it
 
-- **Somebody who speaks it natively reads all of it** before its first release, in a spreadsheet with the English, the translation, where it appears, and an empty column for a better one. They also click through a trial version, because a word can be right in a table and wrong on a button.
+- **Somebody who speaks it natively reads all of it** before its first release, in [a spreadsheet](#reading-it-in-a-spreadsheet) with the English, the translation, where it appears, and an empty column for a better one. They also click through a trial version, because a word can be right in a table and wrong on a button.
 - **The same reader judges about ten texts each from two or more models.** The guide says what they thought, with the date. A bad result does not stop the language, because the interface and the names from sources work without a model. The guide then says so.
+
+## Reading it in a spreadsheet
+
+Nobody has to read TypeScript to read a translation. This makes `translations/nl.xlsx`, which Numbers, Excel, and LibreOffice open:
+
+```bash
+pnpm run translations nl
+```
+
+It has a row for every message in the browser, also those for what the server tells, and for the options page in Home Assistant. A new message is in it by itself. One with values has an example, and a row for each form that it has: "1 work" and "12 works", or with a Curator and without one. "Where" and "About" tell where it appears, from the folder of the message and the comment above it, or above the group that it is in, in `en.ts`. What nobody has read yet says "Not yet" and has a color, so a filter on "Read" shows only that.
+
+**The reader** writes the whole text again under "Better one", or a remark about it, where it can be better. A row that is fine stays as it is, and a row that they did not read is deleted, because all others count as read. Then they save or export the spreadsheet as .xlsx.
+
+**Whoever puts the answers back**, by hand or as an agent, starts with this:
+
+```bash
+pnpm run translations nl --answers <the spreadsheet>
+```
+
+1. It lists the rows with an answer, and marks the others as read in `docs/languages/read/nl.json`. A row that changed since the spreadsheet was made is not marked. Nor is one with an answer.
+2. Put each answer in the `nl.ts` or `nl.yaml` that its message names, or in the function that makes it, so that all of its forms are right. A word that changes everywhere changes in [`nl.md`](nl.md) too.
+3. Run the command with the same spreadsheet again. Answers that were put in as they were written count as read now. What was worded otherwise stays unread, for the next spreadsheet.
+4. Commit the file with what was read, together with the changes.
+
+**A message counts as unread again when its English or its translation changes**, or when it moves to another folder or gets another name. What it only quotes, such as why something failed, has a row of its own and does not count.
+
+The command never writes over a spreadsheet with answers. What messages have as examples follows from the types of their values. `scripts/translations/examples.mjs` has better ones where that reads badly. When a message fails with one of its examples, the command names it and leaves that row out.
 
 ## When it is released
 
@@ -40,4 +67,4 @@ What Artwall has already follows by itself. Starter entries that still have thei
 
 ## Later releases
 
-New sentences do not wait for a reader. They are released as Claude translated them, and are marked as not read yet in the spreadsheet until somebody has read them. The app does not show that, and the changelog names the languages that have such sentences. Dutch is the exception: the owner of the project reads all of it before each release.
+New sentences do not wait for a reader. They are released as Claude translated them, and are marked as not read yet in [the spreadsheet](#reading-it-in-a-spreadsheet) until somebody has read them. The app does not show that, and the changelog names the languages that have such sentences. Dutch is the exception: the owner of the project reads all of it before each release.

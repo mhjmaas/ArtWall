@@ -40,6 +40,7 @@ Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-th
 - **A message is a text, or a function of its values.** It is a whole sentence: no component joins pieces, adds a full stop, or chooses between forms for a number. A message with a link gets a function that makes it, in `en.tsx`: `noSource: (link) => <>No source has it. {link("Add one")}.</>`.
 - **What went wrong and has a heading** is a message with a `title` and an `advice`, made by `titled({ title, advice })` of `writing.ts`, which adds the one sentence for where there is no heading. No component puts the two together.
 - **Numbers, plurals, times, days, and lists** are written by `english` and `dutch` of `lib/language/writing.ts`, inside the message. `en-GB` and `toLocaleString` are nowhere else.
+- **A comment above a message tells where it shows**, when its name does not. Whoever reads the translation sees that comment in [the spreadsheet](docs/languages/README.md#reading-it-in-a-spreadsheet), which has every message by itself.
 - **State keeps what happened, and not its words**, or they stay behind after a switch: keep an error with `asError`, and show it with `reasonOf(error, shared)`.
 - **Dutch follows [`docs/languages/nl.md`](docs/languages/nl.md).** A word that is missing there is added to it.
 

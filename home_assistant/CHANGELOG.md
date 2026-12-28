@@ -16,6 +16,8 @@ Changed:
   apart too.
 - When the Curator gives up on a work after three tries, its notes stay, with the reason below
   them until it succeeds. Before, the reason took their place.
+- The options of the app in Home Assistant are in Dutch for whoever uses Home Assistant in
+  Dutch.
 
 Fixed:
 

@@ -1,0 +1,15 @@
+configuration:
+  art_folder:
+    name: Kunstmap
+    description: >-
+      De map met je kunst. Die begint met /media, de mediamap van Home Assistant.
+      Een netwerkmap of schijf die je hebt toegevoegd onder Instellingen > Systeem >
+      Opslag, staat in /media/ met de naam erachter.
+  direct_port:
+    name: Artwall openen zonder Home Assistant
+    description: >-
+      Open Artwall ook in een eigen browsertabblad, op de poort onder Netwerk. Daar
+      is geen login: iedereen in je netwerk kan alles zien en veranderen. Geef de
+      poort ook een nummer onder Netwerk.
+network:
+  8098/tcp: Artwall in een eigen browsertabblad, zonder login

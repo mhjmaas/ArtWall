@@ -69,3 +69,23 @@ def test_every_option_is_explained(config: dict[str, Any]) -> None:
     assert words["configuration"].keys() == config["schema"].keys()
     assert words["network"].keys() == config["ports"].keys()
     assert config["options"].keys() == config["schema"].keys()
+
+
+def _paths(words: dict[str, Any], start: str = "") -> set[str]:
+    """Every place where the options page has a text."""
+    paths: set[str] = set()
+    for name, value in words.items():
+        assert value, f"{start}{name} has no text"
+        place = f"{start}{name}"
+        paths |= _paths(value, f"{place}.") if isinstance(value, dict) else {place}
+    return paths
+
+
+def test_the_options_page_has_all_of_its_texts_in_every_language() -> None:
+    files = sorted((APP / "translations").glob("*.yaml"))
+    paths = {
+        file.stem: _paths(yaml.safe_load(file.read_text("utf-8"))) for file in files
+    }
+    assert "nl" in paths
+    for language, there in paths.items():
+        assert there == paths["en"], language

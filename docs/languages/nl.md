@@ -84,6 +84,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | crop | "**Bijsnijden** tot 16:9", "Deze **uitsnede**" |
 | to add a picture, Next, Back | "Afbeelding **toevoegen**", and only "**Toevoegen**" on the button that does it. "**Volgende**", "**Terug**" |
 | new folder, no mark | "**Nieuwe map**", "Geen **markering**" |
+| media folder, network share, browser tab, in Home Assistant | "de **mediamap**", "een **netwerkmap**", "een eigen **browsertabblad**" |
 | your art folder itself | "Je **kunstmap zelf**" |
 | Saved as | "**Opgeslagen als**" |
 | It can look soft | "Daar kan het wat **onscherp** zijn" |

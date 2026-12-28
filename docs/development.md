@@ -81,6 +81,10 @@ uv run --project backend pytest backend/tests/lookup
 uv run --project e2e pytest e2e/detail/test_favorites.py
 ```
 
+## Read a translation
+
+`pnpm run translations nl` makes a spreadsheet with every text in English and in Dutch, for somebody who reads them. [Adding a language](languages/README.md#reading-it-in-a-spreadsheet) tells what to do with the answers.
+
 ## Try the Curator out
 
 This curates about 100 varied works with your own model without changing the catalog, and writes a report to `DATA_DIR/curator_trials/`. There you mark what it got right:
