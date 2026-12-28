@@ -108,7 +108,7 @@ Wikidata and the Rijksmuseum answer with the names of most well-known works and 
 - **A title for all languages** (`mul`) is in a language that is not known. Beside a title in another language it counts as English, or that other one would show in its place.
 - **A match always gives a title**, the one that Artwall showed before.
 
-**Two artists become one without asking** when a source shows that they are the same person (`catalog/lists/one_artist.py`). That cannot be undone, so in doubt they stay two:
+**Two artists become one without asking** when a source shows that they are the same person (`catalog/lists/artists/one_artist.py`). That cannot be undone, so in doubt they stay two:
 
 - **The same ID in Wikidata** shows it. Different IDs show that they are two, also with the same name. Then a work that is matched with the one does not go to the other.
 - **Exactly the name of the one, which a source has for the other,** shows it too: when Wikidata calls Hieronymus Bosch "Jheronimus Bosch" in Dutch, and the art has both. That both have one name already shows nothing. Neither does a name that two people in Wikidata have.
@@ -119,7 +119,7 @@ Wikidata and the Rijksmuseum answer with the names of most well-known works and 
 - **No name is lost.** In a language where both have one, that of a user stays, then that of the artist whom a user just chose, and otherwise that of the one who was there first. The other one still leads to the artist, from files, sources, addresses, and what a user types (`earlier_names`).
 - **A name that a user typed goes on to show**, also when nobody knew its language and the source has one in English.
 
-**A user can say that two artists are one**, or that an artist has another name (`catalog/lists/same_artist.py`). The form asks it below the artist, for every other name and not only for one that looks alike, because then "El Greco" and "Domenikos Theotokopoulos" could not be joined anywhere:
+**A user can say that two artists are one**, or that an artist has another name (`catalog/lists/artists/same_artist.py`). The form asks it below the artist, for every other name and not only for one that looks alike, because then "El Greco" and "Domenikos Theotokopoulos" could not be joined anywhere:
 
 - **The server decides which question it is,** and the answer names it: the kind, and the artists with their IDs and names. Saving works the question out again in its own transaction, and refuses an answer to another one. Otherwise a yes to a new name could make two artists one when somebody gave that name to another work meanwhile.
 - **Only different IDs in Wikidata are no question.** That a user typed both names, or that one tells of a son, keeps Artwall from combining by itself, and not the user.

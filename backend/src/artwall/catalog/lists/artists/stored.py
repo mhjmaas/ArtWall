@@ -13,7 +13,7 @@ from artwall.artworks.one_artist import (
     with_name_typed,
 )
 from artwall.artworks.search_text import name_key
-from artwall.catalog.lists.artists import is_typed
+from artwall.catalog.lists.artists.entries import is_typed
 from artwall.catalog.lists.changes import remember_lost
 from artwall.catalog.lists.ids import go_on_as
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts

@@ -36,9 +36,9 @@ from artwall.catalog.folder_marks import (
     read_marks,
     set_mark,
 )
+from artwall.catalog.lists.artists.same_artist import SameArtistChangedError
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.from_files import add_names_in_use, tags_following_lists
-from artwall.catalog.lists.same_artist import SameArtistChangedError
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
 from artwall.catalog.queue.entries import tidy, was_started

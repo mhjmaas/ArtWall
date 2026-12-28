@@ -24,7 +24,7 @@ from artwall.catalog.files.exceptions import (
     KindNotChosenError,
     KnownOtherwiseError,
 )
-from artwall.catalog.lists.same_artist import SameArtistChangedError
+from artwall.catalog.lists.artists.same_artist import SameArtistChangedError
 from artwall.editing.details import same_artist_changed
 
 logger = logging.getLogger(__name__)

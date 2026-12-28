@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from artwall.catalog.lists.same_artist import (
+from artwall.catalog.lists.artists.same_artist import (
     SameArtistQuestion,
     same_artist_question,
 )

@@ -14,8 +14,7 @@ from typing import Literal, NamedTuple
 from artwall.artworks.one_artist import names_after_yes, names_given, renamed
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import text_to_show
-from artwall.catalog.lists.ids import find_one
-from artwall.catalog.lists.stored_artist import (
+from artwall.catalog.lists.artists.stored import (
     StoredArtist,
     are_two,
     each_once,
@@ -23,6 +22,7 @@ from artwall.catalog.lists.stored_artist import (
     read_artist,
     store_artist,
 )
+from artwall.catalog.lists.ids import find_one
 from artwall.core.text import tidy_name
 
 QuestionKind = Literal["new-name", "two-artists", "own-name"]

@@ -21,7 +21,7 @@ from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType
-from artwall.catalog.lists.artists import forget_unused_artists
+from artwall.catalog.lists.artists.entries import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.ids import Entry
 from artwall.catalog.lists.in_filters import find_in_filter, values_of_entries

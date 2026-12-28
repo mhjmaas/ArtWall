@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.work_texts import showing_in
-from artwall.catalog.lists.same_artist import (
+from artwall.catalog.lists.artists.same_artist import (
     QuestionKind,
     SameArtist,
     SameArtistQuestion,

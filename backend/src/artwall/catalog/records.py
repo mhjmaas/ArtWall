@@ -16,7 +16,7 @@ from artwall.catalog.codec import (
     record_from_row,
     row_from_record,
 )
-from artwall.catalog.lists.artists import forget_unused_artists
+from artwall.catalog.lists.artists.entries import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.in_filters import values_on_works
 from artwall.catalog.lists.on_works import (

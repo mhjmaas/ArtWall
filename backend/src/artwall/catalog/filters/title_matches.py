@@ -14,7 +14,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import search_terms
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition
-from artwall.catalog.lists.artists import artists_with_word
+from artwall.catalog.lists.artists.entries import artists_with_word
 from artwall.catalog.queries import count_after, select_places
 from artwall.catalog.records import wall_records
 from artwall.catalog.saved_searches import SavedSearchStore

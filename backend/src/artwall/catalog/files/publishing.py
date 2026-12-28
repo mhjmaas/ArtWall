@@ -16,7 +16,7 @@ from artwall.catalog.folder_marks import (
     follow_moved_folders,
     keep_places_that_count,
 )
-from artwall.catalog.lists.artists import forget_unused_artists
+from artwall.catalog.lists.artists.entries import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.from_files import (
     NamesFromFiles,

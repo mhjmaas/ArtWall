@@ -19,8 +19,8 @@ from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.told_artist import ToldArtist
+from artwall.catalog.lists.artists.same_artist import SameArtist
 from artwall.catalog.lists.entries import add_entry
-from artwall.catalog.lists.same_artist import SameArtist
 from artwall.catalog.lists.spelling import by_shown_name, shown_names
 from artwall.catalog.saving.texts import TEXT_FIELDS, TextField, edited
 from artwall.core.text import tidy_name

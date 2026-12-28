@@ -25,9 +25,8 @@ from artwall.artworks.origins import Origin, origin_from
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import Text
 from artwall.artworks.told_artist import ToldArtist
-from artwall.catalog.lists.artists import forget_unused_artists
-from artwall.catalog.lists.ids import find_entries, insert_entry
-from artwall.catalog.lists.stored_artist import (
+from artwall.catalog.lists.artists.entries import forget_unused_artists
+from artwall.catalog.lists.artists.stored import (
     StoredArtist,
     are_two,
     each_once,
@@ -35,6 +34,7 @@ from artwall.catalog.lists.stored_artist import (
     read_artist,
     store_artist,
 )
+from artwall.catalog.lists.ids import find_entries, insert_entry
 from artwall.catalog.lists.texts import EntryTexts
 from artwall.catalog.texts.language import shown_language
 

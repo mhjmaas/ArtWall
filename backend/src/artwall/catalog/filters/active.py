@@ -23,7 +23,7 @@ from artwall.catalog.filters.conditions import (
     is_inside,
     is_one_of,
 )
-from artwall.catalog.lists.artists import artists_with_word, entries_with_word
+from artwall.catalog.lists.artists.entries import artists_with_word, entries_with_word
 from artwall.catalog.lists.in_filters import ids_in_filter
 from artwall.catalog.lists.in_searches import EntriesToFilter
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch

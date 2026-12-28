@@ -9,7 +9,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Query
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.lists.same_artist import SameArtistChangedError
+from artwall.catalog.lists.artists.same_artist import SameArtistChangedError
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
