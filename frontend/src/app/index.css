@@ -46,7 +46,7 @@
 @import "../features/adding/known/known.css";
 @import "../features/edit/fields/suggest.css";
 @import "../features/lookup/lookup.css";
-@import "../features/edit/found-values.css";
+@import "../features/edit/found/found-values.css";
 @import "../features/wall/menu.css";
 @import "../features/wall/menu-rows.css";
 @import "../features/lookup/sources/sources.css";

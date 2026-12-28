@@ -6,10 +6,10 @@
 import { requestValidated } from "@/lib/api";
 import { isRecord, isStringArray } from "@/lib/guards";
 import type { CompleteArtwork, SingleField } from "@/lib/completeArtwork";
-import { withName, withoutName, type KnownNames } from "./editRules";
-import type { ChangedElsewhere, Resumed } from "./editSession";
-import { draftOf, startOf, type Draft } from "./formStart";
-import type { FormValues } from "./foundValues";
+import { withName, withoutName, type KnownNames } from "@/features/edit/editRules";
+import type { ChangedElsewhere, Resumed } from "@/features/edit/editSession";
+import { draftOf, startOf, type Draft } from "@/features/edit/formStart";
+import type { FormValues } from "@/features/edit/found/foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 import { nameKey } from "@/lib/searchText";
 import { readForm, writtenForm, type StoredForm } from "./writtenForm";

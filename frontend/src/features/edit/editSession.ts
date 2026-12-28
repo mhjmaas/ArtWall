@@ -6,7 +6,7 @@ import type { AlsoCalled } from "@/lib/nameMatches";
 import { inOrder } from "@/lib/sortOrder";
 import type { KnownList, KnownNames } from "./editRules";
 import { draftOf, type Draft, type FormStart } from "./formStart";
-import { NO_FILLS, type Fill, type FormValues } from "./foundValues";
+import { NO_FILLS, type Fill, type FormValues } from "@/features/edit/found/foundValues";
 import { nameKey } from "@/lib/searchText";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
 import type { EntryChoice } from "@/lib/filterOptions";

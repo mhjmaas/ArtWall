@@ -8,7 +8,7 @@ import type {
 import type { AlsoCalled } from "@/lib/nameMatches";
 import { nameKey, tidyName } from "@/lib/searchText";
 import type { DetailValues, FormStart } from "./formStart";
-import { isFromWork, type FormValues, type FoundField } from "./foundValues";
+import { isFromWork, type FormValues, type FoundField } from "@/features/edit/found/foundValues";
 
 const FIRST_YEAR = 1;
 const LAST_YEAR = 2100;

@@ -1,7 +1,7 @@
 import { useRef, type MouseEvent } from "react";
 import { useMessages } from "@/hooks/useMessages";
 import type { ChosenResult } from "./chosenResult";
-import { messages, type EditWords } from "./messages";
+import { messages, type EditWords } from "@/features/edit/messages";
 import { pressAway } from "@/lib/pressAway";
 
 /** Tell first whether the form has anything of the result yet. */

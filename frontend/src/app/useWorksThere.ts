@@ -3,7 +3,7 @@ import { useWorksAlike } from "@/features/adding/known/useWorksAlike";
 import type { Leaving } from "@/features/adding/leaving/useLeaving";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
-import { hasMore, workInForm } from "@/features/edit/valuesOfWork";
+import { hasMore, workInForm } from "@/features/edit/found/valuesOfWork";
 import { detailPath } from "@/lib/navigation/routing";
 import type { FilterState } from "@/lib/wallState";
 

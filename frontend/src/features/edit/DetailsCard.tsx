@@ -8,10 +8,10 @@ import {
 } from "react";
 import { SearchIcon } from "@/components/icons";
 import { useMessages } from "@/hooks/useMessages";
-import type { ChosenResult } from "./chosenResult";
+import type { ChosenResult } from "@/features/edit/found/chosenResult";
 import DetailsFields from "./DetailsFields";
 import EditNotes from "./EditNotes";
-import FillBox from "./FillBox";
+import FillBox from "@/features/edit/found/FillBox";
 import { messages } from "./messages";
 import type { KindTold } from "@/lib/completeArtwork";
 import type { FolderKind } from "./folderKind";

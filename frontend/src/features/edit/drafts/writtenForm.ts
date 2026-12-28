@@ -2,14 +2,14 @@
 
 import { isKind, isOrigin, type Origin } from "@/lib/completeArtwork";
 import { isRecord, isStringArray } from "@/lib/guards";
-import type { Draft } from "./formStart";
+import type { Draft } from "@/features/edit/formStart";
 import {
   isWork,
   NO_FILLS,
   type Fill,
   type FormValues,
   type FoundIn,
-} from "./foundValues";
+} from "@/features/edit/found/foundValues";
 
 /** What is in a form, and what the user started from, to tell what they changed. */
 export interface StoredForm extends FormValues {

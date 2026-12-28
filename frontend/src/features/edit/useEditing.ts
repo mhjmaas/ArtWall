@@ -9,7 +9,7 @@ import { saveDetails, type SavedDetails } from "./api";
 import { startOf } from "./formStart";
 import { messages, type EditWords } from "./messages";
 import { useDetailsForm, type DetailsForm } from "./useDetailsForm";
-import { useDraft, type DraftOffer } from "./useDraft";
+import { useDraft, type DraftOffer } from "@/features/edit/drafts/useDraft";
 
 const TIMEOUT_MS = 45_000;
 

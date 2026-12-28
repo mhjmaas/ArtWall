@@ -10,11 +10,11 @@ import {
   resumeDraft,
   type StoredDraft,
 } from "./drafts";
-import { NO_NAMES, reviewDraft } from "./editRules";
-import type { Resumed, Session } from "./editSession";
-import { startOf } from "./formStart";
-import type { FormValues } from "./foundValues";
-import type { DetailsForm } from "./useDetailsForm";
+import { NO_NAMES, reviewDraft } from "@/features/edit/editRules";
+import type { Resumed, Session } from "@/features/edit/editSession";
+import { startOf } from "@/features/edit/formStart";
+import type { FormValues } from "@/features/edit/found/foundValues";
+import type { DetailsForm } from "@/features/edit/useDetailsForm";
 
 /** Edits from before that were never saved. */
 export interface DraftOffer {

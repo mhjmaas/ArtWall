@@ -23,7 +23,7 @@ import type { AddedPicture } from "@/features/adding/savingApi";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
-import { forgetEveryDraft } from "@/features/edit/drafts";
+import { forgetEveryDraft } from "@/features/edit/drafts/drafts";
 import { useAdding } from "./useAdding";
 import { messages } from "./language/messages";
 import { useFirstVisit } from "./useFirstVisit";

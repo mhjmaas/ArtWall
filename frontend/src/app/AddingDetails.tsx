@@ -1,12 +1,12 @@
 import type { ReactNode, Ref } from "react";
 import DetailsCard from "@/features/edit/DetailsCard";
-import type { ChosenResult } from "@/features/edit/chosenResult";
+import type { ChosenResult } from "@/features/edit/found/chosenResult";
 import {
   asBefore,
   asItsFolder,
   type FolderKind,
 } from "@/features/edit/folderKind";
-import { searchWords } from "@/features/edit/foundValues";
+import { searchWords } from "@/features/edit/found/foundValues";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
 import { messages } from "@/features/adding/language/messages";
 import type { NewWork } from "@/features/adding/useNewWork";

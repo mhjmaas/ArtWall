@@ -4,7 +4,7 @@ import type {
   Fill,
   FoundField,
   Proposal,
-} from "@/features/edit/foundValues";
+} from "@/features/edit/found/foundValues";
 import { messages } from "@/features/edit/messages";
 import { CheckIcon } from "@/components/icons";
 import { pressAway } from "@/lib/pressAway";

@@ -6,7 +6,7 @@ import {
   type Proposal,
 } from "./foundValues";
 import type { FoundResult } from "@/lib/lookupApi";
-import type { DetailsForm } from "./useDetailsForm";
+import type { DetailsForm } from "@/features/edit/useDetailsForm";
 
 /** The result that the user picked, compared with what is in the form now. */
 export interface ChosenResult {

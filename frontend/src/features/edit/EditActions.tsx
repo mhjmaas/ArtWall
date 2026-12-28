@@ -2,7 +2,7 @@ import ChangesNote from "@/components/ChangesNote";
 import LeaveQuestion from "@/components/LeaveQuestion";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import DraftQuestion from "./DraftQuestion";
+import DraftQuestion from "@/features/edit/drafts/DraftQuestion";
 import { messages } from "./messages";
 import type { EditForm } from "./useEditing";
 

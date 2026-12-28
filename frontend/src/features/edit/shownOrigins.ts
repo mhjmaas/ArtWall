@@ -4,7 +4,7 @@ import type { ShownOrigin } from "@/components/EditField";
 import type { NameField, Origin, SingleField } from "@/lib/completeArtwork";
 import { nameKey } from "@/lib/searchText";
 import type { FormStart } from "./formStart";
-import type { Fills } from "./foundValues";
+import type { Fills } from "@/features/edit/found/foundValues";
 import type { EditWords } from "./messages";
 
 const USER: Origin = { type: "user" };

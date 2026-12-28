@@ -8,7 +8,7 @@ import {
 import { requestResponse, requestValidated } from "@/lib/api";
 import { isRecord, isStringArray } from "@/lib/guards";
 import type { Language } from "@/lib/language/language";
-import type { FoundReferences } from "./foundValues";
+import type { FoundReferences } from "@/features/edit/found/foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 
 /** An artwork as it was saved, and what else saving it changed. */

@@ -1,27 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useFilterOptions } from "@/hooks/useFilterOptions";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import type { Language } from "@/lib/language/language";
 import { sharedMessages } from "@/lib/language/messages";
-import {
-  asError,
-  inWords,
-  RequestError,
-  whyRefused,
-} from "@/lib/requestErrors";
+import { asError, inWords, whyRefused } from "@/lib/requestErrors";
 import {
   refusedDetails,
   type CompleteArtwork,
   type DetailField,
 } from "@/lib/completeArtwork";
 import type { FoundResult } from "@/lib/lookupApi";
-import { nameKey } from "@/lib/searchText";
-import { addStyle } from "./api";
 import { reviewDraft, type KnownNames, type Review } from "./editRules";
 import {
   changeSession,
-  knownNames,
   newSession,
   withStart,
   type Resumed,
@@ -40,9 +31,10 @@ import {
   type FoundField,
   type FoundReferences,
   type Proposal,
-} from "./foundValues";
+} from "@/features/edit/found/foundValues";
 import { messages } from "./messages";
-import { fieldsOfWork, takeWork } from "./valuesOfWork";
+import { useNames } from "./useNames";
+import { fieldsOfWork, takeWork } from "@/features/edit/found/valuesOfWork";
 
 interface LitFields {
   fields: FoundField[];
@@ -153,19 +145,8 @@ export function useDetailsForm<Saved>({
     },
     [open],
   );
-  const loadedNames = useFilterOptions(open, snapshot);
-  // Until the options of the next snapshot have them.
-  const [addedStyles, setAddedStyles] = useState<string[]>([]);
-  const known = useMemo(() => {
-    const lists = knownNames(loadedNames);
-    const { styles } = lists;
-    const listed = new Set(styles.names.map(nameKey));
-    const added = addedStyles.filter((style) => !listed.has(nameKey(style)));
-    return {
-      ...lists,
-      styles: { ...styles, names: [...styles.names, ...added] },
-    };
-  }, [loadedNames.options, addedStyles]);
+  const names = useNames(open, snapshot);
+  const { known } = names;
   const review = useMemo(
     () => session && reviewDraft(session.start, session, known),
     [session?.start, session?.draft, session?.fills, known],
@@ -240,18 +221,12 @@ export function useDetailsForm<Saved>({
     const attempt = {};
     addingRef.current = attempt;
     try {
-      await addStyle(name);
+      await names.addStyle(name);
     } catch (error: unknown) {
-      // Someone else added it meanwhile, which is as good.
-      if (!(error instanceof RequestError && error.status === 409)) {
-        if (addingRef.current === attempt) {
-          update({ styleError: asError(error) });
-        }
-        return;
+      if (addingRef.current === attempt) {
+        update({ styleError: asError(error) });
       }
     }
-    // It is in the list either way, until the options of the next snapshot have it.
-    setAddedStyles((styles) => [...styles, name]);
   };
 
   return {
@@ -264,9 +239,9 @@ export function useDetailsForm<Saved>({
         saving: session.saving,
         failure: session.failure,
         known,
-        namesLoaded: loadedNames.options !== null,
-        namesFailed: loadedNames.error !== null,
-        retryNames: loadedNames.reload,
+        namesLoaded: names.loaded,
+        namesFailed: names.failed,
+        retryNames: names.retry,
         review,
         problems: {
           ...inWords(

@@ -11,7 +11,7 @@ import CardFoot from "@/components/CardFoot";
 import DetailPage from "./DetailPage";
 import EditActions from "@/features/edit/EditActions";
 import EditPanels from "./EditPanels";
-import { forgetDraft } from "@/features/edit/drafts";
+import { forgetDraft } from "@/features/edit/drafts/drafts";
 import FavoriteButton from "@/features/detail/FavoriteButton";
 import FavoriteProblem from "@/features/detail/FavoriteProblem";
 import OriginalProblem from "@/features/detail/OriginalProblem";

@@ -1,9 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { WayOut } from "@/features/adding/AddingLedge";
 import AddingPage from "@/features/adding/AddingPage";
 import { useCrop } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
-import { returningWork } from "@/features/adding/known/known";
 import { kindWords } from "@/features/adding/kindWords";
 import { messages as addingMessages } from "@/features/adding/language/messages";
 import type { AddedPicture } from "@/features/adding/savingApi";
@@ -24,17 +23,11 @@ import {
   moveForLookup,
   moveForStep,
 } from "@/features/detail/editMove";
-import { chosenResult } from "@/features/edit/chosenResult";
-import { resumedFrom } from "@/features/edit/drafts";
-import FillBox from "@/features/edit/FillBox";
-import {
-  draftOf,
-  startOfFile,
-  startOfReturning,
-  type FormStart,
-} from "@/features/edit/formStart";
+import { chosenResult } from "@/features/edit/found/chosenResult";
+import FillBox from "@/features/edit/found/FillBox";
+import { draftOf } from "@/features/edit/formStart";
 import { useDetailsForm } from "@/features/edit/useDetailsForm";
-import { readForm, writtenForm } from "@/features/edit/writtenForm";
+import { writtenForm } from "@/features/edit/drafts/writtenForm";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import { useChosenNote } from "@/features/lookup/useChosenNote";
 import { useLookup } from "@/features/lookup/useLookup";
@@ -46,19 +39,8 @@ import { sharedMessages } from "@/lib/language/messages";
 import type { FilterState } from "@/lib/wallState";
 import AddingDetails from "./AddingDetails";
 import { startingScreen } from "./startingScreen";
+import { startOfPicture, usePictureForm } from "./usePictureForm";
 import { useWorksThere } from "./useWorksThere";
-
-/** What the form starts with: what is stored of a missing work that comes back, or else
- * what the file tells. */
-function startOfPicture(
-  { details, known }: Pick<PictureToAdd, "details" | "known">,
-  isCropped: boolean,
-): FormStart {
-  const returning = returningWork(known, isCropped);
-  return returning
-    ? startOfReturning(returning.artwork)
-    : startOfFile(details);
-}
 
 interface AddingScreenProps {
   picture: PictureToAdd;
@@ -116,34 +98,34 @@ export default function AddingScreen({
       openRef.current = false;
     };
   }, []);
-  const { form, session, stops, begin, follow, resume, stopSaving } =
-    useDetailsForm<AddedPicture>({
-      open: true,
-      snapshot,
-      savesUnchanged: true,
-      save: (_, from) =>
-        work.save((received) => {
-          const start = startOfPicture(received, isCropped);
-          const { changes, found, language } = from(start);
-          return { changes, found, language };
-        }),
-      onSaved: (added, stillOpen) => {
-        if (!stillOpen) {
-          return;
-        }
-        if (covered || wayOut.to === "first-setup") {
+  const details = useDetailsForm<AddedPicture>({
+    open: true,
+    snapshot,
+    savesUnchanged: true,
+    save: (_, from) =>
+      work.save((received) => {
+        const start = startOfPicture(received, isCropped);
+        const { changes, found, language } = from(start);
+        return { changes, found, language };
+      }),
+    onSaved: (added, stillOpen) => {
+      if (!stillOpen) {
+        return;
+      }
+      if (covered || wayOut.to === "first-setup") {
+        onAdded(added);
+        return;
+      }
+      moveForAdded(isCropped, () => {
+        // The change waits a frame, and the page may have been left first.
+        if (openRef.current) {
           onAdded(added);
-          return;
         }
-        moveForAdded(isCropped, () => {
-          // The change waits a frame, and the page may have been left first.
-          if (openRef.current) {
-            onAdded(added);
-          }
-        });
-      },
-      onFailed: (error) => work.failed(error),
-    });
+      });
+    },
+    onFailed: (error) => work.failed(error),
+  });
+  const { form, session, stops, stopSaving } = details;
   const ownKind = form?.draft.kind || null;
   const saving = form?.saving ?? false;
   const { kept } = chosen;
@@ -159,20 +141,7 @@ export default function AddingScreen({
     ownKind,
     saving,
   });
-  // Before it is drawn, so that the right step shows from the start.
-  useLayoutEffect(() => {
-    const start = startOfPicture(picture, isCropped);
-    begin(start);
-    const before = readForm(kept?.form);
-    if (before) {
-      resume(resumedFrom(draftOf(start), before));
-    }
-  }, []);
-  // It can arrive while the user fills in the form already.
-  useEffect(
-    () => follow(startOfPicture(picture, isCropped)),
-    [picture.details, picture.known, isCropped],
-  );
+  usePictureForm(picture, isCropped, kept, details);
 
   const [onWork, setOnWork] = useState(kept?.atWork ?? false);
   // Artwall may only refuse the file once the user went on.

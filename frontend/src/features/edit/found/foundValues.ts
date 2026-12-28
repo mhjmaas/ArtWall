@@ -1,8 +1,8 @@
 /** Taking values from a found result into the form, and back out of it. */
 
 import type { DetailChanges, NameField, Origin } from "@/lib/completeArtwork";
-import { listedName, withName, type KnownNames } from "./editRules";
-import type { Draft } from "./formStart";
+import { listedName, withName, type KnownNames } from "@/features/edit/editRules";
+import type { Draft } from "@/features/edit/formStart";
 import type { FoundResult } from "@/lib/lookupApi";
 import { nameKey, wordFinder } from "@/lib/searchText";
 

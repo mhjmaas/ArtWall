@@ -1,6 +1,6 @@
 import QuestionDialog from "@/components/QuestionDialog";
 import { useMessages } from "@/hooks/useMessages";
-import { messages } from "./messages";
+import { messages } from "@/features/edit/messages";
 import type { DraftOffer } from "./useDraft";
 
 /** Asks what to do with edits from before, once the form opens again. */

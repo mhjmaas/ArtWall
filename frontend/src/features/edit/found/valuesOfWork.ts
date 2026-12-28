@@ -2,7 +2,7 @@
  * and gives each value the origin that it has there. */
 
 import type { CompleteArtwork, Origin } from "@/lib/completeArtwork";
-import { reviewDraft, type KnownNames } from "./editRules";
+import { reviewDraft, type KnownNames } from "@/features/edit/editRules";
 import {
   FOUND_FIELDS,
   addFoundName,
@@ -16,7 +16,7 @@ import {
   type FoundField,
   type Proposal,
 } from "./foundValues";
-import type { FormStart } from "./formStart";
+import type { FormStart } from "@/features/edit/formStart";
 
 /** What is in the form, with what it started from. */
 export type FormNow = FormValues & { start: FormStart };
