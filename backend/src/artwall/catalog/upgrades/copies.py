@@ -15,7 +15,7 @@ from artwall.art_root.file_names import read_file_name, title_fallback
 from artwall.artworks.periods import period_of
 from artwall.artworks.search_text import name_key, searchable, tag_entry
 from artwall.artworks.wall_order import wall_key
-from artwall.catalog.files.combining import Copy, Row, combine, status_rank
+from artwall.catalog.upgrades.combining import Copy, Row, combine, status_rank
 
 _ARTWORK_COLUMNS = """
     id TEXT PRIMARY KEY,

@@ -12,9 +12,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
-from artwall.catalog import schema, upgrades
+from artwall.catalog import schema
 from artwall.catalog.schema import STRUCTURE_VERSION
-from artwall.catalog.upgrades import (
+from artwall.catalog.upgrades import steps as upgrades
+from artwall.catalog.upgrades.steps import (
     COPY_NAME,
     OLDEST_STRUCTURE,
     CatalogStructureError,

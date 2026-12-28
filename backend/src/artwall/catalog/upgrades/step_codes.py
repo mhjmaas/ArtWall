@@ -12,7 +12,7 @@ import re
 import sqlite3
 
 from artwall.catalog.codec import ARTWORK_TABLES
-from artwall.catalog.step_reasons import REASONS
+from artwall.catalog.upgrades.step_reasons import REASONS
 from artwall.core.codes import ToldCode
 from artwall.core.known_sentences import Known, KnownSentences
 

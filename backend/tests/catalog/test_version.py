@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
-from artwall.catalog.upgrades import CatalogStructureError
+from artwall.catalog.upgrades.steps import CatalogStructureError
 from artwall.core.config import Settings
 from support.files import file_snapshot, thumbnail_folder
 

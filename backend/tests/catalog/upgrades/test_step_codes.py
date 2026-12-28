@@ -12,8 +12,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
-from artwall.catalog.step_codes import STEPS
-from artwall.catalog.step_reasons import REASONS
+from artwall.catalog.upgrades.step_codes import STEPS
+from artwall.catalog.upgrades.step_reasons import REASONS
 from artwall.core.codes import ToldCode, told
 from artwall.core.config import Settings
 from support.client import rescan

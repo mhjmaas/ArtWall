@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import json
 
-from artwall.catalog.step_codes import STEPS
-from artwall.catalog.step_reasons import REASONS
+from artwall.catalog.upgrades.step_codes import STEPS
+from artwall.catalog.upgrades.step_reasons import REASONS
 from artwall.core.codes import known_codes, told
 from support.frontend_modules import run_in_frontend
 

@@ -6,7 +6,7 @@ import sqlite3
 from pathlib import Path
 
 from artwall.catalog.lists.entries import add_starter_entries
-from artwall.catalog.upgrades import (
+from artwall.catalog.upgrades.steps import (
     OLDEST_STRUCTURE,
     refuse_newer,
     refuse_unsupported,
@@ -14,8 +14,8 @@ from artwall.catalog.upgrades import (
 )
 from artwall.core.database import connect_database
 
-# Goes up with every change to the tables, or to what their values mean. From the
-# first release on, each change needs a step in upgrades.py and a recorded catalog.
+# Goes up with every change to the tables, or to what their values mean. From the first
+# release on, each change needs a step in upgrades/steps.py and a recorded catalog.
 STRUCTURE_VERSION = 17
 
 # Of the artworks, and of those that are missing, in the same order.

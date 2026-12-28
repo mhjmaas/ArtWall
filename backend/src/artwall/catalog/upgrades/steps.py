@@ -10,10 +10,10 @@ from collections.abc import Callable, Mapping
 from contextlib import closing
 from pathlib import Path
 
-from artwall.catalog.files.upgrade import combine_copies
-from artwall.catalog.label_codes import make_labels_codes
-from artwall.catalog.note_codes import split_notes
-from artwall.catalog.step_codes import make_steps_codes
+from artwall.catalog.upgrades.copies import combine_copies
+from artwall.catalog.upgrades.label_codes import make_labels_codes
+from artwall.catalog.upgrades.note_codes import split_notes
+from artwall.catalog.upgrades.step_codes import make_steps_codes
 from artwall.core.database import save_copy
 from artwall.core.exceptions import StartError
 

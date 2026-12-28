@@ -281,7 +281,7 @@ Artwall checks what the model wants to save, whatever the model says (`curator/c
 
 Each tool tells the steps that it took, and why something did not work, each as a code with values and in English (`curator/steps.py`). The code is for users: the page makes words of it in their language, on the Curator's page while it works and under **What it did** on an artwork's page, where the steps of its latest task stay. The English goes to the model and to the log. Titles and words that were searched for stay in a step as they were then.
 
-Before there were codes, the catalog had the English sentences. The upgrade made codes of them, but only of those that a release had word for word (`catalog/step_codes.py`). Any other stays in English until the work is curated again. It also took what Artwall told out of the older notes, where both were one text (`catalog/note_codes.py`). When it is not sure, such as with a source whose name it does not know, all of it stays with the Curator's words.
+Before there were codes, the catalog had the English sentences. The upgrade made codes of them, but only of those that a release had word for word (`catalog/upgrades/step_codes.py`). Any other stays in English until the work is curated again. It also took what Artwall told out of the older notes, where both were one text (`catalog/upgrades/note_codes.py`). When it is not sure, such as with a source whose name it does not know, all of it stays with the Curator's words.
 
 ### Its queue
 
