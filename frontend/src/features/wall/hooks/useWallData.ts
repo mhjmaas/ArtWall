@@ -6,13 +6,13 @@ import {
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import { requestArtworkPage, type Artwork } from "@/lib/api";
+import type { Artwork } from "@/lib/api";
 import { asError } from "@/lib/requestErrors";
 import { groupOfFilters } from "@/lib/filterGrouping";
 import type { Grouping } from "@/lib/wallGroups";
 import { filterSearch } from "@/lib/navigation/filterParameters";
-import { createJumpPace } from "@/features/wall/lib/jumpPace";
 import { useScans } from "./useScans";
+import { useWallBatches } from "./useWallBatches";
 import {
   checkAnchor,
   followAnchor,
@@ -21,15 +21,11 @@ import {
 } from "@/lib/navigation/wallAnchor";
 import {
   batchesIn,
-  batchUrl,
-  PREFETCH,
   rangeAround,
   requestWall,
-  type PositionRange,
 } from "@/lib/navigation/wallRequest";
 import {
   artworkAt,
-  BATCH_SIZE,
   initialWallState,
   isFiltered,
   withArtwork,
@@ -39,9 +35,6 @@ import {
   type WallState,
 } from "@/lib/wallState";
 
-// A fast scroll passes many batches. Asking for a few at a time means the next
-// request is for where the wall is by then, not for everything it passed.
-const MAX_BATCH_REQUESTS = 2;
 // Words that are being typed are searched for once typing pauses.
 const TYPING_PAUSE_MS = 200;
 
@@ -66,11 +59,6 @@ export function useWallData(
   // Requests finish between renders, so they work with the latest values.
   const stateRef = useRef(state);
   const filtersRef = useRef(filters);
-  const shownRef = useRef<PositionRange>(rangeAround(anchorRef.current));
-  // Where the user may go next, which loads after what is shown.
-  const aheadRef = useRef<PositionRange | null>(null);
-  const requestsRef = useRef(new AbortController());
-  const pendingRef = useRef(new Set<number>());
   const typingRef = useRef<number | undefined>(undefined);
   // Kept for when the wall is the same again.
   const knownSectionsRef = useRef<LoadedSections | null>(null);
@@ -81,6 +69,15 @@ export function useWallData(
     stateRef.current = { ...stateRef.current, ...change };
     setState(stateRef.current);
   }, []);
+  // Loading a batch can find out that everything has to load again.
+  const reloadRef = useRef<() => void>(() => undefined);
+  const shownBatches = useWallBatches(
+    anchorRef.current,
+    stateRef,
+    filtersRef,
+    update,
+    () => reloadRef.current(),
+  );
 
   /**
    * Replace everything loaded, including the part of the wall being shown. A load
@@ -90,10 +87,7 @@ export function useWallData(
    */
   const load = useCallback(async (expected: number | null) => {
     window.clearTimeout(typingRef.current);
-    requestsRef.current.abort();
-    const requests = new AbortController();
-    requestsRef.current = requests;
-    pendingRef.current.clear();
+    const requests = shownBatches.startOver();
     update({ loading: true });
     const current: WallQuery = {
       filters: filtersRef.current,
@@ -101,7 +95,7 @@ export function useWallData(
     };
     // The anchor may be somewhere that was not shown yet.
     const numbersAt = (distance: number) => {
-      const ranges = [shownRef.current, rangeAround(anchorRef.current)];
+      const ranges = [shownBatches.shown(), rangeAround(anchorRef.current)];
       const around = ranges.flatMap(({ start, end }) =>
         batchesIn({ start: start + distance, end: end + distance }),
       );
@@ -180,20 +174,20 @@ export function useWallData(
         void load(null);
         return;
       }
-      fillRef.current();
+      shownBatches.fill();
     } catch (error: unknown) {
       if (!requests.signal.aborted) {
         // Stop the other batches, but let scrolling load again.
-        requests.abort();
-        requestsRef.current = new AbortController();
+        shownBatches.stop();
         update({
           loading: false,
           loadProblem: { of: "catalog", error: asError(error) },
         });
       }
     }
-  }, [anchorRef, update]);
+  }, [anchorRef, shownBatches, update]);
   const reload = useCallback(() => load(null), [load]);
+  reloadRef.current = () => void reload();
 
   /** Load a newly published snapshot. A load that is under way finishes first:
    * while the Curator works, there may be a next snapshot before it ever does. */
@@ -208,99 +202,13 @@ export function useWallData(
     [reload],
   );
 
-  const isAhead = (batch: number) =>
-    aheadRef.current !== null && batchesIn(aheadRef.current).includes(batch);
-
-  const loadBatch = async (batch: number) => {
-    const { signal } = requestsRef.current;
-    const previous = stateRef.current.batches.get(batch - 1)?.at(-1);
-    pendingRef.current.add(batch);
-    try {
-      const page = await requestArtworkPage(
-        batchUrl(
-          { filters: filtersRef.current, group: stateRef.current.group },
-          batch,
-          previous?.id,
-        ),
-        { signal },
-      );
-      if (signal.aborted) {
-        return;
-      }
-      pendingRef.current.delete(batch);
-      const { snapshot, total } = stateRef.current;
-      if (page.snapshot !== snapshot || page.total !== total) {
-        // Positions no longer mean the same artworks.
-        void reload();
-        return;
-      }
-      const batches = new Map(stateRef.current.batches).set(batch, page.items);
-      update({ batches, loadProblem: null });
-      fillRef.current();
-    } catch (error: unknown) {
-      if (!signal.aborted) {
-        pendingRef.current.delete(batch);
-        if (!batchesIn(shownRef.current).includes(batch) && isAhead(batch)) {
-          // Nobody waits for it yet. Once the wall gets there, it is asked for again.
-          return;
-        }
-        update({
-          loadProblem: { of: "more", error: asError(error) },
-        });
-      }
-    }
-  };
-
-  /** Request what is missing from the part of the wall being shown, and then from
-   * where the user may go next. */
-  const fill = () => {
-    const { batches, loading, total } = stateRef.current;
-    if (loading || !pace.isResting()) {
-      return;
-    }
-    const ahead = aheadRef.current ? batchesIn(aheadRef.current) : [];
-    for (const batch of [...batchesIn(shownRef.current), ...ahead]) {
-      if (pendingRef.current.size >= MAX_BATCH_REQUESTS) {
-        return;
-      }
-      const exists = batch * BATCH_SIZE < total;
-      if (exists && !batches.has(batch) && !pendingRef.current.has(batch)) {
-        void loadBatch(batch);
-      }
-    }
-  };
-  const fillRef = useRef(fill);
-  fillRef.current = fill;
-  // Dragging along the wall map jumps again and again. Load only where it rests.
-  const [pace] = useState(() => createJumpPace(() => fillRef.current()));
-
-  const showPositions = useCallback((start: number, end: number) => {
-    const before = shownRef.current;
-    const shown = { start: Math.max(0, start - PREFETCH), end: end + PREFETCH };
-    shownRef.current = shown;
-    if (shown.start >= before.end || shown.end <= before.start) {
-      pace.jumped();
-    }
-    fillRef.current();
-  }, [pace]);
-
-  /** Load the wall around a position ahead of time. */
-  const loadAhead = useCallback((position: number) => {
-    aheadRef.current = {
-      start: Math.max(0, position - PREFETCH),
-      end: position + PREFETCH,
-    };
-    fillRef.current();
-  }, []);
-
   useEffect(() => {
     void reload();
     return () => {
       window.clearTimeout(typingRef.current);
-      requestsRef.current.abort();
-      pace.stop();
+      shownBatches.end();
     };
-  }, [pace, reload]);
+  }, [shownBatches, reload]);
 
   /** Load the artworks that match the filters, around an anchor or the start. While
    * the user types, that waits for a pause. */
@@ -312,8 +220,8 @@ export function useWallData(
     filtersRef.current = next;
     setFilters(next);
     anchorRef.current = anchor;
-    shownRef.current = rangeAround(anchor);
-    aheadRef.current = null;
+    shownBatches.showAround(anchor);
+    shownBatches.forgetAhead();
     update({
       batches: new Map(),
       total: 0,
@@ -324,7 +232,7 @@ export function useWallData(
     });
     if (typing) {
       // What is on its way is for other words.
-      requestsRef.current.abort();
+      shownBatches.stop();
       update({ loading: true });
       window.clearTimeout(typingRef.current);
       typingRef.current = window.setTimeout(
@@ -353,7 +261,7 @@ export function useWallData(
     anchorRef.current = anchor;
     if (loading) {
       // What is on its way may be for another part of the wall.
-      shownRef.current = rangeAround(anchor);
+      shownBatches.showAround(anchor);
       void reload();
     }
   };
@@ -394,8 +302,8 @@ export function useWallData(
     state,
     filters,
     reload,
-    showPositions,
-    loadAhead,
+    showPositions: shownBatches.showPositions,
+    loadAhead: shownBatches.loadAhead,
     restart,
     regroup,
     returnTo,
