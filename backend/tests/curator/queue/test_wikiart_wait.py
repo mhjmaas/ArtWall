@@ -62,6 +62,8 @@ def test_waiting_works_go_before_the_rest_once_wikiart_can_be_asked(
         await settled(lambda: curating.running == 1 and len(curating.started) == 3)
         assert queue.status()["wikiart"]["works"] == 1
         hour.now = 60
+        # It may be looking for a work already, which has to know the new time too.
+        await queue.current()
         curating.gate.set()
         await settled(lambda: queue.status()["counts"]["curated"] == 4)
         assert queue.status()["wikiart"] is None
