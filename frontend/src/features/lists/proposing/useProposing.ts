@@ -4,8 +4,8 @@ import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
-import type { ListName } from "./api";
-import { messages } from "./messages";
+import type { ListName } from "@/features/lists/api";
+import { messages } from "@/features/lists/messages";
 import {
   dismissProposal,
   dismissSuggestion,
@@ -16,7 +16,7 @@ import {
   stopProposing,
   type ProposingStatus,
   type Waiting,
-} from "./proposalApi";
+} from "./api";
 
 /** What did not work, by its message. */
 type Failed =

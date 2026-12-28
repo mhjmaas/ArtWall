@@ -3,9 +3,9 @@ import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { inWords } from "@/lib/requestErrors";
 import type { Told } from "@/lib/told";
-import FieldProblem, { withProblem } from "./FieldProblem";
-import { messages } from "./messages";
-import type { ProposedEntry } from "./proposalApi";
+import FieldProblem, { withProblem } from "@/features/lists/FieldProblem";
+import { messages } from "@/features/lists/messages";
+import type { ProposedEntry } from "./api";
 
 /** An entry of the suggestion, with what the user made of it. */
 export interface ReviewedEntry {

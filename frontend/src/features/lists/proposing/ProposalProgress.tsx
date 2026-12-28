@@ -1,7 +1,7 @@
 import TakenStep from "@/components/TakenStep";
 import { useMessages } from "@/hooks/useMessages";
-import { messages } from "./messages";
-import type { ProposingStatus } from "./proposalApi";
+import { messages } from "@/features/lists/messages";
+import type { ProposingStatus } from "./api";
 
 interface ProposalProgressProps {
   status: ProposingStatus;

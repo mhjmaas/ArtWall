@@ -48,3 +48,5 @@ export function useRefused() {
       setRefused((latest) => ({ ...latest, [place]: undefined })),
   };
 }
+
+export type RefusedTexts = ReturnType<typeof useRefused>;

@@ -13,7 +13,7 @@ import LanguagePanel from "@/features/language/LanguagePanel";
 import { messages as languageMessages } from "@/features/language/messages";
 import ListsPanel from "@/features/lists/ListsPanel";
 import { messages as listMessages } from "@/features/lists/messages";
-import { useProposing } from "@/features/lists/useProposing";
+import { useProposing } from "@/features/lists/proposing/useProposing";
 import SourcesOverview from "@/features/lookup/sources/SourcesOverview";
 import { sourcesLevel } from "@/features/lookup/sources/sourcesLevel";
 import {

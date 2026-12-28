@@ -12,7 +12,7 @@ import { messages as curatorMessages } from "@/features/curator/language/message
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import ListsPanel from "@/features/lists/ListsPanel";
 import { messages as listMessages } from "@/features/lists/messages";
-import { useProposing } from "@/features/lists/useProposing";
+import { useProposing } from "@/features/lists/proposing/useProposing";
 import FrameStep from "@/features/frames/FrameStep";
 import { messages as frameMessages } from "@/features/frames/messages";
 import LanguagePanel from "@/features/language/LanguagePanel";

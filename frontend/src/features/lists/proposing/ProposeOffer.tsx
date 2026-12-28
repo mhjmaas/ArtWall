@@ -1,5 +1,5 @@
 import { useMessages } from "@/hooks/useMessages";
-import { messages } from "./messages";
+import { messages } from "@/features/lists/messages";
 
 interface ProposeOfferProps {
   /** What the button says: "Ask the Curator for suggestions" on the lists, and

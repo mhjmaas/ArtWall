@@ -1,7 +1,7 @@
 /** Finding the entries of the suggestion that the server did not accept. */
 
 import type { Refusal } from "@/lib/requestErrors";
-import { byList, LIST_NAMES, type ListName } from "./api";
+import { byList, LIST_NAMES, type ListName } from "@/features/lists/api";
 import type { ReviewedEntry } from "./ProposalRow";
 
 type Rows = Record<ListName, ReviewedEntry[]>;

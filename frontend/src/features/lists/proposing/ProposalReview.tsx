@@ -3,9 +3,9 @@ import { useMessages } from "@/hooks/useMessages";
 import { refusals } from "@/lib/requestErrors";
 import { nameKey, tidyName } from "@/lib/searchText";
 import { markedRows, refusedRows } from "./refusedRows";
-import { byList, type ListName } from "./api";
-import ListTabs from "./ListTabs";
-import ListQuestion from "./ListQuestion";
+import { byList, type ListName } from "@/features/lists/api";
+import ListTabs from "@/features/lists/ListTabs";
+import ListQuestion from "@/features/lists/ListQuestion";
 import ProposalRow, { type ReviewedEntry } from "./ProposalRow";
 import {
   requestReplacement,
@@ -13,8 +13,8 @@ import {
   type Proposal,
   type ProposedEntry,
   type Replacement,
-} from "./proposalApi";
-import { messages } from "./messages";
+} from "./api";
+import { messages } from "@/features/lists/messages";
 
 type Chosen = Record<ListName, ChosenEntry[]>;
 

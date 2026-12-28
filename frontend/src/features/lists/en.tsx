@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { english } from "@/lib/language/writing";
 import type { ListEntry, ListName } from "./api";
-import type { Replacement } from "./proposalApi";
+import type { Replacement } from "@/features/lists/proposing/api";
 
 /** What a message can tell of an entry: all but its ID, which no user sees. */
 type ToldEntry = Omit<ListEntry, "id">;

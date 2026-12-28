@@ -6,7 +6,7 @@ import { isCount, isRecord } from "@/lib/guards";
 import { isSteps, type Step } from "@/lib/curatorStep";
 import { isTold, type Told } from "@/lib/told";
 import { toAddress } from "@/lib/navigation/addressText";
-import { isLists, LIST_NAMES, type ListName, type Lists } from "./api";
+import { isLists, LIST_NAMES, type ListName, type Lists } from "@/features/lists/api";
 
 const WORK = "/api/curator/lists";
 const WAITING = "/api/lists";

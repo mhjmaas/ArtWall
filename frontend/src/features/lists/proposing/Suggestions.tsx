@@ -1,8 +1,8 @@
 import { useMessages } from "@/hooks/useMessages";
 import { nameKey } from "@/lib/searchText";
-import type { ListName } from "./api";
-import type { ProposedEntry } from "./proposalApi";
-import { messages } from "./messages";
+import type { ListName } from "@/features/lists/api";
+import type { ProposedEntry } from "./api";
+import { messages } from "@/features/lists/messages";
 
 interface SuggestionsProps {
   list: ListName;

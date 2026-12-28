@@ -87,7 +87,7 @@ The frontend's folders in `frontend/src/`. Shared folders import no feature, fea
 | `features/first-setup/` | The first-time setup: its steps with their questions and the way back and on, the motion between them, the first scan, what art was found with the ways to a first picture while there is none, and what the last step sums up |
 | `features/folders/` | The folder list in Settings, where each folder is marked as art, AI images, or other |
 | `features/file-names/` | The switch for reading the artist, title, and year from file names, in Settings and in the first-time setup |
-| `features/lists/` | The styles, tags, and collections in Settings: adding, describing, renaming, combining, and removing them; asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
+| `features/lists/` | The styles, tags, and collections in Settings: adding, describing, renaming, combining, and removing them; in `proposing/` asking the Curator for suggestions, following it, looking through what it suggests, and its later suggestions |
 | `features/language/` | The language in Settings and in the first-time setup: choosing it, finding the one that a new Artwall starts in, and its note in the menu |
 | `features/curating/` | The Curator's notes on an artwork's label, having the Curator curate it again, and the works it tried first |
 | `features/curator/` | The Curator's model in Settings and its test, the Curator's log, the Curator's page with its progress through the queue, watching it try the first works, its part of the menu and the ledge, and asking to curate more art after marking folders |

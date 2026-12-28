@@ -19,3 +19,5 @@ export function useChosen() {
       ),
   };
 }
+
+export type ChosenEntries = ReturnType<typeof useChosen>;
