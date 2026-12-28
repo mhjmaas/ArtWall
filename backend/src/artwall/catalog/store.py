@@ -15,7 +15,6 @@ from artwall.artworks.record import ArtworkRecord, without_path
 from artwall.catalog.active_filters import NO_FILTERS, ActiveFilters, filter_condition
 from artwall.catalog.artists import read_alike_artists, with_known_artist
 from artwall.catalog.choices import EVERYTHING, Choices
-from artwall.catalog.codec import detail_from_row, record_from_row, update_row
 from artwall.catalog.curation import Curation, apply_curation
 from artwall.catalog.curators_art import CuratorsArt
 from artwall.catalog.edit import ArtworkEdit, add_to_lists, apply_edit
@@ -51,6 +50,7 @@ from artwall.catalog.queue.entries import (
     tidy,
 )
 from artwall.catalog.queue.store import CuratorQueueStore
+from artwall.catalog.records import detailed_record, update_record, wall_records
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.sections import (
@@ -112,7 +112,7 @@ class Catalog:
         self.saved_searches = SavedSearchStore(data_dir)
         self.folder_marks = FolderMarkStore(data_dir)
         self.file_names = FileNameStore(data_dir)
-        self.lists = ListStore(data_dir, self.saved_searches)
+        self.lists = ListStore(data_dir)
         self.curators_art = CuratorsArt(data_dir, self.saved_searches)
         self.queue = CuratorQueueStore(data_dir, self.saved_searches)
         self._sections = SnapshotCache(folder_sections)
@@ -247,12 +247,8 @@ class Catalog:
                     start = place + 1
                 total, works = len(wall.orders), wall.works
                 rows = select_places(connection, wall.orders[start : start + limit])
-        return CatalogPage(
-            records=[record_from_row(row) for row in rows],
-            total=total,
-            works=works,
-            snapshot=snapshot,
-        )
+            records = wall_records(connection, rows)
+        return CatalogPage(records, total, works, snapshot)
 
     def filter_options(self) -> FilterOptions:
         """Return every filter option of the current catalog snapshot."""
@@ -351,7 +347,8 @@ class Catalog:
             ).fetchone()
             wall = self._grouped.read(connection, filters, grouping)
             place = None if wall is None else wall.place_of(orders[position])
-        return RandomChoice(record_from_row(row), position if place is None else place)
+            [record] = wall_records(connection, [row])
+        return RandomChoice(record, position if place is None else place)
 
     def _order_of(self, connection: sqlite3.Connection, artwork_id: str) -> int | None:
         row = find_row(connection, artwork_id)
@@ -426,7 +423,7 @@ class Catalog:
             row = find_row(connection, artwork_id)
             if row is None:
                 return None
-            record = detail_from_row(row)
+            record = detailed_record(connection, row)
             record = apply_edit(record, spelled(connection, record, edit))
             add_to_lists(connection, record)
             _write(connection, record)
@@ -456,7 +453,7 @@ class Catalog:
             if row is None:
                 return None
             earlier = earlier_status(connection, row["id"])
-            before = detail_from_row(row)
+            before = detailed_record(connection, row)
             record = apply_curation(
                 before,
                 with_known_artist(connection, curation, before, choices),
@@ -464,7 +461,7 @@ class Catalog:
                 earlier=earlier,
                 switched_off=switched_off(connection),
             )
-            update_row(connection, record)
+            update_record(connection, record)
             if publish:
                 advance_snapshot(connection)
             leave_queue(connection, record.id)
@@ -491,5 +488,5 @@ def _read(connection: sqlite3.Connection, artwork_id: str) -> ArtworkRecord | No
 
 def _write(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
     """Store an artwork as it is now, in a new snapshot."""
-    update_row(connection, record)
+    update_record(connection, record)
     advance_snapshot(connection)

@@ -183,7 +183,9 @@ def test_saved_searches_hold_styles_kinds_and_statuses(client: TestClient) -> No
         "statuses": ["checked-by-you"],
     }
     assert client.post("/api/saved-searches", json=predicate).status_code == 201
-    assert client.get("/api/saved-searches").json() == {"items": [predicate]}
+    # Names are spelled as the lists do.
+    kept = {**predicate, "styles": ["Impressionism"]}
+    assert client.get("/api/saved-searches").json() == {"items": [kept]}
 
     saved = "saved-search:Impressionist art"
     assert found(client, collection=saved) == {SUNSET}

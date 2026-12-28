@@ -84,7 +84,9 @@ def expect_everything(client: TestClient) -> None:
     assert "New name" in names(found, "collections")
     assert "Cubism" not in names(found, "styles")
     search = saved_search(client, "By the sea")
-    assert (search["tags"], search["folders"]) == (["Boats"], ["Holland"])
+    # Before structure 18, it had the tag as the user spelled it.
+    assert [tag.casefold() for tag in search["tags"]] == ["boats"]
+    assert search["folders"] == ["Holland"]
     queue = queue_status(client)
     assert queue["state"] == "paused"
     assert queue["counts"]["waiting"] == 1
@@ -120,6 +122,11 @@ def test_every_released_catalog_keeps_what_a_user_did(
         assert steps == ([READ_TREES] if structure >= 16 else [])
         below = detail(client, TREES)["artwalls_notes"]
         assert below == ([*BELOW_TREES] if structure >= 17 else [])
+        sky = detail(client, SKY)
+        if structure >= 18:
+            # Renamed, combined, removed, and taken off.
+            assert (sky["tags"], sky["removed_tags"]) == (["Dusk"], ["oil"])
+            assert {"evening", "night", "snow"}.isdisjoint(names(lists(client), "tags"))
         art_root = recorded_settings.art_root
         (art_root / GONE).parent.mkdir()
         shutil.copy(art_root / SKY, art_root / GONE)

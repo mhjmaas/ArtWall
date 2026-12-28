@@ -38,7 +38,7 @@ from artwall.catalog.folder_marks import (
     set_mark,
 )
 from artwall.catalog.lists.changes import tags_following_lists
-from artwall.catalog.lists.entries import add_entry, add_names_of_artworks
+from artwall.catalog.lists.entries import add_entry, add_names_in_use
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
 from artwall.catalog.queue.entries import tidy, was_started
@@ -254,12 +254,12 @@ def _hang_new(
     folder_kind = mark or UNMARKED_ROOT
     work = replace(file.described_as(name), folder_kind=folder_kind, kind=folder_kind)
     work = _finished(with_changes(work, spelled_as_listed(connection, work, edit)))
-    hang(connection, work, mark)
-    _take_missing_copies(connection, work)
     for tag in work.tags:
         if tag not in work.origins.tags:
             add_entry(connection, "tag", tag, from_files=True)
     add_to_lists(connection, work)
+    hang(connection, work, mark)
+    _take_missing_copies(connection, work)
     return work
 
 
@@ -282,7 +282,7 @@ def _hang_again(
         and marks <= {None, "art"}
     ):
         raise KindNotChosenError
-    add_names_of_artworks(connection)
+    add_names_in_use(connection)
     if is_changed:
         add_to_lists(connection, work)
     tidy(connection)

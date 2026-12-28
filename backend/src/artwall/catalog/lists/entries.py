@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import sqlite3
-from collections import Counter
+from collections import Counter, defaultdict
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import get_args
+from typing import NamedTuple, get_args
 
+from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, starter_entries
-from artwall.catalog.codec import string_list
+from artwall.catalog.lists.ids import go_on_as, insert_entry
 from artwall.core.text import tidy_name
 
 LIST_NAMES: tuple[ListName, ...] = get_args(ListName)
@@ -29,17 +31,20 @@ class ListEntry:
     searches: int
 
 
-# The number of artworks and of saved searches with each name, by its key.
-NameCounts = dict[ListName, Counter[str]]
+class Listed(NamedTuple):
+    """An entry that a list shows, by its hidden ID, and how the list spells it."""
+
+    id: int
+    name: str
 
 
-def forget_change(
-    connection: sqlite3.Connection, list_name: ListName, key: str
+def forget_earlier_name(
+    connection: sqlite3.Connection, list_name: ListName, name: str
 ) -> None:
     """Forget what became of a name, because a user has it in the list again."""
     connection.execute(
-        "DELETE FROM list_changes WHERE list_name = ? AND name_key = ?",
-        (list_name, key),
+        "DELETE FROM earlier_names WHERE list_name = ? AND name_key = ?",
+        (list_name, name_key(name)),
     )
 
 
@@ -55,20 +60,35 @@ def add_entry(
     """Add a name to a list unless it has one like it, and tell whether it did.
 
     A name from the files starts switched off, so that only the user adds works to
-    it. One that a user made is theirs, which a proposal of the Curator never undoes. One that a user adds again is back, also for newly scanned files.
+    it. One that a user made is theirs, which a proposal of the Curator never undoes.
+    One that a user adds again is back, also for newly scanned files. It is a new entry
+    with another ID, but what was taken off a work under its name stays off.
     """
-    name = tidy_name(name)
-    key = name_key(name)
-    if not key:
+    if not name_key(name):
         return False
-    added = connection.execute(
-        "INSERT OR IGNORE INTO list_entries (list_name, name_key, name, description,"
-        " curator_may_use, from_files, by_user) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (list_name, key, name, description, not from_files, from_files, by_user),
-    ).rowcount
-    if added and not from_files:
-        forget_change(connection, list_name, key)
-    return bool(added)
+    known = connection.execute(
+        "SELECT id, listed FROM list_entries WHERE list_name = ? AND name_key = ?",
+        (list_name, name_key(name)),
+    ).fetchone()
+    if known is not None and known["listed"]:
+        return False
+    if known is not None:
+        connection.execute("DELETE FROM list_entries WHERE id = ?", (known["id"],))
+    added = insert_entry(
+        connection,
+        list_name,
+        name,
+        listed=True,
+        description=description,
+        curator_may_use=not from_files,
+        from_files=from_files,
+        by_user=by_user,
+    )
+    if known is not None:
+        go_on_as(connection, known["id"], added)
+    if not from_files:
+        forget_earlier_name(connection, list_name, name)
+    return True
 
 
 def add_starter_entries(connection: sqlite3.Connection) -> int:
@@ -80,39 +100,65 @@ def add_starter_entries(connection: sqlite3.Connection) -> int:
     )
 
 
-def add_names_of_artworks(connection: sqlite3.Connection) -> None:
-    """Give every tag and collection that artworks have an entry in the lists, and
-    every style: that of a work that returned may have been removed as unused."""
-    for column, list_name in (("tags", "tag"), ("collections", "collection")):
-        for (names,) in connection.execute(
-            f"SELECT DISTINCT {column} FROM artworks WHERE {column} != '[]'"
-        ).fetchall():
-            for name in string_list(names):
-                add_entry(connection, list_name, name, from_files=True)
-    for (style,) in connection.execute(
-        "SELECT DISTINCT style FROM artworks WHERE style IS NOT NULL"
+def add_names_of_new_works(
+    connection: sqlite3.Connection, records: Iterable[ArtworkRecord]
+) -> None:
+    """Give every style, tag, and collection of new works an entry in the lists. Of the
+    spellings of a new one, the most used becomes its name."""
+    spellings: dict[ListName, defaultdict[str, Counter[str]]] = {
+        list_name: defaultdict(Counter) for list_name in LIST_NAMES
+    }
+    for record in records:
+        for list_name, names in (
+            ("style", (record.style,) if record.style else ()),
+            ("tag", record.tags),
+            ("collection", record.collections),
+        ):
+            # One work counts once, with its first spelling.
+            first = {name_key(name): tidy_name(name) for name in reversed(names)}
+            for key, name in first.items():
+                spellings[list_name][key][name] += 1
+    for list_name, found in spellings.items():
+        for counts in found.values():
+            _add_from_work(connection, list_name, counts.most_common(1)[0][0])
+
+
+def add_names_in_use(connection: sqlite3.Connection) -> None:
+    """List the entries that artworks have but no list shows, such as those of a work
+    that returned, which may have been removed as unused meanwhile."""
+    for list_name, name in connection.execute(
+        "SELECT list_name, name FROM list_entries WHERE NOT listed AND ("
+        "id IN (SELECT style_id FROM artworks WHERE style_id IS NOT NULL)"
+        " OR EXISTS (SELECT 1 FROM artwork_entries"
+        " JOIN artworks ON number = work"
+        " WHERE entry_id = list_entries.id AND NOT taken_off))"
     ).fetchall():
-        add_entry(connection, "style", style)
+        _add_from_work(connection, list_name, name)
+
+
+def _add_from_work(
+    connection: sqlite3.Connection, list_name: ListName, name: str
+) -> None:
+    add_entry(connection, list_name, name, from_files=list_name != "style")
 
 
 def read_entries(
-    connection: sqlite3.Connection,
-    works: NameCounts,
-    searches: NameCounts,
+    connection: sqlite3.Connection, works: Counter[int], searches: Counter[int]
 ) -> dict[ListName, list[ListEntry]]:
-    """Return the entries of every list in the order of their names."""
+    """Return the entries of every list in the order of their names, with how many
+    artworks and saved searches have each, by its ID."""
     lists: dict[ListName, list[ListEntry]] = {name: [] for name in LIST_NAMES}
-    for row in connection.execute("SELECT * FROM list_entries ORDER BY name_key, name"):
-        list_name: ListName = row["list_name"]
-        key = row["name_key"]
-        lists[list_name].append(
+    for row in connection.execute(
+        "SELECT * FROM list_entries WHERE listed ORDER BY name_key, name"
+    ):
+        lists[row["list_name"]].append(
             ListEntry(
                 name=row["name"],
                 description=row["description"],
                 curator_may_use=bool(row["curator_may_use"]),
                 from_files=bool(row["from_files"]),
-                count=works[list_name][key],
-                searches=searches[list_name][key],
+                count=works[row["id"]],
+                searches=searches[row["id"]],
             )
         )
     return lists
@@ -122,7 +168,8 @@ def switched_off(connection: sqlite3.Connection) -> dict[ListName, set[str]]:
     """Return the keys of the names that the Curator may not use, by list."""
     found: dict[ListName, set[str]] = {name: set() for name in LIST_NAMES}
     for row in connection.execute(
-        "SELECT list_name, name_key FROM list_entries WHERE NOT curator_may_use"
+        "SELECT list_name, name_key FROM list_entries"
+        " WHERE listed AND NOT curator_may_use"
     ):
         found[row["list_name"]].add(row["name_key"])
     return found
@@ -130,24 +177,25 @@ def switched_off(connection: sqlite3.Connection) -> dict[ListName, set[str]]:
 
 def find_entry(
     connection: sqlite3.Connection, list_name: ListName, name: str
-) -> str | None:
-    """Return a name as the list spells it, or None if it is not there."""
+) -> Listed | None:
+    """Return the entry of a list with this name, or None if it is not there."""
     row = connection.execute(
-        "SELECT name FROM list_entries WHERE list_name = ? AND name_key = ?",
+        "SELECT id, name FROM list_entries"
+        " WHERE list_name = ? AND name_key = ? AND listed",
         (list_name, name_key(name)),
     ).fetchone()
-    return None if row is None else str(row["name"])
+    return None if row is None else Listed(*row)
 
 
-def entry_names(connection: sqlite3.Connection, list_name: ListName) -> list[str]:
-    """Return the names of a list in their order."""
-    return [
-        row["name"]
-        for row in connection.execute(
-            "SELECT name FROM list_entries WHERE list_name = ? ORDER BY name_key, name",
+def entry_names(connection: sqlite3.Connection, list_name: ListName) -> dict[int, str]:
+    """Return the names of a list in their order, by the IDs of the entries."""
+    return dict(
+        connection.execute(
+            "SELECT id, name FROM list_entries WHERE list_name = ? AND listed"
+            " ORDER BY name_key, name",
             (list_name,),
-        )
-    ]
+        ).fetchall()
+    )
 
 
 def describe_entry(
@@ -162,7 +210,7 @@ def describe_entry(
     found = connection.execute(
         "UPDATE list_entries SET description = coalesce(?, description),"
         " curator_may_use = coalesce(?, curator_may_use), by_user = 1"
-        " WHERE list_name = ? AND name_key = ?",
+        " WHERE list_name = ? AND name_key = ? AND listed",
         (description, curator_may_use, list_name, name_key(name)),
     ).rowcount
     return bool(found)

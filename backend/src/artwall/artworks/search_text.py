@@ -1,4 +1,4 @@
-"""How artists, years, styles, tags, and words are compared, and what is stored for it."""
+"""How names, years, and words are compared, and what is stored for it."""
 
 from __future__ import annotations
 
@@ -39,20 +39,13 @@ def name_key(name: str) -> str:
     return tidy_name(name).lower()
 
 
-def tag_entry(tag: str) -> str:
-    """Return a tag as it stands in the tag keys. No key has a line break."""
-    return f"\n{name_key(tag)}\n"
-
-
 class SearchColumns(TypedDict):
     """What the catalog stores with an artwork to filter and search by. Without an
-    artist or a style, its key is empty."""
+    artist, its key is empty."""
 
     artist_key: str
     period: str
-    tag_keys: str
     search_text: str
-    style_key: str
 
 
 def _search_lines(lines: Iterable[str]) -> str:
@@ -71,7 +64,5 @@ def search_columns(record: ArtworkRecord) -> SearchColumns:
     return SearchColumns(
         artist_key=name_key(record.artist or ""),
         period=period_of(record.year),
-        tag_keys="".join(dict.fromkeys(map(tag_entry, record.tags))),
         search_text=_search_lines(lines),
-        style_key=name_key(record.style or ""),
     )

@@ -5,24 +5,25 @@ from __future__ import annotations
 import sqlite3
 from array import array
 from collections import Counter, defaultdict
-from collections.abc import Callable, Collection, Iterable, Mapping, Sequence
-from functools import lru_cache
+from collections.abc import Collection, Iterable, Mapping, Sequence
+from dataclasses import dataclass
 from itertools import chain
 from typing import Literal
 
 from artwall.artworks.name_filters import filtered_keys
 from artwall.artworks.periods import PERIODS
 from artwall.artworks.search_text import name_key, searchable
+from artwall.artworks.starter_lists import ListName
 from artwall.artworks.wall_order import folder_key, natural_key
 from artwall.catalog.active_filters import (
     ActiveFilters,
     filter_condition,
     saved_filters,
 )
-from artwall.catalog.codec import string_list
 from artwall.catalog.collection_filters import parse_collection_filters
 from artwall.catalog.conditions import Condition, all_of
 from artwall.catalog.files.chosen import first_places
+from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.core.text import tidy_name
 
@@ -37,23 +38,14 @@ _FAVORITES_KEY = "favorites"
 # Of the works without an artist, a style, a tag, or a collection. No name has it.
 _NONE_KEY = ""
 
-# The names that one work has, each with the key that its spellings share. Groups that
-# are the same in every language have None, and the browser has words for their key.
-_Names = Sequence[tuple[str, str | None]]
-_WITHOUT: _Names = ((_NONE_KEY, None),)
 
-
+@dataclass
 class Group:
-    """The works of one section while they are found, and how its name is written."""
+    """The works of one section, in the order of the wall."""
 
-    def __init__(self) -> None:
-        self.orders: array[int] = array("i")
-        self.spellings: Counter[str | None] = Counter()
-
-    @property
-    def name(self) -> str | None:
-        """The most common spelling, or None when only its key tells what it is."""
-        return self.spellings.most_common(1)[0][0]
+    # None when only its key tells what it is, for which the browser has words.
+    name: str | None
+    orders: array[int]
 
 
 Groups = dict[str, Group]
@@ -93,27 +85,18 @@ def matching_orders(connection: sqlite3.Connection, matching: Condition) -> list
     return sorted(order for (order,) in rows)
 
 
-def _gather(
-    connection: sqlite3.Connection,
-    matching: Condition,
-    column: str,
-    names_of: Callable[[str | None], _Names],
-) -> Groups:
-    """Put every match in the groups that its value of the column names."""
-    groups: defaultdict[str, Group] = defaultdict(Group)
-    rows = connection.execute(
+def _by_value(
+    connection: sqlite3.Connection, matching: Condition, column: str
+) -> dict[str | int | None, array[int]]:
+    """Put every match with those that have the same value in a column."""
+    found: defaultdict[str | int | None, array[int]] = defaultdict(lambda: array("i"))
+    for order, value in connection.execute(
         f"SELECT catalog_order, {column} FROM artworks WHERE {matching.sql}"
         " ORDER BY catalog_order",
         matching.values,
-    )
-    # Works share most of their values.
-    read = lru_cache(maxsize=10_000)(names_of)
-    for order, value in rows:
-        for key, name in read(value):
-            group = groups[key]
-            group.orders.append(order)
-            group.spellings[name] += 1
-    return dict(groups)
+    ):
+        found[value].append(order)
+    return found
 
 
 def _by_details(
@@ -125,27 +108,58 @@ def _by_details(
     """Group by what is stored with each work, and by the picked names alone when
     the filters pick some."""
     if grouping == "year":
-        groups = _gather(
-            connection, matching, "period", lambda one: ((one or "", None),)
-        )
-        return {period: groups[period] for period in PERIODS if period in groups}
+        periods = _by_value(connection, matching, "period")
+        return {one: Group(None, periods[one]) for one in PERIODS if one in periods}
     if grouping == "tag":
-        groups = _gather(connection, matching, "tags", _tag_names)
+        groups = {
+            name_key(group.name or ""): group
+            for group in _by_entries(connection, matching, "tag")
+        }
         return _in_order(groups, [key for key in map(name_key, filters.tags) if key])
     if grouping == "artist":
-        groups = _gather(connection, matching, "artist", _one)
+        groups = _by_artist(connection, matching)
         return _in_order(groups, filtered_keys("artist", filters.artists))
-    groups = _gather(connection, matching, "style", _one)
+    names = all_names(connection, "style")
+    groups = {
+        name_key(name or ""): Group(name, orders)
+        for style, orders in _by_value(connection, matching, "style_id").items()
+        for name in [names.get(int(style)) if style else None]
+    }
     return _in_order(groups, filtered_keys("style", filters.styles))
 
 
-def _one(name: str | None) -> _Names:
-    return ((name_key(name), tidy_name(name)),) if name else _WITHOUT
+def _by_artist(connection: sqlite3.Connection, matching: Condition) -> Groups:
+    """Group by artist, each by the most common spelling."""
+    spellings: defaultdict[str, Counter[str]] = defaultdict(Counter)
+    orders: defaultdict[str, list[int]] = defaultdict(list)
+    for artist, found in _by_value(connection, matching, "artist").items():
+        name = str(artist or "")
+        spellings[name_key(name)][tidy_name(name)] += len(found)
+        orders[name_key(name)].extend(found)
+    return {
+        key: Group(
+            spellings[key].most_common(1)[0][0] or None, array("i", sorted(found))
+        )
+        for key, found in orders.items()
+    }
 
 
-def _tag_names(tags: str | None) -> _Names:
-    names = {name_key(tag): tidy_name(tag) for tag in string_list(tags or "[]")}
-    return tuple(names.items()) or _WITHOUT
+def _by_entries(
+    connection: sqlite3.Connection, matching: Condition, list_name: ListName
+) -> list[Group]:
+    """Group by the tags or the collections, with the works without any as the last."""
+    names = all_names(connection, list_name)
+    orders: defaultdict[int, array[int]] = defaultdict(lambda: array("i"))
+    others = array("i")
+    for order, entry_ids in entries_of_matches(connection, matching):
+        # They have those of the other list too.
+        own = [one for one in entry_ids if one in names]
+        for entry_id in own:
+            orders[entry_id].append(order)
+        if not own:
+            others.append(order)
+    groups = [Group(names[entry_id], found) for entry_id, found in orders.items()]
+    return [*groups, Group(None, others)] if others else groups
 
 
 def _in_order(groups: Groups, picked: Collection[str]) -> Groups:
@@ -168,15 +182,11 @@ def _by_collection(
     saved_searches: SavedSearchStore,
 ) -> Groups:
     """Group by the stored collections, the saved searches, and the Favorites."""
-    stored = _gather(
-        connection,
-        matching,
-        "collections",
-        lambda names: tuple(
-            (f"sidecar:{name}", name)
-            for name in dict.fromkeys(string_list(names or "[]"))
-        ),
-    )
+    stored = {
+        f"sidecar:{group.name}": group
+        for group in _by_entries(connection, matching, "collection")
+        if group.name is not None
+    }
     searches = {
         f"saved-search:{search['name']}": _group_of(
             search["name"],
@@ -200,14 +210,22 @@ def _by_collection(
             groups.items(), key=lambda item: (_name_order(item[1].name or ""), item[0])
         )
     )
-    picked = {
-        f"{one['source']}:{one['name']}"
-        for one in parse_collection_filters(
-            filters.collections, frozenset({"sidecar", "saved-search"})
-        )
-    }
+    picked = parse_collection_filters(
+        filters.collections, frozenset({"sidecar", "saved-search"})
+    )
     if picked:
-        return {key: group for key, group in named.items() if key in picked}
+        # Collections can be picked in any spelling, and saved searches cannot.
+        searched = {one["name"] for one in picked if one["source"] == "saved-search"}
+        names = {name_key(one["name"]) for one in picked if one["source"] == "sidecar"}
+        return {
+            key: group
+            for key, group in named.items()
+            if (
+                name_key(group.name or "") in names
+                if key in stored
+                else group.name in searched
+            )
+        }
     liked = _group_of(
         None,
         matching_orders(connection, all_of([matching, Condition("favorite = 1")])),
@@ -222,10 +240,7 @@ def _by_collection(
 
 
 def _group_of(name: str | None, orders: list[int]) -> Group:
-    group = Group()
-    group.orders.extend(orders)
-    group.spellings[name] = 1
-    return group
+    return Group(name, array("i", orders))
 
 
 def _by_picked_folder(places: Mapping[int, str], folders: Iterable[str]) -> Groups:

@@ -113,6 +113,10 @@ def remove_missing(connection: sqlite3.Connection, told: Missing) -> None:
     found = count_missing(connection)
     if found != told:
         raise OtherWorksMissingError(found)
+    connection.execute(
+        "DELETE FROM artwork_entries"
+        " WHERE work IN (SELECT number FROM missing_artworks)"
+    )
     for table in ("former_ids", "list_suggestion_works"):
         connection.execute(
             f"DELETE FROM {table} WHERE artwork_id IN (SELECT id FROM missing_artworks)"

@@ -5,15 +5,15 @@ from __future__ import annotations
 import sqlite3
 import threading
 from collections import Counter, defaultdict
-from collections.abc import Iterable
 from dataclasses import dataclass
 
 from artwall.artworks.periods import PERIODS
 from artwall.artworks.search_text import name_key
 from artwall.catalog.active_filters import filter_condition, saved_filters
-from artwall.catalog.codec import string_list
 from artwall.catalog.files.folders import count_folders
+from artwall.catalog.lists.counts import count_works
 from artwall.catalog.lists.entries import entry_names
+from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.name_options import (
     NameOption,
     count_curation,
@@ -22,6 +22,7 @@ from artwall.catalog.name_options import (
 )
 from artwall.catalog.queries import MatchSummary, summarize_matches
 from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
+from artwall.catalog.sections import EVERY_WORK
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.core.text import tidy_name
@@ -175,100 +176,82 @@ def _favorites(connection: sqlite3.Connection) -> OptionSummary:
     return _with_cover(connection, MatchSummary(count, first_order))
 
 
-class _NameTally:
-    """Count names that only differ in letter case and spaces as one."""
+class _ArtistTally:
+    """Count artists whose names only differ in letter case and spaces as one."""
 
     def __init__(self) -> None:
         self._spellings: defaultdict[str, Counter[str]] = defaultdict(Counter)
 
-    def add(self, names: Iterable[str]) -> None:
-        """Count the names of one artwork, each of them once."""
-        for key, spelling in {
-            name_key(name): tidy_name(name) for name in names
-        }.items():
-            self._spellings[key][spelling] += 1
+    def add(self, name: str) -> None:
+        """Count the artist of one artwork."""
+        self._spellings[name_key(name)][tidy_name(name)] += 1
 
     def options(self) -> list[NameOption]:
-        """Return every name by its most common spelling, in order of the names."""
-        return [NameOption(name, count) for name, count in self.counts()]
-
-    def counts(self) -> list[tuple[str, int]]:
-        """Return the same names, each with how many artworks have it."""
+        """Return every artist by the most common spelling, in order of the names."""
         return [
-            (spellings.most_common(1)[0][0], spellings.total())
+            NameOption(spellings.most_common(1)[0][0], spellings.total())
             for _, spellings in sorted(self._spellings.items())
         ]
 
 
 def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
-    """Count what is stored with the artworks, mostly in a single pass over them."""
-    artists = _NameTally()
+    """Count what is stored with the artworks."""
+    artists = _ArtistTally()
     without_artist = 0
-    tags = _NameTally()
     periods: Counter[str] = Counter()
-    # Artworks share their sets of collections, so each set is parsed once. The first
-    # artwork of every set can be a cover.
-    set_counts: Counter[str] = Counter()
-    set_starts: dict[str, int] = {}
-    for order, artist, period, artwork_tags, collections in connection.execute(
-        "SELECT catalog_order, artist, period, tags, collections"
-        " FROM artworks ORDER BY catalog_order"
+    for artist, period in connection.execute(
+        "SELECT artist, period FROM artworks ORDER BY catalog_order"
     ):
         if artist:
-            artists.add([artist])
+            artists.add(artist)
         else:
             without_artist += 1
-        tags.add(string_list(artwork_tags))
         periods[period] += 1
-        set_counts[collections] += 1
-        set_starts.setdefault(collections, order)
     curation = count_curation(connection)
-    collections = _sidecar_collections(connection, set_counts, set_starts)
+    works = count_works(connection)
     return _StoredOptions(
         folders=[FolderOption(*one) for one in count_folders(connection)],
-        collections=collections,
+        collections=_sidecar_collections(connection, works),
         artists=[*artists.options(), *without_name(without_artist)],
         years=[
             NameOption(period, periods[period]) for period in PERIODS if periods[period]
         ],
-        tags=tags.options(),
+        tags=[
+            NameOption(name, works[entry_id])
+            for entry_id, name in all_names(connection, "tag").items()
+            if works[entry_id]
+        ],
         styles=style_options(connection, curation.unstyled),
-        style_choices=entry_names(connection, "style"),
-        tag_choices=_most_used_first(entry_names(connection, "tag"), tags.counts()),
+        style_choices=list(entry_names(connection, "style").values()),
+        tag_choices=_most_used_first(entry_names(connection, "tag"), works),
         collection_choices=_most_used_first(
-            entry_names(connection, "collection"),
-            [(one.name, one.count) for one in collections],
+            entry_names(connection, "collection"), works
         ),
         kinds=curation.kinds,
         statuses=curation.statuses,
     )
 
 
-def _most_used_first(names: list[str], used: Iterable[tuple[str, int]]) -> list[str]:
+def _most_used_first(names: dict[int, str], works: Counter[int]) -> list[str]:
     """Order the names of a list by how many artworks have them."""
-    counts: Counter[str] = Counter()
-    for name, count in used:
-        counts[name_key(name)] += count
-    return sorted(names, key=lambda name: -counts[name_key(name)])
+    return [names[one] for one in sorted(names, key=lambda one: -works[one])]
 
 
 def _sidecar_collections(
-    connection: sqlite3.Connection,
-    set_counts: Counter[str],
-    set_starts: dict[str, int],
+    connection: sqlite3.Connection, works: Counter[int]
 ) -> list[CollectionOption]:
-    """Return the collections that are stored with the artworks, by name."""
-    counts: Counter[str] = Counter()
-    candidates: defaultdict[str, list[int]] = defaultdict(list)
-    for collections, first_order in set_starts.items():
-        for name in set(string_list(collections)):
-            counts[name] += set_counts[collections]
-            candidates[name].append(first_order)
-
-    covers = _distinct_covers(candidates)
+    """Return the collections that artworks have, by name."""
+    covers = _distinct_covers(_possible_covers(connection))
     options = []
-    for name in sorted(counts, key=lambda name: (name.casefold(), name)):
-        summary = _with_cover(connection, MatchSummary(counts[name], covers[name]))
+    names = all_names(connection, "collection")
+    for entry_id, name in sorted(
+        names.items(), key=lambda one: (one[1].casefold(), one[1])
+    ):
+        if entry_id not in covers:
+            continue
+        summary = _with_cover(
+            connection, MatchSummary(works[entry_id], covers[entry_id])
+        )
         options.append(
             CollectionOption(
                 source="sidecar", name=name, count=summary.count, cover=summary.cover
@@ -277,15 +260,30 @@ def _sidecar_collections(
     return options
 
 
-def _distinct_covers(candidates: dict[str, list[int]]) -> dict[str, int]:
+def _possible_covers(connection: sqlite3.Connection) -> dict[int, list[int]]:
+    """Return the artworks that can be the cover of each collection: the first one of
+    every set of collections that artworks share."""
+    names = all_names(connection, "collection")
+    first_of_set: dict[tuple[int, ...], int] = {}
+    for order, entry_ids in entries_of_matches(connection, EVERY_WORK):
+        those = tuple(one for one in entry_ids if one in names)
+        first_of_set.setdefault(those, order)
+    candidates: defaultdict[int, list[int]] = defaultdict(list)
+    for entry_ids, order in first_of_set.items():
+        for entry_id in entry_ids:
+            candidates[entry_id].append(order)
+    return candidates
+
+
+def _distinct_covers(candidates: dict[int, list[int]]) -> dict[int, int]:
     """Give each collection its first artwork that is not another one's cover.
 
     Those with the least to choose from go first, and fall back on their very first.
     """
-    covers: dict[str, int] = {}
+    covers: dict[int, int] = {}
     used: set[int] = set()
-    for name in sorted(candidates, key=lambda name: (len(candidates[name]), name)):
-        orders = candidates[name]
-        covers[name] = next((one for one in orders if one not in used), orders[0])
-        used.add(covers[name])
+    for entry_id in sorted(candidates, key=lambda one: (len(candidates[one]), one)):
+        orders = candidates[entry_id]
+        covers[entry_id] = next((one for one in orders if one not in used), orders[0])
+        used.add(covers[entry_id])
     return covers

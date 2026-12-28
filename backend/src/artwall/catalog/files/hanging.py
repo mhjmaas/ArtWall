@@ -11,15 +11,24 @@ from artwall.artworks.search_text import search_paths
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.files.table import StoredFile, add_files
+from artwall.catalog.lists.ids import EntryIds
+from artwall.catalog.lists.on_works import next_number, update_names
 
 
 def hang(
-    connection: sqlite3.Connection, work: ArtworkRecord, mark: ArtworkKind | None
+    connection: sqlite3.Connection,
+    work: ArtworkRecord,
+    mark: ArtworkKind | None,
+    number: int | None = None,
 ) -> None:
-    """Add a work with its only file, and the mark that this has by its folder."""
+    """Add a work with its only file, and the mark that this has by its folder. One that
+    the catalog knew before keeps the number that it had."""
     rank = _make_room(connection, work.relative_path)
+    number = number or next_number(connection)
+    ids = EntryIds(connection)
     values = {
-        **row_from_record(work),
+        **row_from_record(work, ids),
+        "number": number,
         "catalog_order": rank,
         "search_paths": search_paths([work.relative_path]),
     }
@@ -28,6 +37,7 @@ def hang(
         f" VALUES ({', '.join(f':{column}' for column in values)})",
         values,
     )
+    update_names(connection, number, work, ids)
     file = StoredFile(
         artwork_id=work.id,
         relative_path=work.relative_path,
@@ -52,6 +62,11 @@ def take_off(connection: sqlite3.Connection, artwork_id: str) -> None:
         " ORDER BY file_order DESC",
         (artwork_id,),
     ).fetchall()
+    connection.execute(
+        "DELETE FROM artwork_entries"
+        " WHERE work = (SELECT number FROM artworks WHERE id = ?)",
+        (artwork_id,),
+    )
     connection.execute("DELETE FROM artworks WHERE id = ?", (artwork_id,))
     connection.execute("DELETE FROM artwork_files WHERE artwork_id = ?", (artwork_id,))
     for (rank,) in ranks:

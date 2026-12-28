@@ -2,15 +2,35 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import time
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
+from itertools import count
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.codec import ARTWORK_TABLES, detail_from_row, row_from_record
+from artwall.catalog.codec import ARTWORK_TABLES, row_from_record
+from artwall.catalog.lists.entries import add_names_of_new_works
+from artwall.catalog.lists.ids import EntryIds
+from artwall.catalog.lists.on_works import next_number
+from artwall.catalog.matcher import Matches
 from artwall.catalog.missing import Missing, count_missing
+from artwall.catalog.records import detailed_record
 from artwall.core.codes import ToldError, told
+
+FILE_FACTS = (
+    "id",
+    "sha256",
+    "relative_path",
+    "width",
+    "height",
+    "orientation",
+    "format",
+    "file_size",
+    "modified_at",
+)
+"""What an artwork has from its file alone, which every scan tells anew."""
 
 
 @dataclass(frozen=True)
@@ -33,73 +53,97 @@ class NoArtFoundError(ToldError):
         )
 
 
-def merge_record(
-    record: ArtworkRecord,
-    previous: ArtworkRecord | None,
-    complete: Callable[[ArtworkRecord], ArtworkRecord],
-) -> ArtworkRecord:
-    """Keep everything that is stored about an artwork but the facts about its file.
+def merge_record(stored: ArtworkRecord, found: ArtworkRecord) -> ArtworkRecord:
+    """Return what is stored about an artwork, with the facts of the file that was found
+    for it."""
+    return replace(stored, **{name: getattr(found, name) for name in FILE_FACTS})
 
-    A new one is completed, such as with the names of the lists as a user changed them.
-    """
-    if previous is None:
-        return complete(record)
-    return replace(
-        previous,
-        id=record.id,
-        sha256=record.sha256,
-        relative_path=record.relative_path,
-        width=record.width,
-        height=record.height,
-        orientation=record.orientation,
-        format=record.format,
-        file_size=record.file_size,
-        modified_at=record.modified_at,
-    )
+
+def _stored_row(
+    connection: sqlite3.Connection, artwork_id: str | None
+) -> sqlite3.Row | None:
+    """Return the row of an artwork, also of one that is missing."""
+    for table in ARTWORK_TABLES if artwork_id is not None else ():
+        row: sqlite3.Row | None = connection.execute(
+            f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
+        ).fetchone()
+        if row is not None:
+            return row
+    return None
 
 
 def load_details(
     connection: sqlite3.Connection, artwork_id: str | None
 ) -> ArtworkRecord | None:
     """Return what is stored about an artwork, also about one that is missing."""
-    for table in ARTWORK_TABLES if artwork_id is not None else ():
-        row = connection.execute(
-            f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
-        ).fetchone()
-        if row is not None:
-            return detail_from_row(row)
-    return None
+    row = _stored_row(connection, artwork_id)
+    return None if row is None else detailed_record(connection, row)
 
 
-def _stage_record(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
-    values = {
-        **row_from_record(record),
-        # Worked out for all artworks together, once their files are in the catalog.
-        "catalog_order": 0,
-        "search_paths": "",
-    }
-    connection.execute(
-        f"INSERT INTO temp.staged_artworks ({', '.join(values)})"
-        f" VALUES ({', '.join(f':{column}' for column in values)})",
-        values,
-    )
+@dataclass
+class Staged:
+    """What a scan changes in the works, but for the facts about their files."""
+
+    new: dict[int, ArtworkRecord] = field(default_factory=dict)
+    """The new works, by their numbers."""
+    copied: list[tuple[int, int]] = field(default_factory=list)
+    """The number of each work that a changed copy became, after that of the one that it
+    was a copy of."""
 
 
 def stage_records(
     connection: sqlite3.Connection,
     records: Iterable[ArtworkRecord],
-    load_previous: Callable[[str], ArtworkRecord | None],
+    matches: Matches,
     complete: Callable[[ArtworkRecord], ArtworkRecord],
-) -> None:
-    """Stage one merged record of each artwork while previous catalog rows remain
-    readable. A new one is completed first."""
+) -> Staged:
+    """Stage the row of each artwork of a scan while the previous catalog rows remain
+    readable.
+
+    What is stored about an artwork is copied as it is, but for the facts about its file.
+    A new one is completed first, such as with the names of the lists as a user changed
+    them, and those names get their entries."""
     connection.execute("DROP TABLE IF EXISTS temp.staged_artworks")
     connection.execute(
         "CREATE TEMP TABLE staged_artworks AS SELECT * FROM artworks WHERE 0"
     )
+    numbers = count(next_number(connection))
+    staged = Staged()
     for record in records:
-        previous = load_previous(record.id)
-        _stage_record(connection, merge_record(record, previous, complete))
+        previous = matches.previous(record.id)
+        stored = _stored_row(connection, previous)
+        if previous is None or stored is None:
+            staged.new[next(numbers)] = complete(record)
+            continue
+        number: int = stored["number"]
+        if previous != record.id and matches.goes_on.get(previous) != record.id:
+            number = next(numbers)
+            staged.copied.append((stored["number"], number))
+        names_read = matches.follow_names(json.loads(stored["names_read"]))
+        _stage(
+            connection,
+            {
+                **dict(stored),
+                **{name: getattr(record, name) for name in FILE_FACTS},
+                "number": number,
+                "names_read": json.dumps(names_read),
+            },
+        )
+    add_names_of_new_works(connection, staged.new.values())
+    ids = EntryIds(connection)
+    for number, record in staged.new.items():
+        _stage(connection, {**row_from_record(record, ids), "number": number})
+    return staged
+
+
+def _stage(connection: sqlite3.Connection, row: dict[str, object]) -> None:
+    # Worked out for all artworks together, once their files are in the catalog.
+    values = {**row, "catalog_order": 0, "search_paths": ""}
+    connection.execute(
+        f"INSERT INTO temp.staged_artworks ({', '.join(values)})"
+        f" VALUES ({', '.join(f':{column}' for column in values)})",
+        values,
+    )
 
 
 def remember_former_ids(

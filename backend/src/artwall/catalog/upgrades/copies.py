@@ -13,7 +13,7 @@ from collections.abc import Iterable, Mapping, Sequence
 
 from artwall.art_root.file_names import read_file_name, title_fallback
 from artwall.artworks.periods import period_of
-from artwall.artworks.search_text import name_key, searchable, tag_entry
+from artwall.artworks.search_text import name_key, searchable
 from artwall.artworks.wall_order import wall_key
 from artwall.catalog.upgrades.combining import Copy, Row, combine, status_rank
 
@@ -173,13 +173,17 @@ def _combined(
     # As structure 15 has these keys and periods, whose step leaves them as they are.
     row["artist_key"] = name_key(row["artist"] or "")
     row["period"] = period_of(row["year"])
-    row["tag_keys"] = "".join(dict.fromkeys(map(tag_entry, json.loads(row["tags"]))))
+    row["tag_keys"] = "".join(dict.fromkeys(map(_tag_entry, json.loads(row["tags"]))))
     row["style_key"] = name_key(row["style"] or "")
     row["search_text"] = _search_lines([row["title"], row["artist"] or ""])
     row["search_paths"] = _search_lines(
         copy.row["relative_path"] for copy in copies if not copy.missing
     )
     return row
+
+
+def _tag_entry(tag: str) -> str:
+    return f"\n{name_key(tag)}\n"
 
 
 def _search_lines(lines: Iterable[str]) -> str:

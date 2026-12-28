@@ -17,12 +17,8 @@ from artwall.art_root.file_names import (
     with_named_details,
 )
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.codec import (
-    ARTWORK_TABLES,
-    ArtworkTable,
-    detail_from_row,
-    update_row,
-)
+from artwall.catalog.codec import ARTWORK_TABLES, ArtworkTable
+from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.core.database import connect_database
@@ -95,10 +91,10 @@ def _start_reading(connection: sqlite3.Connection) -> None:
             row = connection.execute(
                 f"SELECT * FROM {table} WHERE id = ?", (artwork_id,)
             ).fetchone()
-            record = detail_from_row(row)
+            record = detailed_record(connection, row)
             filled_in = with_named_details(record, paths)
             if filled_in != record:
-                update_row(connection, filled_in, table)
+                update_record(connection, filled_in, table)
 
 
 def _paths_of_works(

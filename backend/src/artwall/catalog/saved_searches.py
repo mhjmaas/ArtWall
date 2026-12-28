@@ -4,15 +4,25 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TypedDict, TypeVar, get_args
 
-from artwall.artworks.name_filters import present_values
+from artwall.artworks.name_filters import (
+    NONE,
+    filter_value,
+    filtered_name,
+    present_values,
+)
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
+from artwall.artworks.search_text import name_key
+from artwall.catalog.lists.ids import EntryIds, ids_in_searches, names_of_entries
 from artwall.catalog.schema import initialize_database
 from artwall.core.database import connect_database
+
+# How a filter names a collection of the lists, the only kind that a search can have.
+_COLLECTION = "sidecar:"
 
 
 class SavedSearch(TypedDict):
@@ -62,19 +72,55 @@ def _values_of(value: str, allowed: tuple[T, ...]) -> list[T]:
         raise ValueError("Invalid value in saved search") from error
 
 
-def _record_from_row(row: sqlite3.Row) -> SavedSearch:
+def _record_from_row(row: sqlite3.Row, names: Mapping[int, str]) -> SavedSearch:
+    styles = [
+        NONE if one is None else filter_value("style", names[one])
+        for one in _ids_of(row["styles"])
+    ]
     return SavedSearch(
         name=row["name"],
         query=row["text_query"],
         folders=_string_list(row["folders"]),
-        collections=_string_list(row["collections"]),
+        collections=[
+            _COLLECTION + names[one] for one in _ids_of(row["collections"]) if one
+        ],
         artists=_string_list(row["artists"]),
         years=_string_list(row["years"]),
-        tags=_string_list(row["tags"]),
-        styles=_string_list(row["styles"]),
+        tags=[names[one] for one in _ids_of(row["tags"]) if one],
+        styles=styles,
         kinds=_values_of(row["kinds"], get_args(ArtworkKind)),
         statuses=_values_of(row["statuses"], get_args(StatusFilter)),
     )
+
+
+def _ids_of(value: str) -> list[int | None]:
+    """Decode a list of the IDs of entries, with None for the works without one."""
+    ids: list[int | None] = json.loads(value)
+    return ids
+
+
+def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str, str]:
+    """Return what is stored for the styles, tags, and collections of a search: the IDs
+    of their entries, each once. A name that no list has gets one too."""
+    ids = EntryIds(connection)
+    styles = [filtered_name(value) for value in search["styles"]]
+    found: dict[str, list[int | None]] = {
+        "styles": [
+            None if name is None else ids.of("style", name)
+            for name in styles
+            if name is None or name_key(name)
+        ],
+        "tags": [ids.of("tag", name) for name in search["tags"] if name_key(name)],
+        "collections": [
+            ids.of("collection", value.removeprefix(_COLLECTION))
+            for value in search["collections"]
+            if value
+        ],
+    }
+    return {
+        column: json.dumps(list(dict.fromkeys(those)))
+        for column, those in found.items()
+    }
 
 
 def _in_present_words(search: SavedSearch) -> SavedSearch:
@@ -87,19 +133,17 @@ def _in_present_words(search: SavedSearch) -> SavedSearch:
     }
 
 
-def _row_values(search: SavedSearch) -> dict[str, str]:
+def _row_values(connection: sqlite3.Connection, search: SavedSearch) -> dict[str, str]:
     """Return what is bound to the columns of one row."""
     return {
         "name": search["name"],
         "text_query": search["query"],
         "folders": json.dumps(search["folders"]),
-        "collections": json.dumps(search["collections"]),
         "artists": json.dumps(search["artists"]),
         "years": json.dumps(search["years"]),
-        "tags": json.dumps(search["tags"]),
-        "styles": json.dumps(search["styles"]),
         "kinds": json.dumps(search["kinds"]),
         "statuses": json.dumps(search["statuses"]),
+        **_entries_of(connection, search),
     }
 
 
@@ -117,7 +161,8 @@ class SavedSearchStore:
     def list_from(self, connection: sqlite3.Connection) -> list[SavedSearch]:
         """List saved searches within an existing catalog transaction."""
         rows = connection.execute("SELECT * FROM saved_searches").fetchall()
-        records = [_record_from_row(row) for row in rows]
+        names = names_of_entries(connection, set().union(*ids_in_searches(connection)))
+        records = [_record_from_row(row, names) for row in rows]
         return sorted(
             records, key=lambda record: (record["name"].casefold(), record["name"])
         )
@@ -144,11 +189,11 @@ class SavedSearchStore:
                         :tags, :styles, :kinds, :statuses
                     )
                     """,
-                    _row_values(search),
+                    _row_values(connection, search),
                 )
             except sqlite3.IntegrityError as error:
                 raise DuplicateSavedSearchError(search["name"]) from error
-        return search
+            return self.named(connection, [search["name"]])[0]
 
     def update(self, name: str, search: SavedSearch) -> SavedSearch:
         """Replace an existing saved search's predicate."""
@@ -164,11 +209,11 @@ class SavedSearchStore:
                     statuses = :statuses
                 WHERE name = :name
                 """,
-                {**_row_values(search), "name": name},
+                {**_row_values(connection, search), "name": name},
             )
             if cursor.rowcount == 0:
                 raise SavedSearchNotFoundError(name)
-        return search
+            return self.named(connection, [name])[0]
 
     def delete(self, name: str) -> None:
         """Delete a saved search by name."""

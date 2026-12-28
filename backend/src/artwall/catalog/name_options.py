@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from typing import get_args
 
 from artwall.artworks.record import ArtworkKind, StatusFilter
-from artwall.artworks.search_text import name_key
 from artwall.catalog.conditions import has_status
 
 
@@ -40,7 +39,7 @@ def count_curation(connection: sqlite3.Connection) -> CurationCounts:
     sums = [
         *("SUM(kind = ?)" for _ in kinds),
         *(f"SUM({one.sql})" for one in of_statuses),
-        "SUM(style IS NULL)",
+        "SUM(style_id IS NULL)",
     ]
     row = connection.execute(
         f"SELECT {', '.join(sums)} FROM artworks",
@@ -63,20 +62,15 @@ def count_curation(connection: sqlite3.Connection) -> CurationCounts:
 
 
 def style_options(connection: sqlite3.Connection, unstyled: int) -> list[NameOption]:
-    """Return the styles that artworks have, with those without one as the last.
-
-    Those that only differ in letter case or spaces are one, by their most common
-    spelling.
-    """
-    counts: dict[str, int] = {}
-    spellings: dict[str, str] = {}
-    for name, count in connection.execute(
-        "SELECT style, COUNT(*) FROM artworks WHERE style IS NOT NULL"
-        " GROUP BY style ORDER BY COUNT(*) DESC, style"
-    ):
-        spelling = spellings.setdefault(name_key(name), name)
-        counts[spelling] = counts.get(spelling, 0) + count
-    options = [NameOption(name, counts[name]) for name in sorted(counts, key=name_key)]
+    """Return the styles that artworks have, with those without one as the last."""
+    options = [
+        NameOption(name, count)
+        for name, count in connection.execute(
+            "SELECT name, COUNT(*) FROM artworks"
+            " JOIN list_entries ON list_entries.id = style_id"
+            " GROUP BY style_id ORDER BY name_key"
+        )
+    ]
     return [*options, *without_name(unstyled)]
 
 

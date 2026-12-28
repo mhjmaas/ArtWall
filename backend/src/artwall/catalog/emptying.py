@@ -17,7 +17,8 @@ COPY_NAME = "catalog-before-start-over.sqlite3"
 _HOLDS_WORK = """
 SELECT EXISTS (SELECT 1 FROM saved_searches)
     OR EXISTS (SELECT 1 FROM folder_marks)
-    OR EXISTS (SELECT 1 FROM list_changes)
+    OR EXISTS (SELECT 1 FROM earlier_names)
+    OR EXISTS (SELECT 1 FROM artwork_entries WHERE taken_off OR origin LIKE '%"user"%')
     OR EXISTS (SELECT 1 FROM list_proposal)
     OR EXISTS (SELECT 1 FROM list_suggestions)
     OR EXISTS (SELECT 1 FROM list_entries WHERE by_user)
@@ -28,8 +29,6 @@ SELECT EXISTS (SELECT 1 FROM saved_searches)
         WHERE favorite
             OR curation_status NOT IN ('not-curated', 'waiting')
             OR origins LIKE '%"user"%'
-            OR removed_tags != '[]'
-            OR removed_collections != '[]'
     )
 """
     for table in ARTWORK_TABLES

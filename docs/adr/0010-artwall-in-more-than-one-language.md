@@ -31,6 +31,17 @@ The server sends and stores what it tells a user as a code with values, `{"code"
 
 Until every part has moved, the server also sends sentences, and the browser shows them as they are.
 
+## Entries with hidden IDs
+
+A name that can differ between languages cannot tell an entry apart. So each style, tag, and collection has a hidden ID, and works, saved searches, and earlier names point to it (`catalog/lists/`, structure 18).
+
+- An ID is never used again, also not after its entry is removed. An entry that is added with the same name is another one.
+- The code above the catalog gets names and gives names. Only `catalog/` knows IDs, so what a name means is decided in one place, `catalog/lists/ids.py`.
+- A name that no list has gets an entry too, which no list shows. Otherwise a tag that a user took off could come back once its entry left the list, and a saved search would lose what it asks for. Such an entry goes when nothing points to it.
+- An entry knows which starter entry it is by its name when it is added, and keeps that when a user renames it.
+- What a work has is kept by a number of the work, and not by its Artwork ID. That ID has 71 characters and changes with the file. With 50,000 works, grouping by tag took almost four times as long with it as with names in the works, and takes less than half as long with the number.
+- Names that only differ in capitals were one filter already, but for collections. The upgrade makes them one everywhere: as a user spelled it, or else as most works do. Entries of the starter lists, and those that a user made or changed, keep their spelling.
+
 ## Considered options
 
 - **A library.** On one small page with both languages, FormatJS added 7.6 to 15 kB, i18next 25 kB, Lingui 4.4 kB, and Paraglide 3 kB, and messages of our own 0.6 kB. The sentences that code builds are the hard part, and each library needs a function of our own for them. Lingui is the better choice once translators from outside help, because translation tools cannot read TypeScript.

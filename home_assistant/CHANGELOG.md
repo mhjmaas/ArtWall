@@ -18,9 +18,15 @@ Changed:
   them until it succeeds. Before, the reason took their place.
 - The options of the app in Home Assistant are in Dutch for whoever uses Home Assistant in
   Dutch.
+- Collections whose names only differ in capitals are one collection now, as styles and tags
+  were already. Each name is spelled the same on every artwork: as you did, or else as most
+  artworks had it.
+- Renaming a style, tag, or collection is instant, also with a large collection of art.
 
 Fixed:
 
+- A tag or collection that you took off an artwork no longer comes back after you rename it or
+  combine it with another one.
 - "Favorites" no longer breaks in the middle of the word in the narrow column of the matches.
 - Opening an artwork right after scrolling the wall keeps its address, so reloading and
   going back lead to that artwork again.

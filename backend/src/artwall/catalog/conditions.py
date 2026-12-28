@@ -36,7 +36,7 @@ def any_of(conditions: Sequence[Condition]) -> Condition:
     return _join("OR", conditions) if conditions else Condition("0")
 
 
-def is_one_of(column: str, values: Sequence[str]) -> Condition:
+def is_one_of(column: str, values: Sequence[str | int]) -> Condition:
     """Match a column of the catalog with one of the values."""
     return Condition(f"{column} IN ({_places(values)})", tuple(values))
 
@@ -64,9 +64,15 @@ def has_title_words(terms: Iterable[str]) -> Condition:
     return all_of([Condition(sql, (term,)) for term in terms])
 
 
-def has_tag(entries: Iterable[str]) -> Condition:
-    """Match artworks with one of the tags, as they stand in the tag keys."""
-    return any_of([Condition("instr(tag_keys, ?) > 0", (entry,)) for entry in entries])
+def has_entry(entry_ids: Sequence[int]) -> Condition:
+    """Match artworks that have one of the tags or collections."""
+    # Not with IN, which gathers all works that have a common tag before the first one
+    # shows.
+    return Condition(
+        "EXISTS (SELECT 1 FROM artwork_entries WHERE work = number"
+        f" AND taken_off = 0 AND entry_id IN ({_places(entry_ids)}))",
+        tuple(entry_ids),
+    )
 
 
 def is_inside(folders: Iterable[str]) -> Condition:
@@ -89,14 +95,5 @@ def file_is_inside(folders: Iterable[str]) -> Condition:
     return any_of([Condition(sql, (f"{one}/", f"{one}0")) for one in folders])
 
 
-def is_in_collection(names: Sequence[str]) -> Condition:
-    """Match artworks with one of these collections stored with them."""
-    return Condition(
-        "EXISTS (SELECT 1 FROM json_each(artworks.collections)"
-        f" WHERE value IN ({_places(names)}))",
-        tuple(names),
-    )
-
-
-def _places(values: Sequence[str]) -> str:
+def _places(values: Sequence[str | int]) -> str:
     return ", ".join("?" * len(values))

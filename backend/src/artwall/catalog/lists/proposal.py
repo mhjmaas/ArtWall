@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.entries import LIST_NAMES, NameCounts, add_entry
+from artwall.catalog.lists.entries import LIST_NAMES, add_entry
+from artwall.catalog.lists.ids import forget_unlisted
 from artwall.catalog.lists.suggestions import (
     ProposedEntry,
     ProposedLists,
@@ -107,10 +109,11 @@ ChosenLists = dict[ListName, list[Chosen]]
 class Replacement:
     """What confirming a proposal changes in the lists."""
 
-    # By list: the entries to add, and to give another description, by key.
+    # By list: the entries to add, and by ID those to give another description and those
+    # to remove.
     added: dict[ListName, list[Chosen]] = field(default_factory=dict)
-    described: dict[ListName, list[tuple[str, str]]] = field(default_factory=dict)
-    removed: dict[ListName, list[str]] = field(default_factory=dict)
+    described: dict[ListName, list[tuple[int, str]]] = field(default_factory=dict)
+    removed: dict[ListName, list[int]] = field(default_factory=dict)
     # How many entries stay as they are, though the user's choice differs: because
     # works or saved searches have them, or because the user made or changed them.
     kept_used: int = 0
@@ -130,8 +133,8 @@ class Replacement:
 def plan_replacement(
     connection: sqlite3.Connection,
     chosen: ChosenLists,
-    works: NameCounts,
-    searches: NameCounts,
+    works: Counter[int],
+    searches: Counter[int],
 ) -> Replacement:
     """Work out what replacing the lists with what the user chose of a proposal does.
 
@@ -144,22 +147,22 @@ def plan_replacement(
         described = plan.described[list_name] = []
         removed = plan.removed[list_name] = []
         for row in connection.execute(
-            "SELECT name_key, description, by_user FROM list_entries"
-            " WHERE list_name = ?",
+            "SELECT id, name_key, description, by_user FROM list_entries"
+            " WHERE list_name = ? AND listed",
             (list_name,),
         ).fetchall():
-            key = row["name_key"]
-            one = kept.pop(key, None)
+            entry_id = row["id"]
+            one = kept.pop(row["name_key"], None)
             changes = one is None or one.description != row["description"]
             if row["by_user"]:
                 plan.kept_yours += changes
             elif one is not None:
                 if changes:
-                    described.append((key, one.description))
-            elif works[list_name][key] or searches[list_name][key]:
+                    described.append((entry_id, one.description))
+            elif works[entry_id] or searches[entry_id]:
                 plan.kept_used += 1
             else:
-                removed.append(key)
+                removed.append(entry_id)
         plan.added[list_name] = list(kept.values())
     return plan
 
@@ -168,19 +171,16 @@ def replace_lists(connection: sqlite3.Connection, plan: Replacement) -> None:
     """Replace the lists as planned, and be done with the proposal."""
     for list_name in LIST_NAMES:
         connection.executemany(
-            "UPDATE list_entries SET description = ?"
-            " WHERE list_name = ? AND name_key = ?",
-            [
-                (description, list_name, key)
-                for key, description in plan.described[list_name]
-            ],
+            "UPDATE list_entries SET description = ? WHERE id = ?",
+            [(text, entry_id) for entry_id, text in plan.described[list_name]],
         )
         connection.executemany(
-            "DELETE FROM list_entries WHERE list_name = ? AND name_key = ?",
-            [(list_name, key) for key in plan.removed[list_name]],
+            "UPDATE list_entries SET listed = 0 WHERE id = ?",
+            [(entry_id,) for entry_id in plan.removed[list_name]],
         )
         for one in plan.added[list_name]:
             add_entry(connection, list_name, one.name, description=one.description)
+    forget_unlisted(connection)
     connection.execute(
         "INSERT INTO list_proposal (one, proposal, confirmed) VALUES (1, NULL, 1)"
         " ON CONFLICT (one) DO UPDATE SET proposal = NULL, confirmed = 1"

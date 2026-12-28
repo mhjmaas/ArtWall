@@ -109,6 +109,13 @@ def _record(folder: Path) -> None:
         (art / GONE).unlink()
         (art / LENT_OUT).unlink()
         client.post("/api/rescan").raise_for_status()
+        # From structure 18 on: entries that were renamed, combined, and removed, and a
+        # tag that was taken off.
+        save(client, {"tags": ["evening", "night", "oil", "snow"]}, SKY)
+        save(client, {"tags": ["evening", "night", "snow"]}, SKY)
+        rename(client, "tags", "evening", "Dusk")
+        rename(client, "tags", "night", "Dusk", combine=True)
+        remove(client, "tags", "snow")
         add(client, "tags", "Clouds")
         change(client, "tags", name="Clouds", description="Any sky with clouds")
         add(client, "collections", "Old name")

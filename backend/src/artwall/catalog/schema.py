@@ -16,18 +16,19 @@ from artwall.core.database import connect_database
 
 # Goes up with every change to the tables, or to what their values mean. From the first
 # release on, each change needs a step in upgrades/steps.py and a recorded catalog.
-STRUCTURE_VERSION = 17
+STRUCTURE_VERSION = 18
 
 # Of the artworks, and of those that are missing, in the same order.
 _ARTWORK_COLUMNS = """\
-    id TEXT PRIMARY KEY,
+    -- What artwork_entries knows it by, which is short and stays when its file changes or
+    -- goes missing. No missing one has the number of another artwork.
+    number INTEGER PRIMARY KEY,
+    id TEXT NOT NULL UNIQUE,
     sha256 TEXT NOT NULL,
     relative_path TEXT NOT NULL,
     title TEXT NOT NULL,
     artist TEXT,
     year INTEGER,
-    tags TEXT NOT NULL,
-    collections TEXT NOT NULL,
     favorite INTEGER NOT NULL,
     width INTEGER,
     height INTEGER,
@@ -38,21 +39,19 @@ _ARTWORK_COLUMNS = """\
     catalog_order INTEGER NOT NULL DEFAULT 0,
     artist_key TEXT NOT NULL,
     period TEXT NOT NULL,
-    tag_keys TEXT NOT NULL,
     search_text TEXT NOT NULL,
     -- The names and folders of all its files, to search in too.
     search_paths TEXT NOT NULL DEFAULT '',
-    style_key TEXT NOT NULL,
+    -- The entry of its style. Its tags and collections are in artwork_entries.
+    style_id INTEGER,
     -- What it is: what its folder gives it, or what a user chose.
     kind TEXT NOT NULL,
     curation_status TEXT NOT NULL,
     -- Its details come from a match that no picture confirmed.
     match_not_confirmed INTEGER NOT NULL DEFAULT 0,
     -- Last, because filters and the wall do not read what is below.
-    style TEXT,
     folder_kind TEXT NOT NULL,
-    removed_tags TEXT NOT NULL,
-    removed_collections TEXT NOT NULL,
+    -- Those of its fields, as a JSON object.
     origins TEXT NOT NULL,
     curators_notes TEXT,
     -- What Artwall tells below them, as a JSON list of codes.
@@ -105,6 +104,20 @@ CREATE TABLE IF NOT EXISTS artwork_files (
 );
 CREATE INDEX IF NOT EXISTS artwork_files_path
     ON artwork_files (missing, relative_path);
+-- The tags and collections of every artwork, also of the missing ones, by its number.
+CREATE TABLE IF NOT EXISTS artwork_entries (
+    work INTEGER NOT NULL,
+    entry_id INTEGER NOT NULL,
+    -- A user took it off, so that nothing but a user adds it again.
+    taken_off INTEGER NOT NULL,
+    -- Its place among those of the artwork: first the tags, and then the collections.
+    position INTEGER NOT NULL,
+    -- Who gave it to the artwork, as JSON, or NULL when its file told it.
+    origin TEXT,
+    PRIMARY KEY (work, taken_off, position)
+) WITHOUT ROWID;
+CREATE UNIQUE INDEX IF NOT EXISTS artwork_entries_entry
+    ON artwork_entries (entry_id, taken_off, work);
 -- The Artwork IDs from before files were changed, and from before copies were one
 -- artwork.
 CREATE TABLE IF NOT EXISTS former_ids (
@@ -132,9 +145,10 @@ CREATE TABLE IF NOT EXISTS folder_marks (
     folder TEXT PRIMARY KEY,
     kind TEXT NOT NULL
 );
--- The styles, tags, and collections to choose from, also those without artworks.
--- Names that only differ in letter case or spaces are one entry, by their key.
+-- The styles, tags, and collections, by a hidden ID that is never used again. Names
+-- that only differ in letter case or spaces are one entry, by their key.
 CREATE TABLE IF NOT EXISTS list_entries (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
     list_name TEXT NOT NULL,
     name_key TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -143,14 +157,19 @@ CREATE TABLE IF NOT EXISTS list_entries (
     from_files INTEGER NOT NULL,
     -- A user made it, or changed it, which a proposal of the Curator never undoes.
     by_user INTEGER NOT NULL,
-    PRIMARY KEY (list_name, name_key)
+    -- The name of the starter entry that it is, also after a user renamed it.
+    starter TEXT,
+    -- It is there to choose from, also without artworks. The others are only here
+    -- because an artwork, a saved search, or an earlier name still points to them.
+    listed INTEGER NOT NULL,
+    UNIQUE (list_name, name_key)
 );
--- What a user renamed, combined, or removed, by the key of the old name, so that
--- newly scanned files follow: the new name, or NULL for a removed one.
-CREATE TABLE IF NOT EXISTS list_changes (
+-- The names from before a user renamed, combined, or removed an entry, by their keys,
+-- so that newly scanned files follow: the entry now, or NULL when it was removed.
+CREATE TABLE IF NOT EXISTS earlier_names (
     list_name TEXT NOT NULL,
     name_key TEXT NOT NULL,
-    name TEXT,
+    entry_id INTEGER,
     PRIMARY KEY (list_name, name_key)
 );
 -- The lists that the Curator proposed, as JSON, until the user decides; NULL when
@@ -214,6 +233,8 @@ CREATE TABLE IF NOT EXISTS file_names (
     one INTEGER PRIMARY KEY CHECK (one = 1),
     reading INTEGER NOT NULL
 );
+-- Their styles, tags, and collections are JSON lists with the IDs of entries. Among the
+-- styles, null stands for the works without one.
 CREATE TABLE IF NOT EXISTS saved_searches (
     name TEXT PRIMARY KEY,
     text_query TEXT NOT NULL DEFAULT '',

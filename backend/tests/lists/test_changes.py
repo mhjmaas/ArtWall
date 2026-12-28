@@ -3,11 +3,16 @@
 from __future__ import annotations
 
 import shutil
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from artwall.artworks.origins import Origin
+from artwall.catalog.curation import Curation
 from artwall.core.codes import told
+from artwall.core.config import Settings
 from support.client import ClientFactory, rescan
 from support.edit_requests import USER, detail, save
 from support.files import describe_sunset, make_image
@@ -158,3 +163,112 @@ def test_newly_scanned_files_follow_renames_combinations_and_removals(
         rescan(client)
         assert detail(client, again)["tags"] == ["Dusk", "Guest Picks"]
         assert entry(lists(client), "tags", "Guest Picks")["from_files"] is False
+
+
+def test_works_do_not_get_a_removed_entry_back(
+    client: TestClient, settings: Settings
+) -> None:
+    """One that is added with the same name is another entry."""
+    save(client, {"tags": ["evening", "oil"], "style": "Realism"})
+    search(client, "Late", tags=["evening"])
+    before = entry_ids(settings)
+
+    remove(client, "tags", "evening")
+    remove(client, "styles", "Realism")
+    add(client, "tags", "evening")
+    found = add(client, "styles", "Realism")
+
+    after = entry_ids(settings)
+    for key in (("tag", "evening"), ("style", "realism")):
+        assert after[key] not in before.values()
+    assert after["tag", "oil"] == before["tag", "oil"]
+    assert entry(found, "tags", "evening")["count"] == 0
+    assert (detail(client)["tags"], detail(client)["style"]) == (["oil"], None)
+    assert saved_search(client, "Late")["tags"] == []
+
+
+def entry_ids(settings: Settings) -> dict[tuple[str, str], int]:
+    """Return the hidden IDs, which nothing above the catalog tells."""
+    path = settings.data_dir / "catalog.sqlite3"
+    with closing(sqlite3.connect(path)) as connection:
+        rows = connection.execute("SELECT list_name, name_key, id FROM list_entries")
+        return {(list_name, key): entry_id for list_name, key, entry_id in rows}
+
+
+def test_a_tag_that_was_taken_off_stays_off(client: TestClient, art_root: Path) -> None:
+    """Under its new names too, and when its entry was removed meanwhile."""
+    save(client, {"tags": ["evening", "night", "oil"]})
+    save(client, {"tags": ["oil"]})
+
+    def give_all(*names: str) -> list[str]:
+        """Let the Curator give it tags, and return those that it takes."""
+        found = Curation(
+            "curated", "Found it.", tags={name: Origin("curator") for name in names}
+        )
+        mark = {"folder": "Albums", "kind": "art"}
+        assert client.put("/api/folders/mark", json=mark).status_code == 200
+        catalog = client.app.state.catalog
+        catalog.save_curation(detail(client)["id"], found)
+        tags: list[str] = detail(client)["tags"]
+        return tags
+
+    rename(client, "tags", "evening", "Dusk")
+    assert give_all("Dusk") == ["oil"]
+    make_image(art_root / "Albums" / "Sunset_One.jpg", (1, 2, 3))
+    rescan(client)
+    assert detail(client)["removed_tags"] == ["Dusk", "night"]
+    assert give_all("Dusk", "night") == ["oil"]
+
+    rename(client, "tags", "night", "Dusk", combine=True)
+    assert detail(client)["removed_tags"] == ["Dusk"]
+    remove(client, "tags", "Dusk")
+    assert detail(client)["removed_tags"] == ["Dusk"]
+    add(client, "tags", "Dusk")
+    assert give_all("Dusk", "snow") == ["oil", "snow"]
+
+
+def test_an_entry_can_get_a_name_that_only_a_work_still_knows(
+    client: TestClient,
+) -> None:
+    save(client, {"tags": ["Picnics", "oil"]})
+    save(client, {"tags": ["oil"]})
+    client.delete("/api/lists/tags/unused").raise_for_status()
+
+    found = rename(client, "tags", "oil", "Picnics")
+
+    assert entry(found, "tags", "Picnics")["count"] == 1
+    assert detail(client)["tags"] == ["Picnics"]
+
+
+def test_a_saved_search_finds_a_name_that_comes_later(client: TestClient) -> None:
+    """Also when no list has it yet, or no more."""
+    search(client, "Later", tags=["Picnics"], collections=["sidecar:Hall"])
+    assert saved_search(client, "Later")["tags"] == ["Picnics"]
+    assert "Picnics" not in names(lists(client), "tags")
+    assert total(client, collection="saved-search:Later") == 0
+
+    save(client, {"tags": ["picnics"], "collections": ["Hall"]})
+
+    assert total(client, collection="saved-search:Later") == 1
+    assert entry(lists(client), "tags", "picnics")["searches"] == 1
+    assert saved_search(client, "Later")["collections"] == ["sidecar:Hall"]
+
+
+def test_collections_that_only_differ_in_capitals_are_one(
+    client_factory: ClientFactory, art_root: Path
+) -> None:
+    """With the spelling that most works have."""
+    describe_sunset(art_root, collections=["quiet hall"])
+    for number, name in enumerate(("Later", "Again")):
+        hang_described(art_root, name, (10, 200, number))
+        sidecar = art_root / "Albums" / f"{name}.json"
+        sidecar.write_text('{"collections": ["Quiet Hall"]}', encoding="utf-8")
+    with client_factory() as client:
+        assert names(lists(client), "collections") == ["Quiet Hall"]
+        assert detail(client)["collections"] == ["Quiet Hall"]
+        assert total(client, collection="sidecar:QUIET hall") == 3
+        groups = client.get(
+            "/api/art/sections",
+            params={"group": "collection", "collection": "sidecar:quiet hall"},
+        ).json()["sections"]
+        assert [(one["name"], one["count"]) for one in groups] == [("Quiet Hall", 3)]

@@ -1,0 +1,212 @@
+"""What each artwork has of the lists: the ID of its style, and a row for each tag and
+collection, with its origin or that a user took it off.
+
+The rows have the number of the work, which it keeps when its file changes, when it goes
+missing, and when it returns. So its rows stay as they are, and a scan only writes those of
+new works. Everything above the catalog gets the names of the entries.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+from collections.abc import Iterable, Iterator, Mapping, Sequence
+from dataclasses import dataclass, field
+from functools import lru_cache
+from itertools import count
+
+from artwall.artworks.origins import NameOrigins, Origin
+from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.starter_lists import ListName
+from artwall.catalog.conditions import Condition
+from artwall.catalog.lists.ids import EntryIds, names_of_entries
+
+_Row = tuple[int, int, bool, int, str | None]
+
+
+@dataclass
+class WorkNames:
+    """The names of the entries that one work has, in their order. Those of tags and
+    collections have an origin, unless a file told them."""
+
+    style: str | None = None
+    tags: dict[str, Origin | None] = field(default_factory=dict)
+    collections: dict[str, Origin | None] = field(default_factory=dict)
+    removed_tags: list[str] = field(default_factory=list)
+    removed_collections: list[str] = field(default_factory=list)
+
+
+def names_of_works(
+    connection: sqlite3.Connection, rows: Sequence[sqlite3.Row]
+) -> dict[int, WorkNames]:
+    """Return what works have by their rows, which have at least their number and the
+    ID of their style. The keys are the numbers."""
+    style_names = names_of_entries(
+        connection, {row["style_id"] for row in rows if row["style_id"] is not None}
+    )
+    found = {
+        row["number"]: WorkNames(style=style_names.get(row["style_id"])) for row in rows
+    }
+    for work, list_name, name, taken_off, origin in connection.execute(
+        "SELECT work, list_name, name, taken_off, origin FROM artwork_entries"
+        " JOIN list_entries ON list_entries.id = entry_id"
+        " WHERE work IN (SELECT value FROM json_each(?))"
+        " ORDER BY work, position",
+        (json.dumps(list(found)),),
+    ):
+        names = found[work]
+        is_tag = list_name == "tag"
+        if taken_off:
+            (names.removed_tags if is_tag else names.removed_collections).append(name)
+        else:
+            (names.tags if is_tag else names.collections)[name] = (
+                None if origin is None else _origin_from(origin)
+            )
+    return found
+
+
+def names_on_wall(
+    connection: sqlite3.Connection, numbers: Iterable[int]
+) -> dict[int, WorkNames]:
+    """Return the tags and collections of works by their numbers, without the rest, for
+    which the wall has no use."""
+    found = {number: WorkNames() for number in numbers}
+    for work, list_name, name in connection.execute(
+        "SELECT work, list_name, name FROM artwork_entries"
+        " JOIN list_entries ON list_entries.id = entry_id"
+        " WHERE work IN (SELECT value FROM json_each(?)) AND taken_off = 0"
+        " ORDER BY work, position",
+        (json.dumps(list(found)),),
+    ):
+        names = found[work]
+        (names.tags if list_name == "tag" else names.collections)[name] = None
+    return found
+
+
+def all_names(connection: sqlite3.Connection, list_name: ListName) -> dict[int, str]:
+    """Return every name that works can have, in their order and by the IDs of the
+    entries: those of the list, and those that no list shows yet."""
+    return dict(
+        connection.execute(
+            "SELECT id, name FROM list_entries WHERE list_name = ? ORDER BY name_key",
+            (list_name,),
+        ).fetchall()
+    )
+
+
+def entries_of_matches(
+    connection: sqlite3.Connection, matching: Condition
+) -> Iterator[tuple[int, list[int]]]:
+    """Return the tags and collections of every artwork that matches, by its place in the
+    catalog order and in that order."""
+    # One row for each work, because one for each of its entries takes twice as long.
+    for order, entry_ids in connection.execute(
+        "SELECT catalog_order, (SELECT group_concat(entry_id) FROM artwork_entries"
+        " WHERE work = number AND NOT taken_off)"
+        f" FROM artworks WHERE {matching.sql} ORDER BY catalog_order",
+        matching.values,
+    ):
+        yield order, [] if entry_ids is None else list(map(int, entry_ids.split(",")))
+
+
+def number_of(connection: sqlite3.Connection, artwork_id: str) -> int | None:
+    """Return the number of a work, there or missing, or None for an unknown one."""
+    row = connection.execute(
+        "SELECT number FROM artworks WHERE id = :id"
+        " UNION SELECT number FROM missing_artworks WHERE id = :id",
+        {"id": artwork_id},
+    ).fetchone()
+    return None if row is None else int(row[0])
+
+
+def next_number(connection: sqlite3.Connection) -> int:
+    """Return a number that no work has, there or missing."""
+    highest: int = connection.execute(
+        "SELECT max((SELECT coalesce(max(number), 0) FROM artworks),"
+        " (SELECT coalesce(max(number), 0) FROM missing_artworks),"
+        " (SELECT coalesce(max(work), 0) FROM artwork_entries))"
+    ).fetchone()[0]
+    return highest + 1
+
+
+def store_names(
+    connection: sqlite3.Connection,
+    records: Mapping[int, ArtworkRecord],
+    ids: EntryIds,
+) -> None:
+    """Store the tags and collections of new works, by their numbers."""
+    connection.executemany(
+        "INSERT INTO artwork_entries (work, entry_id, taken_off, position, origin)"
+        " VALUES (?, ?, ?, ?, ?)",
+        (
+            row
+            for number, record in records.items()
+            for row in _rows_of(number, record, ids)
+        ),
+    )
+
+
+def update_names(
+    connection: sqlite3.Connection, number: int, record: ArtworkRecord, ids: EntryIds
+) -> None:
+    """Store the tags and collections of a work in place of those that it had."""
+    rows = set(_rows_of(number, record, ids))
+    stored = connection.execute(
+        "SELECT work, entry_id, taken_off, position, origin FROM artwork_entries"
+        " WHERE work = ?",
+        (number,),
+    ).fetchall()
+    if rows != set(map(tuple, stored)):
+        connection.execute("DELETE FROM artwork_entries WHERE work = ?", (number,))
+        store_names(connection, {number: record}, ids)
+
+
+def copy_names(
+    connection: sqlite3.Connection, copied: Iterable[tuple[int, int]]
+) -> None:
+    """Give works that copies became the tags and collections of the ones that they were
+    copies of, by the numbers of both: first the old one."""
+    connection.executemany(
+        "INSERT INTO artwork_entries (work, entry_id, taken_off, position, origin)"
+        " SELECT ?, entry_id, taken_off, position, origin FROM artwork_entries"
+        " WHERE work = ?",
+        [(new, old) for old, new in copied],
+    )
+
+
+def _rows_of(number: int, record: ArtworkRecord, ids: EntryIds) -> Iterator[_Row]:
+    parts: tuple[tuple[ListName, Sequence[str], NameOrigins, bool], ...] = (
+        ("tag", record.tags, record.origins.tags, False),
+        ("collection", record.collections, record.origins.collections, False),
+        ("tag", record.removed_tags, {}, True),
+        ("collection", record.removed_collections, {}, True),
+    )
+    positions = count()
+    for list_name, names, origins, taken_off in parts:
+        # Names that only differ in letter case or spaces are one, the first of them.
+        first: dict[int, str] = {}
+        for name in names:
+            first.setdefault(ids.of(list_name, name), name)
+        for entry_id, name in first.items():
+            origin = origins.get(name)
+            yield (
+                number,
+                entry_id,
+                taken_off,
+                next(positions),
+                None if origin is None else _origin_text(origin),
+            )
+
+
+# Works share few origins.
+@lru_cache(maxsize=10_000)
+def _origin_text(origin: Origin) -> str:
+    return json.dumps(origin.as_dict())
+
+
+@lru_cache(maxsize=10_000)
+def _origin_from(text: str) -> Origin:
+    try:
+        return Origin(**json.loads(text))
+    except (TypeError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid origin in catalog") from error

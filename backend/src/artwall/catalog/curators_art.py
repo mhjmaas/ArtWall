@@ -25,6 +25,7 @@ from artwall.catalog.codec import row_from_record
 from artwall.catalog.conditions import Condition, all_of, any_of
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.folder_marks import OWN_KIND, mark_of, read_marks
+from artwall.catalog.lists.ids import EntryIds
 from artwall.catalog.queries import (
     find_row,
     read_artworks,
@@ -195,12 +196,16 @@ def _by_what_it_knows(
         connection.execute(
             f"CREATE TEMP TABLE known_{table} AS SELECT * FROM {table} WHERE 0"
         )
+    ids = EntryIds(connection)
+    # Their tags and collections are those of the real ones, by the same numbers.
+    numbers = dict(connection.execute("SELECT id, number FROM artworks").fetchall())
     _insert(
         connection,
         "known_artworks",
         (
             {
-                **row_from_record(work),
+                **row_from_record(work, ids),
+                "number": numbers[work.id],
                 "catalog_order": 0,
                 "search_paths": search_paths(
                     place.relative_path for place in work.places

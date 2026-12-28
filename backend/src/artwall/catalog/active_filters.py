@@ -9,20 +9,20 @@ from dataclasses import dataclass
 from artwall.artworks.name_filters import filtered_keys
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
-from artwall.artworks.search_text import name_key, search_terms, tag_entry
+from artwall.artworks.search_text import name_key, search_terms
 from artwall.catalog.collection_filters import parse_collection_filters
 from artwall.catalog.conditions import (
     Condition,
     all_of,
     any_of,
+    has_entry,
     has_status,
-    has_tag,
     has_title_words,
     has_words,
-    is_in_collection,
     is_inside,
     is_one_of,
 )
+from artwall.catalog.lists.ids import find_ids
 from artwall.catalog.saved_searches import SavedSearch, SavedSearchStore
 
 
@@ -72,7 +72,9 @@ def filter_condition(
     )
     stored = [one["name"] for one in chosen if one["source"] == "sidecar"]
     searches = [one["name"] for one in chosen if one["source"] == "saved-search"]
-    alternatives = [is_in_collection(stored)] if stored else []
+    alternatives = []
+    if stored:
+        alternatives.append(has_entry(find_ids(connection, "collection", stored)))
     if searches:
         alternatives += [
             # These hold no other saved searches, so this goes no deeper.
@@ -82,7 +84,7 @@ def filter_condition(
 
     artists = filtered_keys("artist", filters.artists)
     periods = [period for period in present_periods(filters.years) if period]
-    tags = [tag_entry(tag) for tag in filters.tags if name_key(tag)]
+    tags = [tag for tag in filters.tags if name_key(tag)]
     folders = [folder for folder in filters.folders if folder]
     styles = filtered_keys("style", filters.styles)
     # The quickest come first, because SQLite stops at one that does not match.
@@ -94,13 +96,13 @@ def filter_condition(
     if periods:
         conditions.append(is_one_of("period", periods))
     if styles:
-        conditions.append(is_one_of("style_key", styles))
+        conditions.append(_has_style(connection, styles))
     if filters.kinds:
         conditions.append(is_one_of("kind", filters.kinds))
     if filters.statuses:
         conditions.append(has_status(filters.statuses))
     if tags:
-        conditions.append(has_tag(tags))
+        conditions.append(has_entry(find_ids(connection, "tag", tags)))
     if folders:
         conditions.append(is_inside(folders))
     conditions.append(has_title_words(search_terms(filters.title)))
@@ -108,3 +110,12 @@ def filter_condition(
     if chosen:
         conditions.append(any_of(alternatives))
     return all_of(conditions)
+
+
+def _has_style(connection: sqlite3.Connection, keys: Sequence[str]) -> Condition:
+    """Match artworks with one of the styles, or without one for an empty key."""
+    names = [key for key in keys if key]
+    alternatives = [is_one_of("style_id", find_ids(connection, "style", names))]
+    if len(names) < len(keys):
+        alternatives.append(Condition("style_id IS NULL"))
+    return any_of(alternatives)

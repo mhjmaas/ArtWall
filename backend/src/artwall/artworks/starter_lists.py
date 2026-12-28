@@ -7,6 +7,8 @@ from functools import cache
 from importlib import resources
 from typing import Literal
 
+from artwall.artworks.search_text import name_key
+
 # What an entry of the lists is: an artwork has one style, and tags and collections.
 ListName = Literal["style", "tag", "collection"]
 
@@ -28,4 +30,17 @@ def starter_entries() -> dict[ListName, dict[str, str]]:
             for name, description in group.items()
         },
         "collection": {},
+    }
+
+
+def starter_name(list_name: ListName, name: str) -> str | None:
+    """Return the name of the starter entry that a name stands for, if there is one."""
+    return _starter_names()[list_name].get(name_key(name))
+
+
+@cache
+def _starter_names() -> dict[ListName, dict[str, str]]:
+    return {
+        list_name: {name_key(name): name for name in entries}
+        for list_name, entries in starter_entries().items()
     }

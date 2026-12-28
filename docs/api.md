@@ -58,7 +58,7 @@ An Artwork ID, or the name of a saved search, a style, a tag, a collection, or a
 ## Saved searches
 
 - `GET /api/saved-searches` lists named saved searches. `POST /api/saved-searches` creates one; `PUT` and `DELETE /api/saved-searches/{name}` update or remove it. Saved searches are stored in the catalog SQLite database. A name that is taken returns status 409 with `saved-search-exists`, and one that is not there 404 with `saved-search-not-found`.
-- A saved search accepts `name`, `query`, `folders`, `collections`, `artists`, `years`, `tags`, `styles`, `kinds`, and `statuses`. Its collections use the existing source-qualified `sidecar:name` form. Selecting it as `collection=saved-search:name` evaluates its predicate against the current catalog.
+- A saved search accepts `name`, `query`, `folders`, `collections`, `artists`, `years`, `tags`, `styles`, `kinds`, and `statuses`. Its collections use the existing source-qualified `sidecar:name` form. Its styles, tags, and collections come back as the lists spell them. Selecting it as `collection=saved-search:name` evaluates its predicate against the current catalog.
 
 ## Folders and lists
 

@@ -62,6 +62,20 @@ A work without any file left is missing. It leaves the wall and everything that 
 
 A scan that finds no art at all still fails, as above. Otherwise a drive that is not connected would leave an empty wall. Only while the first-time setup is at its first step (`SetupStore.is_at_start`), such a scan counts: all works go missing, and the step says that the art folder is empty and to check the drive. An art root that is not there fails then too.
 
+### Styles, tags, and collections
+
+Each style, tag, and collection is an entry with a hidden ID (`catalog/lists/`), and everything else points to that: a work has the ID of its style, and a row for each tag and collection, with its origin or that a user took it off. Saved searches have the IDs too.
+
+- **Renaming** changes only the entry, so it takes as long for one work as for all of them.
+- **Combining** two entries moves what points to one to the other. A work that had both has it once.
+- **Removing** takes the entry off every work and saved search. One that is added with the same name later is another entry, which those works do not have.
+- **A tag that a user took off stays off**, under the names that it gets later, and also when its entry is removed and added again.
+- **Earlier names** lead to the entry, or to none when it was removed. New files with such a name follow it.
+- **An entry can be known without being in a list**, while a work, a saved search, or an earlier name still points to it: a tag that a user took off, one of a missing work that was removed as unused, or one that a saved search asks for before any work has it. It is listed once a work on the wall has it, and forgotten when nothing points to it any more.
+- **Names that only differ in capitals or spaces are one entry.** When new files spell a new name in several ways, the most used one becomes its name.
+
+The code above the catalog gets the names of the entries, and never an ID. A work also has a number inside the catalog, by which its tags and collections are kept. It stays the same when the file changes, goes missing, and returns, so a scan leaves them as they are.
+
 ### Details of new art
 
 The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it. Of copies with different names, each detail comes from the first one in the order of the wall that tells it.

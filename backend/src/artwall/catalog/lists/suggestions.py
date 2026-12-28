@@ -9,9 +9,10 @@ from dataclasses import dataclass
 
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.codec import ARTWORK_TABLES, detail_from_row, update_row
+from artwall.catalog.codec import ARTWORK_TABLES
 from artwall.catalog.curation import Suggested, with_suggested
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry
+from artwall.catalog.records import detailed_record, update_record
 
 ProposedLists = dict[ListName, tuple["ProposedEntry", ...]]
 
@@ -38,7 +39,7 @@ def suggest(connection: sqlite3.Connection, lists: ProposedLists) -> int:
             "INSERT INTO list_suggestions (list_name, name_key, name, description,"
             " reason, starter, dismissed) SELECT ?, ?, ?, ?, ?, ?, 0"
             " WHERE NOT EXISTS (SELECT 1 FROM list_entries"
-            " WHERE list_name = ? AND name_key = ?)"
+            " WHERE list_name = ? AND name_key = ? AND listed)"
             " ON CONFLICT DO NOTHING",
             (
                 list_name,
@@ -86,8 +87,10 @@ def _give(
                 f"SELECT * FROM {table} WHERE id = ?", (row["artwork_id"],)
             ).fetchone()
             if found is not None:
-                record = with_suggested(detail_from_row(found), list_name, name)
-                update_row(connection, record, table)
+                record = detailed_record(connection, found)
+                update_record(
+                    connection, with_suggested(record, list_name, name), table
+                )
 
 
 def copy_suggestions(

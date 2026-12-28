@@ -7,19 +7,21 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
-from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.changes import change_name
-from artwall.catalog.lists.counts import count_names, count_searches
+from artwall.catalog.lists.changes import combine_entries, remove_entry, rename_entry
+from artwall.catalog.lists.counts import count_searches, count_works
 from artwall.catalog.lists.entries import (
+    Listed,
     ListEntry,
     add_entry,
     add_starter_entries,
     describe_entry,
+    entry_names,
     find_entry,
     read_entries,
     switched_off,
 )
+from artwall.catalog.lists.ids import forget_unlisted
 from artwall.catalog.lists.proposal import (
     ChosenLists,
     Proposal,
@@ -36,7 +38,6 @@ from artwall.catalog.lists.suggestions import (
     dismiss_suggestion,
     waiting_suggestions,
 )
-from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.snapshot_cache import SnapshotCache
@@ -65,12 +66,11 @@ class NoProposalError(LookupError):
 class ListStore:
     """Keep the styles, tags, and collections in the same database as the catalog."""
 
-    def __init__(self, data_dir: Path, saved_searches: SavedSearchStore) -> None:
+    def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
-        self._saved_searches = saved_searches
-        # A pass over every artwork, which only a new snapshot changes.
-        self._works = SnapshotCache(count_names)
+        # A pass over all that artworks have, which only a new snapshot changes.
+        self._works = SnapshotCache(count_works)
 
     @contextmanager
     def _connect(self, write: bool = False) -> Iterator[sqlite3.Connection]:
@@ -80,8 +80,9 @@ class ListStore:
             yield connection
 
     def _read(self, connection: sqlite3.Connection) -> Lists:
-        searches = count_searches(self._saved_searches.list_from(connection))
-        return read_entries(connection, self._works.read(connection), searches)
+        return read_entries(
+            connection, self._works.read(connection), count_searches(connection)
+        )
 
     def lists(self) -> Lists:
         """Return every list with how many artworks and saved searches use each."""
@@ -96,14 +97,15 @@ class ListStore:
     def spelling(self, list_name: ListName, name: str) -> str | None:
         """Return a name as the list spells it, or None if it is not there."""
         with self._connect() as connection:
-            return find_entry(connection, list_name, name)
+            found = find_entry(connection, list_name, name)
+            return None if found is None else found.name
 
     def add(self, list_name: ListName, name: str) -> Lists:
         """Add a name of the user's to a list, also without any artwork."""
         with self._connect(write=True) as connection:
             if not add_entry(connection, list_name, name, by_user=True):
                 listed = find_entry(connection, list_name, name)
-                raise EntryExistsError(list_name, listed or name)
+                raise EntryExistsError(list_name, listed.name if listed else name)
             # The edit form offers the lists with the options of the snapshot.
             advance_snapshot(connection)
             return self._read(connection)
@@ -126,28 +128,24 @@ class ListStore:
     def rename(
         self, list_name: ListName, name: str, to: str, combine: bool = False
     ) -> Lists:
-        """Rename an entry on every artwork and saved search. A name that the list
-        has already combines the two, when asked to."""
+        """Rename an entry, which every artwork and saved search with it follows. A
+        name that the list has already combines the two, when asked to."""
         with self._connect(write=True) as connection:
-            listed = find_entry(connection, list_name, name)
-            if listed is None:
-                raise UnknownEntryError(name)
+            listed = _entry(connection, list_name, name)
             target = find_entry(connection, list_name, to)
-            if target is not None and name_key(target) != name_key(listed):
-                if not combine:
-                    raise EntryExistsError(list_name, target)
-                to = target
-            change_name(connection, list_name, listed, to)
+            if target is None or target.id == listed.id:
+                rename_entry(connection, list_name, listed, to)
+            elif combine:
+                combine_entries(connection, list_name, listed, target)
+            else:
+                raise EntryExistsError(list_name, target.name)
             advance_snapshot(connection)
             return self._read(connection)
 
     def remove(self, list_name: ListName, name: str) -> Lists:
         """Remove an entry, and take it off every artwork and saved search."""
         with self._connect(write=True) as connection:
-            listed = find_entry(connection, list_name, name)
-            if listed is None:
-                raise UnknownEntryError(name)
-            change_name(connection, list_name, listed, None)
+            remove_entry(connection, list_name, _entry(connection, list_name, name))
             advance_snapshot(connection)
             return self._read(connection)
 
@@ -157,18 +155,16 @@ class ListStore:
         Nothing else changes, so newly scanned files can bring them back.
         """
         with self._connect(write=True) as connection:
-            used = self._works.read(connection)[list_name]
+            used = self._works.read(connection)
             connection.executemany(
-                "DELETE FROM list_entries WHERE list_name = ? AND name_key = ?",
+                "UPDATE list_entries SET listed = 0 WHERE id = ?",
                 [
-                    (list_name, key)
-                    for (key,) in connection.execute(
-                        "SELECT name_key FROM list_entries WHERE list_name = ?",
-                        (list_name,),
-                    ).fetchall()
-                    if not used[key]
+                    (entry_id,)
+                    for entry_id in entry_names(connection, list_name)
+                    if not used[entry_id]
                 ],
             )
+            forget_unlisted(connection)
             advance_snapshot(connection)
             return self._read(connection)
 
@@ -216,9 +212,11 @@ class ListStore:
             return waiting_proposal(connection)
 
     def _plan(self, connection: sqlite3.Connection, chosen: ChosenLists) -> Replacement:
-        searches = count_searches(self._saved_searches.list_from(connection))
         return plan_replacement(
-            connection, chosen, self._works.read(connection), searches
+            connection,
+            chosen,
+            self._works.read(connection),
+            count_searches(connection),
         )
 
     def replacement(self, chosen: ChosenLists) -> Replacement:
@@ -234,3 +232,11 @@ class ListStore:
             replace_lists(connection, self._plan(connection, chosen))
             advance_snapshot(connection)
             return self._read(connection)
+
+
+def _entry(connection: sqlite3.Connection, list_name: ListName, name: str) -> Listed:
+    """Return the entry of a list with this name. Raises UnknownEntryError."""
+    found = find_entry(connection, list_name, name)
+    if found is None:
+        raise UnknownEntryError(name)
+    return found

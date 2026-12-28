@@ -10,6 +10,7 @@ from typing import TypedDict, get_args
 from artwall.artworks.origins import USER, NameOrigins, OriginField, Origins
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
+from artwall.artworks.starter_lists import ListName
 from artwall.catalog.lists.entries import add_entry, find_entry
 from artwall.core.text import tidy_name
 
@@ -152,10 +153,7 @@ def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
 def spelled_as_listed(
     connection: sqlite3.Connection, record: ArtworkRecord, edit: ArtworkEdit
 ) -> ArtworkEdit:
-    """Spell new tags and collections as the lists do.
-
-    Filters compare collections exactly, so another spelling would be another one.
-    """
+    """Spell new tags and collections as the lists do."""
     changes = dict(edit.changes)
     for part, list_name, kept in (
         ("tags", "tag", record.tags),
@@ -163,12 +161,15 @@ def spelled_as_listed(
     ):
         if part in changes:
             changes[part] = tuple(
-                name
-                if name in kept
-                else find_entry(connection, list_name, name) or name
+                name if name in kept else _as_listed(connection, list_name, name)
                 for name in changes[part]
             )
     return replace(edit, changes=EditedFields(**changes))
+
+
+def _as_listed(connection: sqlite3.Connection, list_name: ListName, name: str) -> str:
+    found = find_entry(connection, list_name, name)
+    return name if found is None else found.name
 
 
 def add_to_lists(connection: sqlite3.Connection, record: ArtworkRecord) -> None:

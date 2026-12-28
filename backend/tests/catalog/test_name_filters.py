@@ -203,7 +203,9 @@ def test_saved_searches_keep_the_new_filters(gallery: TestClient) -> None:
     }
     created = gallery.post("/api/saved-searches", json=predicate)
     assert created.status_code == 201
-    assert gallery.get("/api/saved-searches").json() == {"items": [predicate]}
+    # Names are spelled as the lists do.
+    kept = {**predicate, "tags": ["sea"]}
+    assert gallery.get("/api/saved-searches").json() == {"items": [kept]}
     saved = "saved-search:Coast of the eighties"
     assert found(gallery, collection=saved) == {"Cliffs", "Boats"}
     assert found(gallery, collection=saved, artist="Claude Monet") == {"Cliffs"}

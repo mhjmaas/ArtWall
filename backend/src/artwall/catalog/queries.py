@@ -8,9 +8,15 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from artwall.artworks.record import ArtworkRecord, without_path
-from artwall.catalog.codec import detail_from_row
 from artwall.catalog.conditions import Condition
 from artwall.catalog.files.table import read_places
+from artwall.catalog.records import detailed_records
+
+# What wall_records needs.
+_WALL_COLUMNS = (
+    "number, id, sha256, relative_path, title, artist, year, favorite, width, height,"
+    " orientation, format, file_size, modified_at"
+)
 
 
 @dataclass(frozen=True)
@@ -43,10 +49,7 @@ def select_page(
     after = -1 if after_order is None else after_order
     return connection.execute(
         f"""
-        SELECT
-            id, sha256, relative_path, title, artist, year, tags, collections,
-            favorite, width, height, orientation, format, file_size, modified_at
-        FROM artworks
+        SELECT {_WALL_COLUMNS} FROM artworks
         WHERE catalog_order > ? AND {matching.sql}
         ORDER BY catalog_order
         LIMIT ? OFFSET ?
@@ -60,7 +63,7 @@ def select_places(
 ) -> list[sqlite3.Row]:
     """Select the artworks at these places of the catalog order, which may repeat."""
     rows = connection.execute(
-        f"SELECT * FROM artworks WHERE catalog_order IN"
+        f"SELECT catalog_order, {_WALL_COLUMNS} FROM artworks WHERE catalog_order IN"
         f" ({', '.join('?' * len(orders))})",
         tuple(orders),
     )
@@ -116,15 +119,11 @@ def read_artworks(
     """Return artworks with everything that is stored about them, and their places,
     without those that are gone."""
     places = read_places(connection, artwork_ids)
-    rows = {
-        row["id"]: row
-        for row in connection.execute(
-            "SELECT * FROM artworks WHERE id IN (SELECT value FROM json_each(?))",
-            (json.dumps(list(places)),),
-        )
-    }
+    rows = connection.execute(
+        "SELECT * FROM artworks WHERE id IN (SELECT value FROM json_each(?))",
+        (json.dumps(list(places)),),
+    ).fetchall()
+    found = {record.id: record for record in detailed_records(connection, rows)}
     return [
-        replace(detail_from_row(rows[one]), places=places[one])
-        for one in artwork_ids
-        if one in rows
+        replace(found[one], places=places[one]) for one in artwork_ids if one in found
     ]
