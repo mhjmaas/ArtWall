@@ -21,6 +21,8 @@ export const en = {
     name: "Artworks beside this one",
     previous: "Previous artwork",
     next: "Next artwork",
+    /** For screen readers, while the wall loads before the next artwork can come. */
+    waiting: "Waiting for the wall…",
     previousIs: (title: string) => `Previous: ${title}`,
     nextIs: (title: string) => `Next: ${title}`,
   },

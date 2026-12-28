@@ -135,8 +135,17 @@ export default function ArtworkDetail({
       }
     },
   });
-  const { position, gap, hungBeside, neighbors, isFirst, isLast, move, swipe } =
-    useDetailMoves({
+  const {
+    position,
+    gap,
+    hungBeside,
+    neighbors,
+    isFirst,
+    isLast,
+    waitingFor,
+    move,
+    swipe,
+  } = useDetailMoves({
       artworkId,
       section,
       moved,
@@ -144,6 +153,7 @@ export default function ArtworkDetail({
       state,
       sending: sending.open,
       editing: editingOpen,
+      covered,
       mainRef,
       onMove,
       onShow,
@@ -293,6 +303,7 @@ export default function ArtworkDetail({
             positionText={positionText}
             isFirst={isFirst}
             isLast={isLast}
+            waitingFor={waitingFor}
             onMove={form ? null : move}
           />
         )

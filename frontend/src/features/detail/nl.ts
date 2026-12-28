@@ -26,6 +26,7 @@ export const nl: typeof en = {
     name: "Werken hiernaast",
     previous: "Vorig werk",
     next: "Volgend werk",
+    waiting: "Wacht op de muur…",
     previousIs: (title) => `Vorig werk: ${title}`,
     nextIs: (title) => `Volgend werk: ${title}`,
   },

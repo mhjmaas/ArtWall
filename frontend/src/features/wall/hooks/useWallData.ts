@@ -158,6 +158,7 @@ export function useWallData(
       const { catalogTotal, anchorMoves } = stateRef.current;
       const change: Partial<WallState> = {
         batches,
+        changed: new Set(),
         total: first.total,
         works: first.works,
         snapshot: first.snapshot,
@@ -195,6 +196,8 @@ export function useWallData(
         // Stop the other batches, but let scrolling load again.
         shownBatches.stop();
         update({
+          // Nothing tells soon where they hang.
+          changed: new Set(),
           loading: false,
           loadProblem: { of: "catalog", error: asError(error) },
         });
@@ -289,14 +292,27 @@ export function useWallData(
     }
   };
 
-  const favoriteChanged = (updated: Artwork) => {
-    update({ batches: withArtwork(stateRef.current.batches, updated) });
-    const { loading, group } = stateRef.current;
-    // The Favorites are a collection too.
-    if (loading || group === "collection" || filtersRef.current.favoritesOnly) {
+  /** Show a work that changed at once, and what that does to the result set soon after,
+   * when it can do anything. */
+  const workChanged = (updated: Artwork, canMove: boolean) => {
+    const { batches, changed, loading } = stateRef.current;
+    update({
+      batches: withArtwork(batches, updated),
+      changed: canMove ? new Set(changed).add(updated.id) : changed,
+    });
+    // What is on its way can still have the work as it was.
+    if (canMove || loading) {
       void reload();
     }
   };
+
+  const favoriteChanged = (updated: Artwork) =>
+    workChanged(
+      updated,
+      // The Favorites are a collection too.
+      stateRef.current.group === "collection" ||
+        filtersRef.current.favoritesOnly,
+    );
 
   /** Saved searches are collections, and change without a new snapshot. */
   const savedSearchesChanged = () => {
@@ -305,11 +321,7 @@ export function useWallData(
     }
   };
 
-  /** Show an edit at once, and what it does to the result set soon after. */
-  const artworkEdited = (updated: Artwork) => {
-    update({ batches: withArtwork(stateRef.current.batches, updated) });
-    void reload();
-  };
+  const artworkEdited = (updated: Artwork) => workChanged(updated, true);
 
   /** Groups hang in the order of their names, so another language can take what is on the
    * screen elsewhere. Hold it there also at the start, which nothing else holds. */

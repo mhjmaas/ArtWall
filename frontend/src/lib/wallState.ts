@@ -105,6 +105,9 @@ export interface AnchorCheck {
 export interface WallState extends ScanState {
   /** Loaded artworks, by their batch's place on the wall. */
   batches: ReadonlyMap<number, Artwork[]>;
+  /** The IDs of works that changed since those loaded, and may hang elsewhere now, or
+   * nowhere. */
+  changed: ReadonlySet<string>;
   /** How many places the wall has. A work can hang in several. */
   total: number;
   /** How many works match. */
@@ -141,6 +144,7 @@ export const initialFilters: FilterState = {
 
 export const initialWallState: WallState = {
   batches: new Map(),
+  changed: new Set(),
   total: 0,
   works: 0,
   group: "folder",

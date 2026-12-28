@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -55,6 +56,16 @@ def middle_of_picture(page: Page) -> float:
 def position_of(page: Page) -> Locator:
     """Return where the artwork is among the works of the wall, on the ledge."""
     return page.locator(".detail-position")
+
+
+def step_button(page: Page, side: str) -> Locator:
+    """Return the button to the artwork before or after this one, with "previous" or
+    "next" as its side, by its name in either language."""
+    name = {
+        "previous": "Previous artwork|Vorig werk",
+        "next": "Next artwork|Volgend werk",
+    }
+    return page.get_by_role("button", name=re.compile(f"^({name[side]})$"))
 
 
 def edit_button(page: Page) -> Locator:

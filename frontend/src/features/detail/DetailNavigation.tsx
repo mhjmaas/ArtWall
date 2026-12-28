@@ -18,15 +18,18 @@ const ARROWS = {
 interface MoveButtonProps {
   side: Side;
   atEnd: boolean;
+  /** It was pressed, and the wall has to load first. */
+  waits: boolean;
   onMove: (side: Side) => void;
 }
 
-function MoveButton({ side, atEnd, onMove }: MoveButtonProps) {
+function MoveButton({ side, atEnd, waits, onMove }: MoveButtonProps) {
   const { beside } = useMessages(messages);
   return (
     <IconButton
       name={beside[side]}
       unavailable={atEnd}
+      busy={waits}
       onPress={() => onMove(side)}
       size={20}
     >
@@ -40,6 +43,8 @@ interface DetailNavigationProps {
   positionText: string;
   isFirst: boolean;
   isLast: boolean;
+  /** The side that was asked for, while the wall has to load first. */
+  waitingFor: Side | null;
   /** Null while the artwork has to stay, which leaves only its position. */
   onMove: ((side: Side) => void) | null;
 }
@@ -49,6 +54,7 @@ export function DetailNavigation({
   positionText,
   isFirst,
   isLast,
+  waitingFor,
   onMove,
 }: DetailNavigationProps) {
   const { beside } = useMessages(messages);
@@ -59,9 +65,23 @@ export function DetailNavigation({
   }
   return (
     <nav className="detail-navigation" aria-label={beside.name}>
-      <MoveButton side="previous" atEnd={isFirst} onMove={onMove} />
+      <MoveButton
+        side="previous"
+        atEnd={isFirst}
+        waits={waitingFor === "previous"}
+        onMove={onMove}
+      />
       <span className="detail-position">{positionText}</span>
-      <MoveButton side="next" atEnd={isLast} onMove={onMove} />
+      <MoveButton
+        side="next"
+        atEnd={isLast}
+        waits={waitingFor === "next"}
+        onMove={onMove}
+      />
+      {/* Always there, so that a new text in it is announced. */}
+      <span role="status" className="sr-only">
+        {waitingFor && beside.waiting}
+      </span>
     </nav>
   );
 }

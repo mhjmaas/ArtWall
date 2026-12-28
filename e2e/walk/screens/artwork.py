@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from playwright.sync_api import Page
 
-from pages.detail import edit_button, label_of, wait_for_details
+from pages.detail import edit_button, label_of, step_button, wait_for_details
 from pages.edit_form import (
     box,
     button,
@@ -267,3 +267,23 @@ def details_saved(visit: Visit) -> None:
     button(page, "Save details").click()
     page.get_by_text("Details saved.").wait_for()
     label_of(page).wait_for()
+
+
+@ARTWORK.screen
+def next_that_waits_for_the_wall(visit: Visit) -> None:
+    """The wall still has the work that was just saved as it was."""
+    page = to_artwork(visit, "Saint Simon")
+    visit.hold("**/api/art?*")
+    open_form(page)
+    text(page, "Year").fill("1582")
+    button(page, "Save details").click()
+    page.get_by_text("Details saved.").wait_for()
+    step_button(page, "previous").click()
+    page.get_by_role("heading", level=1, name="Saint Simon").wait_for(state="detached")
+
+    def press_next() -> None:
+        step_button(page, "next").click()
+
+    press_next()
+    # It does not wait for ever.
+    visit.again = press_next
