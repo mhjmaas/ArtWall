@@ -11,7 +11,7 @@ import type { DetailsForm } from "./useDetailsForm";
 /** The result that the user picked, compared with what is in the form now. */
 export interface ChosenResult {
   result: FoundResult;
-  /** What there is to know about its details that are still missing. */
+  /** What there is to know about its details that are still missing, in words. */
   note: string | null;
   proposals: Proposal[];
   /** Its tags that the form does not have. */

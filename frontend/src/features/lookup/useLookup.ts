@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf, RequestError } from "@/lib/requestErrors";
+import { asError, RequestError } from "@/lib/requestErrors";
 import {
   completeResult,
   requestConsidered,
@@ -19,10 +19,20 @@ export interface SourceAnswer {
   searching: boolean;
   results: FoundResult[];
   /** Why it could not be searched. */
-  problem: string | null;
+  problem: Error | null;
   /** It asked to wait, and the problem says how long. */
   busy: boolean;
 }
+
+/** What could not be loaded, and why. */
+export interface LookupProblem {
+  what: "sources" | "considered";
+  reason: Error;
+}
+
+/** The details that the chosen result still lacks: they are on their way, or why they
+ * did not come. */
+export type MissingDetails = "loading" | Error;
 
 interface LookupState {
   open: boolean;
@@ -31,12 +41,12 @@ interface LookupState {
   answers: SourceAnswer[] | null;
   /** The sources themselves are still loading. */
   starting: boolean;
-  error: string | null;
+  /** Why there are no answers at all. */
+  error: LookupProblem | null;
   /** The user was at the metadata sources after the last search. */
   sourcesVisited: boolean;
   chosen: FoundResult | null;
-  /** What there is to know about its details that are still missing. */
-  chosenNote: string | null;
+  missingDetails: MissingDetails | null;
   /** The answers are what the Curator considered, not a search. */
   considered: boolean;
 }
@@ -49,7 +59,7 @@ const CLOSED: LookupState = {
   error: null,
   sourcesVisited: false,
   chosen: null,
-  chosenNote: null,
+  missingDetails: null,
   considered: false,
 };
 
@@ -129,7 +139,7 @@ export function useLookup(
       answers: null,
       error: null,
       chosen: null,
-      chosenNote: null,
+      missingDetails: null,
       considered: false,
     };
     if (!words.trim()) {
@@ -143,8 +153,8 @@ export function useLookup(
         ({ enabled }) => enabled,
       );
     } catch (error: unknown) {
-      const reason = `The sources could not be loaded. ${reasonOf(error)}`;
-      updateThis((latest) => ({ ...latest, starting: false, error: reason }));
+      const problem = { what: "sources", reason: asError(error) } as const;
+      updateThis((latest) => ({ ...latest, starting: false, error: problem }));
       return;
     }
     updateThis((latest) => ({
@@ -164,7 +174,7 @@ export function useLookup(
         (results) => answered(source.id, { results }),
         (error: unknown) =>
           answered(source.id, {
-            problem: reasonOf(error),
+            problem: asError(error),
             busy: error instanceof RequestError && error.status === 503,
           }),
       );
@@ -185,7 +195,7 @@ export function useLookup(
       const full = await completeResult(chosen, signal);
       setState((latest) => ({
         ...latest,
-        ...about(latest, { chosen: full, chosenNote: null }),
+        ...about(latest, { chosen: full, missingDetails: null }),
         answers:
           latest.answers?.map((answer) => ({
             ...answer,
@@ -195,8 +205,11 @@ export function useLookup(
           })) ?? null,
       }));
     } catch (error: unknown) {
-      const chosenNote = `Its style and description could not be loaded. ${reasonOf(error)}`;
-      setState((latest) => ({ ...latest, ...about(latest, { chosenNote }) }));
+      const missingDetails = asError(error);
+      setState((latest) => ({
+        ...latest,
+        ...about(latest, { missingDetails }),
+      }));
     }
   };
 
@@ -227,7 +240,7 @@ export function useLookup(
       if (!request.signal.aborted) {
         update({
           starting: false,
-          error: `What the Curator considered could not be loaded. ${reasonOf(error)}`,
+          error: { what: "considered", reason: asError(error) },
         });
       }
     }
@@ -264,13 +277,10 @@ export function useLookup(
     search: () => void search(state.words),
     searchAgain: () => void search(state.words, true),
     choose: (chosen) => {
-      const chosenNote = chosen.has_more
-        ? "Loading its style and description…"
-        : null;
       if (chosen.has_more) {
         void complete(chosen);
       }
-      update({ chosen, chosenNote });
+      update({ chosen, missingDetails: chosen.has_more ? "loading" : null });
       if (!beside) {
         close();
       }

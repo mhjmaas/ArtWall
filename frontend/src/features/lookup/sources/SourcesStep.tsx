@@ -1,40 +1,37 @@
 import { useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 import type { Source } from "./api";
 import { useSourceList } from "@/features/lookup/sources/hooks/useSourceList";
 import { useWebSearch } from "@/features/lookup/web/useWebSearch";
 import ConnectionFields from "@/features/lookup/web/ConnectionFields";
 import { isConnected } from "@/features/lookup/web/api";
-import { aboutWebSearch } from "@/features/lookup/web/words";
+import { messages as webMessages } from "@/features/lookup/web/messages";
+import { engineInUse } from "@/features/lookup/web/words";
+import { messages, type SourceWords } from "./messages";
 import { WIKIART_ID } from "./wikiArtApi";
+import { SourcesProblem } from "./SourcesOverview";
 import Switch from "./Switch";
 import WikiArtKeys from "./WikiArtKeys";
 
-/** What the sources that Artwall starts with have. */
-const ABOUT: Partial<Record<string, string>> = {
-  wikidata: "Art from museums all over the world",
-  "art-institute-of-chicago": "Its own collection, often with a description",
-  "the-met": "Its own collection",
-  "cleveland-museum-of-art": "Its own collection, often with a description",
-  rijksmuseum: "Its own collection, often with a description",
-  wikipedia: "Mainly for more accurate descriptions of well-known works",
-};
-
-function aboutOf(source: Source): string {
-  if (source.id === WIKIART_ID) {
-    return `Well-known artists, with styles. ${source.has_key ? "Uses your keys" : "Needs free keys"}`;
-  }
-  return ABOUT[source.id] ?? "Added by you";
+function aboutOf({ id, has_key }: Source, words: SourceWords): string {
+  return id === WIKIART_ID
+    ? words.wikiArtInSetup(has_key)
+    : (words.goodForInSetup[id] ?? words.goodFor[id] ?? words.addedByYou);
 }
 
 /** Web search, which only the Curator uses. It is off until the user adds it. */
 function WebSearchChoice() {
+  const words = useMessages(webMessages);
+  const shared = useMessages(sharedMessages);
   const { web, loadError, connection, setEnabled, error } = useWebSearch();
   const [adding, setAdding] = useState(false);
   if (!web) {
     return loadError ? (
       <li>
         <p role="alert" className="edit-problem">
-          Web search could not be loaded. {loadError}
+          {words.notLoaded(reasonOf(loadError, shared))}
         </p>
       </li>
     ) : null;
@@ -43,11 +40,11 @@ function WebSearchChoice() {
     <li>
       <div className="source-choice">
         <span>
-          <b>Web search</b>
-          <small>{aboutWebSearch(web)}</small>
+          <b>{words.title}</b>
+          <small>{words.noteInSetup(engineInUse(web))}</small>
         </span>
         {isConnected(web) ? (
-          <Switch name="web search" on={web.enabled} onChange={setEnabled} />
+          <Switch label={words.use} on={web.enabled} onChange={setEnabled} />
         ) : (
           !adding && (
             <button
@@ -55,7 +52,7 @@ function WebSearchChoice() {
               className="button"
               onClick={() => setAdding(true)}
             >
-              Add web search
+              {words.add}
             </button>
           )
         )}
@@ -78,27 +75,22 @@ export default function SourcesStep({
   /** The Curator has a model, so it searches them too. */
   hasCurator: boolean;
 }) {
-  const { list, loadError, reload, error, replace, setEnabled } =
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const { list, loadError, reload, notSwitched, replace, setEnabled } =
     useSourceList();
   const [adding, setAdding] = useState(false);
   if (loadError) {
     return (
-      <>
-        <p role="alert" className="edit-problem">
-          The sources could not be loaded. {loadError}
-        </p>
-        <button type="button" className="text-link" onClick={reload}>
-          Try again
-        </button>
-      </>
+      <SourcesProblem error={loadError} onRetry={reload} />
     );
   }
   if (!list) {
-    return <p role="status">Loading sources…</p>;
+    return <p role="status">{words.loading}</p>;
   }
   return (
     <>
-      <ul className="source-choices" aria-label="Sources">
+      <ul className="source-choices" aria-label={words.list}>
         {list.map((source) => {
           const isWikiArt = source.id === WIKIART_ID;
           return (
@@ -106,11 +98,11 @@ export default function SourcesStep({
               <div className="source-choice">
                 <span>
                   <b>{source.name}</b>
-                  <small>{aboutOf(source)}</small>
+                  <small>{aboutOf(source, words)}</small>
                 </span>
                 {!isWikiArt || source.has_key ? (
                   <Switch
-                    name={source.name}
+                    label={words.use(source.name)}
                     on={source.enabled}
                     onChange={(on) => setEnabled(source, on)}
                   />
@@ -121,7 +113,7 @@ export default function SourcesStep({
                       className="button"
                       onClick={() => setAdding(true)}
                     >
-                      Add WikiArt
+                      {words.keys.add}
                     </button>
                   )
                 )}
@@ -138,9 +130,12 @@ export default function SourcesStep({
         })}
         {hasCurator && <WebSearchChoice />}
       </ul>
-      {error && (
+      {notSwitched && (
         <p role="alert" className="edit-problem">
-          {error}
+          {words.notSwitched(
+            notSwitched.source.name,
+            reasonOf(notSwitched.reason, shared),
+          )}
         </p>
       )}
     </>

@@ -7,6 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
+from artwall.core.codes import ToldCode, told
 from artwall.core.form_input import problem, tidy_text
 from artwall.lookup.contact import is_email_address
 from artwall.lookup.mapping import PLACE, is_mapping, is_path
@@ -41,23 +42,23 @@ _FILLER = "filled-in"
 def _setting(value: object) -> str:
     text = tidy_text(value)
     if len(text) > MAX_SETTING_LENGTH:
-        raise problem(f"Use at most {MAX_SETTING_LENGTH:,} characters.")
+        raise problem(told("text-too-long", most=MAX_SETTING_LENGTH))
     return text
 
 
 def _check_address(address: str, place: str) -> None:
     """Check an address, which needs one place and may have another for the key."""
     if place not in address:
-        raise problem(f"Put {place} in the address.")
+        raise problem(told("place-missing", place=place))
     if any(name not in (place[1:-1], "key") for name in PLACE.findall(address)):
-        raise problem(f"Only {place} and {{key}} can be filled in here.")
+        raise problem(told("place-unknown", place=place))
     url = web_url(PLACE.sub(_FILLER, address))
     if url is None:
-        raise problem("Enter a complete address, starting with https:// or http://.")
+        raise problem(told("address-not-complete"))
     if url.userinfo:
-        raise problem("Leave the user name and password out of the address.")
+        raise problem(told("address-has-password"))
     if _FILLER in url.host:
-        raise problem("The name of the server has to be in the address itself.")
+        raise problem(told("server-not-in-address"))
 
 
 class MappingInput(BaseModel):
@@ -79,9 +80,9 @@ class MappingInput(BaseModel):
     def _check_mapping(cls, value: object, info: ValidationInfo) -> str:
         mapping = _setting(value)
         if not mapping and info.field_name == "title":
-            raise problem("Enter the field that has the title.")
+            raise problem(told("title-field-missing"))
         if mapping and not is_mapping(mapping):
-            raise problem("Enter a field such as title, or a path such as tags[].term.")
+            raise problem(told("field-not-accepted"))
         return mapping
 
 
@@ -100,19 +101,21 @@ class LimitsInput(BaseModel):
     @classmethod
     def _check_per_minute(cls, value: object) -> int | None:
         return _number(
-            value, MAX_PER_MINUTE, f"Enter a number from 1 to {MAX_PER_MINUTE:,}."
+            value, MAX_PER_MINUTE, told("number-not-accepted", most=MAX_PER_MINUTE)
         )
 
     @field_validator("at_once", mode="before")
     @classmethod
     def _check_at_once(cls, value: object) -> int | None:
-        return _number(value, MAX_AT_ONCE, f"Choose from 1 to {MAX_AT_ONCE}.")
+        return _number(
+            value, MAX_AT_ONCE, told("at-once-not-accepted", most=MAX_AT_ONCE)
+        )
 
     @field_validator("per_hour", mode="before")
     @classmethod
     def _check_per_hour(cls, value: object) -> int | None:
         return _number(
-            value, MAX_PER_HOUR, f"Enter a number from 1 to {MAX_PER_HOUR:,}."
+            value, MAX_PER_HOUR, told("number-not-accepted", most=MAX_PER_HOUR)
         )
 
 
@@ -133,7 +136,7 @@ class TriedSourceInput(LimitsInput):
         address = _setting(value)
         if info.field_name == "search_address":
             if not address:
-                raise problem("Enter a search address.")
+                raise problem(told("search-address-missing"))
             _check_address(address, "{query}")
         elif address:
             _check_address(address, "{id}")
@@ -144,7 +147,7 @@ class TriedSourceInput(LimitsInput):
     def _check_results_path(cls, value: object) -> str:
         path = _setting(value)
         if path and not is_path(path):
-            raise problem("Enter a field such as data, or a path such as data.items.")
+            raise problem(told("results-path-not-accepted"))
         return path
 
     @field_validator("key", mode="before")
@@ -155,7 +158,7 @@ class TriedSourceInput(LimitsInput):
             return None
         # What a header can hold.
         if not isinstance(key, str) or not re.fullmatch(r"[!-~]{1,500}", key):
-            raise problem("A key has only letters, digits, and signs, without spaces.")
+            raise problem(told("key-not-accepted"))
         return key
 
     @field_validator("header_name", mode="before")
@@ -163,9 +166,9 @@ class TriedSourceInput(LimitsInput):
     def _check_header_name(cls, value: object) -> str:
         name = _setting(value)
         if name and not _HEADER_NAME.fullmatch(name):
-            raise problem("A name has only letters, digits, and - without spaces.")
+            raise problem(told("header-name-not-accepted"))
         if name.lower() in _OWN_HEADERS:
-            raise problem("Artwall sets this header itself. Choose another.")
+            raise problem(told("header-is-artwalls"))
         return name
 
     @field_validator("header_value", mode="before")
@@ -174,20 +177,17 @@ class TriedSourceInput(LimitsInput):
         text = _setting(value)
         # What a header can hold.
         if len(text) > MAX_HEADER_LENGTH or not re.fullmatch(r"[ -~]*", text):
-            raise problem(
-                "A value has only letters, digits, signs and spaces, "
-                f"at most {MAX_HEADER_LENGTH}."
-            )
+            raise problem(told("header-value-not-accepted", most=MAX_HEADER_LENGTH))
         # Empty when the name was not accepted either.
         name = info.data.get("header_name", "")
         if text and "header_name" in info.data and not name:
-            raise problem("Enter the name of the header too.")
+            raise problem(told("header-name-missing"))
         if name and not text:
-            raise problem("Enter the value of the header.")
+            raise problem(told("header-value-missing"))
         return text
 
 
-def _number(value: object, largest: int, message: str) -> int | None:
+def _number(value: object, largest: int, wrong: ToldCode) -> int | None:
     """Read a whole number from 1 to the largest, from a form or a number."""
     if value is None:
         return None
@@ -198,7 +198,7 @@ def _number(value: object, largest: int, message: str) -> int | None:
         or not isinstance(value, int)
         or not 1 <= value <= largest
     ):
-        raise problem(message)
+        raise problem(wrong)
     return value
 
 
@@ -212,9 +212,9 @@ class SourceInput(TriedSourceInput):
     def _check_name(cls, value: object) -> str:
         name = tidy_text(value)
         if not name:
-            raise problem("Enter a name.")
+            raise problem(told("name-missing"))
         if len(name) > MAX_NAME_LENGTH:
-            raise problem(f"Use at most {MAX_NAME_LENGTH} characters.")
+            raise problem(told("text-too-long", most=MAX_NAME_LENGTH))
         return name
 
 
@@ -230,9 +230,9 @@ class SearchInput(BaseModel):
     def _check_words(cls, value: object) -> str:
         words = tidy_text(value)
         if not words:
-            raise problem("Enter words to search for.")
+            raise problem(told("search-words-missing"))
         if len(words) > MAX_WORDS_LENGTH:
-            raise problem(f"Use at most {MAX_WORDS_LENGTH} characters.")
+            raise problem(told("text-too-long", most=MAX_WORDS_LENGTH))
         return words
 
 
@@ -263,7 +263,7 @@ class ContactInput(BaseModel):
         if not address:
             return None
         if not is_email_address(address):
-            raise problem("Enter an email address, such as you@example.org.")
+            raise problem(told("email-address-not-accepted"))
         return address
 
 

@@ -1,12 +1,17 @@
 import { english } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
+import { lookup } from "./lookup/en";
+import { webSearch } from "./web-search/en";
 
 const { allCounted, number, plural } = english;
 
 /** What each code of the server says. */
 export const codes: CodeWords = {
+  lookup,
+  "web-search": webSearch,
   requests: {
     "not-accepted": "This is not something that Artwall can use.",
+    "request-left": "The request was closed.",
   },
   forms: {
     "text-expected": "Enter text.",

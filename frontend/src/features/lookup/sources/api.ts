@@ -2,24 +2,25 @@
 
 import { requestResponse, requestValidated } from "@/lib/api";
 import { isRecord } from "@/lib/guards";
-import { inPlainWords, isTold, type Told } from "@/lib/told";
+import { isTold, type Told } from "@/lib/told";
 
 const ADDRESS = "/api/sources";
 
 export const WIKIPEDIA_ID = "wikipedia";
 export const RIJKSMUSEUM_ID = "rijksmuseum";
 
+/** What a result can have, in the order of the form. */
 export const DETAILS = [
-  { id: "title", name: "Title" },
-  { id: "artist", name: "Artist" },
-  { id: "year", name: "Year" },
-  { id: "style", name: "Style" },
-  { id: "description", name: "Description" },
-  { id: "tags", name: "Tags" },
-  { id: "picture", name: "Picture" },
-  { id: "link", name: "Link" },
+  "title",
+  "artist",
+  "year",
+  "style",
+  "description",
+  "tags",
+  "picture",
+  "link",
 ] as const;
-type Detail = (typeof DETAILS)[number]["id"];
+export type Detail = (typeof DETAILS)[number];
 
 const SETTINGS = [
   "name",
@@ -60,8 +61,8 @@ export interface Source extends Texts<Setting> {
   default_per_minute: number;
   default_at_once: number;
   default_per_hour: number | null;
-  /** The same, in words. */
-  limits_note: string;
+  /** The same, for the user. */
+  limits_note: Told;
   /** Artwall knows what this source asks, so it has no extra header to set. */
   known: boolean;
   /** Its requests carry the contact address. */
@@ -109,13 +110,10 @@ export function isSource(value: unknown): value is Source {
     [value.per_hour, value.default_per_hour].every(
       (limit) => limit === null || isCount(limit),
     ) &&
-    typeof value.limits_note === "string" &&
+    isTold(value.limits_note) &&
     typeof value.known === "boolean" &&
     typeof value.receives_contact === "boolean" &&
-    hasTexts(
-      value.fields,
-      DETAILS.map(({ id }) => id),
-    ) &&
+    hasTexts(value.fields, DETAILS) &&
     hasTexts(value, SETTINGS)
   );
 }
@@ -181,7 +179,7 @@ export function defaultLimits(source: Source): Pick<SourceDraft, Limit> {
 /** Count what differs from the stored source. */
 export function changeCount(source: Source | null, draft: SourceDraft): number {
   const stored = draftOf(source);
-  const texts = [...SETTINGS, ...DETAILS.map(({ id }) => id)];
+  const texts = [...SETTINGS, ...DETAILS];
   const changed = texts.filter((name) => draft[name] !== stored[name]);
   return changed.length + (draft.key || draft.keyRemoved ? 1 : 0);
 }
@@ -211,7 +209,7 @@ function searchSettings(
     header_name: draft.header_name,
     header_value: draft.header_value,
     ...limitSettings(source, draft),
-    fields: Object.fromEntries(DETAILS.map(({ id }) => [id, draft[id]])),
+    fields: Object.fromEntries(DETAILS.map((detail) => [detail, draft[detail]])),
     // Left out, the stored one stays.
     ...(draft.key
       ? { key: draft.key }
@@ -271,7 +269,7 @@ export async function testSource(
   draft: SourceDraft,
   words: string,
   signal: AbortSignal,
-): Promise<string> {
+): Promise<Told> {
   const id = source?.id ?? null;
   const settings = settingsOf(source, draft);
   const { message } = await requestValidated(
@@ -279,5 +277,5 @@ export async function testSource(
     { ...withBody("POST", { ...settings, id, words }), signal },
     isTestAnswer,
   );
-  return inPlainWords(message);
+  return message;
 }

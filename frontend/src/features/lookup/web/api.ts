@@ -2,16 +2,14 @@
 
 import { requestValidated } from "@/lib/api";
 import { isCount, isNullableNumber, isRecord } from "@/lib/guards";
+import { isTold, type Told } from "@/lib/told";
 
 const ADDRESS = "/api/web-search";
 /** Where Tavily shows a user their key, once they signed up. */
 export const TAVILY_KEY_PAGE = "https://app.tavily.com/home";
 
-export const ENGINES = [
-  { id: "tavily", name: "Tavily" },
-  { id: "searxng", name: "Your own SearXNG" },
-] as const;
-export type Engine = (typeof ENGINES)[number]["id"];
+export const ENGINES = ["tavily", "searxng"] as const;
+export type Engine = (typeof ENGINES)[number];
 
 export interface WebSearch {
   enabled: boolean;
@@ -34,7 +32,7 @@ function isWebSearch(value: unknown): value is WebSearch {
   return (
     isRecord(value) &&
     typeof value.enabled === "boolean" &&
-    ENGINES.some(({ id }) => id === value.engine) &&
+    ENGINES.some((engine) => engine === value.engine) &&
     typeof value.has_key === "boolean" &&
     typeof value.key_refused === "boolean" &&
     typeof value.address === "string" &&
@@ -65,7 +63,7 @@ const RESULTS = [
 export interface ConnectionCheck {
   /** Unknown when the service did not tell, and the message says why. */
   result: (typeof RESULTS)[number];
-  message: string;
+  message: Told | null;
   /** Web search as it is stored now. */
   web_search: WebSearch;
 }
@@ -74,20 +72,20 @@ function isCheck(value: unknown): value is ConnectionCheck {
   return (
     isRecord(value) &&
     RESULTS.some((result) => result === value.result) &&
-    typeof value.message === "string" &&
+    (value.message === null || isTold(value.message)) &&
     isWebSearch(value.web_search)
   );
 }
 
 export interface WebTest {
-  message: string;
+  message: Told;
   web_search: WebSearch;
 }
 
 function isTest(value: unknown): value is WebTest {
   return (
     isRecord(value) &&
-    typeof value.message === "string" &&
+    isTold(value.message) &&
     isWebSearch(value.web_search)
   );
 }

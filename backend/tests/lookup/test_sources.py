@@ -9,9 +9,11 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import ToldCode, told
 from artwall.core.config import Settings
 from support.client import ClientFactory, rescan
 from support.fake_source import Museum, open_museum
+from support.told_codes import refused_fields
 
 SECRET = "s3cret-key-of-the-user"
 
@@ -28,12 +30,6 @@ def add(client: TestClient, settings: dict[str, Any]) -> dict[str, Any]:
     response = client.post("/api/sources", json=settings)
     assert response.status_code == 201, response.text
     return response.json()
-
-
-def problems(response: Any) -> dict[str, str]:
-    """Return what is wrong by the last part of each field's place."""
-    assert response.status_code == 422, response.text
-    return {one["loc"][-1]: one["msg"] for one in response.json()["detail"]}
 
 
 def test_a_new_library_starts_with_three_museums(client: TestClient) -> None:
@@ -100,31 +96,59 @@ def test_sources_can_be_added_changed_switched_and_removed(
 
 
 @pytest.mark.parametrize(
-    ("field", "value", "words"),
+    ("field", "value", "problem"),
     [
-        ("name", " ", "Enter a name"),
-        ("name", "the  met", "Another source"),
-        ("search_address", "", "Enter a search address"),
-        ("search_address", "https://museum.example/search", "{query}"),
-        ("search_address", "ftp://museum.example/{query}", "https://"),
-        ("search_address", "file:///etc/passwd?{query}", "https://"),
-        ("search_address", "museum.example/{query}", "https://"),
-        ("search_address", "https://{query}.example/", "server"),
-        ("search_address", "https://me:pass@museum.example/{query}", "password"),
-        ("search_address", "https://museum.example/{query}/{page}", "Only {query}"),
-        ("search_address", "https://museum.example:port/{query}", "complete"),
-        ("search_address", "https://museum.example:99999/{query}", "complete"),
-        ("search_address", "https://xn--a/{query}", "complete"),
-        ("details_address", "https://museum.example/works", "{id}"),
-        ("results_path", "data..items", "path"),
-        ("title", "", "title"),
-        ("title", "{title", "path"),
-        ("key", "two words", "without spaces"),
-        ("key", "k\u00e9y", "letters"),
+        ("name", " ", told("name-missing")),
+        ("name", "the  met", told("source-name-taken")),
+        ("search_address", "", told("search-address-missing")),
+        (
+            "search_address",
+            "https://museum.example/search",
+            told("place-missing", place="{query}"),
+        ),
+        (
+            "search_address",
+            "ftp://museum.example/{query}",
+            told("address-not-complete"),
+        ),
+        ("search_address", "file:///etc/passwd?{query}", told("address-not-complete")),
+        ("search_address", "museum.example/{query}", told("address-not-complete")),
+        ("search_address", "https://{query}.example/", told("server-not-in-address")),
+        (
+            "search_address",
+            "https://me:pass@museum.example/{query}",
+            told("address-has-password"),
+        ),
+        (
+            "search_address",
+            "https://museum.example/{query}/{page}",
+            told("place-unknown", place="{query}"),
+        ),
+        (
+            "search_address",
+            "https://museum.example:port/{query}",
+            told("address-not-complete"),
+        ),
+        (
+            "search_address",
+            "https://museum.example:99999/{query}",
+            told("address-not-complete"),
+        ),
+        ("search_address", "https://xn--a/{query}", told("address-not-complete")),
+        (
+            "details_address",
+            "https://museum.example/works",
+            told("place-missing", place="{id}"),
+        ),
+        ("results_path", "data..items", told("results-path-not-accepted")),
+        ("title", "", told("title-field-missing")),
+        ("title", "{title", told("field-not-accepted")),
+        ("key", "two words", told("key-not-accepted")),
+        ("key", "k\u00e9y", told("key-not-accepted")),
     ],
 )
 def test_settings_are_checked(
-    client: TestClient, museum: Museum, field: str, value: str, words: str
+    client: TestClient, museum: Museum, field: str, value: str, problem: ToldCode
 ) -> None:
     """Each problem belongs to a field, and nothing is stored or asked."""
     settings = museum.settings()
@@ -133,7 +157,8 @@ def test_settings_are_checked(
     else:
         settings[field] = value
     before = sources(client)
-    assert words in problems(client.post("/api/sources", json=settings))[field]
+    response = client.post("/api/sources", json=settings)
+    assert refused_fields(response) == {field: problem}
     assert sources(client) == before
     assert museum.requests == []
 
@@ -200,12 +225,12 @@ def test_key_does_not_follow_to_another_server(
         place = "{query}" if setting == "search_address" else "{id}"
         moved = museum.settings(**{setting: f"{other.base}/search?q={place}"})
         source = f"/api/sources/{added['id']}"
-        refused = problems(client.put(source, json=moved))
-        assert "Enter the key again" in refused["key"]
+        refused = refused_fields(client.put(source, json=moved))
+        assert refused == {"key": told("key-for-other-server")}
         test = {**moved, "id": added["id"], "words": "bed"}
         del test["name"]
-        refused = problems(client.post("/api/sources/test", json=test))
-        assert "Enter the key again" in refused["key"]
+        refused = refused_fields(client.post("/api/sources/test", json=test))
+        assert refused == {"key": told("key-for-other-server")}
         assert other.requests == []
 
         saved = client.put(source, json={**moved, "key": "for-the-other"})
@@ -225,7 +250,9 @@ def test_damaged_file_is_left_alone(
             client.post("/api/sources", json=museum.settings()),
         ):
             assert response.status_code == 500
-            assert "could not be read" in response.json()["detail"]
+            assert response.json()["detail"] == told(
+                "sources-unreadable", file="sources.json"
+            )
             assert SECRET not in response.text
         assert client.get("/api/art").status_code == 200
     assert SECRET in file.read_text(encoding="utf-8")

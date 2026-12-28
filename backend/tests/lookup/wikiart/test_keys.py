@@ -12,10 +12,12 @@ from urllib.parse import quote
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import ClientFactory
 from support.fake_wikiart import ACCESS, LOGIN, SEARCH, SECRET, WikiArt
 from support.lookup_requests import listed
+from support.told_codes import refused_fields
 from support.wikiart_requests import CODES, ask_wikiart, give_keys
 
 
@@ -51,7 +53,7 @@ def test_a_wikiart_that_cannot_tell_does_not_refuse_the_keys(
     answer = give_keys(client)
     assert (answer["result"], answer["message"]) == (
         "unknown",
-        "WikiArt could not be reached. Try again later.",
+        told("source-unreachable", source="WikiArt"),
     )
     assert listed(client)["wikiart"]["has_key"] is False
 
@@ -59,9 +61,7 @@ def test_a_wikiart_that_cannot_tell_does_not_refuse_the_keys(
 @pytest.mark.parametrize("code", ["", "  ", "with space", None])
 def test_both_keys_have_to_be_usable(client: TestClient, code: str | None) -> None:
     response = client.put(CODES, json={"access_code": ACCESS, "secret_code": code})
-    assert response.status_code == 422
-    [problem] = response.json()["detail"]
-    assert problem["loc"][-1] == "secret_code"
+    assert refused_fields(response) == {"secret_code": told("key-not-accepted")}
 
 
 def test_removing_the_keys_switches_wikiart_off(client: TestClient) -> None:
@@ -115,9 +115,7 @@ def test_a_wikiart_that_refuses_everything_does_not_take_all_sign_ins(
     for words in ("yellow cow", "red cow", "cows"):
         response = client.post("/api/sources/wikiart/search", json={"words": words})
         assert response.status_code == 502
-        assert response.json()["detail"] == (
-            "WikiArt refused to answer. Try again later."
-        )
+        assert response.json()["detail"] == told("source-refuses", source="WikiArt")
     assert len(wikiart.asked_for(LOGIN)) == 2
 
 
@@ -127,7 +125,7 @@ def test_a_firewall_does_not_refuse_the_keys(
     wikiart.blocks_all = True
     answer = give_keys(client)
     assert answer["result"] == "unknown"
-    assert answer["message"] == "WikiArt could not be reached. Try again later."
+    assert answer["message"] == told("source-unreachable", source="WikiArt")
 
 
 def test_keys_that_stop_working_are_told_and_not_tried_for_every_search(
@@ -140,13 +138,13 @@ def test_keys_that_stop_working_are_told_and_not_tried_for_every_search(
         for words in ("yellow cow", "port"):
             response = client.post("/api/sources/wikiart/search", json={"words": words})
             assert response.status_code == 502
-            assert response.json()["detail"].startswith("WikiArt does not accept")
+            assert response.json()["detail"] == told("wikiart-keys-refused")
     assert len(wikiart.asked_for(LOGIN)) == 2
 
 
 @pytest.fixture
-def told(caplog: pytest.LogCaptureFixture) -> Iterator[list[str]]:
-    """Whatever is told anywhere, which must not have a key or a session."""
+def said(caplog: pytest.LogCaptureFixture) -> Iterator[list[str]]:
+    """Whatever is said anywhere, which must not have a key or a session."""
     caplog.set_level(logging.DEBUG)
     texts: list[str] = []
     yield texts
@@ -158,18 +156,18 @@ def told(caplog: pytest.LogCaptureFixture) -> Iterator[list[str]]:
 
 
 def test_keys_and_session_are_never_told(
-    client: TestClient, wikiart: WikiArt, settings: Settings, told: list[str]
+    client: TestClient, wikiart: WikiArt, settings: Settings, said: list[str]
 ) -> None:
     """Not in an answer, an error, a log, or what is kept of WikiArt's answers."""
-    told.append(json.dumps(give_keys(client, ACCESS, "wrong")))
-    told.append(json.dumps(give_keys(client)))
+    said.append(json.dumps(give_keys(client, ACCESS, "wrong")))
+    said.append(json.dumps(give_keys(client)))
     wikiart.repeats_keys = True
-    told.append(json.dumps(ask_wikiart(client, "yellow cow")))
-    told.append(client.get("/api/sources").text)
+    said.append(json.dumps(ask_wikiart(client, "yellow cow")))
+    said.append(client.get("/api/sources").text)
     wikiart.broken.add(SEARCH)
     failed = client.post("/api/sources/wikiart/search", json={"words": "port"})
     assert failed.status_code == 502
-    told.append(failed.text)
+    said.append(failed.text)
     kept = list((settings.data_dir / "source-answers").glob("*.json"))
     assert kept
-    told.extend(path.read_text() for path in kept)
+    said.extend(path.read_text() for path in kept)

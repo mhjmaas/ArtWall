@@ -1,10 +1,14 @@
 import type { ReactNode } from "react";
 import { PlusIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
 import { isConnected } from "@/features/lookup/web/api";
-import { webSearchNote } from "@/features/lookup/web/words";
-import { lineAbout } from "./AboutSource";
+import { messages as webMessages } from "@/features/lookup/web/messages";
+import { engineInUse } from "@/features/lookup/web/words";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 import { WIKIPEDIA_ID, type Source } from "./api";
 import { CONTACT_LEVEL, NEW_LEVEL, WEB_LEVEL } from "./levels";
+import { messages } from "./messages";
 import SourceEntry from "./SourceEntry";
 import Switch from "./Switch";
 import type { SourcesState } from "@/features/lookup/sources/hooks/useSources";
@@ -20,13 +24,16 @@ export default function SourcesOverview({
   state,
   onOpen,
 }: SourcesOverviewProps) {
-  const { list, loadError, contact } = state;
+  const words = useMessages(messages);
+  const webWords = useMessages(webMessages);
+  const shared = useMessages(sharedMessages);
+  const { list, loadError, notSwitched, contact } = state;
   const { web, loadError: webLoadError, error: webError } = state.web;
   if (loadError) {
     return <SourcesProblem error={loadError} onRetry={state.reload} />;
   }
   if (!list) {
-    return <p role="status">Loading sources…</p>;
+    return <p role="status">{words.loading}</p>;
   }
 
   const entry = (source: Source) => (
@@ -34,12 +41,12 @@ export default function SourcesOverview({
       key={source.id}
       level={source.id}
       name={source.name}
-      line={lineAbout(source)}
+      line={words.goodFor[source.id] ?? words.addedByYou}
       toSetUp={source.id === WIKIART_ID && !source.has_key}
       onOpen={onOpen}
     >
       <Switch
-        name={source.name}
+        label={words.use(source.name)}
         on={source.enabled}
         onChange={(on) => state.setEnabled(source, on)}
       />
@@ -52,44 +59,47 @@ export default function SourcesOverview({
   );
   /** What went wrong with a switch, near where it is. */
   const failed = (sources: Source[]) =>
-    sources.some(({ id }) => id === state.errorId) ? state.error : null;
+    notSwitched && sources.some(({ id }) => id === notSwitched.source.id)
+      ? words.notSwitched(
+          notSwitched.source.name,
+          reasonOf(notSwitched.reason, shared),
+        )
+      : null;
 
   return (
     <>
       <Group
-        title="Museums and open collections"
-        line="Every lookup asks these."
+        {...words.groups.museums}
         problems={[failed(others)]}
       >
         {others.map(entry)}
         <SourceEntry
           level={NEW_LEVEL}
-          name="Add a source"
-          line="Any public API, without code"
+          name={words.own.add}
+          line={words.own.addLine}
           icon={<PlusIcon />}
           onOpen={onOpen}
         />
       </Group>
       <Group
-        title="When those have no match"
-        line="The Curator asks these last."
+        {...words.groups.last}
         problems={[
           failed(wikiArt),
           webError,
-          webLoadError && `Web search could not be loaded. ${webLoadError}`,
+          webLoadError && webWords.notLoaded(reasonOf(webLoadError, shared)),
         ]}
       >
         {wikiArt.map(entry)}
         {web && (
           <SourceEntry
             level={WEB_LEVEL}
-            name="Web search"
-            line={webSearchNote(web)}
+            name={webWords.title}
+            line={webWords.note(engineInUse(web))}
             toSetUp={!isConnected(web)}
             onOpen={onOpen}
           >
             <Switch
-              name="web search"
+              label={webWords.use}
               on={web.enabled}
               onChange={state.web.setEnabled}
             />
@@ -98,22 +108,21 @@ export default function SourcesOverview({
       </Group>
       <div className="source-groups">
         <Group
-          title="For descriptions"
-          line="Once a work is found."
+          {...words.groups.descriptions}
           problems={[failed(wikipedia)]}
         >
           {wikipedia.map(entry)}
         </Group>
-        <Group title="Who is asking" line="Some sources want to know.">
+        <Group {...words.groups.asking}>
           <SourceEntry
             level={CONTACT_LEVEL}
-            name="Your contact address"
+            name={words.contact.title}
             line={
               contact.loadError
-                ? "Could not be loaded"
+                ? words.contact.notLoadedShort
                 : contact.address === null
-                  ? "Loading…"
-                  : contact.address || "Not given"
+                  ? words.contact.loading
+                  : contact.address || words.contact.notGiven
             }
             onOpen={onOpen}
           />
@@ -128,16 +137,18 @@ export function SourcesProblem({
   error,
   onRetry,
 }: {
-  error: string;
+  error: Error;
   onRetry: () => void;
 }) {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   return (
     <>
       <p role="alert" className="edit-problem">
-        The sources could not be loaded. {error}
+        {words.notLoaded(reasonOf(error, shared))}
       </p>
       <button type="button" className="text-link" onClick={onRetry}>
-        Try again
+        {shared.tryAgain}
       </button>
     </>
   );

@@ -19,6 +19,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 from artwall.artworks.search_text import searchable
+from artwall.core.codes import told
 from artwall.lookup.client import SourceClient
 from artwall.lookup.each import fetch_each
 from artwall.lookup.exceptions import SourceError
@@ -141,8 +142,12 @@ async def page_at(client: SourceClient, address: str) -> Page:
     """Return a page of up to 100 works. Raises SourceError."""
     answer = await client.fetch(address, "search", usable=_is_page)
     if not isinstance(answer, dict) or not _is_page(answer):
-        message = "The Rijksmuseum did not answer as expected. Try again later."
-        raise SourceError("address", message, temporary=True)
+        raise SourceError(
+            "address",
+            told("source-answer-unexpected", source="Rijksmuseum"),
+            "The Rijksmuseum did not answer as expected. Try again later.",
+            temporary=True,
+        )
     return Page(
         [
             number[1]

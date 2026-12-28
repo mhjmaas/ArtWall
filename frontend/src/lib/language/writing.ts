@@ -34,6 +34,8 @@ export interface Writing {
   dateAndTime: (seconds: number) => string;
   /** As in "3.42 MB". */
   fileSize: (bytes: number) => string;
+  /** How long something takes, as in "30 seconds" and "2 minutes", rounded up. */
+  duration: (seconds: number) => string;
   /** How long ago something was, as in "12 minutes ago" and "yesterday". */
   ago: (count: number, unit: "day" | "hour" | "minute") => string;
   /** A day such as 2027-01-01 as "1 January", in every time zone. */
@@ -64,6 +66,10 @@ function writingIn(locale: string): Writing {
     dateStyle: "medium",
     timeStyle: "short",
   });
+  const inUnits = (unit: "minute" | "second") =>
+    new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" });
+  const inSeconds = inUnits("second");
+  const inMinutes = inUnits("minute");
   const past = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
 
   const number = (value: number) => numbers.format(value);
@@ -109,6 +115,12 @@ function writingIn(locale: string): Writing {
         useGrouping: false,
       });
       return `${written} ${SIZE_UNITS[unit]}`;
+    },
+    duration: (seconds) => {
+      const whole = Math.max(1, Math.ceil(seconds));
+      return whole < 60
+        ? inSeconds.format(whole)
+        : inMinutes.format(Math.ceil(whole / 60));
     },
     ago: (count, unit) => past.format(-count, unit),
     dayAndMonth: (day) => days.format(new Date(`${day}T00:00:00Z`)),

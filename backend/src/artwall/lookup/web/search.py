@@ -201,11 +201,10 @@ class WebSearch:
     ) -> AsyncIterator[ServiceClient]:
         """Open what asks the service in its turns. Each SearXNG has turns of its own,
         so that a user who corrects the address does not wait for the wrong one."""
-        name = f"Your {searxng.NAME}" if engine == "searxng" else tavily.NAME
         limits = searxng.LIMITS if engine == "searxng" else tavily.LIMITS
         where = credential if engine == "searxng" else ""
         pacer = self._courtesy.pacer_of(f"web search: {engine} {where}", limits)
-        async with ServiceClient(name, pacer, priority) as client:
+        async with ServiceClient(engine, pacer, priority) as client:
             yield client
 
     def _engine(

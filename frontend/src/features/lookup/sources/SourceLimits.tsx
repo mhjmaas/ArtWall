@@ -1,9 +1,13 @@
 import { useState } from "react";
 import EditField from "@/components/EditField";
+import { useMessages } from "@/hooks/useMessages";
 import SavedField from "@/features/lookup/SavedField";
 import type { SavedFields } from "@/features/lookup/useSavedFields";
 import { AT_ONCE_CHOICES, defaultLimits, type Source } from "./api";
 import Fold from "./Fold";
+import { sharedMessages } from "@/lib/language/messages";
+import { inPlainWords } from "@/lib/told";
+import { messages } from "./messages";
 
 interface SourceLimitsProps {
   source: Source;
@@ -13,6 +17,8 @@ interface SourceLimitsProps {
 /** How often Artwall asks a source, and an extra header for one of the user's own.
  * All of it is saved as it is made. */
 export default function SourceLimits({ source, fields }: SourceLimitsProps) {
+  const words = useMessages(messages).limits;
+  const shared = useMessages(sharedMessages);
   const [open, setOpen] = useState(false);
   const refused = Object.keys(fields.problems).length > 0;
   if (refused && !open) {
@@ -21,16 +27,16 @@ export default function SourceLimits({ source, fields }: SourceLimitsProps) {
   }
 
   return (
-    <Fold name="How often Artwall asks" open={open} onOpenChange={setOpen}>
+    <Fold name={words.title} open={open} onOpenChange={setOpen}>
       <div className="source-pair">
         <SavedField
           fields={fields}
           name="per_minute"
-          label="Requests per minute"
+          label={words.perMinute}
           inputMode="numeric"
         />
         <EditField
-          label="At the same time"
+          label={words.atOnce}
           origin={null}
           problem={fields.problems.at_once}
         >
@@ -53,19 +59,19 @@ export default function SourceLimits({ source, fields }: SourceLimitsProps) {
           <SavedField
             fields={fields}
             name="per_hour"
-            label="Requests per hour"
+            label={words.perHour}
             inputMode="numeric"
           />
         )}
       </div>
       <p className="edit-note source-note">
-        {source.limits_note}{" "}
+        {inPlainWords(source.limits_note, shared)}{" "}
         <button
           type="button"
           className="text-link"
           onClick={() => fields.put(defaultLimits(source))}
         >
-          Restore the defaults
+          {words.restore}
         </button>
       </p>
       {!source.known && (
@@ -74,20 +80,17 @@ export default function SourceLimits({ source, fields }: SourceLimitsProps) {
             <SavedField
               fields={fields}
               name="header_name"
-              label="Extra header, if it asks for one"
-              placeholder="Name, such as AIC-User-Agent"
+              label={words.header}
+              placeholder={words.headerExample}
             />
             <SavedField
               fields={fields}
               name="header_value"
-              label="Its value"
+              label={words.headerValue}
               placeholder="Artwall ({contact})"
             />
           </div>
-          <p className="edit-note source-note">
-            {"{contact}"} becomes your contact address, or Artwall’s project
-            page.
-          </p>
+          <p className="edit-note source-note">{words.aboutHeader}</p>
         </>
       )}
     </Fold>

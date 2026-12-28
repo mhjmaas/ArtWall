@@ -12,6 +12,9 @@ export const nl: typeof en = {
       {rest(", nog niet opgeslagen")}
     </>
   ),
+  noChanges: "Geen wijzigingen",
+  cancel: "Annuleren",
+  saving: "Opslaan…",
   leaving: {
     title: "Weggaan zonder op te slaan?",
     text: (count) =>

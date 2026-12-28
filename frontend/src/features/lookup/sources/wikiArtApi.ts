@@ -2,7 +2,7 @@
 
 import { requestValidated } from "@/lib/api";
 import { isRecord } from "@/lib/guards";
-import { inPlainWords, isTold, type Told } from "@/lib/told";
+import { isTold, type Told } from "@/lib/told";
 import { isSource, type Source } from "./api";
 
 export const WIKIART_ID = "wikiart";
@@ -20,25 +20,23 @@ const RESULTS = ["accepted", "refused", "unknown"] as const;
 export interface CodesCheck {
   /** Unknown when WikiArt did not tell, and the message says why. */
   result: (typeof RESULTS)[number];
-  message: string;
+  message: Told | null;
   /** WikiArt as it is stored now. */
   source: Source;
 }
 
-function isAnswer(
-  value: unknown,
-): value is { result: CodesCheck["result"]; message: Told; source: Source } {
+function isAnswer(value: unknown): value is CodesCheck {
   return (
     isRecord(value) &&
     RESULTS.some((result) => result === value.result) &&
-    isTold(value.message) &&
+    (value.message === null || isTold(value.message)) &&
     isSource(value.source)
   );
 }
 
 /** Have WikiArt check the keys. Those that work are stored, and switch it on. */
-export async function checkCodes(codes: Codes): Promise<CodesCheck> {
-  const answer = await requestValidated(
+export function checkCodes(codes: Codes): Promise<CodesCheck> {
+  return requestValidated(
     ADDRESS,
     {
       method: "PUT",
@@ -47,7 +45,6 @@ export async function checkCodes(codes: Codes): Promise<CodesCheck> {
     },
     isAnswer,
   );
-  return { ...answer, message: inPlainWords(answer.message) };
 }
 
 /** Remove the stored keys, which switches WikiArt off. */

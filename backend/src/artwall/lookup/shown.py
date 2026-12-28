@@ -1,5 +1,5 @@
 """How the routes tell about sources and results: without keys, and with what went
-wrong in words for the user."""
+wrong."""
 
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
+from artwall.core.codes import ToldCode, refused, told
 from artwall.core.form_input import refused_field
 from artwall.lookup.etiquette import (
     etiquette_of,
@@ -21,7 +22,6 @@ from artwall.lookup.etiquette import (
 from artwall.lookup.exceptions import SourceBusyError
 from artwall.lookup.search import SourceResult
 from artwall.lookup.source import FieldMapping, Source
-from artwall.lookup.spent import told
 from artwall.lookup.store import (
     BuiltInSourceError,
     DuplicateSourceNameError,
@@ -46,26 +46,31 @@ def public_source(source: Source) -> dict[str, Any]:
         "default_per_minute": etiquette.limits.per_minute,
         "default_at_once": etiquette.limits.at_once,
         "default_per_hour": etiquette.limits.per_hour,
-        "limits_note": etiquette.allows,
+        "limits_note": etiquette.note,
         "known": is_known(source.id),
         "receives_contact": receives_contact(source),
     }
 
 
-def report_of(source: Source, words: str, found: list[SourceResult]) -> str:
-    """Tell the first result, and which details no result had."""
+def report_of(source: Source, words: str, found: list[SourceResult]) -> ToldCode:
+    """Tell the first result, whose title may be empty, and which details no result
+    had."""
     if not found:
-        return f"It answers, but found nothing for “{words}”. Try other words."
+        return told("source-found-nothing", words=words)
     first = found[0]
-    facts = [first.title or "Untitled", first.artist, first.year and str(first.year)]
-    report = f"It works. First result: {', '.join(filter(None, facts))}."
-    empty = [
+    facts = [first.artist, first.year and str(first.year)]
+    lacks = [
         one.name
         for one in fields(FieldMapping)
         if getattr(source.fields, one.name)
         and not any(getattr(result, one.name) for result in found)
     ]
-    return f"{report} No result has this: {', '.join(empty)}." if empty else report
+    return told(
+        "source-works",
+        title=first.title or "",
+        facts=[fact for fact in facts if fact],
+        lacks=lacks,
+    )
 
 
 @contextmanager
@@ -74,17 +79,17 @@ def store_problems() -> Iterator[None]:
     try:
         yield
     except SourceNotFoundError as error:
-        raise HTTPException(404, "This source was removed.") from error
+        raise refused(404, "source-removed") from error
     except BuiltInSourceError as error:
-        raise HTTPException(409, f"{error.name} is built in, so it stays.") from error
+        raise refused(409, "source-built-in", source=error.name) from error
     except NoKeysError as error:
-        raise HTTPException(409, "WikiArt needs your free keys first.") from error
+        raise refused(409, "wikiart-off-without-keys") from error
     except DuplicateSourceNameError as error:
-        raise refused_field("name", "Another source has this name.") from error
+        raise refused_field("name", told("source-name-taken")) from error
     except UnreadableSourcesError as error:
-        raise HTTPException(500, str(error)) from error
+        raise HTTPException(500, error.reason) from error
     except OSError as error:
-        raise HTTPException(500, "The sources could not be stored.") from error
+        raise refused(500, "sources-not-stored") from error
 
 
 def shown_result(result: SourceResult) -> dict[str, Any]:
@@ -113,5 +118,5 @@ def payload_of(reference: str, result: SourceResult) -> dict[str, Any]:
 def busy_problem(error: SourceBusyError) -> HTTPException:
     """Tell the user how long the source asked to wait."""
     return HTTPException(
-        503, told(error), headers={"Retry-After": str(math.ceil(error.seconds))}
+        503, error.reason, headers={"Retry-After": str(math.ceil(error.seconds))}
     )

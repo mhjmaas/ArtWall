@@ -17,6 +17,9 @@ export const en = {
       {rest(", not saved yet")}
     </>
   ),
+  noChanges: "No changes",
+  cancel: "Cancel",
+  saving: "Saving…",
   leaving: {
     title: "Leave without saving?",
     text: (count: number) =>

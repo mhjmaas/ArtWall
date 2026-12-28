@@ -14,6 +14,7 @@ from pydantic import (
     field_validator,
 )
 
+from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
 from artwall.lookup.source import web_url
 from artwall.lookup.web.settings import MOST_PER_WORK, Engine
@@ -40,7 +41,7 @@ class ConnectionInput(BaseModel):
 
 def _key(text: str) -> str:
     if not re.fullmatch(r"[!-~]{1,500}", text):
-        raise problem("A key has only letters, digits, and signs, without spaces.")
+        raise problem(told("key-not-accepted"))
     return text
 
 
@@ -48,12 +49,12 @@ def _address(text: str) -> str:
     """Return the address without what comes after it, such as /search."""
     url = web_url(text) if len(text) <= 2_000 else None
     if url is None:
-        raise problem("Enter a complete address, such as http://192.168.1.20:8080.")
+        raise problem(told("searxng-address-not-complete"))
     if url.userinfo:
         # It is shown again, and a password would be as well.
-        raise problem("Enter the address without a name or password.")
+        raise problem(told("searxng-address-has-password"))
     if url.query or url.fragment:
-        raise problem("Enter the address without what comes after a ? or #.")
+        raise problem(told("searxng-address-has-more"))
     return str(url).rstrip("/").removesuffix("/search")
 
 
@@ -86,7 +87,7 @@ class LimitsInput(BaseModel):
 
 def _whole(value: object, most: int) -> int:
     if type(value) is not int or not 1 <= value <= most:
-        raise problem(f"Enter a whole number from 1 to {most:,}.")
+        raise problem(told("whole-number-not-accepted", most=most))
     return value
 
 
@@ -103,5 +104,5 @@ class TestInput(BaseModel):
     def _tidy(cls, value: object) -> str:
         words = tidy_text(value)
         if not words:
-            raise problem("Enter words to search for.")
+            raise problem(told("search-words-missing"))
         return words

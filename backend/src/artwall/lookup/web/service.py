@@ -9,6 +9,7 @@ from typing import Any, Self
 
 import httpx
 
+from artwall.core.codes import ToldCode, told
 from artwall.lookup.answer_body import UNCOMPRESSED, RefusedAnswerError, read_body
 from artwall.lookup.client import (
     BUSY_STATUSES,
@@ -20,6 +21,7 @@ from artwall.lookup.client import (
 from artwall.lookup.etiquette import PLAIN_USER_AGENT
 from artwall.lookup.pace import BusyError, Pacer, Priority
 from artwall.lookup.web.exceptions import NotNowError
+from artwall.lookup.web.settings import Engine
 
 SERVICE_SECONDS = 20.0
 """For one answer from beginning to end. Tavily reads ten pages for it."""
@@ -34,8 +36,9 @@ class NoAnswerError(NotNowError):
 class ServiceClient:
     """Sends requests to one service, and knows whether any got there."""
 
-    def __init__(self, name: str, pacer: Pacer, priority: Priority) -> None:
-        self._name = name
+    def __init__(self, engine: Engine, pacer: Pacer, priority: Priority) -> None:
+        self._engine = engine
+        self._name = "Tavily" if engine == "tavily" else "Your SearXNG"
         self._pacer = pacer
         self._priority = priority
         self._client = httpx.AsyncClient(
@@ -86,7 +89,10 @@ class ServiceClient:
                 seconds = self._pacer.busy(seconds_until(answer.retry_after))
             by_hand = self._priority is Priority.BY_HAND
             if waited or by_hand or seconds > LONGEST_WAIT:
-                raise NotNowError(f"{self._name} is busy. Try again later.")
+                raise NotNowError(
+                    told("web-service-busy", service=self._engine),
+                    f"{self._name} is busy. Try again later.",
+                )
             waited = True
 
     async def _send(self, request: httpx.Request) -> Answered:
@@ -104,11 +110,20 @@ class ServiceClient:
                     await response.aclose()
         except (httpx.ConnectError, httpx.ConnectTimeout):
             self.reached = reached_before
-            raise NoAnswerError(f"{self._name} could not be reached.") from None
+            raise NoAnswerError(*self._unreachable()) from None
         except (TimeoutError, httpx.TimeoutException):
-            raise NoAnswerError(f"{self._name} took too long to answer.") from None
+            raise NoAnswerError(
+                told("web-service-slow", service=self._engine),
+                f"{self._name} took too long to answer.",
+            ) from None
         except (httpx.HTTPError, RefusedAnswerError, OSError):
-            raise NotNowError(f"{self._name} could not be reached.") from None
+            raise NotNowError(*self._unreachable()) from None
+
+    def _unreachable(self) -> tuple[ToldCode, str]:
+        return (
+            told("web-service-unreachable", service=self._engine),
+            f"{self._name} could not be reached.",
+        )
 
 
 def json_of(answer: Answered) -> Any:

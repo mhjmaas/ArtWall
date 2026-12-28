@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import zlib
 from collections.abc import AsyncIterator
+from typing import Literal
 
 import httpx
 
@@ -13,8 +14,24 @@ _GZIP_FORMAT = 16 + zlib.MAX_WBITS
 """How zlib is told to expect the header and the checksum of gzip."""
 
 
+Fault = Literal[
+    "too-much",
+    "compressed",
+    "damaged",
+    "leads-nowhere",
+    "sends-key-on",
+    "redirects",
+    "not-usual",
+    "not-public",
+]
+
+
 class RefusedAnswerError(Exception):
     """An answer that Artwall does not take. The message follows the host's name."""
+
+    def __init__(self, fault: Fault, message: str) -> None:
+        super().__init__(message)
+        self.fault: Fault = fault
 
 
 async def read_body(response: httpx.Response, max_bytes: int) -> bytes:
@@ -29,7 +46,9 @@ async def read_body(response: httpx.Response, max_bytes: int) -> bytes:
         return await _read_plain(chunks, max_bytes)
     if encoding == GZIP and response.request.headers["accept-encoding"] == GZIP:
         return await _read_gzip(chunks, max_bytes)
-    raise RefusedAnswerError("sent a compressed answer, which was not asked for.")
+    raise RefusedAnswerError(
+        "compressed", "sent a compressed answer, which was not asked for."
+    )
 
 
 async def _read_plain(chunks: AsyncIterator[bytes], max_bytes: int) -> bytes:
@@ -62,8 +81,8 @@ async def _read_gzip(chunks: AsyncIterator[bytes], max_bytes: int) -> bytes:
 
 def _check_size(size: int, max_bytes: int) -> None:
     if size > max_bytes:
-        raise RefusedAnswerError("sent too much at once.")
+        raise RefusedAnswerError("too-much", "sent too much at once.")
 
 
 def _damaged() -> RefusedAnswerError:
-    return RefusedAnswerError("sent a compressed answer that is damaged.")
+    return RefusedAnswerError("damaged", "sent a compressed answer that is damaged.")

@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { useMessages } from "@/hooks/useMessages";
 import type { FoundResult } from "@/lib/lookupApi";
 import { withPrefix } from "@/lib/navigation/prefix";
+import { messages } from "./messages";
 
 interface ResultRowProps {
   result: FoundResult;
@@ -16,6 +18,7 @@ function ResultPicture({
   url: string | null;
   notShared: boolean;
 }) {
+  const words = useMessages(messages);
   const [failed, setFailed] = useState(false);
   return (
     <span className="result-picture">
@@ -23,7 +26,7 @@ function ResultPicture({
         <img src={withPrefix(url)} alt="" loading="lazy" onError={() => setFailed(true)} />
       ) : (
         <span className="result-no-picture">
-          {notShared ? "Picture not shared" : "No picture"}
+          {notShared ? words.pictureNotShared : words.noPicture}
         </span>
       )}
     </span>
@@ -36,7 +39,8 @@ export default function ResultRow({
   chosen,
   onChoose,
 }: ResultRowProps) {
-  const { title, artist, year, source, link, picture_url: picture } = result;
+  const words = useMessages(messages);
+  const { artist, year, source, link, picture_url: picture } = result;
   const rowRef = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     // What can be done with it takes room from the list.
@@ -44,6 +48,7 @@ export default function ResultRow({
       rowRef.current?.scrollIntoView({ block: "nearest" });
     }
   }, [chosen]);
+  const title = result.title ?? words.untitled;
   const maker = [artist, year].filter(Boolean).join(", ");
   return (
     <li
@@ -60,7 +65,7 @@ export default function ResultRow({
           aria-pressed={chosen}
           onClick={onChoose}
         >
-          <b>{title ?? "Untitled"}</b>
+          <b>{title}</b>
           {maker && <span>{maker}</span>}
         </button>
         {link ? (
@@ -70,10 +75,9 @@ export default function ResultRow({
             rel="noopener noreferrer"
             className="result-link"
           >
-            See it at {source}
-            <span className="sr-only">
-              : {title ?? "Untitled"}, opens in a new tab
-            </span>
+            {words.seeAt(source, title, (unseen) => (
+              <span className="sr-only">{unseen}</span>
+            ))}
           </a>
         ) : (
           <span className="result-source">{source}</span>

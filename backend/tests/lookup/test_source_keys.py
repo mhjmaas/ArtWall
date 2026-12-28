@@ -8,6 +8,7 @@ import logging
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.fake_source import Answer, Museum, open_museum, run_test
 
 SECRET = "s3cret/key+of=user"
@@ -50,7 +51,9 @@ def test_redirect_with_the_key_in_it_stops(client: TestClient, museum: Museum) -
         museum.answers["/search"] = Answer({}, 302, {"Location": target})
         report = run_test(client, museum, search_address=address, key=SECRET)
         assert report["problem"] == "address"
-        assert "another server" in report["message"]
+        assert report["message"] == told(
+            "address-sends-key-on", address="search", host="127.0.0.1"
+        )
         assert other.requests == []
 
 
@@ -110,6 +113,6 @@ def test_key_is_never_told(
             )
         )
     )
-    assert "did not accept it" in texts[0]
+    assert "key-refused" in texts[0]
     for text in (*texts, caplog.text):
         assert SECRET not in text and QUOTED_SECRET not in text

@@ -1,6 +1,7 @@
 import ChangesNote from "@/components/ChangesNote";
 import LeaveQuestion from "@/components/LeaveQuestion";
 import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import DraftQuestion from "./DraftQuestion";
 import { messages } from "./messages";
 import type { EditForm } from "./useEditing";
@@ -18,6 +19,7 @@ interface EditActionsProps {
  */
 export default function EditActions({ formId, form, onBack }: EditActionsProps) {
   const words = useMessages(messages);
+  const { forms } = useMessages(sharedMessages);
   const { saving, guard, error } = form;
   const count = form.review.changed.size;
   return (
@@ -34,7 +36,7 @@ export default function EditActions({ formId, form, onBack }: EditActionsProps) 
             aria-disabled={saving}
             onClick={guard.requestLeave}
           >
-            {words.cancel}
+            {forms.cancel}
           </button>
           <p role="status" className="edit-count">
             <ChangesNote count={count}>{words.noChanges}</ChangesNote>
@@ -46,7 +48,7 @@ export default function EditActions({ formId, form, onBack }: EditActionsProps) 
             disabled={count === 0}
             aria-busy={saving}
           >
-            {saving ? words.saving : words.save}
+            {saving ? forms.saving : words.save}
           </button>
         </>
       )}

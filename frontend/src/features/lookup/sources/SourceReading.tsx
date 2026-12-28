@@ -1,7 +1,9 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import EditField from "@/components/EditField";
+import { useMessages } from "@/hooks/useMessages";
 import { DETAILS, type ReadingField } from "./api";
 import type { SourceForm } from "@/features/lookup/sources/hooks/useSourceForm";
+import { messages } from "./messages";
 
 interface SourceReadingProps {
   /** Ties the form to its Save button, which is not in it. */
@@ -11,6 +13,7 @@ interface SourceReadingProps {
 
 /** Where Artwall searches a source, and which of its fields hold what. */
 export default function SourceReading({ id, form }: SourceReadingProps) {
+  const words = useMessages(messages).reading;
   const { source, draft, problems, saving, stops, change } = form;
   const addressHintId = useId();
   const fieldsHintId = useId();
@@ -68,12 +71,12 @@ export default function SourceReading({ id, form }: SourceReadingProps) {
       }}
     >
       <div className="source-pair">
-        {field("name", "Name", "The name of the museum")}
+        {field("name", words.name, words.empty.name)}
         <div>
           {field(
             "key",
-            "API key, if it needs one",
-            keepsKey ? "A key is stored" : "No key needed",
+            words.key,
+            keepsKey ? words.keyStored : words.noKeyNeeded,
             addressHintId,
           )}
           {hasStoredKey && !draft.key && (
@@ -82,40 +85,42 @@ export default function SourceReading({ id, form }: SourceReadingProps) {
               className="text-link"
               onClick={() => change({ keyRemoved: keepsKey, key: "" })}
             >
-              {keepsKey ? "Remove the stored key" : "Keep the stored key"}
+              {keepsKey ? words.removeKey : words.keepKey}
             </button>
           )}
         </div>
       </div>
       {field(
         "search_address",
-        "Search address",
+        words.searchAddress,
         "https://museum.example/search?q={query}",
         addressHintId,
       )}
       <div className="source-pair">
-        {field("results_path", "Results are listed in", "data")}
+        {field("results_path", words.resultsPath, "data")}
         {field(
           "details_address",
-          "Details address, if separate",
-          "Same as search",
+          words.detailsAddress,
+          words.empty.detailsAddress,
           addressHintId,
         )}
       </div>
       <p id={addressHintId} className="edit-note">
-        In an address, {"{query}"} stands for the words to search for, {"{id}"}{" "}
-        for the ID of a result, and {"{key}"} for the API key. A key without a
-        place there is sent as the header X-Api-Key.
+        {words.aboutAddresses}
       </p>
-      <h3 className="source-heading">Which of its fields to use</h3>
+      <h3 className="source-heading">{words.fields}</h3>
       <div className="source-fields">
-        {DETAILS.map(({ id: detail, name }) =>
-          field(detail, name, "Not provided", fieldsHintId),
+        {DETAILS.map((detail) =>
+          field(
+            detail,
+            words.details[detail],
+            words.empty.detail,
+            fieldsHintId,
+          ),
         )}
       </div>
       <p id={fieldsHintId} className="edit-note">
-        A field, a path such as tags[].term, or an address with fields in it,
-        such as https://museum.example/{"{image_id}"}.jpg.
+        {words.aboutFields}
       </p>
     </form>
   );

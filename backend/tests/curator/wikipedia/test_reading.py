@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import Choices
+from artwall.core.codes import told
 from artwall.curator.tools import describing
 from artwall.lookup.exceptions import SourceError
 from support.curating import (
@@ -183,7 +184,12 @@ def test_its_own_text_is_offered_also_while_wikipedia_does_not_answer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def silent(*_: object) -> None:
-        raise SourceError("address", "It did not answer.", temporary=True)
+        raise SourceError(
+            "address",
+            told("source-unreachable", source="Wikipedia"),
+            "It did not answer.",
+            temporary=True,
+        )
 
     monkeypatch.setattr(describing, "item_of", silent)
     own = "Boats lie at the quay under a light sky."

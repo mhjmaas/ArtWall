@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, refusedFields, whyOf } from "@/lib/requestErrors";
+import { inPlainWords, type Told } from "@/lib/told";
 import {
   checkConnection,
   removeConnection,
@@ -7,6 +10,8 @@ import {
   type Engine,
   type WebSearch,
 } from "./api";
+
+import { messages } from "./messages";
 
 /** After this long without typing, a key or an address is complete. */
 const PAUSE_MS = 1_200;
@@ -19,6 +24,12 @@ type Check =
   | { state: "checking" }
   | { state: Exclude<ConnectionCheck["result"], "accepted" | "unknown"> }
   | { state: "unknown"; reason: string };
+
+/** The same, with what went wrong as it was told. */
+type KeptCheck =
+  | Exclude<Check, { state: "unknown" }>
+  | { state: "unknown"; reason: Told | Error }
+  | { state: "not-removed"; reason: Error };
 
 export interface WebConnection {
   /** The service that is shown, which is in use only once it works. */
@@ -43,11 +54,13 @@ export function useWebConnection(
   web: WebSearch | null,
   onChanged: (web: WebSearch) => void,
 ): WebConnection {
+  const { connection: words } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [chosen, setChosen] = useState<Engine | null>(null);
   /** Null until something is typed. Then an address shows as it is stored. */
   const [typed, setTyped] = useState<string | null>(null);
-  const [check, setCheck] = useState<Check>({ state: "none" });
-  const [problem, setProblem] = useState<string>();
+  const [check, setCheck] = useState<KeptCheck>({ state: "none" });
+  const [problem, setProblem] = useState<Told>();
   const typedRef = useRef("");
   const checkedRef = useRef<string | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
@@ -117,20 +130,34 @@ export function useWebConnection(
       } else {
         setCheck(
           result === "unknown"
-            ? { state: "unknown", reason: message }
+            ? { state: "unknown", reason: message ?? "" }
             : { state: result },
         );
       }
     } catch (error: unknown) {
       if (isCurrent()) {
-        const refused = fieldProblems(error).credential;
+        const refused = refusedFields(error).credential;
         setProblem(refused);
         setCheck(
           refused
             ? { state: "none" }
-            : { state: "unknown", reason: reasonOf(error) },
+            : { state: "unknown", reason: asError(error) },
         );
       }
+    }
+  };
+
+  const shownCheck = (): Check => {
+    switch (check.state) {
+      case "unknown":
+        return { state: "unknown", reason: whyOf(check.reason, shared) };
+      case "not-removed":
+        return {
+          state: "unknown",
+          reason: words.notRemoved(whyOf(check.reason, shared)),
+        };
+      default:
+        return check;
     }
   };
 
@@ -145,8 +172,8 @@ export function useWebConnection(
     typed:
       typed ??
       (engine === "searxng" && web?.engine === engine ? web.address : ""),
-    check,
-    problem,
+    check: shownCheck(),
+    problem: problem && inPlainWords(problem, shared),
     change: (text) => {
       begin(text);
       if (text.trim() !== "") {
@@ -169,8 +196,8 @@ export function useWebConnection(
       // be stored right after this one is removed.
       runningRef.current.then(removeConnection).then(onChanged, (error: unknown) =>
         setCheck({
-          state: "unknown",
-          reason: `It could not be removed. ${reasonOf(error)}`,
+          state: "not-removed",
+          reason: asError(error),
         }),
       );
     },

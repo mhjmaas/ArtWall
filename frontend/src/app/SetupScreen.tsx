@@ -15,6 +15,11 @@ import {
   useSources,
   type SourcesState,
 } from "@/features/lookup/sources/hooks/useSources";
+import {
+  messages as sourceMessages,
+  type SourceWords,
+} from "@/features/lookup/sources/messages";
+import { messages as webMessages } from "@/features/lookup/web/messages";
 import SetupPage from "@/features/setup/SetupPage";
 import StartOverPanel from "@/features/starting-over/StartOverPanel";
 import { messages as startOverMessages } from "@/features/starting-over/messages";
@@ -62,13 +67,15 @@ function framesNote({ household, frames, favorite }: Frames): string {
 }
 
 /** The metadata sources in a few words. */
-function sourcesNote({ list, web: { web } }: SourcesState): string {
+function sourcesNote(
+  { list, web: { web } }: SourcesState,
+  { part }: SourceWords,
+): string {
   if (!list) {
-    return "Where details are looked up";
+    return part.note;
   }
   const count = list.filter(({ enabled }) => enabled).length;
-  const sources = count ? `${count} in use` : "None in use";
-  return web?.enabled ? `${sources}, and web search` : sources;
+  return part.inUse(count, web?.enabled ?? false);
 }
 
 /** Settings, with the parts of the features that have something to set up. */
@@ -83,6 +90,8 @@ export default function SetupScreen({
 }: SetupScreenProps) {
   const folderWords = useMessages(folderMessages);
   const startOverWords = useMessages(startOverMessages);
+  const sourceWords = useMessages(sourceMessages);
+  const webWords = useMessages(webMessages);
   const folders = useFolders();
   const atSources = place.part === SOURCES_PART;
   const source = atSources ? place.level : null;
@@ -126,17 +135,17 @@ export default function SetupScreen({
         },
         {
           id: SOURCES_PART,
-          name: "Metadata sources",
-          note: sourcesNote(sources),
-          title: "Where details come from",
-          hint: "You and the Curator look up titles, artists and years here.",
+          name: sourceWords.part.name,
+          note: sourcesNote(sources, sourceWords),
+          title: sourceWords.part.title,
+          hint: sourceWords.part.hint,
           content: (
             <SourcesOverview
               state={sources}
               onOpen={(level) => ways.deeper({ part: SOURCES_PART, level })}
             />
           ),
-          level: sourcesLevel(sources, source),
+          level: sourcesLevel(sources, source, sourceWords, webWords),
           told: sources.told,
         },
         {

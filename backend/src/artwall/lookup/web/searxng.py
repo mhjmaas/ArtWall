@@ -10,7 +10,8 @@ from collections.abc import Iterable
 from itertools import zip_longest
 from typing import Any
 
-from artwall.lookup.client import TEMPORARY_STATUSES
+from artwall.core.codes import told
+from artwall.lookup.failing import TEMPORARY_STATUSES
 from artwall.lookup.source import Limits
 from artwall.lookup.web.exceptions import (
     NothingThereError,
@@ -65,8 +66,9 @@ class SearXNG:
         if silent and not (found.pages or found.pictures):
             # Which is no answer, and must not be kept as one.
             raise NotNowError(
+                told("search-engines-silent"),
                 "The search engines that your SearXNG asks did not answer."
-                " Try again later."
+                " Try again later.",
             )
         return found
 
@@ -77,7 +79,10 @@ class SearXNG:
             params={"q": words, "format": "json", "categories": category},
         )
         if answer.status in TEMPORARY_STATUSES:
-            raise NotNowError("Your SearXNG has a problem now. Try again later.")
+            raise NotNowError(
+                told("searxng-has-problem"),
+                "Your SearXNG has a problem now. Try again later.",
+            )
         found = json_of(answer) if answer.status == 200 else None
         if not isinstance(found, dict) or not isinstance(found.get("results"), list):
             raise NotJsonError

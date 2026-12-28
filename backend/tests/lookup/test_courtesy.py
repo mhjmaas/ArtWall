@@ -10,6 +10,7 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.pace import Priority
@@ -41,13 +42,13 @@ def test_limits_are_shown_and_restored(client: TestClient, museum: Museum) -> No
         True,
     )
     assert (met["per_minute"], met["default_per_minute"]) == (4_800, 4_800)
-    assert met["limits_note"] == "The Met allows 80 a second."
+    assert met["limits_note"] == told("limits-of-the-met")
 
     source_id = add_museum(client, museum, per_minute="1,200", at_once=2)
     own = listed(client)[source_id]
     assert (own["per_minute"], own["at_once"], own["known"]) == (1_200, 2, False)
     assert (own["default_per_minute"], own["default_at_once"]) == (60, 1)
-    assert own["limits_note"].startswith("Artwall does not know")
+    assert own["limits_note"] == told("limits-unknown")
 
     restored = museum.settings(per_minute=60, at_once=1)
     assert client.put(f"/api/sources/{source_id}", json=restored).status_code == 200
@@ -132,24 +133,22 @@ def test_busy_source_says_how_long_and_waits_by_itself(
     for _ in range(2):
         response = client.post(f"/api/sources/{busy}/search", json={"words": "bed"})
         assert response.status_code == 503
-        assert response.json()["detail"] == "Museum is busy. Try again in 30 seconds."
+        assert response.json()["detail"] == told(
+            "source-busy", source="Museum", seconds=30
+        )
         assert response.headers["retry-after"] == "30"
     assert museum.paths == ["/search"]
     assert len(look_up(client, other)) == 1
 
 
 @pytest.mark.parametrize(
-    ("status", "retry_after", "message"),
+    ("status", "retry_after", "seconds"),
     [
-        (503, None, "Museum is busy. Try again in 5 seconds."),
-        (429, "120", "Museum is busy. Try again in 2 minutes."),
-        (
-            429,
-            "Wed, 21 Oct 2015 07:28:00 GMT",
-            "Museum is busy. Try again in 1 second.",
-        ),
+        (503, None, 5),
+        (429, "120", 120),
+        (429, "Wed, 21 Oct 2015 07:28:00 GMT", 1),
         # A source that asks for longer is asked again after an hour.
-        (429, "999999", "Museum is busy. Try again in 60 minutes."),
+        (429, "999999", 3_600),
     ],
 )
 def test_busy_answers_tell_the_wait(
@@ -157,14 +156,17 @@ def test_busy_answers_tell_the_wait(
     museum: Museum,
     status: int,
     retry_after: str | None,
-    message: str,
+    seconds: int,
 ) -> None:
     headers = {"Retry-After": retry_after} if retry_after else {}
     museum.answers["/search"] = Answer({}, status, headers)
     response = client.post(
         f"/api/sources/{add_museum(client, museum)}/search", json={"words": "bed"}
     )
-    assert (response.status_code, response.json()["detail"]) == (503, message)
+    assert (response.status_code, response.json()["detail"]) == (
+        503,
+        told("source-busy", source="Museum", seconds=seconds),
+    )
 
 
 def test_curator_waits_for_a_busy_source(tmp_path: Path, museum: Museum) -> None:
@@ -277,5 +279,5 @@ def test_busy_details_are_told_rather_than_left_out(
     response = client.post(f"/api/sources/{source_id}/search", json={"words": "bed"})
     assert (response.status_code, response.json()["detail"]) == (
         503,
-        "Museum is busy. Try again in 30 seconds.",
+        told("source-busy", source="Museum", seconds=30),
     )

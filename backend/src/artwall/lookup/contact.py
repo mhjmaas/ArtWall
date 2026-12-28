@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
+from artwall.core.codes import ToldError, told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.lookup.etiquette import PROJECT_PAGE
 
@@ -37,8 +38,8 @@ class Contact:
 _FORM = TypeAdapter(Contact)
 
 
-class UnreadableContactError(Exception):
-    """The file cannot be read. The message is for the user."""
+class UnreadableContactError(ToldError):
+    """The file cannot be read."""
 
 
 class ContactStore:
@@ -55,8 +56,10 @@ class ContactStore:
         except FileNotFoundError:
             return None
         except UnreadableSettingsError:
+            name = self.file.path.name
             raise UnreadableContactError(
-                f"The contact address in {self.file.path.name} could not be read."
+                told("contact-unreadable", file=name),
+                f"The contact address in {name} could not be read.",
             ) from None
 
     def contact(self) -> str:

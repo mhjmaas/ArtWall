@@ -16,6 +16,7 @@ from collections.abc import Callable, Iterable
 from typing import Any, Protocol
 from urllib.parse import quote, urlencode
 
+from artwall.core.codes import told
 from artwall.lookup.exceptions import SourceError
 from artwall.lookup.source import WikidataSites
 
@@ -181,9 +182,13 @@ def _not_kept(_: object) -> bool:
 def unexpected(who: str = "Wikidata") -> SourceError:
     """Tell that Wikidata, or a site like it, answered with an error, or with
     something else."""
-    message = f"{who} did not answer as expected. Try again later."
     # They report faults of the moment in an answer that looks fine otherwise.
-    return SourceError("address", message, temporary=True)
+    return SourceError(
+        "address",
+        told("source-answer-unexpected", source=who),
+        f"{who} did not answer as expected. Try again later.",
+        temporary=True,
+    )
 
 
 def value_at(value: object, *path: str) -> object:

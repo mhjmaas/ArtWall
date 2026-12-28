@@ -8,6 +8,7 @@ from typing import Any
 
 from artwall.artworks.search_text import name_key
 from artwall.catalog.edit import MAX_LENGTHS
+from artwall.core.codes import told
 from artwall.lookup.cleveland import with_plain_artists
 from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
@@ -83,7 +84,11 @@ async def search(
     What the source answered before is used again, unless the search is fresh.
     """
     if source.has_place_for_key and not source.key:
-        raise SourceError("key", "The address has a place for an API key. Enter one.")
+        raise SourceError(
+            "key",
+            told("key-place-empty"),
+            "The address has a place for an API key. Enter one.",
+        )
     results: Sequence[object]
     if source.id == WIKIART_ID:
         async with WikiArtClient(
@@ -107,10 +112,12 @@ async def search(
             results = await results_with_details(source, client, results[:MAX_RESULTS])
     found = [read_result(source, result) for result in results[:MAX_RESULTS]]
     if found and not source.built_in and not any(one.title for one in found):
+        field, names = source.fields.title, _names_in(results[0])
         raise SourceError(
             "mapping",
-            "The fields did not work: no result has a title at "
-            f"“{source.fields.title}”. {_names_in(results[0])}",
+            told("title-not-there", field=field, names=names),
+            f"The fields did not work: no result has a title at “{field}”."
+            f"{_it_has(names)}",
         )
     return found
 
@@ -169,11 +176,14 @@ def listed_results(source: Source, answer: object) -> list[object]:
     if at_path == [None]:
         return []  # How The Met says that it found nothing.
     if not at_path or not isinstance(at_path[0], list):
+        names = _names_in(answer)
         where = f"at “{path}”" if path else "in the answer itself"
         raise SourceError(
             "results",
-            f"The result list did not work: there is no list {where}. "
-            f"{_names_in(answer)}",
+            told("results-not-there", path=path, names=names)
+            if path
+            else told("results-not-itself", names=names),
+            f"The result list did not work: there is no list {where}.{_it_has(names)}",
         )
     results = [
         value
@@ -186,14 +196,18 @@ def listed_results(source: Source, answer: object) -> list[object]:
         if (_id_of(result) if source.details_address else isinstance(result, dict))
     ]
     if results and not usable:
+        at = source.results_path
+        said = f"The result list did not work: the results at “{at}”"
+        if source.details_address:
+            raise SourceError(
+                "results",
+                told("results-without-id", path=at),
+                f"{said} have no ID for the details address.",
+            )
         raise SourceError(
             "results",
-            f"The result list did not work: the results at “{source.results_path}” "
-            + (
-                "have no ID for the details address."
-                if source.details_address
-                else "are not complete. If they are IDs, enter a details address."
-            ),
+            told("results-not-complete", path=at),
+            f"{said} are not complete. If they are IDs, enter a details address.",
         )
     return usable
 
@@ -202,10 +216,15 @@ def _id_of(result: object) -> str:
     return scalar_text(result.get("id") if isinstance(result, dict) else result)
 
 
-def _names_in(value: object) -> str:
+def _names_in(value: object) -> list[str]:
     """Help to find the right name, by telling those that are there."""
-    names = [clean_line(name)[:40] for name in value] if isinstance(value, dict) else []
-    return f"It has: {', '.join(names[:30])}." if names else ""
+    if not isinstance(value, dict):
+        return []
+    return [clean_line(name)[:40] for name in value][:30]
+
+
+def _it_has(names: list[str]) -> str:
+    return f" It has: {', '.join(names)}." if names else ""
 
 
 async def results_with_details(

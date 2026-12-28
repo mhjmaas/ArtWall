@@ -9,6 +9,7 @@ from io import BytesIO
 from fastapi.concurrency import run_in_threadpool
 from PIL import Image
 
+from artwall.core.codes import ToldError, told
 from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.pace import Priority
@@ -21,7 +22,7 @@ MAX_PIXELS = 40_000_000
 FORMATS = ("JPEG", "PNG", "WEBP", "GIF")
 
 
-class UnusablePictureError(Exception):
+class UnusablePictureError(ToldError):
     """What a source has at a picture's address is no picture that can be shown."""
 
 
@@ -57,7 +58,9 @@ def opened_picture(content: bytes) -> Iterator[Image.Image]:
     try:
         with Image.open(BytesIO(content), formats=FORMATS) as image:
             if image.width * image.height > MAX_PIXELS:
-                raise UnusablePictureError("The picture is too large.")
+                raise UnusablePictureError(
+                    told("result-picture-too-large"), "The picture is too large."
+                )
             yield image
     except (
         OSError,
@@ -66,4 +69,6 @@ def opened_picture(content: bytes) -> Iterator[Image.Image]:
         SyntaxError,
         Image.DecompressionBombError,
     ) as error:
-        raise UnusablePictureError("The picture could not be read.") from error
+        raise UnusablePictureError(
+            told("result-picture-unreadable"), "The picture could not be read."
+        ) from error

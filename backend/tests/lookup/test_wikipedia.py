@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
@@ -140,7 +141,9 @@ def test_an_error_of_wikipedia_is_told(asking: TestClient, wikidata: Wikidata) -
     wikidata.wikipedia_broken = True
     response = asking.post("/api/sources/wikipedia/search", json={"words": "bedroom"})
     assert response.status_code == 502
-    assert "Wikipedia did not answer as expected" in response.json()["detail"]
+    assert response.json()["detail"] == told(
+        "source-answer-unexpected", source="Wikipedia"
+    )
 
 
 def test_wikipedia_and_wikidata_hear_who_asks(

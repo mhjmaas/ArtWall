@@ -91,3 +91,9 @@ export function reasonOf(
   }
   return messages.requests.noAnswer(errorMessage(error));
 }
+
+/** The same for what can also be told in an answer to a request that went well. */
+export const whyOf = (reason: Told | Error, messages: SharedMessages): string =>
+  reason instanceof Error
+    ? reasonOf(reason, messages)
+    : inPlainWords(reason, messages);

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.fake_wikiart import DETAILS, WikiArt, painting
 from support.lookup_requests import listed
 from support.wikiart_requests import ask_wikiart, give_keys
@@ -30,10 +31,10 @@ def test_wikiart_is_built_in_after_the_museums_and_off_until_it_has_keys(
     )
     response = client.delete("/api/sources/wikiart")
     assert response.status_code == 409
-    assert response.json()["detail"] == "WikiArt is built in, so it stays."
+    assert response.json()["detail"] == told("source-built-in", source="WikiArt")
     response = client.put("/api/sources/wikiart/enabled", json={"enabled": True})
     assert response.status_code == 409
-    assert response.json()["detail"] == "WikiArt needs your free keys first."
+    assert response.json()["detail"] == told("wikiart-off-without-keys")
 
 
 def test_a_search_finds_works_with_their_details(
@@ -135,10 +136,13 @@ def test_the_test_of_the_source_tells_the_first_result(client: TestClient) -> No
     given = {"id": "wikiart", "words": "yellow cow"}
     without = client.post("/api/sources/test", json=given).json()
     assert without["problem"] == "key"
-    assert without["message"].startswith("WikiArt needs your free keys.")
+    assert without["message"] == told("wikiart-keys-missing")
 
     give_keys(client)
     answer = client.post("/api/sources/test", json=given).json()
-    assert answer["message"].startswith(
-        "It works. First result: The Yellow Cow, Franz Marc, 1911."
+    assert answer["message"]["code"] == "source-works"
+    values = answer["message"]["values"]
+    assert (values["title"], values["facts"]) == (
+        "The Yellow Cow",
+        ["Franz Marc", "1911"],
     )

@@ -2,7 +2,7 @@
 
 The rules and words for everything that a user reads in Dutch, so that every part of Artwall uses the same ones. `GLOSSARY.md` stays in English and says what things are. Each other language gets a page like this one, with the same parts. [`README.md`](README.md) tells what else it brings.
 
-The wall, the filters, the menu, an artwork's page, and “Folders” and “Start over” in Settings are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
+The wall, the filters, the menu, an artwork's page, editing it, the lookup, and in Settings “Folders”, “Styles, tags and collections”, “Metadata sources”, and “Start over” are in Dutch yet, and no user can choose it. The owner of the project reads all Dutch text before it is released.
 
 ## Rules
 
@@ -18,7 +18,7 @@ What holds for every language comes first, and then what Dutch makes of it.
 | One kind of quotation marks for everything | High double ones: “De Nachtwacht”. Not single ones, because an apostrophe as in "Foto’s" looks like the end of one |
 | A sentence is written whole and never joined from parts, with the forms that the language needs for a number. Dutch has two, and Polish has others for 2 and for 5 | "gaf geen antwoord", "gaven geen antwoord" |
 | A language is named by one phrase that needs no grammar around it | "in het Engels", never "de Engelse tekst" |
-| Built-in sources are written as the language says them. A source that a user added keeps its bare name | "van het Rijksmuseum" |
+| Built-in sources are written as the language says them. A source that a user added keeps its bare name, and so does each source where its name stands alone, as in a list | "van het Rijksmuseum", "van het Art Institute of Chicago", "van The Met" |
 | A Frame's own name has no article, because Artwall cannot know its gender | "Naar Woonkamer sturen", "Nu op Woonkamer" |
 | A period has a word of the language only when that covers exactly the same years, and otherwise its first and last year | "1600–1699", because "17e eeuw" is strictly 1601 to 1700 |
 
@@ -38,6 +38,22 @@ What holds for every language comes first, and then what Dutch makes of it.
 | Art, AI image, Other | **Kunst**, **AI-afbeelding**, **Overig** |
 | artist | **Kunstenaar** |
 | source, lookup | "Deze **bronnen** doorzoeken", "**Opzoeken**" |
+| Metadata sources | "**Bronnen voor gegevens**" |
+| to add, to remove a source, a style, or a key | "Bron **toevoegen**", "Deze stijl **verwijderen**" |
+| to take off a tag, to take a work out of a collection | "Tag zee **weghalen**", "Uit Boten **halen**" |
+| Use, for a value that was found | "**Gebruiken**", and "**Alles overnemen**" for everything. It goes below a value that leaves no room for it |
+| Undo | "**Ongedaan maken**" |
+| not saved | "4 wijzigingen, **nog niet opgeslagen**", "Weggaan zonder **op te slaan**?" |
+| busy, of a source | "WikiArt **heeft het druk**" |
+| did not answer as expected | "gaf een **onverwacht antwoord**" |
+| key, API key, search address | "**Sleutel**", "**API-sleutel**", "**Zoekadres**" |
+| Web search | "**Zoeken op het web**". One of them is a "**zoekopdracht**" |
+| Requests per minute | "**Vragen** per minuut" |
+| Untitled | "**Zonder titel**" |
+| file names | "**Bestandsnamen** lezen" |
+| starter lists, Starter | "**Beginlijsten**", "**Beginlijst**" |
+| to combine two entries | "**Samenvoegen**" |
+| the Curator's suggestion of all lists | "**Het voorstel** van de Curator" |
 | kind, Kind and status, Curation | "**Soort**", "**Soort en status**", "**Curatie**" |
 | Dimensions, Format, Places of a file | "**Afmetingen**", "**Formaat**", "**Plekken**" |
 | sidecar | "de **sidecars** die erbij horen" |
@@ -129,6 +145,8 @@ The first filter is the title, and the others stand below it. Only the first wor
 | English | Dutch |
 | --- | --- |
 | Your file, You, Curator | Je bestand, Jij, Curator |
+| From your file, From you, From the Curator, From Wikidata | Uit je bestand, Van jou, Van de Curator, Van Wikidata |
+| Its folder, Its earlier folder, of a kind | De map, De vorige map |
 | Wikidata, in English | Wikidata, in het Engels |
 | Translated by the Curator | Vertaald door de Curator |
 | Kept by the Curator | Zo gelaten door de Curator |

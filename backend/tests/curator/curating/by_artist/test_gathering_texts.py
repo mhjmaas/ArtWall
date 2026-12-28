@@ -11,6 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import EVERYTHING, Choices, chosen
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.curator.curating.advice import ADVICE
 from artwall.curator.tools import describing
@@ -176,7 +177,11 @@ def test_a_wikipedia_that_refuses_is_not_worth_asking_again(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     async def refuse(*_: object) -> None:
-        raise SourceRefusesError("address", "Wikipedia lets Artwall have nothing.")
+        raise SourceRefusesError(
+            "address",
+            told("source-refuses", source="Wikipedia"),
+            "Wikipedia lets Artwall have nothing.",
+        )
 
     monkeypatch.setattr(describing, "article_about", refuse)
 

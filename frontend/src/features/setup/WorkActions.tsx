@@ -1,4 +1,6 @@
 import ChangesNote from "@/components/ChangesNote";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import type { UnsavedWork } from "./parts";
 
 interface WorkActionsProps {
@@ -9,6 +11,7 @@ interface WorkActionsProps {
 /** What finishes the work in a card, at its foot or on the ledge. On phones it has the
  * ledge for itself, with "Cancel" first as in the other forms. */
 export default function WorkActions({ work, onUp }: WorkActionsProps) {
+  const { forms } = useMessages(sharedMessages);
   const { changes, saving } = work;
   return (
     <>
@@ -16,7 +19,7 @@ export default function WorkActions({ work, onUp }: WorkActionsProps) {
         {work.note ? (
           <span className="max-sm:sr-only">{work.note}</span>
         ) : (
-          <ChangesNote count={changes}>No changes</ChangesNote>
+          <ChangesNote count={changes}>{forms.noChanges}</ChangesNote>
         )}
       </p>
       <button
@@ -25,7 +28,7 @@ export default function WorkActions({ work, onUp }: WorkActionsProps) {
         disabled={saving}
         onClick={work.onCancel ?? onUp}
       >
-        Cancel
+        {forms.cancel}
       </button>
       <button
         type="submit"
@@ -33,7 +36,7 @@ export default function WorkActions({ work, onUp }: WorkActionsProps) {
         className="button button-filled"
         aria-busy={saving}
       >
-        {saving ? "Saving…" : work.save}
+        {saving ? forms.saving : work.save}
       </button>
       {work.error && (
         <p role="alert" className="detail-notice label-card">

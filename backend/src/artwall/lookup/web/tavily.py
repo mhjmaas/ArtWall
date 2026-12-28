@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from artwall.core.codes import told
 from artwall.lookup.client import Answered
 from artwall.lookup.source import Limits
 from artwall.lookup.stored_key import StoredKey
@@ -32,7 +33,6 @@ from artwall.lookup.web.words import has_all_words
 NAME = "Tavily"
 LIMITS = Limits(per_minute=60, at_once=1)
 MAX_PAGES = 10
-UNREACHABLE = "Tavily could not be reached. Try again later."
 
 
 class Tavily:
@@ -71,7 +71,10 @@ class Tavily:
         # It can repeat the key, which must not be kept or shown.
         found = self._key.taken_out_of(json_of(answer))
         if not isinstance(found, dict) or not isinstance(found.get("results"), list):
-            raise NotNowError("Tavily did not answer as expected. Try again later.")
+            raise NotNowError(
+                told("source-answer-unexpected", source=NAME),
+                "Tavily did not answer as expected. Try again later.",
+            )
         pages = [_page(one) for one in items(found["results"])]
         return Found(
             tuple(page for page in pages if page is not None)[:MAX_PAGES],
@@ -85,7 +88,9 @@ def _refuse_problems(answer: Answered) -> None:
     if answer.status in (432, 433):
         raise CreditsSpentError
     if answer.status != 200:
-        raise NotNowError(UNREACHABLE)
+        raise NotNowError(
+            told("tavily-has-problem"), "Tavily could not be reached. Try again later."
+        )
 
 
 def _page(result: dict[str, Any]) -> WebPage | None:

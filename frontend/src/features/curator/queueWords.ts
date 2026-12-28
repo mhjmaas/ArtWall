@@ -1,6 +1,6 @@
 /** What the Curator's page, the ledge, and the menu say about the queue. */
 
-import { clockTime } from "@/lib/told";
+import { clockTime } from "@/lib/dates";
 import type { BusyWork, QueueState, QueueStatus } from "./queueApi";
 
 export const count = (number: number) => number.toLocaleString("en-GB");

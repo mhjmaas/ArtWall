@@ -18,6 +18,7 @@ from typing import Any, Protocol, TypeGuard
 from urllib.parse import quote, urlencode
 
 from artwall.artworks.search_text import name_key
+from artwall.core.codes import told
 from artwall.lookup.exceptions import SourceError
 
 MAX_WORKS = 10
@@ -154,6 +155,10 @@ def _is_work(answer: object) -> bool:
 
 def unexpected() -> SourceError:
     """Tell that WikiArt answered with an error, or with something else."""
-    message = "WikiArt did not answer as expected. Try again later."
     # It reports faults of the moment in an answer that looks fine otherwise.
-    return SourceError("address", message, temporary=True)
+    return SourceError(
+        "address",
+        told("source-answer-unexpected", source="WikiArt"),
+        "WikiArt did not answer as expected. Try again later.",
+        temporary=True,
+    )

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import {
   requestWebSearch,
   saveLimits,
@@ -9,6 +11,7 @@ import {
 } from "./api";
 import { useSaveQueue } from "@/features/lookup/useSaveQueue";
 import type { FieldTexts } from "@/features/lookup/useSavedFields";
+import { messages } from "./messages";
 import { useWebConnection, type WebConnection } from "./useWebConnection";
 
 /** The month's limit that a service starts with, as the server has it. */
@@ -18,12 +21,12 @@ export interface WebSearchState {
   /** As it is stored. Null until it is loaded. */
   web: WebSearch | null;
   /** Why it could not be loaded. */
-  loadError: string | null;
+  loadError: Error | null;
   replace: (web: WebSearch) => void;
   connection: WebConnection;
   /** Only once there is a key or an address that works. */
   setEnabled: (enabled: boolean) => void;
-  /** Why it could not be switched. */
+  /** Why it could not be switched, in words. */
   error: string | null;
   limits: {
     /** Of the service that is in use. */
@@ -48,9 +51,11 @@ const limitsOf = (web: WebSearch | null): FieldTexts & Limits => ({
 
 /** Load the settings of web search, and change them. */
 export function useWebSearch(): WebSearchState {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [web, setWeb] = useState<WebSearch | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [notSwitched, setNotSwitched] = useState<Error | null>(null);
   // As it is now, for a save that waits for the one before.
   const webRef = useRef(web);
   // The server tells all of it each time, so what changes it waits for the one before.
@@ -66,7 +71,7 @@ export function useWebSearch(): WebSearchState {
     const controller = new AbortController();
     requestWebSearch(controller.signal).then(keep, (reason: unknown) => {
       if (!controller.signal.aborted) {
-        setLoadError(reasonOf(reason));
+        setLoadError(asError(reason));
       }
     });
     return () => controller.abort();
@@ -78,10 +83,9 @@ export function useWebSearch(): WebSearchState {
       return;
     }
     switchingRef.current = true;
-    setError(null);
-    queue(() => switchWebSearch(enabled).then(keep)).catch( (reason: unknown) =>
-        setError(`Web search could not be switched. ${reasonOf(reason)}`),
-      )
+    setNotSwitched(null);
+    queue(() => switchWebSearch(enabled).then(keep))
+      .catch((reason: unknown) => setNotSwitched(asError(reason)))
       .finally(() => {
         switchingRef.current = false;
       });
@@ -93,7 +97,7 @@ export function useWebSearch(): WebSearchState {
     replace: keep,
     connection,
     setEnabled,
-    error,
+    error: notSwitched && words.notSwitched(reasonOf(notSwitched, shared)),
     limits: {
       stored: limitsOf(web),
       starting:

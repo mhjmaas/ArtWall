@@ -6,8 +6,10 @@ import asyncio
 from collections.abc import Iterable
 from typing import Any
 
+from artwall.core.codes import told
 from artwall.lookup.client import SourceClient
 from artwall.lookup.exceptions import SourceBusyError, SourceError
+from artwall.lookup.failing import failed
 
 
 async def fetch_each(client: SourceClient, addresses: Iterable[str]) -> list[Any]:
@@ -33,7 +35,7 @@ async def fetch_each(client: SourceClient, addresses: Iterable[str]) -> list[Any
         for answer in answers:
             if isinstance(answer, SourceError):
                 raise answer
-        raise SourceError(
-            "address", "The details address did not work: it does not lead to a result."
+        raise failed(
+            "details", told("details-not-there"), "it does not lead to a result."
         )
     return usable

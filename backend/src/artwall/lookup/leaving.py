@@ -7,7 +7,9 @@ import asyncio
 from collections.abc import Coroutine
 from typing import Any, TypeVar
 
-from fastapi import HTTPException, Request
+from fastapi import Request
+
+from artwall.core.codes import refused
 
 T = TypeVar("T")
 
@@ -28,7 +30,7 @@ async def unless_left(request: Request, work: Coroutine[Any, Any, T]) -> T:
         if not working.done():
             working.cancel()
             await asyncio.wait((working,))
-            raise HTTPException(_LEFT, "The request was closed.")
+            raise refused(_LEFT, "request-left")
         return working.result()
     finally:
         # Also when Artwall stops meanwhile.

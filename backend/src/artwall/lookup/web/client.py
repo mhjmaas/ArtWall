@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
 
+from artwall.core.codes import told
 from artwall.lookup.client import HTML_TYPE, MAX_ANSWER_BYTES, SourceClient
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.exceptions import SourceError
@@ -41,8 +42,12 @@ class SiteClient(SourceClient):
         """Return what a page says now. Raises SourceError."""
         answer = await self._good(address, "page", HTML_TYPE, MAX_ANSWER_BYTES)
         if answer.media_type.partition(";")[0].strip().lower() not in _HTML:
-            message = f"{self._source.name} has something else there than a page."
-            raise SourceError("address", message)
+            site = self._source.name
+            raise SourceError(
+                "address",
+                told("page-is-something-else", site=site),
+                f"{site} has something else there than a page.",
+            )
         return await run_in_threadpool(
             lambda: read_html(
                 decoded(answer.body, answer.media_type), answer.address or address

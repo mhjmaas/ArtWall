@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf, refusedFields } from "@/lib/requestErrors";
+import { inPlainWords, type Told } from "@/lib/told";
 import { testSource } from "@/features/lookup/sources/api";
+import { messages } from "@/features/lookup/sources/messages";
 import type { SourceForm } from "./useSourceForm";
+
+/** What came of it: what the source did, that the form is not right, or why the test
+ * could not run. */
+type Outcome = { told: Told } | "refused" | Error;
 
 export interface SourceTest {
   words: string;
@@ -20,10 +28,12 @@ export function useSourceTest({
   draft,
   refuse,
 }: SourceForm): SourceTest {
+  const { test } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const [words, setWords] = useState("the bedroom van gogh");
-  const [wordsProblem, setWordsProblem] = useState<string>();
+  const [wordsProblem, setWordsProblem] = useState<Told>();
   const [running, setRunning] = useState(false);
-  const [report, setReport] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const sourceId = source?.id ?? null;
 
@@ -32,7 +42,7 @@ export function useSourceTest({
       // It is about what was in the form before.
       requestRef.current?.abort();
       setRunning(false);
-      setReport(null);
+      setOutcome(null);
       setWordsProblem(undefined);
     },
     [sourceId, draft, words],
@@ -45,27 +55,23 @@ export function useSourceTest({
     const request = new AbortController();
     requestRef.current = request;
     setRunning(true);
-    setReport(null);
+    setOutcome(null);
     try {
-      const answer = await testSource(source, draft, words, request.signal);
+      const told = await testSource(source, draft, words, request.signal);
       if (!request.signal.aborted) {
-        setReport(answer);
+        setOutcome({ told });
       }
     } catch (error: unknown) {
       if (request.signal.aborted) {
         return;
       }
-      const refused = fieldProblems(error);
+      const refused = refusedFields(error);
       const wrong = Object.keys(refused).length > 0;
       if (wrong) {
         refuse(refused);
         setWordsProblem(refused.words);
       }
-      setReport(
-        wrong
-          ? "Not tried yet. Something in the form is not right."
-          : `The test could not run. ${reasonOf(error)}`,
-      );
+      setOutcome(wrong ? "refused" : asError(error));
     } finally {
       if (!request.signal.aborted) {
         setRunning(false);
@@ -73,5 +79,21 @@ export function useSourceTest({
     }
   };
 
-  return { words, setWords, wordsProblem, running, report, run: () => void run() };
+  const reportOf = (one: Outcome): string => {
+    if (one === "refused") {
+      return test.notTried;
+    }
+    return one instanceof Error
+      ? test.failed(reasonOf(one, shared))
+      : inPlainWords(one.told, shared);
+  };
+
+  return {
+    words,
+    setWords,
+    wordsProblem: wordsProblem && inPlainWords(wordsProblem, shared),
+    running,
+    report: outcome && reportOf(outcome),
+    run: () => void run(),
+  };
 }

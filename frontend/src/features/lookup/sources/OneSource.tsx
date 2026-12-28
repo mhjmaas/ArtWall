@@ -1,8 +1,12 @@
 import { useState } from "react";
 import QuestionDialog from "@/components/QuestionDialog";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 import AboutSource from "./AboutSource";
 import { WIKIPEDIA_ID, type Source } from "./api";
 import Fold from "./Fold";
+import { messages } from "./messages";
 import SourceLimits from "./SourceLimits";
 import SourceReading from "./SourceReading";
 import SourceTester from "./SourceTester";
@@ -19,12 +23,14 @@ interface OneSourceProps {
 
 /** One source: what it is, a way to try it, and what can be set of it. */
 export function OneSource({ source, state, formId }: OneSourceProps) {
-  const { form } = state;
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const { form, notSwitched } = state;
   return (
     <>
-      {state.errorId === source.id && (
+      {notSwitched?.source.id === source.id && (
         <p role="alert" className="edit-problem">
-          {state.error}
+          {words.notSwitched(source.name, reasonOf(notSwitched.reason, shared))}
         </p>
       )}
       <AboutSource source={source} />
@@ -35,7 +41,7 @@ export function OneSource({ source, state, formId }: OneSourceProps) {
       <div className="source-folds">
         {!source.built_in && (
           <Fold
-            name="How Artwall reads it"
+            name={words.reading.title}
             open={form.open}
             onOpenChange={form.setOpen}
           >
@@ -57,12 +63,10 @@ export function NewSource({
   state,
   formId,
 }: Omit<OneSourceProps, "source">) {
+  const { about } = useMessages(messages);
   return (
     <>
-      <p className="source-about">
-        Any public API works, without code. Tell Artwall where to search, and
-        which fields hold the title, the artist and so on.
-      </p>
+      <p className="source-about">{about.another}</p>
       <SourceReading id={formId} form={state.form} />
       <SourceTester form={state.form} />
     </>
@@ -70,6 +74,7 @@ export function NewSource({
 }
 
 function Removal({ source, state }: Omit<OneSourceProps, "formId">) {
+  const { own } = useMessages(messages);
   const [asking, setAsking] = useState(false);
   return (
     <>
@@ -79,7 +84,7 @@ function Removal({ source, state }: Omit<OneSourceProps, "formId">) {
         disabled={state.removing}
         onClick={() => setAsking(true)}
       >
-        Remove this source
+        {own.remove}
       </button>
       {state.removeError && (
         <p role="alert" className="edit-problem">
@@ -88,15 +93,11 @@ function Removal({ source, state }: Omit<OneSourceProps, "formId">) {
       )}
       {asking && (
         <QuestionDialog
-          title={`Remove ${source.name}?`}
-          text={
-            source.has_key
-              ? "Its settings and its key are deleted. Your artworks keep their details."
-              : "Its settings are deleted. Your artworks keep their details."
-          }
-          keepLabel="Keep it"
+          title={own.question.title(source.name)}
+          text={own.question.text(source.has_key)}
+          keepLabel={own.question.keep}
           onKeep={() => setAsking(false)}
-          confirmLabel="Remove"
+          confirmLabel={own.question.remove}
           onConfirm={() => {
             setAsking(false);
             state.remove(source);

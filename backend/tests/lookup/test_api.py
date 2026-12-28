@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.lookup import client as source_client
 from support.fake_source import BEDROOM, Answer, Museum
@@ -56,8 +57,8 @@ def test_a_search_that_does_not_work_tells_why(
     museum.answers["/search"] = Answer(status=500)
     failed = client.post(address, json={"words": "bed"})
     assert failed.status_code == 502
-    assert failed.json()["detail"] == (
-        "The search address did not work: 127.0.0.1 answered with error 500."
+    assert failed.json()["detail"] == told(
+        "address-error", address="search", host="127.0.0.1", status=500
     )
     for words in ("", " ", "x" * 501, None):
         refused = client.post(address, json={"words": words})
@@ -65,9 +66,11 @@ def test_a_search_that_does_not_work_tells_why(
         assert refused.json()["detail"][0]["loc"] == ["body", "words"]
     missing = client.post("/api/sources/none/search", json={"words": "bed"})
     assert missing.status_code == 404
+    assert missing.json()["detail"] == told("source-removed")
     client.put(f"/api/sources/{source_id}/enabled", json={"enabled": False})
     switched_off = client.post(address, json={"words": "bed"})
     assert switched_off.status_code == 409
+    assert switched_off.json()["detail"] == told("source-switched-off")
     assert len(museum.requests) == 1
 
 

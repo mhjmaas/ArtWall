@@ -1,50 +1,43 @@
 import { useId, type ReactNode, type Ref } from "react";
+import { useMessages } from "@/hooks/useMessages";
 import { SearchIcon } from "@/components/icons";
 import ResultRow from "./ResultRow";
 import { isPlainLeftClick } from "@/lib/navigation/routing";
 import type { Lookup, SourceAnswer } from "./useLookup";
-import { inWords } from "./words";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
+import { messages, type LookupWords } from "./messages";
 
-const NOTHING_FOUND = "Nothing found. Try fewer words, or only the title.";
 // As many as the server takes.
 const MAX_WORDS = 500;
 
 /** Tell how the search is going, and what there is to do. */
-function statusOf({
-  answers,
-  starting,
-  words,
-  sourcesVisited,
-  considered,
-}: Lookup): string {
+function statusOf(
+  { answers, starting, words, sourcesVisited, considered }: Lookup,
+  { status, considered: aboutConsidered }: LookupWords,
+): string {
   if (starting) {
-    return considered ? "Loading what the Curator considered…" : "Searching…";
+    return considered ? aboutConsidered.loading : status.searching;
   }
   if (considered && answers) {
-    return answers.length > 0
-      ? "The Curator considered these. Pick the one that matches your picture, or search again."
-      : "The Curator considered nothing that is still there. Search again.";
+    return answers.length > 0 ? aboutConsidered.pick : aboutConsidered.nothing;
   }
   if (!answers) {
-    return words.trim() ? "" : "Enter a title or an artist to search for.";
+    return words.trim() ? "" : status.noWords;
   }
   if (answers.length === 0 && sourcesVisited) {
-    return "Search again to use the sources that are on now.";
+    return status.sourcesChanged;
   }
   const searching = answers.filter((one) => one.searching);
   const found = answers.some(({ results }) => results.length > 0);
   if (searching.length > 0) {
-    const names = inWords(searching.map(({ name }) => name));
-    return found
-      ? `Pick the one that matches your picture. Still searching ${names}…`
-      : `Searching ${names}…`;
+    const names = searching.map(({ name }) => name);
+    return found ? status.pickMeanwhile(names) : status.searchingIn(names);
   }
   if (found) {
-    return "Pick the one that matches your picture.";
+    return status.pick;
   }
-  return answers.some(({ problem }) => !problem)
-    ? NOTHING_FOUND
-    : "";
+  return answers.some(({ problem }) => !problem) ? status.nothing : "";
 }
 
 interface SourcesLinkProps {
@@ -73,12 +66,15 @@ function SourcesLink({ href, onOpen, children }: SourcesLinkProps) {
 }
 
 function Problem({ answer }: { answer: SourceAnswer }) {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const why = reasonOf(answer.problem, shared);
   // A busy one says by itself how long to wait.
   return answer.busy ? (
-    <p className="lookup-problem appears">{answer.problem}</p>
+    <p className="lookup-problem appears">{why}</p>
   ) : (
     <p className="lookup-problem appears">
-      <b>{answer.name} could not be searched.</b> {answer.problem}
+      <b>{words.notSearched(answer.name)}</b> {why}
     </p>
   );
 }
@@ -100,12 +96,14 @@ export default function LookupPanel({
   foot,
   ref,
 }: LookupPanelProps) {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const headingId = useId();
-  const { answers, error, words, chosen } = lookup;
+  const { answers, error, chosen } = lookup;
   const failed = answers?.filter(({ problem }) => problem !== null) ?? [];
   const results = answers?.flatMap((answer) => answer.results) ?? [];
-  const status = statusOf(lookup);
-  const searchable = words.trim() !== "";
+  const status = statusOf(lookup, words);
+  const searchable = lookup.words.trim() !== "";
 
   return (
     <section
@@ -122,9 +120,9 @@ export default function LookupPanel({
       }}
     >
       <div className="lookup-head">
-        <h1 id={headingId}>Look it up</h1>
+        <h1 id={headingId}>{words.title}</h1>
         <SourcesLink href={sourcesHref} onOpen={onOpenSources}>
-          Sources
+          {words.sources}
         </SourcesLink>
       </div>
       <form
@@ -135,23 +133,23 @@ export default function LookupPanel({
           lookup.search();
         }}
       >
-        <button type="submit" aria-label="Search" title="Search">
+        <button type="submit" aria-label={words.search} title={words.search}>
           <SearchIcon className="size-4.5" />
         </button>
         <input
           type="search"
-          aria-label="Words to search for"
+          aria-label={words.words}
           enterKeyHint="search"
           autoComplete="off"
           maxLength={MAX_WORDS}
-          value={words}
+          value={lookup.words}
           onChange={(event) => lookup.setWords(event.target.value)}
         />
       </form>
       <div className="lookup-found">
         {/* Always there, so that a new text in it is announced. */}
         <p role="status" className="lookup-status">
-          {status === NOTHING_FOUND ? (
+          {status === words.status.nothing ? (
             <span className="appears">{status}</span>
           ) : (
             status
@@ -159,15 +157,21 @@ export default function LookupPanel({
         </p>
         {answers?.length === 0 && !lookup.sourcesVisited && (
           <p className="lookup-problem appears">
-            No source is switched on. Turn one on under{" "}
-            <SourcesLink href={sourcesHref} onOpen={onOpenSources}>
-              Metadata sources
-            </SourcesLink>
-            .
+            {words.noSource((metadataSources) => (
+              <SourcesLink href={sourcesHref} onOpen={onOpenSources}>
+                {metadataSources}
+              </SourcesLink>
+            ))}
           </p>
         )}
         <div role="alert">
-          {error && <p className="lookup-problem appears">{error}</p>}
+          {error && (
+            <p className="lookup-problem appears">
+              {error.what === "sources"
+                ? words.sourcesNotLoaded(reasonOf(error.reason, shared))
+                : words.considered.notLoaded(reasonOf(error.reason, shared))}
+            </p>
+          )}
           {failed.map((answer) => (
             <Problem key={answer.id} answer={answer} />
           ))}
@@ -183,11 +187,11 @@ export default function LookupPanel({
                 lookup.searchAgain();
               }}
             >
-              Search again
+              {words.searchAgain}
             </button>
           )}
         {results.length > 0 && (
-          <ul className="result-list" aria-label="Results">
+          <ul className="result-list" aria-label={words.results}>
             {results.map((result) => (
               <ResultRow
                 key={result.reference}

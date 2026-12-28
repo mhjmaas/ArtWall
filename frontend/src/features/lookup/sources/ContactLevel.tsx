@@ -1,9 +1,12 @@
 import { useId } from "react";
 import SavedField from "@/features/lookup/SavedField";
 import type { SavedFields } from "@/features/lookup/useSavedFields";
-import { inWords } from "@/features/lookup/words";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 import type { Source } from "./api";
 import type { Contact } from "@/features/lookup/sources/hooks/useContact";
+import { messages } from "./messages";
 
 interface ContactLevelProps {
   contact: Contact;
@@ -18,6 +21,8 @@ export default function ContactLevel({
   fields,
   sources,
 }: ContactLevelProps) {
+  const words = useMessages(messages).contact;
+  const shared = useMessages(sharedMessages);
   const noteId = useId();
   const names = sources
     .filter(({ receives_contact }) => receives_contact)
@@ -26,32 +31,26 @@ export default function ContactLevel({
   return (
     <>
       <p id={noteId} className="source-about">
-        Some sources want to know who is asking, so that they can reach you when
-        something goes wrong. Without your address, they get the address of
-        Artwall’s project page.
+        {words.about}
       </p>
       <div className="source-contact">
         <SavedField
           fields={fields}
           name="address"
-          label="Email address, if you like"
+          label={words.address}
           noteId={noteId}
           type="email"
           autoComplete="email"
-          placeholder="you@example.org"
+          placeholder={words.example}
         />
       </div>
       {contact.loadError && (
         <p role="alert" className="edit-problem">
-          The contact address could not be loaded. {contact.loadError}
+          {words.notLoaded(reasonOf(contact.loadError, shared))}
         </p>
       )}
-      <h3 className="source-heading">Who receives it</h3>
-      <p className="source-receivers">
-        {names.length > 0
-          ? `${inWords(names)}.`
-          : "No source receives it now."}
-      </p>
+      <h3 className="source-heading">{words.receivers}</h3>
+      <p className="source-receivers">{words.received(names)}</p>
     </>
   );
 }

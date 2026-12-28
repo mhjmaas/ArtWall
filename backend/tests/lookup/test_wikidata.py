@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.pace import Priority
@@ -78,7 +79,7 @@ def test_wikidata_is_first_built_in_and_cannot_be_removed(
 
     response = client.delete("/api/sources/wikidata")
     assert response.status_code == 409
-    assert response.json()["detail"] == "Wikidata is built in, so it stays."
+    assert response.json()["detail"] == told("source-built-in", source="Wikidata")
     for one in others[:3]:
         assert client.delete(f"/api/sources/{one['id']}").status_code == 204
     assert list(listed(client)) == ["wikidata", *built_in]
@@ -211,7 +212,12 @@ def test_wikidata_is_tested_switched_and_paced_like_the_others(
     )
     assert response.json() == {
         "problem": None,
-        "message": "It works. First result: The Bedroom, Vincent van Gogh, 1888.",
+        "message": told(
+            "source-works",
+            title="The Bedroom",
+            facts=["Vincent van Gogh", "1888"],
+            lacks=[],
+        ),
         "first": response.json()["first"],
     }
 
@@ -259,8 +265,8 @@ def test_an_answer_with_an_error_is_told(
     wikidata.broken = True
     response = asking.post("/api/sources/wikidata/search", json={"words": "bedroom"})
     assert response.status_code == 502
-    assert response.json()["detail"] == (
-        "Wikidata did not answer as expected. Try again later."
+    assert response.json()["detail"] == told(
+        "source-answer-unexpected", source="Wikidata"
     )
     # Not kept, so that the next search asks again.
     wikidata.broken = False

@@ -30,6 +30,7 @@ from dataclasses import dataclass
 import httpx
 
 from artwall import __version__
+from artwall.core.codes import ToldCode, told
 from artwall.lookup.source import (
     CLEVELAND_ID,
     RIJKSMUSEUM_ID,
@@ -56,8 +57,8 @@ class Etiquette:
 
     limits: Limits
     """What it allows, which a user may change."""
-    allows: str
-    """The same, in words for the user."""
+    note: ToldCode
+    """The same, for the user."""
     contact_in_user_agent: bool = False
     contact_header: str | None = None
     """The name of a header for "Artwall (contact)", for a source that asks for it."""
@@ -69,41 +70,41 @@ class Etiquette:
 
 UNKNOWN = Etiquette(
     Limits(per_minute=60, at_once=1),
-    "Artwall does not know this source’s limit, so it starts carefully.",
+    told("limits-unknown"),
 )
 _KNOWN = {
     WIKIDATA: Etiquette(
         Limits(per_minute=200, at_once=1),
-        "Wikidata allows 200 a minute when Artwall says who it is.",
+        told("limits-of-wikidata"),
         contact_in_user_agent=True,
         asks_for_gzip=True,
     ),
     WIKIPEDIA_ID: Etiquette(
         Limits(per_minute=200, at_once=1),
-        "Wikipedia shares the limit of Wikidata, 200 a minute for both together.",
+        told("limits-of-wikipedia"),
         contact_in_user_agent=True,
         asks_for_gzip=True,
     ),
     "art-institute-of-chicago": Etiquette(
         Limits(per_minute=60, at_once=1),
-        "The Art Institute allows 60 a minute.",
+        told("limits-of-the-art-institute"),
         contact_header="AIC-User-Agent",
         picture_server=("https", "www.artic.edu", None),
     ),
     "the-met": Etiquette(
-        Limits(per_minute=4_800, at_once=1), "The Met allows 80 a second."
+        Limits(per_minute=4_800, at_once=1), told("limits-of-the-met")
     ),
     CLEVELAND_ID: Etiquette(
         Limits(per_minute=60, at_once=1),
-        "The Cleveland Museum of Art tells no limit, so Artwall asks carefully.",
+        told("limits-of-cleveland"),
     ),
     RIJKSMUSEUM_ID: Etiquette(
         Limits(per_minute=240, at_once=1),
-        "The Rijksmuseum tells no limit, so Artwall asks at most 4 times a second.",
+        told("limits-of-the-rijksmuseum"),
     ),
     WIKIART_ID: Etiquette(
         Limits(per_minute=240, at_once=1, per_hour=400),
-        "WikiArt allows 4 a second and 400 an hour with free keys.",
+        told("limits-of-wikiart"),
     ),
 }
 

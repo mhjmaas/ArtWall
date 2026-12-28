@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from artwall.core.codes import told
 from artwall.core.form_input import refused_field
 from artwall.lookup.etiquette import etiquette_of, limits_of
 from artwall.lookup.source import FieldMapping, Limits, Source
@@ -39,10 +40,7 @@ def applied(settings: TriedSourceInput, source: Source) -> Source:
     if "key" in settings.model_fields_set:
         return replace(changed, key=settings.key)
     if source.key and not changed.servers() <= source.servers():
-        raise refused_field(
-            "key",
-            "The address goes to another server now. Enter the key again, or remove it.",
-        )
+        raise refused_field("key", told("key-for-other-server"))
     return changed
 
 

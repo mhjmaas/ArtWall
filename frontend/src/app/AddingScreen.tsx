@@ -36,6 +36,7 @@ import {
 import { useDetailsForm } from "@/features/edit/useDetailsForm";
 import { readForm, writtenForm } from "@/features/edit/writtenForm";
 import LookupPanel from "@/features/lookup/LookupPanel";
+import { useChosenNote } from "@/features/lookup/useChosenNote";
 import { useLookup } from "@/features/lookup/useLookup";
 import type { Sender } from "@/features/sending/api";
 import { useSender } from "@/features/sending/useSender";
@@ -230,6 +231,7 @@ export default function AddingScreen({
       moveForLookup(open, change);
     }
   });
+  const chosenNote = useChosenNote(lookup);
   const focus = usePanelFocus(atWork && lookup.open, { startAtTop: true });
   const rememberPlace = useBehindSettings(covered);
   const formId = useId();
@@ -284,7 +286,7 @@ export default function AddingScreen({
     },
   };
   const result =
-    lookup.chosen && chosenResult(form, lookup.chosen, lookup.chosenNote);
+    lookup.chosen && chosenResult(form, lookup.chosen, chosenNote);
   // What is being saved is not left by a key that was meant for something else.
   const onEscape = saving ? null : leaving.request;
   return (

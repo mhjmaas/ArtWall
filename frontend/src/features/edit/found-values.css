@@ -79,7 +79,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 0 10px;
     color: var(--surface-soft);
     font-size: 0.9375rem;
   }
@@ -89,6 +89,15 @@
     align-items: center;
     gap: 5px;
     min-width: 0;
+  }
+
+  /* The button goes below a name of which it would leave hardly anything. */
+  .found-from:has(.truncate) {
+    flex-wrap: wrap;
+
+    & .found-source {
+      flex: 1 1 5.5rem;
+    }
   }
 
   .found-from .found-action {

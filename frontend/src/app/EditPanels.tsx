@@ -6,6 +6,7 @@ import { asItsFolder } from "@/features/edit/folderKind";
 import { searchWords } from "@/features/edit/foundValues";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import type { EditForm } from "@/features/edit/useEditing";
+import { useChosenNote } from "@/features/lookup/useChosenNote";
 import type { Lookup } from "@/features/lookup/useLookup";
 import { useMessages } from "@/hooks/useMessages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
@@ -36,8 +37,9 @@ export default function EditPanels({
 }: EditPanelsProps) {
   const words = useMessages(messages).editing;
   const { open, beside } = lookup;
+  const chosenNote = useChosenNote(lookup);
   const focus = usePanelFocus(open, { startAtTop: true });
-  const chosen = lookup.chosen && chosenResult(form, lookup.chosen, lookup.chosenNote);
+  const chosen = lookup.chosen && chosenResult(form, lookup.chosen, chosenNote);
   return (
     <>
       {(!open || beside) && (

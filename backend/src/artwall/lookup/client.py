@@ -15,6 +15,7 @@ from urllib.parse import quote
 
 import httpx
 
+from artwall.core.codes import told
 from artwall.lookup.answer_body import (
     GZIP,
     UNCOMPRESSED,
@@ -24,11 +25,8 @@ from artwall.lookup.answer_body import (
 from artwall.lookup.cache import Kind
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import PLAIN_USER_AGENT, etiquette_of
-from artwall.lookup.exceptions import (
-    SourceBusyError,
-    SourceError,
-    SourceRefusesError,
-)
+from artwall.lookup.exceptions import SourceBusyError
+from artwall.lookup.failing import failed, refused_answer, refused_request
 from artwall.lookup.pace import BusyError, Priority
 from artwall.lookup.source import (
     KEY_HEADER,
@@ -45,8 +43,6 @@ MAX_ANSWER_BYTES = 3_000_000
 MAX_PICTURE_BYTES = 5_000_000
 MAX_REDIRECTS = 3
 BUSY_STATUSES = (429, 503)
-TEMPORARY_STATUSES = (408, *range(500, 600))
-"""What a source answers when the fault is its own, or when it took too long."""
 JSON_TYPE = "application/json"
 HTML_TYPE = "text/html"
 
@@ -124,7 +120,8 @@ class SourceClient:
             answer = self._key.taken_out_of(json.loads(body))
         except (ValueError, RecursionError):
             host = httpx.URL(address).host
-            raise _failed(label, f"{host} did not answer with JSON.") from None
+            code = told("address-not-json", address=label, host=host)
+            raise failed(label, code, f"{host} did not answer with JSON.") from None
         if usable(answer):
             await self.keep(kept_as, "json", json.dumps(answer).encode())
         return answer
@@ -175,24 +172,16 @@ class SourceClient:
         """Return the answer of an address that has what was asked for, or tell why
         there is none."""
         answer = await self._answered(address, label, media_type, max_bytes)
-        url, status = httpx.URL(address), answer.status
-        host = url.host
-        if status in (401, 403):
-            if server_of(url) not in self._home:
-                # No key ever goes there, so none can be what is missing.
-                message = f"The {label} address did not work: {host} refused to answer."
-                raise SourceRefusesError("address", message)
-            raise SourceError(
-                "key",
-                f"The API key did not work: {host} did not accept it."
-                if self._source.key
-                else f"{host} refused the {label}. It may need an API key.",
+        if not 200 <= answer.status < 300:
+            url = httpx.URL(address)
+            raise refused_request(
+                label,
+                url.host,
+                answer.status,
+                # A key only goes to these, so elsewhere none can be what is missing.
+                takes_key=server_of(url) in self._home,
+                has_key=self._source.key is not None,
             )
-        if status in (404, 410):
-            raise _failed(label, f"{host} has nothing there.")
-        if not 200 <= status < 300:
-            reason = f"{host} answered with error {status}."
-            raise _failed(label, reason, temporary=status in TEMPORARY_STATUSES)
         return answer
 
     async def _answered(
@@ -203,7 +192,8 @@ class SourceClient:
         # What httpx says has the address with the key, so none of it goes on.
         url = web_url(address)
         if url is None:
-            raise _failed(label, "it is not a valid address.")
+            code = told("address-invalid", address=label)
+            raise failed(label, code, "it is not a valid address.")
         pacer = self._courtesy.pacer(self._source, url)
         while True:
             try:
@@ -229,20 +219,22 @@ class SourceClient:
         self, url: httpx.URL, label: str, media_type: str, max_bytes: int
     ) -> Answered:
         """Return what the address answers, or tell why there is no answer."""
-
+        host = url.host
         try:
             async with asyncio.timeout(REQUEST_SECONDS):
                 return await self._follow(url, media_type, max_bytes)
         except (TimeoutError, httpx.TimeoutException):
-            reason = f"{url.host} took too long to answer."
-            raise _failed(label, reason, temporary=True) from None
+            code = told("address-slow", address=label, host=host)
+            reason = f"{host} took too long to answer."
+            raise failed(label, code, reason, temporary=True) from None
         except RefusedAnswerError as error:
-            raise _failed(label, f"{url.host} {error}") from None
+            raise refused_answer(label, host, error) from None
         except (httpx.HTTPError, httpx.InvalidURL, OSError, ValueError) as error:
-            reason = f"{url.host} could not be reached."
+            code = told("address-unreachable", address=label, host=host)
+            reason = f"{host} could not be reached."
             # Not when its address cannot be used at all.
             temporary = isinstance(error, httpx.HTTPError | OSError)
-            raise _failed(label, reason, temporary=temporary) from None
+            raise failed(label, code, reason, temporary=temporary) from None
 
     async def _follow(
         self, url: httpx.URL, media_type: str, max_bytes: int
@@ -275,14 +267,16 @@ class SourceClient:
                 target = web_url(str(url.join(response.headers["location"])))
             if target is None:
                 raise RefusedAnswerError(
-                    "leads to something that is not a web address."
+                    "leads-nowhere",
+                    "leads to something that is not a web address.",
                 )
             if server_of(target) not in self._home and self._key.is_in(str(target)):
                 raise RefusedAnswerError(
-                    "wants to send the API key on to another server."
+                    "sends-key-on",
+                    "wants to send the API key on to another server.",
                 )
             url = target
-        raise RefusedAnswerError("redirects too many times.")
+        raise RefusedAnswerError("redirects", "redirects too many times.")
 
 
 @dataclass(frozen=True)
@@ -311,8 +305,3 @@ def seconds_until(retry_after: str | None) -> float | None:
     if when.tzinfo is None:
         when = when.replace(tzinfo=UTC)
     return max(0.0, (when - datetime.now(UTC)).total_seconds())
-
-
-def _failed(label: str, reason: str, *, temporary: bool = False) -> SourceError:
-    message = f"The {label} address did not work: {reason}"
-    return SourceError("address", message, temporary=temporary)

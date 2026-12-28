@@ -1,11 +1,16 @@
 import { dutch } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
+import { lookup } from "./lookup/nl";
+import { webSearch } from "./web-search/nl";
 
 const { allCounted, number, plural } = dutch;
 
 export const codes: CodeWords = {
+  lookup,
+  "web-search": webSearch,
   requests: {
     "not-accepted": "Dit kan Artwall niet gebruiken.",
+    "request-left": "Het verzoek is afgebroken.",
   },
   forms: {
     "text-expected": "Vul tekst in.",

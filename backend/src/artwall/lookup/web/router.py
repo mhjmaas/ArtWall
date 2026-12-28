@@ -10,6 +10,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
+from artwall.core.codes import ToldCode, refused, told
 from artwall.core.form_input import validated
 from artwall.lookup.leaving import unless_left
 from artwall.lookup.web.exceptions import (
@@ -44,13 +45,11 @@ def _problems() -> Iterator[None]:
     try:
         yield
     except NotConnectedError as error:
-        raise HTTPException(409, str(error)) from error
+        raise HTTPException(409, error.reason) from error
     except UnreadableWebSearchError as error:
-        raise HTTPException(500, str(error)) from error
+        raise HTTPException(500, error.reason) from error
     except OSError as error:
-        raise HTTPException(
-            500, "The settings of web search could not be stored."
-        ) from error
+        raise refused(500, "web-search-not-stored") from error
 
 
 def create_web_search_router(web: WebSearch) -> APIRouter:
@@ -83,12 +82,14 @@ def create_web_search_router(web: WebSearch) -> APIRouter:
         """Try a key or an address. One that works is stored in place of what was
         there, and web search is switched on. Others change nothing."""
         given = validated(ConnectionInput, payload)
-        result, message = "accepted", ""
+        result: str = "accepted"
+        message: ToldCode | None = None
         with _problems():
             try:
                 await web.check(given.engine, given.credential)
             except ServiceError as error:
-                result, message = RESULTS.get(type(error), "unknown"), str(error)
+                result = RESULTS.get(type(error), "unknown")
+                message = error.reason
             return {
                 "result": result,
                 "message": message,
@@ -128,7 +129,7 @@ def create_web_search_router(web: WebSearch) -> APIRouter:
             except (NotConnectedError, UnreadableWebSearchError):
                 raise
             except WebSearchError as error:
-                works, message = False, str(error)
+                works, message = False, error.reason
             else:
                 message, first = _report(words, found)
             return {
@@ -141,10 +142,11 @@ def create_web_search_router(web: WebSearch) -> APIRouter:
     return router
 
 
-def _report(words: str, found: Found) -> tuple[str, dict[str, str] | None]:
-    """Tell the title and the website of the first page."""
+def _report(words: str, found: Found) -> tuple[ToldCode, dict[str, str] | None]:
+    """Tell the title, which may be empty, and the website of the first page."""
     if not found.pages:
-        return f"It answers, but found nothing for “{words}”. Try other words.", None
+        return told("web-search-found-nothing", words=words), None
     page = found.pages[0]
-    site, title = site_of(page.address), page.title or "Untitled"
-    return f"It works. First page: {title}, on {site}.", {"title": title, "site": site}
+    first = {"title": page.title or "", "site": site_of(page.address)}
+    site, title = first["site"], first["title"]
+    return told("web-search-works", title=title, site=site), first

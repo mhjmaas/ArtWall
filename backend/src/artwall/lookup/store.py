@@ -14,6 +14,7 @@ from pathlib import Path
 from pydantic import TypeAdapter
 
 from artwall.artworks.search_text import name_key
+from artwall.core.codes import ToldError, told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.lookup.source import (
     RIJKSMUSEUM,
@@ -106,7 +107,7 @@ def _with_rijksmuseum(others: list[Source]) -> list[Source]:
     return [*others[:after], replace(RIJKSMUSEUM, enabled=enabled), *others[after:]]
 
 
-class UnreadableSourcesError(Exception):
+class UnreadableSourcesError(ToldError):
     """The file cannot be read. It is left as it is, because it may have keys."""
 
 
@@ -124,8 +125,10 @@ class SourceStore:
         except FileNotFoundError:
             stored = STARTING_SOURCES
         except UnreadableSettingsError:
+            name = self.file.path.name
             raise UnreadableSourcesError(
-                f"The sources in {self.file.path.name} could not be read."
+                told("sources-unreadable", file=name),
+                f"The sources in {name} could not be read.",
             ) from None
         return _in_order(stored)
 

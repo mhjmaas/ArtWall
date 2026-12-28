@@ -14,6 +14,7 @@ from typing import Literal
 
 from pydantic import TypeAdapter
 
+from artwall.core.codes import told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.lookup.web.exceptions import NotConnectedError, UnreadableWebSearchError
 
@@ -77,8 +78,10 @@ class WebSettingsStore:
         except FileNotFoundError:
             return WebSettings()
         except UnreadableSettingsError:
+            name = self.file.path.name
             raise UnreadableWebSearchError(
-                f"The settings in {self.file.path.name} could not be read."
+                told("web-search-unreadable", file=name),
+                f"The settings in {name} could not be read.",
             ) from None
 
     def change(self, change: Callable[[WebSettings], WebSettings]) -> WebSettings:
