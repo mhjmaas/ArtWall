@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 from artwall.artworks.record import Candidate
 from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.settings import blank
 from artwall.lookup.source import Source
 from artwall.lookup.store import SourceNotFoundError, SourceStore

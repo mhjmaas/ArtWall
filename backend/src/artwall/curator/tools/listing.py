@@ -11,7 +11,7 @@ from artwall.curator.unanswered import Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.listing import can_list, works_by
 from artwall.lookup.exceptions import SourceError, SourceSpentError
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import Source
 
 CANNOT_LIST = "It cannot list works by artist."

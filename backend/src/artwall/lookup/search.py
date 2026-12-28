@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from typing import Any
 
 from artwall.artworks.search_text import name_key
@@ -23,6 +23,7 @@ from artwall.lookup.found_text import (
 )
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
+from artwall.lookup.result import SourceResult
 from artwall.lookup.rijksmuseum.search import search_rijksmuseum
 from artwall.lookup.source import (
     CLEVELAND_ID,
@@ -35,35 +36,11 @@ from artwall.lookup.source import (
 )
 from artwall.lookup.wikiart.client import WikiArtClient
 from artwall.lookup.wikiart.search import search_wikiart, wikiart_details
-from artwall.lookup.wikidata import search_wikidata
+from artwall.lookup.wikidata.search import search_wikidata
 from artwall.lookup.wikipedia.search import search_wikipedia
 
 MAX_RESULTS = 10
 MAX_TAGS = 50
-
-
-@dataclass(frozen=True)
-class SourceResult:
-    """What a source tells about an artwork that may be the right one."""
-
-    title: str | None
-    artist: str | None
-    year: int | None
-    style: str | None
-    description: str | None
-    tags: tuple[str, ...]
-    picture: str | None
-    """The address of a picture to recognize it by."""
-    link: str | None
-    """The page about it, for people."""
-    names: tuple[str, ...] = ()
-    """Its titles in every language, when the source tells them."""
-    details_id: str | None = None
-    """What to ask its other details by, when the search did not ask for them."""
-    wikidata_id: str | None = None
-    """The item of the work in Wikidata, when the source tells it."""
-    picture_not_shared: bool = False
-    """Whether the source keeps the picture to its own page, because of its rights."""
 
 
 async def search(

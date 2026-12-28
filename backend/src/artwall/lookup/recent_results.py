@@ -14,7 +14,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field, replace
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import Source
 
 # For as long as somebody may have the form open, and for the lists of an artist's

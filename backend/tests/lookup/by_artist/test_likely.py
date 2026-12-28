@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from artwall.lookup.by_artist.likely import likely_first
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import WIKIDATA
 
 NOTHING = SourceResult(

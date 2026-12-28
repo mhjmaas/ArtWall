@@ -33,7 +33,7 @@ from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.exceptions import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import Source
 
 FAILURES_AT_FIRST = 3

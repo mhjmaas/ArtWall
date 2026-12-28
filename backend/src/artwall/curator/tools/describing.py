@@ -31,7 +31,7 @@ from artwall.lookup.client import SourceClient
 from artwall.lookup.exceptions import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.recent_results import FoundResult
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import Source
 from artwall.lookup.wikipedia.article import article_about, item_of
 

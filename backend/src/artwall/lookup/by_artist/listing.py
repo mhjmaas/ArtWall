@@ -13,8 +13,8 @@ from artwall.lookup.by_artist.wikidata import list_on_wikidata
 from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.pace import Priority
+from artwall.lookup.result import SourceResult
 from artwall.lookup.search import (
-    SourceResult,
     read_from_rijksmuseum,
     read_from_wikiart,
     read_from_wikidata,

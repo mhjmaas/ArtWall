@@ -21,23 +21,24 @@ from typing_extensions import TypedDict
 from artwall.lookup.by_artist.listed import MAX_WORKS, NOTHING, Listed, same_artist
 from artwall.lookup.client import SourceClient
 from artwall.lookup.source import WikidataSites
-from artwall.lookup.wikidata import (
-    CREATOR,
-    GENRE,
-    LANGUAGES,
-    MAX_NAMES,
-    MOVEMENT,
-    ONLY_ART,
+from artwall.lookup.wikidata.asking import (
     answered,
     api_address,
     entities_of,
+    unexpected,
+    value_at,
+)
+from artwall.lookup.wikidata.items import (
+    CREATOR,
+    GENRE,
+    LANGUAGES,
+    MOVEMENT,
     label_of,
     own_details,
     referred_ids,
-    unexpected,
     unique,
-    value_at,
 )
+from artwall.lookup.wikidata.search import MAX_NAMES, ONLY_ART
 
 
 class _Work(TypedDict):

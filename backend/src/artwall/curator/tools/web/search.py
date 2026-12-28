@@ -31,7 +31,7 @@ from artwall.curator.tools.web.pictures import (
 from artwall.curator.tools.words import Words, usable
 from artwall.curator.web_task import Lead
 from artwall.curator.workbench import Workbench
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.web.exceptions import (
     MonthSpentError,
     ServiceError,

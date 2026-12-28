@@ -12,9 +12,9 @@ from dataclasses import dataclass
 from urllib.parse import unquote
 
 from artwall.lookup.found_text import clean_text, shortened
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import WikidataSites
-from artwall.lookup.wikidata import (
+from artwall.lookup.wikidata.asking import (
     Fetch,
     answered,
     api_address,

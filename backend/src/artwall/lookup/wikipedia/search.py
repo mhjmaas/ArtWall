@@ -14,15 +14,14 @@ from typing import Any
 from urllib.parse import quote
 
 from artwall.lookup.source import WikidataSites
-from artwall.lookup.wikidata import (
-    MAX_WORKS,
+from artwall.lookup.wikidata.asking import (
     Fetch,
     answered,
     api_address,
     unexpected,
     value_at,
-    works_of,
 )
+from artwall.lookup.wikidata.search import MAX_WORKS, works_of
 
 SEARCHED_LANGUAGE = "en"
 MAX_ARTICLES = 10

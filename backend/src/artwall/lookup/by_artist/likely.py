@@ -7,7 +7,7 @@ import re
 from collections.abc import Iterable, Sequence
 
 from artwall.artworks.search_text import searchable
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import Source
 
 _SHORTEST = 4

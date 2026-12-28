@@ -15,7 +15,7 @@ from artwall.catalog.store import Catalog
 from artwall.core.codes import ToldCode, told
 from artwall.editing.details import checked_details
 from artwall.lookup.recent_results import RecentResults
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import FieldMapping, Source
 from support.told_codes import told_of_fields
 

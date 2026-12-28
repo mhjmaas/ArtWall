@@ -19,7 +19,7 @@ from artwall.core.config import Settings
 from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.exceptions import SourceError
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import WIKIPEDIA, WikidataSites
 from artwall.lookup.wikipedia.article import (
     MAX_TEXT,

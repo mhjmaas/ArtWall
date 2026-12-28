@@ -18,7 +18,7 @@ from artwall.curator.tools.compared import (
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close, compare
 from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.web.found import WebPicture
 from artwall.lookup.web.sites import website
 from artwall.lookup.web.words import words_in

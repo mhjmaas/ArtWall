@@ -16,7 +16,7 @@ from artwall.curator.tools.art import ArtworkId, picture_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close, Compared, compare
 from artwall.lookup.picture import UnusablePictureError
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import Source
 
 SEARCH_SECONDS = 20.0

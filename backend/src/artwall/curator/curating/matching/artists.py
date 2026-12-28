@@ -17,7 +17,7 @@ from artwall.artworks.artist_names import (
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.words import has_word, share_most, words_of
 from artwall.curator.tools.places import file_names_of
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 
 
 def names_another_artist(record: ArtworkRecord, result: SourceResult) -> bool:

@@ -20,7 +20,7 @@ from artwall.lookup.etiquette import (
     receives_contact,
 )
 from artwall.lookup.exceptions import SourceBusyError
-from artwall.lookup.search import SourceResult
+from artwall.lookup.result import SourceResult
 from artwall.lookup.source import FieldMapping, Source
 from artwall.lookup.store import (
     BuiltInSourceError,

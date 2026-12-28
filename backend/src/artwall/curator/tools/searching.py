@@ -21,7 +21,8 @@ from artwall.lookup.by_artist.comparing import Close
 from artwall.lookup.exceptions import SourceError, SourceSpentError
 from artwall.lookup.found_text import shortened
 from artwall.lookup.pace import Priority
-from artwall.lookup.search import SourceResult, search
+from artwall.lookup.result import SourceResult
+from artwall.lookup.search import search
 from artwall.lookup.source import Source
 
 MAX_DESCRIPTION = 1_500
