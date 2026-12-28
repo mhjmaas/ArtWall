@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from fastapi import HTTPException
+
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.saving.edit import ArtworkEdit, EditedFields
 from artwall.catalog.store import Catalog
@@ -32,7 +34,7 @@ def checked_details(
         DetailsInput, payload, context=Terms(stored, title_may_be_empty)
     )
     changes: EditedFields = details.model_dump(
-        exclude_unset=True, exclude={"found", "language"}
+        exclude_unset=True, exclude={"found", "language", "same_artist"}
     )
     found = FoundValues(details.found, recent, catalog.get)
     if details.style and (stored is None or details.style != stored.style):
@@ -43,7 +45,13 @@ def checked_details(
         details.language,
         found.languages(changes),
         found.artist(changes),
+        details.same_artist and details.same_artist.as_told(),
     )
+
+
+def same_artist_changed() -> HTTPException:
+    """Tell that the art changed since the user said that the artist is the same."""
+    return refused_field("artist", told("same-artist-changed"))
 
 
 def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput) -> str:

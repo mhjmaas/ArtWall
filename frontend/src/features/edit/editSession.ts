@@ -1,10 +1,15 @@
 /** One time that the form with details is open. */
 
-import type { Problems, SingleField } from "@/lib/completeArtwork";
+import type {
+  DetailChanges,
+  Problems,
+  SingleField,
+} from "@/lib/completeArtwork";
 import type { Language } from "@/lib/language/language";
 import type { AlsoCalled } from "@/lib/nameMatches";
 import { inOrder } from "@/lib/sortOrder";
 import type { KnownList, KnownNames } from "./editRules";
+import type { SameArtist } from "./sameArtist";
 import { draftOf, type Draft, type FormStart } from "./formStart";
 import {
   NO_FILLS,
@@ -27,6 +32,8 @@ export interface Session extends FormValues {
   before: Draft;
   /** What was changed elsewhere since the draft that it goes on with. */
   elsewhere: ChangedElsewhere;
+  /** What the user said yes to about another name for the artist. */
+  sameArtist: SameArtist | null;
   /** Problems show once the user has tried to save. */
   tried: boolean;
   /** What the server did not accept, until the field changes. */
@@ -39,7 +46,10 @@ export interface Session extends FormValues {
 }
 
 /** What goes into the form to go on with what was in it before. */
-export type Resumed = Pick<Session, "draft" | "fills" | "before" | "elsewhere">;
+export type Resumed = Pick<
+  Session,
+  "draft" | "fills" | "before" | "elsewhere" | "sameArtist"
+>;
 
 /** The same, with the language in which it was typed, and what a form in that starts
  * from. */
@@ -53,6 +63,7 @@ export function newSession(start: FormStart, language: Language): Session {
     draft: draftOf(start),
     fills: NO_FILLS,
     elsewhere: {},
+    sameArtist: null,
     tried: false,
     refused: {},
     styleError: null,
@@ -94,11 +105,34 @@ export function changeSession(
     ...session,
     draft,
     fills,
+    // Another name is another question.
+    sameArtist: changed.has("artist") ? null : session.sameArtist,
     refused,
     styleError: changed.has("style") ? null : session.styleError,
     failure: null,
   };
 }
+
+/** Keep what the user says about another name for the artist, or that they take it back,
+ * unless the form is being saved. */
+export function withSameArtist(
+  session: Session,
+  sameArtist: SameArtist | null,
+): Session {
+  if (session.saving) {
+    return session;
+  }
+  const { artist, ...others } = session.refused;
+  // A yes is about the art as it is now, which may have been the problem.
+  return { ...session, sameArtist, refused: sameArtist ? others : session.refused };
+}
+
+/** What the user said about the artist, when the changes have one that they typed. */
+export const answerToSave = (
+  { start, fills, sameArtist }: Session,
+  { artist }: DetailChanges,
+): SameArtist | null =>
+  start.work !== null && artist && !fills.fields.artist ? sameArtist : null;
 
 /** Put another start under what a found value replaced, when that was the start. */
 function movedFill(fill: Fill, from: string, to: string): Fill {

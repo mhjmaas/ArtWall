@@ -13,7 +13,7 @@ from pathlib import Path
 
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
-from artwall.artworks.origins import FILE, USER
+from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.work_texts import showing_in
 from artwall.catalog.file_names import is_reading
@@ -36,9 +36,9 @@ from artwall.catalog.folder_marks import (
     read_marks,
     set_mark,
 )
-from artwall.catalog.lists.artists import spell_as_user
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.from_files import add_names_in_use, tags_following_lists
+from artwall.catalog.lists.same_artist import SameArtistChangedError
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import add as add_to_queue
 from artwall.catalog.queue.entries import tidy, was_started
@@ -48,7 +48,11 @@ from artwall.catalog.saving.edit import (
     spelled_as_listed,
     with_changes,
 )
-from artwall.catalog.saving.works import SavedEdit, settle_edited_artist
+from artwall.catalog.saving.works import (
+    SavedEdit,
+    settle_edited_artist,
+    with_same_artist,
+)
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.language import shown_language
@@ -108,8 +112,9 @@ class ArtAdder:
         holds marks it.
 
         Raises AlreadyThereError, KnownOtherwiseError unless a work is missing as the
-        caller says, KindNotChosenError, HoldsNotChosenError, and what giving the name
-        raises. Then the catalog is as it was, and the caller takes the file away.
+        caller says, KindNotChosenError, HoldsNotChosenError, SameArtistChangedError,
+        and what giving the name raises. Then the catalog is as it was, and the caller
+        takes the file away.
         """
         initialize_database(self.data_dir, self.db_path)
         with connect_database(self.data_dir, self.db_path) as connection:
@@ -185,13 +190,10 @@ def _hang(
     """Add the work with its file under this name. Return its Artwork ID, and the names of
     the artists whom that made one."""
     if returning is None:
-        work = _hang_new(connection, file, name, edit)
+        work, said_one = _hang_new(connection, file, name, edit), ()
     else:
-        work = _hang_again(connection, file, name, edit)
-    if "artist" in edit.changes:
-        origin = work.origins.fields.get("artist", USER)
-        spell_as_user(connection, work.id, work.artist, origin, language=work.shown_in)
-    one_now = settle_edited_artist(connection, work, edit)
+        work, said_one = _hang_again(connection, file, name, edit)
+    settled = settle_edited_artist(connection, work, edit)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
     if work.curation_status == "not-curated" and was_started(connection):
@@ -201,12 +203,15 @@ def _hang(
         "UPDATE catalog_commit SET count = (SELECT count(*) FROM artworks)"
     )
     advance_snapshot(connection)
-    return work.id, one_now
+    return work.id, said_one or settled
 
 
 def _hang_new(
     connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
 ) -> ArtworkRecord:
+    if edit.same_artist is not None:
+        # There is no work whose artist it could be.
+        raise SameArtistChangedError
     mark = mark_of(file.folder, read_marks(connection))
     if edit.changes.get("kind") is None and mark is None:
         raise KindNotChosenError
@@ -236,14 +241,16 @@ def _hang_new(
 
 def _hang_again(
     connection: sqlite3.Connection, file: NewFile, name: str, edit: ArtworkEdit
-) -> ArtworkRecord:
+) -> tuple[ArtworkRecord, tuple[str, ...]]:
     is_changed = False
+    said_one: tuple[str, ...] = ()
 
     def change(before: ArtworkRecord) -> ArtworkRecord:
-        nonlocal is_changed
+        nonlocal is_changed, said_one
         before = showing_in(before, edit.language or before.shown_in)
         work = with_changes(before, spelled_as_listed(connection, before, edit))
         is_changed = work != before
+        work, said_one = with_same_artist(connection, work, edit)
         return finished(work) if is_changed else before
 
     work = bring_back(connection, file.described_as(name), change)
@@ -258,7 +265,7 @@ def _hang_again(
     if is_changed:
         add_to_lists(connection, work)
     tidy(connection)
-    return work
+    return work, said_one
 
 
 def _take_missing_copies(connection: sqlite3.Connection, work: ArtworkRecord) -> None:

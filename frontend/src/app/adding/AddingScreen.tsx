@@ -105,8 +105,8 @@ export default function AddingScreen({
     save: (_, from) =>
       work.save((received) => {
         const start = startOfPicture(received, isCropped);
-        const { changes, found, language } = from(start);
-        return { changes, found, language };
+        const { changes, found, language, sameArtist } = from(start);
+        return { changes, found, language, sameArtist };
       }),
     onSaved: (added, stillOpen) => {
       if (!stillOpen) {

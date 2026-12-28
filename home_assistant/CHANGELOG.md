@@ -23,6 +23,9 @@ Added:
   "Wikidata, in English". What you type is saved in your language, and the other text stays.
   When you empty a title that is wrong, the one in the other language comes back.
 - The lists in Settings say "In English" below a name that has none in the language you chose.
+- When you type another name for an artist, the edit form asks whether it is the same artist.
+  With one press, all of their works get the name, or two artists of your art become one.
+  Leave the question alone to change only this work, as before.
 
 Changed:
 

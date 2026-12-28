@@ -80,6 +80,28 @@
     .edit-row-artist {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+
+    /* Below both, in the whole width of the form. */
+    .same-artist {
+      grid-area: 2 / 1 / auto / -1;
+    }
+  }
+
+  /* The button stays where it is when longer words take the place of the question. */
+  .same-artist > .found-from {
+    align-items: flex-start;
+  }
+
+  .same-artist-words {
+    flex: 1 1 11rem;
+    padding-top: 4px;
+    line-height: 1.35;
+  }
+
+  @media (pointer: coarse) {
+    .same-artist-words {
+      padding-block: 11px;
+    }
   }
 
   /* As wide and as high as the other fields. */

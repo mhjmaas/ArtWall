@@ -99,14 +99,8 @@ export function useEditing({
     open,
     snapshot,
     savesUnchanged: false,
-    save: ({ changes, found, language }) =>
-      saveDetails(
-        artworkId,
-        changes,
-        found,
-        language,
-        AbortSignal.timeout(TIMEOUT_MS),
-      ),
+    save: (details) =>
+      saveDetails(artworkId, details, AbortSignal.timeout(TIMEOUT_MS)),
     onSaved: (now: SavedDetails, stillOpen) => {
       forgetDraft();
       onSaved(now.artwork);

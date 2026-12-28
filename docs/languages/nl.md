@@ -187,9 +187,13 @@ The first filter is the title, and the others stand below it. Only the first wor
 | The same, when more languages stay | Empty in Dutch only. The texts in other languages stay. | Alleen leeg in het Nederlands. In andere talen blijft de tekst staan. |
 | Another name for an artist | Same artist as Hieronymus Bosch? **Yes, the same** | Dezelfde kunstenaar als Hieronymus Bosch? **Ja, dezelfde** |
 | After pressing | All 12 works get this name in Dutch. **Undo** | Alle 12 werken krijgen deze naam in het Nederlands. **Ongedaan maken** |
+| The same, for one work | This work gets this name in Dutch. | Dit werk krijgt deze naam in het Nederlands. |
 | Two artists become one | They become one artist, and 14 more works get this name. This cannot be undone after saving. | Ze worden één kunstenaar, en nog 14 werken krijgen deze naam. Na het opslaan kun je dit niet meer ongedaan maken. |
+| The same, when no other work changes | They become one artist. This cannot be undone after saving. | Ze worden één kunstenaar. Na het opslaan kun je dit niet meer ongedaan maken. |
+| The same, when the other artist shows another name than the one that was typed | They become one artist, and 14 more works get the name Jheronimus Bosch. This cannot be undone after saving. | Ze worden één kunstenaar, en nog 14 werken krijgen de naam Jheronimus Bosch. Na het opslaan kun je dit niet meer ongedaan maken. |
 | Saving a found artist made two into one | Details saved. Rembrandt van Rijn and Rembrandt are one artist now. | Gegevens opgeslagen. Rembrandt van Rijn en Rembrandt zijn nu één kunstenaar. |
 | The name in another language is typed | Artwall calls this artist Jheronimus Bosch in Dutch. **Use this name** | Artwall noemt deze kunstenaar in het Nederlands Jheronimus Bosch. **Deze naam gebruiken** |
+| The art changed since the answer | This artist changed meanwhile, so nothing was saved. Look at the name again, and then save. | Deze kunstenaar is intussen veranderd, dus er is niets opgeslagen. Kijk nog eens naar de naam, en sla dan op. |
 | A draft | You made 2 changes here before, in Dutch, and did not save them. | Je hebt hier eerder 2 wijzigingen gemaakt, in het Nederlands, en die niet opgeslagen. |
 
 ## Two entries with one name

@@ -337,7 +337,7 @@ export default function ArtworkDetail({
         filters={filters}
         onMove={move}
       />
-      <div className="detail-side">
+      <div className={form ? "detail-side steady-fields" : "detail-side"}>
         <OriginalProblem original={original} mainRef={mainRef} />
         {form ? (
           <EditPanels

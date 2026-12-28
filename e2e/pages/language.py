@@ -16,6 +16,11 @@ def speak(page: Page, language: str) -> None:
         expect(page.locator("html")).to_have_attribute("lang", language)
 
 
+def language_of(page: Page) -> str:
+    """Return the code of the language that the page is in."""
+    return page.locator("html").get_attribute("lang") or ""
+
+
 def language_choice(page: Page | Frame) -> Locator:
     """Return the choice of the language, by its name in either language."""
     return page.get_by_role("radiogroup", name=re.compile("^(Language|Taal)$"))

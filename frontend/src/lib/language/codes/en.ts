@@ -96,6 +96,8 @@ export const codes: CodeWords = {
     "style-not-in-list": "Choose a style from the list, or none.",
     "style-found-too-long-ago":
       "This style was found too long ago. Look it up again, or choose one from the list.",
+    "same-artist-changed":
+      "This artist changed meanwhile, so nothing was saved. Look at the name again, and then save.",
     "nothing-to-save": "There is nothing to save.",
   },
   lists: {

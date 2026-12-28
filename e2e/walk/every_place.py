@@ -11,6 +11,7 @@ from walk.screens.edit_languages import EDIT_LANGUAGES
 from walk.screens.first_setup import EMPTY_SETUP, SETUP, TRYING
 from walk.screens.frames import FRAMES, NO_FRAME
 from walk.screens.messages import EMPTY, MESSAGES
+from walk.screens.same_artist import SAME_ARTIST
 from walk.screens.same_names import SAME_NAMES
 from walk.screens.settings import SETTINGS, SOURCES
 from walk.screens.wall import WALL
@@ -21,6 +22,7 @@ EVERY_PLACE = [
     EMPTY,
     ARTWORK,
     EDIT_LANGUAGES,
+    SAME_ARTIST,
     NOTES,
     ADDING,
     ONLY_READ,

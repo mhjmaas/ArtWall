@@ -2,7 +2,7 @@ import { named, opening } from "@/lib/language/sources/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { all, counted, languageName, number } = dutch;
+const { all, counted, languageName, number, plural } = dutch;
 
 export const nl: typeof en = {
   lookItUp: "Opzoeken",
@@ -95,6 +95,36 @@ export const nl: typeof en = {
       style: "De opgeslagen stijl gebruiken",
       kind: "De opgeslagen soort gebruiken",
       description: "De opgeslagen beschrijving gebruiken",
+    },
+  },
+  sameArtist: {
+    ask: (artist) => `Dezelfde kunstenaar als ${artist}?`,
+    yes: "Ja, dezelfde",
+    calledSo: (artist, language) =>
+      `Artwall noemt deze kunstenaar in het ${languageName(language)} ${artist}.`,
+    useName: "Deze naam gebruiken",
+    allGetIt: (works, language) =>
+      plural(works, {
+        one: `Dit werk krijgt deze naam in het ${languageName(language)}.`,
+        other: `Alle ${number(works)} werken krijgen deze naam in het ${languageName(language)}.`,
+      }),
+    becomeOne: (more) => {
+      const works = counted(more, {
+        one: "werk krijgt",
+        other: "werken krijgen",
+      });
+      return more === 0
+        ? "Ze worden één kunstenaar. Na het opslaan kun je dit niet meer ongedaan maken."
+        : `Ze worden één kunstenaar, en nog ${works} deze naam. Na het opslaan kun je dit niet meer ongedaan maken.`;
+    },
+    becomeOneCalled: (more, name) => {
+      const works = counted(more, {
+        one: "werk krijgt",
+        other: "werken krijgen",
+      });
+      return more === 0
+        ? `Ze worden één kunstenaar, met de naam ${name}. Na het opslaan kun je dit niet meer ongedaan maken.`
+        : `Ze worden één kunstenaar, en nog ${works} de naam ${name}. Na het opslaan kun je dit niet meer ongedaan maken.`;
     },
   },
   foundTags: {

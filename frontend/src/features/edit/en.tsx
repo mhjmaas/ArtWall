@@ -117,6 +117,41 @@ export const en = {
       description: "Use the saved description",
     },
   },
+  /** Below the artist, once another name was typed for the one that the work had. */
+  sameArtist: {
+    ask: (artist: string) => `Same artist as ${artist}?`,
+    yes: "Yes, the same",
+    /** The typed name is one that the artist has already. */
+    calledSo: (artist: string, language: string) =>
+      `Artwall calls this artist ${artist} in ${languageName(language)}.`,
+    useName: "Use this name",
+    /** After pressing either, with the work itself among them. */
+    allGetIt: (works: number, language: string) =>
+      plural(works, {
+        one: `This work gets this name in ${languageName(language)}.`,
+        other: `All ${number(works)} works get this name in ${languageName(language)}.`,
+      }),
+    /** The same, when the typed name is that of another artist. */
+    becomeOne: (more: number) => {
+      const works = counted(more, {
+        one: "more work gets",
+        other: "more works get",
+      });
+      return more === 0
+        ? "They become one artist. This cannot be undone after saving."
+        : `They become one artist, and ${works} this name. This cannot be undone after saving.`;
+    },
+    /** The other artist shows another name than the one that was typed. */
+    becomeOneCalled: (more: number, name: string) => {
+      const works = counted(more, {
+        one: "more work gets",
+        other: "more works get",
+      });
+      return more === 0
+        ? `They become one artist, called ${name}. This cannot be undone after saving.`
+        : `They become one artist, and ${works} the name ${name}. This cannot be undone after saving.`;
+    },
+  },
   foundTags: {
     name: "Found tags",
     add: (tag: string) => `Add tag ${tag}`,

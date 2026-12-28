@@ -11,14 +11,17 @@ import {
 import type { FoundResult } from "@/lib/lookupApi";
 import { reviewDraft, type KnownNames, type Review } from "./editRules";
 import {
+  answerToSave,
   changeSession,
   newSession,
+  withSameArtist,
   withStart,
   type Resumed,
   type ResumedForm,
   type Session,
 } from "./editSession";
 import type { Draft, FormStart } from "./formStart";
+import type { SameArtist } from "./sameArtist";
 import {
   addFoundName,
   foundReferences,
@@ -45,6 +48,8 @@ interface LitFields {
 /** What is in the form, and what can be done with it. */
 export interface DetailsForm
   extends Omit<Session, "tried" | "refused" | "styleError" | "before"> {
+  /** That of the wall. */
+  snapshot: number | null;
   known: KnownNames;
   namesLoaded: boolean;
   /** There is nothing to choose from, because it could not be loaded. */
@@ -55,6 +60,8 @@ export interface DetailsForm
   problems: Partial<Record<DetailField, string>>;
   /** Take over what the user typed. */
   change: (changes: Partial<Draft>) => void;
+  /** Say that another name is of the same artist, or take that back. */
+  answerSameArtist: (answer: SameArtist | null) => void;
   /** Add a style to the list, and choose it. */
   addStyle: (name: string) => void;
   /** Fill in values of a result that was looked up. */
@@ -77,6 +84,8 @@ export interface DetailsToSave extends Pick<Review, "changes" | "values"> {
   language: Language;
   /** Where the changes that were looked up came from. */
   found: FoundReferences;
+  /** What the user said yes to about the artist that they typed. */
+  sameArtist: SameArtist | null;
 }
 
 interface DetailsFormOptions<Saved> {
@@ -165,6 +174,7 @@ export function useDetailsForm<Saved>({
       values,
       language: from.language,
       found: foundReferences(from.fills, changes),
+      sameArtist: answerToSave(from, changes),
     };
   };
 
@@ -234,8 +244,10 @@ export function useDetailsForm<Saved>({
         draft: session.draft,
         fills: session.fills,
         elsewhere: session.elsewhere,
+        sameArtist: session.sameArtist,
         saving: session.saving,
         failure: session.failure,
+        snapshot,
         known,
         namesLoaded: names.loaded,
         namesFailed: names.failed,
@@ -254,6 +266,7 @@ export function useDetailsForm<Saved>({
           }),
         },
         change: (changes) => revise((values) => withTyped(values, changes)),
+        answerSameArtist: (answer) => setSession((latest) => latest && withSameArtist(latest, answer)),
         addStyle: (name) => void chooseNewStyle(name),
         take: (result, proposals) => {
           revise((values) => takeProposals(values, fromResult(result), proposals));

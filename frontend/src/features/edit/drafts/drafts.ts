@@ -18,7 +18,6 @@ import {
 } from "@/features/edit/editRules";
 import type { ChangedElsewhere, Resumed } from "@/features/edit/editSession";
 import { draftOf, startOf, type Draft } from "@/features/edit/formStart";
-import type { FormValues } from "@/features/edit/found/foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
 import { nameKey } from "@/lib/searchText";
 import { readForm, writtenForm, type StoredForm } from "./writtenForm";
@@ -83,14 +82,14 @@ export async function findFormerDraft(
 export function keepDraft(
   original: CompleteArtwork,
   before: Draft,
-  { draft, fills }: FormValues,
+  { draft, fills, sameArtist }: Omit<StoredForm, "before">,
   language: Language,
 ): void {
   const stored = {
     language,
     paths: original.places.map(({ relative_path: path }) => path),
     savedAt: Date.now(),
-    ...writtenForm({ before, draft, fills }),
+    ...writtenForm({ before, draft, fills, sameArtist }),
   };
   try {
     window.localStorage.setItem(
@@ -130,13 +129,14 @@ export function requestIn(
  */
 export function resumeDraft(
   artwork: CompleteArtwork,
-  { before, draft, fills }: StoredDraft,
+  { before, draft, fills, sameArtist }: StoredDraft,
   known: KnownNames,
 ): Resumed {
   return resumedFrom(draftOf(startOf(artwork)), {
     before: calledNow(before, known),
     draft: calledNow(draft, known),
     fills,
+    sameArtist,
   });
 }
 
@@ -187,7 +187,7 @@ export function withNamesNow(
 /** Put what the user changed before in a form that starts with these values now. */
 export function resumedFrom(
   now: Draft,
-  { before, draft, fills }: StoredForm,
+  { before, draft, fills, sameArtist }: StoredForm,
 ): Resumed {
   const elsewhere: ChangedElsewhere = {};
   const startedFrom: Draft = { ...now };
@@ -218,7 +218,13 @@ export function resumedFrom(
   take("style");
   take("kind");
   take("description");
-  return { draft: resumed, fills, elsewhere, before: startedFrom };
+  return {
+    draft: resumed,
+    fills,
+    elsewhere,
+    before: startedFrom,
+    sameArtist,
+  };
 }
 
 function mergedNames(

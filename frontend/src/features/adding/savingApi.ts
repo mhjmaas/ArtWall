@@ -180,6 +180,8 @@ export interface ChangedDetails {
   found: object;
   /** That of what was typed. */
   language: Language;
+  /** What the user said about the artist of a work that returns. */
+  sameArtist: object | null;
 }
 
 /** A browser refuses more than 64 KiB for a page that is left. */
@@ -192,7 +194,12 @@ export function savePicture(
   id: string,
   folder: FolderToChoose,
   holds: Kind | null,
-  { changes: { kind, ...details }, found, language }: ChangedDetails,
+  {
+    changes: { kind, ...details },
+    found,
+    language,
+    sameArtist,
+  }: ChangedDetails,
   crop: CropParts | null,
   returns: boolean,
 ): Promise<SavedPicture> {
@@ -205,7 +212,7 @@ export function savePicture(
     ...((returns || !isNewOrEmpty(folder)) && { kind }),
     crop,
     returns,
-    details: { ...details, found, language },
+    details: { ...details, found, language, same_artist: sameArtist },
   });
   return requestValidated(
     `${ADDRESS}/${id}/save`,

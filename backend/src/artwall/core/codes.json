@@ -46,6 +46,7 @@
     "too-many-names": { "most": 100 },
     "style-not-in-list": {},
     "style-found-too-long-ago": {},
+    "same-artist-changed": {},
     "nothing-to-save": {}
   },
   "lookup": {

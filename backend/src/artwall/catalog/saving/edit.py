@@ -20,6 +20,7 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.lists.entries import add_entry
+from artwall.catalog.lists.same_artist import SameArtist
 from artwall.catalog.lists.spelling import by_shown_name, shown_names
 from artwall.catalog.saving.texts import TEXT_FIELDS, TextField, edited
 from artwall.core.text import tidy_name
@@ -71,6 +72,9 @@ class ArtworkEdit:
     their origins."""
     artist: ToldArtist | None = None
     """What the source tells about an artist whom they looked up."""
+    same_artist: SameArtist | None = None
+    """What they said yes to: that the new name is one of the same artist, for all of
+    the artist's works. Without it, another name changes this artwork only."""
 
 
 @dataclass(frozen=True)

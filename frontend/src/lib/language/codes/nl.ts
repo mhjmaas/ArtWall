@@ -100,6 +100,8 @@ export const codes: CodeWords = {
     "style-not-in-list": "Kies een stijl uit de lijst, of geen.",
     "style-found-too-long-ago":
       "Deze stijl is te lang geleden gevonden. Zoek hem opnieuw op, of kies er een uit de lijst.",
+    "same-artist-changed":
+      "Deze kunstenaar is intussen veranderd, dus er is niets opgeslagen. Kijk nog eens naar de naam, en sla dan op.",
     "nothing-to-save": "Er is niets om op te slaan.",
   },
   lists: {

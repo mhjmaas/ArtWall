@@ -1,4 +1,4 @@
-import { useId, type Ref } from "react";
+import { useId, useState, type Ref } from "react";
 import { useLangOf } from "@/hooks/useLangOf";
 import { useLanguage } from "@/hooks/useLanguage";
 import { useMessages } from "@/hooks/useMessages";
@@ -13,6 +13,7 @@ import ElsewhereRow from "@/features/edit/fields/ElsewhereRow";
 import FoundRows from "@/features/edit/fields/FoundRows";
 import FoundTags from "@/features/edit/fields/FoundTags";
 import KindField from "@/features/edit/fields/KindField";
+import SameArtistLine from "@/features/edit/fields/SameArtistLine";
 import NamesField from "@/features/edit/fields/NamesField";
 import SuggestField from "@/features/edit/fields/SuggestField";
 import { mayLackTitle } from "./formStart";
@@ -47,6 +48,8 @@ export default function DetailsFields({
   const { language: page } = useLanguage();
   const langOf = useLangOf();
   const emptiedId = useId();
+  const sameArtistId = useId();
+  const [typesArtist, setTypesArtist] = useState(false);
   const { start, draft, fills, known, saving, review, problems, change } = form;
   const nextTitle = start.texts.title.next;
   const stays = draft.description.trim()
@@ -166,7 +169,11 @@ export default function DetailsFields({
         </EditField>
       </div>
       <div className="edit-row edit-row-artist">
-        <EditField label={words.fields.artist} {...aboutFound("artist")}>
+        <EditField
+          label={words.fields.artist}
+          {...aboutFound("artist")}
+          noteId={sameArtistId}
+        >
           {(control) => (
             <ArtistField
               {...control}
@@ -176,10 +183,15 @@ export default function DetailsFields({
               readOnly={saving}
               value={draft.artist}
               known={known.artists}
-              onChange={(artist) => change({ artist })}
+              onChange={(artist) => {
+                setTypesArtist(true);
+                change({ artist });
+              }}
+              onLeave={() => setTypesArtist(false)}
             />
           )}
         </EditField>
+        <SameArtistLine id={sameArtistId} form={form} typing={typesArtist} />
         <EditField label={words.fields.style} {...aboutFound("style")}>
           {(control) => (
             <SuggestField

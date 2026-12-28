@@ -32,6 +32,8 @@ function placeOfField(): Place | null {
 // One for the page, because a form and what stands around it can each keep the same field in
 // its place.
 let last: Place | null = null;
+/** The area with room at its end, which goes when the form does. */
+let withRoom: HTMLElement | null = null;
 
 /** Scroll along with a field, and make room at the end where there is too little. */
 function follow({ field }: Place, moved: number): void {
@@ -40,9 +42,8 @@ function follow({ field }: Place, moved: number): void {
   const most = scroller.scrollHeight - scroller.clientHeight;
   const lacking = before + moved - most;
   if (lacking > 0) {
-    field
-      .closest<HTMLElement>(AREA)
-      ?.style.setProperty("--steady-room", `${Math.ceil(lacking)}px`);
+    withRoom = field.closest<HTMLElement>(AREA);
+    withRoom?.style.setProperty("--steady-room", `${Math.ceil(lacking)}px`);
   }
   scroller.scrollTop = before + moved;
 }
@@ -58,6 +59,12 @@ export function useSteadyField(...values: unknown[]): void {
     if (isOther && last && now?.field === last.field && now.top !== last.top) {
       follow(now, now.top - last.top);
     }
+    if (isOther) {
+      last = placeOfField();
+    }
+  });
+  // Later, so that whoever else renders at the same time still finds the place from before.
+  useEffect(() => {
     last = placeOfField();
   });
   useEffect(() => {
@@ -69,6 +76,8 @@ export function useSteadyField(...values: unknown[]): void {
     return () => {
       document.removeEventListener("focusin", look);
       window.removeEventListener("resize", look);
+      withRoom?.style.removeProperty("--steady-room");
+      withRoom = null;
     };
   }, []);
 }

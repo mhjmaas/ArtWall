@@ -15,6 +15,7 @@ from artwall.artworks.texts import (
     language_shown,
     text_to_show,
     united,
+    with_language_told,
     with_text,
 )
 from artwall.artworks.told_artist import ToldArtist
@@ -102,6 +103,28 @@ def names_of_one(ours: Texts, theirs: Texts, chosen: str) -> Names:
     if shown is not None and shown.origin.type == "user":
         both = _still_showing(theirs, both, chosen, is_replaced=True)
     return _still_showing(ours, both, chosen, is_replaced=True)
+
+
+def renamed(names: Texts, language: str, name: str) -> Names:
+    """Return the names of an artist whom a user calls so in a language, for all of their
+    works. Those in the other languages stay.
+
+    A name whose language is not known counts as the English one where English showed it
+    and the user gives one in another language, or English would show that one now."""
+    if language != ENGLISH and language_shown(names, ENGLISH) == NOT_KNOWN:
+        names = with_language_told(names, ENGLISH)
+    return with_text(names, language, Text(name, USER))
+
+
+def names_after_yes(ours: Texts, theirs: Texts, language: str) -> Names:
+    """Return the names of two artists of whom a user said, in a form in this language,
+    that they are one. Our name in it goes on to show, whoever gave the other one,
+    because that is what the user was told. The others are as in names_of_one."""
+    both = names_of_one(ours, theirs, language)
+    shown = text_to_show(ours, language)
+    if text_to_show(both, language) == shown:
+        return both
+    return with_text(both, language, ours.get(language) or Text(shown, USER))
 
 
 def _still_showing(

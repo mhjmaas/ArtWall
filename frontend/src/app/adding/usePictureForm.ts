@@ -50,12 +50,13 @@ export function usePictureForm(
   useEffect(() => {
     const before = readForm(kept?.form);
     if (before && names && session) {
-      const { draft, fills, elsewhere } = session;
+      const { draft, fills, elsewhere, sameArtist } = session;
       resume({
         draft: withNamesNow(draft, before, names),
         fills,
         before: session.before,
         elsewhere,
+        sameArtist,
       });
     }
   }, [names !== null]);

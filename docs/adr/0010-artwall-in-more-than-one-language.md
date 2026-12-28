@@ -119,6 +119,13 @@ Wikidata and the Rijksmuseum answer with the names of most well-known works and 
 - **No name is lost.** In a language where both have one, that of a user stays, then that of the artist whom a user just chose, and otherwise that of the one who was there first. The other one still leads to the artist, from files, sources, addresses, and what a user types (`earlier_names`).
 - **A name that a user typed goes on to show**, also when nobody knew its language and the source has one in English.
 
+**A user can say that two artists are one**, or that an artist has another name (`catalog/lists/same_artist.py`). The form asks it below the artist, for every other name and not only for one that looks alike, because then "El Greco" and "Domenikos Theotokopoulos" could not be joined anywhere:
+
+- **The server decides which question it is,** and the answer names it: the kind, and the artists with their IDs and names. Saving works the question out again in its own transaction, and refuses an answer to another one. Otherwise a yes to a new name could make two artists one when somebody gave that name to another work meanwhile.
+- **Only different IDs in Wikidata are no question.** That a user typed both names, or that one tells of a son, keeps Artwall from combining by itself, and not the user.
+- **The one whose name was typed stays,** with their name in the language of the form, because that is what the line says. In other languages the rule above goes on: what a user typed goes before a source.
+- **A name whose language nobody knows becomes the English one** when English showed it and the artist gets a name in another language. Otherwise that would show in English too.
+
 ## Considered options
 
 - **Working out in every query which name shows**, in place of storing it with the entry. Every place that reads, sorts, or counts names would need the rule, to save a switch 2 ms.

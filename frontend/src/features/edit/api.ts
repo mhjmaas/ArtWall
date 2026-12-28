@@ -3,13 +3,13 @@
 import {
   isCompleteArtwork,
   type CompleteArtwork,
-  type DetailChanges,
 } from "@/lib/completeArtwork";
 import { requestResponse, requestValidated } from "@/lib/api";
 import { isRecord, isStringArray } from "@/lib/guards";
-import type { Language } from "@/lib/language/language";
-import type { FoundReferences } from "@/features/edit/found/foundValues";
 import { toAddress } from "@/lib/navigation/addressText";
+import type { TypedArtist } from "@/features/edit/fields/useSameArtistQuestion";
+import { isSameArtistQuestion, type SameArtistQuestion } from "./sameArtist";
+import type { DetailsToSave } from "./useDetailsForm";
 
 /** An artwork as it was saved, and what else saving it changed. */
 export interface SavedDetails {
@@ -31,9 +31,7 @@ function isSavedArtwork(
 
 export async function saveDetails(
   artworkId: string,
-  changes: DetailChanges,
-  found: FoundReferences,
-  language: Language,
+  { changes, found, language, sameArtist }: Omit<DetailsToSave, "values">,
   signal: AbortSignal,
 ): Promise<SavedDetails> {
   const { one_artist_now: oneArtistNow = [], ...artwork } =
@@ -42,7 +40,12 @@ export async function saveDetails(
       {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...changes, found, language }),
+        body: JSON.stringify({
+          ...changes,
+          found,
+          language,
+          same_artist: sameArtist,
+        }),
         signal,
       },
       isSavedArtwork,
@@ -75,4 +78,28 @@ export async function requestAlikeArtists(
     isAlikeArtists,
   );
   return artists;
+}
+
+function isTypedArtistAnswer(
+  value: unknown,
+): value is { question: SameArtistQuestion | null } {
+  return (
+    isRecord(value) &&
+    (value.question === null || isSameArtistQuestion(value.question))
+  );
+}
+
+/** Ask whether a name that was typed for the artist of a work can be of the same artist,
+ * and what a yes would change. */
+export async function requestSameArtist(
+  { work, name, language }: TypedArtist,
+  signal: AbortSignal,
+): Promise<SameArtistQuestion | null> {
+  const query = new URLSearchParams({ work, name, language });
+  const { question } = await requestValidated(
+    `/api/artists/same?${query.toString()}`,
+    { signal },
+    isTypedArtistAnswer,
+  );
+  return question;
 }

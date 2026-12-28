@@ -16,6 +16,9 @@ import { NOT_KNOWN } from "@/lib/language/language";
 export type DetailValues = Required<DetailChanges>;
 
 export interface FormStart {
+  /** The Artwork ID of the work that it is about, which can be a missing one. Null for a
+   * new one. */
+  work: string | null;
   /** The kind is null when it goes by the folder. */
   values: DetailValues;
   /** Where each value came from. */
@@ -56,6 +59,7 @@ export function startOf(artwork: CompleteArtwork): FormStart {
   const { title, artist, year, style, description, tags, collections } =
     artwork;
   return {
+    work: artwork.id,
     values: {
       title,
       artist,
@@ -105,6 +109,7 @@ export function startOfFile(told: ToldDetails | null): FormStart {
   const originOf = (value: unknown): Origin | null =>
     value === null ? null : { type: "file" };
   return {
+    work: null,
     values: {
       title: title ?? "",
       artist,

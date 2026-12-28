@@ -3,6 +3,7 @@
 import { isKind, isOrigin, type Origin } from "@/lib/completeArtwork";
 import { isRecord, isStringArray } from "@/lib/guards";
 import type { Draft } from "@/features/edit/formStart";
+import { isSameArtist, type SameArtist } from "@/features/edit/sameArtist";
 import {
   isWork,
   NO_FILLS,
@@ -14,10 +15,17 @@ import {
 /** What is in a form, and what the user started from, to tell what they changed. */
 export interface StoredForm extends FormValues {
   before: Draft;
+  /** What they said yes to about the artist that they typed. */
+  sameArtist: SameArtist | null;
 }
 
 /** A form in a shape that JSON can hold. */
-export function writtenForm({ before, draft, fills }: StoredForm) {
+export function writtenForm({
+  before,
+  draft,
+  fills,
+  sameArtist,
+}: StoredForm) {
   return {
     before,
     draft,
@@ -26,6 +34,7 @@ export function writtenForm({ before, draft, fills }: StoredForm) {
       tags: [...fills.tags],
       collections: [...fills.collections],
     },
+    sameArtist,
   };
 }
 
@@ -39,8 +48,14 @@ export function readForm(written: unknown): StoredForm | null {
   ) {
     return null;
   }
-  const { before, draft, fills } = written;
-  return { before, draft, fills: fillsFrom(fills) };
+  const { before, draft, fills, sameArtist } = written;
+  return {
+    before,
+    draft,
+    fills: fillsFrom(fills),
+    // An older Artwall asked nothing.
+    sameArtist: isSameArtist(sameArtist) ? sameArtist : null,
+  };
 }
 
 function isDraft(value: unknown): value is Draft {

@@ -63,19 +63,19 @@ export function useDraft(
   const lookupRef = useRef<object | null>(null);
 
   const waiting = session !== null && found !== null;
-  const { before, draft, fills, language } = session ?? {};
+  const { before, draft, fills, language, sameArtist = null } = session ?? {};
   useEffect(() => {
     if (waiting || !original || !before || !draft || !fills || !language) {
       return;
     }
     if (changes > 0) {
-      keepDraft(original, before, { draft, fills }, language);
+      keepDraft(original, before, { draft, fills, sameArtist }, language);
       mineRef.current = true;
     } else if (mineRef.current) {
       forgetDraft(original);
       mineRef.current = false;
     }
-  }, [waiting, original, before, draft, fills, language, changes]);
+  }, [waiting, original, before, draft, fills, language, sameArtist, changes]);
 
   // The question comes with the form, and not after a slow answer, unless the draft
   // needs one. Without the names, it still counts by its own.

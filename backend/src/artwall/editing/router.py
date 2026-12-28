@@ -9,11 +9,14 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, Query
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.catalog.lists.same_artist import SameArtistChangedError
 from artwall.catalog.saving.edit import MAX_LENGTHS
 from artwall.catalog.store import Catalog
 from artwall.core.addresses import Addressed
 from artwall.core.codes import refused
-from artwall.editing.details import checked_details
+from artwall.editing.details import checked_details, same_artist_changed
+from artwall.editing.schemas import SameArtistQuestionOut, TypedArtistOut
+from artwall.languages.asked import AskedLanguage
 from artwall.lookup.recent_results import RecentResults
 
 
@@ -34,6 +37,17 @@ def create_edit_router(
         words, the most alike first."""
         return {"artists": catalog.typed_artists.like(q)}
 
+    @router.get("/api/artists/same")
+    def same_artist(
+        work: Annotated[str, Query(max_length=4096)],
+        name: Annotated[str, Query(max_length=MAX_LENGTHS["artist"])],
+        language: AskedLanguage | None = None,
+    ) -> TypedArtistOut:
+        """Tell what to ask about a name that is typed for the artist of a work, in a
+        form in this language: whether it is of the same artist."""
+        question = catalog.typed_artists.same_as(work, name, language)
+        return TypedArtistOut(question=question and SameArtistQuestionOut.of(question))
+
     @router.patch("/api/art/{artwork_id:path}")
     def save_details(
         artwork_id: Addressed, payload: Annotated[dict[str, Any], Body()]
@@ -46,7 +60,10 @@ def create_edit_router(
         edit = checked_details(catalog, recent, payload, stored=stored)
         if not edit.changes:
             raise refused(422, "nothing-to-save")
-        saved = catalog.save_edit(stored.id, edit)
+        try:
+            saved = catalog.save_edit(stored.id, edit)
+        except SameArtistChangedError as error:
+            raise same_artist_changed() from error
         if saved is None:
             raise refused(404, "artwork-not-found")
         on_saved()

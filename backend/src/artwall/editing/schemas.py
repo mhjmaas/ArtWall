@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import get_args
 
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.work_texts import showing_in
+from artwall.catalog.lists.same_artist import (
+    QuestionKind,
+    SameArtist,
+    SameArtistQuestion,
+)
 from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR, MAX_LENGTHS
 from artwall.catalog.saving.texts import next_title
 from artwall.core.codes import told
@@ -41,6 +46,39 @@ class Terms:
         return self.stored.tags if field == "tags" else self.stored.collections
 
 
+class SameArtistInput(BaseModel):
+    """What the user said yes to, as the question had it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: QuestionKind
+    artist: int
+    other: int | None
+    artist_name: str
+    called: str
+
+    def as_told(self) -> SameArtist:
+        return SameArtist(
+            self.kind, self.artist, self.other, self.artist_name, self.called
+        )
+
+
+class SameArtistQuestionOut(SameArtistInput):
+    """Whether a name that is typed for an artist is of the same one."""
+
+    other_works: int
+
+    @classmethod
+    def of(cls, question: SameArtistQuestion) -> SameArtistQuestionOut:
+        return cls(**asdict(question.answer), other_works=question.other_works)
+
+
+class TypedArtistOut(BaseModel):
+    """What there is to ask about a name that is typed for an artist, if anything."""
+
+    question: SameArtistQuestionOut | None
+
+
 class DetailsInput(BaseModel):
     """The details that a user changed. Those that are left out stay as they are."""
 
@@ -59,6 +97,7 @@ class DetailsInput(BaseModel):
     tags: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
     found: FoundInput = FoundInput()
+    same_artist: SameArtistInput | None = None
 
     @field_validator("title", "artist", "style", "description", mode="before")
     @classmethod

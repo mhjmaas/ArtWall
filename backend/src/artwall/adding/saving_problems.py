@@ -24,6 +24,8 @@ from artwall.catalog.files.exceptions import (
     KindNotChosenError,
     KnownOtherwiseError,
 )
+from artwall.catalog.lists.same_artist import SameArtistChangedError
+from artwall.editing.details import same_artist_changed
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +59,8 @@ _GONE = {
 @contextmanager
 def problems_with(folder: str) -> Iterator[None]:
     """Raise SavingProblemError for what goes wrong with a folder of the art root, and
-    for the disk of the catalog when that is the one that is full."""
+    for the disk of the catalog when that is the one that is full; and HTTPException
+    when the art changed since the user said something about the artist."""
     try:
         yield
     except KindNotChosenError as error:
@@ -66,6 +69,8 @@ def problems_with(folder: str) -> Iterator[None]:
         raise holds_missing() from error
     except KnownOtherwiseError as error:
         raise known_otherwise() from error
+    except SameArtistChangedError as error:
+        raise same_artist_changed() from error
     except sqlite3.OperationalError as error:
         if error.sqlite_errorcode == sqlite3.SQLITE_FULL:
             raise own_disk_full() from error
