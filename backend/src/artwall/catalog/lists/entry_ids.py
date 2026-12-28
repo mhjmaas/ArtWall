@@ -40,10 +40,13 @@ class EntryIds:
         connection: sqlite3.Connection,
         own: Iterable[tuple[EntryType, Own]] = (),
         find: Find | None = None,
+        language: str | None = None,
     ) -> None:
-        """Take the entries that it has, and what finds an entry when that is not by the
-        name that a user gave."""
+        """Take the entries that it has, what finds an entry when that is not by the name
+        that a user gave, and the language in which a user types, which is the one of the
+        catalog unless a form was opened in another."""
         self._connection = connection
+        self._language = language or shown_language(connection)
         self._own: defaultdict[tuple[EntryType, str], list[Own]] = defaultdict(list)
         for list_name, one in own:
             self._own[list_name, name_key(one.name)].append(one)
@@ -51,7 +54,9 @@ class EntryIds:
         self._ids: dict[tuple[EntryType, str], int] = {}
 
     @classmethod
-    def of_work(cls, connection: sqlite3.Connection, work: int) -> EntryIds:
+    def of_work(
+        cls, connection: sqlite3.Connection, work: int, language: str | None = None
+    ) -> EntryIds:
         """Tell the IDs for a work that is stored again, by its number."""
         rows = connection.execute(
             "SELECT list_name, id, name, taken_off, origin FROM artwork_entries"
@@ -69,6 +74,7 @@ class EntryIds:
                 (list_name, Own(entry_id, name, bool(taken_off), origin))
                 for list_name, entry_id, name, taken_off, origin in rows
             ),
+            language=language,
         )
 
     def having(
@@ -113,6 +119,6 @@ class EntryIds:
         return self._ids[key]
 
     def _add(self, list_name: EntryType, name: str, origin: Origin) -> int:
-        language = language_told(origin, shown_language(self._connection))
+        language = language_told(origin, self._language)
         texts = EntryTexts({language: Text(tidy_name(name), origin)})
         return insert_entry(self._connection, list_name, texts, listed=False)

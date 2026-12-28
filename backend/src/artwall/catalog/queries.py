@@ -14,7 +14,7 @@ from artwall.catalog.records import detailed_records
 
 # What wall_records needs.
 _WALL_COLUMNS = (
-    "number, id, sha256, relative_path, title, artist_id, year, favorite, width, height,"
+    "number, id, sha256, relative_path, artist_id, year, favorite, width, height,"
     " orientation, format, file_size, modified_at"
 )
 

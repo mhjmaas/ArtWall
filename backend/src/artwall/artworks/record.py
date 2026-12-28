@@ -7,7 +7,13 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from artwall.artworks.origins import OriginField, Origins
+from artwall.artworks.reasons import Reason
+from artwall.artworks.texts import Texts
 from artwall.core.codes import ToldCode
+from artwall.languages.offered import ENGLISH
+
+WorkPart = Literal["title", "description", "notes"]
+"""What of a work can have a text in each language. The notes are the Curator's."""
 
 # Both in the order that the filter drawer lists them.
 ArtworkKind = Literal["art", "ai-image", "other"]
@@ -42,7 +48,7 @@ class Candidate:
     picture: str | None
     link: str | None
     # Why the Curator found it no clear match, in its words.
-    why: str
+    why: Reason
     # What to ask its source by for the details that are missing here, if any are.
     details_id: str | None = None
     # Whether its source only shows the picture on its own page. False also for the
@@ -69,6 +75,9 @@ class ArtworkRecord:
     Identical files are one artwork. Its path, size, and time are those of the file
     in the place where it hangs. The wall loads records without the fields that follow
     Favorite, so there they have their defaults.
+
+    Its title, description, and notes are what shows of its texts. Change those with
+    work_texts.with_texts, which keeps all of it together.
     """
 
     id: str
@@ -95,10 +104,15 @@ class ArtworkRecord:
     # Its details come from a match that no picture confirmed. False also says that
     # there is no match, that the user checked it, or that nothing is known about it.
     match_not_confirmed: bool = False
+    # All texts of the title, the description, and the notes. A work that was just
+    # scanned has none of them here: work_texts.texts_of tells what they are then.
+    texts: Mapping[WorkPart, Texts] = field(default_factory=dict)
+    # The language that those show in.
+    shown_in: str = ENGLISH
     # What the Curator wrote, and nothing of Artwall's.
     curators_notes: str | None = None
     # What Artwall tells below them: about the Curator's latest run, and why the Curator
-    # gave up on the work since.
+    # gave up on the work since. A reason of the Curator among them has its languages.
     artwalls_notes: tuple[ToldCode, ...] = ()
     # What the Curator's latest task on it did: codes, or the words of an earlier Artwall
     # that no code stands for.
@@ -109,7 +123,7 @@ class ArtworkRecord:
     # What a user took off, so that nothing but a user adds it again.
     removed_tags: tuple[str, ...] = ()
     removed_collections: tuple[str, ...] = ()
-    # The title is only the name of a file, for want of a better one.
+    # The title that shows is only the name of a file, for want of a better one.
     title_from_name: bool = False
     # The files whose names told the title, the artist, or the year, wherever they are
     # now. It says nothing about a field with an origin.

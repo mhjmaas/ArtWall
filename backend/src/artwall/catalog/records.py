@@ -1,5 +1,5 @@
 """Reading artworks from the catalog as records, and storing one as it is now, together
-with what they have of the lists."""
+with their texts and what they have of the lists."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from artwall.catalog.codec import (
     record_from_row,
     row_from_record,
 )
+from artwall.catalog.language import shown_language
 from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import (
@@ -21,6 +22,7 @@ from artwall.catalog.lists.on_works import (
     names_on_wall,
     update_names,
 )
+from artwall.catalog.work_texts import read_texts, titles_to_show, update_texts
 
 
 def wall_records(
@@ -28,20 +30,34 @@ def wall_records(
 ) -> list[ArtworkRecord]:
     """Return artworks by their rows, with only the fields that the wall uses."""
     names = names_on_wall(connection, rows)
-    return [record_from_row(row, names[row["number"]]) for row in rows]
+    titles = titles_to_show(connection, names)
+    return [
+        record_from_row(row, names[row["number"]], titles[row["number"]])
+        for row in rows
+    ]
 
 
 def detailed_records(
-    connection: sqlite3.Connection, rows: Sequence[sqlite3.Row]
+    connection: sqlite3.Connection,
+    rows: Sequence[sqlite3.Row],
+    language: str | None = None,
 ) -> list[ArtworkRecord]:
-    """Return artworks by their rows, with everything but their places."""
+    """Return artworks by their rows, with everything but their places. Their texts show
+    in the chosen language, unless another one is asked for."""
     names = names_of_works(connection, rows)
-    return [detail_from_row(row, names[row["number"]]) for row in rows]
+    texts = read_texts(connection, names)
+    language = language or shown_language(connection)
+    return [
+        detail_from_row(row, names[row["number"]], texts[row["number"]], language)
+        for row in rows
+    ]
 
 
-def detailed_record(connection: sqlite3.Connection, row: sqlite3.Row) -> ArtworkRecord:
-    """Return one artwork by its row, with everything but its places."""
-    return detailed_records(connection, [row])[0]
+def detailed_record(
+    connection: sqlite3.Connection, row: sqlite3.Row, language: str | None = None
+) -> ArtworkRecord:
+    """Return one artwork by its row, as detailed_records does."""
+    return detailed_records(connection, [row], language)[0]
 
 
 def update_record(
@@ -54,11 +70,12 @@ def update_record(
     number, artist_id = connection.execute(
         f"SELECT number, artist_id FROM {table} WHERE id = ?", (record.id,)
     ).fetchone()
-    ids = EntryIds.of_work(connection, number)
+    ids = EntryIds.of_work(connection, number, record.shown_in)
     values = row_from_record(record, find_or_add_in_row(record, ids))
     columns = ", ".join(f"{column} = :{column}" for column in values)
     connection.execute(f"UPDATE {table} SET {columns} WHERE id = :id", values)
     update_names(connection, number, record, ids)
+    update_texts(connection, number, record)
     if values["artist_id"] != artist_id:
         forget_unused_artists(connection, [artist_id])
 
@@ -70,8 +87,9 @@ def delete_works(
     number. Its files and what else has its Artwork ID are up to the caller."""
     which = "" if artwork_id is None else " WHERE id = ?"
     values = () if artwork_id is None else (artwork_id,)
-    connection.execute(
-        f"DELETE FROM artwork_entries WHERE work IN (SELECT number FROM {table}{which})",
-        values,
-    )
+    for kept in ("artwork_entries", "artwork_texts"):
+        connection.execute(
+            f"DELETE FROM {kept} WHERE work IN (SELECT number FROM {table}{which})",
+            values,
+        )
     connection.execute(f"DELETE FROM {table}{which}", values)

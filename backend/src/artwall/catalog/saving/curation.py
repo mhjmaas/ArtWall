@@ -7,10 +7,12 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 
 from artwall.artworks.origins import CURATOR, FILE, Origin, OriginField, Origins
+from artwall.artworks.reasons import with_language
 from artwall.artworks.record import ArtworkRecord, Candidate, CurationStatus
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.saving.choices import EVERYTHING, Choices
+from artwall.catalog.saving.texts import TEXT_FIELDS, curated, with_notes
 from artwall.catalog.saving.what_stays import (
     Curated,
     is_a_source,
@@ -18,6 +20,7 @@ from artwall.catalog.saving.what_stays import (
     why_it_stays,
 )
 from artwall.core.codes import ToldCode
+from artwall.languages.offered import ENGLISH
 
 # What a work keeps when a new run finds no match.
 KEPT_STATUSES: tuple[CurationStatus, ...] = ("curated", "checked-by-you")
@@ -69,6 +72,8 @@ class Curation:
     suggestions: tuple[Suggested, ...] = ()
     # What Artwall tells below the notes.
     artwalls_notes: tuple[ToldCode, ...] = ()
+    # The language in which the Curator wrote the notes, its reasons, and a description.
+    language: str = ENGLISH
 
 
 def _added(
@@ -88,9 +93,12 @@ def _with_new_values(
     fields: Mapping[OriginField, tuple[Value, Origin]],
     tags: Mapping[str, Origin],
     collections: Mapping[str, Origin],
+    language: str = ENGLISH,
 ) -> ArtworkRecord:
     """Return the artwork with new values, and with the new names that a user did
-    not remove."""
+    not remove. The language is the one that the Curator writes in."""
+    record = curated(record, fields, language)
+    fields = {name: one for name, one in fields.items() if name not in TEXT_FIELDS}
     values = {name: value for name, (value, _) in fields.items()}
     origins = record.origins
     new_tags, tag_origins = _added(record.tags, origins.tags, record.removed_tags, tags)
@@ -227,12 +235,14 @@ def apply_curation(
     collections = curation.collections if "collections" in choices.parts else {}
     status = _status(earlier or record.curation_status, curation, choices)
     kept = _without_the_curators(record, curation, choices, switched_off or {})
+    changed = _with_new_values(kept, fields, tags, collections, curation.language)
     return replace(
-        _with_new_values(kept, fields, tags, collections),
+        with_notes(changed, curation.notes, curation.language),
         curation_status=status,
         match_not_confirmed=_match_not_confirmed(record, curation, choices, fields),
-        curators_notes=curation.notes,
-        artwalls_notes=curation.artwalls_notes,
+        artwalls_notes=tuple(
+            with_language(one, curation.language) for one in curation.artwalls_notes
+        ),
         # A work that keeps its match did not consider those results.
         curator_candidates=curation.candidates
         if status == curation.status

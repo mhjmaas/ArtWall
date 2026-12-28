@@ -1,4 +1,5 @@
-"""Artwork records as rows of the catalog, with the names that they have of the lists."""
+"""Artwork records as rows of the catalog, with the names that they have of the lists,
+and their texts."""
 
 from __future__ import annotations
 
@@ -9,8 +10,10 @@ from dataclasses import asdict, fields, replace
 from typing import Any, Literal, get_args
 
 from artwall.artworks.origins import Origin, OriginField, Origins
-from artwall.artworks.record import ArtworkRecord, Candidate
+from artwall.artworks.record import ArtworkRecord, Candidate, WorkPart
 from artwall.artworks.search_text import SearchColumns, search_columns
+from artwall.artworks.texts import Texts
+from artwall.artworks.work_texts import WORK_PARTS, shown_in
 from artwall.catalog.lists.on_works import EntriesInRow, WorkNames
 from artwall.core.codes import ToldCode
 
@@ -18,11 +21,17 @@ from artwall.core.codes import ToldCode
 # at once goes for both, so that a missing one has followed when it returns.
 ArtworkTable = Literal["artworks", "missing_artworks"]
 ARTWORK_TABLES: tuple[ArtworkTable, ...] = get_args(ArtworkTable)
-# What a record has and the row of the artwork does not: its files, and the names of its
-# entries, which are in tables of their own.
+# What a record has and the row of the artwork does not: its files, its texts, and the
+# names of its entries, which are in tables of their own.
 _IN_OTHER_TABLES = frozenset(
     {
         "places",
+        "title",
+        "description",
+        "curators_notes",
+        "title_from_name",
+        "texts",
+        "shown_in",
         "artist",
         "style",
         "tags",
@@ -42,8 +51,13 @@ ARTWORK_COLUMNS = (
 
 
 def _encode_origins(origins: Origins) -> str:
-    """Encode the origins of the fields. Those of tags and collections are with them."""
-    fields = {name: origin.as_dict() for name, origin in origins.fields.items()}
+    """Encode the origins of the fields. Those of tags, collections, and texts are with
+    them."""
+    fields = {
+        name: origin.as_dict()
+        for name, origin in origins.fields.items()
+        if name not in WORK_PARTS
+    }
     return json.dumps({"fields": fields} if fields else {})
 
 
@@ -111,13 +125,13 @@ def row_from_record(record: ArtworkRecord, entries: EntriesInRow) -> dict[str, A
     }
 
 
-def record_from_row(row: sqlite3.Row, names: WorkNames) -> ArtworkRecord:
+def record_from_row(row: sqlite3.Row, names: WorkNames, title: str) -> ArtworkRecord:
     """Build an artwork record with only the fields that the wall uses."""
     return ArtworkRecord(
         id=row["id"],
         sha256=row["sha256"],
         relative_path=row["relative_path"],
-        title=row["title"],
+        title=title,
         artist=names.artist,
         year=row["year"],
         tags=tuple(names.tags),
@@ -132,17 +146,22 @@ def record_from_row(row: sqlite3.Row, names: WorkNames) -> ArtworkRecord:
     )
 
 
-def detail_from_row(row: sqlite3.Row, names: WorkNames) -> ArtworkRecord:
-    """Build an artwork record with everything but its places."""
-    return replace(
-        record_from_row(row, names),
-        description=row["description"],
+def detail_from_row(
+    row: sqlite3.Row,
+    names: WorkNames,
+    texts: Mapping[WorkPart, Texts],
+    language: str,
+) -> ArtworkRecord:
+    """Build an artwork record with everything but its places, with its texts as they
+    show in a language."""
+    record = replace(
+        record_from_row(row, names, title=""),
+        texts=texts,
         style=names.style,
         kind=row["kind"],
         folder_kind=row["folder_kind"],
         curation_status=row["curation_status"],
         match_not_confirmed=bool(row["match_not_confirmed"]),
-        curators_notes=row["curators_notes"],
         artwalls_notes=_decode_told(row["artwalls_notes"]),
         curator_steps=_decode_steps(row["curator_steps"]),
         curator_candidates=_decode_candidates(row["curator_candidates"]),
@@ -153,6 +172,6 @@ def detail_from_row(row: sqlite3.Row, names: WorkNames) -> ArtworkRecord:
         ),
         removed_tags=tuple(names.removed_tags),
         removed_collections=tuple(names.removed_collections),
-        title_from_name=bool(row["title_from_name"]),
         names_read=json.loads(row["names_read"]),
     )
+    return shown_in(record, language)

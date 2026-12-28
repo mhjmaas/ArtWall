@@ -18,10 +18,12 @@ def create_language_router(choice: LanguageChoice) -> APIRouter:
 
     @router.get("")
     def read() -> dict[str, Any]:
-        """Tell the chosen language, and those to choose from by their own names."""
+        """Tell the chosen language, those to choose from by their own names, and how many
+        works lack something in the chosen one."""
         return {
             "chosen": choice.get(),
             "offered": [{"code": code, "name": name} for code, name in OFFERED.items()],
+            "works_lacking": choice.lacking(),
         }
 
     @router.put("")

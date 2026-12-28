@@ -12,7 +12,6 @@ _ARTWORK_COLUMNS = """\
     id TEXT NOT NULL UNIQUE,
     sha256 TEXT NOT NULL,
     relative_path TEXT NOT NULL,
-    title TEXT NOT NULL,
     year INTEGER,
     favorite INTEGER NOT NULL,
     width INTEGER,
@@ -23,7 +22,8 @@ _ARTWORK_COLUMNS = """\
     modified_at REAL NOT NULL,
     catalog_order INTEGER NOT NULL DEFAULT 0,
     period TEXT NOT NULL,
-    -- Its title, to search in. The names of its artist are in entry_texts.
+    -- The title that it shows in English, to search in. The names of its artist are in
+    -- entry_texts.
     search_text TEXT NOT NULL,
     -- The names and folders of all its files, to search in too.
     search_paths TEXT NOT NULL DEFAULT '',
@@ -38,21 +38,20 @@ _ARTWORK_COLUMNS = """\
     match_not_confirmed INTEGER NOT NULL DEFAULT 0,
     -- Last, because filters and the wall do not read what is below.
     folder_kind TEXT NOT NULL,
-    -- Those of its fields, as a JSON object.
+    -- Those of its artist, year, style, and kind, as a JSON object. Those of its texts
+    -- are with them.
     origins TEXT NOT NULL,
-    curators_notes TEXT,
-    -- What Artwall tells below them, as a JSON list of codes.
+    -- What Artwall tells below the Curator's notes, as a JSON list of codes. A reason of
+    -- the Curator in them is an object with its words by language.
     artwalls_notes TEXT NOT NULL DEFAULT '[]',
     -- What the Curator's latest task on it did, as a JSON list of codes, or of
     -- sentences from before those.
     curator_steps TEXT NOT NULL DEFAULT '[]',
-    -- The results that the Curator considered without a match, as a JSON list.
+    -- The results that the Curator considered without a match, as a JSON list. Why each
+    -- is another work is an object with the words by language.
     curator_candidates TEXT NOT NULL DEFAULT '[]',
-    -- The title is only the name of a file, for want of a better one.
-    title_from_name INTEGER NOT NULL DEFAULT 0,
     -- The files whose names told the title, the artist, or the year, as a JSON object.
-    names_read TEXT NOT NULL DEFAULT '{}',
-    description TEXT"""
+    names_read TEXT NOT NULL DEFAULT '{}'"""
 
 TABLES = f"""
 CREATE TABLE IF NOT EXISTS artworks (
@@ -110,6 +109,27 @@ CREATE TABLE IF NOT EXISTS artwork_entries (
 ) WITHOUT ROWID;
 CREATE UNIQUE INDEX IF NOT EXISTS artwork_entries_entry
     ON artwork_entries (entry_id, taken_off, work);
+-- The titles, descriptions, and notes of every artwork, also of the missing ones, by its
+-- number and by language.
+CREATE TABLE IF NOT EXISTS artwork_texts (
+    work INTEGER NOT NULL,
+    -- "title", "description", or "notes", which are the Curator's.
+    part TEXT NOT NULL,
+    -- Its code, or "{NOT_KNOWN}" when it is not known.
+    language TEXT NOT NULL,
+    -- Empty where a user cleared it in this language.
+    text TEXT NOT NULL,
+    -- Who gave it, as JSON.
+    origin TEXT NOT NULL,
+    -- The language of the text that this is a translation of, if it is one.
+    made_from TEXT,
+    -- That text changed since, or this one is of an earlier match. Never for what a user
+    -- typed.
+    outdated INTEGER NOT NULL,
+    -- It is a title that is only the name of a file, for want of a better one.
+    from_name INTEGER NOT NULL,
+    PRIMARY KEY (work, part, language)
+) WITHOUT ROWID;
 -- The Artwork IDs from before files were changed, and from before copies were one
 -- artwork.
 CREATE TABLE IF NOT EXISTS former_ids (

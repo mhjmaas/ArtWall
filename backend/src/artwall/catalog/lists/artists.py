@@ -23,13 +23,18 @@ from artwall.core.text import tidy_name
 
 
 def spell_as_user(
-    connection: sqlite3.Connection, artwork_id: str, name: str | None, origin: Origin
+    connection: sqlite3.Connection,
+    artwork_id: str,
+    name: str | None,
+    origin: Origin,
+    *,
+    language: str,
 ) -> None:
     """Spell the artist of a work as a user just saved the name, typed or taken over from
     a source, when only the capitals differ. That goes for all works of the artist, and
-    before every other spelling."""
+    before every other spelling. The language is that of the form."""
     if name:
-        _spell(connection, artwork_id, tidy_name(name), origin, by_user=True)
+        _spell(connection, artwork_id, tidy_name(name), origin, typed_in=language)
 
 
 def spell_as_source(
@@ -39,7 +44,7 @@ def spell_as_source(
     capitals differ. A spelling of a user stays, and so does one that is not in capitals
     when the source has the name in capitals."""
     if name:
-        _spell(connection, artwork_id, tidy_name(name), origin, by_user=False)
+        _spell(connection, artwork_id, tidy_name(name), origin)
 
 
 def _spell(
@@ -48,8 +53,9 @@ def _spell(
     name: str,
     origin: Origin,
     *,
-    by_user: bool,
+    typed_in: str | None = None,
 ) -> None:
+    """Spell the artist of a work, as a user when that tells the language of the form."""
     artist_id, shown = connection.execute(
         "SELECT artist.id, name FROM artworks"
         " JOIN list_entries AS artist ON artist.id = artist_id"
@@ -61,7 +67,7 @@ def _spell(
     key = name_key(name)
     names = read_texts(connection, [artist_id])[artist_id].names
     same = {one: text for one, text in names.items() if name_key(text.text) == key}
-    if not by_user and (
+    if typed_in is None and (
         any(text.origin.type == "user" for text in same.values())
         or (is_shouted(name) and not is_shouted(shown))
     ):
@@ -74,7 +80,7 @@ def _spell(
         for language in same:
             changed = with_text(changed, language, given)
     else:
-        language = language_told(origin, chosen)
+        language = language_told(origin, typed_in or chosen)
         if language in same or language not in names:
             changed = with_text(changed, language, given)
         if text_to_show(changed, chosen) != name:

@@ -17,6 +17,7 @@ from support.list_requests import add, remove, rename
 from support.lookup_requests import find_bedroom
 from support.pictures_to_add import described, name_for, picture, save, saved, sent
 from support.told_codes import refused_fields
+from support.work_texts import titled
 
 USER = {"type": "user"}
 FILE = {"type": "file"}
@@ -131,6 +132,19 @@ def test_without_a_title_it_is_called_after_its_file(client: TestClient) -> None
     # Also when the title that was typed is the name of the file.
     typed = saved(client, sent(client, picture(), "Dusk.jpg")["id"], title="Dusk")
     assert typed["artwork"]["origins"]["title"] == USER
+
+
+def test_what_a_user_types_is_in_the_language_of_the_form(client: TestClient) -> None:
+    """What the picture told is in one that nobody knows, and stays below it."""
+    id = sent(client, described("At Sea", "Ada Painter"))["id"]
+    typed = {"title": "Op zee", "description": "Een vuurtoren.", "language": "nl"}
+
+    work = saved(client, id, **typed)["artwork"]
+
+    assert (work["title"], work["description"]) == ("Op zee", "Een vuurtoren.")
+    path = work["relative_path"]
+    assert titled(client, path) == {"nl": "Op zee", "und": "At Sea"}
+    assert work["texts"]["description"]["language"] == "nl"
 
 
 def test_reading_names_later_can_still_give_an_empty_title(client: TestClient) -> None:

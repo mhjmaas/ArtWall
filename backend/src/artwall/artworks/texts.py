@@ -20,17 +20,34 @@ class Text:
     made_from: str | None = None
     """The language of the text that this is a translation of."""
     outdated: bool = False
-    """The text that it was made from changed since."""
+    """The text that it was made from changed since, or it is of an earlier match."""
+    from_name: bool = False
+    """It is a title that is only the name of a file, for want of a better one."""
 
 
 Texts = Mapping[str, Text]
 """By the codes of their languages. An empty one was cleared in that language."""
 
 
+def language_shown(texts: Texts, chosen: str) -> str | None:
+    """Return the language of the text that shows, or None without any."""
+    return language_to_show({one: text.text for one, text in texts.items()}, chosen)
+
+
 def text_to_show(texts: Texts, chosen: str) -> str:
     """Return the text that shows, which is empty without any."""
-    language = language_to_show({one: text.text for one, text in texts.items()}, chosen)
+    language = language_shown(texts, chosen)
     return "" if language is None else texts[language].text
+
+
+def is_missing(texts: Texts, language: str) -> bool:
+    """Tell whether something has a text, but none in this language, or only an outdated
+    one. Where a user cleared it, it is not missing, and the name of a file is no text.
+    The catalog counts works by the same rule, in count_lacking."""
+    own = texts.get(language)
+    if own is not None and not own.outdated:
+        return False
+    return any(one.text and not one.from_name for one in texts.values())
 
 
 def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:
@@ -42,14 +59,43 @@ def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:
     }
 
 
+def with_shown(texts: Texts, chosen: str, language: str, text: Text) -> dict[str, Text]:
+    """Return the texts with one that has to show from now on, whatever its language is.
+
+    It takes the place of the text in the chosen language, and stands under its own
+    language. When it would not show there, or replace what a user typed in another
+    language, it stands under the chosen one."""
+    if language == chosen:
+        return with_text(texts, chosen, text)
+    there = texts.get(language)
+    if there and there.text and there.origin.type == "user":
+        return with_text(texts, chosen, text)
+    others = {
+        one: _without_original(other, chosen)
+        for one, other in texts.items()
+        if one != chosen
+    }
+    changed = with_text(others, language, text)
+    if language_shown(changed, chosen) != language:
+        return with_text(texts, chosen, text)
+    return changed
+
+
+def _without_original(text: Text, language: str) -> Text:
+    """Return a text after the one in a language is gone for another."""
+    if text.made_from != language or text.origin.type == "user":
+        return text
+    return replace(text, outdated=True)
+
+
 def _after(text: Text, before: Texts, now: Texts) -> Text:
     """Return a text after others changed: the one rule for what becomes outdated. That
     is a translation of which the original is another text now, and never what a user
-    typed."""
+    typed. One that was cleared says nothing else than its translation."""
     if text.made_from is None or text.origin.type == "user":
         return text
     original = now.get(text.made_from)
-    if original is None:
+    if original is None or not original.text:
         return text
     earlier = before.get(text.made_from)
     changed = earlier is None or earlier.text != original.text

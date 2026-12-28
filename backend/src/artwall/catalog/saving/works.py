@@ -64,13 +64,15 @@ def save_edit(
     row = find_row(connection, artwork_id)
     if row is None:
         return None
-    record = detailed_record(connection, row)
+    record = detailed_record(connection, row, edit.language)
     record = apply_edit(record, spelled_as_listed(connection, record, edit))
     add_to_lists(connection, record)
     update_record(connection, record)
     if "artist" in edit.changes:
         origin = record.origins.fields.get("artist", USER)
-        spell_as_user(connection, record.id, record.artist, origin)
+        spell_as_user(
+            connection, record.id, record.artist, origin, language=record.shown_in
+        )
     advance_snapshot(connection)
     tidy(connection, record.id)
     return read_artwork(connection, record.id)

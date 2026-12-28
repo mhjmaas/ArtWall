@@ -7,7 +7,9 @@ from typing import Literal
 
 from artwall.artworks.origins import FILE, Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import texts_of
 from artwall.catalog.saving.choices import Choices, Part
+from artwall.catalog.saving.texts import is_users_text
 
 Curated = Literal["curated", "unable-to-match"]
 # Why a field stays as it is: the Curator does not look at this part, the user filled
@@ -17,7 +19,9 @@ WhyItStays = Literal["not-looked-at", "user", "file", "not-missing", "no-match"]
 
 
 def is_users(record: ArtworkRecord, name: OriginField) -> bool:
-    """Tell whether the user filled in or cleared a field."""
+    """Tell whether the user filled in or cleared a field, in any language."""
+    if name == "title" or name == "description":
+        return is_users_text(record, name)
     origin = record.origins.fields.get(name)
     return origin is not None and origin.type == "user"
 
@@ -33,6 +37,8 @@ def is_a_source(origin: Origin) -> bool:
 
 
 def _missing(record: ArtworkRecord, name: OriginField) -> bool:
+    if name == "title" or name == "description":
+        return not any(one.text for one in texts_of(record, name).values())
     return getattr(record, name) in (None, "")
 
 

@@ -15,6 +15,7 @@ from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.origins import FILE, USER
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
+from artwall.artworks.work_texts import shown_in
 from artwall.catalog.file_names import is_reading
 from artwall.catalog.files.exceptions import (
     AlreadyThereError,
@@ -35,6 +36,7 @@ from artwall.catalog.folder_marks import (
     read_marks,
     set_mark,
 )
+from artwall.catalog.language import shown_language
 from artwall.catalog.lists.artists import spell_as_user
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.from_files import add_names_in_use, tags_following_lists
@@ -185,7 +187,7 @@ def _hang(
         work = _hang_again(connection, file, name, edit)
     if "artist" in edit.changes:
         origin = work.origins.fields.get("artist", USER)
-        spell_as_user(connection, work.id, work.artist, origin)
+        spell_as_user(connection, work.id, work.artist, origin, language=work.shown_in)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
     if work.curation_status == "not-curated" and was_started(connection):
@@ -205,7 +207,12 @@ def _hang_new(
     if edit.changes.get("kind") is None and mark is None:
         raise KindNotChosenError
     folder_kind = mark or UNMARKED_ROOT
-    work = replace(file.described_as(name), folder_kind=folder_kind, kind=folder_kind)
+    work = replace(
+        file.described_as(name),
+        folder_kind=folder_kind,
+        kind=folder_kind,
+        shown_in=edit.language or shown_language(connection),
+    )
     work = finished(with_changes(work, spelled_as_listed(connection, work, edit)))
     for tag in work.tags:
         if tag not in work.origins.tags:
@@ -230,6 +237,7 @@ def _hang_again(
 
     def change(before: ArtworkRecord) -> ArtworkRecord:
         nonlocal is_changed
+        before = shown_in(before, edit.language or before.shown_in)
         work = with_changes(before, spelled_as_listed(connection, before, edit))
         is_changed = work != before
         return finished(work) if is_changed else before

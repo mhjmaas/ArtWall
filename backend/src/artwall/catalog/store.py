@@ -7,6 +7,7 @@ from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+from artwall.art_root.file_names import title_fallback
 from artwall.art_root.known_files import KnownFiles
 from artwall.art_root.scanner import ImageFile
 from artwall.art_root.stored_records import StoredRecords, is_settled
@@ -190,7 +191,7 @@ class Catalog:
             connection.execute("BEGIN")
             scanned_at = committed_at(connection)
             rows = connection.execute(
-                "SELECT artworks.id, artworks.sha256, file.relative_path, title,"
+                "SELECT artworks.id, artworks.sha256, file.relative_path,"
                 " artist.name AS artist, year,"
                 " width, height, orientation, format, file.file_size, file.modified_at"
                 " FROM artwork_files AS file JOIN artworks ON artworks.id = artwork_id"
@@ -198,7 +199,12 @@ class Catalog:
                 " WHERE file.missing = 0"
             )
             return StoredRecords(
-                (ArtworkRecord(**row) for row in rows),
+                # What the catalog has of a work goes before this title, so that it only
+                # counts for one that was deleted meanwhile and is new again.
+                (
+                    ArtworkRecord(title=title_fallback(row["relative_path"]), **row)
+                    for row in rows
+                ),
                 scanned_at,
             )
 

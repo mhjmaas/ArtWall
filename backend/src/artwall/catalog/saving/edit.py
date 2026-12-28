@@ -18,15 +18,16 @@ from artwall.artworks.origins import (
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.spelling import by_shown_name, shown_names
+from artwall.catalog.saving.texts import TEXT_FIELDS, edited
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
 
-# The kind is not one of them, because it follows the folder until a user chose it.
+# The kind is not one of them, because it follows the folder until a user chose it, and
+# neither are those with a text for each language.
 _SINGLE_FIELDS: tuple[OriginField, ...] = tuple(
-    name for name in get_args(OriginField) if name != "kind"
+    name for name in get_args(OriginField) if name not in ("kind", *TEXT_FIELDS)
 )
 
 FIRST_YEAR, LAST_YEAR = 1, 2100
@@ -42,7 +43,8 @@ MAX_LENGTHS = {
 
 
 class EditedFields(TypedDict, total=False):
-    """New values. A field that is left out stays as it is, and None clears it."""
+    """New values. A field that is left out stays as it is, and None clears it, or an
+    empty title."""
 
     title: str
     artist: str | None
@@ -61,6 +63,8 @@ class ArtworkEdit:
 
     changes: EditedFields
     origins: Origins = field(default_factory=Origins)
+    language: str | None = None
+    """That of the form. Without one, it is the language of the catalog."""
 
 
 @dataclass(frozen=True)
@@ -114,9 +118,14 @@ def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
     """Return the artwork with what a user changed, and the origins of that.
 
     A value that is the same as before keeps its origin, unless the edit has another one
-    for it: it was found somewhere else then.
+    for it: it was found somewhere else then. The texts of the artwork have to show in
+    the language of the edit, which is where new ones are saved.
     """
     changes = edit.changes
+    for part in TEXT_FIELDS:
+        if part in changes:
+            found = edit.origins.fields.get(part)
+            record = edited(record, part, changes[part], found)
     values = {
         name: changes[name]
         for name in _SINGLE_FIELDS
@@ -181,14 +190,14 @@ def spelled_as_listed(
         origins = replace(
             origins, collections=by_shown_name(origins.collections, names)
         )
-    return ArtworkEdit(changes, origins)
+    return replace(edit, changes=changes, origins=origins)
 
 
 def add_to_lists(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
     """Give the style, tags, and collections of an artwork an entry in the lists.
 
     A user saved them, so those that are new are the user's. Only a name that the user
-    typed is in the language of the catalog.
+    typed is in the language of the form, in which the texts of the artwork show.
     """
     origins = record.origins
     new: list[tuple[ListName, str, Origin]] = [
@@ -200,13 +209,12 @@ def add_to_lists(connection: sqlite3.Connection, record: ArtworkRecord) -> None:
     ]
     if record.style:
         new.append(("style", record.style, origins.fields.get("style", FILE)))
-    language = shown_language(connection)
     for list_name, name, origin in new:
         add_entry(
             connection,
             list_name,
             name,
-            language=language if origin == USER else NOT_KNOWN,
+            language=record.shown_in if origin == USER else NOT_KNOWN,
             origin=origin,
             by_user=True,
         )

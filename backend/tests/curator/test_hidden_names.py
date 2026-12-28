@@ -15,10 +15,11 @@ from artwall.curator.task import Ways
 from support.client import rescan
 from support.copies import copy_to, missing
 from support.curator_runs import artwork_id, mark_folders
-from support.edit_requests import detail
+from support.edit_requests import detail, save
 from support.file_name_requests import switch
 from support.files import make_image
 from support.tool_answers import answers
+from support.work_texts import titled
 
 BEACH = "Downloads/Anna Secret - Private Beach (2020).png"
 SCAN = "Seascapes/IMG_1.png"
@@ -84,6 +85,19 @@ def test_it_gets_no_details_from_a_name_outside_the_art_folders(
     [found] = [one for one in told[1]["works"] if one["id"] == work]
     assert details_in(found) == details_in(told[2]) == ("IMG 1", None, None)
     assert told[2]["origins"]["artist"] is None
+
+
+def test_no_other_title_of_the_work_has_the_hidden_name_below_it(
+    client: TestClient, art_root: Path
+) -> None:
+    work = hang_beach(client, art_root, SCAN)
+    save(client, {"title": "Bathers", "artist": None}, BEACH)
+    assert titled(client, BEACH) == {"en": "Bathers", "und": "Private Beach"}
+
+    known = client.app.state.catalog.curators_art.find(work)  # type: ignore[attr-defined]
+
+    titles = {language: one.text for language, one in known.texts["title"].items()}
+    assert titles == {"en": "Bathers", "und": "IMG 1"}
 
 
 def test_it_gets_what_the_names_in_art_folders_tell_instead(

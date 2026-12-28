@@ -101,6 +101,9 @@ def _record(folder: Path) -> None:
             "collections": ["Top 10"],
         }
         save(client, details, SEA)
+        # From structure 21 on: a title in Dutch, and a description that is empty in it.
+        in_dutch = {"title": "Zee", "description": None, "language": "nl"}
+        save(client, in_dutch, SEA)
         works = client.get("/api/art").json()["items"]
         for one in works:
             if one["relative_path"] in (SKY, LENT_OUT):

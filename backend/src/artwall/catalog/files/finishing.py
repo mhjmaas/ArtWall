@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from artwall.art_root.file_names import title_fallback
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import titled_by_file, with_title_of_file
 
 
 def finished(work: ArtworkRecord) -> ArtworkRecord:
@@ -22,18 +23,17 @@ def _called_after_file(work: ArtworkRecord) -> ArtworkRecord:
     names_read = {
         field: path
         for field, path in work.names_read.items()
-        if field not in work.origins.fields
+        if (
+            titled_by_file(work)
+            if field == "title"
+            else field not in work.origins.fields
+        )
     }
-    if work.title:
-        return replace(work, names_read=names_read)
-    if "title" not in work.origins.fields:
+    if not work.title:
         names_read["title"] = work.relative_path
-    return replace(
-        work,
-        title=title_fallback(work.relative_path),
-        title_from_name=True,
-        names_read=names_read,
-    )
+        name = title_fallback(work.relative_path)
+        work = with_title_of_file(work, name, is_name=True)
+    return replace(work, names_read=names_read)
 
 
 def _is_all_filled_in(work: ArtworkRecord) -> bool:

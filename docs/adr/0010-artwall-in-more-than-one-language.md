@@ -80,6 +80,21 @@ Each name of an entry, and each sentence about what belongs there, is a row by e
 - **Two entries can show the same name**, when a translation of one is the name of another. Artwall never combines them by itself. A work or a saved search that is stored again keeps the entries that it has, also when the name alone would mean the other one.
 - **What the Curator suggested** is in the language that is chosen when the user adds it, because the user read it there.
 
+## The texts of a work
+
+The title, the description, and the Curator's notes of a work are rows by work and language in `artwork_texts` (structure 21), with the same facts as the names of entries. The year and the kind have one value. The rows have the number of the work, so they stay where they are when its file changes, goes missing, or returns.
+
+- **Each detail looks for its own text**, by the one rule for what shows. So a Dutch title can hang above an English description. What shows is worked out while reading, and a switch writes no work.
+- **What a user types is in the language of the form**, which the request to save can tell. What a user leaves alone is not saved, or it would count as a text in that language and never be translated.
+- **An emptied description stays empty in that language.** A text of which the language is not known goes completely, because nobody can tell where else it was meant to stay. An emptied title shows the next one, and the only title cannot be emptied. The name of a file is no title for this.
+- **Nothing that a user typed is replaced by a text for another language**, also not when that is taken from a source. Then the text of the source stands under the language of the form.
+- **"Not known" stays below what a user types.** An older title that is probably English shows no more once there is a Dutch one, but it is kept until somebody tells its language. Guessing that it is English would be wrong for everybody who typed Dutch into an Artwall that only spoke English.
+- **The same text is stored twice** when it is right in two languages, such as "Mona Lisa", and not once with a mark that it counts for both. That is simpler, most people keep one language, and a copy becomes outdated by the rule for every translation.
+- **Another match makes the texts of the old one outdated**, and the notes in other languages with every run. A text goes when it would hide that of the new match in every language: an English one below which a title from somebody's own source would never show.
+- **The short reasons of the Curator** have their words by language inside the codes and the results that they belong to, and not in rows. They are replaced as a whole with each run, so they need no origin and are never outdated.
+- **The text to search in** has the title that shows in English, whatever the chosen language is, because a switch writes no work.
+- **The upgrade guesses only where it is nearly sure:** what the Curator wrote and what English sources gave is English, and a text from Wikipedia has the language of its link. What was typed, or came from a file or any other source, is not known. A description that was emptied counts as empty in English, because that was the language of Artwall.
+
 ## Considered options
 
 - **Working out in every query which name shows**, in place of storing it with the entry. Every place that reads, sorts, or counts names would need the rule, to save a switch 2 ms.

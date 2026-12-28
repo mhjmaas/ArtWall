@@ -31,11 +31,13 @@ def checked_details(
     details = validated(
         DetailsInput, payload, context=Terms(stored, title_may_be_empty)
     )
-    changes: EditedFields = details.model_dump(exclude_unset=True, exclude={"found"})
+    changes: EditedFields = details.model_dump(
+        exclude_unset=True, exclude={"found", "language"}
+    )
     found = FoundValues(details.found, recent, catalog.get)
     if details.style and (stored is None or details.style != stored.style):
         changes["style"] = _accepted_style(catalog, found, details)
-    return ArtworkEdit(changes, found.origins(changes))
+    return ArtworkEdit(changes, found.origins(changes), details.language)
 
 
 def _accepted_style(catalog: Catalog, found: FoundValues, details: DetailsInput) -> str:

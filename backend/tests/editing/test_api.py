@@ -60,8 +60,11 @@ def test_each_field_is_saved_with_the_user_as_its_origin(
     """What was not sent stays, and the artwork counts as checked."""
     before = detail(client)
     after = save(client, {field: value})
+    # In which language it was saved is told beside it.
+    texts = {**before["texts"], field: after["texts"].get(field)}
     assert after == {
         **before,
+        "texts": {part: one for part, one in texts.items() if one},
         field: stored,
         "curation_status": "checked-by-you",
         "origins": {**before["origins"], field: USER},

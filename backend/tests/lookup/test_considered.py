@@ -43,7 +43,7 @@ def considered(
                         tags=("beds",),
                         picture=f"{museum.base}{PICTURE_PATH}",
                         link="https://museum.example/works/28560",
-                        why="Another room",
+                        why={"en": "Another room"},
                     ),
                     **changes,
                 ),

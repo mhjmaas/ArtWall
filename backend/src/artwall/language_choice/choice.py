@@ -28,6 +28,10 @@ class LanguageChoice:
         """Return the language that everything shows in."""
         return self._catalog.shown().language
 
+    def lacking(self) -> int:
+        """Return how many works lack a text in this language."""
+        return self._catalog.lacking()
+
     def choose(self, language: str) -> None:
         """Switch to one of the languages that are offered, for everybody."""
         self._switch(language, partial(self._store.keep, language))

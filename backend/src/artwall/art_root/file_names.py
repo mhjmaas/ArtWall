@@ -9,6 +9,7 @@ from pathlib import PurePosixPath
 
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import with_title_of_file
 
 SUPPORTED_EXTENSIONS = frozenset(
     {".bmp", ".gif", ".jpeg", ".jpg", ".png", ".tif", ".tiff", ".webp"}
@@ -105,10 +106,11 @@ def with_named_details(
         for field, lacks in lacking.items()
         if lacks and field not in record.origins.fields
     }
+    if "title" in found:
+        record = with_title_of_file(record, named.title, is_name=False)
     return replace(
         record,
-        **found,
-        title_from_name=record.title_from_name and "title" not in found,
+        **{field: value for field, value in found.items() if field != "title"},
         names_read={
             **record.names_read,
             **{field: named.read_from[field] for field in found if found[field]},

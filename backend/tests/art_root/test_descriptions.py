@@ -5,13 +5,13 @@ from __future__ import annotations
 import json
 import logging
 import os
-import sqlite3
 from pathlib import Path
 from typing import Any
 
 import pytest
 
 from support.client import ClientFactory, wait_for_scan_status
+from support.edit_requests import save
 from support.files import make_image
 
 # isort: split
@@ -136,16 +136,13 @@ def test_catalog_stays_writable_while_a_scan_reads_sidecars(
 
 
 def test_rescans_do_not_refill_a_cleared_description(
-    settings: Settings, art_root: Path, client_factory: ClientFactory
+    art_root: Path, client_factory: ClientFactory
 ) -> None:
     """Clearing a description lasts, even when the sidecar still has one."""
     _write_sidecar(art_root, SUNSET, description="Imported")
     with client_factory() as client:
         assert _detail(client, SUNSET)["description"] == "Imported"
-    with sqlite3.connect(settings.data_dir / "catalog.sqlite3") as connection:
-        connection.execute(
-            "UPDATE artworks SET description = NULL WHERE relative_path = ?", (SUNSET,)
-        )
+        save(client, {"description": None}, SUNSET)
 
     make_image(art_root / SUNSET, (9, 8, 7))
     with client_factory() as client:

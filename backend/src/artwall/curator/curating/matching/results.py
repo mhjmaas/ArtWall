@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from artwall.artworks.origins import Origin, OriginField
+from artwall.artworks.reasons import in_language
 from artwall.artworks.record import Candidate
 from artwall.catalog.saving.curation import Value
 from artwall.curator.curating.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain
@@ -13,6 +14,7 @@ from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
+from artwall.languages.offered import ENGLISH
 from artwall.lookup.recent_results import FoundResult
 
 NOT_FOUND = (
@@ -71,8 +73,9 @@ def considered_in(
     return tuple(results), LEFT_OUT.format(number=unread, names=names, them=them)
 
 
-def candidate(found: FoundResult, why: str = "") -> Candidate:
-    """Return a result as the catalog keeps it, with why it is not the same work."""
+def candidate(found: FoundResult, why: str = "", language: str = ENGLISH) -> Candidate:
+    """Return a result as the catalog keeps it, with why it is not the same work, in the
+    language in which the Curator writes."""
     result = found.result
     return Candidate(
         source_id=found.source.id,
@@ -85,7 +88,7 @@ def candidate(found: FoundResult, why: str = "") -> Candidate:
         tags=result.tags,
         picture=result.picture,
         link=result.link,
-        why=why,
+        why=in_language(why, language),
         details_id=result.details_id,
         picture_not_shared=result.picture_not_shared,
     )

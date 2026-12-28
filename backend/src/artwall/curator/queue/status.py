@@ -7,6 +7,7 @@ from dataclasses import asdict
 from datetime import date
 from typing import Any, Literal
 
+from artwall.artworks.reasons import as_told
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.core.codes import ToldCode, told
@@ -54,7 +55,9 @@ def finished_work(
         "style": record.style,
         "status": record.curation_status,
         "notes": None if gave_up else record.curators_notes,
-        "artwalls_notes": [gave_up] if gave_up else list(record.artwalls_notes),
+        "artwalls_notes": [gave_up]
+        if gave_up
+        else [as_told(one, record.shown_in) for one in record.artwalls_notes],
     }
 
 

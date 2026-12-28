@@ -35,6 +35,7 @@ from artwall.catalog.snapshot import (
     stage_records,
 )
 from artwall.catalog.wall.order import hang_in_order
+from artwall.catalog.work_texts import copy_texts, store_texts
 
 
 def publish_scan(
@@ -70,8 +71,10 @@ def publish_scan(
     follow_missing(connection, matches)
     publish_staged_records(connection)
     copy_names(connection, staged.copied)
+    copy_texts(connection, staged.copied)
     ids = EntryIds(connection, find=NamesFromFiles(connection).find)
     store_names(connection, staged.new, ids)
+    store_texts(connection, staged.new)
     store_files(connection, [*_present(records), *matches.missing])
     hang_in_order(connection)
     note_commit(connection)

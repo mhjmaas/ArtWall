@@ -14,6 +14,7 @@ from artwall.catalog.files.table import StoredFile, add_files
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import find_or_add_in_row, next_number, update_names
 from artwall.catalog.records import delete_works
+from artwall.catalog.work_texts import update_texts
 
 
 def hang(
@@ -25,7 +26,10 @@ def hang(
     """Add a work with its only file, and the mark that this has by its folder. One that
     the catalog knew before keeps its number, and the entries that it had."""
     rank = _make_room(connection, work.relative_path)
-    number, ids = known or (next_number(connection), EntryIds(connection))
+    number, ids = known or (
+        next_number(connection),
+        EntryIds(connection, language=work.shown_in),
+    )
     values = {
         **row_from_record(work, find_or_add_in_row(work, ids)),
         "number": number,
@@ -38,6 +42,7 @@ def hang(
         values,
     )
     update_names(connection, number, work, ids)
+    update_texts(connection, number, work)
     file = StoredFile(
         artwork_id=work.id,
         relative_path=work.relative_path,

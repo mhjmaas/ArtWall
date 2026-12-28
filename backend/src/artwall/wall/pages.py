@@ -7,7 +7,9 @@ from typing import Any
 from urllib.parse import urlencode
 
 from artwall.artworks.origins import FILE, NameOrigins, OriginField
-from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.reasons import as_told, reason_to_show
+from artwall.artworks.record import ArtworkRecord, WorkPart
+from artwall.artworks.work_texts import WORK_PARTS, lacks, shown_of, texts_of
 from artwall.catalog.filters.options import FilterOptions
 from artwall.catalog.store import CatalogPage, RandomChoice
 from artwall.core.addresses import to_address
@@ -43,7 +45,9 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "curation_status": record.curation_status,
         "match_not_confirmed": record.match_not_confirmed,
         "curators_notes": record.curators_notes,
-        "artwalls_notes": list(record.artwalls_notes),
+        "artwalls_notes": [
+            as_told(one, record.shown_in) for one in record.artwalls_notes
+        ],
         "curator_steps": list(record.curator_steps),
         "curator_candidates": [
             {
@@ -52,13 +56,31 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
                 "artist": one.artist,
                 "year": one.year,
                 "link": one.link,
-                "why": one.why,
+                "why": reason_to_show(one.why, record.shown_in),
             }
             for one in record.curator_candidates
         ],
         "origins": origins_payload(record),
+        "texts": {part: _text_payload(record, part) for part in WORK_PARTS},
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
+    }
+
+
+def _text_payload(record: ArtworkRecord, part: WorkPart) -> dict[str, Any]:
+    """Tell about the text of a detail that shows: its language, which others have one,
+    and whether it is missing in the one that Artwall is in."""
+    texts = texts_of(record, part)
+    shown = shown_of(part, texts, record.shown_in)
+    language = None if shown is None else shown.language
+    return {
+        "language": language,
+        "others": sorted(
+            one for one, text in texts.items() if text.text and one != language
+        ),
+        "made_from": None if shown is None else shown.text.made_from,
+        "outdated": shown is not None and shown.text.outdated,
+        "missing": lacks(record, part),
     }
 
 

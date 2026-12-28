@@ -9,6 +9,7 @@ from dataclasses import replace
 from artwall.art_root.file_names import NamedWork, read_file_names, title_fallback
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
+from artwall.artworks.work_texts import titled_by_file, with_title_of_file
 from artwall.catalog.files.folders import parent_of
 
 MarkIn = Callable[[str], ArtworkKind | None]
@@ -31,8 +32,12 @@ def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:
         path = record.names_read.get(field)
         return (
             path is None
-            # Somebody filled it in since.
-            or field in record.origins.fields
+            # Somebody filled it in since. The title of the file is there below another.
+            or (
+                not titled_by_file(record)
+                if field == "title"
+                else field in record.origins.fields
+            )
             or path in paths
             or mark_in(parent_of(path)) == "art"
         )
@@ -50,8 +55,9 @@ def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:
 
 
 def _with_title(record: ArtworkRecord, told: NamedWork | None) -> ArtworkRecord:
-    """Return a work with the title that the names of its known files tell."""
+    """Return a work with the title that the names of its known files tell, in place of
+    that of its file."""
     if told is not None:
-        return replace(record, title=told.title, title_from_name=False)
+        return with_title_of_file(record, told.title, is_name=False)
     first = title_fallback(record.relative_path) if record.places else ""
-    return replace(record, title=first, title_from_name=True)
+    return with_title_of_file(record, first, is_name=True)

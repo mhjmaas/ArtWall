@@ -8,9 +8,12 @@ from typing import get_args
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
+from artwall.artworks.work_texts import shown_in
 from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR, MAX_LENGTHS
+from artwall.catalog.saving.texts import has_another_title
 from artwall.core.codes import told
 from artwall.core.form_input import problem, tidy_text
+from artwall.languages.offered import OFFERED
 from artwall.lookup.found_values import FoundInput
 
 MAX_NAMES = 100
@@ -22,6 +25,14 @@ class Terms:
 
     stored: ArtworkRecord | None
     title_may_be_empty: bool
+
+    def accepts_no_title(self, language: str | None) -> bool:
+        """Tell whether the title can be cleared in the language of the form. The only
+        one cannot, unless the work can be called after its file."""
+        if self.title_may_be_empty or self.stored is None:
+            return self.title_may_be_empty
+        stored = shown_in(self.stored, language or self.stored.shown_in)
+        return has_another_title(stored)
 
     def kept_names(self, field: str) -> tuple[str, ...]:
         """Return the tags or collections that are there already."""
@@ -35,6 +46,9 @@ class DetailsInput(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    # That of the form. Without it, it is the chosen one. It is first, because the check
+    # of the title needs it.
+    language: str | None = None
     title: str = ""
     artist: str | None = None
     year: int | None = None
@@ -55,12 +69,19 @@ class DetailsInput(BaseModel):
             if field != "title":
                 return None
             terms: Terms = info.context
-            if not terms.title_may_be_empty:
+            if not terms.accepts_no_title(info.data.get("language")):
                 raise problem(told("title-missing"))
         limit = MAX_LENGTHS.get(field)
         if limit and len(text) > limit:
             raise problem(told("text-too-long", most=limit))
         return text
+
+    @field_validator("language")
+    @classmethod
+    def _check_language(cls, value: str | None) -> str | None:
+        if value is not None and value not in OFFERED:
+            raise problem(told("language-not-offered"))
+        return value
 
     @field_validator("year", mode="before")
     @classmethod

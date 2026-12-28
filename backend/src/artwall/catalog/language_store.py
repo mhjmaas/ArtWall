@@ -1,4 +1,5 @@
-"""Reading and switching the language of the catalog, in its database."""
+"""Reading and switching the language of the catalog, in its database, and how many works
+lack a text in it."""
 
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ from artwall.catalog.language import set_shown_language, shown_language
 from artwall.catalog.lists.texts import show_texts
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot, snapshot_version
+from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.work_texts import count_lacking
 from artwall.core.database import connect_database
 from artwall.languages.offered import ENGLISH
 
@@ -32,6 +35,7 @@ class CatalogLanguage:
     def __init__(self, data_dir: Path) -> None:
         self.data_dir = data_dir
         self.db_path = data_dir / "catalog.sqlite3"
+        self._lacking = SnapshotCache(count_lacking)
 
     def shown(self) -> ShownLanguage:
         """Return the language, with the snapshot that it is of."""
@@ -42,9 +46,17 @@ class CatalogLanguage:
                 snapshot_version(connection), shown_language(connection)
             )
 
+    def lacking(self) -> int:
+        """Return how many works lack a text in the language, while they have one."""
+        initialize_database(self.data_dir, self.db_path)
+        with connect_database(self.data_dir, self.db_path) as connection:
+            connection.execute("BEGIN")
+            return self._lacking.read(connection)
+
     def show_in(self, language: str, keep: Callable[[], None] = lambda: None) -> bool:
-        """Show all names in a language, as a new snapshot, and tell whether that is
-        another one than before. No work is written, because works point to entries.
+        """Show all names and texts in a language, as a new snapshot, and tell whether
+        that is another one than before. No work is written: works point to entries, and
+        what shows of their texts is worked out while reading.
 
         The choice is kept in the same turn. When that fails, nothing changes."""
         initialize_database(self.data_dir, self.db_path)

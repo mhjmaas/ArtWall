@@ -9,7 +9,9 @@ from typing import TypedDict
 
 from artwall.artworks.periods import period_of
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import texts_of, title_to_show
 from artwall.core.text import tidy_name
+from artwall.languages.offered import ENGLISH
 
 # Letters with a stroke, and joined ones, do not come apart into a letter and a mark.
 _PLAIN_LETTERS = str.maketrans(
@@ -57,8 +59,12 @@ def search_paths(relative_paths: Iterable[str]) -> str:
 
 
 def search_columns(record: ArtworkRecord) -> SearchColumns:
-    """Derive the columns that every write of an artwork's metadata has to include."""
+    """Derive the columns that every write of an artwork's metadata has to include.
+
+    A switch of the language writes no work, so the title to search in is the one that
+    shows in English, whatever the chosen language is."""
+    title = title_to_show(texts_of(record, "title"), ENGLISH)
     return SearchColumns(
         period=period_of(record.year),
-        search_text=search_line(record.title),
+        search_text=search_line(title),
     )

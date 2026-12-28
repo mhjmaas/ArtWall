@@ -137,7 +137,8 @@ def next_number(connection: sqlite3.Connection) -> int:
     highest: int = connection.execute(
         "SELECT max((SELECT coalesce(max(number), 0) FROM artworks),"
         " (SELECT coalesce(max(number), 0) FROM missing_artworks),"
-        " (SELECT coalesce(max(work), 0) FROM artwork_entries))"
+        " (SELECT coalesce(max(work), 0) FROM artwork_entries),"
+        " (SELECT coalesce(max(work), 0) FROM artwork_texts))"
     ).fetchone()[0]
     return highest + 1
 

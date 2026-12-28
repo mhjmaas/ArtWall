@@ -95,7 +95,7 @@ def bring_back(
     names_read = matches.follow_names(stored.names_read)
     work = change(merge_record(replace(stored, names_read=names_read), found))
     number = number_of(connection, work.id)
-    known = (number, EntryIds.of_work(connection, number))
+    known = (number, EntryIds.of_work(connection, number, work.shown_in))
     follow_missing(connection, matches)
     take_off(connection, work.id)
     # Those of a work that went on with other content while they were away.
