@@ -20,15 +20,22 @@ export interface LinkWords {
   help?: boolean;
 }
 
+type Code = ReturnType<typeof frameProblemCode>;
+
 /** What asking on the TV once more helps with. */
-const ASKS_AGAIN = [
+const ASKS_AGAIN: Code[] = [
   "connecting-denied",
   "connecting-unanswered",
   "frame-refuses-art",
 ];
 const NO_ADDRESS = "tv-address-not-accepted";
 const TWICE = "tv-connected-already";
-const WRONG = [NO_ADDRESS, "nothing-at-address", "tv-is-no-frame", TWICE];
+const WRONG: Code[] = [
+  NO_ADDRESS,
+  "nothing-at-address",
+  "tv-is-no-frame",
+  TWICE,
+];
 
 export function linkWords(
   step: LinkStep,
@@ -41,7 +48,7 @@ export function linkWords(
 
   const problemWords = (error: Error): LinkWords => {
     const { title, advice } = frameProblem(error, shared);
-    const code = frameProblemCode(error) ?? "";
+    const code = frameProblemCode(error);
     const words: LinkWords = { state: "trouble", title, more: advice };
     if (ASKS_AGAIN.includes(code)) {
       return { ...words, action: askAgain };

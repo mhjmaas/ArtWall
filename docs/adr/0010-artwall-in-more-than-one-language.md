@@ -13,6 +13,7 @@ Artwall has typed messages of its own, without a library.
 - `lib/language/writing.ts` wraps the browser's `Intl` for numbers, plurals, times, days, and lists. English is `en-GB`.
 - A sentence is written whole for each language. A template with places to fill in cannot say "uit de jaren 1880" and "van vóór 1600" in one heading, and a function can. The headings get the filters as data (`lib/headingFilters.ts`), and each language makes its own title and the line below it.
 - Components get their messages through a React context, so everything follows a switch at once. A module without React gets them passed in. An error is kept as an error and gets its words when it shows, so that it follows too.
+- What goes wrong can have a heading: a title, what to do about it, sometimes a soft note, and one sentence for where there is no room for a heading. `titled` of `writing.ts` makes that sentence unless a message has its own. The words of a code can be this too, so that a problem has the same words in a box, under a field, and in a line.
 - All languages are in the page. The page starts in the language that its `<html lang>` names, which also tells the browser and screen readers.
 
 ## Codes in place of sentences
@@ -21,6 +22,8 @@ The server sends and stores what it tells a user as a code with values, `{"code"
 
 - `backend/src/artwall/core/codes.json` lists every code with its values, each with an example that tells what kind of value it is. The codes stand in groups, so that the words of each can have a file of their own. The server refuses to tell anything else, and the browser's words have the type of that list. So a code without words fails the type check.
 - A code is never removed once it was released, and never gets another meaning or other values, because a catalog can have it. A release records its codes in `backend/tests/core/codes/`, as each structure of the catalog is recorded ([ADR 5](0005-updates-keep-the-users-data.md)), and a test compares them.
+- What tells a refusal by Artwall from an answer of a proxy is that it has a code, for requests that something in between can answer, as when a picture is sent.
+- A name that comes from somewhere else in one language has words for what that calls it, and else stays as it is told. So a mat has a name for the ID that the TV gives it, and one that Artwall does not know keeps the word of the TV.
 - What filters and groups works without being a name of a user's is a code too: the periods, the Favorites, and the works without an artist, a style, a year, a tag, or a collection. An artist can have any name, so an address has `~none` for the works without one, and `~~` before a name that would mean something else. The words that addresses had before stay readable for good, on the server and in the browser.
 - The logs, and what Artwall tells the Curator's model, stay in English.
 

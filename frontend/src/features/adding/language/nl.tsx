@@ -1,7 +1,23 @@
+import { called } from "@/lib/language/labels/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { ago, number } = dutch;
+const { ago, number, titled } = dutch;
+
+const notArrived = "De afbeelding is niet aangekomen";
+const failed =
+  "Er ging iets mis in Artwall. Misschien staat er meer in het logboek van Artwall.";
+const noAnswer =
+  "Artwall geeft geen antwoord. Kijk of Artwall aan staat en of dit apparaat op je netwerk zit.";
+
+const leftOut = {
+  date: "De datum van de foto gaat niet mee.",
+  place: "De plaats van de foto gaat niet mee.",
+  both: "De datum en de plaats van de foto gaan niet mee.",
+};
+
+const allow =
+  "Geef de gebruiker die Artwall uitvoert toestemming om in de map te schrijven.";
 
 export const nl: typeof en = {
   picture: "Je afbeelding",
@@ -22,8 +38,7 @@ export const nl: typeof en = {
   edit: "Bewerken",
   notAdded: "Nog niet toegevoegd.",
   noAnswerYet: "Nog geen antwoord.",
-  noAnswer:
-    "Artwall geeft geen antwoord. Kijk of Artwall aan staat en of dit apparaat op je netwerk zit.",
+  noAnswer,
   choosing: {
     action: "Afbeelding kiezen",
     text: "Kies de afbeelding die je wilt toevoegen.",
@@ -55,40 +70,48 @@ export const nl: typeof en = {
     title: "Opgeslagen als",
     whole: (width, height) =>
       `Je eigen bestand, onveranderd, met ${number(width)} × ${number(height)} pixels.`,
-    crop: (width, height) =>
-      `Een nieuwe JPEG van ${number(width)} × ${number(height)} pixels.`,
-    leavesOut: {
-      date: "De datum van de foto gaat niet mee.",
-      place: "De plaats van de foto gaat niet mee.",
-      both: "De datum en de plaats van de foto gaan niet mee.",
-    },
+    crop: (width, height, without) =>
+      [
+        `Een nieuwe JPEG van ${number(width)} × ${number(height)} pixels.`,
+        without && leftOut[without],
+      ]
+        .filter(Boolean)
+        .join(" "),
     numbered:
       "Een andere afbeelding in deze map heet al zo, dus deze krijgt een nummer.",
   },
   kind: {
-    missing:
-      "Kies wat deze afbeelding is. De map is nog door niemand gemarkeerd.",
     unmarked:
       "Deze map is nog door niemand gemarkeerd, dus zeg wat deze afbeelding is.",
     ownOnly: "Dit geldt alleen voor deze afbeelding. De map blijft ongemarkeerd.",
     leftAlone: "Het is geen kunst, dus de Curator doet er niets mee.",
-    earlier: {
-      "ai-image": "Een AI-afbeelding, vanwege de map waar het eerst in zat.",
-      other: "Geen kunst, vanwege de map waar het eerst in zat.",
-    },
-    curatorLeaves: "De Curator doet er niets mee.",
+    earlier: (kind, hasCurator) =>
+      [
+        kind === "ai-image"
+          ? "Een AI-afbeelding, vanwege de map waar het eerst in zat."
+          : "Geen kunst, vanwege de map waar het eerst in zat.",
+        hasCurator && "De Curator doet er niets mee.",
+      ]
+        .filter(Boolean)
+        .join(" "),
   },
   problem: {
-    failed: "Er ging iets mis in Artwall. Misschien staat er meer in het logboek.",
-    notArrived: "De afbeelding is niet aangekomen",
-    notArrivedWithoutAnswer:
-      "De afbeelding is niet aangekomen, omdat Artwall geen antwoord geeft. Kijk of Artwall aan staat en of dit apparaat op je netwerk zit.",
-    heldBack: (megabytes) =>
-      `Iets tussen deze browser en Artwall, zoals een proxy, laat een bestand van ${number(megabytes)} MB niet door. Sta daar grotere bestanden toe, of kies een kleiner bestand.`,
-    sentAway: {
+    failed,
+    notArrived: titled({ title: notArrived, advice: failed }),
+    notArrivedWithoutAnswer: titled({
+      title: notArrived,
+      advice: noAnswer,
+      sentence:
+        "De afbeelding is niet aangekomen, omdat Artwall geen antwoord geeft. Kijk of Artwall aan staat en of dit apparaat op je netwerk zit.",
+    }),
+    heldBack: (megabytes) => {
+      const advice = `Iets tussen deze browser en Artwall, zoals een proxy, laat een bestand van ${number(megabytes)} MB niet door. Sta daar grotere bestanden toe, of kies een kleiner bestand.`;
+      return titled({ title: notArrived, advice, sentence: advice });
+    },
+    sentAway: titled({
       title: "Artwall heeft deze afbeelding niet meer",
       advice: "Kies de afbeelding opnieuw. Wat je invulde, staat er nog.",
-    },
+    }),
     maybeSaved:
       "De verbinding viel weg voordat Artwall kon antwoorden, dus misschien hangt de afbeelding al aan je muur. Probeer het opnieuw: Artwall voegt nooit iets dubbel toe.",
     turnedSince:
@@ -114,16 +137,13 @@ export const nl: typeof en = {
   readOnly: {
     title: "Artwall kan je kunstmap alleen lezen",
     text: "Artwall kan pas afbeeldingen toevoegen als het daar ook mag schrijven.",
-    allow:
-      "Geef de gebruiker die Artwall uitvoert toestemming om in de map te schrijven.",
     inHomeAssistant: (setting) => (
       <>
-        Zet in Home Assistant {setting("Alleen-lezen")} uit voor de opslag met je
+        {allow} Zet in Home Assistant {setting("Alleen-lezen")} uit voor de opslag met je
         kunst, en start Artwall opnieuw.
       </>
     ),
-    inDocker:
-      "Haal in Docker ook “read_only” of “readonly” weg bij de kunstmap, en start Artwall opnieuw.",
+    inDocker: `${allow} Haal in Docker ook “read_only” of “readonly” weg bij de kunstmap, en start Artwall opnieuw.`,
   },
   dropping: {
     title: "Laat los om dit aan je muur toe te voegen",
@@ -134,9 +154,9 @@ export const nl: typeof en = {
     already: "Dit was al toegevoegd",
     beforeLostAnswer: "Net voordat de verbinding wegviel.",
     returned: (folder) =>
-      `Het is terug, in ${folder ? `“${folder}”` : "je kunstmap"}`,
+      `Het is terug, in ${called(folder)}`,
     to: (folder) =>
-      `Toegevoegd aan ${folder ? `“${folder}”` : "je kunstmap"}`,
+      `Toegevoegd aan ${called(folder)}`,
     waits: "De Curator bekijkt het binnenkort.",
   },
 };

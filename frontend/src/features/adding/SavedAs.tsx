@@ -2,7 +2,7 @@ import { useId, type Ref } from "react";
 import type { Size } from "@/features/adding/crop/geometry";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
-import { messages, type AddingWords } from "./language/messages";
+import { messages } from "./language/messages";
 import type { PictureToAdd } from "./pictureToAdd";
 import { pictureProblemWords } from "./problems";
 import type { NewWork } from "./useNewWork";
@@ -11,18 +11,12 @@ import { savingProblemWords } from "./savingProblems";
 import { useNameToGet } from "./useNameToGet";
 import Wrong from "./Wrong";
 
-/** Say what a crop is saved as, and what it leaves out of the photo. */
-function cropWords(
-  { width, height }: Size,
-  { hasDate, hasPlace }: PictureToAdd,
-  { crop, leavesOut }: AddingWords["savedAs"],
-): string {
-  const made = crop(width, height);
-  if (!hasDate && !hasPlace) {
-    return made;
+/** What a crop leaves out of the photo, which is never in a new file. */
+function leftOutOf({ hasDate, hasPlace }: PictureToAdd) {
+  if (hasDate && hasPlace) {
+    return "both";
   }
-  const left = hasDate && hasPlace ? "both" : hasDate ? "date" : "place";
-  return `${made} ${leavesOut[left]}`;
+  return hasDate ? "date" : hasPlace ? "place" : null;
 }
 
 interface SavedAsProps {
@@ -85,7 +79,7 @@ export default function SavedAs({
         shown && (
           <p className="adding-say">
             {crop
-              ? cropWords(crop, picture, words.savedAs)
+              ? words.savedAs.crop(crop.width, crop.height, leftOutOf(picture))
               : words.savedAs.whole(shown.width, shown.height)}
           </p>
         )

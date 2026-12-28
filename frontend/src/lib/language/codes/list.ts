@@ -3,6 +3,7 @@
 
 import LIST from "@artwall/codes.json";
 import { isRecord } from "@/lib/guards";
+import type { WordsWithTitle } from "@/lib/language/writing";
 
 type Groups = typeof LIST;
 type Group = keyof Groups;
@@ -14,19 +15,7 @@ export type ToldCode = {
   }[keyof Groups[G]];
 }[Group];
 
-/** The words of a code that the page can show with a heading. */
-export interface WordsWithTitle {
-  title: string;
-  /** What to do about it. */
-  advice: string;
-  /** Said softly after the advice. */
-  note?: string;
-  /** All of it, for where there is no heading. Without it, that is the title and the
-   * advice. */
-  sentence?: string;
-}
-
-/** The words of a code, which are whole sentences either way. */
+/** The words of a code: a text, or those that the page can show with a heading. */
 export type Words = string | WordsWithTitle;
 
 /** The words for every code of a group. Those with values are made of them. */
@@ -87,9 +76,7 @@ function wordsOf(told: ToldCode, words: CodeWords): Words {
 /** What a code says, for where there is no heading. */
 export function codeWords(told: ToldCode, words: CodeWords): string {
   const found = wordsOf(told, words);
-  return typeof found === "string"
-    ? found
-    : (found.sentence ?? `${found.title}. ${found.advice}`);
+  return typeof found === "string" ? found : found.sentence;
 }
 
 /** The same with its heading, or null for a code that has none. */

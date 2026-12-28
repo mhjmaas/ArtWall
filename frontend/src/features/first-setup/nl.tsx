@@ -112,9 +112,12 @@ export const nl: typeof en = {
       title: "Uit je kunstmap",
       text: "Kopieer je kunst erheen. Artwall merkt dat vanzelf, en dan markeer je hier de mappen.",
     },
-    expected: "Had je hier kunst verwacht?",
-    expectedText:
-      "Kijk eerst of de schijf met je kunst is aangesloten, voordat je iets toevoegt.",
+    expected: (strong) => (
+      <>
+        {strong("Had je hier kunst verwacht?")} Kijk eerst of de schijf met je
+        kunst is aangesloten, voordat je iets toevoegt.
+      </>
+    ),
   },
   noPictures: "Nog geen afbeeldingen",
   scan: {
@@ -125,14 +128,14 @@ export const nl: typeof en = {
         {number(pictures)} {small("afbeeldingen gevonden")}
       </>
     ),
-    toFrame: "Verbind intussen je Frame",
+    toFrame: "Intussen je Frame verbinden",
   },
   sources: {
     title: "Bronnen om in te zoeken",
     hint: "Artwall zoekt van boven naar beneden. Je kunt later andere toevoegen.",
   },
   proposal: {
-    offer: "Laat de Curator lijsten voorstellen",
+    offer: "De Curator lijsten laten voorstellen",
     stop: "Stoppen, en de beginlijsten gebruiken",
     keep: "De beginlijsten gebruiken",
   },

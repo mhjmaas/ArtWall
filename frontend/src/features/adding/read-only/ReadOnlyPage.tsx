@@ -64,7 +64,6 @@ export default function ReadOnlyPage({
       <div key={tries} role="alert" className="adding-words appears">
         <p>{answered ? readOnly.text : noAnswer}</p>
         <p className="adding-soft">
-          {readOnly.allow}{" "}
           {isHomeAssistantApp
             ? readOnly.inHomeAssistant((words) => <strong>{words}</strong>)
             : readOnly.inDocker}

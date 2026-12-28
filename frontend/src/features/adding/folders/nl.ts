@@ -1,3 +1,4 @@
+import { called } from "@/lib/language/labels/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
@@ -22,21 +23,20 @@ export const nl: typeof en = {
   use: "Deze map gebruiken",
   holds: {
     question: "Wat zit er in deze map?",
-    missing: "Kies wat er in deze map zit.",
     said: "Hiermee markeer je de map, zoals bij Instellingen.",
     marked: "Deze map was al gemarkeerd, en dat blijft zo.",
     asAround: (folder) =>
-      `Zoals ${folder ? `“${folder}”` : "je kunstmap"}, de map eromheen.`,
+      `Zoals ${called(folder)}, de map eromheen.`,
     later: "Dit geldt ook voor alles wat je er later in zet.",
   },
   new: {
     start: "Nieuwe map",
     startIn: (folder) =>
-      `Nieuwe map in ${folder ? `“${folder}”` : "je kunstmap"}`,
+      `Nieuwe map in ${called(folder)}`,
     name: "Naam van de nieuwe map",
     stop: "Geen nieuwe map",
     in: (folder) =>
-      `In ${folder ? `“${folder}”` : "je kunstmap"}. De map wordt gemaakt als je de afbeelding toevoegt.`,
+      `In ${called(folder)}. De map wordt gemaakt als je de afbeelding toevoegt.`,
     called: (name) => `De map gaat “${name}” heten.`,
     isThere: (name) =>
       `“${name}” is er al, dus de afbeelding komt in die map.`,

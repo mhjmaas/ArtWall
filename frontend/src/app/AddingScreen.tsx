@@ -1,5 +1,4 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import type { WayOut } from "@/features/adding/AddingLedge";
 import AddingPage from "@/features/adding/AddingPage";
 import { useCrop } from "@/features/adding/crop/useCrop";
@@ -39,32 +38,15 @@ import { readForm, writtenForm } from "@/features/edit/writtenForm";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import { useChosenNote } from "@/features/lookup/useChosenNote";
 import { useLookup } from "@/features/lookup/useLookup";
-import type { Sender } from "@/features/sending/api";
 import { useSender } from "@/features/sending/useSender";
-import { UNKNOWN_WIDTH } from "@/features/sending/useSending";
 import type { Frames } from "@/hooks/useFrames";
 import { useMessages } from "@/hooks/useMessages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
+import { sharedMessages } from "@/lib/language/messages";
 import type { FilterState } from "@/lib/wallState";
 import AddingDetails from "./AddingDetails";
+import { startingScreen } from "./startingScreen";
 import { useWorksThere } from "./useWorksThere";
-
-/** Shadowbox in Polar, as long as no Frame has told its mats. The server has it in
- * backend/src/artwall/sending/mock.py. */
-const USUAL_MAT: ScreenView = { matWidth: 11, color: "#eeeeea" };
-
-/** How a Frame shows a picture that does not fit it, as the send panel starts. */
-function startingScreen(sender: Sender | null): ScreenView {
-  if (!sender || sender.mats_status === "unknown") {
-    return USUAL_MAT;
-  }
-  const { start_mat: mat, mat_types: types, mat_colors: colors } = sender;
-  const type = types.find(({ id }) => id === mat?.type);
-  const color = colors.find(({ id }) => id === mat?.color);
-  return type && color
-    ? { matWidth: type.width_percent ?? UNKNOWN_WIDTH, color: color.value }
-    : BARE_SCREEN;
-}
 
 /** What the form starts with: what is stored of a missing work that comes back, or else
  * what the file tells. */
@@ -118,6 +100,7 @@ export default function AddingScreen({
   onUncover,
   onClose,
 }: AddingScreenProps) {
+  const shared = useMessages(sharedMessages);
   const words = useMessages(addingMessages);
   const { sender } = useSender(
     frames.favorite?.id ?? null,
@@ -316,6 +299,7 @@ export default function AddingScreen({
                     ownKind,
                     model?.connected ?? false,
                     words,
+                    shared,
                   )}
                   known={picture.known}
                   isCropped={isCropped}

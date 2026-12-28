@@ -121,9 +121,12 @@ export const en = {
       title: "From your art folder",
       text: "Copy your art into it. Artwall notices that by itself, and then you mark the folders here.",
     },
-    expected: "Did you expect art here?",
-    expectedText:
-      "Check that the drive with your art is connected before you add anything.",
+    expected: (strong: (words: string) => ReactNode) => (
+      <>
+        {strong("Did you expect art here?")} Check that the drive with your art
+        is connected before you add anything.
+      </>
+    ),
   },
   noPictures: "No pictures yet",
   scan: {

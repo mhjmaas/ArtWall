@@ -1,9 +1,10 @@
 /** What a Frame does, in a few words beside its name, and why it did not do something. */
 
 import type { Frame } from "./framesApi";
-import { wordsWithTitle } from "./language/codes/list";
+import { wordsWithTitle, type ToldCode } from "./language/codes/list";
 import type { SharedMessages } from "./language/messages";
 import { reasonOf, refusedFields, toldBy } from "./requestErrors";
+import { inPlainWords } from "./told";
 
 /** What it shows, or why that is not known. */
 export function frameNote(
@@ -37,24 +38,27 @@ export interface FrameProblem {
   advice: string;
 }
 
-/** What the server told about it, which can be about the address that was entered. */
-function toldOf(error: Error) {
-  const { address } = refusedFields(error);
-  return address && typeof address !== "string" ? address : toldBy(error);
-}
+/** The address that was entered is refused, for whatever is wrong with it. */
+const NO_ADDRESS = "tv-address-not-accepted";
 
 /** Tells what can be done about it. Null when it is not about the Frame. */
-export const frameProblemCode = (error: Error) => toldOf(error)?.code ?? null;
+export const frameProblemCode = (error: Error): ToldCode["code"] | null =>
+  refusedFields(error).address ? NO_ADDRESS : (toldBy(error)?.code ?? null);
 
 export function frameProblem(
   error: Error,
   words: SharedMessages,
 ): FrameProblem {
-  const told = toldOf(error);
-  return (
-    (told && wordsWithTitle(told, words.codes)) ?? {
-      title: words.frame.failed,
-      advice: reasonOf(error, words),
-    }
-  );
+  const { address } = refusedFields(error);
+  const told = address
+    ? ({ code: NO_ADDRESS, values: {} } as const)
+    : toldBy(error);
+  const { title, advice } = (told && wordsWithTitle(told, words.codes)) ?? {
+    title: words.frame.failed,
+    advice: reasonOf(error, words),
+  };
+  // An address can also have something in it that no text may have.
+  const isOther =
+    address && typeof address !== "string" && address.code !== NO_ADDRESS;
+  return { title, advice: isOther ? inPlainWords(address, words) : advice };
 }

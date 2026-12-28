@@ -6,6 +6,25 @@ const { counted, number, plural } = dutch;
 const works = { one: "werk", other: "werken" };
 const ENTER = "Vul het adres in. Artwall zoekt dan of je Frame daar is.";
 
+type AboutWorks = Parameters<(typeof en)["removal"]["about"]>[0];
+
+function aboutWorks({ count, isUnreachable, someStay }: AboutWorks): string {
+  if (count === 0) {
+    return "Er staat niets op wat Artwall stuurde.";
+  }
+  if (isUnreachable) {
+    const stay = plural(count, {
+      one: "1 werk dat Artwall stuurde, blijft erop staan",
+      other: `${counted(count, works)} die Artwall stuurde, blijven erop staan`,
+    });
+    return `De tv is niet bereikbaar, dus ${stay}.`;
+  }
+  const there = `Er ${plural(count, { one: "staat", other: "staan" })} nog ${counted(count, works)} op van Artwall.`;
+  return someStay
+    ? `${there} Wat nu op het scherm staat, en favorieten op de tv, blijven in elk geval.`
+    : there;
+}
+
 export const nl: typeof en = {
   part: {
     name: "Je Frames",
@@ -73,7 +92,7 @@ export const nl: typeof en = {
     foundNew:
       "Pak de afstandsbediening. De tv gaat vragen of Artwall mag verbinden.",
     foundOther: (frame) =>
-      `Dit is een andere tv dan ${frame}. Verbind deze tv, dan komt hij als eigen Frame in je lijst.`,
+      `Dit is een andere tv dan ${frame}. Verbind deze tv, dan wordt het een eigen Frame.`,
     asking: {
       title: "Kijk op je tv",
       more: "Kies Toestaan met de afstandsbediening. De vraag verdwijnt na een tijdje vanzelf.",
@@ -112,17 +131,13 @@ export const nl: typeof en = {
   removal: {
     start: (frame) => `${frame} verwijderen`,
     title: (frame) => `${frame} verwijderen?`,
-    noWorks: "Er staat niets op wat Artwall stuurde.",
-    unreachable: (count) =>
-      `De tv is niet bereikbaar, dus ${plural(count, {
-        one: "1 werk dat Artwall stuurde, blijft erop staan",
-        other: `${counted(count, works)} die Artwall stuurde, blijven erop staan`,
-      })}.`,
-    works: (count) =>
-      `Er ${plural(count, { one: "staat", other: "staan" })} nog ${counted(count, works)} op van Artwall.`,
-    someStay:
-      "Wat nu op het scherm staat, en favorieten op de tv, blijven in elk geval.",
-    nextFavorite: (frame) => `${frame} wordt je favoriet.`,
+    about: (works, nextFavorite) =>
+      [
+        aboutWorks(works),
+        nextFavorite && `${nextFavorite} wordt je favoriet.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
     deleting: "De werken worden verwijderd…",
     remove: "Verwijderen",
     keepWorks: "Verwijderen, werken bewaren",

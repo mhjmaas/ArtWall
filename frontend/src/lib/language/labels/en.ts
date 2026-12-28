@@ -1,4 +1,10 @@
+import { folderName } from "@/lib/folderPaths";
 import type { Period } from "@/lib/periods";
+
+/** A folder inside a sentence, by the last name of its path. The art folder has an empty
+ * one. */
+export const called = (folder: string) =>
+  folder ? `“${folderName(folder)}”` : "your art folder";
 
 export const isDecadeOrCentury = (from: number, to: number) =>
   to - from === 9 || to - from === 99;

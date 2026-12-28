@@ -2,12 +2,9 @@
  * words. */
 
 import { isUnanswered } from "@/features/adding/sending/refusals";
-import {
-  codeWords,
-  wordsWithTitle,
-  type ToldCode,
-} from "@/lib/language/codes/list";
+import { wordsWithTitle, type ToldCode } from "@/lib/language/codes/list";
 import type { SharedMessages } from "@/lib/language/messages";
+import type { WordsWithTitle } from "@/lib/language/writing";
 import { RequestError, toldBy } from "@/lib/requestErrors";
 import type { AddingWords } from "./language/messages";
 
@@ -31,7 +28,7 @@ const MAX_BYTES = 200_000_000;
 const MEGA = 1_000_000;
 
 /** What the server refuses a picture with. */
-const ABOUT: Partial<Record<string, PictureProblem["about"]>> = {
+const ABOUT: Partial<Record<ToldCode["code"], PictureProblem["about"]>> = {
   "format-unknown": "file",
   "format-not-read": "file",
   "picture-damaged": "file",
@@ -89,40 +86,22 @@ export function problemOf(
   return { about: "way", what: "failed" };
 }
 
-export interface PictureProblemWords {
-  title: string;
-  advice: string;
-  /** Said softly after the advice. */
-  note?: string;
-  /** All of it, for where there is no heading. */
-  sentence: string;
-}
-
 export function pictureProblemWords(
   { what }: PictureProblem,
-  { problem, noAnswer }: AddingWords,
+  { problem }: AddingWords,
   { codes }: SharedMessages,
-): PictureProblemWords {
-  const notArrived = (advice: string, sentence?: string) => ({
-    title: problem.notArrived,
-    advice,
-    sentence: sentence ?? `${problem.notArrived}. ${advice}`,
-  });
+): WordsWithTitle {
   switch (what) {
-    case "sent-away": {
-      const { title, advice } = problem.sentAway;
-      return { title, advice, sentence: `${title}. ${advice}` };
-    }
+    case "sent-away":
+      return problem.sentAway;
     case "no-answer":
-      return notArrived(noAnswer, problem.notArrivedWithoutAnswer);
+      return problem.notArrivedWithoutAnswer;
     case "failed":
-      return notArrived(problem.failed);
+      return problem.notArrived;
   }
   if ("heldBack" in what) {
-    const advice = problem.heldBack(what.heldBack);
-    return notArrived(advice, advice);
+    return problem.heldBack(what.heldBack);
   }
-  const sentence = codeWords(what, codes);
-  const words = wordsWithTitle(what, codes);
-  return words ? { ...words, sentence } : notArrived(sentence, sentence);
+  // Each code that a picture is refused with has a title.
+  return wordsWithTitle(what, codes) ?? problem.notArrived;
 }

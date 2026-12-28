@@ -74,6 +74,16 @@ def open_first_time(page: Page) -> None:
         page.goto("/", wait_until="domcontentloaded")
 
 
+def whole_setup(page: Page) -> Locator:
+    """Return all of the setup, with its ledge."""
+    return page.locator(".first-setup")
+
+
+def panel(page: Page) -> Locator:
+    """Return what a step sets up, beside its question."""
+    return page.locator(".first-setup-column")
+
+
 def heading(page: Page) -> Locator:
     """Return the question of the step."""
     return page.get_by_role("heading", level=1)

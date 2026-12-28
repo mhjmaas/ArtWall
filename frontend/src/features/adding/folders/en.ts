@@ -1,3 +1,4 @@
+import { called } from "@/lib/language/labels/en";
 import { english } from "@/lib/language/writing";
 
 const { number } = english;
@@ -23,7 +24,6 @@ export const en = {
   /** What a new or empty folder holds. */
   holds: {
     question: "What does this folder hold?",
-    missing: "Choose what this folder holds.",
     said: "This marks the folder, as in Settings.",
     marked: "It was marked before, and still is.",
     /** Empty for the art folder itself. */
@@ -35,11 +35,11 @@ export const en = {
   new: {
     start: "New folder",
     startIn: (folder: string) =>
-      `New folder in ${folder ? `“${folder}”` : "your art folder"}`,
+      `New folder in ${called(folder)}`,
     name: "Name of the new folder",
     stop: "No new folder",
     in: (folder: string) =>
-      `In ${folder ? `“${folder}”` : "your art folder"}. It is made when you add the picture.`,
+      `In ${called(folder)}. It is made when you add the picture.`,
     called: (name: string) => `It will be called “${name}”.`,
     isThere: (name: string) =>
       `“${name}” is there already, so the picture goes into that folder.`,

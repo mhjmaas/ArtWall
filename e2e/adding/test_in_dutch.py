@@ -11,15 +11,27 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, FilePayload, Page, Route, expect
 
-from pages.adding import told_picture, wall_to_add_to
-from pages.dropping import Drag, drop, middle, on_disk
+from pages.adding import (
+    added_card,
+    folder_button,
+    folder_choice,
+    label,
+    name_words,
+    plus,
+    saved_as,
+    second_step,
+    told_picture,
+    wall_to_add_to,
+    whole_page,
+)
+from pages.cropping import words_left
+from pages.dropping import Drag, all_words, drop, middle, on_disk
 from pages.edit_form import button
-from pages.known_pictures import DAWN, same_file
+from pages.known_pictures import DAWN, known_note, same_file
 from pages.language import speak, words_in
 from pages.wall import wait_for_artwork
 
-LABEL = ".adding-label"
-FORM = ".adding-work"
+PICTURE = "Je afbeelding"
 
 
 @contextmanager
@@ -34,11 +46,9 @@ def in_dutch(browser: Browser, art_root: Path, tmp_path: Path) -> Iterator[Page]
 
 def add(page: Page, chosen: FilePayload) -> None:
     with page.expect_file_chooser() as opened:
-        page.locator(".wall-tools").get_by_role(
-            "button", name="Afbeelding toevoegen"
-        ).click()
+        plus(page, "Afbeelding toevoegen").click()
     opened.value.set_files(chosen)
-    page.locator(LABEL).wait_for()
+    label(page, PICTURE).wait_for()
 
 
 def test_in_dutch_both_steps_leave_no_english(
@@ -46,9 +56,9 @@ def test_in_dutch_both_steps_leave_no_english(
 ) -> None:
     with in_dutch(browser, art_root, tmp_path) as page:
         add(page, told_picture("Op zee", "Ada Schilder", "boten"))
-        label = page.locator(LABEL)
-        expect(label).to_contain_text("Er valt niets weg.")
-        assert words_in(page.locator(".adding-page")) == {
+        shown = label(page, PICTURE)
+        expect(shown).to_contain_text("Er valt niets weg.")
+        assert words_in(whole_page(page)) == {
             "Terug naar de muur",
             "Muur",
             "Stap 1 van 2",
@@ -68,23 +78,23 @@ def test_in_dutch_both_steps_leave_no_english(
             "Volgende",
         }
 
-        label.get_by_text("Bijsnijden tot 16:9").click()
-        expect(label.locator(".crop-left")).to_have_text(
+        shown.get_by_text("Bijsnijden tot 16:9").click()
+        expect(words_left(page, PICTURE)).to_have_text(
             "Driekwart van de afbeelding is over."
         )
         button(page, "Inzoomen").click()
         slider = page.get_by_role("slider", name="Zoom")
         expect(slider).to_have_attribute("aria-valuetext", "1,3 keer")
-        expect(label).to_contain_text("Sleep de afbeelding om die te verplaatsen.")
-        assert {"Opnieuw beginnen", "Uitzoomen"} <= words_in(label)
+        expect(shown).to_contain_text("Sleep de afbeelding om die te verplaatsen.")
+        assert {"Opnieuw beginnen", "Uitzoomen"} <= words_in(shown)
         expect(page.get_by_role("application")).to_have_accessible_name(
             "De uitsnede. Verplaats die met de pijltjestoetsen, zoom met plus en min,"
             " en begin opnieuw met 0."
         )
 
         button(page, "Volgende").click()
-        form = page.locator(FORM)
-        expect(form.locator(".file-to-be")).to_contain_text("Ada Schilder - Op zee")
+        form = second_step(page)
+        expect(saved_as(page)).to_contain_text("Ada Schilder - Op zee")
         expect(form.get_by_role("group", name="Opgeslagen als")).to_contain_text(
             "Een nieuwe JPEG van"
         )
@@ -106,10 +116,10 @@ def test_in_dutch_choosing_a_folder_and_adding_leave_no_english(
     with in_dutch(browser, art_root, tmp_path) as page:
         add(page, told_picture("Op zee", "Ada Schilder", "boten"))
         button(page, "Volgende").click()
-        form = page.locator(FORM)
-        form.locator(".folder-button").click()
+        form = second_step(page)
+        folder_button(page, "Map").click()
         choice = page.get_by_role("region", name="Kies een map")
-        choice.locator(".folder-choice", has_text="Albums").wait_for()
+        folder_choice(page, "Albums").wait_for()
         assert words_in(choice) - {"Albums", "Nested"} == {
             "Kies een map",
             "Zoek een map",
@@ -129,7 +139,7 @@ def test_in_dutch_choosing_a_folder_and_adding_leave_no_english(
 
         choice.get_by_role("button", name="Nieuwe map in je kunstmap").click()
         name = choice.get_by_label("Naam van de nieuwe map")
-        under = choice.locator(".new-folder .adding-say")
+        under = name_words(page)
         expect(under).to_have_text(
             "In je kunstmap. De map wordt gemaakt als je de afbeelding toevoegt."
         )
@@ -157,7 +167,7 @@ def test_in_dutch_choosing_a_folder_and_adding_leave_no_english(
         expect(form.get_by_role("alert")).to_have_text("Kies wat er in deze map zit.")
         form.get_by_role("button", name="Kunst", exact=True).click()
         button(page, "Toevoegen").click()
-        expect(page.locator(".added-card")).to_have_text(
+        expect(added_card(page)).to_have_text(
             "Toegevoegd aan “AC-DC”Nog een afbeelding toevoegen"
         )
 
@@ -168,8 +178,8 @@ def test_in_dutch_what_is_refused_is_told_with_its_values(
     """By the server at the first step, and by the folder at the second."""
     with in_dutch(browser, art_root, tmp_path) as page:
         add(page, {"name": "Notes.txt", "mimeType": "", "buffer": b"No picture"})
-        label = page.locator(LABEL)
-        expect(label.get_by_role("alert")).to_have_text(
+        shown = label(page, PICTURE)
+        expect(shown.get_by_role("alert")).to_have_text(
             "Artwall kan dit bestand niet lezenKies een JPEG, PNG, WebP, TIFF, GIF of"
             " BMP.Notes.txt"
         )
@@ -177,9 +187,9 @@ def test_in_dutch_what_is_refused_is_told_with_its_values(
             button(page, "Een andere kiezen").click()
         opened.value.set_files(told_picture("Op zee", "Ada Schilder", "boten"))
         button(page, "Volgende").click()
-        form = page.locator(FORM)
-        form.locator(".folder-button").click()
-        page.locator(".folder-choice", has_text="Albums").click()
+        form = second_step(page)
+        folder_button(page, "Map").click()
+        folder_choice(page, "Albums").click()
         button(page, "Deze map gebruiken").click()
         expect(form).to_contain_text(
             "Deze map is nog door niemand gemarkeerd, dus zeg wat deze afbeelding is."
@@ -209,17 +219,17 @@ def test_in_dutch_a_picture_that_hangs_and_one_from_before(
 ) -> None:
     with in_dutch(browser, art_root, tmp_path) as page:
         add(page, same_file(art_root, DAWN))
-        label = page.locator(LABEL)
-        expect(label.locator(".known-note")).to_contain_text(
+        shown = label(page, PICTURE)
+        expect(known_note(page)).to_contain_text(
             "Deze afbeelding hangt al aan je muurArtwall voegt niets dubbel toe. Je kunt"
             " er wel een uitsnede van toevoegen."
         )
         expect(page.get_by_role("link", name="Werk openen")).to_be_visible()
-        label.get_by_text("Bijsnijden tot 16:9").click()
-        expect(label.locator(".known-note")).to_contain_text(
+        shown.get_by_text("Bijsnijden tot 16:9").click()
+        expect(known_note(page)).to_contain_text(
             "De uitsnede komt ernaast te hangen, als eigen werk."
         )
-        expect(label.get_by_role("link", name="Openen")).to_be_visible()
+        expect(shown.get_by_role("link", name="Openen")).to_be_visible()
 
         page.once("dialog", lambda one: one.accept())
         page.reload(wait_until="domcontentloaded")
@@ -236,10 +246,10 @@ def test_in_dutch_dropping_and_a_folder_that_is_only_read(
     with in_dutch(browser, art_root, tmp_path) as page:
         chosen = told_picture("Op zee", "Ada Schilder", "boten")
         paths = on_disk(tmp_path / "away", chosen, {**chosen, "name": "Two.jpg"})
-        at = middle(page.locator("main"))
+        at = middle(page.get_by_role("main"))
         drag = Drag(page, *paths)
         drag.move(*at)
-        expect(page.locator(".drop-words")).to_have_text(
+        expect(all_words(page)).to_have_text(
             "Laat los om dit aan je muur toe te voegen"
             "Eén afbeelding tegelijk: JPEG, PNG, WebP, TIFF, GIF of BMP."
         )
@@ -254,9 +264,9 @@ def test_in_dutch_dropping_and_a_folder_that_is_only_read(
                 page.reload(wait_until="domcontentloaded")
             wait_for_artwork(page)
             drop(page, paths[:1], at)
-            label = page.locator(LABEL)
-            expect(label).to_contain_text("Artwall kan je kunstmap alleen lezen")
-            assert words_in(label) == {
+            shown = label(page, PICTURE)
+            expect(shown).to_contain_text("Artwall kan je kunstmap alleen lezen")
+            assert words_in(shown) == {
                 "Je afbeelding",
                 "Artwall kan je kunstmap alleen lezen",
                 (
@@ -265,10 +275,7 @@ def test_in_dutch_dropping_and_a_folder_that_is_only_read(
                 ),
                 (
                     "Geef de gebruiker die Artwall uitvoert toestemming om in de map te"
-                    " schrijven."
-                ),
-                (
-                    "Haal in Docker ook “read_only” of “readonly” weg bij de kunstmap,"
+                    " schrijven. Haal in Docker ook “read_only” of “readonly” weg bij de kunstmap,"
                     " en start Artwall opnieuw."
                 ),
                 "Annuleren",

@@ -85,7 +85,9 @@ What holds for every language comes first, and then what Dutch makes of it.
 | Drop it, of a picture from before | "**Niet gebruiken**" |
 | Frame | "**De Frame** geeft geen antwoord", "Kies **een andere** Frame", as "de tv" |
 | mat | "**Passe-partout**", "Zonder passe-partout" |
-| Thin, Medium, Shadowbox, Wide, of a mat | "**Smal**", "**Middel**", "**Shadowbox**", "**Breed**". A mat that Artwall does not know keeps the word of the TV |
+| Thin, Medium, Shadowbox, Wide, of a mat | "**Smal**", "**Middel**", "**Shadowbox**", "**Breed**", and Flexible is "**Flexibel**". A mat that Artwall does not know keeps the word of the TV |
+| the colors of mats | Polar and Warm stay. Antique "**Antiek**", Sand "**Zand**", Apricot "**Abrikoos**", Sage "**Salie**", Seafoam "**Zeegroen**", Turquoise "**Turkoois**", Sky blue "**Hemelsblauw**", Navy "**Marineblauw**", Lavender "**Lavendel**", Byzantine "**Paars**", because that is what one sees, Red orange "**Roodoranje**", Burgundy "**Bordeaux**", Neutral "**Neutraal**", Black "**Zwart**" |
+| Artwall’s log | "het **logboek van Artwall**", so that nobody looks in that of the Curator |
 | to send | "Naar Woonkamer **sturen**", "**Nu op** Woonkamer". On a button above the name of the Frame: "**Sturen naar**" |
 | Allow, Deny, on the TV | "**Toestaan**", "**Weigeren**", as a TV in Dutch says it |
 | to connect, connected | "**Verbinden**", "Nog niet **verbonden**" |

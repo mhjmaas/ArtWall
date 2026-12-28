@@ -205,7 +205,7 @@ def test_a_tv_that_stays_asleep_has_to_be_turned_on(
         ({"device_id": "uuid:neighbors"}, "other-tv-at-address"),
     ],
 )
-def test_each_failure_has_its_own_words(
+def test_each_failure_has_its_own_code(
     client: TestClient,
     living_room: FakeFrame,
     changes: dict[str, object],

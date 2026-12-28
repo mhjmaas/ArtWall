@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 from functools import cache
 from importlib import resources
-from typing import Any, TypedDict
+from typing import Any, TypedDict, TypeVar
 
 from fastapi import HTTPException
 
@@ -72,6 +72,17 @@ def told(code: str, /, **values: object) -> ToldCode:
     if not is_like(values, example):
         raise ValueError(f"The code {code!r} needs values as in {example}")
     return {"code": code, "values": dict(values)}
+
+
+_Kept = TypeVar("_Kept")
+
+
+def by_code(table: dict[str, _Kept]) -> dict[str, _Kept]:
+    """Return what is kept for some codes. Raises ValueError for one that is not in the
+    list, which would never be found."""
+    if unknown := table.keys() - known_codes().keys():
+        raise ValueError(f"codes.json has no codes {sorted(unknown)}")
+    return table
 
 
 class ToldError(Exception):

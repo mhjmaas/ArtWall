@@ -1,53 +1,54 @@
-import { folderName } from "@/lib/folderPaths";
 import type { WordsOf } from "@/lib/language/codes/list";
+import { called } from "@/lib/language/labels/en";
 import { english } from "@/lib/language/writing";
 
-const { number } = english;
-
-/** A folder of the art root, or the art root itself, whose path is empty. */
-const called = (folder: string) =>
-  folder ? `“${folderName(folder)}”` : "your art folder";
+const { number, titled } = english;
 
 /** Why a picture to add is not taken, or not saved. */
 export const adding: WordsOf<"adding"> = {
-  "format-unknown": {
+  "format-unknown": titled({
     title: "Artwall cannot read this file",
     advice: "Choose a JPEG, PNG, WebP, TIFF, GIF, or BMP.",
-  },
-  "format-not-read": ({ format }) => ({
-    title: `Artwall cannot read ${format}`,
-    advice: "Save the picture as JPEG first, and choose it again.",
   }),
-  "picture-damaged": {
+  "format-not-read": ({ format }) =>
+    titled({
+      title: `Artwall cannot read ${format}`,
+      advice: "Save the picture as JPEG first, and choose it again.",
+    }),
+  "picture-damaged": titled({
     title: "This picture cannot be read",
     advice: "The file may be damaged.",
-  },
-  "picture-too-large": ({ megabytes, most }) => ({
-    title: `This file has ${number(megabytes)} MB`,
-    advice: `Artwall takes up to ${number(most)} MB.`,
   }),
-  "picture-over-limit": ({ most }) => ({
-    title: `This file has more than ${number(most)} MB`,
-    advice: `Artwall takes up to ${number(most)} MB.`,
-  }),
-  "too-many-pixels": ({ megapixels, most }) => ({
-    title: `This picture has ${number(megapixels)} megapixels`,
-    advice: `Artwall takes up to ${number(most)}.`,
-  }),
-  "disk-almost-full": ({ least }) => ({
-    title: "Artwall’s own disk is almost full",
-    advice:
-      "Make room on the disk where Artwall keeps its catalog, and try again.",
-    note: `Artwall takes no picture when less than ${number(least)} MB would stay free.`,
-  }),
-  "art-folder-empty": {
+  "picture-too-large": ({ megabytes, most }) =>
+    titled({
+      title: `This file has ${number(megabytes)} MB`,
+      advice: `Artwall takes up to ${number(most)} MB.`,
+    }),
+  "picture-over-limit": ({ most }) =>
+    titled({
+      title: `This file has more than ${number(most)} MB`,
+      advice: `Artwall takes up to ${number(most)} MB.`,
+    }),
+  "too-many-pixels": ({ megapixels, most }) =>
+    titled({
+      title: `This picture has ${number(megapixels)} megapixels`,
+      advice: `Artwall takes up to ${number(most)}.`,
+    }),
+  "disk-almost-full": ({ least }) =>
+    titled({
+      title: "Artwall’s own disk is almost full",
+      advice:
+        "Make room on the disk where Artwall keeps its catalog, and try again.",
+      note: `Artwall takes no picture when less than ${number(least)} MB would stay free.`,
+    }),
+  "art-folder-empty": titled({
     title: "Your art folder is empty now",
     advice:
       "Artwall knows the art that hung here, and finds none of it. Check that the drive with your art is connected, and try again.",
     note: "Until then it adds nothing, so that your picture does not end up in the wrong place.",
     sentence:
       "Your art folder is empty now, so its drive may not be connected. Check that, and try again.",
-  },
+  }),
   "picture-gone": "This picture is not there any more.",
   "folder-refused":
     "Art in this folder would never hang on the wall. Choose another folder.",

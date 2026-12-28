@@ -1,12 +1,25 @@
 import type { ReactNode } from "react";
+import { called } from "@/lib/language/labels/en";
 import { english, type Writing } from "@/lib/language/writing";
 
-const { ago, number } = english;
+const { ago, number, titled } = english;
 
 const picture = "Your picture";
+const notArrived = "The picture did not arrive";
 const failed = "Something went wrong in Artwall. Its log may tell more.";
 const noAnswer =
   "Artwall does not answer. Check that it is running and that this device is on your network.";
+
+type LeftOut = "date" | "place" | "both";
+
+const leftOut: Record<LeftOut, string> = {
+  date: "The date of the photo is left out.",
+  place: "The place of the photo is left out.",
+  both: "The date and place of the photo are left out.",
+};
+
+const allow =
+  "Give the user that runs Artwall permission to write in the folder.";
 
 /** What the pages for adding a picture say, but for its crop, its folder, and what
  * Artwall knows of it, which have words of their own. */
@@ -67,39 +80,51 @@ export const en = {
     title: "Saved as",
     whole: (width: number, height: number) =>
       `Your own file, unchanged, with ${number(width)} × ${number(height)} pixels.`,
-    crop: (width: number, height: number) =>
-      `A new JPEG of ${number(width)} × ${number(height)} pixels.`,
-    leavesOut: {
-      date: "The date of the photo is left out.",
-      place: "The place of the photo is left out.",
-      both: "The date and place of the photo are left out.",
-    },
+    /** With what is left out of the photo. */
+    crop: (width: number, height: number, without: LeftOut | null) =>
+      [
+        `A new JPEG of ${number(width)} × ${number(height)} pixels.`,
+        without && leftOut[without],
+      ]
+        .filter(Boolean)
+        .join(" "),
     numbered:
       "Another picture in this folder has this name, so this one gets a number.",
   },
   /** What there is to say about the kind. */
   kind: {
-    missing: "Choose what this picture is. Nobody marked its folder yet.",
     unmarked: "Nobody marked this folder yet, so say what this picture is.",
     ownOnly: "This is for this picture alone. The folder stays without a mark.",
     leftAlone: "It is not art, so the Curator leaves it alone.",
-    earlier: {
-      "ai-image": "An AI image, because of the folder it was in before.",
-      other: "Not art, because of the folder it was in before.",
-    },
-    curatorLeaves: "The Curator leaves it alone.",
+    /** What it is because of an earlier folder, and whether there is a Curator that
+     * leaves it alone. */
+    earlier: (kind: "ai-image" | "other", hasCurator: boolean) =>
+      [
+        kind === "ai-image"
+          ? "An AI image, because of the folder it was in before."
+          : "Not art, because of the folder it was in before.",
+        hasCurator && "The Curator leaves it alone.",
+      ]
+        .filter(Boolean)
+        .join(" "),
   },
   problem: {
     failed,
-    notArrived: "The picture did not arrive",
-    notArrivedWithoutAnswer:
-      "The picture did not arrive, because Artwall does not answer. Check that it is running and that this device is on your network.",
-    heldBack: (megabytes: number) =>
-      `Something between this browser and Artwall, such as a proxy, does not let a file of ${number(megabytes)} MB through. Allow larger files there, or choose a smaller one.`,
-    sentAway: {
+    notArrived: titled({ title: notArrived, advice: failed }),
+    notArrivedWithoutAnswer: titled({
+      title: notArrived,
+      advice: noAnswer,
+      sentence:
+        "The picture did not arrive, because Artwall does not answer. Check that it is running and that this device is on your network.",
+    }),
+    heldBack: (megabytes: number) => {
+      const advice = `Something between this browser and Artwall, such as a proxy, does not let a file of ${number(megabytes)} MB through. Allow larger files there, or choose a smaller one.`;
+      return titled({ title: notArrived, advice, sentence: advice });
+    },
+    sentAway: titled({
       title: "Artwall does not have this picture any more",
       advice: "Choose it again. What you filled in is still here.",
-    },
+    }),
     maybeSaved:
       "The connection dropped before Artwall could answer, so the picture may be on your wall already. Try again: it is never added twice.",
     turnedSince:
@@ -125,16 +150,13 @@ export const en = {
   readOnly: {
     title: "Artwall can only read your art folder",
     text: "It cannot add pictures until it may write there as well.",
-    allow:
-      "Give the user that runs Artwall permission to write in the folder.",
     inHomeAssistant: (setting: (words: string) => ReactNode) => (
       <>
-        In Home Assistant, switch {setting("Read-only")} off for the storage with
+        {allow} In Home Assistant, switch {setting("Read-only")} off for the storage with
         your art, and start Artwall again.
       </>
     ),
-    inDocker:
-      "In Docker, also take “read_only” or “readonly” away from the art folder, and start Artwall again.",
+    inDocker: `${allow} In Docker, also take “read_only” or “readonly” away from the art folder, and start Artwall again.`,
   },
   dropping: {
     title: "Drop it to add it to your wall",
@@ -147,9 +169,9 @@ export const en = {
     already: "It was added already",
     beforeLostAnswer: "Just before the connection dropped.",
     returned: (folder: string) =>
-      `It is back, in ${folder ? `“${folder}”` : "your art folder"}`,
+      `It is back, in ${called(folder)}`,
     to: (folder: string) =>
-      `Added to ${folder ? `“${folder}”` : "your art folder"}`,
+      `Added to ${called(folder)}`,
     waits: "The Curator looks at it soon.",
   },
 };

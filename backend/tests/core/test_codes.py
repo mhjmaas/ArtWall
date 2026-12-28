@@ -9,7 +9,7 @@ import pytest
 
 from artwall import __version__
 from artwall.core import codes
-from artwall.core.codes import is_like, known_codes, told
+from artwall.core.codes import by_code, is_like, known_codes, told
 from support.recorded_codes import Codes, recorded
 
 # The last release that told everything in sentences.
@@ -126,3 +126,9 @@ def test_only_what_the_browser_has_words_for_can_be_told(
 ) -> None:
     with pytest.raises(ValueError, match=code):
         told(code, **values)
+
+
+def test_a_table_by_code_only_has_codes_of_the_list() -> None:
+    assert by_code({"folder-not-there": 404}) == {"folder-not-there": 404}
+    with pytest.raises(ValueError, match="folder-not-ther"):
+        by_code({"folder-not-ther": 404})

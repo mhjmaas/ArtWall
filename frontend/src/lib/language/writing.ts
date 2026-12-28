@@ -6,7 +6,22 @@ export type Forms = { other: string } & Partial<
   Record<Intl.LDMLPluralRule, string>
 >;
 
+/** A heading with what to do about it, as words for one thing that went wrong. */
+export interface WordsWithTitle {
+  title: string;
+  advice: string;
+  /** Said softly after the advice. */
+  note?: string;
+  /** All of it, for where there is no heading. */
+  sentence: string;
+}
+
 export interface Writing {
+  /** Words with a heading. Without a sentence of their own, that is the title and then
+   * the advice. */
+  titled: (
+    words: Omit<WordsWithTitle, "sentence"> & { sentence?: string },
+  ) => WordsWithTitle;
   /** As in "3,902". */
   number: (value: number) => string;
   /** With one digit behind the point, as in "2.0". */
@@ -84,6 +99,10 @@ function writingIn(locale: string): Writing {
   const counted = (count: number, forms: Forms) =>
     `${number(count)} ${plural(count, forms)}`;
   return {
+    titled: (words) => ({
+      sentence: `${words.title}. ${words.advice}`,
+      ...words,
+    }),
     number,
     decimal: (value) => decimals.format(value),
     plural,

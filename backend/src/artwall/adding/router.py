@@ -33,25 +33,27 @@ from artwall.adding.schemas import (
 from artwall.adding.waiting import PicturesToAdd, PictureToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.addresses import Addressed
-from artwall.core.codes import refused
+from artwall.core.codes import by_code, refused
 
-_STATUS = {
-    "format-unknown": 415,
-    "format-not-read": 415,
-    "picture-damaged": 422,
-    "picture-too-large": 413,
-    "picture-over-limit": 413,
-    "too-many-pixels": 413,
-    "folder-refused": 422,
-    "folder-name-skipped": 422,
-    "folder-name-unusable": 422,
-    "kind-missing": 422,
-    "holds-missing": 422,
-    "crop-refused": 422,
-    "disk-almost-full": 507,
-    "folder-full": 507,
-    "own-disk-full": 507,
-}
+_STATUS = by_code(
+    {
+        "format-unknown": 415,
+        "format-not-read": 415,
+        "picture-damaged": 422,
+        "picture-too-large": 413,
+        "picture-over-limit": 413,
+        "too-many-pixels": 413,
+        "folder-refused": 422,
+        "folder-name-skipped": 422,
+        "folder-name-unusable": 422,
+        "kind-missing": 422,
+        "holds-missing": 422,
+        "crop-refused": 422,
+        "disk-almost-full": 507,
+        "folder-full": 507,
+        "own-disk-full": 507,
+    }
+)
 _CONFLICT = 409
 """Every other problem is one with what is there now."""
 

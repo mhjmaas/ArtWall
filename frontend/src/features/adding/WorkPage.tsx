@@ -29,6 +29,7 @@ import type { TypedName } from "./savingApi";
 import SendingBar from "@/features/adding/sending/SendingBar";
 import SendingWords from "@/features/adding/sending/SendingWords";
 import { BESIDE, BLACK_FINISH, wholeScreen } from "./steps";
+import { useFocusOnWrong } from "./useFocusOnWrong";
 import type { NewWork } from "./useNewWork";
 
 /** What the page has for the form with the details, which is not its own. */
@@ -101,14 +102,14 @@ export default function WorkPage({
   const windowRef = useRef<HTMLDivElement>(null);
   const keyboardSpace = useKeyboardSpace(!beside, windowRef);
   const mainRef = useRef<HTMLElement>(null);
-  const folderRef = useRef<HTMLButtonElement>(null);
-  const holdsRef = useRef<HTMLDivElement>(null);
-  const fileRef = useRef<HTMLDivElement>(null);
-  const kindRef = useRef<HTMLDivElement>(null);
+  const { folderRef, holdsRef, kindRef, fileRef } = useFocusOnWrong(
+    work,
+    picture.problem !== null,
+  );
   const addRef = useRef<HTMLButtonElement>(null);
   const picking = usePickingFolder(work.chooseFolder, move);
   const { shown, problem: notSent } = picture;
-  const { folder, missing, problem, stops } = work;
+  const { folder, problem } = work;
   // One that is gone is not in the list any more.
   const isListed = work.list.folders?.some(({ path }) => path === folder?.path);
   // Once it has arrived, saving goes on by itself and cannot be stopped.
@@ -118,28 +119,6 @@ export default function WorkPage({
   const shape = isCropped || !shown ? { width: 16, height: 9 } : shown;
 
   useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
-  useLayoutEffect(() => {
-    if (stops === 0) {
-      return;
-    }
-    let wrong: HTMLElement | null = null;
-    if (missing === "holds") {
-      wrong = holdsRef.current?.querySelector("button") ?? null;
-    } else if (missing === "kind" || problem?.about === "kind") {
-      wrong = kindRef.current?.querySelector("button") ?? null;
-    } else if (missing === "folder" || problem?.about === "folder") {
-      wrong = folderRef.current;
-    } else if (problem || notSent) {
-      wrong = fileRef.current;
-    }
-    wrong?.focus();
-    // With the words under it.
-    const about =
-      wrong === fileRef.current
-        ? wrong
-        : (wrong?.closest(".edit-kind, .folder-holds") ?? wrong?.parentElement);
-    about?.scrollIntoView({ block: "nearest" });
-  }, [stops]);
 
   const waitedRef = useRef(waits);
   useLayoutEffect(() => {

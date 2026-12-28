@@ -33,7 +33,9 @@ export default function FirstPicture({ onAdd }: { onAdd: () => void }) {
         </li>
       </ul>
       <p className="first-warning">
-        <b>{firstPicture.expected}</b> {firstPicture.expectedText}
+        {firstPicture.expected((words) => (
+          <b>{words}</b>
+        ))}
       </p>
     </StepPanel>
   );

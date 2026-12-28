@@ -7,6 +7,28 @@ const HINT =
   "A Samsung The Frame from 2020 or later, on the same network as Artwall.";
 const ENTER = "Enter the address. Artwall then looks for your Frame there.";
 
+/** The works that Artwall sent to a Frame. */
+interface SentWorks {
+  count: number;
+  /** The TV cannot be asked to delete them. */
+  isUnreachable: boolean;
+  /** Some of them stay on the TV in any case. */
+  someStay: boolean;
+}
+
+function aboutWorks({ count, isUnreachable, someStay }: SentWorks): string {
+  if (count === 0) {
+    return "Nothing that Artwall sent is on it.";
+  }
+  if (isUnreachable) {
+    return `The TV cannot be reached, so ${counted(count, works)} that Artwall sent ${plural(count, { one: "stays", other: "stay" })} on it.`;
+  }
+  const there = `${counted(count, works)} that Artwall sent ${plural(count, { one: "is", other: "are" })} still on it.`;
+  return someStay
+    ? `${there} What is on its screen, and favorites on the TV, stay in any case.`
+    : there;
+}
+
 export const en = {
   /** How Settings shows the Frames. */
   part: {
@@ -115,15 +137,15 @@ export const en = {
   removal: {
     start: (frame: string) => `Remove the ${frame}`,
     title: (frame: string) => `Remove the ${frame}?`,
-    /** What becomes of the works that Artwall sent. */
-    noWorks: "Nothing that Artwall sent is on it.",
-    unreachable: (count: number) =>
-      `The TV cannot be reached, so ${counted(count, works)} that Artwall sent ${plural(count, { one: "stays", other: "stay" })} on it.`,
-    works: (count: number) =>
-      `${counted(count, works)} that Artwall sent ${plural(count, { one: "is", other: "are" })} still on it.`,
-    someStay:
-      "What is on its screen, and favorites on the TV, stay in any case.",
-    nextFavorite: (frame: string) => `The ${frame} becomes your favorite.`,
+    /** What becomes of the works that Artwall sent, and which Frame is the favorite
+     * then, if another one becomes that. */
+    about: (works: SentWorks, nextFavorite: string | null) =>
+      [
+        aboutWorks(works),
+        nextFavorite && `The ${nextFavorite} becomes your favorite.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
     deleting: "Deleting the works…",
     remove: "Remove it",
     keepWorks: "Remove it, keep the works",

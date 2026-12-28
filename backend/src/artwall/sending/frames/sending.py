@@ -13,7 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 from artwall.artworks.record import ArtworkRecord
-from artwall.core.codes import told
+from artwall.core.codes import by_code, told
 from artwall.sending.frames.contacts import Contact, Contacts
 from artwall.sending.frames.exceptions import FrameNotFoundError, FrameProblem
 from artwall.sending.frames.knowledge import FrameState, Knowledge, deletable
@@ -35,10 +35,13 @@ from artwall.sending.sender import Mat, SenderDescription, SendOptions, SendResu
 logger = logging.getLogger(__name__)
 
 # What a problem while sending tells about the Frame itself.
-_STATES: dict[str, FrameState] = {
-    "frame-forgot-artwall": "forgotten",
-    "frame-silent": "silent",
-}
+_STATES: dict[str, FrameState] = by_code(
+    {
+        "frame-asleep": "asleep",
+        "frame-forgot-artwall": "forgotten",
+        "frame-silent": "silent",
+    }
+)
 _UNREADABLE = (OSError, ValueError, SyntaxError, Image.DecompressionBombError)
 
 
@@ -111,8 +114,9 @@ class FrameSending:
             try:
                 await self._contacts.ready(frame)
             except FrameProblem as problem:
-                asleep = problem.reason["code"] == "frame-asleep"
-                self._knowledge.set_state(frame_id, "asleep" if asleep else "silent")
+                # Another TV at its address is silence of this one.
+                state = _STATES.get(problem.reason["code"], "silent")
+                self._knowledge.set_state(frame_id, state)
                 raise
             try:
                 work = await self._shown(contact, frame, artwork, mat)

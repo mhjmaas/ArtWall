@@ -1,4 +1,10 @@
+import { folderName } from "@/lib/folderPaths";
 import type { en } from "./en";
+
+/** A folder inside a sentence, by the last name of its path. The art folder has an empty
+ * one. */
+export const called = (folder: string) =>
+  folder ? `“${folderName(folder)}”` : "je kunstmap";
 
 export const isDecade = (from: number, to: number) => to - from === 9;
 

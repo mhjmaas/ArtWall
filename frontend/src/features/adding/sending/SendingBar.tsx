@@ -12,7 +12,9 @@ export default function SendingBar({
 }) {
   const { arriving } = useMessages(messages);
   return (
-    <div className={`adding-bar ${className}`} {...sendingProgress(arriving.sending, sent)}
+    <div
+      className={`adding-bar ${className}`}
+      {...sendingProgress(arriving.sending, sent)}
     >
       <div style={{ width: `${percentOf(sent)}%` }} />
     </div>

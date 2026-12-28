@@ -16,6 +16,11 @@ def words(page: Page) -> Locator:
     return page.get_by_role("heading", name=WORDS)
 
 
+def all_words(page: Page) -> Locator:
+    """Return all words over the wall while a file is over it, in any language."""
+    return page.locator(".drop-words")
+
+
 class Drag:
     """Files, folders, or something else that the pointer drags over the page.
 

@@ -14,7 +14,9 @@ export interface SavingProblem {
 }
 
 /** Every other problem that the server tells is about the folder. */
-const ABOUT: Partial<Record<string, SavingProblem["about"]>> = {
+const ABOUT: Partial<
+  Record<ToldCode["code"], SavingProblem["about"]>
+> = {
   "kind-missing": "kind",
   "holds-missing": "holds",
   "known-otherwise": "file",

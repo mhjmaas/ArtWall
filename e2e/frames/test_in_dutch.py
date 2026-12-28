@@ -6,8 +6,16 @@ from pathlib import Path
 
 from playwright.sync_api import Browser, expect
 
-from pages.frames import button, connection, frames_on, wall_with_frames
+from pages.frames import (
+    button,
+    connection,
+    frames_on,
+    question_on_tv,
+    tile,
+    wall_with_frames,
+)
 from pages.language import speak, words_in
+from pages.setup import note_of_part, part_card
 from support.fake_frame import FakeFrame
 
 
@@ -21,7 +29,7 @@ def test_in_dutch_connecting_the_first_frame_leaves_no_english(
         speak(page, "nl")
         page.goto("/setup/frames", wait_until="domcontentloaded")
         connection(page).wait_for()
-        assert words_in(page.locator(".setup-card")) == {
+        assert words_in(part_card(page)) == {
             "Je Frame",
             (
                 "Een Samsung The Frame uit 2020 of later, op hetzelfde netwerk als"
@@ -54,7 +62,7 @@ def test_in_dutch_connecting_the_first_frame_leaves_no_english(
         expect(connection(page)).to_contain_text(
             "Kijk op je tv Kies Toestaan met de afstandsbediening."
         )
-        expect(page.locator(".frame-asks")).to_have_text(
+        expect(question_on_tv(page)).to_have_text(
             "Mag Artwall verbinden?ToestaanWeigeren"
         )
         tv.gate.set()
@@ -74,9 +82,9 @@ def test_in_dutch_the_settings_of_several_frames_leave_no_english(
         speak(page, "nl")
         page.goto("/setup/frames", wait_until="domcontentloaded")
         expect(connection(page)).to_contain_text("Verbonden")
-        page.locator(".frame-tile", has_text="Slaapkamer").click()
+        tile(page, "Slaapkamer", "Je Frames").click()
         of_the_tvs = {living_room.name, bedroom.name, "Slaapkamer, QE50LS03FAUXXN"}
-        assert words_in(page.locator(".setup-card")) - of_the_tvs == {
+        assert words_in(part_card(page)) - of_the_tvs == {
             "Je Frames",
             "Je kunst gaat rechtstreeks naar deze tv’s, over je eigen netwerk.",
             "Favoriet",
@@ -107,7 +115,7 @@ def test_in_dutch_the_settings_of_several_frames_leave_no_english(
             "Slaapkamer verwijderen?Er staat niets op wat Artwall stuurde."
             "AnnulerenVerwijderen"
         )
-        expect(page.locator(".setup-nav")).to_contain_text("Woonkamer en nog 1")
+        expect(note_of_part(page, "frames")).to_have_text("Woonkamer en nog 1")
 
 
 def test_a_tv_that_is_gone_has_words_in_dutch(browser: Browser, tmp_path: Path) -> None:

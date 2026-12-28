@@ -1,4 +1,6 @@
 import type { Kind, KindTold } from "@/lib/completeArtwork";
+import { codeWords } from "@/lib/language/codes/list";
+import type { SharedMessages } from "@/lib/language/messages";
 import type { AddingWords } from "./language/messages";
 import type { NewWork } from "./useNewWork";
 
@@ -18,27 +20,24 @@ export function kindWords(
   /** The Curator has a model. */
   hasCurator: boolean,
   { kind: say }: AddingWords,
+  { codes }: SharedMessages,
 ): KindTold {
   const about = (words: string | null, wrong = false): KindTold => ({
     words,
     wrong,
   });
   const aboutKind = (kind: Kind | null) =>
-    about(
-      hasCurator && kind && kind !== "art"
-        ? say.leftAlone
-        : null,
-    );
+    about(hasCurator && kind && kind !== "art" ? say.leftAlone : null);
   if (earlierKind && !ownKind) {
-    const why = say.earlier[earlierKind === "ai-image" ? "ai-image" : "other"];
-    return about(hasCurator ? `${why} ${say.curatorLeaves}` : why);
+    const kind = earlierKind === "ai-image" ? "ai-image" : "other";
+    return about(say.earlier(kind, hasCurator));
   }
   if (asksHolds && !(returning && ownKind)) {
     // The question under the folder says the rest.
     return aboutKind(heldKind);
   }
   if (missing === "kind" || problem?.about === "kind") {
-    return about(say.missing, true);
+    return about(codeWords({ code: "kind-missing", values: {} }, codes), true);
   }
   if (asksKind) {
     return about(say.unmarked);

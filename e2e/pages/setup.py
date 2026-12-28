@@ -66,6 +66,21 @@ def words(card: Locator) -> Locator:
     return card.locator(".setup-words")
 
 
+def note_of_part(page: Page, part: str) -> Locator:
+    """Return the note under the name of a part in the menu, by the ID of the part."""
+    return page.locator(f'[data-part="{part}"] .setup-pick-words > span')
+
+
+def words_on_ledge(page: Page) -> Locator:
+    """Return what the ledge says beside the way out."""
+    return page.locator(".setup-page .edit-count")
+
+
+def the_way_up(page: Page) -> Locator:
+    """Return the button at the top of the card, in any language."""
+    return page.locator(".setup-up")
+
+
 def title_line(page: Page) -> Locator:
     """Return the title with what stands beside it, such as a switch."""
     return part_card(page).locator(".setup-title")

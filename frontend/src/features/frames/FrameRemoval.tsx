@@ -6,24 +6,10 @@ import { frameProblem } from "@/lib/frameWords";
 import { sharedMessages } from "@/lib/language/messages";
 import { pressAway } from "@/lib/pressAway";
 import { asError } from "@/lib/requestErrors";
-import { messages, type FrameWords } from "./messages";
+import { messages } from "./messages";
 
 /** Deleting works may first have to wake the TV, which takes a while. */
 type Busy = "deleting" | "removing" | null;
-
-/** What becomes of the works that Artwall sent. */
-function worksWords(
-  { works, deletable, state }: Frame,
-  words: FrameWords["removal"],
-): string[] {
-  if (works === 0) {
-    return [words.noWorks];
-  }
-  if (state !== "connected") {
-    return [words.unreachable(works)];
-  }
-  return [words.works(works), ...(deletable < works ? [words.someStay] : [])];
-}
 
 /** Removes a Frame, after asking what to do with the works on it. */
 export default function FrameRemoval({
@@ -98,10 +84,14 @@ export default function FrameRemoval({
     >
       <b id={`${questionId}-title`}>{words.title(frame.name)}</b>
       <span id={`${questionId}-words`}>
-        {[
-          ...worksWords(frame, words),
-          ...(next ? [words.nextFavorite(next.name)] : []),
-        ].join(" ")}
+        {words.about(
+          {
+            count: frame.works,
+            isUnreachable: frame.state !== "connected",
+            someStay: deletable < frame.works,
+          },
+          next?.name ?? null,
+        )}
       </span>
       {why && <span role="alert">{words.failed(why.title, why.advice)}</span>}
       <span role="status">{busy === "deleting" && words.deleting}</span>

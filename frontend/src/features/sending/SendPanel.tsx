@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type CSSProperties, type Ref } from "react";
 import { useMessages } from "@/hooks/useMessages";
+import type { ToldCode } from "@/lib/language/codes/list";
 import { sharedMessages } from "@/lib/language/messages";
 import SendButton from "./SendButton";
 import type { Sender } from "./api";
@@ -97,9 +98,7 @@ function MatChoices({ sender, sending }: { sender: Sender; sending: Sending }) {
           <legend>
             {panel.color}
             {unnamed && matType && matColor && (
-              (
               <span aria-hidden="true">{matName(matColor, matColors)}</span>
-            )
             )}
           </legend>
           {sender.mat_colors.map(({ id: colorId, name, value }) => (
@@ -168,7 +167,9 @@ export function SendLedge(props: SendActionProps) {
 }
 
 /** What can be done about a problem at the Frames in Settings. */
-const SETUP_WAYS: Partial<Record<string, "checkAddress" | "connectAgain">> = {
+const SETUP_WAYS: Partial<
+  Record<ToldCode["code"], "checkAddress" | "connectAgain">
+> = {
   "frame-silent": "checkAddress",
   "other-tv-at-address": "checkAddress",
   "frame-forgot-artwall": "connectAgain",

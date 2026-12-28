@@ -14,6 +14,7 @@ import { asError, reasonOf } from "@/lib/requestErrors";
 import { inPlainWords } from "@/lib/told";
 import { sendArtwork, type MatColor, type MatType } from "./api";
 import { messages } from "./messages";
+import { untouched, type PickedMat, type SendState } from "./sendState";
 import { useSender, type LoadedSender } from "./useSender";
 
 /** Shown for a mat whose width nobody measured yet, in percent. */
@@ -22,41 +23,6 @@ export const UNKNOWN_WIDTH = 10;
 /** How long the panel waits for its mats, in milliseconds. It opens in its full size
  * with them, and tells that they are loading when they take longer. */
 const MATS_WAIT = 250;
-
-/** The IDs of what the user picked. */
-interface PickedMat {
-  /** Null for "None". */
-  type: string | null;
-  color: string | null;
-}
-
-interface SendState {
-  artworkId: string;
-  /** The panel waits for its mats first, and then for the move that opens it. */
-  panel: "closed" | "waiting" | "opening" | "open";
-  /** Null until the user picks something. Until then, the mat is the server's start. */
-  picked: PickedMat | null;
-  /** The send that is under way. It keeps its Frame when another one is chosen. */
-  attempt: { number: number; frame: Frame } | null;
-  /** Why the last send did not work, and where to. */
-  failure: { error: Error; frame: Frame } | null;
-  /** What came of the last send. */
-  sent: ToldCode | null;
-  /** What was sent with a mat stays on view, until something else happens. */
-  sentScreen: ScreenView | null;
-}
-
-function untouched(artworkId: string): SendState {
-  return {
-    artworkId,
-    panel: "closed",
-    picked: null,
-    attempt: null,
-    failure: null,
-    sent: null,
-    sentScreen: null,
-  };
-}
 
 export interface Sending extends Omit<LoadedSender, "error"> {
   /** Why the mats are not known, in words. */
@@ -71,7 +37,7 @@ export interface Sending extends Omit<LoadedSender, "error"> {
   screen: ScreenView | undefined;
   pending: boolean;
   /** Why the last send to this Frame did not work. */
-  sendProblem: (FrameProblem & { code: string | null }) | null;
+  sendProblem: (FrameProblem & { code: ToldCode["code"] | null }) | null;
   /** The same in words, also about a Frame that was the favorite before. */
   failedMessage: string | null;
   /** What came of the last send, in words. */

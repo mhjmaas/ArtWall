@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from pages.first_setup import first_visit, go_to, heading, ledge
+from pages.first_setup import first_visit, go_to, heading, ledge, panel, whole_setup
 from pages.language import speak, words_in
-from pages.setup import opened_setup
+from pages.setup import note_of_part, opened_setup, the_way_up, words_on_ledge
 
 STEPS = {
     "folders": {
@@ -64,8 +64,8 @@ def test_in_dutch_each_step_asks_its_question(
         for step, words in STEPS.items():
             go_to(page, step)
             expect(ledge(page).get_by_role("status")).to_contain_text("Stap")
-            page.locator(".first-setup-column").get_by_role("heading").first.wait_for()
-            shown = words_in(page.locator(".first-setup"))
+            panel(page).get_by_role("heading").first.wait_for()
+            shown = words_in(whole_setup(page))
             assert words <= shown, words - shown
 
 
@@ -79,7 +79,7 @@ def test_in_dutch_the_last_step_leaves_no_english(
         expect(rows).to_have_count(5)
         expect(rows.nth(3)).to_contain_text("stijlen, ")
         expect(rows.nth(4)).to_contain_text("Wikidata")
-        texts = words_in(page.locator(".first-setup"))
+        texts = words_in(whole_setup(page))
         counted = {one for one in texts if "stijlen, " in one or "Wikidata" in one}
         assert texts - counted == {
             "Artwall",
@@ -120,7 +120,7 @@ def test_in_dutch_the_setup_without_art_leaves_no_english(
         speak(page, "nl")
         go_to(page, "folders")
         expect(heading(page)).to_have_text("Je kunstmap is nog leeg")
-        assert words_in(page.locator(".first-setup-column")) == {
+        assert words_in(panel(page)) == {
             "Begin met je eerste afbeelding",
             "Van dit apparaat",
             (
@@ -188,16 +188,16 @@ def test_in_dutch_the_menu_of_settings_leaves_no_english(
             "Met een lege catalogus",
         }
         if width == 1440:
-            expect(page.locator(".setup-page .edit-count")).to_have_text(
+            expect(words_on_ledge(page)).to_have_text(
                 "Wijzigingen worden meteen opgeslagen."
             )
         else:
             menu.get_by_role("button", name="Logboek van de Curator").click()
-            expect(page.locator(".setup-up")).to_have_text("Instellingen")
+            expect(the_way_up(page)).to_have_text("Instellingen")
 
 
 def sources_in_use(page: Page) -> str:
     """Return how many sources the menu tells are in use."""
-    note = page.locator('[data-part="sources"] .setup-pick-words > span')
+    note = note_of_part(page, "sources")
     expect(note).to_contain_text("in gebruik")
     return note.inner_text()
