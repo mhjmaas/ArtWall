@@ -11,7 +11,6 @@ from typing import Any
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName, find_starter
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.entries import (
     LIST_NAMES,
     add_entry,
@@ -24,6 +23,7 @@ from artwall.catalog.lists.suggestions import (
     ProposedLists,
     suggest,
 )
+from artwall.catalog.texts.language import shown_language
 
 
 @dataclass(frozen=True)

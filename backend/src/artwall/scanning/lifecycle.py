@@ -13,10 +13,10 @@ from typing import Any
 from artwall.art_root.known_files import KnownFiles, files_differ
 from artwall.art_root.watcher import ArtRootWatcher
 from artwall.artworks.record import ArtworkRecord
-from artwall.catalog.language_store import NOTHING_SHOWN, CatalogLanguage
 from artwall.catalog.missing import Missing
 from artwall.catalog.snapshot import CatalogCommit
 from artwall.catalog.store import Catalog
+from artwall.catalog.texts.language_store import NOTHING_SHOWN, CatalogLanguage
 from artwall.core.codes import ToldError, told
 from artwall.core.config import Settings
 from artwall.core.status_feed import Status, StatusFeed

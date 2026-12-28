@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import partial
 
-from artwall.catalog.language_store import CatalogLanguage
+from artwall.catalog.texts.language_store import CatalogLanguage
 from artwall.language_choice.store import LanguageStore
 from artwall.languages.offered import ENGLISH
 

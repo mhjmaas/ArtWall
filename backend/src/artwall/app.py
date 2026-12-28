@@ -21,8 +21,8 @@ from artwall.adding.saving import Saving
 from artwall.adding.waiting import PicturesToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.files.adding import ArtAdder
-from artwall.catalog.language_store import CatalogLanguage
 from artwall.catalog.store import Catalog
+from artwall.catalog.texts.language_store import CatalogLanguage
 from artwall.core.background_task import BackgroundTask
 from artwall.core.config import Settings
 from artwall.core.form_input import tell_wrong_request

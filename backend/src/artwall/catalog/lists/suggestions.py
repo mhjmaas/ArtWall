@@ -11,10 +11,10 @@ from artwall.artworks.origins import CURATOR
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.codec import ARTWORK_TABLES
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, find_entry
 from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.saving.curation import Suggested, with_suggested
+from artwall.catalog.texts.language import shown_language
 
 ProposedLists = dict[ListName, tuple["ProposedEntry", ...]]
 

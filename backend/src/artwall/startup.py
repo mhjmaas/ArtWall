@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from artwall.catalog.language_store import CatalogLanguage
 from artwall.catalog.store import Catalog
+from artwall.catalog.texts.language_store import CatalogLanguage
 from artwall.curator.store import ModelStore
 from artwall.first_setup.store import SetupStore
 from artwall.language_choice.store import LanguageStore

@@ -12,7 +12,6 @@ from artwall.artworks.origins import USER, Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.texts import Text, combined, with_text
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.ids import (
     Entry,
     find_entries,
@@ -28,6 +27,7 @@ from artwall.catalog.lists.texts import (
     read_texts,
     replace_texts,
 )
+from artwall.catalog.texts.language import shown_language
 from artwall.core.text import tidy_name
 
 LIST_NAMES: tuple[ListName, ...] = get_args(ListName)

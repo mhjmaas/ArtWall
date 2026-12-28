@@ -16,9 +16,9 @@ from artwall.artworks.origins import Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import Text, text_to_show, with_text
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.in_searches import all_in_searches
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
+from artwall.catalog.texts.language import shown_language
 from artwall.core.text import tidy_name
 
 

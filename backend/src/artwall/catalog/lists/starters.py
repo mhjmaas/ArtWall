@@ -7,10 +7,10 @@ import sqlite3
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.starter_lists import ListName, StarterEntry, starter_entries
 from artwall.artworks.texts import Text
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.entries import add_texts_to_list, find_entry
 from artwall.catalog.lists.ids import find_entries, find_unlisted
 from artwall.catalog.lists.texts import starter_texts
+from artwall.catalog.texts.language import shown_language
 
 
 def add_starter_entries(connection: sqlite3.Connection) -> int:

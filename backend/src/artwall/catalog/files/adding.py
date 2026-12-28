@@ -36,7 +36,6 @@ from artwall.catalog.folder_marks import (
     read_marks,
     set_mark,
 )
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.artists import spell_as_user
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.from_files import add_names_in_use, tags_following_lists
@@ -51,6 +50,7 @@ from artwall.catalog.saving.edit import (
 )
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
+from artwall.catalog.texts.language import shown_language
 from artwall.core.database import connect_database
 from artwall.languages.offered import NOT_KNOWN
 

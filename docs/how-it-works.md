@@ -91,7 +91,7 @@ The code above the catalog gets the names of the entries. Only the lists in Sett
 
 ### Titles, descriptions, and notes
 
-The title, the description, and the Curator's notes of a work can have a text in each language (`catalog/work_texts.py`), each with who gave it. The rules are in `artworks/texts.py` and `artworks/work_texts.py`.
+The title, the description, and the Curator's notes of a work can have a text in each language (`catalog/texts/works.py`), each with who gave it. The rules are in `artworks/texts.py` and `artworks/work_texts.py`.
 
 - **What shows** goes by the same rule as for the names above, for each detail by itself. Last comes a title that is only the name of a file. It is worked out while reading, so a switch writes no work.
 - **What a user types** is in the language of the form. The older texts stay, also one whose language is not known, which then no longer shows.

@@ -13,7 +13,6 @@ from artwall.catalog.codec import (
     record_from_row,
     row_from_record,
 )
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import (
@@ -22,7 +21,8 @@ from artwall.catalog.lists.on_works import (
     names_on_wall,
     update_names,
 )
-from artwall.catalog.work_texts import read_texts, titles_to_show, update_texts
+from artwall.catalog.texts.language import shown_language
+from artwall.catalog.texts.works import read_texts, titles_to_show, update_texts
 
 
 def wall_records(

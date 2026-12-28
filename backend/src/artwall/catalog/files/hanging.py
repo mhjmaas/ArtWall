@@ -14,7 +14,7 @@ from artwall.catalog.files.table import StoredFile, add_files
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import find_or_add_in_row, next_number, update_names
 from artwall.catalog.records import delete_works
-from artwall.catalog.work_texts import update_texts
+from artwall.catalog.texts.works import update_texts
 
 
 def hang(

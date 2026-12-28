@@ -12,11 +12,11 @@ from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.texts import Text, Texts, combined, with_text
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.entries import forget_earlier_name
 from artwall.catalog.lists.ids import Entry, find_unlisted, forget_unlisted, go_on_as
 from artwall.catalog.lists.in_searches import replace_in_searches
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
+from artwall.catalog.texts.language import shown_language
 from artwall.core.text import tidy_name
 
 

@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from artwall.artworks.texts import Text, Texts
 from artwall.artworks.work_texts import WorkPart
 from artwall.catalog.snapshot import advance_snapshot
-from artwall.catalog.work_texts import read_texts, replace_texts
+from artwall.catalog.texts.works import read_texts, replace_texts
 from support.artist_names import catalog_of
 from support.edit_requests import SUNSET
 

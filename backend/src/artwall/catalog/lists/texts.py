@@ -16,7 +16,7 @@ from artwall.artworks.origins import ARTWALL, origin_from, origin_text
 from artwall.artworks.search_text import name_key, search_line
 from artwall.artworks.starter_lists import StarterEntry
 from artwall.artworks.texts import Text, text_to_show
-from artwall.catalog.language import shown_language
+from artwall.catalog.texts.language import shown_language
 from artwall.languages.offered import ENGLISH
 
 Part = Literal["name", "sentence"]

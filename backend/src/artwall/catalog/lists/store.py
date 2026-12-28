@@ -10,7 +10,6 @@ from pathlib import Path
 from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.changes import combine_entries, remove_entry, rename_entry
 from artwall.catalog.lists.counts import count_searches, count_works
 from artwall.catalog.lists.entries import (
@@ -44,6 +43,7 @@ from artwall.catalog.lists.suggestions import (
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.catalog.texts.language import shown_language
 from artwall.core.database import connect_database
 
 Lists = dict[ListName, list[ListEntry]]

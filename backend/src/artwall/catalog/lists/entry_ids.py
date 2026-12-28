@@ -12,9 +12,9 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType
 from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import Text
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.ids import Entry, Find, find_one, insert_entry
 from artwall.catalog.lists.texts import EntryTexts
+from artwall.catalog.texts.language import shown_language
 from artwall.core.text import tidy_name
 
 

@@ -16,9 +16,9 @@ from typing import NamedTuple
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType, find_starter
 from artwall.artworks.texts import text_to_show
-from artwall.catalog.language import shown_language
 from artwall.catalog.lists.in_searches import all_in_searches, replace_in_searches
 from artwall.catalog.lists.texts import EntryTexts, add_texts
+from artwall.catalog.texts.language import shown_language
 from artwall.languages.offered import NOT_KNOWN
 
 

@@ -7,12 +7,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from artwall.catalog.language import set_shown_language, shown_language
 from artwall.catalog.lists.texts import show_texts
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot, snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
-from artwall.catalog.work_texts import count_lacking
+from artwall.catalog.texts.language import set_shown_language, shown_language
+from artwall.catalog.texts.works import count_lacking
 from artwall.core.database import connect_database
 from artwall.languages.offered import ENGLISH
 

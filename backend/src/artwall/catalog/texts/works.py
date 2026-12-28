@@ -15,7 +15,7 @@ from artwall.artworks.origins import origin_from, origin_text
 from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.texts import Text, Texts
 from artwall.artworks.work_texts import WORK_PARTS, texts_of, title_to_show
-from artwall.catalog.language import shown_language
+from artwall.catalog.texts.language import shown_language
 
 WorkTexts = Mapping[WorkPart, Texts]
 _COLUMNS = "work, part, language, text, origin, made_from, outdated, kept, from_name"

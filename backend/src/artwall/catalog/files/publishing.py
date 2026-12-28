@@ -34,8 +34,8 @@ from artwall.catalog.snapshot import (
     remember_former_ids,
     stage_records,
 )
+from artwall.catalog.texts.works import copy_texts, store_texts
 from artwall.catalog.wall.order import hang_in_order
-from artwall.catalog.work_texts import copy_texts, store_texts
 
 
 def publish_scan(
