@@ -9,12 +9,12 @@ from typing import Literal, get_args
 from pydantic import BaseModel, ConfigDict
 from pydantic_core import PydanticCustomError
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import FILE, Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.texts import Text, Texts, language_shown
-from artwall.artworks.told_artist import ToldArtist
 from artwall.artworks.work_texts import texts_to_bring
 from artwall.catalog.saving.edit import EditedFields
 from artwall.catalog.saving.texts import TEXT_FIELDS, TextField

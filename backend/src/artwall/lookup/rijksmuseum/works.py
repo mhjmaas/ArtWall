@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from artwall.artworks.artist_names import is_nobody
+from artwall.artworks.artists.names import is_nobody
 from artwall.languages.offered import NOT_KNOWN, main_part
 from artwall.lookup.results.result import NamedArtist
 

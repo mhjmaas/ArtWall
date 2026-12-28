@@ -10,9 +10,9 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import USER, Origin
 from artwall.artworks.texts import Text, with_text
-from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 from artwall.catalog.saving.curation import Curation
 from artwall.catalog.snapshot import advance_snapshot

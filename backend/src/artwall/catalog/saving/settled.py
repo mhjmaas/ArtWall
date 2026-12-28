@@ -6,11 +6,11 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.file_titles import with_titles
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.texts import Text, Texts, with_language_told, with_text
-from artwall.artworks.told_artist import ToldArtist
 from artwall.artworks.work_texts import texts_of
 from artwall.languages.offered import NOT_KNOWN
 

@@ -18,7 +18,7 @@ from itertools import chain, zip_longest
 from typing import Any
 from urllib.parse import urlencode
 
-from artwall.artworks.artist_names import JOINING_WORDS
+from artwall.artworks.artists.names import JOINING_WORDS
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import SMALL_WORDS
 from artwall.core.codes import told

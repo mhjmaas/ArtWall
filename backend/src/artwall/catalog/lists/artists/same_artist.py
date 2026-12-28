@@ -11,7 +11,7 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal, NamedTuple
 
-from artwall.artworks.one_artist import names_after_yes, names_given, renamed
+from artwall.artworks.artists.one_artist import names_after_yes, names_given, renamed
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import text_to_show
 from artwall.catalog.lists.artists.stored import (

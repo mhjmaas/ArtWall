@@ -13,8 +13,8 @@ from collections.abc import Iterable
 from dataclasses import replace
 from typing import NamedTuple
 
-from artwall.artworks.artist_names import tell_apart
-from artwall.artworks.one_artist import (
+from artwall.artworks.artists.names import tell_apart
+from artwall.artworks.artists.one_artist import (
     is_told_artist,
     names_given,
     names_of_one,
@@ -22,10 +22,10 @@ from artwall.artworks.one_artist import (
     with_name_by_curator,
     with_names_told,
 )
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin, origin_from
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import Text
-from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.lists.artists.entries import forget_unused_artists
 from artwall.catalog.lists.artists.stored import (
     StoredArtist,

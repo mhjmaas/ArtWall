@@ -7,7 +7,7 @@ under the name of who made it.
 from __future__ import annotations
 
 from artwall.art_root.file_names import NamedWork, read_file_name
-from artwall.artworks.artist_names import (
+from artwall.artworks.artists.names import (
     is_nobody,
     last_name,
     same_artist,

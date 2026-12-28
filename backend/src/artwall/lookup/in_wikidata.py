@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin
-from artwall.artworks.told_artist import ToldArtist
 from artwall.lookup.asking.client import SourceClient
 from artwall.lookup.asking.courtesy import Courtesy
 from artwall.lookup.asking.pace import Priority

@@ -7,6 +7,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TypedDict, get_args
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import (
     FILE,
     USER,
@@ -19,7 +20,6 @@ from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.artworks.texts import Texts
-from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.lists.artists.same_artist import SameArtist
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.spelling import by_shown_name, shown_names

@@ -13,7 +13,7 @@ import sqlite3
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
-from artwall.artworks.artist_names import tell_apart
+from artwall.artworks.artists.names import tell_apart
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType, find_starter
 from artwall.artworks.texts import text_to_show

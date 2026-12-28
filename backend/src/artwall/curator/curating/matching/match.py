@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin, OriginField
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import Value
 from artwall.catalog.saving.what_stays import why_it_stays

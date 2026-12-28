@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from artwall.artworks.artist_names import written_out
+from artwall.artworks.artists.names import written_out
 
 
 @pytest.mark.parametrize(

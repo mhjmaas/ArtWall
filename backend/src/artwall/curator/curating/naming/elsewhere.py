@@ -10,8 +10,8 @@ from dataclasses import dataclass
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.artworks.artist_names import same_artist
-from artwall.artworks.told_artist import ToldArtist
+from artwall.artworks.artists.names import same_artist
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.words import versions_in, words_of
 from artwall.core.codes import told
 from artwall.curator.curating.matching.confirmed import recognized_results

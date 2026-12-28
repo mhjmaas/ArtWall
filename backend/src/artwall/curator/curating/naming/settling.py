@@ -7,11 +7,11 @@ from dataclasses import dataclass, field, replace
 
 from fastapi.concurrency import run_in_threadpool
 
-from artwall.artworks.artist_names import is_nobody
+from artwall.artworks.artists.names import is_nobody
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.file_titles import titles_of_file
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.told_artist import ToldArtist
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import Curation, apply_curation
 from artwall.catalog.saving.edit import MAX_LENGTHS

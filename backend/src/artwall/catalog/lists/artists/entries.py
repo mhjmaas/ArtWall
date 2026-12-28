@@ -12,8 +12,8 @@ import sqlite3
 from collections.abc import Iterable
 from dataclasses import replace
 
-from artwall.artworks.artist_names import is_shouted
-from artwall.artworks.one_artist import keys_given
+from artwall.artworks.artists.names import is_shouted
+from artwall.artworks.artists.one_artist import keys_given
 from artwall.artworks.origins import USER, Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.text_languages import language_told

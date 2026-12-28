@@ -10,7 +10,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from difflib import SequenceMatcher
 
-from artwall.artworks.artist_names import is_nobody, same_artist, tell_apart
+from artwall.artworks.artists.names import is_nobody, same_artist, tell_apart
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import LOOSE, alikeness, names_in
 

@@ -8,8 +8,8 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, replace
 
-from artwall.artworks.alike_artists import AlikeArtists
-from artwall.artworks.artist_names import is_shouted, tell_apart, written_out
+from artwall.artworks.artists.alike import AlikeArtists
+from artwall.artworks.artists.names import is_shouted, tell_apart, written_out
 from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import Curation

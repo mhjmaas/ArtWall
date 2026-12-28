@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from artwall.artworks.alike_artists import MOST_ALIKE, AlikeArtists
+from artwall.artworks.artists.alike import MOST_ALIKE, AlikeArtists
 
 
 @pytest.mark.parametrize(

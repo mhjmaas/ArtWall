@@ -6,6 +6,7 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import (
     CURATOR,
     FILE,
@@ -18,7 +19,6 @@ from artwall.artworks.reasons import with_language
 from artwall.artworks.record import ArtworkRecord, Candidate, CurationStatus
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.artworks.told_artist import ToldArtist
 from artwall.artworks.work_texts import values_of
 from artwall.catalog.saving.choices import EVERYTHING, Choices
 from artwall.catalog.saving.settled import Settled, with_settled_titles

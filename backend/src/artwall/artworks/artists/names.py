@@ -6,8 +6,8 @@ import re
 import unicodedata
 from collections.abc import Iterable, Sequence
 
+from artwall.artworks.artists.reading_names import AGES, NUMBERS, ReadName, read_name
 from artwall.artworks.phrases import Phrases, all_in, words_in_all
-from artwall.artworks.reading_names import AGES, NUMBERS, ReadName, read_name
 from artwall.artworks.search_text import searchable
 from artwall.artworks.words import (
     STRICT,

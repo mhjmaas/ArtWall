@@ -6,7 +6,7 @@ import sqlite3
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from artwall.artworks.one_artist import (
+from artwall.artworks.artists.one_artist import (
     Names,
     keys_given,
     names_given,

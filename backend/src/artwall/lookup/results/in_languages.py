@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import Origin
 from artwall.artworks.text_languages import language_told
-from artwall.artworks.told_artist import ToldArtist
 from artwall.languages.offered import ENGLISH, NOT_KNOWN, OFFERED
 from artwall.lookup.results.recent import FoundResult
 

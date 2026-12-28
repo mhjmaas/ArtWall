@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from dataclasses import replace
 
-from artwall.artworks.artist_names import is_shouted, written_out
+from artwall.artworks.artists.names import is_shouted, written_out
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import CURATOR, USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import (
@@ -18,7 +19,6 @@ from artwall.artworks.texts import (
     with_language_told,
     with_text,
 )
-from artwall.artworks.told_artist import ToldArtist
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 Names = dict[str, Text]

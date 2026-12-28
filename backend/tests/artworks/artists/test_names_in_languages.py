@@ -7,8 +7,8 @@ from itertools import combinations
 
 import pytest
 
-from artwall.artworks.alike_artists import AlikeArtists
-from artwall.artworks.artist_names import (
+from artwall.artworks.artists.alike import AlikeArtists
+from artwall.artworks.artists.names import (
     is_nobody,
     same_artist,
     tell_apart,

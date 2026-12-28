@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.artworks.artists.told import ToldArtist
 from artwall.artworks.origins import CURATOR
-from artwall.artworks.told_artist import ToldArtist
 from support.artist_names import (
     RIJKSMUSEUM,
     artists,
