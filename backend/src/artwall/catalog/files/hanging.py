@@ -12,7 +12,7 @@ from artwall.artworks.wall_order import wall_key
 from artwall.catalog.codec import row_from_record
 from artwall.catalog.files.table import StoredFile, add_files
 from artwall.catalog.lists.entry_ids import EntryIds
-from artwall.catalog.lists.on_works import entries_in_row, next_number, update_names
+from artwall.catalog.lists.on_works import find_or_add_in_row, next_number, update_names
 from artwall.catalog.records import delete_works
 
 
@@ -27,7 +27,7 @@ def hang(
     rank = _make_room(connection, work.relative_path)
     number, ids = known or (next_number(connection), EntryIds(connection))
     values = {
-        **row_from_record(work, entries_in_row(connection, work, ids)),
+        **row_from_record(work, find_or_add_in_row(work, ids)),
         "number": number,
         "catalog_order": rank,
         "search_paths": search_paths([work.relative_path]),

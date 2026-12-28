@@ -112,8 +112,8 @@ def filter_condition(
 ) -> Condition:
     """Build the SQL condition, with the saved searches as they are now.
 
-    More_artists are artists to filter by who are no entries, by the keys of their names,
-    with the numbers that stand for them in the works that are looked through."""
+    More_artists are artists to filter by too, also some who are no entries, by the keys of
+    their names, with the IDs that they have in the works that are looked through."""
     chosen = parse_collection_filters(
         filters.collections, frozenset({"sidecar", "saved-search"})
     )

@@ -24,7 +24,8 @@ from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.active import ActiveFilters, filter_condition
 from artwall.catalog.filters.conditions import Condition, all_of, any_of
 from artwall.catalog.folder_marks import OWN_KIND, mark_of, read_marks
-from artwall.catalog.lists.ids import find_entries, find_one
+from artwall.catalog.lists.ids import find_entries
+from artwall.catalog.lists.on_works import EntriesInRow
 from artwall.catalog.queries import (
     find_row,
     read_artworks,
@@ -78,7 +79,7 @@ class CuratorsArt:
         with connect_database(self.data_dir, self.db_path) as connection:
             connection.execute("BEGIN")
             works = self._narrowed.read(connection)
-            artists = _artists_without_entry(connection, works)
+            artists = _artists_known(connection, works)
             chosen = filter_condition(
                 connection, filters, self._saved_searches, artists
             )
@@ -184,16 +185,18 @@ def _narrowed_art(connection: sqlite3.Connection) -> list[ArtworkRecord]:
     return _read(connection, ids)
 
 
-def _artists_without_entry(
+def _artists_known(
     connection: sqlite3.Connection, works: Sequence[ArtworkRecord]
 ) -> dict[str, int]:
-    """Return the artists that only the Curator finds in the works of which it may not
-    know everything, by the keys of their names, with numbers that no entry has. The user
-    sees what another file tells there."""
+    """Return the IDs of the artists as the Curator knows them in the works of which it
+    may not know everything, by the keys of their names. One who is no entry, because the
+    user sees another file's, has a number of their own."""
     names = {work.artist for work in works if work.artist}
     found = find_entries(connection, "artist", names)
     without = sorted({name_key(name) for name in names} - found.keys())
-    return {key: -number for number, key in enumerate(without, 1)}
+    return {key: one.id for key, one in found.items()} | {
+        key: -number for number, key in enumerate(without, 1)
+    }
 
 
 def _by_what_it_knows(
@@ -205,8 +208,7 @@ def _by_what_it_knows(
     """Match the works by what the Curator may know of them.
 
     For those of which it may not know everything, the condition applies to tables with
-    only what it may know, which have the names of the real ones. Artists has those that
-    are no entries."""
+    only what it may know, which have the names of the real ones. Artists has the IDs."""
     if not works:
         return chosen
     for table in ("artworks", "artwork_files"):
@@ -215,29 +217,27 @@ def _by_what_it_knows(
         )
     # What they have of the lists is that of the real ones, by the same numbers.
     real = {
-        artwork_id: entries
-        for artwork_id, *entries in connection.execute(
-            "SELECT artworks.id, number, style_id, artist_id, name FROM artworks"
-            " LEFT JOIN list_entries ON list_entries.id = artist_id"
+        row["id"]: row
+        for row in connection.execute(
+            "SELECT artworks.id, number, style_id, artist_id, name AS artist"
+            " FROM artworks LEFT JOIN list_entries ON list_entries.id = artist_id"
         )
     }
 
-    def artist_of(work: ArtworkRecord) -> int | None:
-        _, _, artist_id, name = real[work.id]
-        if not work.artist or work.artist == name:
-            return artist_id if work.artist else None
-        found = find_one(connection, "artist", work.artist)
-        return found.id if found else artists[name_key(work.artist)]
+    def entries_of(work: ArtworkRecord) -> EntriesInRow:
+        row = real[work.id]
+        artist_id = row["artist_id"]
+        if work.artist != row["artist"]:
+            artist_id = artists.get(name_key(work.artist or ""))
+        return {"artist_id": artist_id, "style_id": row["style_id"]}
 
     _insert(
         connection,
         "known_artworks",
         (
             {
-                **row_from_record(
-                    work, {"artist_id": artist_of(work), "style_id": real[work.id][1]}
-                ),
-                "number": real[work.id][0],
+                **row_from_record(work, entries_of(work)),
+                "number": real[work.id]["number"],
                 "catalog_order": 0,
                 "search_paths": search_paths(
                     place.relative_path for place in work.places

@@ -49,12 +49,13 @@ An artist was text on each work. Now each is one entry for all of their works, w
 - **Who said that a work is by Bosch is kept with the work, and who gave a name of Bosch with the name.** These are two origins: a user can say that a work is by an artist whose name a source gave.
 - **Another name on a work is another artist for that work alone**, in every language: the one in the art who has the name, in any language, or else a new one. A user who types a name only looks at this work, so nothing else may change. No artist counts in every language too.
 - **Two artists are never made one by their names**, also when they show the same one: there were two painters called Jan Brueghel. A name in other capitals is no other name, and was the same filter already.
-- **One name in other capitals corrects the artist**, and so all of their works, when the user changes it on a work that has the artist. When it is typed for another work, or a source gives it, it only takes the place of a name in capitals, and a source's also that of one from a file. So a name that somebody typed in a hurry changes nothing, and what a user typed only gives way to a user.
+- **One name in other capitals corrects the artist**, and so all of their works. What a user saves now wins, typed or taken over from a source, also over what a user typed before, because it is what they see and want at that moment. What the Curator finds never changes the spelling of a user.
+- **Who shows a name goes before who only has it in another language**, also for the Curator.
 - **Every name of an artist counts for good**, also one whose language is not known. In the lists such a name gives way, because a user can want it for a new tag. Nobody gives the name of an artist to another one.
 - **The language of a new name** is the chosen one when a user typed it, English when it comes from Wikidata, WikiArt, or an American museum that Artwall brings, and otherwise not known (`artworks/text_languages.py`). The upgrade goes by the same rule. A name that such a source gave to one work is English on all of them.
 - **An artist goes with their last work**, missing work, or saved search, because no list offers them. So the filters have nobody without works, and the catalog no names that nobody can find.
 - **An artist can keep the ID that Wikidata has for them**, which nothing fills in yet.
-- **A search looks for artists among the names of the entries**, in every language, and for titles in the works. So another name for an artist writes no work. An index with all that a search looks at makes up for looking in two places: with 50,000 works a search takes little more than half as long as before, and publishing a scan a tenth longer.
+- **A search looks for artists among the names of the entries**, in every language, and for titles in the works. So another name for an artist writes no work. An index with all that a search looks at makes up for looking in two places: with 50,000 works a search takes little more than half as long as before, and publishing a scan 11% longer.
 
 ## The chosen language
 

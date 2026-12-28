@@ -25,10 +25,10 @@ from artwall.catalog.lists.entry_ids import EntryIds, Own
 from artwall.catalog.lists.ids import Entry, find_one, names_of_entries
 from artwall.catalog.lists.in_searches import (
     EntriesToFilter,
+    all_in_searches,
     encode_ids,
     entries_in_search,
     entries_of_search,
-    ids_in_searches,
 )
 from artwall.catalog.schema import initialize_database
 from artwall.core.database import connect_database
@@ -203,7 +203,7 @@ class SavedSearchStore:
     def stored(self, connection: sqlite3.Connection) -> list[StoredSearch]:
         """Return the saved searches within an existing catalog transaction."""
         rows = connection.execute("SELECT * FROM saved_searches").fetchall()
-        names = names_of_entries(connection, set().union(*ids_in_searches(connection)))
+        names = names_of_entries(connection, all_in_searches(connection))
         return sorted(
             (_stored_search(row, names) for row in rows),
             key=lambda one: (one.search["name"].casefold(), one.search["name"]),

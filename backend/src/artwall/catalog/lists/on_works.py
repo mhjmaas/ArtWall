@@ -15,13 +15,13 @@ from dataclasses import dataclass, field
 from itertools import count
 from typing import TypedDict
 
-from artwall.artworks.origins import NameOrigins, Origin, origin_from, origin_text
+from artwall.artworks.origins import FILE, NameOrigins, Origin, origin_from, origin_text
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.starter_lists import EntryType, ListName
 from artwall.catalog.filters.conditions import Condition
-from artwall.catalog.lists.artists import artist_of
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.ids import names_of_entries
+from artwall.core.text import tidy_name
 
 _Row = tuple[int, int, bool, int, str | None]
 
@@ -149,12 +149,13 @@ class EntriesInRow(TypedDict):
     style_id: int | None
 
 
-def entries_in_row(
-    connection: sqlite3.Connection, record: ArtworkRecord, ids: EntryIds
-) -> EntriesInRow:
-    """Return the artist and the style that a work has, by their IDs."""
+def find_or_add_in_row(record: ArtworkRecord, ids: EntryIds) -> EntriesInRow:
+    """Return the artist and the style that a work has, by their IDs. A name that nobody
+    has in any language becomes a new one."""
+    artist = tidy_name(record.artist or "")
+    origin = record.origins.fields.get("artist", FILE)
     return EntriesInRow(
-        artist_id=artist_of(connection, record, ids),
+        artist_id=ids.having("artist", artist, origin)[0].id if artist else None,
         style_id=ids.having("style", record.style)[0].id if record.style else None,
     )
 

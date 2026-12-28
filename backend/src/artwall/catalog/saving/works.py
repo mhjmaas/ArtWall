@@ -6,7 +6,9 @@ import json
 import sqlite3
 from collections.abc import Sequence
 
+from artwall.artworks.origins import USER
 from artwall.artworks.record import ArtworkRecord, without_path
+from artwall.catalog.lists.artists import spell_as_source, spell_as_user
 from artwall.catalog.lists.entries import switched_off
 from artwall.catalog.lists.spelling import in_shown_names
 from artwall.catalog.lists.suggestions import suggest_for_work
@@ -66,6 +68,9 @@ def save_edit(
     record = apply_edit(record, spelled_as_listed(connection, record, edit))
     add_to_lists(connection, record)
     update_record(connection, record)
+    if "artist" in edit.changes:
+        origin = record.origins.fields.get("artist", USER)
+        spell_as_user(connection, record.id, record.artist, origin)
     advance_snapshot(connection)
     tidy(connection, record.id)
     return read_artwork(connection, record.id)
@@ -100,6 +105,9 @@ def save_curation(
         switched_off=switched_off(connection),
     )
     update_record(connection, record)
+    if record.artist != before.artist:
+        origin = record.origins.fields["artist"]
+        spell_as_source(connection, record.id, record.artist, origin)
     if publish:
         advance_snapshot(connection)
     leave_queue(connection, record.id)

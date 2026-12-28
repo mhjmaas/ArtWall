@@ -83,7 +83,7 @@ Each style, tag, and collection is an entry with a hidden ID (`catalog/lists/`),
 **Artists** are entries as well, one for all of their works, but they are in no list (`catalog/lists/artists.py`). They have a name for each language and no sentence. What is different for them:
 
 - **Another name on a work** changes the artist of that work only, in every language: to the one who has the name in any language, or else to a new one.
-- **Two artists can show the same name** and stay apart. Only names that differ in nothing but capitals or spaces are one artist, whose name is spelled the same on every work. Changing the capitals on a work that has the artist corrects the name for all of them. Otherwise a name in capitals gives way to one that is not, and a file's to a source's.
+- **Two artists can show the same name** and stay apart. Only names that differ in nothing but capitals or spaces are one artist, whose name is spelled the same on every work. When a user saves the name in other capitals, that corrects it for all of them. So does a source, but never over the spelling of a user.
 - **Who made a work and what the artist is called** have an origin each: the first is with the work, and the second with the name.
 - **An artist goes** when no work, missing work, or saved search has them any more.
 

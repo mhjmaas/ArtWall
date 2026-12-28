@@ -16,7 +16,7 @@ from artwall.catalog.codec import (
 from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import (
-    entries_in_row,
+    find_or_add_in_row,
     names_of_works,
     names_on_wall,
     update_names,
@@ -55,7 +55,7 @@ def update_record(
         f"SELECT number, artist_id FROM {table} WHERE id = ?", (record.id,)
     ).fetchone()
     ids = EntryIds.of_work(connection, number)
-    values = row_from_record(record, entries_in_row(connection, record, ids))
+    values = row_from_record(record, find_or_add_in_row(record, ids))
     columns = ", ".join(f"{column} = :{column}" for column in values)
     connection.execute(f"UPDATE {table} SET {columns} WHERE id = :id", values)
     update_names(connection, number, record, ids)

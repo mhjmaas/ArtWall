@@ -71,10 +71,6 @@ class EntryIds:
             ),
         )
 
-    def has(self, list_name: EntryType, name: str) -> bool:
-        """Tell whether it has an entry already that shows this name."""
-        return bool(self._own[list_name, name_key(name)])
-
     def having(
         self, list_name: EntryType, name: str, origin: Origin = FILE
     ) -> list[Own]:

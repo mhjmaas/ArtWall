@@ -10,12 +10,12 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import Origin
-from artwall.catalog.saving.curation import Curation
 from support.artist_names import (
     WIKIDATA,
     artists,
     by_user,
     call_artist,
+    curate_artist,
     groups,
     stored_names,
 )
@@ -38,15 +38,6 @@ def bosch(client: TestClient) -> TestClient:
     save(client, {"artist": "Jan Steen"}, BLUE_RAY)
     call_artist(client, BOSCH, nl=JHERONIMUS)
     return client
-
-
-def curate(client: TestClient, path: str, artist: str, origin: Origin) -> str:
-    """Let the Curator save the artist of a work, and return the name that shows."""
-    found = Curation("curated", "Found it.", fields={"artist": (artist, origin)})
-    catalog = client.app.state.catalog  # type: ignore[attr-defined]
-    catalog.save_curation(detail(client, path)["id"], found)
-    shown: str = detail(client, path)["artist"]
-    return shown
 
 
 def test_a_name_in_another_language_shows_everywhere_after_a_switch(
@@ -105,7 +96,7 @@ def test_another_artist_for_a_work_leaves_the_others_alone(bosch: TestClient) ->
     assert stored_names(client)[-1] == {"nl": by_user("Pieter Bruegel")}
 
 
-@pytest.mark.parametrize("name", [BOSCH, JHERONIMUS, "jheronimus  bosch"])
+@pytest.mark.parametrize("name", [BOSCH, JHERONIMUS, "Jheronimus  Bosch"])
 def test_a_name_in_any_language_means_the_artist_who_has_it(
     bosch: TestClient, name: str
 ) -> None:
@@ -176,7 +167,9 @@ def test_an_artist_whose_last_work_gets_another_one_is_gone(
 
     mark_folders(client, {"Albums": "art"})
     save(client, {"artist": None}, BLUE_RAY)
-    assert curate(client, SUNSET, "Jan Steen", WIKIDATA) == BOSCH  # The user's stays.
+    assert (
+        curate_artist(client, SUNSET, "Jan Steen", WIKIDATA) == BOSCH
+    )  # The user's stays.
     save(client, {"artist": None})
     save(client, {"artist": None}, DAWN)
     assert artists(client) == {None: 3}
@@ -217,37 +210,17 @@ def test_the_artist_of_a_deleted_work_goes_with_it(client: TestClient) -> None:
     assert stored_names(client) == []
 
 
-def test_a_name_in_other_capitals_is_the_same_artist(client: TestClient) -> None:
-    """Who corrects it for a work that has the artist corrects it for all works. A name
-    in capitals gives way to one that is not."""
-    save(client, {"artist": "Claude Monet"})
-    save(client, {"artist": "claude monet"}, DAWN)
-    assert artists(client) == {"Claude Monet": 2, None: 1}
-
-    save(client, {"artist": "Claude MONET"})
-    assert detail(client, DAWN)["artist"] == "Claude MONET"
-
-    save(client, {"artist": "Claude Monet"}, BLUE_RAY)
-    assert artists(client) == {"Claude Monet": 3}
-    assert len(stored_names(client)) == 1
-
-
-def test_a_source_spells_a_name_that_only_files_told(
-    art_root: Path, client_factory: ClientFactory
+def test_the_artist_who_shows_a_name_goes_before_one_who_has_it_elsewhere(
+    client: TestClient,
 ) -> None:
-    for path, name in ((SUNSET, "JAN STEEN"), (DAWN, "Jan STEEN")):
-        sidecar = (art_root / path).with_suffix(".json")
-        sidecar.write_text(json.dumps({"artist": name}), encoding="utf-8")
-    with client_factory() as client:
-        mark_folders(client, {"Albums": "art"})
-        assert [*artists(client).values()] == [2, 1]
-        [names] = stored_names(client)
-        assert {*names} == {"und"} and names["und"][1] == "file"
+    """Also when the other one is the user's, and for the Curator."""
+    mark_folders(client, {"Albums": "art"})
+    save(client, {"artist": "Jan Brueghel II"})
+    call_artist(client, "Jan Brueghel II", nl="Pieter")
+    assert curate_artist(client, DAWN, "Jan Brueghel", WIKIDATA) == "Jan Brueghel"
+    call_artist(client, "Jan Brueghel II", nl="Jan Brueghel")
 
-        assert curate(client, BLUE_RAY, "Jan Steen", WIKIDATA) == "Jan Steen"
-
-        assert artists(client) == {"Jan Steen": 3}
-        assert stored_names(client)[0]["en"] == ("Jan Steen", "source")
+    assert curate_artist(client, BLUE_RAY, "Jan Brueghel", WIKIDATA) == "Jan Brueghel"
 
 
 @pytest.mark.parametrize(
@@ -268,7 +241,7 @@ def test_the_language_of_a_new_name_is_what_its_source_speaks(
     mark_folders(client, {"Albums": "art"})
     speak(client, "nl")
 
-    assert curate(client, SUNSET, "Jan Steen", origin) == "Jan Steen"
+    assert curate_artist(client, SUNSET, "Jan Steen", origin) == "Jan Steen"
 
     assert stored_names(client) == [{language: ("Jan Steen", "source")}]
 

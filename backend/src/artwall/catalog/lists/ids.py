@@ -17,7 +17,7 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType, find_starter
 from artwall.artworks.texts import text_to_show
 from artwall.catalog.language import shown_language
-from artwall.catalog.lists.in_searches import ids_in_searches, replace_in_searches
+from artwall.catalog.lists.in_searches import all_in_searches, replace_in_searches
 from artwall.catalog.lists.texts import EntryTexts, add_texts
 from artwall.languages.offered import NOT_KNOWN
 
@@ -224,7 +224,6 @@ def go_on_as(connection: sqlite3.Connection, old: int, new: int) -> None:
 def forget_unlisted(connection: sqlite3.Connection) -> None:
     """Forget the entries that no list shows and that nothing points to any more, but for
     the artists, who go by a rule of their own."""
-    in_searches = set[int]().union(*ids_in_searches(connection))
     connection.execute(
         "DELETE FROM list_entries WHERE NOT listed AND list_name != 'artist'"
         " AND id NOT IN (SELECT value FROM json_each(?))"
@@ -235,7 +234,7 @@ def forget_unlisted(connection: sqlite3.Connection) -> None:
         " AND NOT EXISTS (SELECT 1 FROM artworks WHERE style_id = list_entries.id)"
         " AND NOT EXISTS (SELECT 1 FROM missing_artworks"
         " WHERE style_id = list_entries.id)",
-        (json.dumps(list(in_searches)),),
+        (json.dumps(list(all_in_searches(connection))),),
     )
     connection.execute(
         "DELETE FROM entry_texts WHERE entry_id NOT IN (SELECT id FROM list_entries)"

@@ -13,7 +13,7 @@ from pathlib import Path
 
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
-from artwall.artworks.origins import FILE
+from artwall.artworks.origins import FILE, USER
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.catalog.file_names import is_reading
 from artwall.catalog.files.exceptions import (
@@ -37,6 +37,7 @@ from artwall.catalog.folder_marks import (
     read_marks,
     set_mark,
 )
+from artwall.catalog.lists.artists import spell_as_user
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.from_files import add_names_in_use, tags_following_lists
 from artwall.catalog.queries import read_artworks
@@ -197,6 +198,9 @@ def _hang(
         work = _hang_new(connection, file, name, edit)
     else:
         work = _hang_again(connection, file, name, edit)
+    if "artist" in edit.changes:
+        origin = work.origins.fields.get("artist", USER)
+        spell_as_user(connection, work.id, work.artist, origin)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
     if work.curation_status == "not-curated" and was_started(connection):

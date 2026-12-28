@@ -87,7 +87,10 @@ class KnownArtists:
         A spelling of the user goes first, and then the most used one, but one in
         capitals only when there is no other. Names of files count least, so what a
         source tells goes before those."""
-        same = self._spellings.get(written_out(name), [])
+        written = written_out(name)
+        same = self._spellings.get(written, [])
+        # Who shows the name goes before those who have it in another language.
+        same = [one for one in same if written_out(one.name) == written] or same
         if all(one.only_in_file_names for one in same):
             return None
         best = _best_of(same).name

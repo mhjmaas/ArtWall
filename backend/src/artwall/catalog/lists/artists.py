@@ -12,65 +12,75 @@ import sqlite3
 from collections.abc import Iterable
 
 from artwall.artworks.artist_names import is_shouted
-from artwall.artworks.origins import FILE, Origin
-from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.origins import Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.text_languages import language_told
-from artwall.artworks.texts import Text, with_text
+from artwall.artworks.texts import Text, text_to_show, with_text
 from artwall.catalog.language import shown_language
-from artwall.catalog.lists.entry_ids import EntryIds
-from artwall.catalog.lists.in_searches import ids_in_searches
+from artwall.catalog.lists.in_searches import all_in_searches
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 from artwall.core.text import tidy_name
 
 
-def artist_of(
-    connection: sqlite3.Connection, record: ArtworkRecord, ids: EntryIds
-) -> int | None:
-    """Return the ID of the artist that a work has. A name that nobody has in any
-    language becomes a new artist."""
-    name = tidy_name(record.artist or "")
-    if not name:
-        return None
-    origin = record.origins.fields.get("artist", FILE)
-    had = ids.has("artist", name)
-    [artist, *_] = ids.having("artist", name, origin)
-    # What files tell never changes a name, and a scan can bring very many.
-    if origin != FILE:
-        _follow_spelling(connection, artist.id, name, origin, had)
-    return artist.id
-
-
-def _follow_spelling(
-    connection: sqlite3.Connection, artist_id: int, name: str, origin: Origin, had: bool
+def spell_as_user(
+    connection: sqlite3.Connection, artwork_id: str, name: str | None, origin: Origin
 ) -> None:
-    """Spell the name of an artist as it was given now, in other capitals, when that goes
-    before how it is spelled: when it was corrected on a work that had the artist, when
-    only the other one is in capitals, or when a source gives what only a file told. What
-    a user typed only gives way to a user."""
-    (shown,) = connection.execute(
-        "SELECT name FROM list_entries WHERE id = ?", (artist_id,)
+    """Spell the artist of a work as a user just saved the name, typed or taken over from
+    a source, when only the capitals differ. That goes for all works of the artist, and
+    before every other spelling."""
+    if name:
+        _spell(connection, artwork_id, tidy_name(name), origin, by_user=True)
+
+
+def spell_as_source(
+    connection: sqlite3.Connection, artwork_id: str, name: str | None, origin: Origin
+) -> None:
+    """Spell the artist of a work as the Curator just saved the name, when only the
+    capitals differ. A spelling of a user stays, and so does one that is not in capitals
+    when the source has the name in capitals."""
+    if name:
+        _spell(connection, artwork_id, tidy_name(name), origin, by_user=False)
+
+
+def _spell(
+    connection: sqlite3.Connection,
+    artwork_id: str,
+    name: str,
+    origin: Origin,
+    *,
+    by_user: bool,
+) -> None:
+    artist_id, shown = connection.execute(
+        "SELECT artist.id, name FROM artworks"
+        " JOIN list_entries AS artist ON artist.id = artist_id"
+        " WHERE artworks.id = ?",
+        (artwork_id,),
     ).fetchone()
+    if name == shown:
+        return
     key = name_key(name)
-    if name == shown or name_key(shown) != key:
-        return
     names = read_texts(connection, [artist_id])[artist_id].names
-    where, now = next((one, text) for one, text in names.items() if text.text == shown)
-    by_user = origin.type == "user"
-    if now.origin.type == "user" and not by_user:
-        return
-    if not (
-        had
-        or (is_shouted(shown) and not is_shouted(name))
-        or (now.origin == FILE and not by_user)
+    same = {one: text for one, text in names.items() if name_key(text.text) == key}
+    if not by_user and (
+        any(text.origin.type == "user" for text in same.values())
+        or (is_shouted(name) and not is_shouted(shown))
     ):
         return
-    language = language_told(origin, shown_language(connection))
-    if language in names and name_key(names[language].text) != key:
-        # Another name of the artist there is not what was spelled.
-        language = where
-    names = with_text(names, language, Text(name, origin))
-    replace_texts(connection, artist_id, EntryTexts(names))
+    given = Text(name, origin)
+    changed = names
+    chosen = shown_language(connection)
+    if name_key(shown) != key:
+        # Another name than the one that shows stays in its own language.
+        for language in same:
+            changed = with_text(changed, language, given)
+    else:
+        language = language_told(origin, chosen)
+        if language in same or language not in names:
+            changed = with_text(changed, language, given)
+        if text_to_show(changed, chosen) != name:
+            where = next(one for one, text in names.items() if text.text == shown)
+            changed = with_text(changed, where, given)
+    replace_texts(connection, artist_id, EntryTexts(changed))
 
 
 def entries_with_word(connection: sqlite3.Connection, word: str) -> list[int]:
@@ -91,7 +101,8 @@ def forget_unused_artists(
     """Forget the artists that no artwork, missing work, or saved search has any more,
     with their names. After a change of one work, only the artist that it had is among
     those that can be."""
-    which, values = "", [json.dumps(list(set().union(*ids_in_searches(connection))))]
+    which = ""
+    values = [json.dumps(list(all_in_searches(connection)))]
     if among is not None:
         which = " AND id IN (SELECT value FROM json_each(?))"
         values.append(json.dumps(list(among)))

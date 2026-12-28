@@ -96,31 +96,18 @@ def add_names_of_new_works(
 ) -> None:
     """Give every style, tag, and collection of new works an entry in the lists, and every
     artist one. Of the spellings of a new one, the most used becomes its name."""
-    spellings: dict[EntryType, defaultdict[str, Counter[str]]] = {
-        list_name: defaultdict(Counter) for list_name in (*LIST_NAMES, "artist")
-    }
+    artists: list[Sequence[str]] = []
+    names_of: dict[ListName, list[Sequence[str]]] = {one: [] for one in LIST_NAMES}
     for record in records:
-        names_of: tuple[tuple[EntryType, Sequence[str]], ...] = (
-            ("artist", (record.artist,) if record.artist else ()),
-            ("style", (record.style,) if record.style else ()),
-            ("tag", record.tags),
-            ("collection", record.collections),
-        )
-        for list_name, names in names_of:
-            # One work counts once, with its first spelling.
-            first = {name_key(name): tidy_name(name) for name in reversed(names)}
-            for key, name in first.items():
-                spellings[list_name][key][name] += 1
+        artists.append((record.artist,) if record.artist else ())
+        names_of["style"].append((record.style,) if record.style else ())
+        names_of["tag"].append(record.tags)
+        names_of["collection"].append(record.collections)
     from_files = NamesFromFiles(connection)
-    for list_name, found in spellings.items():
-        for counts in found.values():
-            name = counts.most_common(1)[0][0]
+    for list_name, of_works in names_of.items():
+        for name in _most_used_spellings(of_works):
             known = from_files.find(list_name, name)
-            if list_name == "artist":
-                if known is None and name:
-                    texts = EntryTexts({NOT_KNOWN: Text(name, FILE)})
-                    insert_entry(connection, list_name, texts, listed=False)
-            elif known is None:
+            if known is None:
                 add_entry(
                     connection,
                     list_name,
@@ -133,6 +120,21 @@ def add_names_of_new_works(
                 list_again(connection, list_name, known)
                 # It has another ID now, and more names can mean it.
                 from_files = NamesFromFiles(connection)
+    for name in _most_used_spellings(artists):
+        if name and from_files.find("artist", name) is None:
+            texts = EntryTexts({NOT_KNOWN: Text(name, FILE)})
+            insert_entry(connection, "artist", texts, listed=False)
+
+
+def _most_used_spellings(of_works: Iterable[Sequence[str]]) -> list[str]:
+    """Return each name that works have in the spelling that most of them use."""
+    spellings: defaultdict[str, Counter[str]] = defaultdict(Counter)
+    for names in of_works:
+        # One work counts once, with its first spelling.
+        first = {name_key(name): tidy_name(name) for name in reversed(names)}
+        for key, name in first.items():
+            spellings[key][name] += 1
+    return [counts.most_common(1)[0][0] for counts in spellings.values()]
 
 
 def add_names_in_use(connection: sqlite3.Connection) -> None:

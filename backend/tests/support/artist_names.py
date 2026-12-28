@@ -13,7 +13,9 @@ from fastapi.testclient import TestClient
 from artwall.artworks.origins import USER, Origin
 from artwall.artworks.texts import Text, with_text
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
+from artwall.catalog.saving.curation import Curation
 from artwall.catalog.snapshot import advance_snapshot
+from support.edit_requests import detail
 
 WIKIDATA = Origin("source", "Wikidata", "https://www.wikidata.org/wiki/Q1")
 
@@ -21,7 +23,9 @@ WIKIDATA = Origin("source", "Wikidata", "https://www.wikidata.org/wiki/Q1")
 @contextmanager
 def catalog_of(client: TestClient) -> Iterator[sqlite3.Connection]:
     """Open the catalog itself, for what no request does or tells yet."""
-    path = client.app.state.settings.data_dir / "catalog.sqlite3"  # type: ignore
+    # The type of a test client does not tell which app it has.
+    settings = client.app.state.settings  # type: ignore[attr-defined]
+    path = settings.data_dir / "catalog.sqlite3"
     with closing(sqlite3.connect(path)) as connection:
         connection.row_factory = sqlite3.Row
         yield connection
@@ -76,3 +80,12 @@ def groups(client: TestClient, **filters: Any) -> list[tuple[str | None, int]]:
 def by_user(name: str) -> tuple[str, str]:
     """Return what stored_names tells of a name that a user gave."""
     return name, USER.type
+
+
+def curate_artist(client: TestClient, path: str, artist: str, origin: Origin) -> str:
+    """Let the Curator save the artist of a work, and return the name that shows."""
+    found = Curation("curated", "Found it.", fields={"artist": (artist, origin)})
+    catalog = client.app.state.catalog  # type: ignore[attr-defined]
+    catalog.save_curation(detail(client, path)["id"], found)
+    shown: str = detail(client, path)["artist"]
+    return shown

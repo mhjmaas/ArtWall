@@ -62,6 +62,11 @@ def ids_in_searches(connection: sqlite3.Connection) -> list[set[int]]:
     ]
 
 
+def all_in_searches(connection: sqlite3.Connection) -> set[int]:
+    """Return the entries that any saved search filters by."""
+    return set[int]().union(*ids_in_searches(connection))
+
+
 def replace_in_searches(
     connection: sqlite3.Connection, old: int, new: int | None
 ) -> None:
