@@ -11,6 +11,7 @@ from artwall.artworks.record import ArtworkRecord, without_path
 from artwall.catalog.files.hanging import take_off
 from artwall.catalog.files.table import read_places
 from artwall.catalog.folder_marks import apply_folder_marks
+from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.queries import read_artworks
 from artwall.catalog.queue.entries import tidy
 from artwall.catalog.records import delete_works, detailed_record
@@ -129,6 +130,7 @@ def _remove_references(connection: sqlite3.Connection, artwork_id: str) -> None:
     connection.execute(
         "DELETE FROM list_suggestion_works WHERE artwork_id = ?", (artwork_id,)
     )
+    forget_unused_artists(connection)
     tidy(connection)
 
 

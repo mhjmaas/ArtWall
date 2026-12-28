@@ -13,7 +13,6 @@ _ARTWORK_COLUMNS = """\
     sha256 TEXT NOT NULL,
     relative_path TEXT NOT NULL,
     title TEXT NOT NULL,
-    artist TEXT,
     year INTEGER,
     favorite INTEGER NOT NULL,
     width INTEGER,
@@ -23,12 +22,14 @@ _ARTWORK_COLUMNS = """\
     file_size INTEGER NOT NULL,
     modified_at REAL NOT NULL,
     catalog_order INTEGER NOT NULL DEFAULT 0,
-    artist_key TEXT NOT NULL,
     period TEXT NOT NULL,
+    -- Its title, to search in. The names of its artist are in entry_texts.
     search_text TEXT NOT NULL,
     -- The names and folders of all its files, to search in too.
     search_paths TEXT NOT NULL DEFAULT '',
-    -- The entry of its style. Its tags and collections are in artwork_entries.
+    -- The entries of its artist and its style. Its tags and collections are in
+    -- artwork_entries.
+    artist_id INTEGER,
     style_id INTEGER,
     -- What it is: what its folder gives it, or what a user chose.
     kind TEXT NOT NULL,
@@ -64,6 +65,11 @@ CREATE INDEX IF NOT EXISTS artworks_favorite
     ON artworks (favorite);
 CREATE INDEX IF NOT EXISTS artworks_catalog_order
     ON artworks (catalog_order, id);
+CREATE INDEX IF NOT EXISTS artworks_artist
+    ON artworks (artist_id);
+-- All that a search looks at. Going through the artworks themselves takes twice as long.
+CREATE INDEX IF NOT EXISTS artworks_search
+    ON artworks (catalog_order, artist_id, search_text, search_paths);
 -- The artworks whose files are all gone, with all that is stored about them, until it
 -- returns or a user removes them. Several can have had the same path, one after the
 -- other. An Artwork ID is either here or among the artworks.
@@ -138,10 +144,11 @@ CREATE TABLE IF NOT EXISTS shown_language (
     language TEXT NOT NULL
 );
 INSERT OR IGNORE INTO shown_language (one, language) VALUES (1, '{ENGLISH}');
--- The styles, tags, and collections, by a hidden ID that is never used again. Two can
--- show the same name, when that of one is the translation of another.
+-- The styles, tags, and collections, and the artists, by a hidden ID that is never used
+-- again. Two can show the same name, when that of one is the translation of another.
 CREATE TABLE IF NOT EXISTS list_entries (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
+    -- Its list, or "artist".
     list_name TEXT NOT NULL,
     -- What shows of its names and sentences in entry_texts, in the shown language.
     name_key TEXT NOT NULL,
@@ -154,8 +161,11 @@ CREATE TABLE IF NOT EXISTS list_entries (
     -- The English name of the starter entry that it is, also after a user renamed it.
     starter TEXT,
     -- It is there to choose from, also without artworks. The others are only here
-    -- because an artwork, a saved search, or an earlier name still points to them.
-    listed INTEGER NOT NULL
+    -- because an artwork, a saved search, or an earlier name still points to them, and
+    -- so is every artist.
+    listed INTEGER NOT NULL,
+    -- The ID that Wikidata has for an artist, such as Q130531, when it is known.
+    wikidata_id TEXT
 );
 -- The names of each entry, and the sentences about what belongs there, by language.
 CREATE TABLE IF NOT EXISTS entry_texts (
@@ -168,6 +178,8 @@ CREATE TABLE IF NOT EXISTS entry_texts (
     text TEXT NOT NULL,
     -- What the spellings of a name have in common. NULL for a sentence.
     name_key TEXT,
+    -- A name without capitals and accents, to search in. NULL for a sentence.
+    search_text TEXT,
     -- Who gave it, as JSON.
     origin TEXT NOT NULL,
     -- The language of the text that this is a translation of, if it is one.
@@ -247,8 +259,8 @@ CREATE TABLE IF NOT EXISTS file_names (
     one INTEGER PRIMARY KEY CHECK (one = 1),
     reading INTEGER NOT NULL
 );
--- Their styles, tags, and collections are JSON lists with the IDs of entries. Among the
--- styles, null stands for the works without one.
+-- Their artists, styles, tags, and collections are JSON lists with the IDs of entries.
+-- Among the artists and the styles, null stands for the works without one.
 CREATE TABLE IF NOT EXISTS saved_searches (
     name TEXT PRIMARY KEY,
     text_query TEXT NOT NULL DEFAULT '',

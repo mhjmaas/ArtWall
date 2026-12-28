@@ -40,29 +40,25 @@ def name_key(name: str) -> str:
 
 
 class SearchColumns(TypedDict):
-    """What the catalog stores with an artwork to filter and search by. Without an
-    artist, its key is empty."""
+    """What the catalog stores with an artwork to filter and search by."""
 
-    artist_key: str
     period: str
     search_text: str
 
 
-def _search_lines(lines: Iterable[str]) -> str:
-    return "\n".join(" ".join(searchable(line).split()) for line in lines)
+def search_line(text: str) -> str:
+    """Return a title or a name to search in, on one line."""
+    return " ".join(searchable(text).split())
 
 
 def search_paths(relative_paths: Iterable[str]) -> str:
     """Return the names and folders of all files of an artwork, to search in."""
-    return _search_lines(relative_paths)
+    return "\n".join(map(search_line, relative_paths))
 
 
 def search_columns(record: ArtworkRecord) -> SearchColumns:
     """Derive the columns that every write of an artwork's metadata has to include."""
-    # One line each. The title is the first, so that it can be searched by itself.
-    lines = (record.title, record.artist or "")
     return SearchColumns(
-        artist_key=name_key(record.artist or ""),
         period=period_of(record.year),
-        search_text=_search_lines(lines),
+        search_text=search_line(record.title),
     )

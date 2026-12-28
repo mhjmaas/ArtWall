@@ -16,6 +16,7 @@ from artwall.catalog.files.folders import parent_of
 from artwall.catalog.files.moves import Move, still_counts
 from artwall.catalog.files.table import read_places
 from artwall.catalog.folder_marks import mark_of, read_marks
+from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.matcher import Matches
 from artwall.catalog.records import delete_works
 from artwall.core.codes import ToldError, told
@@ -119,4 +120,5 @@ def remove_missing(connection: sqlite3.Connection, told: Missing) -> None:
             f"DELETE FROM {table} WHERE artwork_id IN (SELECT id FROM missing_artworks)"
         )
     delete_works(connection, "missing_artworks")
+    forget_unused_artists(connection)
     connection.execute("DELETE FROM artwork_files WHERE missing = 1")

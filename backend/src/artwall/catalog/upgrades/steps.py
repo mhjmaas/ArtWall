@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping
 from contextlib import closing
 from pathlib import Path
 
+from artwall.catalog.upgrades.artist_entries import make_artists_entries
 from artwall.catalog.upgrades.copies import combine_copies
 from artwall.catalog.upgrades.entry_ids import give_entries_ids
 from artwall.catalog.upgrades.entry_texts import give_entries_texts
@@ -109,6 +110,7 @@ STEPS: Mapping[int, Step] = {
     16: split_notes,
     17: give_entries_ids,
     18: give_entries_texts,
+    19: make_artists_entries,
 }
 """The step away from each structure since the oldest."""
 

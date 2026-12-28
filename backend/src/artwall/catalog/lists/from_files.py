@@ -1,4 +1,4 @@
-"""The names of styles, tags, and collections that scanned files tell.
+"""The names of artists, styles, tags, and collections that scanned files tell.
 
 A file has a name in some language, and nobody told which. It can also be one from
 before a user renamed, combined, or removed its entry."""
@@ -14,9 +14,11 @@ from functools import cache
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName
+from artwall.artworks.starter_lists import EntryType, ListName
+from artwall.artworks.texts import Text
 from artwall.catalog.lists.entries import LIST_NAMES, add_entry, list_again
-from artwall.catalog.lists.ids import Entry, find_one
+from artwall.catalog.lists.ids import Entry, find_one, insert_entry
+from artwall.catalog.lists.texts import EntryTexts
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
 
@@ -26,7 +28,7 @@ class NamesFromFiles:
 
     def __init__(self, connection: sqlite3.Connection) -> None:
         self._connection = connection
-        self._earlier: dict[tuple[ListName, str], Entry | None] = {
+        self._earlier: dict[tuple[EntryType, str], Entry | None] = {
             (list_name, key): None
             if entry_id is None
             else Entry(entry_id, name, bool(listed))
@@ -38,7 +40,7 @@ class NamesFromFiles:
         }
         self.find = cache(self._find)
 
-    def _find(self, list_name: ListName, name: str) -> Entry | None:
+    def _find(self, list_name: EntryType, name: str) -> Entry | None:
         """Return the entry that a name means, or None for a new one, and for one that
         was removed."""
         key = name_key(name)
@@ -92,17 +94,19 @@ def without_removed(
 def add_names_of_new_works(
     connection: sqlite3.Connection, records: Iterable[ArtworkRecord]
 ) -> None:
-    """Give every style, tag, and collection of new works an entry in the lists. Of the
-    spellings of a new one, the most used becomes its name."""
-    spellings: dict[ListName, defaultdict[str, Counter[str]]] = {
-        list_name: defaultdict(Counter) for list_name in LIST_NAMES
+    """Give every style, tag, and collection of new works an entry in the lists, and every
+    artist one. Of the spellings of a new one, the most used becomes its name."""
+    spellings: dict[EntryType, defaultdict[str, Counter[str]]] = {
+        list_name: defaultdict(Counter) for list_name in (*LIST_NAMES, "artist")
     }
     for record in records:
-        for list_name, names in (
+        names_of: tuple[tuple[EntryType, Sequence[str]], ...] = (
+            ("artist", (record.artist,) if record.artist else ()),
             ("style", (record.style,) if record.style else ()),
             ("tag", record.tags),
             ("collection", record.collections),
-        ):
+        )
+        for list_name, names in names_of:
             # One work counts once, with its first spelling.
             first = {name_key(name): tidy_name(name) for name in reversed(names)}
             for key, name in first.items():
@@ -112,7 +116,11 @@ def add_names_of_new_works(
         for counts in found.values():
             name = counts.most_common(1)[0][0]
             known = from_files.find(list_name, name)
-            if known is None:
+            if list_name == "artist":
+                if known is None and name:
+                    texts = EntryTexts({NOT_KNOWN: Text(name, FILE)})
+                    insert_entry(connection, list_name, texts, listed=False)
+            elif known is None:
                 add_entry(
                     connection,
                     list_name,

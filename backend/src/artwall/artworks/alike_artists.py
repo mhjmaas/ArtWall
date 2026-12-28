@@ -7,7 +7,7 @@ too many than one too few.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Collection, Iterable, Mapping
 from difflib import SequenceMatcher
 
 from artwall.artworks.artist_names import is_nobody, same_artist, tell_apart
@@ -25,9 +25,23 @@ class AlikeArtists:
     """The names of artists, by their words. Comparing every name takes too long for
     who is typing, and artists share many words."""
 
-    def __init__(self, names: Iterable[str]) -> None:
-        """Take the names in the order in which equally good ones are suggested."""
-        self._names = [name for name in names if not is_nobody(name)]
+    def __init__(
+        self,
+        names: Iterable[str],
+        others: Mapping[str, Collection[str]] | None = None,
+    ) -> None:
+        """Take the names in the order in which equally good ones are suggested, and the
+        other names that some of the artists have. Those find the artist too, but only
+        the name of the artist is suggested."""
+        others = others or {}
+        own = [
+            (each, name)
+            for name in names
+            for each in (name, *others.get(name, ()))
+            if not is_nobody(each)
+        ]
+        self._names = [each for each, _ in own]
+        self._suggested = [name for _, name in own]
         self._words = [names_in(name) for name in self._names]
         self._having: defaultdict[str, set[int]] = defaultdict(set)
         for number, words in enumerate(self._words):
@@ -50,13 +64,16 @@ class AlikeArtists:
             {
                 number: score
                 for number, score in found.items()
-                if not all(word in searchable(self._names[number]) for word in typed)
+                if not all(
+                    word in searchable(self._suggested[number]) for word in typed
+                )
             }
         )
 
     def _best(self, found: dict[int, float]) -> list[str]:
         best = sorted(found, key=lambda number: (-found[number], number))
-        return [self._names[number] for number in best[:MOST_ALIKE]]
+        names = dict.fromkeys(self._suggested[number] for number in best)
+        return list(names)[:MOST_ALIKE]
 
     def _like(self, name: str) -> dict[int, float]:
         """Return the names like a whole one, by their numbers, with how alike each

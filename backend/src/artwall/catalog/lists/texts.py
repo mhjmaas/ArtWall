@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from artwall.artworks.origins import ARTWALL, origin_from, origin_text
-from artwall.artworks.search_text import name_key
+from artwall.artworks.search_text import name_key, search_line
 from artwall.artworks.starter_lists import StarterEntry
 from artwall.artworks.texts import Text, text_to_show
 from artwall.catalog.language import shown_language
@@ -77,8 +77,8 @@ def read_texts(
 def add_texts(connection: sqlite3.Connection, entry_id: int, texts: EntryTexts) -> None:
     """Store the texts of an entry that has none yet."""
     connection.executemany(
-        "INSERT INTO entry_texts (entry_id, part, language, text, name_key, origin,"
-        " made_from, outdated) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO entry_texts (entry_id, part, language, text, name_key,"
+        " search_text, origin, made_from, outdated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
         _rows(entry_id, texts),
     )
 
@@ -93,6 +93,7 @@ def _rows(entry_id: int, texts: EntryTexts) -> Iterator[tuple[object, ...]]:
                 language,
                 one.text,
                 name_key(one.text) if part == "name" else None,
+                search_line(one.text) if part == "name" else None,
                 origin_text(one.origin),
                 one.made_from,
                 one.outdated,
@@ -115,6 +116,15 @@ def show_texts(
     """Work out again what shows of some entries, or of all, in the language of the
     catalog."""
     chosen = shown_language(connection)
+    if entry_ids is None:
+        # One of a single name shows that in every language, as most artists do.
+        entry_ids = [
+            entry_id
+            for (entry_id,) in connection.execute(
+                "SELECT DISTINCT entry_id FROM entry_texts GROUP BY entry_id, part"
+                " HAVING count(*) > 1"
+            )
+        ]
     rows = []
     for entry_id, texts in read_texts(connection, entry_ids).items():
         name = text_to_show(texts.names, chosen)

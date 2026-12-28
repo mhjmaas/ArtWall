@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
-from artwall.artworks.name_filters import filtered_keys
+from artwall.artworks.name_filters import NameField, filtered_keys
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key, search_terms
@@ -16,12 +16,14 @@ from artwall.catalog.filters.conditions import (
     all_of,
     any_of,
     has_entry,
+    has_entry_in,
     has_status,
     has_title_words,
-    has_words,
+    has_word,
     is_inside,
     is_one_of,
 )
+from artwall.catalog.lists.artists import entries_with_word
 from artwall.catalog.lists.ids import find_ids
 from artwall.catalog.lists.in_searches import EntriesToFilter
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
@@ -42,8 +44,8 @@ class ActiveFilters:
     statuses: Sequence[StatusFilter] = ()
     favorite: bool | None = None
     title: str = ""
-    # The very entries that a saved search has, in place of the names of styles, tags,
-    # and stored collections, which can mean another entry.
+    # The very entries that a saved search has, in place of the names of artists, styles,
+    # tags, and stored collections, which can mean another entry.
     entries: EntriesToFilter | None = None
 
 
@@ -67,17 +69,34 @@ def saved_filters(stored: StoredSearch) -> ActiveFilters:
     )
 
 
+def entries_by_name(
+    connection: sqlite3.Connection, field: NameField, values: Iterable[str]
+) -> list[int | None] | None:
+    """Return the artists or the styles that the values of a filter mean, in any
+    language, with None for the works without one. It is None when they filter
+    nothing."""
+    keys = filtered_keys(field, values)
+    if not keys:
+        return None
+    found = find_ids(connection, field, filter(None, keys))
+    return [None, *found] if "" in keys else [*found]
+
+
 def _entries_by_name(
-    connection: sqlite3.Connection, filters: ActiveFilters, collections: Sequence[str]
+    connection: sqlite3.Connection,
+    filters: ActiveFilters,
+    collections: Sequence[str],
+    more_artists: Mapping[str, int],
 ) -> EntriesToFilter:
-    """Return the entries that the names in the filters mean, in any language."""
-    styles = filtered_keys("style", filters.styles)
+    """Return the entries that the names in the filters mean."""
+    artists = entries_by_name(connection, "artist", filters.artists)
+    if artists is not None:
+        keys = filtered_keys("artist", filters.artists)
+        artists += [more_artists[key] for key in keys if key in more_artists]
     tags = [tag for tag in filters.tags if name_key(tag)]
-    without: list[int | None] = [None] if "" in styles else []
     return EntriesToFilter(
-        styles=[*without, *find_ids(connection, "style", filter(None, styles))]
-        if styles
-        else None,
+        artists=artists,
+        styles=entries_by_name(connection, "style", filters.styles),
         tags=find_ids(connection, "tag", tags) if tags else None,
         collections=find_ids(connection, "collection", collections)
         if collections
@@ -89,14 +108,20 @@ def filter_condition(
     connection: sqlite3.Connection,
     filters: ActiveFilters,
     saved_searches: SavedSearchStore,
+    more_artists: Mapping[str, int] | None = None,
 ) -> Condition:
-    """Build the SQL condition, with the saved searches as they are now."""
+    """Build the SQL condition, with the saved searches as they are now.
+
+    More_artists are artists to filter by who are no entries, by the keys of their names,
+    with the numbers that stand for them in the works that are looked through."""
     chosen = parse_collection_filters(
         filters.collections, frozenset({"sidecar", "saved-search"})
     )
     stored = [one["name"] for one in chosen if one["source"] == "sidecar"]
     searches = [one["name"] for one in chosen if one["source"] == "saved-search"]
-    entries = filters.entries or _entries_by_name(connection, filters, stored)
+    entries = filters.entries or _entries_by_name(
+        connection, filters, stored, more_artists or {}
+    )
     alternatives = []
     if entries.collections:
         alternatives.append(has_entry(entries.collections))
@@ -107,19 +132,18 @@ def filter_condition(
             for search in saved_searches.named(connection, searches)
         ]
 
-    artists = filtered_keys("artist", filters.artists)
     periods = [period for period in present_periods(filters.years) if period]
     folders = [folder for folder in filters.folders if folder]
     # The quickest come first, because SQLite stops at one that does not match.
     conditions = []
     if filters.favorite is not None:
         conditions.append(Condition("favorite = ?", (filters.favorite,)))
-    if artists:
-        conditions.append(is_one_of("artist_key", artists))
+    if entries.artists is not None:
+        conditions.append(has_entry_in("artist_id", entries.artists))
     if periods:
         conditions.append(is_one_of("period", periods))
     if entries.styles is not None:
-        conditions.append(_has_style(entries.styles))
+        conditions.append(has_entry_in("style_id", entries.styles))
     if filters.kinds:
         conditions.append(is_one_of("kind", filters.kinds))
     if filters.statuses:
@@ -129,16 +153,10 @@ def filter_condition(
     if folders:
         conditions.append(is_inside(folders))
     conditions.append(has_title_words(search_terms(filters.title)))
-    conditions.append(has_words(search_terms(filters.query)))
+    conditions += [
+        has_word(term, entries_with_word(connection, term))
+        for term in search_terms(filters.query)
+    ]
     if chosen:
         conditions.append(any_of(alternatives))
     return all_of(conditions)
-
-
-def _has_style(entry_ids: Sequence[int | None]) -> Condition:
-    """Match artworks with one of the styles, or without one for None."""
-    styles = [one for one in entry_ids if one is not None]
-    alternatives = [is_one_of("style_id", styles)]
-    if len(styles) < len(entry_ids):
-        alternatives.append(Condition("style_id IS NULL"))
-    return any_of(alternatives)

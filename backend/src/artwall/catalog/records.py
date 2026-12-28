@@ -13,11 +13,12 @@ from artwall.catalog.codec import (
     record_from_row,
     row_from_record,
 )
+from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import (
+    entries_in_row,
     names_of_works,
     names_on_wall,
-    style_of,
     update_names,
 )
 
@@ -26,7 +27,7 @@ def wall_records(
     connection: sqlite3.Connection, rows: Sequence[sqlite3.Row]
 ) -> list[ArtworkRecord]:
     """Return artworks by their rows, with only the fields that the wall uses."""
-    names = names_on_wall(connection, (row["number"] for row in rows))
+    names = names_on_wall(connection, rows)
     return [record_from_row(row, names[row["number"]]) for row in rows]
 
 
@@ -48,15 +49,18 @@ def update_record(
     record: ArtworkRecord,
     table: ArtworkTable = "artworks",
 ) -> None:
-    """Store everything about an artwork as it is now."""
-    number: int = connection.execute(
-        f"SELECT number FROM {table} WHERE id = ?", (record.id,)
-    ).fetchone()[0]
+    """Store everything about an artwork as it is now. The artist that it had is
+    forgotten when nothing else has them."""
+    number, artist_id = connection.execute(
+        f"SELECT number, artist_id FROM {table} WHERE id = ?", (record.id,)
+    ).fetchone()
     ids = EntryIds.of_work(connection, number)
-    values = row_from_record(record, style_of(record, ids))
+    values = row_from_record(record, entries_in_row(connection, record, ids))
     columns = ", ".join(f"{column} = :{column}" for column in values)
     connection.execute(f"UPDATE {table} SET {columns} WHERE id = :id", values)
     update_names(connection, number, record, ids)
+    if values["artist_id"] != artist_id:
+        forget_unused_artists(connection, [artist_id])
 
 
 def delete_works(

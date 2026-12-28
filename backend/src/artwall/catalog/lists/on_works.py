@@ -1,5 +1,5 @@
-"""What each artwork has of the lists: the ID of its style, and a row for each tag and
-collection, with its origin or that a user took it off.
+"""What each artwork has of the entries: the IDs of its artist and its style, and a row for
+each tag and collection, with its origin or that a user took it off.
 
 The rows have the number of the work, which it keeps when its file changes, when it goes
 missing, and when it returns. So its rows stay as they are, and a scan only writes those of
@@ -13,11 +13,13 @@ import sqlite3
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from itertools import count
+from typing import TypedDict
 
 from artwall.artworks.origins import NameOrigins, Origin, origin_from, origin_text
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.starter_lists import ListName
+from artwall.artworks.starter_lists import EntryType, ListName
 from artwall.catalog.filters.conditions import Condition
+from artwall.catalog.lists.artists import artist_of
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.ids import names_of_entries
 
@@ -29,6 +31,7 @@ class WorkNames:
     """The names of the entries that one work has, in their order. Those of tags and
     collections have an origin, unless a file told them."""
 
+    artist: str | None = None
     style: str | None = None
     tags: dict[str, Origin | None] = field(default_factory=dict)
     collections: dict[str, Origin | None] = field(default_factory=dict)
@@ -40,12 +43,16 @@ def names_of_works(
     connection: sqlite3.Connection, rows: Sequence[sqlite3.Row]
 ) -> dict[int, WorkNames]:
     """Return what works have by their rows, which have at least their number and the
-    ID of their style. The keys are the numbers."""
-    style_names = names_of_entries(
-        connection, {row["style_id"] for row in rows if row["style_id"] is not None}
+    IDs of their artist and style. The keys are the numbers."""
+    shown = names_of_entries(
+        connection,
+        {one for row in rows for one in (row["artist_id"], row["style_id"]) if one},
     )
     found = {
-        row["number"]: WorkNames(style=style_names.get(row["style_id"])) for row in rows
+        row["number"]: WorkNames(
+            shown.get(row["artist_id"]), shown.get(row["style_id"])
+        )
+        for row in rows
     }
     for work, list_name, name, taken_off, origin in connection.execute(
         "SELECT work, list_name, name, taken_off, origin FROM artwork_entries"
@@ -69,11 +76,14 @@ def names_of_works(
 
 
 def names_on_wall(
-    connection: sqlite3.Connection, numbers: Iterable[int]
+    connection: sqlite3.Connection, rows: Sequence[sqlite3.Row]
 ) -> dict[int, WorkNames]:
-    """Return the tags and collections of works by their numbers, without the rest, for
-    which the wall has no use."""
-    found = {number: WorkNames() for number in numbers}
+    """Return the artist, tags, and collections of works by their rows, without the rest,
+    for which the wall has no use. The keys are the numbers."""
+    artists = names_of_entries(
+        connection, {row["artist_id"] for row in rows if row["artist_id"]}
+    )
+    found = {row["number"]: WorkNames(artists.get(row["artist_id"])) for row in rows}
     for work, list_name, name in connection.execute(
         "SELECT work, list_name, name FROM artwork_entries"
         " JOIN list_entries ON list_entries.id = entry_id"
@@ -86,7 +96,7 @@ def names_on_wall(
     return found
 
 
-def all_names(connection: sqlite3.Connection, list_name: ListName) -> dict[int, str]:
+def all_names(connection: sqlite3.Connection, list_name: EntryType) -> dict[int, str]:
     """Return every name that works can have, in their order and by the IDs of the
     entries: those of the list, and those that no list shows yet."""
     return dict(
@@ -132,9 +142,21 @@ def next_number(connection: sqlite3.Connection) -> int:
     return highest + 1
 
 
-def style_of(record: ArtworkRecord, ids: EntryIds) -> int | None:
-    """Return the ID of the style that a work has."""
-    return ids.having("style", record.style)[0].id if record.style else None
+class EntriesInRow(TypedDict):
+    """The entries that the row of a work itself has, by their columns."""
+
+    artist_id: int | None
+    style_id: int | None
+
+
+def entries_in_row(
+    connection: sqlite3.Connection, record: ArtworkRecord, ids: EntryIds
+) -> EntriesInRow:
+    """Return the artist and the style that a work has, by their IDs."""
+    return EntriesInRow(
+        artist_id=artist_of(connection, record, ids),
+        style_id=ids.having("style", record.style)[0].id if record.style else None,
+    )
 
 
 def store_names(

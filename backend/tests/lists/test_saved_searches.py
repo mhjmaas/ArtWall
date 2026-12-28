@@ -45,7 +45,7 @@ def test_a_saved_search_waits_for_a_change_of_the_lists(
         ).lastrowid
         other.execute(
             "INSERT INTO entry_texts VALUES (?, 'name', 'en', 'Picnics', 'picnics',"
-            """ '{"type": "user"}', NULL, 0)""",
+            """ 'picnics', '{"type": "user"}', NULL, 0)""",
             (added,),
         )
         saved.start()

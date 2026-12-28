@@ -21,6 +21,8 @@ Changed:
 - Collections whose names only differ in capitals are one collection now, as styles and tags
   were already. Each name is spelled the same on every artwork: as you did, or else as most
   artworks had it.
+- An artist is spelled the same on every artwork too. Correcting the capitals of a name on one
+  artwork corrects it on all of the artist's works. Another name still changes only that work.
 - Renaming a style, tag, or collection is instant, also with a large collection of art.
 
 Fixed:

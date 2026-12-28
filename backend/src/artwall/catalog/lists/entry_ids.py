@@ -7,14 +7,15 @@ from collections import defaultdict
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from artwall.artworks.origins import FILE
+from artwall.artworks.origins import FILE, Origin
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName
+from artwall.artworks.starter_lists import EntryType
+from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import Text
+from artwall.catalog.language import shown_language
 from artwall.catalog.lists.ids import Entry, Find, find_one, insert_entry
 from artwall.catalog.lists.texts import EntryTexts
 from artwall.core.text import tidy_name
-from artwall.languages.offered import NOT_KNOWN
 
 
 class Own(NamedTuple):
@@ -37,17 +38,17 @@ class EntryIds:
     def __init__(
         self,
         connection: sqlite3.Connection,
-        own: Iterable[tuple[ListName, Own]] = (),
+        own: Iterable[tuple[EntryType, Own]] = (),
         find: Find | None = None,
     ) -> None:
         """Take the entries that it has, and what finds an entry when that is not by the
         name that a user gave."""
         self._connection = connection
-        self._own: defaultdict[tuple[ListName, str], list[Own]] = defaultdict(list)
+        self._own: defaultdict[tuple[EntryType, str], list[Own]] = defaultdict(list)
         for list_name, one in own:
             self._own[list_name, name_key(one.name)].append(one)
         self._find = find or self._find_given
-        self._ids: dict[tuple[ListName, str], int] = {}
+        self._ids: dict[tuple[EntryType, str], int] = {}
 
     @classmethod
     def of_work(cls, connection: sqlite3.Connection, work: int) -> EntryIds:
@@ -57,7 +58,9 @@ class EntryIds:
             " JOIN list_entries ON id = entry_id WHERE work = :work"
             " UNION ALL SELECT list_name, id, name, 0, NULL FROM list_entries"
             " WHERE id IN (SELECT style_id FROM artworks WHERE number = :work"
-            " UNION SELECT style_id FROM missing_artworks WHERE number = :work)",
+            " UNION SELECT artist_id FROM artworks WHERE number = :work"
+            " UNION SELECT style_id FROM missing_artworks WHERE number = :work"
+            " UNION SELECT artist_id FROM missing_artworks WHERE number = :work)",
             {"work": work},
         ).fetchall()
         return cls(
@@ -68,47 +71,52 @@ class EntryIds:
             ),
         )
 
-    def having(self, list_name: ListName, name: str) -> list[Own]:
+    def has(self, list_name: EntryType, name: str) -> bool:
+        """Tell whether it has an entry already that shows this name."""
+        return bool(self._own[list_name, name_key(name)])
+
+    def having(
+        self, list_name: EntryType, name: str, origin: Origin = FILE
+    ) -> list[Own]:
         """Return the entries that a name stands for when something has them now. One
-        that a user took off before is the first to be meant again."""
+        that a user took off before is the first to be meant again. A new name gets the
+        origin."""
         own = self._own_called(list_name, name)
         there = [one for one in own if not one.taken_off]
-        return there or own[:1] or [self._new(list_name, name)]
+        return there or own[:1] or [self._new(list_name, name, origin)]
 
-    def without(self, list_name: ListName, name: str) -> list[Own]:
+    def without(self, list_name: EntryType, name: str) -> list[Own]:
         """Return the entries that a name stands for when a user took it off."""
         return self._own_called(list_name, name) or [self._new(list_name, name)]
 
-    def taken_off(self, list_name: ListName, name: str) -> list[Own]:
+    def taken_off(self, list_name: EntryType, name: str) -> list[Own]:
         """Return the entries of this name that a user took off already."""
         return [one for one in self._own[list_name, name_key(name)] if one.taken_off]
 
-    def _own_called(self, list_name: ListName, name: str) -> list[Own]:
+    def _own_called(self, list_name: EntryType, name: str) -> list[Own]:
         """Return the entries that it has of a name. Of two whose names only differ in
         letter case, that is the one that is spelled so."""
         own = self._own[list_name, name_key(name)]
         return [one for one in own if one.name == name] or own
 
-    def _new(self, list_name: ListName, name: str) -> Own:
-        return Own(self._find_or_add(list_name, name), name)
+    def _new(self, list_name: EntryType, name: str, origin: Origin = FILE) -> Own:
+        return Own(self._find_or_add(list_name, name, origin), name)
 
-    def _find_given(self, list_name: ListName, name: str) -> Entry | None:
+    def _find_given(self, list_name: EntryType, name: str) -> Entry | None:
         return find_one(self._connection, list_name, name)
 
-    def _find_or_add(self, list_name: ListName, name: str) -> int:
+    def _find_or_add(self, list_name: EntryType, name: str, origin: Origin) -> int:
         """Return the ID of the entry with this name. A new name gets an entry that no
         list shows, so whoever wants it listed does that first."""
         key = (list_name, name_key(name))
         if key not in self._ids:
             found = self._find(list_name, name)
             self._ids[key] = (
-                insert_entry(
-                    self._connection,
-                    list_name,
-                    EntryTexts({NOT_KNOWN: Text(tidy_name(name), FILE)}),
-                    listed=False,
-                )
-                if found is None
-                else found.id
+                self._add(list_name, name, origin) if found is None else found.id
             )
         return self._ids[key]
+
+    def _add(self, list_name: EntryType, name: str, origin: Origin) -> int:
+        language = language_told(origin, shown_language(self._connection))
+        texts = EntryTexts({language: Text(tidy_name(name), origin)})
+        return insert_entry(self._connection, list_name, texts, listed=False)

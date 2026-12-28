@@ -15,6 +15,9 @@ from artwall.languages.offered import ENGLISH, OFFERED
 
 # What an entry of the lists is: an artwork has one style, and tags and collections.
 ListName = Literal["style", "tag", "collection"]
+EntryType = Literal["artist", ListName]
+"""What has an entry with a name for each language: everything in the lists, and the
+artists, who are in none."""
 
 
 @dataclass(frozen=True)
@@ -61,9 +64,10 @@ def _entries_in(language: str) -> dict[ListName, dict[str, Any]]:
     return {"style": data["styles"], "tag": tags, "collection": {}}
 
 
-def find_starter(list_name: ListName, name: str) -> StarterEntry | None:
-    """Return the starter entry that has a name in any language, if there is one."""
-    return _by_key()[list_name].get(name_key(name))
+def find_starter(list_name: EntryType, name: str) -> StarterEntry | None:
+    """Return the starter entry that has a name in any language, if there is one. No
+    artist is one."""
+    return None if list_name == "artist" else _by_key()[list_name].get(name_key(name))
 
 
 @cache

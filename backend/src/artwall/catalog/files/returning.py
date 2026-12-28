@@ -19,6 +19,7 @@ from artwall.catalog.files.moves import strongest
 from artwall.catalog.files.publishing import follow_places
 from artwall.catalog.files.table import add_files, read_places
 from artwall.catalog.folder_marks import follow_moved_folders, read_marks, set_mark
+from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.on_works import number_of
 from artwall.catalog.matcher import Matches, match_returned
@@ -103,6 +104,8 @@ def bring_back(
     )
     # The mark of its folder follows below, with those of its other places.
     hang(connection, work, None, known)
+    if work.artist != stored.artist:
+        forget_unused_artists(connection)
     add_files(
         connection, [file for file in matches.missing if file.artwork_id == work.id]
     )

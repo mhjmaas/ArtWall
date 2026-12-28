@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
@@ -51,17 +52,33 @@ def has_status(statuses: Sequence[StatusFilter]) -> Condition:
     return any_of(alternatives)
 
 
-def has_words(terms: Iterable[str]) -> Condition:
-    """Match artworks with every search term in the title, the artist, or the path of
-    one of their files."""
-    sql = "(instr(search_text, ?) > 0 OR instr(search_paths, ?) > 0)"
-    return all_of([Condition(sql, (term, term)) for term in terms])
+def has_word(term: str, entry_ids: Sequence[int]) -> Condition:
+    """Match artworks with a search term in the title or in the path of one of their
+    files, and those of which the artist is among the entries that have it in a name."""
+    alternatives = "instr(search_text, ?) > 0 OR instr(search_paths, ?) > 0"
+    if not entry_ids:
+        return Condition(f"({alternatives})", (term, term))
+    # As one value, because a letter can be in the names of thousands.
+    return Condition(
+        f"({alternatives} OR artist_id IN (SELECT value FROM json_each(?)))",
+        (term, term, json.dumps(entry_ids)),
+    )
 
 
 def has_title_words(terms: Iterable[str]) -> Condition:
-    """Match artworks with every search term in the title, the text's first line."""
-    sql = "instr(search_text, ?) BETWEEN 1 AND instr(search_text, char(10))"
-    return all_of([Condition(sql, (term,)) for term in terms])
+    """Match artworks with every search term in the title."""
+    return all_of([Condition("instr(search_text, ?) > 0", (term,)) for term in terms])
+
+
+def has_entry_in(column: str, entry_ids: Sequence[int | None]) -> Condition:
+    """Match artworks with one of the artists or styles in the column for these, or
+    without one for None."""
+    entries = [one for one in entry_ids if one is not None]
+    if len(entries) == len(entry_ids):
+        return is_one_of(column, entries)
+    # Without the index (+), because the works without one can be most of all, and then
+    # going through the table is faster.
+    return any_of([is_one_of(f"+{column}", entries), Condition(f"+{column} IS NULL")])
 
 
 def has_entry(entry_ids: Sequence[int]) -> Condition:

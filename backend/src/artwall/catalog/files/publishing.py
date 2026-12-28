@@ -14,6 +14,7 @@ from artwall.catalog.folder_marks import (
     follow_moved_folders,
     keep_places_that_count,
 )
+from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
 from artwall.catalog.lists.from_files import (
     NamesFromFiles,
@@ -79,6 +80,7 @@ def publish_scan(
     follow_places(connection, matches)
     add_names_in_use(connection)
     forget_unlisted(connection)
+    forget_unused_artists(connection)
     _follow_ids(connection, [record.id for record in staged.new.values()], matches)
 
 

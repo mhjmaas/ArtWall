@@ -8,7 +8,7 @@ KEPT_COLUMNS = """
     search_text, search_paths, kind, curation_status, match_not_confirmed, folder_kind,
     curators_notes, artwalls_notes, curator_steps, curator_candidates, title_from_name,
     names_read, description"""
-_ARTWORK_COLUMNS = """
+ARTWORK_COLUMNS = """
     number INTEGER PRIMARY KEY,
     id TEXT NOT NULL UNIQUE,
     sha256 TEXT NOT NULL,
@@ -42,8 +42,8 @@ _ARTWORK_COLUMNS = """
     names_read TEXT NOT NULL DEFAULT '{}',
     description TEXT"""
 NEW_TABLES = (
-    f"CREATE TABLE artworks ({_ARTWORK_COLUMNS}, UNIQUE (relative_path))",
-    f"CREATE TABLE missing_artworks ({_ARTWORK_COLUMNS})",
+    f"CREATE TABLE artworks ({ARTWORK_COLUMNS}, UNIQUE (relative_path))",
+    f"CREATE TABLE missing_artworks ({ARTWORK_COLUMNS})",
     """
     CREATE TABLE artwork_entries (
         work INTEGER NOT NULL,

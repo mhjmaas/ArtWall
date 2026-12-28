@@ -6,7 +6,9 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from support.artist_names import call_artist
 from support.edit_requests import BLUE_RAY, save
+from support.language_requests import speak
 
 
 def like(client: TestClient, typed: str) -> Any:
@@ -47,3 +49,18 @@ def test_what_is_typed_is_checked(client: TestClient) -> None:
     assert client.get("/api/artists/like").status_code == 422
     too_long = client.get("/api/artists/like", params={"q": "a" * 201})
     assert too_long.status_code == 422
+
+
+def test_an_artist_is_found_by_a_name_in_another_language(client: TestClient) -> None:
+    """The one that shows is suggested, once, also when only the other one has exactly
+    what was typed: the browser does not find that one by itself."""
+    save(client, {"artist": "Hieronymus Bosch"})
+    call_artist(client, "Hieronymus Bosch", nl="Jheronimus Bosch")
+    assert like(client, "Jheronimus")["artists"] == ["Hieronymus Bosch"]
+    assert like(client, "Hieronymus")["artists"] == []
+
+    speak(client, "nl")
+
+    assert like(client, "Hieronymus")["artists"] == ["Jheronimus Bosch"]
+    assert like(client, "Hieronimus Bos")["artists"] == ["Jheronimus Bosch"]
+    assert like(client, "Jheronimus")["artists"] == []

@@ -8,14 +8,12 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 from artwall.artworks.periods import PERIODS
-from artwall.artworks.search_text import name_key
 from artwall.catalog.files.folders import count_folders
 from artwall.catalog.filters.active import filter_condition, saved_filters
 from artwall.catalog.filters.name_options import (
     NameOption,
     count_curation,
-    style_options,
-    without_name,
+    entry_options,
 )
 from artwall.catalog.lists.counts import count_works
 from artwall.catalog.lists.entries import entry_names
@@ -25,7 +23,6 @@ from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.snapshot_cache import SnapshotCache
 from artwall.catalog.wall.sections import EVERY_WORK
-from artwall.core.text import tidy_name
 
 
 @dataclass(frozen=True)
@@ -176,52 +173,30 @@ def _favorites(connection: sqlite3.Connection) -> OptionSummary:
     return _with_cover(connection, MatchSummary(count, first_order))
 
 
-class _ArtistTally:
-    """Count artists whose names only differ in letter case and spaces as one."""
-
-    def __init__(self) -> None:
-        self._spellings: defaultdict[str, Counter[str]] = defaultdict(Counter)
-
-    def add(self, name: str) -> None:
-        """Count the artist of one artwork."""
-        self._spellings[name_key(name)][tidy_name(name)] += 1
-
-    def options(self) -> list[NameOption]:
-        """Return every artist by the most common spelling, in order of the names."""
-        return [
-            NameOption(spellings.most_common(1)[0][0], spellings.total())
-            for _, spellings in sorted(self._spellings.items())
-        ]
-
-
 def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
     """Count what is stored with the artworks."""
-    artists = _ArtistTally()
-    without_artist = 0
-    periods: Counter[str] = Counter()
-    for artist, period in connection.execute(
-        "SELECT artist, period FROM artworks ORDER BY catalog_order"
-    ):
-        if artist:
-            artists.add(artist)
-        else:
-            without_artist += 1
-        periods[period] += 1
+    periods = dict(
+        connection.execute(
+            "SELECT period, COUNT(*) FROM artworks GROUP BY period"
+        ).fetchall()
+    )
     curation = count_curation(connection)
     works = count_works(connection)
     return _StoredOptions(
         folders=[FolderOption(*one) for one in count_folders(connection)],
         collections=_sidecar_collections(connection, works),
-        artists=[*artists.options(), *without_name(without_artist)],
+        artists=entry_options(connection, "artist_id"),
         years=[
-            NameOption(period, periods[period]) for period in PERIODS if periods[period]
+            NameOption(period, periods[period])
+            for period in PERIODS
+            if period in periods
         ],
         tags=[
             NameOption(name, works[entry_id])
             for entry_id, name in all_names(connection, "tag").items()
             if works[entry_id]
         ],
-        styles=style_options(connection, curation.unstyled),
+        styles=entry_options(connection, "style_id"),
         style_choices=list(entry_names(connection, "style").values()),
         tag_choices=_most_used_first(entry_names(connection, "tag"), works),
         collection_choices=_most_used_first(

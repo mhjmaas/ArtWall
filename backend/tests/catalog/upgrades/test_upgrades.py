@@ -135,6 +135,10 @@ def test_every_released_catalog_keeps_what_a_user_did(
         assert missing(client) == (0, 0)
         assert detail(client, SKY)["favorite"] is True
         assert detail(client, LENT_OUT)["favorite"] == (structure >= 12)
+        if structure >= 20:
+            assert detail(client, LENT_OUT)["artist"] == "Anna Moon"
+            some = saved_search(client, "By some")["artists"]
+            assert some == ["Jan Étienne", "Nobody's artist", "~none"]
     assert structure_of(data_dir / "catalog.sqlite3") == STRUCTURE_VERSION
     assert (data_dir / COPY_NAME).exists() == (structure < STRUCTURE_VERSION)
     schema.initialize_database(data_dir, data_dir / "new.sqlite3")

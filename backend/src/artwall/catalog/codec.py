@@ -11,18 +11,19 @@ from typing import Any, Literal, get_args
 from artwall.artworks.origins import Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate
 from artwall.artworks.search_text import SearchColumns, search_columns
-from artwall.catalog.lists.on_works import WorkNames
+from artwall.catalog.lists.on_works import EntriesInRow, WorkNames
 from artwall.core.codes import ToldCode
 
 # Those in the art root, and those whose file is gone. What a user changes on many works
 # at once goes for both, so that a missing one has followed when it returns.
 ArtworkTable = Literal["artworks", "missing_artworks"]
 ARTWORK_TABLES: tuple[ArtworkTable, ...] = get_args(ArtworkTable)
-# What a record has and the row of the artwork does not: its files, and what it has of
-# the lists, which are in tables of their own.
+# What a record has and the row of the artwork does not: its files, and the names of its
+# entries, which are in tables of their own.
 _IN_OTHER_TABLES = frozenset(
     {
         "places",
+        "artist",
         "style",
         "tags",
         "collections",
@@ -35,7 +36,7 @@ _IN_OTHER_TABLES = frozenset(
 ARTWORK_COLUMNS = (
     "number",
     *(one.name for one in fields(ArtworkRecord) if one.name not in _IN_OTHER_TABLES),
-    "style_id",
+    *EntriesInRow.__annotations__,
     *SearchColumns.__annotations__,
 )
 
@@ -90,7 +91,7 @@ def _decode_steps(value: str) -> tuple[ToldCode | str, ...]:
         raise ValueError("Invalid steps in catalog") from error
 
 
-def row_from_record(record: ArtworkRecord, style_id: int | None) -> dict[str, Any]:
+def row_from_record(record: ArtworkRecord, entries: EntriesInRow) -> dict[str, Any]:
     """Return every column of an artwork but its number and those that follow its files."""
     return {
         **{
@@ -98,7 +99,7 @@ def row_from_record(record: ArtworkRecord, style_id: int | None) -> dict[str, An
             for name, value in vars(record).items()
             if name not in _IN_OTHER_TABLES
         },
-        "style_id": style_id,
+        **entries,
         "artwalls_notes": json.dumps(record.artwalls_notes),
         "curator_steps": json.dumps(record.curator_steps),
         "curator_candidates": json.dumps(
@@ -117,7 +118,7 @@ def record_from_row(row: sqlite3.Row, names: WorkNames) -> ArtworkRecord:
         sha256=row["sha256"],
         relative_path=row["relative_path"],
         title=row["title"],
-        artist=row["artist"],
+        artist=names.artist,
         year=row["year"],
         tags=tuple(names.tags),
         collections=tuple(names.collections),

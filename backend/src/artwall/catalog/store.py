@@ -190,9 +190,11 @@ class Catalog:
             connection.execute("BEGIN")
             scanned_at = committed_at(connection)
             rows = connection.execute(
-                "SELECT id, artworks.sha256, file.relative_path, title, artist, year,"
+                "SELECT artworks.id, artworks.sha256, file.relative_path, title,"
+                " artist.name AS artist, year,"
                 " width, height, orientation, format, file.file_size, file.modified_at"
-                " FROM artwork_files AS file JOIN artworks ON id = file.artwork_id"
+                " FROM artwork_files AS file JOIN artworks ON artworks.id = artwork_id"
+                " LEFT JOIN list_entries AS artist ON artist.id = artist_id"
                 " WHERE file.missing = 0"
             )
             return StoredRecords(

@@ -11,6 +11,7 @@ from typing import TypedDict, TypeVar, get_args
 
 from artwall.artworks.name_filters import (
     NONE,
+    NameField,
     filter_value,
     filtered_name,
     present_values,
@@ -18,12 +19,14 @@ from artwall.artworks.name_filters import (
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
-from artwall.artworks.starter_lists import ListName
+from artwall.artworks.starter_lists import EntryType
+from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds, Own
 from artwall.catalog.lists.ids import Entry, find_one, names_of_entries
 from artwall.catalog.lists.in_searches import (
     EntriesToFilter,
     encode_ids,
+    entries_in_search,
     entries_of_search,
     ids_in_searches,
 )
@@ -92,10 +95,13 @@ def _values_of(value: str, allowed: tuple[T, ...]) -> list[T]:
 
 def _stored_search(row: sqlite3.Row, names: Mapping[int, str]) -> StoredSearch:
     entries = entries_of_search(row)
-    styles = [
-        NONE if one is None else filter_value("style", names[one])
-        for one in entries.styles or ()
-    ]
+
+    def values(field: NameField, ids: Iterable[int | None] | None) -> list[str]:
+        return _once(
+            NONE if one is None else filter_value(field, names[one])
+            for one in ids or ()
+        )
+
     search = SavedSearch(
         name=row["name"],
         query=row["text_query"],
@@ -103,10 +109,10 @@ def _stored_search(row: sqlite3.Row, names: Mapping[int, str]) -> StoredSearch:
         collections=_once(
             _COLLECTION + names[one] for one in entries.collections or ()
         ),
-        artists=_string_list(row["artists"]),
+        artists=values("artist", entries.artists),
         years=_string_list(row["years"]),
         tags=_once(names[one] for one in entries.tags or ()),
-        styles=_once(styles),
+        styles=values("style", entries.styles),
         kinds=_values_of(row["kinds"], get_args(ArtworkKind)),
         statuses=_values_of(row["statuses"], get_args(StatusFilter)),
     )
@@ -121,17 +127,10 @@ def _entry_ids(connection: sqlite3.Connection, name: str) -> EntryIds:
     """Return what tells the entries that names in a saved search mean. One that is
     there already keeps those that it has."""
 
-    def find(list_name: ListName, given: str) -> Entry | None:
+    def find(list_name: EntryType, given: str) -> Entry | None:
         return find_one(connection, list_name, given, with_earlier=True)
 
-    own = connection.execute(
-        "SELECT list_name, id, name FROM list_entries WHERE id IN ("
-        "SELECT value FROM saved_searches, json_each(styles) WHERE saved_searches.name"
-        " = :name UNION SELECT value FROM saved_searches, json_each(tags)"
-        " WHERE saved_searches.name = :name UNION SELECT value FROM saved_searches,"
-        " json_each(collections) WHERE saved_searches.name = :name)",
-        {"name": name},
-    ).fetchall()
+    own = entries_in_search(connection, name)
     return EntryIds(
         connection,
         ((list_name, Own(entry_id, shown)) for list_name, entry_id, shown in own),
@@ -140,11 +139,11 @@ def _entry_ids(connection: sqlite3.Connection, name: str) -> EntryIds:
 
 
 def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str, str]:
-    """Return what is stored for the styles, tags, and collections of a search: the IDs
-    of their entries, each once. A name that no list has gets one too."""
+    """Return what is stored for the artists, styles, tags, and collections of a search:
+    the IDs of their entries, each once. A name that nothing has gets one too."""
     ids = _entry_ids(connection, search["name"])
 
-    def entries(list_name: ListName, names: Iterable[str]) -> list[int]:
+    def entries(list_name: EntryType, names: Iterable[str]) -> list[int]:
         return [
             one.id
             for name in names
@@ -152,12 +151,16 @@ def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str
             for one in ids.having(list_name, name)
         ]
 
-    styles: list[int | None] = []
-    for name in map(filtered_name, search["styles"]):
-        styles += [None] if name is None else entries("style", [name])
+    def with_none(field: NameField, values: Iterable[str]) -> list[int | None]:
+        found: list[int | None] = []
+        for name in map(filtered_name, values):
+            found += [None] if name is None else entries(field, [name])
+        return found
+
     collections = (value.removeprefix(_COLLECTION) for value in search["collections"])
     return {
-        "styles": encode_ids(styles),
+        "artists": encode_ids(with_none("artist", search["artists"])),
+        "styles": encode_ids(with_none("style", search["styles"])),
         "tags": encode_ids(entries("tag", search["tags"])),
         "collections": encode_ids(entries("collection", collections)),
     }
@@ -179,7 +182,6 @@ def _row_values(connection: sqlite3.Connection, search: SavedSearch) -> dict[str
         "name": search["name"],
         "text_query": search["query"],
         "folders": json.dumps(search["folders"]),
-        "artists": json.dumps(search["artists"]),
         "years": json.dumps(search["years"]),
         "kinds": json.dumps(search["kinds"]),
         "statuses": json.dumps(search["statuses"]),
@@ -258,6 +260,7 @@ class SavedSearchStore:
             )
             if cursor.rowcount == 0:
                 raise SavedSearchNotFoundError(name)
+            forget_unused_artists(connection)
             return self.named(connection, [name])[0].search
 
     def delete(self, name: str) -> None:
@@ -269,6 +272,7 @@ class SavedSearchStore:
             )
             if cursor.rowcount == 0:
                 raise SavedSearchNotFoundError(name)
+            forget_unused_artists(connection)
 
     def named(
         self, connection: sqlite3.Connection, names: Sequence[str]

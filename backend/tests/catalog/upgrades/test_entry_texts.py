@@ -157,7 +157,7 @@ def told(client: TestClient) -> dict[str, Any]:
         "works": [client.get(f"/api/art/{one['id']}").json() for one in works],
         "groups": [
             client.get("/api/art/sections", params={"group": by}).json()["sections"]
-            for by in ("style", "tag", "collection")
+            for by in ("artist", "style", "tag", "collection")
         ],
         "searches": client.get("/api/saved-searches").json(),
     }

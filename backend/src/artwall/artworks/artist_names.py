@@ -35,6 +35,9 @@ _JOINING = frozenset(
 _ALIKE = 0.7
 """How alike two spellings of a first name are, such as Wassily and Vasily."""
 _MOST_INITIALS = 4
+_SHOUTED = 4
+"""From how many letters a word in capitals is no initials, such as those of JMW
+Turner."""
 
 
 def same_artist(
@@ -88,6 +91,15 @@ def written_out(artist: str) -> tuple[str, ...]:
 def _written(name: str) -> list[str]:
     words = re.findall(r"\w+", searchable(name))
     return [word for word in words if word not in _JOINING]
+
+
+def is_shouted(name: str) -> bool:
+    """Tell whether a name is in capitals: a long word of it, or the last name, which
+    can be as short as BOL but is no number, as in Hiroshige II."""
+    last = name.partition(",")[0].split()[-1:]
+    if any(len(word) > 1 and word.isupper() for word in last):
+        return last[0].lower() not in NUMBERS
+    return any(len(word) >= _SHOUTED and word.isupper() for word in name.split())
 
 
 def is_nobody(artist: str | None) -> bool:

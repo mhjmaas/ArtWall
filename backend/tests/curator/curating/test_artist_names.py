@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.curator.curating.artist_names import ANOTHER
+from support.artist_names import artists, call_artist
 from support.client import rescan
 from support.curating import (
     LA_ROCHELLE,
@@ -23,6 +24,7 @@ from support.curator_runs import artwork_id
 from support.fake_source import Museum
 from support.file_name_requests import switch
 from support.files import make_image
+from support.language_requests import speak
 from support.scripted_model import Script, Turn
 
 SEARCH = searching("La Rochelle")
@@ -236,3 +238,34 @@ def test_the_same_result_is_a_match_again_after_its_artist_got_another_spelling(
 
     assert "saved" in saved
     assert details(client, work)["artist"] == "Jan Asselijn"
+
+
+@pytest.mark.parametrize("told", ["Johannes Asselijn", "Asselijn, Johannes"])
+def test_a_name_in_another_language_is_the_artist_that_the_art_has(
+    client: TestClient, scripts: list[Script], museum: Museum, work: str, told: str
+) -> None:
+    call_artist(client, "Jan Asselijn", nl="Johannes Asselijn")
+    museum.answers["/search"] = {"data": [{**LA_ROCHELLE, "artist_title": told}]}
+
+    [saved] = curate(client, scripts, work, matching())
+
+    assert "saved" in saved
+    assert details(client, work)["artist"] == "Jan Asselijn"
+    speak(client, "nl")
+    assert artists(client)["Johannes Asselijn"] == 2
+
+
+def test_the_curator_is_told_the_name_that_shows(
+    client: TestClient, scripts: list[Script], work: str
+) -> None:
+    """Whichever name of the artist is like that of the source."""
+    call_artist(client, "Jan Asselijn", nl="Krabbetje")
+    speak(client, "nl")
+
+    asked, saved = curate(
+        client, scripts, work, matching(), matching(artist_as="Krabbetje")
+    )
+
+    assert asked["artists_like_it"] == [{"name": "Krabbetje", "works": 1}]
+    assert "saved" in saved
+    assert details(client, work)["artist"] == "Krabbetje"

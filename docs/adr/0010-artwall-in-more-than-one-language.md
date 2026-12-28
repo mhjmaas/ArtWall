@@ -33,7 +33,7 @@ Until every part has moved, the server also sends sentences, and the browser sho
 
 ## Entries with hidden IDs
 
-A name that can differ between languages cannot tell an entry apart. So each style, tag, and collection has a hidden ID, and works, saved searches, and earlier names point to it (`catalog/lists/`, structure 18).
+A name that can differ between languages cannot tell an entry apart. So each style, tag, and collection has a hidden ID, and works, saved searches, and earlier names point to it (`catalog/lists/`, structure 18). [Artists](#artists) are entries too.
 
 - An ID is never used again, also not after its entry is removed. An entry that is added with the same name is another one.
 - The code above the catalog gets names and gives names, so what a name means is decided in one place, `catalog/lists/ids.py`. Only the routes of the lists tell IDs and take them, because a user who changes or removes one of two entries with the same name has to get the one that they see.
@@ -41,6 +41,20 @@ A name that can differ between languages cannot tell an entry apart. So each sty
 - An entry knows which starter entry it is by its name when it is added, in any language, and keeps that when a user renames it.
 - What a work has is kept by a number of the work, and not by its Artwork ID. That ID has 71 characters and changes with the file. With 50,000 works, grouping by tag took almost four times as long with it as with names in the works, and takes less than half as long with the number.
 - Names that only differ in capitals were one filter already, but for collections. The upgrade makes them one everywhere: as a user spelled it, or else as most works do. Entries of the starter lists, and those that a user made or changed, keep their spelling.
+
+## Artists
+
+An artist was text on each work. Now each is one entry for all of their works, with a name for each language (structure 20). They are in the same tables as the lists, but in none of the lists.
+
+- **Who said that a work is by Bosch is kept with the work, and who gave a name of Bosch with the name.** These are two origins: a user can say that a work is by an artist whose name a source gave.
+- **Another name on a work is another artist for that work alone**, in every language: the one in the art who has the name, in any language, or else a new one. A user who types a name only looks at this work, so nothing else may change. No artist counts in every language too.
+- **Two artists are never made one by their names**, also when they show the same one: there were two painters called Jan Brueghel. A name in other capitals is no other name, and was the same filter already.
+- **One name in other capitals corrects the artist**, and so all of their works, when the user changes it on a work that has the artist. When it is typed for another work, or a source gives it, it only takes the place of a name in capitals, and a source's also that of one from a file. So a name that somebody typed in a hurry changes nothing, and what a user typed only gives way to a user.
+- **Every name of an artist counts for good**, also one whose language is not known. In the lists such a name gives way, because a user can want it for a new tag. Nobody gives the name of an artist to another one.
+- **The language of a new name** is the chosen one when a user typed it, English when it comes from Wikidata, WikiArt, or an American museum that Artwall brings, and otherwise not known (`artworks/text_languages.py`). The upgrade goes by the same rule. A name that such a source gave to one work is English on all of them.
+- **An artist goes with their last work**, missing work, or saved search, because no list offers them. So the filters have nobody without works, and the catalog no names that nobody can find.
+- **An artist can keep the ID that Wikidata has for them**, which nothing fills in yet.
+- **A search looks for artists among the names of the entries**, in every language, and for titles in the works. So another name for an artist writes no work. An index with all that a search looks at makes up for looking in two places: with 50,000 works a search takes little more than half as long as before, and publishing a scan a tenth longer.
 
 ## The chosen language
 

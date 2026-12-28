@@ -106,6 +106,8 @@ def _record(folder: Path) -> None:
             if one["relative_path"] in (SKY, LENT_OUT):
                 address = f"/api/art/{one['id']}/favorite"
                 client.put(address, json={"favorite": True}).raise_for_status()
+        # From structure 20 on: an artist whom only a missing work has.
+        save(client, {"artist": "Anna Moon"}, LENT_OUT)
         (art / GONE).unlink()
         (art / LENT_OUT).unlink()
         client.post("/api/rescan").raise_for_status()
@@ -122,6 +124,8 @@ def _record(folder: Path) -> None:
         rename(client, "collections", "Old name", "New name")
         remove(client, "styles", "Cubism")
         search(client, "By the sea", tags=["Boats"], folders=["Holland"])
+        # From structure 20 on, with an artist whom no work has.
+        search(client, "By some", artists=["Jan Étienne", "Nobody's artist", "~none"])
         mark = {"folder": "Holland", "kind": "art"}
         client.put("/api/folders/mark", json=mark).raise_for_status()
         client.put("/api/file-names", json={"read": True}).raise_for_status()

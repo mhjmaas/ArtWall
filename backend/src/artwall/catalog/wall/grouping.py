@@ -4,13 +4,13 @@ from __future__ import annotations
 
 import sqlite3
 from array import array
-from collections import Counter, defaultdict
+from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from itertools import chain
 from typing import Any, Literal
 
-from artwall.artworks.name_filters import filtered_keys
+from artwall.artworks.name_filters import NameField
 from artwall.artworks.periods import PERIODS
 from artwall.artworks.search_text import name_key, searchable
 from artwall.artworks.starter_lists import ListName
@@ -18,6 +18,7 @@ from artwall.artworks.wall_order import folder_key, natural_key
 from artwall.catalog.files.chosen import first_places
 from artwall.catalog.filters.active import (
     ActiveFilters,
+    entries_by_name,
     filter_condition,
     saved_filters,
 )
@@ -26,7 +27,6 @@ from artwall.catalog.filters.conditions import Condition, all_of
 from artwall.catalog.lists.ids import find_ids, keys_of_entries
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.saved_searches import SavedSearchStore
-from artwall.core.text import tidy_name
 
 Grouping = Literal["folder", "style", "artist", "year", "tag", "collection"]
 """What the sections of the wall are."""
@@ -49,7 +49,7 @@ class Group:
     # None when only its key tells what it is, for which the browser has words.
     name: str | None
     orders: array[int]
-    # Of its style, tag, or collection.
+    # Of its artist, style, tag, or collection.
     entry_id: int | None = None
 
 
@@ -112,60 +112,32 @@ def _by_details(
     if grouping == "year":
         periods = _by_value(connection, matching, "period")
         return [Group(one, None, periods[one]) for one in PERIODS if one in periods]
-    if grouping == "artist":
-        artists = filtered_keys("artist", filters.artists)
-        groups = _by_artist(connection, matching)
-        return _in_order([one for one in groups if not artists or one.key in artists])
     if grouping == "tag":
-        picked = [key for key in map(name_key, filters.tags) if key]
         groups = _by_entries(connection, matching, "tag")
-        return _in_order(_with_entry(connection, groups, "tag", picked))
-    styles = filtered_keys("style", filters.styles)
-    groups = _by_style(connection, matching)
-    return _in_order(_with_entry(connection, groups, "style", styles))
+        tags = [tag for tag in filters.tags if name_key(tag)]
+        picked = {*find_ids(connection, "tag", tags)} if tags else None
+    else:
+        field: NameField = "artist" if grouping == "artist" else "style"
+        values = filters.artists if field == "artist" else filters.styles
+        groups = _by_entry(connection, matching, field)
+        picked = entries_by_name(connection, field, values)
+    if picked is not None:
+        groups = [group for group in groups if group.entry_id in picked]
+    return _in_order(groups)
 
 
-def _with_entry(
-    connection: sqlite3.Connection,
-    groups: list[Group],
-    list_name: ListName,
-    picked: Sequence[str],
+def _by_entry(
+    connection: sqlite3.Connection, matching: Condition, field: NameField
 ) -> list[Group]:
-    """Return the groups of the entries that were picked by their names, or all without
-    any. An empty name picks the works without an entry."""
-    if not picked:
-        return groups
-    ids: set[int | None] = {*find_ids(connection, list_name, filter(None, picked))}
-    if "" in picked:
-        ids.add(None)
-    return [group for group in groups if group.entry_id in ids]
-
-
-def _by_artist(connection: sqlite3.Connection, matching: Condition) -> list[Group]:
-    """Group by artist, each by the most common spelling."""
-    spellings: defaultdict[str, Counter[str]] = defaultdict(Counter)
-    orders: defaultdict[str, list[int]] = defaultdict(list)
-    for artist, found in _by_value(connection, matching, "artist").items():
-        name = artist or ""
-        spellings[name_key(name)][tidy_name(name)] += len(found)
-        orders[name_key(name)].extend(found)
-    return [
-        Group(
-            key, spellings[key].most_common(1)[0][0] or None, array("i", sorted(found))
-        )
-        for key, found in orders.items()
-    ]
-
-
-def _by_style(connection: sqlite3.Connection, matching: Condition) -> list[Group]:
-    names = all_names(connection, "style")
-    keys = keys_of_entries(connection, "style", names)
+    """Group by the artist or the style, with the works without one as another group."""
+    names = all_names(connection, field)
+    keys = keys_of_entries(connection, field, names)
     groups = []
-    for style_id, orders in _by_value(connection, matching, "style_id").items():
-        if style_id is None:
+    for entry_id, orders in _by_value(connection, matching, f"{field}_id").items():
+        if entry_id is None:
             groups.append(Group(_NONE_KEY, None, orders))
         else:
-            groups.append(Group(keys[style_id], names[style_id], orders, style_id))
+            groups.append(Group(keys[entry_id], names[entry_id], orders, entry_id))
     return groups
 
 
