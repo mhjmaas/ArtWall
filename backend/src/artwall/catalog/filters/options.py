@@ -22,10 +22,10 @@ from artwall.catalog.filters.name_options import (
     EntryOption,
     NameOption,
     NamesBeside,
+    artist_or_style_options,
     count_curation,
     entry_choices,
     entry_options,
-    one_each_options,
 )
 from artwall.catalog.lists.counts import count_works
 from artwall.catalog.lists.entries import LIST_NAMES, entry_names
@@ -183,14 +183,14 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
     return _StoredOptions(
         folders=[FolderOption(*one) for one in count_folders(connection)],
         collections=stored_collections(connection, works, beside),
-        artists=one_each_options(connection, "artist", beside),
+        artists=artist_or_style_options(connection, "artist", beside),
         years=[
             NameOption(period, periods[period])
             for period in PERIODS
             if period in periods
         ],
         tags=entry_options(all_names(connection, "tag"), works, beside),
-        styles=one_each_options(connection, "style", beside),
+        styles=artist_or_style_options(connection, "style", beside),
         style_choices=entry_choices(entry_names(connection, "style"), beside),
         tag_choices=_most_used_first(entry_names(connection, "tag"), works, beside),
         collection_choices=_most_used_first(

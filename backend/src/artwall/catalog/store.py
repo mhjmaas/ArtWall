@@ -33,10 +33,8 @@ from artwall.catalog.queries import (
     read_artwork,
     select_counted_page,
     select_orders,
-    select_page,
     select_places,
     select_position,
-    summarize_matches,
 )
 from artwall.catalog.queue.entries import (
     tidy,
@@ -247,13 +245,9 @@ class Catalog:
             wall = self._grouped.read(connection, filters, grouping)
             if wall is None:
                 matching = filter_condition(connection, filters, self.saved_searches)
-                if after_order is None:
-                    rows, total = select_counted_page(
-                        connection, matching, limit, offset or 0
-                    )
-                else:
-                    rows = select_page(connection, matching, limit, 0, after_order)
-                    total = summarize_matches(connection, matching).count
+                rows, total = select_counted_page(
+                    connection, matching, limit, offset or 0, after_order
+                )
                 works = total
             else:
                 start = offset or 0

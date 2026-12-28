@@ -121,7 +121,7 @@ The title, the description, and the Curator's notes of a work can have a text in
 ### Searching in every language
 
 - **The text to search in** has the titles of a work in every language (`search_text`), also outdated ones and those of which nobody told the language. The names of its artist are looked up among the names of the entries. So neither a switch nor another name for an artist writes a work. Each word can be found in another title, name, or path.
-- **The filter drawer** gets all names of the options with them, and looks through them in the browser (`lib/nameMatches.ts`). The server finds the titles (`catalog/filters/title_matches.py`): one word at least has to be in a title, and the others can be in a name of the artist. Both put what has the words on the screen first, and tell which other name has them by the same rule.
+- **The filter drawer** gets all names of the options with them, and looks through them in the browser (`lib/nameMatches.ts`). The server finds the titles (`catalog/filters/title_matches.py`): every word has to be in a title. Those in a name of the artist need not, but only beside another word, so that an artist's name alone does not find their titles by chance. Both put what has the words on the screen first, and tell which other name has them by the same rule.
 - **What has fixed words**, such as "Artist unknown" and the periods, is only found by the words on the screen.
 - **Names have one order** (`artworks/name_order.py`), for the groups on the wall, the filters, and the lists. The browser keeps the order in which it gets them. English and Dutch have the same, and a language with an order of its own changes it there.
 

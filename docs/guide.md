@@ -159,6 +159,8 @@ The lists in Settings are what you and the Curator choose from. They start with 
 
 Say in a sentence what belongs in each entry, because the Curator goes by that. You can also switch an entry off for the Curator, so that only you use it. Renaming changes the name on every artwork. Removing and combining cannot be undone, so Artwall asks first and says how many works change.
 
+Artwall understands the name of an entry in every language, also when you edit an artwork: in English, "haven" gives a work the tag "harbour", because that is what it is called in Dutch. Do you want a tag "haven" of its own? Add it here first. From then on, "haven" means yours.
+
 **Ask the Curator for suggestions** has it study your art and suggest lists that suit it. Nothing changes until you have looked through them.
 
 ## Sources for details

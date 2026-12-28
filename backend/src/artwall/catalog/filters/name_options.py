@@ -92,18 +92,18 @@ def entry_options(
     ]
 
 
-def one_each_options(
-    connection: sqlite3.Connection, field: NameField, beside: NamesBeside
+def artist_or_style_options(
+    connection: sqlite3.Connection, kind: NameField, beside: NamesBeside
 ) -> list[EntryOption]:
     """Return the artists or the styles that artworks have, with the works without one as
     the last."""
     works: dict[int | None, int] = dict(
         connection.execute(
-            f"SELECT {field}_id, COUNT(*) FROM artworks GROUP BY {field}_id"
+            f"SELECT {kind}_id, COUNT(*) FROM artworks GROUP BY {kind}_id"
         ).fetchall()
     )
     without = works.pop(None, 0)
-    options = entry_options(all_names(connection, field), works, beside)
+    options = entry_options(all_names(connection, kind), works, beside)
     return [*options, EntryOption(None, without)] if without else options
 
 

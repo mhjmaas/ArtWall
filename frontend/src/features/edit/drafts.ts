@@ -118,9 +118,9 @@ export function resumeDraft(
 
 /** Give the style, tags, and collections of a draft the names that they show now. In
  * another language, the ones from before would be taken for others. */
-function calledNow(draft: Draft, { otherNames }: KnownNames): Draft {
-  const now = (list: keyof KnownNames["otherNames"]) => (name: string) =>
-    otherNames[list].get(nameKey(name)) ?? name;
+function calledNow(draft: Draft, known: KnownNames): Draft {
+  const now = (list: keyof KnownNames) => (name: string) =>
+    known[list].meant.get(nameKey(name)) ?? name;
   return {
     ...draft,
     style: now("styles")(draft.style),

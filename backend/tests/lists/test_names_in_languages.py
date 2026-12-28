@@ -126,6 +126,15 @@ def test_a_tag_that_was_taken_off_stays_off_under_all_of_its_names(
     assert "haven" not in after["tags"]
 
 
+def test_suggestions_of_the_curator_have_the_order_of_the_lists(
+    client: TestClient,
+) -> None:
+    for name in ("zebras", "étude 10", "etude 9"):
+        curate(client, DAWN, suggestions=(Suggested("tag", name, "A word."),))
+    waiting = client.get("/api/lists/proposal").json()["suggestions"]["tags"]
+    assert [one["name"] for one in waiting] == ["etude 9", "étude 10", "zebras"]
+
+
 def test_what_the_curator_suggests_is_understood_and_kept_in_the_language(
     client: TestClient,
 ) -> None:

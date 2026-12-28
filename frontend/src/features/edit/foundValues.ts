@@ -1,7 +1,7 @@
 /** Taking values from a found result into the form, and back out of it. */
 
 import type { DetailChanges, NameField, Origin } from "@/lib/completeArtwork";
-import { listedStyle, withName, type KnownNames } from "./editRules";
+import { listedName, withName, type KnownNames } from "./editRules";
 import type { Draft } from "./formStart";
 import type { FoundResult } from "@/lib/lookupApi";
 import { nameKey, wordFinder } from "@/lib/searchText";
@@ -61,10 +61,7 @@ export const isFromWork = (fill: FoundIn | undefined): fill is FoundIn =>
   fill !== undefined && isWork(fill.reference);
 
 /** What there is to take from a result, or from another work. */
-type ValuesToTake = Pick<
-  FoundResult,
-  FoundField | "tags"
->;
+type ValuesToTake = Pick<FoundResult, FoundField | "tags">;
 
 /** What is typed, and what was found. */
 export interface FormValues {
@@ -100,13 +97,15 @@ export function proposalsFor(
       return [];
     }
     const listed =
-      field === "style" ? listedStyle(found, known) : undefined;
+      field === "style" ? listedName(found, known.styles) : undefined;
     return {
       field,
       text: listed ?? found,
       fillsEmpty: !draft[field].trim(),
       isNewStyle:
-        field === "style" && known.styles.length > 0 && listed === undefined,
+        field === "style" &&
+        known.styles.names.length > 0 &&
+        listed === undefined,
     };
   });
 }
@@ -169,7 +168,9 @@ export function filledFrom(
       .filter(([, fill]) => fill.reference === reference)
       .map(([key]) => key);
   return {
-    fields: FOUND_FIELDS.filter((field) => fields[field]?.reference === reference),
+    fields: FOUND_FIELDS.filter(
+      (field) => fields[field]?.reference === reference,
+    ),
     tags: keysOf(tags),
     collections: keysOf(collections),
   };
@@ -184,7 +185,9 @@ function withoutResult(
     return { text, fill };
   }
   const before = withoutResult(fill.before, reference);
-  return fill.reference === reference ? before : { text, fill: { ...fill, before } };
+  return fill.reference === reference
+    ? before
+    : { text, fill: { ...fill, before } };
 }
 
 /** Put back everything that one result or work replaced, and take off the names that it
@@ -231,7 +234,11 @@ export function addFoundName(
   known: KnownNames,
 ): FormValues {
   return {
-    draft: { ...draft, [field]: withName(draft[field], name, known[field]) },
+    // As the source calls it, by which the server recognizes that it is from there.
+    draft: {
+      ...draft,
+      [field]: withName(draft[field], name, known[field].names),
+    },
     fills: {
       ...fills,
       [field]: new Map(fills[field]).set(nameKey(name), { reference, origin }),

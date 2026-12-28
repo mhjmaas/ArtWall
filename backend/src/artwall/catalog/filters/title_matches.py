@@ -98,10 +98,12 @@ def _first_matches(
     def those_called(word: str) -> frozenset[int]:
         return frozenset(artists_with_word(connection, word))
 
-    def is_by(artist_id: int | None, word: str) -> bool:
-        """Tell whether the artist has a word, which is enough unless it is the only
-        one."""
-        return len(words) > 1 and artist_id in those_called(word)
+    def without_artists(lacking: list[str], artist_id: int | None) -> list[str]:
+        """Leave out the words that the artist has, but not when that are all of the
+        search, because those only find a title that has them."""
+        if not lacking or all(artist_id in those_called(word) for word in words):
+            return lacking
+        return [word for word in lacking if artist_id not in those_called(word)]
 
     on_screen: list[_Match] = []
     others: list[_Match] = []
@@ -120,11 +122,8 @@ def _first_matches(
         for order, number, artist_id in some:
             last, seen = order, seen + 1
             shown = language_to_show(titles[number], chosen)
-            lacking = [
-                word
-                for word in lacking_words(titles[number].get(shown or "", ""), words)
-                if not is_by(artist_id, word)
-            ]
+            lacking = lacking_words(titles[number].get(shown or "", ""), words)
+            lacking = without_artists(lacking, artist_id)
             matched = _matched_title(titles[number], shown, lacking)
             if matched is not None:
                 others.append(_Match(order, matched))

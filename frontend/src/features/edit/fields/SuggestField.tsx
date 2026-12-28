@@ -10,14 +10,13 @@ import {
 import { useMessages } from "@/hooks/useMessages";
 import { messages } from "@/features/edit/messages";
 import OtherName from "@/components/OtherName";
-import { NOT_KNOWN } from "@/lib/language/language";
 import {
-  nameFinder,
-  onScreenFirst,
-  type AlsoCalled,
-  type NameMatch,
-} from "@/lib/nameMatches";
-import { nameKey, searchable, tidyName } from "@/lib/searchText";
+  listedName,
+  spellingOf,
+  type KnownList,
+} from "@/features/edit/editRules";
+import { nameFinder, onScreenFirst, type NameMatch } from "@/lib/nameMatches";
+import { searchable, tidyName } from "@/lib/searchText";
 
 // More than fit, and few enough to draw for every letter that is typed.
 const MAX_FOUND = 50;
@@ -31,8 +30,7 @@ interface Suggestion extends NameMatch {
 /** Find names by the rule of the search: those that start with the words first, and those
  * that only have them in another language last. */
 function findNames(
-  names: string[],
-  alsoCalled: ReadonlyMap<string, AlsoCalled>,
+  { names, alsoCalled }: KnownList,
   query: string,
 ): Suggestion[] {
   const start = searchable(tidyName(query));
@@ -64,9 +62,7 @@ interface SuggestFieldProps extends Pick<
   value: string;
   onChange: (value: string) => void;
   /** The names to suggest, in order. */
-  names: string[];
-  /** What they are called in other languages, to find them by too. */
-  alsoCalled: ReadonlyMap<string, AlsoCalled>;
+  known: KnownList;
   /** Names that are only like what was typed, to suggest after those that have it. */
   alike?: string[];
   /** A name was chosen from the list. Otherwise it is the new value. */
@@ -84,8 +80,7 @@ interface SuggestFieldProps extends Pick<
 export default function SuggestField({
   value,
   onChange,
-  names,
-  alsoCalled,
+  known,
   alike = NONE,
   onChoose = onChange,
   closed = false,
@@ -108,7 +103,7 @@ export default function SuggestField({
       return [];
     }
     const typed = shown === "all" ? "" : tidyName(value);
-    const found = findNames(names, alsoCalled, typed);
+    const found = findNames(known, typed);
     const first = closed ? found : found.slice(0, MAX_FOUND);
     // Those for the letters before stay until the next ones arrive.
     const others = shown === "all" ? NONE : alike;
@@ -119,17 +114,7 @@ export default function SuggestField({
         .filter((name) => !there.has(name))
         .map((name) => ({ name, label: name })),
     ];
-    const key = nameKey(typed);
-    const exact = names.some(
-      (name) =>
-        nameKey(name) === key ||
-        // The server takes that name for this one. One in a language that nobody told
-        // only says what it was called before.
-        Object.entries(alsoCalled.get(name) ?? {}).some(
-          ([language, other]) =>
-            language !== NOT_KNOWN && nameKey(other) === key,
-        ),
-    );
+    const exact = listedName(typed, known) !== undefined;
     if (listed.length === 1 && listed[0].name === typed && !addLabel) {
       return [];
     }
@@ -139,7 +124,7 @@ export default function SuggestField({
         ? [{ name: typed, label: addLabel(typed) }]
         : []),
     ];
-  }, [shown, names, alsoCalled, alike, value, closed, addLabel]);
+  }, [shown, known, alike, value, closed, addLabel]);
   const open = options.length > 0;
   const active = options.findIndex(({ name }) => name === activeName);
 
@@ -157,9 +142,7 @@ export default function SuggestField({
   const showAll = () => {
     if (!readOnly) {
       setShown("all");
-      setActiveName(
-        names.find((name) => nameKey(name) === nameKey(value)) ?? null,
-      );
+      setActiveName(spellingOf(value, known.names) ?? null);
     }
   };
   const choose = (name: string) => {

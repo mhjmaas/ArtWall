@@ -157,10 +157,14 @@ export function useDetailsForm<Saved>({
   // Until the options of the next snapshot have them.
   const [addedStyles, setAddedStyles] = useState<string[]>([]);
   const known = useMemo(() => {
-    const names = knownNames(loadedNames);
-    const listed = new Set(names.styles.map(nameKey));
+    const lists = knownNames(loadedNames);
+    const { styles } = lists;
+    const listed = new Set(styles.names.map(nameKey));
     const added = addedStyles.filter((style) => !listed.has(nameKey(style)));
-    return { ...names, styles: [...names.styles, ...added] };
+    return {
+      ...lists,
+      styles: { ...styles, names: [...styles.names, ...added] },
+    };
   }, [loadedNames.options, addedStyles]);
   const review = useMemo(
     () => session && reviewDraft(session.start, session, known),

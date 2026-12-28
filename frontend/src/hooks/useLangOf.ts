@@ -1,6 +1,8 @@
 import { useContext } from "react";
-import { NOT_KNOWN } from "@/lib/language/language";
 import { LanguageContext } from "./useMessages";
+
+/** Stands for a language that nobody told, as the server has it. */
+const NOT_KNOWN = "und";
 
 /**
  * Tell a screen reader the language of a text that is not in the language of the page,

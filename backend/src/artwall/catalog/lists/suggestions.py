@@ -7,6 +7,7 @@ import sqlite3
 from collections.abc import Iterable
 from dataclasses import dataclass
 
+from artwall.artworks.name_order import name_order
 from artwall.artworks.origins import CURATOR
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
@@ -162,13 +163,14 @@ def dismiss_suggestion(
 def waiting_suggestions(connection: sqlite3.Connection) -> ProposedLists:
     """Return the suggestions that wait for the user, in the order of their names."""
     found: dict[ListName, list[ProposedEntry]] = {name: [] for name in LIST_NAMES}
-    for row in connection.execute(
+    rows = connection.execute(
         "SELECT *, (SELECT count(*) FROM list_suggestion_works AS one"
         " JOIN artworks ON artworks.id = one.artwork_id"
         " WHERE one.list_name = suggested.list_name"
         " AND one.name_key = suggested.name_key) AS works"
-        " FROM list_suggestions AS suggested WHERE NOT dismissed ORDER BY name_key"
-    ):
+        " FROM list_suggestions AS suggested WHERE NOT dismissed"
+    )
+    for row in sorted(rows, key=lambda one: name_order(one["name"])):
         found[row["list_name"]].append(
             ProposedEntry(
                 row["name"],

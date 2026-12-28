@@ -4,12 +4,12 @@ import type { Problems, SingleField } from "@/lib/completeArtwork";
 import type { Language } from "@/lib/language/language";
 import type { AlsoCalled } from "@/lib/nameMatches";
 import { inOrder } from "@/lib/sortOrder";
-import type { KnownNames } from "./editRules";
+import type { KnownList, KnownNames } from "./editRules";
 import { draftOf, type Draft, type FormStart } from "./formStart";
 import { NO_FILLS, type Fill, type FormValues } from "./foundValues";
 import { nameKey } from "@/lib/searchText";
 import type { LoadedOptions } from "@/hooks/useFilterOptions";
-import type { EntryChoice, OptionalEntryOption } from "@/lib/filterOptions";
+import type { EntryChoice } from "@/lib/filterOptions";
 
 /** What somebody else changed, in a field that the user changed too. */
 export type ChangedElsewhere = Partial<Record<SingleField, string>>;
@@ -145,52 +145,40 @@ export function withStart(session: Session, start: FormStart): Session {
   return { ...session, start, draft, fills: { ...fills, fields } };
 }
 
-/** The names that a user may choose from, by how often they are used. */
+/** The names that a user may choose from. */
 export function knownNames({ options }: LoadedOptions): KnownNames {
-  const named = (artists: OptionalEntryOption[] = []) =>
-    artists.flatMap(({ name, ...artist }) =>
-      name === null ? [] : { ...artist, name },
-    );
-  const artists = named(options?.artists);
-  const mostUsed = () => {
-    const byKey = new Map<string, string>();
-    for (const { name } of inOrder(artists, "count")) {
-      const key = nameKey(name);
-      byKey.set(key, byKey.get(key) ?? name);
-    }
-    return [...byKey.values()];
-  };
-  const byKey = (other: Record<string, string> = {}) =>
-    new Map(
-      Object.entries(other).map(([name, shown]) => [nameKey(name), shown]),
-    );
-  // Two entries can show one name, which is suggested once.
-  const namesOf = (choices: EntryChoice[] = []) => [
-    ...new Set(choices.map(({ name }) => name)),
-  ];
-  const alsoCalled = (entries: EntryChoice[] = []) => {
-    const found = new Map<string, AlsoCalled>();
+  // One name can stand for two entries, and artists can differ only in capitals. Each
+  // is suggested once.
+  const listOf = (
+    entries: EntryChoice[] = [],
+    otherNames: Record<string, string> = {},
+  ): KnownList => {
+    const names = new Map<string, string>();
+    const alsoCalled = new Map<string, AlsoCalled>();
     for (const { name, also_called } of entries) {
-      found.set(name, { ...also_called, ...found.get(name) });
+      const shown = names.get(nameKey(name)) ?? name;
+      names.set(nameKey(name), shown);
+      alsoCalled.set(shown, { ...also_called, ...alsoCalled.get(shown) });
     }
-    return found;
+    return {
+      names: [...names.values()],
+      alsoCalled,
+      meant: new Map(
+        Object.entries(otherNames).map(([name, shown]) => [
+          nameKey(name),
+          shown,
+        ]),
+      ),
+    };
   };
+  const artists = (options?.artists ?? []).flatMap(({ name, ...artist }) =>
+    name === null ? [] : { ...artist, name },
+  );
   const other = options?.other_names;
   return {
-    artists: mostUsed(),
-    styles: namesOf(options?.style_choices),
-    tags: namesOf(options?.tag_choices),
-    collections: namesOf(options?.collection_choices),
-    otherNames: {
-      styles: byKey(other?.styles),
-      tags: byKey(other?.tags),
-      collections: byKey(other?.collections),
-    },
-    alsoCalled: {
-      artists: alsoCalled(artists),
-      styles: alsoCalled(options?.style_choices),
-      tags: alsoCalled(options?.tag_choices),
-      collections: alsoCalled(options?.collection_choices),
-    },
+    artists: listOf(inOrder(artists, "count")),
+    styles: listOf(options?.style_choices, other?.styles),
+    tags: listOf(options?.tag_choices, other?.tags),
+    collections: listOf(options?.collection_choices, other?.collections),
   };
 }

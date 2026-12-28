@@ -21,38 +21,34 @@ const MAX_LENGTHS = {
   collections: 100,
 } as const;
 
-/** Existing names to choose from, the most used ones first. */
-export interface KnownNames {
-  artists: string[];
-  styles: string[];
-  tags: string[];
-  collections: string[];
+/** The names of one list that a user may choose from. */
+export interface KnownList {
+  /** The most used ones first, but the styles by name. */
+  names: string[];
+  /** What they are called in other languages, to suggest them by. */
+  alsoCalled: ReadonlyMap<string, AlsoCalled>;
   /** What the names that do not show stand for, such as those from before a switch to
-   * another language, by their keys. */
-  otherNames: Record<
-    "styles" | "tags" | "collections",
-    ReadonlyMap<string, string>
-  >;
-  /** What those that show are called in other languages, to suggest them by. */
-  alsoCalled: Record<
-    "artists" | "styles" | "tags" | "collections",
-    ReadonlyMap<string, AlsoCalled>
-  >;
+   * another language, by their keys. The server takes them for these too. */
+  meant: ReadonlyMap<string, string>;
 }
+
+export type KnownNames = Record<
+  "artists" | "styles" | "tags" | "collections",
+  KnownList
+>;
+
+const NO_LIST: KnownList = {
+  names: [],
+  alsoCalled: new Map(),
+  meant: new Map(),
+};
 
 /** Before the names have loaded. */
 export const NO_NAMES: KnownNames = {
-  artists: [],
-  styles: [],
-  tags: [],
-  collections: [],
-  otherNames: { styles: new Map(), tags: new Map(), collections: new Map() },
-  alsoCalled: {
-    artists: new Map(),
-    styles: new Map(),
-    tags: new Map(),
-    collections: new Map(),
-  },
+  artists: NO_LIST,
+  styles: NO_LIST,
+  tags: NO_LIST,
+  collections: NO_LIST,
 };
 
 export interface Review {
@@ -71,12 +67,11 @@ export function spellingOf(name: string, known: string[]): string | undefined {
   return known.find((other) => nameKey(other) === key);
 }
 
-/** Find what the list calls a style, also by its name in another language. */
-export const listedStyle = (
+/** Find what a list calls something, also by its name in another language. */
+export const listedName = (
   name: string,
-  { styles, otherNames }: Pick<KnownNames, "styles" | "otherNames">,
-): string | undefined =>
-  spellingOf(name, styles) ?? otherNames.styles.get(nameKey(name));
+  { names, meant }: KnownList,
+): string | undefined => spellingOf(name, names) ?? meant.get(nameKey(name));
 
 /** Add a name by its existing spelling, unless it is there already. */
 export function withName(
@@ -89,6 +84,13 @@ export function withName(
     ? names
     : [...names, spellingOf(name, known) ?? name];
 }
+
+/** Add a name that was typed, as the one that the list shows for it. */
+export const withTypedName = (
+  names: string[],
+  typed: string,
+  list: KnownList,
+): string[] => withName(names, listedName(typed, list) ?? typed, list.names);
 
 /** Leave a name out, with the other spellings that the file may have of it. */
 export function withoutName(names: string[], name: string): string[] {
@@ -164,10 +166,15 @@ export function reviewDraft(
     isTaken("style")
   ) {
     const style = tidyName(draft.style);
-    const listed = listedStyle(style, known);
+    const listed = listedName(style, known.styles);
     changes.style = listed ?? (style || null);
     // One from a source joins the list. While that has not loaded, the server tells.
-    if (style && !listed && !fills.fields.style && known.styles.length > 0) {
+    if (
+      style &&
+      !listed &&
+      !fills.fields.style &&
+      known.styles.names.length > 0
+    ) {
       problems.style = { code: "style-not-in-list", values: {} };
     }
   }
@@ -183,8 +190,8 @@ export function reviewDraft(
     checkLength("description", description);
   }
   const names = {
-    tags: withName(draft.tags, draft.newTag, known.tags),
-    collections: withName(
+    tags: withTypedName(draft.tags, draft.newTag, known.tags),
+    collections: withTypedName(
       draft.collections,
       draft.newCollection,
       known.collections,

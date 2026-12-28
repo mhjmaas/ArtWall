@@ -60,9 +60,10 @@ def has_word(term: str, entry_ids: Sequence[int]) -> Condition:
 
 
 def has_title_words(artists: Mapping[str, Sequence[int]]) -> Condition:
-    """Match artworks with search terms in the title. Some can be in a name of their
-    artist instead, but not all: that finds the artist. Artists has those who have
-    each term in a name."""
+    """Match artworks with every search term in a title. Those that a name of the artist
+    has can be there instead, but only beside another term: otherwise the name of an
+    artist would find their titles that have a part of it by chance. Artists has those
+    who have each term in a name."""
     in_title = [_in_title(term) for term in artists]
     if not any(artists.values()):
         return all_of(in_title)
@@ -70,7 +71,14 @@ def has_title_words(artists: Mapping[str, Sequence[int]]) -> Condition:
         any_of([_in_title(term), *_by_artists(entry_ids)])
         for term, entry_ids in artists.items()
     ]
-    return all_of([*each, any_of(in_title)])
+    with_all = set.intersection(*map(set, artists.values()))
+    if not with_all:
+        return all_of(each)
+    by_another = Condition(
+        "artist_id NOT IN (SELECT value FROM json_each(?))",
+        (json.dumps(sorted(with_all)),),
+    )
+    return all_of([*each, any_of([by_another, all_of(in_title)])])
 
 
 def _in_title(term: str) -> Condition:

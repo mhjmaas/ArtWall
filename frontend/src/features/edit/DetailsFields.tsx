@@ -3,9 +3,8 @@ import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import type { KindTold, SingleField } from "@/lib/completeArtwork";
 import EditField from "@/components/EditField";
-import { nameKey } from "@/lib/searchText";
 import type { ChosenResult } from "./chosenResult";
-import { withName } from "./editRules";
+import { listedName, withTypedName } from "./editRules";
 import type { FoundField } from "./foundValues";
 import ArtistField from "@/features/edit/fields/ArtistField";
 import ElsewhereRow from "@/features/edit/fields/ElsewhereRow";
@@ -87,8 +86,8 @@ export default function DetailsFields({
       ),
     };
   };
-  const tags = withName(draft.tags, draft.newTag, known.tags);
-  const collections = withName(
+  const tags = withTypedName(draft.tags, draft.newTag, known.tags);
+  const collections = withTypedName(
     draft.collections,
     draft.newCollection,
     known.collections,
@@ -161,8 +160,7 @@ export default function DetailsFields({
               autoCapitalize="words"
               readOnly={saving}
               value={draft.artist}
-              names={known.artists}
-              alsoCalled={known.alsoCalled.artists}
+              known={known.artists}
               onChange={(artist) => change({ artist })}
             />
           )}
@@ -178,13 +176,10 @@ export default function DetailsFields({
               addLabel={words.addStyle}
               readOnly={saving}
               value={draft.style}
-              names={known.styles}
-              alsoCalled={known.alsoCalled.styles}
+              known={known.styles}
               onChange={(style) => change({ style })}
               onChoose={(style) => {
-                const listed = known.styles.find(
-                  (one) => nameKey(one) === nameKey(style),
-                );
+                const listed = listedName(style, known.styles);
                 if (listed) {
                   change({ style: listed });
                 } else {
@@ -218,8 +213,6 @@ export default function DetailsFields({
         names={draft.tags}
         typed={draft.newTag}
         known={known.tags}
-        alsoCalled={known.alsoCalled.tags}
-        meant={known.otherNames.tags}
         placeholder={words.empty.tags}
         addLabel={words.addTag}
         removeLabel={words.removeTag}
@@ -249,8 +242,6 @@ export default function DetailsFields({
         names={draft.collections}
         typed={draft.newCollection}
         known={known.collections}
-        alsoCalled={known.alsoCalled.collections}
-        meant={known.otherNames.collections}
         placeholder={words.empty.collections}
         addLabel={words.addCollection}
         removeLabel={words.removeCollection}

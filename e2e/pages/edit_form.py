@@ -74,3 +74,15 @@ def stored(page: Page) -> dict[str, Any]:
     )
     detail: dict[str, Any] = page.request.get(f"/api/art/{artwork_id}").json()
     return detail
+
+
+def suggested_names(page: Page) -> list[tuple[str, str | None]]:
+    """Return what the open list suggests, in order, each with the name in another
+    language that stands below it, if one does."""
+    found: list[list[str | None]] = page.get_by_role("option").evaluate_all(
+        """(options) => options.map((option) => [
+            option.firstChild.textContent,
+            option.querySelector(".line-below")?.textContent ?? null,
+        ])"""
+    )
+    return [(name or "", below) for name, below in found]

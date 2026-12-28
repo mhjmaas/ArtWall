@@ -14,8 +14,8 @@ from artwall.catalog.records import detailed_records
 
 # What wall_records needs, and the place on the wall.
 _WALL_COLUMNS = (
-    "catalog_order, number, id, sha256, relative_path, artist_id, year, favorite, width, height,"
-    " orientation, format, file_size, modified_at"
+    "catalog_order, number, id, sha256, relative_path, artist_id, year, favorite,"
+    " width, height, orientation, format, file_size, modified_at"
 )
 
 
@@ -73,14 +73,19 @@ def count_after(connection: sqlite3.Connection, matching: Condition, order: int)
 
 
 def select_counted_page(
-    connection: sqlite3.Connection, matching: Condition, limit: int, offset: int
+    connection: sqlite3.Connection,
+    matching: Condition,
+    limit: int,
+    offset: int,
+    after_order: int | None = None,
 ) -> tuple[list[sqlite3.Row], int]:
     """Select one page of the matches as select_page does, and count all of them.
 
     Together these look at each artwork once, because only those after the page are left
-    to count. A search has to look at all of them."""
-    rows = select_page(connection, matching, limit, offset)
-    if not rows and offset:
+    to count. A search has to look at all of them. After another artwork, or past the
+    end, nobody knows how many come before."""
+    rows = select_page(connection, matching, limit, offset, after_order)
+    if after_order is not None or (offset and not rows):
         return rows, count_after(connection, matching, -1)
     total = offset + len(rows)
     if len(rows) == limit:

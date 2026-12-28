@@ -1,8 +1,11 @@
 import { useMemo, useRef, type ReactNode } from "react";
 import EditField from "@/components/EditField";
 import type { ShownOrigin } from "@/components/EditField";
-import { spellingOf, withName, withoutName } from "@/features/edit/editRules";
-import type { AlsoCalled } from "@/lib/nameMatches";
+import {
+  withoutName,
+  withTypedName,
+  type KnownList,
+} from "@/features/edit/editRules";
 import { nameKey } from "@/lib/searchText";
 import SuggestField from "./SuggestField";
 
@@ -13,12 +16,7 @@ interface NamesFieldProps {
   names: string[];
   /** What is typed for the next one. */
   typed: string;
-  /** Existing names. */
-  known: string[];
-  /** What they are called in other languages. */
-  alsoCalled: ReadonlyMap<string, AlsoCalled>;
-  /** What names that do not show stand for, by their keys. */
-  meant: ReadonlyMap<string, string>;
+  known: KnownList;
   placeholder: string;
   addLabel: (name: string) => string;
   removeLabel: (name: string) => string;
@@ -36,8 +34,6 @@ export default function NamesField({
   names,
   typed,
   known,
-  alsoCalled,
-  meant,
   placeholder,
   addLabel,
   removeLabel,
@@ -52,12 +48,14 @@ export default function NamesField({
   ];
   const suggested = useMemo(() => {
     const added = new Set(names.map(nameKey));
-    return known.filter((name) => !added.has(nameKey(name)));
+    return {
+      ...known,
+      names: known.names.filter((name) => !added.has(nameKey(name))),
+    };
   }, [known, names]);
-  const add = (name: string) => {
-    const shownName = spellingOf(name, known) ?? meant.get(nameKey(name));
-    onChange(withName(names, shownName ?? name, known), "");
-  };
+  const add = (name: string) => onChange(withTypedName(names, name, known), "");
+  // Also what the artwork has under another name.
+  const isAdded = withTypedName(names, typed, known) === names;
 
   const remove = (name: string, index: number) => {
     // The button goes away, so the focus moves to the one after it, or before it.
@@ -117,9 +115,8 @@ export default function NamesField({
             autoCapitalize="none"
             enterKeyHint="enter"
             value={typed}
-            names={suggested}
-            alsoCalled={alsoCalled}
-            addLabel={addLabel}
+            known={suggested}
+            addLabel={isAdded ? undefined : addLabel}
             onChange={(text) => onChange(names, text)}
             onChoose={add}
             onEnter={() => add(typed)}

@@ -79,6 +79,38 @@ def test_an_artist_alone_finds_no_titles(gallery: TestClient) -> None:
     ]
 
 
+@pytest.mark.parametrize("words", ["van gogh", "vincent van gogh"])
+def test_the_name_of_an_artist_finds_only_titles_that_have_it(
+    client: TestClient, words: str
+) -> None:
+    """Also where a title of theirs has a word of it by chance."""
+    save(client, {"title": "Avenue in Advance", "artist": "Vincent van Gogh"}, DAWN)
+    save(client, {"title": "Pavane", "artist": "Vincent van Gogh"}, BLUE_RAY)
+    gauguin = {"title": "Chair of Vincent van Gogh", "artist": "Paul Gauguin"}
+    save(client, gauguin)
+    assert matches(client, words) == [("Chair of Vincent van Gogh", None)]
+    # One word that is not the artist's is enough to find the rest by their name.
+    assert matches(client, f"{words} advance") == [("Avenue in Advance", None)]
+
+
+def test_a_title_with_the_artists_name_is_told_when_it_does_not_show(
+    client: TestClient,
+) -> None:
+    save(client, {"title": "View of the Rhine", "artist": "Rembrandt van Rijn"})
+    save(client, {"title": "Gezicht op de Rijn", "language": "nl"})
+    assert matches(client, "rembrandt rijn") == []
+    assert matches(client, "rembrandt gezicht rijn") == [
+        ("View of the Rhine", ("Gezicht op de Rijn", "nl"))
+    ]
+    assert matches(client, "rijn") == [
+        ("View of the Rhine", ("Gezicht op de Rijn", "nl"))
+    ]
+    save(client, {"title": "Rembrandt van Rijn zelf", "language": "nl"})
+    assert matches(client, "rembrandt rijn") == [
+        ("View of the Rhine", ("Rembrandt van Rijn zelf", "nl"))
+    ]
+
+
 def test_titles_on_the_screen_come_first_and_else_the_order_stays(
     client: TestClient,
 ) -> None:
