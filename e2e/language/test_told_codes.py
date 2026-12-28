@@ -62,7 +62,8 @@ def test_only_a_code_with_its_values_has_words() -> None:
 
 def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> None:
     """With the values of codes.json: the last name of a folder, and small numbers as
-    they are."""
+    they are. Seconds can be told as minutes, and a code that is a value has words of
+    its own."""
     said = run_in_frontend(
         """
         const { default: list } = await load("/../backend/src/artwall/core/codes.json");
@@ -72,10 +73,15 @@ def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> N
           codeWords(told, codes) + (wordsWithTitle(told, codes)?.note ?? "");
         const { sharedMessages: { en, nl } } =
           await load("/src/lib/language/messages.ts");
-        return ["adding", "sending"].flatMap((group) =>
+        const asWritten = (values) =>
+          Object.entries(values)
+            .filter(([name, one]) => name !== "seconds" && one.code === undefined)
+            .map(([, one]) => String(one).split("/").at(-1));
+        const groups = Object.keys(list).filter((name) => name.startsWith("curator"));
+        return ["adding", "sending", ...groups].flatMap((group) =>
           Object.entries(list[group]).map(([code, values]) => ({
             code,
-            values: Object.values(values).map((one) => String(one).split("/").at(-1)),
+            values: asWritten(values),
             en: said({ code, values }, en),
             nl: said({ code, values }, nl),
           })),

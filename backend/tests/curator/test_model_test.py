@@ -12,6 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
+from artwall.core.codes import ToldCode, told
 from artwall.core.config import Settings
 from artwall.curator.connection import Connection, Limits
 from artwall.curator.trial import try_model
@@ -40,8 +41,12 @@ def passed(result: dict[str, Any]) -> dict[str, bool]:
     return {line["id"]: line["passed"] for line in result["lines"]}
 
 
-def note(result: dict[str, Any], line_id: str) -> str:
+def note(result: dict[str, Any], line_id: str) -> ToldCode | None:
     return next(line["note"] for line in result["lines"] if line["id"] == line_id)
+
+
+def code_of(said: ToldCode | None) -> str | None:
+    return said and said["code"]
 
 
 def test_a_capable_model_passes_every_line(client: TestClient) -> None:
@@ -55,17 +60,9 @@ def test_a_capable_model_passes_every_line(client: TestClient) -> None:
     assert [line["id"] for line in result["lines"]] == LINES
     assert passed(result) == dict.fromkeys(LINES, True)
     assert result["ready"] is True
-    assert result["summary"] == "This model is ready for the work"
-    assert [line["name"] for line in result["lines"]] == [
-        "It answers",
-        "It can look things up and save details",
-        "It can follow long tasks",
-        "It can see pictures",
-        "It can do several steps at once",
-    ]
-    assert note(result, "answers").startswith("in ")
-    assert note(result, "answers").endswith(" seconds")
-    assert note(result, "steps") == "which makes it faster"
+    assert code_of(note(result, "answers")) == "model-answered"
+    assert note(result, "tools") is None
+    assert note(result, "steps") == told("steps-make-faster")
 
 
 def test_a_model_without_tools_will_probably_not_manage(client: TestClient) -> None:
@@ -73,9 +70,8 @@ def test_a_model_without_tools_will_probably_not_manage(client: TestClient) -> N
         connect(client, model)
         result = run_test(client)
     assert passed(result)["tools"] is False
-    assert note(result, "tools") == "It did not use the tools that Artwall gave it."
+    assert note(result, "tools") == told("tools-not-used")
     assert result["ready"] is False
-    assert result["summary"] == "The Curator will probably not manage with this model"
 
 
 def test_a_long_message_that_loses_its_start(client: TestClient) -> None:
@@ -84,7 +80,7 @@ def test_a_long_message_that_loses_its_start(client: TestClient) -> None:
         connect(client, model)
         result = run_test(client)
     assert passed(result) == {**dict.fromkeys(LINES, True), "long": False}
-    assert "may allow too short a conversation" in note(result, "long")
+    assert note(result, "long") == told("long-message-forgotten")
     assert result["ready"] is True
 
 
@@ -93,10 +89,7 @@ def test_a_long_message_that_is_refused(client: TestClient) -> None:
         connect(client, model)
         result = run_test(client)
     assert passed(result)["long"] is False
-    assert note(result, "long") == (
-        "A long message was too long for it. The program that runs the model may "
-        "allow too short a conversation."
-    )
+    assert note(result, "long") == told("long-message-refused")
 
 
 def test_a_model_that_does_not_see_pictures(client: TestClient) -> None:
@@ -104,9 +97,7 @@ def test_a_model_that_does_not_see_pictures(client: TestClient) -> None:
         connect(client, model)
         result = run_test(client)
     assert passed(result) == {**dict.fromkeys(LINES, True), "pictures": False}
-    assert note(result, "pictures") == (
-        "Without pictures, the Curator works with names and sources only."
-    )
+    assert note(result, "pictures") == told("pictures-not-seen")
 
 
 def test_a_model_that_does_not_write_programs(client: TestClient) -> None:
@@ -114,17 +105,15 @@ def test_a_model_that_does_not_write_programs(client: TestClient) -> None:
         connect(client, model)
         result = run_test(client)
     assert passed(result) == {**dict.fromkeys(LINES, True), "steps": False}
-    assert note(result, "steps") == "Without it, the Curator works more slowly."
+    assert note(result, "steps") == told("steps-not-together")
     assert result["ready"] is True
 
 
-def not_answered(result: dict[str, Any]) -> tuple[str | None, str]:
+def not_answered(result: dict[str, Any]) -> tuple[str | None, ToldCode | None]:
     """Return which setting is wrong, and what the first line says."""
     assert passed(result) == dict.fromkeys(LINES, False)
     assert result["ready"] is False
-    assert {note(result, line) for line in LINES[1:]} == {
-        "Not tried, because it does not answer."
-    }
+    assert [note(result, line) for line in LINES[1:]] == [told("not-tried")] * 4
     return result["problem"], note(result, "answers")
 
 
@@ -132,20 +121,14 @@ def test_wrong_key(client: TestClient) -> None:
     with open_model(key=SECRET) as model:
         connect(client, model, key="sk-wrong")
         result = run_test(client)
-    assert not_answered(result) == (
-        "key",
-        "The address does not accept this key. Check it, or enter another one.",
-    )
+    assert not_answered(result) == ("key", told("model-key-refused"))
 
 
 def test_missing_key(client: TestClient) -> None:
     with open_model(key=SECRET) as model:
         connect(client, model)
         result = run_test(client)
-    assert not_answered(result) == (
-        "key",
-        "The address asks for a key. Enter it above.",
-    )
+    assert not_answered(result) == ("key", told("model-key-needed"))
 
 
 def test_with_the_right_key(client: TestClient) -> None:
@@ -172,10 +155,7 @@ def test_wrong_model_name(client: TestClient, names: list[str] | None) -> None:
     with open_model(names=names) as model:
         connect(client, model, model="no-such-model")
         result = run_test(client)
-    assert not_answered(result) == (
-        "model",
-        "The address has no model with this name. Choose one of its models.",
-    )
+    assert not_answered(result) == ("model", told("model-not-at-address"))
 
 
 def test_address_of_something_else(client: TestClient) -> None:
@@ -183,39 +163,31 @@ def test_address_of_something_else(client: TestClient) -> None:
     with open_model() as model:
         connect(client, model, address=model.base)
         result = run_test(client)
-    problem, said = not_answered(result)
-    assert problem == "address"
-    assert "It often ends in /v1" in said
+    assert not_answered(result) == ("address", told("no-model-server"))
 
 
 def test_nothing_answers(client: TestClient) -> None:
     """Saving works all the same, as when the computer with the model is off."""
     client.put("/api/curator/model", json={"address": f"{NOWHERE}/v1", "model": "m"})
     result = run_test(client)
-    assert not_answered(result) == (
-        "address",
-        (
-            "Nothing answers at this address. Check it, and whether the computer "
-            "with the model is on."
-        ),
-    )
+    assert not_answered(result) == ("address", told("nothing-at-model-address"))
     assert client.get("/api/curator/model").json()["connected"] is True
 
 
 @pytest.mark.parametrize(
     ("broken", "said"),
     [
-        ("close", "Its answer broke off before it was complete."),
-        ("cut_off", "Its answer broke off before it was complete."),
-        ("garbage", "Its answer could not be read."),
-        ("error", "The model server answered with an error."),
+        ("close", "model-answer-broke-off"),
+        ("cut_off", "model-answer-broke-off"),
+        ("garbage", "model-answer-unreadable"),
+        ("error", "model-server-error"),
     ],
 )
 def test_answers_that_are_no_answer(client: TestClient, broken: str, said: str) -> None:
     with open_model(broken=broken) as model:
         connect(client, model)
         result = run_test(client)
-    assert not_answered(result)[1].startswith(said)
+    assert code_of(not_answered(result)[1]) == said
 
 
 def test_a_slow_answer_is_no_failure(client: TestClient) -> None:
@@ -224,8 +196,8 @@ def test_a_slow_answer_is_no_failure(client: TestClient) -> None:
         connect(client, model)
         result = run_test(client)
     assert result["ready"] is True
-    seconds = float(note(result, "answers").split()[1])
-    assert seconds >= 0.3
+    answered = note(result, "answers")
+    assert answered is not None and answered["values"]["seconds"] >= 0.3
 
 
 def test_a_missing_answer(client_factory: ClientFactory, settings: Settings) -> None:
@@ -237,7 +209,7 @@ def test_a_missing_answer(client_factory: ClientFactory, settings: Settings) -> 
     ):
         connect(client, model)
         result = run_test(client)
-    assert not_answered(result) == (None, "It did not answer within 0.5 seconds.")
+    assert not_answered(result) == (None, told("model-silent", seconds=0.5))
 
 
 def test_an_answer_that_is_too_long() -> None:
@@ -246,7 +218,7 @@ def test_an_answer_that_is_too_long() -> None:
         connection = Connection(address=model.address, model=model.name)
         result = asyncio.run(try_model(connection, Limits(5, answer_bytes=100)))
     assert not result.passed("answers")
-    assert result.lines[0].note == "Its answer was far too long."
+    assert result.lines[0].note == told("model-answer-too-long")
 
 
 def test_the_key_is_never_logged(
@@ -266,4 +238,4 @@ def test_nothing_to_test_without_an_address_and_a_model(client: TestClient) -> N
     client.put("/api/curator/model", json={"address": "", "model": ""})
     response = client.post("/api/curator/model/test")
     assert response.status_code == 409
-    assert response.json()["detail"] == "Enter an address and a model first."
+    assert response.json()["detail"] == told("model-not-complete")

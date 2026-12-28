@@ -10,6 +10,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Body, HTTPException
 from fastapi.concurrency import run_in_threadpool
 
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
 from artwall.curator.connection import Limits
 from artwall.curator.log import CuratorLog
@@ -23,24 +24,15 @@ from artwall.curator.store import (
     StoredModel,
     UnreadableModelError,
 )
-from artwall.curator.trial import NAMES, TrialResult, try_model
+from artwall.curator.trial import TrialResult, try_model
 
 
 def _public_result(result: TrialResult) -> dict[str, Any]:
-    """Return a test's lines with their names, and what they mean together."""
+    """Return a test's lines, and whether they are enough."""
     return {
         "ready": result.ready,
-        "summary": result.summary,
         "problem": result.problem and result.problem.part,
-        "lines": [
-            {
-                "id": line.id,
-                "name": NAMES[line.id],
-                "passed": line.passed,
-                "note": line.note,
-            }
-            for line in result.lines
-        ],
+        "lines": [asdict(line) for line in result.lines],
     }
 
 
@@ -65,13 +57,11 @@ def store_problems() -> Iterator[None]:
     try:
         yield
     except NothingToChooseError as error:
-        raise HTTPException(
-            409, "Only a model that missed something in its test can be used anyway."
-        ) from error
+        raise refused(409, "model-missed-nothing") from error
     except UnreadableModelError as error:
-        raise HTTPException(500, str(error)) from error
+        raise HTTPException(500, error.reason) from error
     except OSError as error:
-        raise HTTPException(500, "The Curator's model could not be stored.") from error
+        raise refused(500, "model-not-stored") from error
 
 
 def create_curator_model_router(
@@ -127,7 +117,7 @@ def create_curator_model_router(
         with store_problems():
             stored = await run_in_threadpool(store.get)
         if not stored.connection.complete:
-            raise HTTPException(409, "Enter an address and a model first.")
+            raise refused(409, "model-not-complete")
         tested = stored.connection
         result = await try_model(tested, limits)
         with store_problems():
@@ -174,7 +164,7 @@ def create_curator_log_router(log: CuratorLog) -> APIRouter:
         """Return one task in full."""
         task = log.task(task_id)
         if task is None:
-            raise HTTPException(404, "This task is not in the log.")
+            raise refused(404, "logged-task-gone")
         return asdict(task)
 
     @router.put("")
@@ -183,9 +173,7 @@ def create_curator_log_router(log: CuratorLog) -> APIRouter:
         try:
             log.switch(payload.on)
         except OSError as error:
-            raise HTTPException(
-                500, "The Curator's log could not be changed."
-            ) from error
+            raise refused(500, "log-not-changed") from error
         return listed()
 
     return router

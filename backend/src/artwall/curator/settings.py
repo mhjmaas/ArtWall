@@ -6,6 +6,7 @@ from dataclasses import replace
 
 from pydantic import ValidationError
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.core.form_input import refused_field
 from artwall.curator.connection import Connection
@@ -43,10 +44,7 @@ def applied(settings: ModelInput, stored: Connection) -> Connection:
     if "key" in settings.model_fields_set:
         return replace(changed, key=settings.key)
     if stored.key and stored.address and changed.server() != stored.server():
-        raise refused_field(
-            "key",
-            "The address goes to another server now. Enter the key again, or remove it.",
-        )
+        raise refused_field("key", told("key-for-other-server"))
     return changed
 
 

@@ -6,15 +6,10 @@ import {
   type KeyboardEvent,
 } from "react";
 import type { FieldControl } from "@/components/EditField";
+import { useMessages } from "@/hooks/useMessages";
+import { messages } from "./language/messages";
 import type { ModelLink } from "./modelLink";
 import { useTyping } from "./useTyping";
-
-const WORDS: Record<ModelLink["state"], string> = {
-  none: "Connect first",
-  busy: "Looking for models…",
-  connected: "Choose a model",
-  trouble: "Connect first",
-};
 
 interface ModelPickerProps {
   control: FieldControl;
@@ -31,6 +26,7 @@ export default function ModelPicker({
   value,
   onChoose,
 }: ModelPickerProps) {
+  const { choice } = useMessages(messages).model;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const [open, setOpen] = useState(false);
@@ -173,7 +169,7 @@ export default function ModelPicker({
           }
         }}
       >
-        <span id={valueId}>{value || WORDS[link.state]}</span>
+        <span id={valueId}>{value || choice[link.state]}</span>
         <svg
           width="14"
           height="14"

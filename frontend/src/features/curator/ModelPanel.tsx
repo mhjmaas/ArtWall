@@ -1,8 +1,12 @@
 import { useId } from "react";
 import EditField from "@/components/EditField";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { inPlainWords } from "@/lib/told";
 import { AT_ONCE, type CuratorModel } from "./api";
+import { messages } from "./language/messages";
 import ModelConnection from "./ModelConnection";
-import { misses, whyNoTest } from "./modelLink";
+import { misses, whyNoTest, wrongPart } from "./modelLink";
 import ModelPicker from "./ModelPicker";
 import ModelTestResult from "./ModelTestResult";
 import type { CuratorModelState } from "./useCuratorModel";
@@ -10,11 +14,12 @@ import { useModelDraft, type TextField } from "./useModelDraft";
 
 /** The settings of the Curator's model, saved as they are made, and its test. */
 export default function ModelPanel({ state }: { state: CuratorModelState }) {
+  const words = useMessages(messages).model;
   const { model, loadError } = state;
   if (loadError) {
     return (
       <p role="alert" className="edit-problem">
-        The Curator’s model could not be loaded. {loadError}
+        {words.notLoaded(loadError)}
       </p>
     );
   }
@@ -31,6 +36,9 @@ function ModelForm({
   state: CuratorModelState;
   model: CuratorModel;
 }) {
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const { fields, pictures, atOnce } = words.model;
   const { problems, save } = state;
   const { draft, link, typing, typed, change, leave, choose } = useModelDraft(
     state,
@@ -41,10 +49,12 @@ function ModelForm({
   const atOnceTextId = useId();
 
   /** What the last test found wrong with a setting. */
-  const foundWrong = (name: TextField) =>
-    model.test?.problem === name ? model.test.lines[0]?.note : undefined;
+  const foundWrong = (name: TextField) => {
+    const note = model.test?.problem === name && model.test.lines[0]?.note;
+    return note ? inPlainWords(note, shared) : undefined;
+  };
   // The words under the fields tell what is wrong with this one.
-  const wrong = link.state === "trouble" ? link.problem.part : null;
+  const wrong = wrongPart(link);
 
   const field = (
     name: TextField,
@@ -85,12 +95,12 @@ function ModelForm({
   return (
     <div className="model-form">
       <div className="model-pair">
-        {field("address", "Address", "http://192.168.1.20:8000/v1")}
+        {field("address", fields.address, "http://192.168.1.20:8000/v1")}
         <div>
           {field(
             "key",
-            "API key, if it needs one",
-            model.has_key ? "A key is stored" : "No key needed",
+            fields.key,
+            model.has_key ? fields.keyStored : fields.noKey,
             // Some addresses only ask for it when the model is to answer.
             link.state === "connected" ? foundWrong("key") : undefined,
           )}
@@ -100,7 +110,7 @@ function ModelForm({
               className="text-link"
               onClick={() => void save({ ...typed(), key: null })}
             >
-              Remove the stored key
+              {words.model.removeKey}
             </button>
           )}
         </div>
@@ -111,15 +121,15 @@ function ModelForm({
         onTryAgain={state.connectAgain}
       />
       {typing ? (
-        field("model", "Model", "Name of the model", foundWrong("model"))
+        field("model", fields.model, fields.modelName, foundWrong("model"))
       ) : (
         <EditField
-          label="Model"
+          label={fields.model}
           origin={null}
           problem={
             problems.model ??
             (misses(link, model.model)
-              ? "The address no longer has this model. Choose another one."
+              ? words.model.gone
               : undefined)
           }
         >
@@ -137,32 +147,27 @@ function ModelForm({
       )}
       <div className="switch-row">
         <span>
-          <span>Show it the pictures</span>
-          <small id={picturesTextId}>
-            Better at styles and tags, and at telling similar works apart. A
-            small copy is sent.
-          </small>
+          <span>{pictures.name}</span>
+          <small id={picturesTextId}>{pictures.hint}</small>
         </span>
         <button
           type="button"
           className="switch"
           role="switch"
           aria-checked={model.show_pictures}
-          aria-label="Show it the pictures"
+          aria-label={pictures.name}
           aria-describedby={picturesTextId}
           onClick={() => void save({ show_pictures: !model.show_pictures })}
         />
       </div>
       <div className="switch-row">
         <span>
-          <span>Works at the same time</span>
-          <small id={atOnceTextId}>
-            More is faster, and asks more of the machine that runs the model.
-          </small>
+          <span>{atOnce.name}</span>
+          <small id={atOnceTextId}>{atOnce.hint}</small>
         </span>
         <select
           className="edit-input select-field model-at-once"
-          aria-label="Works at the same time"
+          aria-label={atOnce.name}
           aria-describedby={atOnceTextId}
           value={model.at_once}
           onChange={(event) => {
@@ -193,17 +198,13 @@ function ModelForm({
           link,
           draft.address.trim(),
           typing ? draft.model.trim() : model.model,
+          words.test,
         )}
       />
-      <p className="model-sent">
-        {model.show_pictures
-          ? "Names, folders and pictures of your art go to this address only."
-          : "Names and folders of your art go to this address only."}{" "}
-        Titles and artists also go to your metadata sources.
-      </p>
+      <p className="model-sent">{words.model.sent(model.show_pictures)}</p>
       {(model.address || model.model || model.has_key) && (
         <button type="button" className="text-link" onClick={state.remove}>
-          Remove the model
+          {words.model.remove}
         </button>
       )}
     </div>

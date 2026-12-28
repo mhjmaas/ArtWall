@@ -1,5 +1,5 @@
 /** The Curator's model: its settings, the names of models, and testing it; and
-the Curator's log: whether it is on, the tasks it kept, and one in full. */
+ * the Curator's log: whether it is on, the tasks it kept, and one in full. */
 
 import { requestResponse, requestValidated } from "@/lib/api";
 import {
@@ -8,6 +8,7 @@ import {
   isRecord,
   isStringArray,
 } from "@/lib/guards";
+import { isTold, type Told } from "@/lib/told";
 
 const ADDRESS = "/api/curator/model";
 const LOG_ADDRESS = "/api/curator/log";
@@ -18,19 +19,20 @@ export type AtOnce = (typeof AT_ONCE)[number];
 /** Which setting is wrong. */
 export type WrongPart = "address" | "key" | "model";
 
-/** One thing the model was tried on. */
+/** What the model is tried on. */
+const LINES = ["answers", "tools", "long", "pictures", "steps"] as const;
+export type TestLineId = (typeof LINES)[number];
+
 export interface TestLine {
-  id: string;
-  name: string;
+  id: TestLineId;
   passed: boolean;
-  /** What it means, or how long it took. Empty when there is nothing to say. */
-  note: string;
+  /** What it means, or how long it took, if there is something to say. */
+  note: Told | null;
 }
 
 export interface ModelTest {
   /** Whether it can do what the Curator cannot do without. */
   ready: boolean;
-  summary: string;
   problem: WrongPart | null;
   lines: TestLine[];
 }
@@ -64,9 +66,7 @@ export interface ModelSettings {
 export interface LookupProblem {
   /** The setting that is wrong, when that is known. */
   part: WrongPart | null;
-  message: string;
-  /** What to do about it, or nothing. */
-  advice: string;
+  told: Told;
 }
 
 /** The models that an address has. Without a problem it may not list them. */
@@ -81,10 +81,9 @@ const isWrongPart = (value: unknown): value is WrongPart | null =>
 function isTestLine(value: unknown): value is TestLine {
   return (
     isRecord(value) &&
-    typeof value.id === "string" &&
-    typeof value.name === "string" &&
+    LINES.some((id) => id === value.id) &&
     typeof value.passed === "boolean" &&
-    typeof value.note === "string"
+    (value.note === null || isTold(value.note))
   );
 }
 
@@ -92,7 +91,6 @@ function isModelTest(value: unknown): value is ModelTest {
   return (
     isRecord(value) &&
     typeof value.ready === "boolean" &&
-    typeof value.summary === "string" &&
     isWrongPart(value.problem) &&
     Array.isArray(value.lines) &&
     value.lines.every(isTestLine)
@@ -116,8 +114,7 @@ function isCuratorModel(value: unknown): value is CuratorModel {
 const isLookupProblem = (value: unknown): value is LookupProblem =>
   isRecord(value) &&
   isWrongPart(value.part) &&
-  typeof value.message === "string" &&
-  typeof value.advice === "string";
+  isTold(value.told);
 
 const isModelNames = (value: unknown): value is ModelNames =>
   isRecord(value) &&
@@ -180,7 +177,6 @@ export function testModel(): Promise<ModelTest> {
 export function chooseModelAnyway(): Promise<CuratorModel> {
   return post(`${ADDRESS}/use-anyway`, isCuratorModel);
 }
-
 
 /** A task as the list shows it. */
 export interface LoggedTask {

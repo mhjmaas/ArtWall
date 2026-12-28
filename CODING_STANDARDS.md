@@ -47,11 +47,13 @@ Artwall speaks more than one language ([ADR 10](docs/adr/0010-artwall-in-more-th
 
 What the server tells a user is a code with values, which the browser makes words of. To add one:
 
-1. Add it to `backend/src/artwall/core/codes.json`, in the group of its package, with an example of each of its values. The example tells what kind of value it is, also inside a list or an object, so a list has one thing in it. No two groups have the same code. Its name says what happened, in small letters with hyphens. A name of what was wrong lets the message say more than "invalid".
+1. Add it to `backend/src/artwall/core/codes.json`, in the group of its package, with an example of each of its values. The example tells what kind of value it is, also inside a list or an object, so a list has one thing in it. Where a value is a code itself, such as why something could not be done, the example is any code with its values, and the message gets its words as a text. No two groups have the same code. Its name says what happened, in small letters with hyphens. A name of what was wrong lets the message say more than "invalid".
 2. Tell it: `raise refused(404, "folder-not-there", folder=folder)` in a router, `raise problem(told("…", most=200))` in the check of a field, `refused_field("title", told("…"))` for a field that only the stored data can refuse, or `told("…")` as a part of an answer. The code and the names of its values stand in the call itself, because `tests/core/test_codes_in_use.py` reads them there. Every value of a code is always told: when one can be missing, that is a code of its own.
 3. Give it words in `frontend/src/lib/language/codes/en.ts` and `nl.ts`. The type check fails until both have them. They are a text, or `titled({ title, advice })` where a part of the page shows a heading. `wordsWithTitle` returns the parts, and `codeWords` the sentence. When a group gets long, it moves to `codes/<group>/en.ts` and `nl.ts`, as `export const lookup: WordsOf<"lookup"> = {…}`, and `codes/en.ts` names it: `{ lookup, folders: {…} }`. Never spread one group into another, because a code that is in both would be lost without a word.
 
 A form that has moved gives its messages to `fieldProblems(error, shared)`. It then shows the words of a code, and not the `msg` for programmers beside it.
+
+**What an earlier Artwall stored as a sentence** becomes a code with `core/known_sentences.py`, in the upgrade of that file or of the catalog, and only when it matches as a whole.
 
 **A code of a release is never removed, and never gets another meaning or other values.** `tests/core/test_codes.py` compares those that a release recorded. A new meaning is a new code. Until its first release, a code can still change.
 

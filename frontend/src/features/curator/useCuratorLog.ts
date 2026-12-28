@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import {
   requestEntries,
   requestLog,
@@ -27,21 +29,22 @@ export interface CuratorLogState {
 /** Load the Curator's log, switch it, and the entries of the task that is shown. */
 export function useCuratorLog(): CuratorLogState {
   const [log, setLog] = useState<CuratorLog | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [switchError, setSwitchError] = useState<string | null>(null);
+  const shared = useMessages(sharedMessages);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [switchError, setSwitchError] = useState<Error | null>(null);
   const [switching, setSwitching] = useState(false);
   const [chosenId, setChosenId] = useState<string | null>(null);
   const [shown, setShown] = useState<{
     id: string;
     entries: LogEntry[] | null;
-    error: string | null;
+    error: Error | null;
   } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
     requestLog(controller.signal).then(setLog, (reason: unknown) => {
       if (!controller.signal.aborted) {
-        setLoadError(reasonOf(reason));
+        setLoadError(asError(reason));
       }
     });
     return () => controller.abort();
@@ -61,7 +64,7 @@ export function useCuratorLog(): CuratorLogState {
       (entries) => setShown({ id: shownId, entries, error: null }),
       (reason: unknown) => {
         if (!controller.signal.aborted) {
-          setShown({ id: shownId, entries: null, error: reasonOf(reason) });
+          setShown({ id: shownId, entries: null, error: asError(reason) });
         }
       },
     );
@@ -81,22 +84,24 @@ export function useCuratorLog(): CuratorLogState {
         setSwitching(false);
       },
       (reason: unknown) => {
-        setSwitchError(reasonOf(reason));
+        setSwitchError(asError(reason));
         setSwitching(false);
       },
     );
   };
 
+  const said = (error: Error | null | undefined) =>
+    error ? reasonOf(error, shared) : null;
   const current = shown?.id === shownId ? shown : null;
   return {
     log,
-    loadError,
-    switchError,
+    loadError: said(loadError),
+    switchError: said(switchError),
     switching,
     flip,
     shownId,
     show: setChosenId,
     entries: current?.entries ?? null,
-    entriesError: current?.error ?? null,
+    entriesError: said(current?.error),
   };
 }

@@ -2,9 +2,11 @@
 
 codes.json lists every code with the names of its values, and an example of each, which
 tells what kind of value it is. The codes stand in groups, so that the browser can have
-the words of a group in a file of its own, and no two groups have the same code. The browser's words have the type of that list, so a code
-without words fails the type check. No code of a release is ever removed or gets another
-meaning, because it can be stored: tests/core/test_codes.py compares them.
+the words of a group in a file of its own, and no two groups have the same code. A value
+can be a code itself, such as why something could not be done. The browser's words have
+the type of that list, so a code without words fails the type check. No code of a
+release is ever removed or gets another meaning, because it can be stored:
+tests/core/test_codes.py compares them.
 """
 
 from __future__ import annotations
@@ -41,7 +43,8 @@ def known_codes() -> dict[str, dict[str, object]]:
 
 def is_like(value: object, example: object) -> bool:
     """Tell whether a value is of the kind of its example, also inside lists and
-    objects. The first thing in the example of a list stands for all."""
+    objects. The first thing in the example of a list stands for all, and a code in an
+    example for any code of the list, with its own values."""
     match example:
         case bool():
             return isinstance(value, bool)
@@ -51,6 +54,8 @@ def is_like(value: object, example: object) -> bool:
             return isinstance(value, str)
         case [first, *_]:
             return isinstance(value, list) and all(is_like(one, first) for one in value)
+        case {"code": str(), "values": dict()}:
+            return _is_told(value)
         case dict():
             return (
                 isinstance(value, dict)
@@ -59,6 +64,14 @@ def is_like(value: object, example: object) -> bool:
             )
         case _:
             raise ValueError(f"{example!r} is no example of a value")
+
+
+def _is_told(value: object) -> bool:
+    match value:
+        case {"code": str(code), "values": dict(values)}:
+            return code in known_codes() and is_like(values, known_codes()[code])
+        case _:
+            return False
 
 
 def told(code: str, /, **values: object) -> ToldCode:

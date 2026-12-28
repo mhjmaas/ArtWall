@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import { requestNames } from "./api";
 import type { ModelLink } from "./modelLink";
 
@@ -30,14 +30,7 @@ export function useModelLink(): {
             : { state: "connected", names },
         ),
       (reason: unknown) =>
-        show({
-          state: "trouble",
-          problem: {
-            part: null,
-            message: "The models could not be looked up",
-            advice: reasonOf(reason),
-          },
-        }),
+        show({ state: "trouble", problem: null, reason: asError(reason) }),
     );
   };
 

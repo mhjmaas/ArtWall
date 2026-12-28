@@ -1,12 +1,19 @@
-/** Whether Artwall is connected to the address of the Curator's model, in words. */
+/** Whether Artwall is connected to the address of the Curator's model. */
 
+import { isToldCode, wordsWithTitle } from "@/lib/language/codes/list";
+import type { SharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
+import { inPlainWords } from "@/lib/told";
 import type { LookupProblem } from "./api";
+import type { CuratorWords } from "./language/messages";
 
 export type ModelLink =
   | { state: "none" }
   | { state: "busy"; address: string }
   | { state: "connected"; names: string[] }
-  | { state: "trouble"; problem: LookupProblem };
+  | { state: "trouble"; problem: LookupProblem }
+  /** The request to look it up failed itself. */
+  | { state: "trouble"; problem: null; reason: Error };
 
 interface LinkWords {
   title: string;
@@ -17,29 +24,40 @@ interface LinkWords {
 const host = (address: string) =>
   address.replace(/^https?:\/\//i, "").split("/")[0];
 
-export function linkWords(link: ModelLink): LinkWords {
+export function linkWords(
+  link: ModelLink,
+  { link: words }: CuratorWords,
+  shared: SharedMessages,
+): LinkWords {
   switch (link.state) {
     case "none":
-      return {
-        title: "Not connected yet",
-        more: "Enter the address, and the key if it needs one. Artwall then looks up the models.",
-      };
+      return words.none;
     case "busy":
-      return {
-        title: `Connecting to ${host(link.address)}…`,
-        more: "Looking up which models it has.",
-      };
+      return words.busy(host(link.address));
     case "connected":
       return {
-        title: "Connected",
+        title: words.connected.title,
         more: listsNone(link)
-          ? "It does not say which models it has, so type the name."
-          : `It has ${link.names.length} model${link.names.length === 1 ? "" : "s"}.`,
+          ? words.connected.noList
+          : words.connected.models(link.names.length),
       };
     case "trouble":
-      return { title: link.problem.message, more: link.problem.advice };
+      return link.problem
+        ? troubleWords(link.problem, shared)
+        : { title: words.notLookedUp, more: reasonOf(link.reason, shared) };
   }
 }
+
+function troubleWords({ told }: LookupProblem, shared: SharedMessages): LinkWords {
+  const words = isToldCode(told) ? wordsWithTitle(told, shared.codes) : null;
+  return words
+    ? { title: words.title, more: words.advice }
+    : { title: inPlainWords(told, shared), more: "" };
+}
+
+/** The setting that is wrong, when that is known. */
+export const wrongPart = (link: ModelLink) =>
+  link.state === "trouble" ? (link.problem?.part ?? null) : null;
 
 /** Tell whether it is connected to an address that does not list its models. */
 export function listsNone(link: ModelLink): boolean {
@@ -61,23 +79,22 @@ export function whyNoTest(
   link: ModelLink,
   address: string,
   model: string,
+  { whyNot }: CuratorWords["test"],
 ): string | null {
   switch (link.state) {
     case "none":
-      return address ? "There is no connection yet." : "Enter an address first.";
+      return address ? whyNot.noConnection : whyNot.noAddress;
     case "busy":
-      return "Waiting for the connection.";
+      return whyNot.connecting;
     case "trouble":
-      return "There is no connection yet.";
+      return whyNot.noConnection;
     case "connected":
       if (misses(link, model)) {
-        return "Choose another model first.";
+        return whyNot.otherModel;
       }
       if (model) {
         return null;
       }
-      return listsNone(link)
-        ? "Type the name of the model first."
-        : "Choose a model first.";
+      return listsNone(link) ? whyNot.noName : whyNot.noModel;
   }
 }

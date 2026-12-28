@@ -1,7 +1,8 @@
 """Where the Curator's model is kept: a file of its own in the data directory.
 
 It is a setting, so it outlives a catalog that is started over, unless the user has
-the settings removed too. And only a file of its own can be closed to other users of the computer, for the API key in it.
+the settings removed too. And only a file of its own can be closed to other users of the
+computer, for the API key in it.
 """
 
 from __future__ import annotations
@@ -13,8 +14,10 @@ from pathlib import Path
 
 from pydantic import TypeAdapter
 
+from artwall.core.codes import ToldError, told
 from artwall.core.settings_file import SettingsFile, UnreadableSettingsError
 from artwall.curator.connection import Connection
+from artwall.curator.tested_before import make_test_codes
 from artwall.curator.trial import TrialResult
 
 
@@ -61,7 +64,7 @@ class StoredModel:
 _FORM = TypeAdapter(StoredModel)
 
 
-class UnreadableModelError(Exception):
+class UnreadableModelError(ToldError):
     """The file cannot be read. It is left as it is, because it may have a key."""
 
 
@@ -69,7 +72,9 @@ class ModelStore:
     """Keeps the Curator's model, with optional initial connection defaults."""
 
     def __init__(self, data_dir: Path, defaults: Connection | None = None) -> None:
-        self.file = SettingsFile(data_dir / "curator_model.json", _FORM)
+        self.file = SettingsFile(
+            data_dir / "curator_model.json", _FORM, steps=[make_test_codes]
+        )
         self._lock = threading.Lock()
         self._defaults = defaults or Connection()
 
@@ -80,8 +85,10 @@ class ModelStore:
         except FileNotFoundError:
             return StoredModel(connection=self._defaults)
         except UnreadableSettingsError:
+            name = self.file.path.name
             raise UnreadableModelError(
-                f"The Curator's model in {self.file.path.name} could not be read."
+                told("model-unreadable", file=name),
+                f"The Curator's model in {name} could not be read.",
             ) from None
 
     def change(self, change: Callable[[StoredModel], StoredModel]) -> StoredModel:

@@ -9,6 +9,7 @@ export type Forms = { other: string } & Partial<
 /** A heading with what to do about it, as words for one thing that went wrong. */
 export interface WordsWithTitle {
   title: string;
+  /** Empty when there is none. */
   advice: string;
   /** Said softly after the advice. */
   note?: string;
@@ -17,10 +18,11 @@ export interface WordsWithTitle {
 }
 
 export interface Writing {
-  /** Words with a heading. Without a sentence of their own, that is the title and then
-   * the advice. */
+  /** Words with a heading, also when there is nothing to do about it. Without a sentence
+   * of their own, that is the title and then the advice. */
   titled: (
-    words: Omit<WordsWithTitle, "sentence"> & { sentence?: string },
+    words: Omit<WordsWithTitle, "sentence" | "advice"> &
+      Partial<WordsWithTitle>,
   ) => WordsWithTitle;
   /** As in "3,902". */
   number: (value: number) => string;
@@ -49,10 +51,16 @@ export interface Writing {
   clockTime: (seconds: number) => string;
   /** A day and a time such as "28 Dec 2026, 15:40", from seconds since 1970. */
   dateAndTime: (seconds: number) => string;
+  /** The same moment more briefly: only "15:40" when it is today, and else "28 Dec
+   * 15:40". */
+  dayAndTime: (seconds: number) => string;
   /** As in "3.42 MB". */
   fileSize: (bytes: number) => string;
   /** How long something takes, as in "30 seconds" and "2 minutes", rounded up. */
   duration: (seconds: number) => string;
+  /** How long something may take, as it was set, so without rounding: "0.5 seconds" and
+   * "10 minutes". */
+  timeLimit: (seconds: number) => string;
   /** How long ago something was, as in "12 minutes ago" and "yesterday". */
   ago: (count: number, unit: "day" | "hour" | "minute") => string;
   /** A day such as 2027-01-01 as "1 January", in every time zone. */
@@ -83,6 +91,10 @@ function writingIn(locale: string): Writing {
     timeZone: "UTC",
   });
 
+  const shortDays = new Intl.DateTimeFormat(locale, {
+    day: "numeric",
+    month: "short",
+  });
   const moments = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -99,9 +111,10 @@ function writingIn(locale: string): Writing {
   const counted = (count: number, forms: Forms) =>
     `${number(count)} ${plural(count, forms)}`;
   return {
-    titled: (words) => ({
-      sentence: `${words.title}. ${words.advice}`,
+    titled: ({ advice = "", ...words }) => ({
+      sentence: advice ? `${words.title}. ${advice}` : `${words.title}.`,
       ...words,
+      advice,
     }),
     number,
     decimal: (value) => decimals.format(value),
@@ -127,6 +140,13 @@ function writingIn(locale: string): Writing {
     clockTime: (seconds) =>
       clock.format(new Date(Math.ceil(seconds / 60) * 60_000)),
     dateAndTime: (seconds) => moments.format(new Date(seconds * 1000)),
+    dayAndTime: (seconds) => {
+      const moment = new Date(seconds * 1000);
+      const today = moment.toDateString() === new Date().toDateString();
+      return today
+        ? clock.format(moment)
+        : `${shortDays.format(moment)} ${clock.format(moment)}`;
+    },
     fileSize: (bytes) => {
       let size = bytes;
       let unit = 0;
@@ -148,6 +168,10 @@ function writingIn(locale: string): Writing {
         ? inSeconds.format(whole)
         : inMinutes.format(Math.ceil(whole / 60));
     },
+    timeLimit: (seconds) =>
+      seconds < 120
+        ? inSeconds.format(seconds)
+        : inMinutes.format(seconds / 60),
     ago: (count, unit) => past.format(-count, unit),
     dayAndMonth: (day) => days.format(new Date(`${day}T00:00:00Z`)),
   };

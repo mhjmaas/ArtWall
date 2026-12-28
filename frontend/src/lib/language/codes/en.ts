@@ -1,6 +1,7 @@
 import { english } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 import { adding } from "./adding/en";
+import { curator, curatorModel } from "./curator/en";
 import { lookup } from "./lookup/en";
 import { sending } from "./sending/en";
 import { webSearch } from "./web-search/en";
@@ -10,6 +11,8 @@ const { allCounted, number, plural } = english;
 /** What each code of the server says. */
 export const codes: CodeWords = {
   adding,
+  curator,
+  "curator-model": curatorModel,
   lookup,
   sending,
   "web-search": webSearch,
@@ -30,7 +33,6 @@ export const codes: CodeWords = {
     "after-not-accepted": "The wall has changed since it was loaded.",
     "collections-not-accepted": "Artwall does not know this kind of collection.",
   },
-  curator: { "no-model": "Connect the Curator’s model first." },
   thumbnails: {
     "picture-file-missing": "The file of this picture is not there.",
     "thumbnail-not-made": "Artwall cannot make a small copy of this picture.",

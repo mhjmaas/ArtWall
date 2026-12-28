@@ -1,0 +1,28 @@
+{
+  "structure": 2,
+  "holds": {
+    "connection": {
+      "address": "http://192.168.1.20:8000/v1",
+      "model": "qwen",
+      "key": "model-key",
+      "show_pictures": false,
+      "at_once": 4
+    },
+    "test": {
+      "lines": [
+        {
+          "id": "answers",
+          "passed": true,
+          "note": { "code": "model-answered", "values": { "seconds": 2.3 } }
+        },
+        { "id": "tools", "passed": false, "note": "It called none" },
+        { "id": "long", "passed": true, "note": null }
+      ],
+      "problem": {
+        "part": "key",
+        "told": { "code": "model-key-needed", "values": {} }
+      }
+    },
+    "use_anyway": true
+  }
+}

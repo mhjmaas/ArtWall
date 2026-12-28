@@ -8,10 +8,24 @@ import type { WordsWithTitle } from "@/lib/language/writing";
 type Groups = typeof LIST;
 type Group = keyof Groups;
 
+/** How the list has a value that is a code itself, such as why something could not be
+ * done. Any code of the list can be there. */
+type AnyCode = { code: string; values: object };
+
+/** The values of a code as the server tells them. */
+type ValuesOf<Example> = {
+  [N in keyof Example]: Example[N] extends AnyCode ? ToldCode : Example[N];
+};
+
+/** The same for a message, which gets the words of a code in its values. */
+type SaidOf<Example> = {
+  [N in keyof Example]: Example[N] extends AnyCode ? string : Example[N];
+};
+
 /** A code with its values, each code with its own. */
 export type ToldCode = {
   [G in Group]: {
-    [C in keyof Groups[G]]: { code: C; values: Groups[G][C] };
+    [C in keyof Groups[G]]: { code: C; values: ValuesOf<Groups[G][C]> };
   }[keyof Groups[G]];
 }[Group];
 
@@ -22,7 +36,7 @@ export type Words = string | WordsWithTitle;
 export type WordsOf<G extends Group> = {
   [C in keyof Groups[G]]: keyof Groups[G][C] extends never
     ? Words
-    : (values: Groups[G][C]) => Words;
+    : (values: SaidOf<Groups[G][C]>) => Words;
 };
 
 /** The words for every code, by the groups of the list. */
@@ -38,9 +52,17 @@ function inGroups<Found>(
   ];
 }
 
+const isCodeItself = (example: unknown): example is AnyCode =>
+  isRecord(example) &&
+  typeof example.code === "string" &&
+  isRecord(example.values);
+
 /** Whether a value is of the kind of its example, also inside lists and objects. A
  * newer server may tell more than the example has. */
 function isLike(value: unknown, example: unknown): boolean {
+  if (isCodeItself(example)) {
+    return isToldCode(value);
+  }
   if (Array.isArray(example)) {
     return (
       Array.isArray(value) &&
@@ -69,8 +91,18 @@ function wordsOf(told: ToldCode, words: CodeWords): Words {
   // The type of the list goes with the code, which TypeScript cannot follow.
   const message = inGroups<unknown>(words, told.code) as
     | Words
-    | ((values: ToldCode["values"]) => Words);
-  return typeof message === "function" ? message(told.values) : message;
+    | ((values: Record<string, unknown>) => Words);
+  if (typeof message !== "function") {
+    return message;
+  }
+  return message(
+    Object.fromEntries(
+      Object.entries(told.values).map(([name, value]: [string, unknown]) => [
+        name,
+        isToldCode(value) ? codeWords(value, words) : value,
+      ]),
+    ),
+  );
 }
 
 /** What a code says, for where there is no heading. */

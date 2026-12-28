@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.app import create_app
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.fake_model import open_model
 from support.lookup_requests import NOWHERE
@@ -65,8 +66,7 @@ def test_an_address_of_something_else(client: TestClient) -> None:
             "names": [],
             "problem": {
                 "part": "address",
-                "message": "Something answers, but not as a model server",
-                "advice": "Check the address. It often ends in /v1.",
+                "told": told("no-model-server"),
             },
         }
 
@@ -87,7 +87,7 @@ def test_an_answer_that_is_no_list(client: TestClient, answer: tuple[int, str]) 
     with open_model(list_answer=answer) as model:
         found = look_up(client, model.address)
     assert found["problem"] is not None
-    assert found["problem"]["message"] == "Something answers, but not as a model server"
+    assert found["problem"]["told"] == told("no-model-server")
 
 
 def test_a_web_server_that_refuses_the_request(client: TestClient) -> None:
@@ -95,7 +95,7 @@ def test_a_web_server_that_refuses_the_request(client: TestClient) -> None:
     with open_model(names=None, only_pages=True) as model:
         found = look_up(client, model.address)
     assert found["problem"] is not None
-    assert found["problem"]["message"] == "Something answers, but not as a model server"
+    assert found["problem"]["told"] == told("no-model-server")
 
 
 def test_https_where_only_http_answers(client: TestClient) -> None:
@@ -103,7 +103,7 @@ def test_https_where_only_http_answers(client: TestClient) -> None:
         found = look_up(client, model.address.replace("http://", "https://"))
     assert found["problem"] is not None
     assert found["problem"]["part"] == "address"
-    assert found["problem"]["message"] == "Something answers, but not as a model server"
+    assert found["problem"]["told"] == told("no-model-server")
 
 
 def test_a_list_that_is_not_there(client: TestClient) -> None:
@@ -121,8 +121,7 @@ def test_a_server_in_trouble(client: TestClient) -> None:
     with open_model(list_answer=(500, "{}")) as model:
         assert look_up(client, model.address)["problem"] == {
             "part": None,
-            "message": "The model server answered with an error",
-            "advice": "",
+            "told": told("model-server-error"),
         }
 
 
@@ -140,8 +139,7 @@ def test_an_answer_that_takes_too_long(
     ):
         assert look_up(client, model.address)["problem"] == {
             "part": None,
-            "message": "It did not answer within 0.3 seconds",
-            "advice": "",
+            "told": told("model-silent", seconds=0.3),
         }
 
 
@@ -149,8 +147,7 @@ def test_an_address_that_asks_for_a_key(client: TestClient) -> None:
     with open_model(key=SECRET) as model:
         assert look_up(client, model.address)["problem"] == {
             "part": "key",
-            "message": "The address asks for a key",
-            "advice": "Enter it above.",
+            "told": told("model-key-needed"),
         }
 
 
@@ -158,7 +155,7 @@ def test_a_server_without_a_list_that_asks_for_a_key(client: TestClient) -> None
     """Also when only the empty request finds out."""
     with open_model(key=SECRET, names=None, open_list=True) as model:
         found = look_up(client, model.address)
-    assert found["problem"]["message"] == "The address asks for a key"
+    assert found["problem"]["told"] == told("model-key-needed")
 
 
 def test_a_key_that_is_not_accepted(client: TestClient) -> None:
@@ -167,8 +164,7 @@ def test_a_key_that_is_not_accepted(client: TestClient) -> None:
         found = look_up(client, model.address, key=SECRET)
     assert found["problem"] == {
         "part": "key",
-        "message": "The address does not accept this key",
-        "advice": "Check it, or enter another one.",
+        "told": told("model-key-refused"),
     }
     assert SECRET not in str(found)
 
@@ -178,8 +174,7 @@ def test_nothing_answers(client: TestClient) -> None:
         "names": [],
         "problem": {
             "part": "address",
-            "message": "Nothing answers at this address",
-            "advice": "Check it, and whether the computer with the model is on.",
+            "told": told("nothing-at-model-address"),
         },
     }
 

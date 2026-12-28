@@ -113,6 +113,24 @@ def test_a_code_is_told_with_its_values() -> None:
 
 
 @pytest.mark.parametrize(
+    ("why", "accepted"),
+    [
+        ({"code": "folder-not-there", "values": {"folder": "Prints"}}, True),
+        ({"code": "no-model", "values": {}}, True),
+        ({"code": "folder-not-there", "values": {}}, False),
+        ({"code": "no-such-code", "values": {}}, False),
+        ({"code": ["no-model"], "values": {}}, False),
+        ("Prints is not there.", False),
+    ],
+)
+def test_a_value_can_be_any_other_code_with_its_own_values(
+    why: object, accepted: bool
+) -> None:
+    example = {"source": "Museum", "why": {"code": "no-model", "values": {}}}
+    assert is_like({"source": "Tate", "why": why}, example) is accepted
+
+
+@pytest.mark.parametrize(
     ("code", "values"),
     [
         ("no-such-code", {}),

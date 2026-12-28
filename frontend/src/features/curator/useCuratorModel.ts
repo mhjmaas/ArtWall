@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { fieldProblems, reasonOf } from "@/lib/requestErrors";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import {
+  asError,
+  inWords,
+  reasonOf,
+  refusedFields,
+} from "@/lib/requestErrors";
+import type { Told } from "@/lib/told";
 import {
   chooseModelAnyway,
   removeModel,
@@ -9,6 +17,7 @@ import {
   type CuratorModel,
   type ModelSettings,
 } from "./api";
+import { messages } from "./language/messages";
 import type { ModelLink } from "./modelLink";
 import { useModelLink } from "./useModelLink";
 
@@ -38,11 +47,19 @@ export interface CuratorModelState {
 /** Load the Curator's model, and save each change as soon as it is made. */
 export function useCuratorModel(): CuratorModelState {
   const [model, setModel] = useState<CuratorModel | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [problems, setProblems] = useState<Partial<Record<string, string>>>({});
-  const [changeError, setChangeError] = useState<string | null>(null);
+  const words = useMessages(messages);
+  const shared = useMessages(sharedMessages);
+  const [loadError, setLoadError] = useState<Error | null>(null);
+  const [problems, setProblems] = useState<Partial<Record<string, Told>>>({});
+  const [changeError, setChangeError] = useState<{
+    failed: "notSaved" | "notRemoved";
+    reason: Error;
+  } | null>(null);
   const [testing, setTesting] = useState(false);
-  const [testError, setTestError] = useState<string | null>(null);
+  const [testError, setTestError] = useState<{
+    ran: boolean;
+    reason: Error;
+  } | null>(null);
   const [removals, setRemovals] = useState(0);
   // As it is stored after the changes so far, for the next one to go on from.
   const latestRef = useRef<CuratorModel | null>(null);
@@ -70,7 +87,7 @@ export function useCuratorModel(): CuratorModelState {
       },
       (reason: unknown) => {
         if (!controller.signal.aborted) {
-          setLoadError(reasonOf(reason));
+          setLoadError(asError(reason));
         }
       },
     );
@@ -106,22 +123,29 @@ export function useCuratorModel(): CuratorModelState {
         }
         return true;
       } catch (reason: unknown) {
-        const found = fieldProblems(reason);
+        const found = refusedFields(reason);
         setProblems(found);
         setChangeError(
           Object.keys(found).length > 0
             ? null
-            : `The change could not be saved. ${reasonOf(reason)}`,
+            : { failed: "notSaved", reason: asError(reason) },
         );
         return false;
       }
     });
 
+  const whyNotTested = ({ ran, reason }: { ran: boolean; reason: Error }) => {
+    const why = reasonOf(reason, shared);
+    return ran ? why : words.test.notRun(why);
+  };
+
   return {
     model,
-    loadError,
-    problems,
-    changeError,
+    loadError: loadError && reasonOf(loadError, shared),
+    problems: inWords(problems, shared),
+    changeError:
+      changeError &&
+      words.model[changeError.failed](reasonOf(changeError.reason, shared)),
     save,
     remove: () =>
       void inTurn(async () => {
@@ -132,14 +156,14 @@ export function useCuratorModel(): CuratorModelState {
           setRemovals((count) => count + 1);
           connect("");
         } catch (reason: unknown) {
-          setChangeError(`The model could not be removed. ${reasonOf(reason)}`);
+          setChangeError({ failed: "notRemoved", reason: asError(reason) });
         }
       }),
     removals,
     link,
     connectAgain: () => model && connect(model.address),
     testing,
-    testError,
+    testError: testError && whyNotTested(testError),
     runTest: () => {
       setTesting(true);
       setTestError(null);
@@ -153,7 +177,7 @@ export function useCuratorModel(): CuratorModelState {
             connect(tested.address);
           }
         } catch (reason: unknown) {
-          setTestError(`The test could not be run. ${reasonOf(reason)}`);
+          setTestError({ ran: false, reason: asError(reason) });
         } finally {
           setTesting(false);
         }
@@ -164,7 +188,7 @@ export function useCuratorModel(): CuratorModelState {
         try {
           keep(await chooseModelAnyway());
         } catch (reason: unknown) {
-          setTestError(reasonOf(reason));
+          setTestError({ ran: true, reason: asError(reason) });
         }
       }),
   };

@@ -170,7 +170,40 @@
     "folder-not-there": { "folder": "Albums/Nested" }
   },
   "curator": {
-    "no-model": {}
+    "no-model": {},
+    "only-art-curated": {},
+    "curated-already": {},
+    "lists-suggested-already": {},
+    "model-address-not-accepted": {},
+    "key-in-model-address": {},
+    "model-name-too-long": {},
+    "model-key-not-accepted": {},
+    "model-missed-nothing": {},
+    "model-not-complete": {},
+    "model-unreadable": { "file": "curator_model.json" },
+    "model-not-stored": {},
+    "logged-task-gone": {},
+    "log-not-changed": {}
+  },
+  "curator-model": {
+    "no-model-server": {},
+    "model-server-error": {},
+    "model-answer-too-long": {},
+    "model-silent": { "seconds": 600 },
+    "nothing-at-model-address": {},
+    "model-answer-broke-off": {},
+    "model-key-refused": {},
+    "model-key-needed": {},
+    "model-not-at-address": {},
+    "model-answer-unreadable": {},
+    "model-answered": { "seconds": 2.3 },
+    "steps-make-faster": {},
+    "tools-not-used": {},
+    "long-message-forgotten": {},
+    "long-message-refused": {},
+    "pictures-not-seen": {},
+    "steps-not-together": {},
+    "not-tried": {}
   },
   "sending": {
     "practice-sent": {},

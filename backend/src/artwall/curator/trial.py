@@ -1,8 +1,8 @@
 """Trying a model out, with a few short requests and one long one, the same way the
 Curator calls it.
 
-Each line of the result says in plain words whether the model can do one thing that
-the Curator needs or uses. A failed line advises and never blocks.
+Each line of the result tells whether the model can do one thing that the Curator needs
+or uses. A failed line advises and never blocks.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness import CodeMode
 
+from artwall.core.codes import ToldCode, told
 from artwall.curator.connection import Connection, Limits, chat_model, open_client
 from artwall.curator.examples import (
     EXAMPLE_TITLE,
@@ -44,7 +45,9 @@ class Line:
 
     id: str
     passed: bool
-    note: str = ""
+    note: ToldCode | str | None = None
+    """What it means, or how long it took, if there is something to say: a code, or the
+    words of an earlier Artwall that no code stands for."""
 
 
 @dataclass(frozen=True)
@@ -64,37 +67,16 @@ class TrialResult:
         """Whether the model can do what the Curator cannot do without."""
         return self.passed("answers") and self.passed("tools")
 
-    @property
-    def summary(self) -> str:
-        """What the lines mean together."""
-        if self.ready:
-            return "This model is ready for the work"
-        return "The Curator will probably not manage with this model"
 
-
-# What each line is about, what it says when it passes, and when it does not.
-NAMES = {
-    "answers": "It answers",
-    "tools": "It can look things up and save details",
-    "long": "It can follow long tasks",
-    "pictures": "It can see pictures",
-    "steps": "It can do several steps at once",
+LINES = ("answers", "tools", "long", "pictures", "steps")
+"""What it is tried on, in this order."""
+_PASSED: dict[str, ToldCode] = {"steps": told("steps-make-faster")}
+_MISSED: dict[str, ToldCode] = {
+    "tools": told("tools-not-used"),
+    "long": told("long-message-forgotten"),
+    "pictures": told("pictures-not-seen"),
+    "steps": told("steps-not-together"),
 }
-_PASSED = {"steps": "which makes it faster"}
-_MISSED = {
-    "tools": "It did not use the tools that Artwall gave it.",
-    "long": (
-        "The beginning of a long message got lost. The program that runs the "
-        "model may allow too short a conversation."
-    ),
-    "pictures": "Without pictures, the Curator works with names and sources only.",
-    "steps": "Without it, the Curator works more slowly.",
-}
-_TOO_LONG = (
-    "A long message was too long for it. The program that runs the model may allow "
-    "too short a conversation."
-)
-_NOT_TRIED = "Not tried, because it does not answer."
 
 
 async def _answers(model: Model) -> str:
@@ -163,12 +145,11 @@ async def _tried(attempt: Callable[[], Awaitable[bool]], line_id: str) -> Line:
     try:
         passed = await attempt()
     except ModelContextWindowExceededError:
-        return Line(line_id, False, _TOO_LONG)
+        return Line(line_id, False, told("long-message-refused"))
     except FAILURES:
         passed = False
-    return Line(
-        line_id, passed, _PASSED.get(line_id, "") if passed else _MISSED[line_id]
-    )
+    note = _PASSED.get(line_id) if passed else _MISSED[line_id]
+    return Line(line_id, passed, note)
 
 
 async def try_model(connection: Connection, limits: Limits) -> TrialResult:
@@ -183,13 +164,13 @@ async def try_model(connection: Connection, limits: Limits) -> TrialResult:
             found = await problem_of(error, connection, limits)
             return TrialResult(
                 (
-                    Line("answers", False, found.text),
-                    *(Line(line_id, False, _NOT_TRIED) for line_id in list(NAMES)[1:]),
+                    Line("answers", False, found.told),
+                    *(Line(one, False, told("not-tried")) for one in LINES[1:]),
                 ),
                 found,
             )
-        seconds = time.monotonic() - started
-        answered = Line("answers", True, f"in {seconds:.1f} seconds")
+        seconds = round(time.monotonic() - started, 1)
+        answered = Line("answers", True, told("model-answered", seconds=seconds))
         return TrialResult(
             (
                 answered,

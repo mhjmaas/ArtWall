@@ -1,6 +1,7 @@
 import { dutch } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 import { adding } from "./adding/nl";
+import { curator, curatorModel } from "./curator/nl";
 import { lookup } from "./lookup/nl";
 import { sending } from "./sending/nl";
 import { webSearch } from "./web-search/nl";
@@ -9,6 +10,8 @@ const { allCounted, number, plural } = dutch;
 
 export const codes: CodeWords = {
   adding,
+  curator,
+  "curator-model": curatorModel,
   lookup,
   sending,
   "web-search": webSearch,
@@ -30,7 +33,6 @@ export const codes: CodeWords = {
     "after-not-accepted": "De muur is veranderd sinds die werd geladen.",
     "collections-not-accepted": "Dit soort collectie kent Artwall niet.",
   },
-  curator: { "no-model": "Verbind eerst het model van de Curator." },
   thumbnails: {
     "picture-file-missing": "Het bestand van deze afbeelding is er niet.",
     "thumbnail-not-made":

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.client import ClientFactory
 from support.fake_model import FakeModel, open_model
 
@@ -37,7 +38,9 @@ def test_use_it_anyway_after_a_failed_test(client: TestClient) -> None:
     """The page remembers it, until a test passes."""
     with open_model(uses_tools=False) as model:
         connect(client, model)
-        assert client.post("/api/curator/model/use-anyway").status_code == 409
+        refused = client.post("/api/curator/model/use-anyway")
+        assert refused.status_code == 409
+        assert refused.json()["detail"] == told("model-missed-nothing")
         client.post("/api/curator/model/test")
         chosen = client.post("/api/curator/model/use-anyway")
         assert chosen.status_code == 200

@@ -8,12 +8,13 @@ from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
-from httpx2 import Response
 
 from artwall.app import create_app
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import ClientFactory
 from support.fake_model import open_model
+from support.told_codes import refused_fields
 
 
 def test_without_a_model_nothing_is_connected(client: TestClient) -> None:
@@ -108,12 +109,6 @@ def test_settings_are_stored_for_this_user_only(
     assert stat.S_IMODE(stored.stat().st_mode) == 0o600
 
 
-def refused_fields(response: Response) -> dict[str, str]:
-    """Return what is wrong, by field."""
-    assert response.status_code == 422, response.text
-    return {one["loc"][-1]: one["msg"] for one in response.json()["detail"]}
-
-
 @pytest.mark.parametrize(
     "address",
     [
@@ -129,7 +124,11 @@ def refused_fields(response: Response) -> dict[str, str]:
 def test_only_web_addresses_are_accepted(client: TestClient, address: str) -> None:
     """With http or https, and a computer to go to."""
     response = client.put("/api/curator/model", json=model_settings(address=address))
-    assert "address" in refused_fields(response)
+    told_of = refused_fields(response)["address"]["code"]
+    has_password = "password" in address
+    assert told_of == (
+        "key-in-model-address" if has_password else "model-address-not-accepted"
+    )
     assert client.get("/api/curator/model").json()["connected"] is False
 
 
@@ -161,7 +160,7 @@ def test_key_is_kept_replaced_or_removed(client: TestClient) -> None:
 def test_a_key_that_cannot_be_sent(client: TestClient) -> None:
     """Such as one that was copied while it was shortened with an ellipsis."""
     response = client.put("/api/curator/model", json=model_settings(key="sk-12…"))
-    assert "key" in refused_fields(response)
+    assert refused_fields(response) == {"key": told("model-key-not-accepted")}
 
 
 def test_a_test_that_was_stored_before_still_reads(
@@ -186,7 +185,8 @@ def test_key_does_not_go_along_to_another_server(client: TestClient) -> None:
     """A changed address asks for the key again, or for removing it."""
     client.put("/api/curator/model", json=model_settings(key=SECRET))
     moved = model_settings(address="https://api.example.com/v1")
-    assert "key" in refused_fields(client.put("/api/curator/model", json=moved))
+    refused = refused_fields(client.put("/api/curator/model", json=moved))
+    assert refused == {"key": told("key-for-other-server")}
     replaced = client.put("/api/curator/model", json={**moved, "key": "new"})
     assert replaced.json()["has_key"] is True
     same_server = model_settings(address="https://api.example.com/v2")

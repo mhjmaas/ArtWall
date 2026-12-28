@@ -1,7 +1,10 @@
 import Logo from "@/components/Logo";
 import { WallWords } from "@/components/WallMessage";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import { usePageKeys } from "@/lib/keyboard";
 import { followInPage } from "@/lib/navigation/routing";
+import { reasonOf } from "@/lib/requestErrors";
 import NowCurating from "./NowCurating";
 import QueueProgress, { type QueueLinks } from "./QueueProgress";
 import type { QueueAction, QueueState } from "./queueApi";
@@ -50,6 +53,7 @@ export default function CuratorPage({
   onCurateAgain,
   links,
 }: CuratorPageProps) {
+  const shared = useMessages(sharedMessages);
   const { model, error } = useStoredModel();
   const queue = useQueue();
   const { status } = queue;
@@ -112,7 +116,7 @@ export default function CuratorPage({
             heading="h1"
             role="alert"
             title="The Curator could not be loaded"
-            text={error}
+            text={reasonOf(error, shared)}
           />
         )}
         {noModel && (

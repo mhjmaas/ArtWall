@@ -11,6 +11,7 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.curator.connection import Limits
 from artwall.curator.curator import Curator
@@ -251,3 +252,5 @@ def test_a_task_that_is_not_kept_is_not_found(client: TestClient) -> None:
 
     for task_id in ("0" * 32, "..", "%2E%2E%2Fcurator_model"):
         assert client.get(f"/api/curator/log/{task_id}").status_code == 404
+    refused = client.get(f"/api/curator/log/{'0' * 32}")
+    assert refused.json()["detail"] == told("logged-task-gone")

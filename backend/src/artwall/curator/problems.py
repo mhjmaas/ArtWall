@@ -1,4 +1,4 @@
-"""Telling in plain words what went wrong when a model did not answer: the address,
+"""Telling what went wrong when a model did not answer: the address,
 the key, or the model's name.
 
 Never with the words of the error itself, which may repeat the key or the request.
@@ -27,6 +27,7 @@ from pydantic_ai.exceptions import (
     UnexpectedModelBehavior,
 )
 
+from artwall.core.codes import ToldCode, told
 from artwall.curator.connection import (
     AnswerTooLargeError,
     Connection,
@@ -49,25 +50,16 @@ LOOKUP_FAILURES = (OpenAIError, httpx2.HTTPError, httpx2.StreamError, NoListErro
 
 @dataclass(frozen=True)
 class Problem:
-    """What is wrong, with which setting, when that is known, and what to do."""
+    """What is wrong, and with which setting, when that is known."""
 
     part: Literal["address", "key", "model"] | None
-    message: str
-    advice: str = ""
-
-    @property
-    def text(self) -> str:
-        """All of it, as sentences."""
-        return f"{self.message}. {self.advice}".strip()
+    told: ToldCode | str
+    """A code, or the words of an earlier Artwall that no code stands for."""
 
 
-_NO_MODEL_SERVER = Problem(
-    "address",
-    "Something answers, but not as a model server",
-    "Check the address. It often ends in /v1.",
-)
+_NO_MODEL_SERVER = Problem("address", told("no-model-server"))
 
-_SERVER_ERROR = Problem(None, "The model server answered with an error")
+_SERVER_ERROR = Problem(None, told("model-server-error"))
 
 
 def _causes(error: BaseException) -> list[BaseException]:
@@ -79,43 +71,28 @@ def _causes(error: BaseException) -> list[BaseException]:
     return found
 
 
-def _duration(limits: Limits) -> str:
-    seconds = limits.answer_seconds
-    if seconds >= 120:
-        return f"{seconds / 60:g} minutes"
-    return f"{seconds:g} seconds"
-
-
 def _connection_problem(error: BaseException, limits: Limits) -> Problem:
     causes = _causes(error)
     if any(isinstance(cause, AnswerTooLargeError) for cause in causes):
-        return Problem(None, "Its answer was far too long")
+        return Problem(None, told("model-answer-too-long"))
     if isinstance(error, ModelTimeoutError | TimeoutError) or any(
         isinstance(cause, httpx2.ReadTimeout) for cause in causes
     ):
-        return Problem(None, f"It did not answer within {_duration(limits)}")
+        return Problem(None, told("model-silent", seconds=limits.answer_seconds))
     if any(isinstance(cause, ssl.SSLError) for cause in causes):
         return _NO_MODEL_SERVER
     if any(
         isinstance(cause, httpx2.ConnectError | httpx2.ConnectTimeout)
         for cause in causes
     ):
-        return Problem(
-            "address",
-            "Nothing answers at this address",
-            "Check it, and whether the computer with the model is on.",
-        )
-    return Problem(None, "Its answer broke off before it was complete")
+        return Problem("address", told("nothing-at-model-address"))
+    return Problem(None, told("model-answer-broke-off"))
 
 
 def _key_problem(key: str | None) -> Problem:
     if key:
-        return Problem(
-            "key",
-            "The address does not accept this key",
-            "Check it, or enter another one.",
-        )
-    return Problem("key", "The address asks for a key", "Enter it above.")
+        return Problem("key", told("model-key-refused"))
+    return Problem("key", told("model-key-needed"))
 
 
 def lookup_problem(error: Exception, key: str | None, limits: Limits) -> Problem:
@@ -153,16 +130,8 @@ async def problem_of(
         if (names and connection.model not in names) or "model" in str(
             error.body
         ).lower():
-            return Problem(
-                "model",
-                "The address has no model with this name",
-                "Choose one of its models.",
-            )
+            return Problem("model", told("model-not-at-address"))
         return _NO_MODEL_SERVER
     if isinstance(error, ModelHTTPError):
         return _SERVER_ERROR
-    return Problem(
-        "address",
-        "Its answer could not be read",
-        "Check that the address is the one of a model server.",
-    )
+    return Problem("address", told("model-answer-unreadable"))
