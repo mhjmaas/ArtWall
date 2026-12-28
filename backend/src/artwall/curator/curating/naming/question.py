@@ -4,9 +4,9 @@ language."""
 from __future__ import annotations
 
 from artwall.artworks.origins import FILE
-from artwall.curator.curating.naming.settling import Called
+from artwall.curator.curating.naming.settling import CalledIn
 from artwall.curator.curating.naming.titles import KnownTitle
-from artwall.curator.writing import called as called_language
+from artwall.curator.writing import called
 from artwall.languages.offered import NOT_KNOWN
 
 TITLE = (
@@ -31,29 +31,30 @@ SAVED_WITHOUT = (
 MOST_TITLES = 20
 
 
-def what_to_ask(names: Called, language: str) -> str:
+def what_to_ask(names: CalledIn, language: str) -> str:
     """Return what to ask about the names of a work, or nothing."""
-    parts = []
-    if names.lacks_language:
-        parts.append(LANGUAGE + (WHEN_ANOTHER + TITLE if names.lacks_title else ""))
-    elif names.lacks_title:
+    title, parts = names.title, []
+    if title.lacks_language:
+        parts.append(LANGUAGE + (WHEN_ANOTHER + TITLE if title.lacks_title else ""))
+    elif title.lacks_title:
         parts.append(LACKS_TITLE + TITLE)
     if names.lacks_name_of:
         parts.append(ARTIST)
     return " ".join(parts).format(
-        language=called_language(language),
-        original=names.original,
+        language=called(language),
+        original=title.original,
         artist=names.lacks_name_of,
     )
 
 
-def to_choose_from(names: Called) -> dict[str, object]:
+def to_choose_from(names: CalledIn) -> dict[str, object]:
     """Return the titles that the sources and the file have, when the work lacks one."""
-    if not names.lacks_title or not names.known:
+    title = names.title
+    if not title.lacks_title or not title.known:
         return {}
     # That of the file is always there, however many languages a source has.
-    of_file = [one for one in names.known if one.origin == FILE]
-    of_sources = [one for one in names.known if one.origin != FILE]
+    of_file = [one for one in title.known if one.origin == FILE]
+    of_sources = [one for one in title.known if one.origin != FILE]
     shown = [*of_sources[: MOST_TITLES - len(of_file)], *of_file]
     return {"titles_to_choose_from": [_as_told(one) for one in shown]}
 

@@ -10,7 +10,7 @@ from dataclasses import asdict, fields, replace
 from typing import Any, Literal, get_args
 
 from artwall.artworks.origins import Origin, OriginField, Origins
-from artwall.artworks.record import ArtworkRecord, Candidate, WorkPart
+from artwall.artworks.record import ArtworkRecord, Candidate, StoredPart
 from artwall.artworks.search_text import SearchColumns, search_columns
 from artwall.artworks.texts import Texts
 from artwall.artworks.work_texts import WORK_PARTS, Shown, showing_in
@@ -159,7 +159,7 @@ def record_from_row(
 def detail_from_row(
     row: sqlite3.Row,
     names: WorkNames,
-    texts: Mapping[WorkPart, Texts],
+    texts: Mapping[StoredPart, Texts],
     filter_values: Mapping[str, Mapping[str, str]],
     language: str,
 ) -> ArtworkRecord:

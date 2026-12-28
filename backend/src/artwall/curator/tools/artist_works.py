@@ -23,7 +23,7 @@ from artwall.curator.tools.compared import (
     users_work,
 )
 from artwall.curator.tools.listing import Works, works_in
-from artwall.curator.tools.places import file_names_of
+from artwall.curator.tools.own_titles import own_titles
 from artwall.curator.tools.searching import FoundAnswer, Told
 from artwall.curator.tools.where import GivenWhere, looking
 from artwall.curator.tools.words import Artist
@@ -136,7 +136,7 @@ async def _closest(
             told_at = time.monotonic()
             workbench.doing(told("comparing-with-artist", artist=artist), done, of)
 
-    titles = (record.title, *file_names_of(record))
+    titles = [" ".join(one.words()) for one in own_titles(record)]
     works = likely_first(works, titles, artist, record.year)
     try:
         compared = await compare(

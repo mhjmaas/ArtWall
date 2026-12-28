@@ -12,12 +12,12 @@ import sqlite3
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 
 from artwall.artworks.origins import origin_from, origin_text
-from artwall.artworks.record import ArtworkRecord, WorkPart
+from artwall.artworks.record import ArtworkRecord, StoredPart
 from artwall.artworks.texts import Text, Texts
-from artwall.artworks.work_texts import WORK_PARTS, Shown, shown_of, texts_of
+from artwall.artworks.work_texts import STORED_PARTS, Shown, shown_of, texts_of
 from artwall.catalog.texts.language import shown_language
 
-WorkTexts = Mapping[WorkPart, Texts]
+WorkTexts = Mapping[StoredPart, Texts]
 _COLUMNS = "work, part, language, text, origin, made_from, outdated, kept, from_name"
 _INSERT = f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
@@ -26,7 +26,8 @@ _INSERT = f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, 
 _LACKING = """
 SELECT count(*) FROM artworks WHERE kind = 'art' AND EXISTS (
     SELECT 1 FROM artwork_texts AS one
-    WHERE one.work = number AND one.text <> '' AND one.part <> 'file-title'
+    WHERE one.work = number AND one.text <> ''
+        AND one.part IN ('title', 'description', 'notes')
         AND NOT one.from_name AND NOT one.outdated
         AND NOT EXISTS (
             SELECT 1 FROM artwork_texts AS own
@@ -39,10 +40,10 @@ SELECT count(*) FROM artworks WHERE kind = 'art' AND EXISTS (
 
 def read_texts(
     connection: sqlite3.Connection, numbers: Iterable[int]
-) -> dict[int, dict[WorkPart, dict[str, Text]]]:
+) -> dict[int, dict[StoredPart, dict[str, Text]]]:
     """Return all texts of some works, by their numbers. Each has every detail."""
-    found: dict[int, dict[WorkPart, dict[str, Text]]] = {
-        number: {part: {} for part in WORK_PARTS} for number in numbers
+    found: dict[int, dict[StoredPart, dict[str, Text]]] = {
+        number: {part: {} for part in STORED_PARTS} for number in numbers
     }
     for (
         work,
@@ -106,7 +107,7 @@ def store_texts(
             row
             for number, record in records.items()
             for row in _rows_of(
-                number, {part: texts_of(record, part) for part in WORK_PARTS}
+                number, {part: texts_of(record, part) for part in STORED_PARTS}
             )
         ),
     )
@@ -116,7 +117,7 @@ def update_texts(
     connection: sqlite3.Connection, number: int, record: ArtworkRecord
 ) -> None:
     """Store the texts of a work in place of those that it had."""
-    texts = {part: texts_of(record, part) for part in WORK_PARTS}
+    texts = {part: texts_of(record, part) for part in STORED_PARTS}
     if texts != read_texts(connection, [number])[number]:
         replace_texts(connection, number, texts)
 

@@ -105,13 +105,13 @@ class Given(BaseModel):
     )
     title_language: str | None = Field(
         None,
-        description="With title: the language of the original one, which is that of the"
-        " result, or without a match that of the user's file, as a code such as “de”.",
+        description="The language of the title of the result, or without a match of the"
+        " title in the user's file, as a code such as “de”.",
     )
     artist_name: str | None = Field(
         None,
-        description="Only when Artwall asked for it, or without a match: the name of"
-        " the artist as people write it in the language that you write in.",
+        description="Without a match, or when Artwall asked for it: the name of the"
+        " artist as people write it in the language that you write in.",
     )
     artist_as: str | None = Field(
         None,

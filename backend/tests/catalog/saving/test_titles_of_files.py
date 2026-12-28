@@ -9,7 +9,9 @@ from artwall.artworks.origins import FILE, Origin
 from artwall.artworks.texts import Text
 from artwall.catalog.saving.curation import Curation
 from support.edit_requests import detail, save
+from support.fake_source import Museum
 from support.language_requests import speak
+from support.lookup_requests import find_bedroom
 from support.pictures_to_add import mark
 from support.work_texts import give_texts, stored_texts, titled
 
@@ -85,3 +87,26 @@ def test_a_title_that_a_user_types_over_that_of_the_file_leaves_it_there(
     save(client, {"title": "The Bedroom"})
     assert titled(client) == {"en": "The Bedroom"}
     assert stored_texts(client, "file-title") == {"en": of_file}
+
+
+def test_a_title_that_a_user_takes_over_leaves_that_of_the_file_there(
+    client: TestClient, museum: Museum
+) -> None:
+    """The title that they chose goes on to show, also once the Curator finds the same
+    match again."""
+    of_file = Text("Van Gogh's room", FILE)
+    give_texts(client, "title", en=of_file)
+    found = find_bedroom(client, museum)
+    save(client, {"title": found["title"], "found": {"title": found["reference"]}})
+    assert detail(client)["title"] == "The Bedroom"
+    assert stored_texts(client, "file-title") == {"en": of_file}
+
+    origin = Origin(**detail(client)["origins"]["title"])
+    fields = {"title": ("The Bedroom", origin)}
+    catalog = client.app.state.catalog  # type: ignore[attr-defined]
+    catalog.save_curation(
+        detail(client)["id"], Curation("curated", "Found it.", fields=fields)
+    )
+
+    assert detail(client)["title"] == "The Bedroom"
+    assert of_file.text not in titled(client).values()

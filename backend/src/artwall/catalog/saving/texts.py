@@ -87,7 +87,7 @@ def with_found(record: ArtworkRecord, part: TextField, found: Texts) -> ArtworkR
         texts = with_text(texts, one, text)
     changed = with_shown(texts, record.shown_in, language, words)
     # They came together, so none of them is outdated by another.
-    return with_texts(record, part, {**changed, **others})
+    return _with(record, part, {**changed, **others})
 
 
 def _is_a_users(text: Text | None) -> bool:
@@ -145,15 +145,17 @@ def curated(
                 texts = _without_earlier(texts, now.keys())
         elif is_another and not _has_a_users(record, part):
             texts = {one: _of_earlier(text) for one, text in texts.items()}
-        record = _with(record, part, texts)
+        record = _with(record, part, texts, comes_back=is_another)
     return record
 
 
-def _with(record: ArtworkRecord, part: TextField, texts: Texts) -> ArtworkRecord:
-    """Return a work with new texts of a detail. What its file gives as title is
-    kept."""
+def _with(
+    record: ArtworkRecord, part: TextField, texts: Texts, *, comes_back: bool = False
+) -> ArtworkRecord:
+    """Return a work with new texts of a detail. What its file gives as title is kept
+    apart, and comes back once told so."""
     if part == "title":
-        return with_titles(record, texts)
+        return with_titles(record, texts, comes_back=comes_back)
     return with_texts(record, part, texts)
 
 

@@ -33,10 +33,11 @@ from artwall.curator.curating.naming.question import (
     to_choose_from,
     what_to_ask,
 )
-from artwall.curator.curating.naming.settling import Called
+from artwall.curator.curating.naming.settling import CalledIn
 from artwall.curator.curating.saving.artist_names import WhichArtist
-from artwall.curator.curating.saving.checking import Checked, Work
+from artwall.curator.curating.saving.checking import Checked
 from artwall.curator.curating.saving.given import Given
+from artwall.curator.curating.task_work import Work
 from artwall.curator.curating.texts import plain
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
@@ -95,7 +96,7 @@ class Unsettled:
     in_another_language: str
     """What the Curator wrote in another one, if anything."""
     artist: WhichArtist
-    called: Called
+    called: CalledIn
     """What the work and its artist are called, as far as that is settled."""
     recognized: Sequence[FoundResult]
     """The results in which Artwall recognized it, while the Curator found no match or

@@ -10,7 +10,7 @@ from dataclasses import replace
 from typing import Any, Literal, NamedTuple, get_args
 
 from artwall.artworks.origins import CURATOR, FILE, USER, Origin, OriginField
-from artwall.artworks.record import ArtworkRecord, WorkPart
+from artwall.artworks.record import ArtworkRecord, StoredPart, WorkPart
 from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import (
     Text,
@@ -21,8 +21,8 @@ from artwall.artworks.texts import (
 from artwall.languages.offered import ENGLISH, NOT_KNOWN, OFFERED
 
 WORK_PARTS: tuple[WorkPart, ...] = get_args(WorkPart)
+STORED_PARTS: tuple[StoredPart, ...] = (*WORK_PARTS, "file-title", "file-name")
 _FIELDS: Mapping[WorkPart, str] = {
-    # By what shows of them in a record.
     "title": "title",
     "description": "description",
     "notes": "curators_notes",
@@ -47,12 +47,12 @@ def shown_of(part: WorkPart, texts: Texts, chosen: str) -> Shown | None:
     return None if language is None else Shown(language, texts[language])
 
 
-def texts_of(record: ArtworkRecord, part: WorkPart) -> Texts:
+def texts_of(record: ArtworkRecord, part: StoredPart) -> Texts:
     """Return every text of a detail. A work that was just scanned only has values, and
     this tells which texts they are."""
     if part in record.texts:
         return record.texts[part]
-    if part not in _FIELDS:
+    if part == "file-title" or part == "file-name":
         return {}
     value: str | None = getattr(record, _FIELDS[part])
     given = record.origins.fields.get(part, FILE) if part != "notes" else CURATOR
@@ -66,16 +66,16 @@ def texts_of(record: ArtworkRecord, part: WorkPart) -> Texts:
     return texts
 
 
-def with_texts(record: ArtworkRecord, part: WorkPart, texts: Texts) -> ArtworkRecord:
+def with_texts(record: ArtworkRecord, part: StoredPart, texts: Texts) -> ArtworkRecord:
     """Return a work with these texts of a detail, and with what shows of them."""
-    every = {one: texts_of(record, one) for one in WORK_PARTS}
+    every = {one: texts_of(record, one) for one in STORED_PARTS}
     return _showing(record, {**every, part: texts}, record.shown_in)
 
 
 def showing_in(record: ArtworkRecord, language: str) -> ArtworkRecord:
     """Return a work with what shows of its texts in a language. The names of its
     entries stay in that of the catalog."""
-    every = {one: texts_of(record, one) for one in WORK_PARTS}
+    every = {one: texts_of(record, one) for one in STORED_PARTS}
     return _showing(record, every, language)
 
 
@@ -131,9 +131,9 @@ def lacks(record: ArtworkRecord, part: WorkPart) -> bool:
 
 
 def _showing(
-    record: ArtworkRecord, texts: Mapping[WorkPart, Texts], language: str
+    record: ArtworkRecord, texts: Mapping[StoredPart, Texts], language: str
 ) -> ArtworkRecord:
-    shown = {part: shown_of(part, texts[part], language) for part in _FIELDS}
+    shown = {part: shown_of(part, texts[part], language) for part in WORK_PARTS}
     values: dict[str, Any] = {
         _FIELDS[part]: None if one is None else one.text.text or None
         for part, one in shown.items()

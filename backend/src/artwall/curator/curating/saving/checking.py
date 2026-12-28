@@ -9,10 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.artworks.record import ArtworkRecord, Candidate
+from artwall.artworks.record import Candidate
 from artwall.artworks.starter_lists import ListName
-from artwall.catalog.lists.store import Lists
-from artwall.catalog.saving.choices import Choices
 from artwall.catalog.saving.curation import CURATOR, Curation, Suggested, Value
 from artwall.catalog.saving.what_stays import Curated
 from artwall.curator.curating.choosing import (
@@ -24,7 +22,7 @@ from artwall.curator.curating.choosing import (
 )
 from artwall.curator.curating.matching.match import Match, match_of
 from artwall.curator.curating.matching.results import candidate, considered_in
-from artwall.curator.curating.naming.settling import Called, settle_names
+from artwall.curator.curating.naming.settling import CalledIn, GivenNames, settle_names
 from artwall.curator.curating.saving.artist_names import WhichArtist, which_artist
 from artwall.curator.curating.saving.description import described
 from artwall.curator.curating.saving.given import MAX_NOTES, MOST_CONSIDERED, Given
@@ -33,6 +31,7 @@ from artwall.curator.curating.staying import (
     about_those_that_stay,
     may_change,
 )
+from artwall.curator.curating.task_work import Work
 from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
@@ -57,24 +56,6 @@ MOST_NEW = 5
 
 
 @dataclass(frozen=True)
-class Work:
-    """The work that is saved, and what its task may do."""
-
-    known: ArtworkRecord
-    """As the Curator may know it."""
-    stored: ArtworkRecord
-    """As it is stored. What the user has decides what stays, also what the Curator may
-    not know."""
-    choices: Choices
-    lists: Lists
-
-    @property
-    def is_looked_up(self) -> bool:
-        """Whether the Curator is to look for its details in the sources."""
-        return "details" in self.choices.parts
-
-
-@dataclass(frozen=True)
 class Checked:
     """What of the details can be saved."""
 
@@ -82,7 +63,7 @@ class Checked:
     """Without what Artwall tells below the notes."""
     match: Match | None
     artist: WhichArtist
-    called: Called = field(default_factory=Called)
+    called: CalledIn = field(default_factory=CalledIn)
     """What the work and its artist are called in the language of the task."""
     changes: list[str] = field(default_factory=list)
     """What Artwall left out, changed, or added, for the Curator."""
@@ -102,6 +83,12 @@ async def match_in(workbench: Workbench, work: Work, given: Given) -> Match | No
         raise RefusedError(NOT_ACCEPTED, NO_RESULT)
     return await match_of(
         workbench, work.known, work.stored, given.result, work.choices
+    )
+
+
+def _given_names(given: Given) -> GivenNames:
+    return GivenNames(
+        given.title or "", given.title_language or "", given.artist_name or ""
     )
 
 
@@ -164,13 +151,7 @@ class _Checking:
         )
         self._tell_what_stays({*fields}, tags, collections, changing)
         called = await settle_names(
-            self.workbench,
-            work.known,
-            work.stored,
-            work.choices,
-            given,
-            match,
-            curation,
+            self.workbench, work, _given_names(given), match, curation
         )
         curation = replace(curation, settled=called.settled)
         return Checked(curation, match, artist, called, self.changes)

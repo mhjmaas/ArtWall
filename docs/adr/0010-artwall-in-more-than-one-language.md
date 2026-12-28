@@ -143,9 +143,10 @@ The Curator writes in the chosen language alone, and not in English as well, bec
 
 - Titles that a source, the file, or a user gave count in every language. So "De Nachtwacht" matches "The Night Watch" by the title alone when the source has both.
 - One that only the Curator translated counts as another title, so the pictures have to tell. It may be searched with, because a search proves nothing. This follows the origin that is stored with each title, so it holds after a restart, and for a title that a user takes over from another work.
-- A picture that is added gets a file name from its title. When that is the Curator's, Artwall notes it, or the name of the file would count as a title that somebody gave. That note goes when the catalog is started over, and then the name of the file is all that is known.
+- A picture that is added gets a file name from its title. When that is the Curator's, Artwall notes it (`file-name` in `artwork_texts`), or the name of the file would count as a title that somebody gave. From then on, the words of the translation in a file name prove nothing, also when the work gets another title or artist, when the file gets another name, and when its name had no room for all of the title. A name counts again when at least half of the words of a title in it are not from the translation, so "Snow at Louveciennes" is still itself. The price is that such a file with a very similar name of its own needs the pictures. That note goes when the catalog is started over, and then the name of the file is all that is known.
 - What a user types counts, also when it is the same as what the Curator said.
-- An artist is compared by every name but those that only the Curator gave.
+- An artist is compared by every name but those that only the Curator gave. That is the safer side: a wrong name would make a work by somebody else count as one by this artist.
+- `curator/tools/own_titles.py` is the one place that decides which titles count, for everything that compares them.
 
 The price is that a model that sees no pictures misses a work whose title is only the same in translation, unless Artwall recognizes the picture.
 

@@ -19,7 +19,7 @@ from artwall.artworks.artists.one_artist import (
     names_given,
     names_of_one,
     typed_apart,
-    with_name_by_curator,
+    with_name_translated,
     with_names_told,
 )
 from artwall.artworks.artists.told import ToldArtist
@@ -41,7 +41,7 @@ from artwall.catalog.texts.language import shown_language
 from artwall.core.text import tidy_name
 
 
-class Settled(NamedTuple):
+class SettledArtist(NamedTuple):
     """The artist of a work, after what a source told about them was kept."""
 
     name: str
@@ -58,7 +58,7 @@ def settle_artist(
     told: ToldArtist,
     *,
     chosen_by_user: bool = False,
-) -> Settled:
+) -> SettledArtist:
     """Keep the names of a source for the artist of a work, which was just saved with
     this name, and make everybody who turns out to be the same artist one with them.
 
@@ -72,24 +72,24 @@ def settle_artist(
     artist, gave_the_artist = _artist_of_work(connection, artwork_id, told.origin)
     is_another = are_two(artist.wikidata_id, told.wikidata_id)
     if is_another and not told.is_certain:
-        return Settled(artist.shown)
+        return SettledArtist(artist.shown)
     is_the_same = is_told_artist(artist.keys, told) or (
         told.is_certain and _has_id(artist, told.wikidata_id)
     )
     if is_another or not is_the_same:
         is_its_name = name_key(name) in _keys_of(told.names.values())
         if not gave_the_artist or not (is_another or is_its_name):
-            return Settled(artist.shown)
+            return SettledArtist(artist.shown)
         artist = _with_artist_of_its_own(connection, artwork_id, artist, told)
     elif _is_in_doubt(artist, told):
-        return Settled(artist.shown)
+        return SettledArtist(artist.shown)
     showed = [artist.shown]
     others = _others_who_are_the_same(connection, artist, told)
     artist = _learned(
         connection,
         artist,
         told,
-        gave_the_artist=gave_the_artist or told.goes_before_file,
+        gave_the_artist=gave_the_artist or bool(told.found_by),
     )
     for one in others:
         other = read_artist(connection, one)
@@ -102,7 +102,7 @@ def settle_artist(
         names = names_of_one(stays.names, goes.names, shown_language(connection))
         artist = make_one(connection, stays, goes, names)
         showed.append(other.shown)
-    return Settled(artist.shown, each_once(showed, artist.shown))
+    return SettledArtist(artist.shown, each_once(showed, artist.shown))
 
 
 def keep_name_by_curator(
@@ -117,7 +117,7 @@ def keep_name_by_curator(
     artist = read_artist(connection, artist_id)
     if _called(connection, name_key(name)).keys() - {artist_id}:
         return artist.shown
-    names = with_name_by_curator(artist.names, language, tidy_name(name))
+    names = with_name_translated(artist.names, language, tidy_name(name))
     return store_artist(connection, artist_id, names, artist.wikidata_id, []).shown
 
 

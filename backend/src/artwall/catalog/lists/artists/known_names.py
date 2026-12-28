@@ -5,12 +5,13 @@ from __future__ import annotations
 import sqlite3
 from dataclasses import replace
 
+from artwall.artworks.artists.one_artist import given_by_others
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import Texts
+from artwall.catalog.lists.artists.stored import read_artist
 from artwall.catalog.lists.ids import find_one
-from artwall.catalog.lists.texts import read_texts
 from artwall.languages.offered import NOT_KNOWN
 
 
@@ -20,7 +21,7 @@ def names_of_artist(connection: sqlite3.Connection, name: str) -> Texts:
     artist = find_one(connection, "artist", name)
     if artist is None:
         return {}
-    return read_texts(connection, [artist.id])[artist.id].names
+    return read_artist(connection, artist.id).names
 
 
 def with_artist_names(
@@ -35,11 +36,7 @@ def with_artist_names(
     if not record.artist:
         return record
     texts = names_of_artist(connection, record.artist)
-    given = {
-        language: one
-        for language, one in texts.items()
-        if one.text and one.origin.type != "curator"
-    }
+    given = given_by_others(texts)
     by_curator = {name_key(one.text) for one in texts.values()} - {
         name_key(one.text) for one in given.values()
     }

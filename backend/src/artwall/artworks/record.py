@@ -13,9 +13,10 @@ from artwall.artworks.texts import Texts
 from artwall.core.codes import ToldCode
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
-WorkPart = Literal["title", "description", "notes", "file-title"]
-"""The last is what file_titles.py keeps apart, which never shows."""
+WorkPart = Literal["title", "description", "notes"]
 """What of a work can have a text in each language. The notes are the Curator's."""
+StoredPart = WorkPart | Literal["file-title", "file-name"]
+"""What is kept with those, and never shows: file_titles.py tells what for."""
 
 # Both in the order that the filter drawer lists them.
 ArtworkKind = Literal["art", "ai-image", "other"]
@@ -118,7 +119,7 @@ class ArtworkRecord:
     match_not_confirmed: bool = False
     # All texts of the title, the description, and the notes. A work that was just
     # scanned has none of them here: work_texts.texts_of tells what they are then.
-    texts: Mapping[WorkPart, Texts] = field(default_factory=dict)
+    texts: Mapping[StoredPart, Texts] = field(default_factory=dict)
     # The language that those show in.
     shown_in: str = ENGLISH
     # What the Curator wrote, and nothing of Artwall's.

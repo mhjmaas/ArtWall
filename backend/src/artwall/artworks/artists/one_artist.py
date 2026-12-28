@@ -24,10 +24,24 @@ from artwall.languages.offered import ENGLISH, NOT_KNOWN
 Names = dict[str, Text]
 
 
+def given_by_others(names: Texts) -> Names:
+    """Return the names that somebody else than the Curator gave, by language. What only
+    the Curator made of a name never tells who an artist is."""
+    return {
+        language: one
+        for language, one in names.items()
+        if one.text and one.origin.type != "curator"
+    }
+
+
 def names_given(names: Texts) -> list[str]:
-    """Return the names that somebody else than the Curator gave. What only the Curator
-    made of a name never tells who an artist is."""
-    return [one.text for one in names.values() if one.origin.type != "curator"]
+    """Return those names alone."""
+    return [one.text for one in given_by_others(names).values()]
+
+
+def is_users(name: Text | None) -> bool:
+    """Tell whether a user gave a name, if it is there."""
+    return name is not None and bool(name.text) and name.origin.type == "user"
 
 
 def keys_given(names: Texts) -> set[str]:
@@ -52,9 +66,10 @@ def with_name_typed(names: Texts, chosen: str) -> Names:
 def is_told_artist(names: set[str], told: ToldArtist) -> bool:
     """Tell whether an artist with names of these keys has one of those that a source
     tells, however it is written."""
-    if names & {name_key(name) for name in told.names.values()}:
+    theirs = [*told.names.values(), *filter(None, [told.found_by])]
+    if names & {name_key(name) for name in theirs}:
         return True
-    written = {written_out(name) for name in told.names.values()} - {()}
+    written = {written_out(name) for name in theirs} - {()}
     return any(written_out(name) in written for name in names)
 
 
@@ -96,6 +111,10 @@ def with_names_told(
             continue
         if there is None or there.origin.type == "curator":
             kept = with_text(kept, language, Text(name, told.origin))
+    typed = names.get(NOT_KNOWN)
+    if typed is not None and is_users(typed) and ENGLISH not in given_by_others(names):
+        # It showed in English, where that of the source would go before it now.
+        kept = with_text(kept, ENGLISH, typed)
     return _still_showing(names, kept, chosen, is_replaced=gave_the_artist)
 
 
@@ -109,20 +128,24 @@ def names_of_one(ours: Texts, theirs: Texts, chosen: str) -> Names:
     return _still_showing(ours, both, chosen, is_replaced=True)
 
 
-def with_name_by_curator(names: Texts, language: str, name: str) -> Names:
+def with_name_translated(names: Texts, language: str, name: str) -> Names:
     """Return the names of an artist with what the Curator calls them in a language,
     unless somebody else gave a name in it. The very name that they have, of which
-    nobody told the language, turns out to be in this one."""
-    there = names.get(language)
-    if there is not None and there.text and there.origin.type != "curator":
+    nobody told the language, turns out to be in this one.
+
+    A name that a user typed before Artwall kept languages is in any, for all that
+    anybody knows, so nothing takes its place."""
+    given = given_by_others(names)
+    if language in given:
         return dict(names)
-    given = {one: text for one, text in names.items() if text.origin.type != "curator"}
     unknown = given.get(NOT_KNOWN)
     if unknown is not None and name_key(unknown.text) == name_key(name):
         rest = {one: text for one, text in names.items() if one != language}
         return with_language_told(rest, language)
+    if is_users(unknown):
+        return dict(names)
     names = _told_in_english(names, language)
-    given = {one: text for one, text in names.items() if text.origin.type != "curator"}
+    given = given_by_others(names)
     original = language_shown(given, language)
     is_kept = original is not None and name_key(given[original].text) == name_key(name)
     translated = Text(name, CURATOR, made_from=original, kept=is_kept)

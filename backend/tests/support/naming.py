@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Callable
 from contextlib import AbstractContextManager
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 
+from artwall.curator.curating.matching.titles import LONGER_TITLE, OTHER_TITLE
+from artwall.curator.curating.naming import elsewhere
+from artwall.lookup.asking.client import SourceClient
 from support.curating import curated, saving
 from support.curator_runs import artwork_id, mark_folders, only_sources
 from support.edit_requests import detail
 from support.evidence import evidence_of
 from support.fake_source import Answer, Museum
+from support.fake_wikidata import Wikidata
 from support.file_name_requests import switch
 from support.lookup_requests import settings_with_pictures
 from support.paintings import as_file, brushwork
@@ -45,6 +51,21 @@ def set_up(client: TestClient, museum: Museum) -> None:
 
 def allow_wikidata(client: TestClient, on: bool = True) -> None:
     switch_source(client, "Wikidata", on=on)
+
+
+def fail(wikidata: Wikidata, patch: pytest.MonkeyPatch, how: str) -> None:
+    """Have Wikidata answer with errors, or later than the names of a work can wait."""
+    if how == "broken":
+        wikidata.broken = True
+        return
+    patch.setattr(elsewhere, "SECONDS_FOR_NAMES", 0.05)
+    ask = SourceClient.fetch
+
+    async def slowly(*asked: Any, **how_to: Any) -> object:
+        await asyncio.sleep(0.2)
+        return await ask(*asked, **how_to)
+
+    patch.setattr(SourceClient, "fetch", slowly)
 
 
 def switch_source(client: TestClient, name: str, *, on: bool) -> None:
@@ -142,3 +163,34 @@ def titles(client: TestClient, path: str) -> dict[str, tuple[str, str]]:
 def lacks_title(client: TestClient, path: str) -> bool:
     missing: bool = detail(client, path)["texts"]["title"]["missing"]
     return missing
+
+
+# A farm that a museum of the user calls so in either language, by the painter of FARM.
+DUTCH, ENGLISH = "Boerderij in de sneeuw", "Farm in the Snow"
+SIGNAC = "Paul Signac"
+IN_ENGLISH = {"title": ENGLISH, "title_language": "nl", "artist_name": SIGNAC}
+SOURCE = "My museum"
+
+
+def has(museum: Museum, title: str, artist: str = SIGNAC) -> None:
+    """Have the museum of the user find this work, whatever it is asked."""
+    museum.answers["/mine"] = {"data": [a_work(title, artist)]}
+
+
+def is_refused(script: Script) -> bool:
+    """Tell whether a match was refused for its title."""
+    reasons = (OTHER_TITLE, LONGER_TITLE)
+    problems = (str(answer.get("problem", "")) for answer in script.answers)
+    return any(reason in problem for problem in problems for reason in reasons)
+
+
+def translate(client: TestClient, scripts: list[Script], path: str = FARM) -> None:
+    """Have the Curator translate the title of a work, which nothing else has."""
+    run(client, scripts, path, no_match(**IN_ENGLISH))
+    assert titles(client, path)["en"] == (ENGLISH, "translated from nl")
+
+
+def try_to_match(client: TestClient, scripts: list[Script], path: str = FARM) -> Script:
+    """Have the Curator say that the farm of the museum is this work."""
+    script, _ = run(client, scripts, path, matching(SOURCE), no_match())
+    return script

@@ -17,10 +17,12 @@ from support.naming import (
     FARM,
     NIGHT_WATCH,
     SEEROSEN,
+    SOURCE,
     UNNAMED,
     a_work,
     add_source,
     allow_wikidata,
+    has,
     lacks_title,
     matching,
     no_match,
@@ -30,13 +32,6 @@ from support.naming import (
 )
 from support.scripted_model import Script
 from support.work_texts import stored_texts
-
-
-@pytest.fixture
-def night_watch(client: TestClient, museum: Museum) -> None:
-    """What Chicago has of it, which only tells the English title."""
-    museum.answers["/search"] = {"data": [a_work("The Night Watch", "Rembrandt")]}
-    show_work(museum, NIGHT_WATCH)
 
 
 @pytest.mark.usefixtures("night_watch")
@@ -53,6 +48,20 @@ def test_the_item_of_the_match_in_wikidata_goes_first(
     assert detail(client, NIGHT_WATCH)["title"] == "De Nachtwacht"
     assert not lacks_title(client, NIGHT_WATCH)
     assert detail(client, NIGHT_WATCH)["artist"] == "Rembrandt van Rijn"
+
+
+@pytest.mark.usefixtures("source")
+def test_a_source_that_does_not_tell_its_language_costs_no_request(
+    client: TestClient, scripts: list[Script], museum: Museum
+) -> None:
+    """The Curator is to tell it with the first save, for whichever result it is."""
+    has(museum, "Boerderij in de sneeuw")
+    script, _ = run(client, scripts, FARM, matching(SOURCE, title_language="en"))
+
+    assert list(script.answers[0]) == ["saved"]
+    goal = str(script.instructions[0])
+    assert "Always tell as title_language" in goal
+    assert "Without a match, also give artist_name" in goal
 
 
 @pytest.mark.usefixtures("night_watch")

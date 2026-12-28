@@ -64,12 +64,14 @@ DESCRIBE = (
     " add facts of your own. Without a text, leave the description out."
 )
 CALL = (
-    "The work also needs its title in {language}. Artwall takes that from the sources"
-    " when they have one. Without a match, or when the result that you save has its title"
-    " in another language, give title as the label in a museum would have it in"
-    " {language}: a title that a source or the file has, the original one, or a"
-    " translation. Give the language of the original one as title_language. Leave both"
-    " out when the work has no title but the name of a file, such as “IMG 2041”."
+    "The work also needs its title in {language}. Always tell as title_language which"
+    " language the title of the result that you save is in, or without a match the"
+    " title in the user's file. When that is not {language}, give title as well, as the"
+    " label in a museum would have it in {language}: a title that a source or the file"
+    " has, the original one, or a translation. Artwall prefers a title in {language}"
+    " from the sources. Without a match, also give artist_name, if the work has an"
+    " artist. Leave the title out when the work only has the name of a file, such as"
+    " “IMG 2041”."
 )
 FROM_THE_LISTS = (
     "Choose the {parts} from the lists in the request, by what belongs in each entry."

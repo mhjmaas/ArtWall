@@ -69,6 +69,8 @@ def _with_title(record: ArtworkRecord, told: NamedWork | None) -> ArtworkRecord:
     """Return a work with the title that the names of its known files tell, in place of
     that of its file."""
     if told is not None:
-        return with_title_of_file(record, told.title, is_name=False)
+        read = {**record.names_read, "title": told.read_from["title"]}
+        known = with_title_of_file(record, told.title, is_name=False)
+        return replace(known, names_read=read)
     first = title_fallback(record.relative_path) if record.places else ""
     return with_title_of_file(record, first, is_name=True)

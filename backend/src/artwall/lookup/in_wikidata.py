@@ -62,5 +62,5 @@ async def artist_in_wikidata(
         names,
         Origin("source", wikidata.name, link),
         artist_id,
-        goes_before_file=True,
+        found_by=name,
     )

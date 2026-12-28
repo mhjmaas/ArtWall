@@ -28,7 +28,17 @@ from support.fake_wikidata import (
     wikipedia_at,
     work,
 )
-from support.naming import FILES, Opened, set_up
+from support.naming import (
+    ELSEWHERE,
+    FILES,
+    NIGHT_WATCH,
+    SOURCE,
+    Opened,
+    a_work,
+    add_source,
+    set_up,
+    show_work,
+)
 from support.paintings import as_file, brushwork
 from support.scripted_model import Script
 
@@ -98,3 +108,17 @@ def client(opened: Opened, museum: Museum) -> Iterator[TestClient]:
     with opened() as test_client:
         set_up(test_client, museum)
         yield test_client
+
+
+@pytest.fixture
+def source(client: TestClient, museum: Museum) -> None:
+    """A museum of the user, which does not tell the language of its titles."""
+    add_source(client, museum, SOURCE, ELSEWHERE, path="mine")
+    museum.answers["/mine"] = NOTHING
+
+
+@pytest.fixture
+def night_watch(client: TestClient, museum: Museum) -> None:
+    """What Chicago has of it, which only tells the English title."""
+    museum.answers["/search"] = {"data": [a_work("The Night Watch", "Rembrandt")]}
+    show_work(museum, NIGHT_WATCH)

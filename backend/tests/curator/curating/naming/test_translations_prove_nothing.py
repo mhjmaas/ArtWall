@@ -9,7 +9,6 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from artwall.curator.curating.matching.titles import OTHER_TITLE
 from support.curating import details, searching
 from support.curator_runs import artwork_id
 from support.edit_requests import detail, save
@@ -17,14 +16,21 @@ from support.evidence import evidence_of
 from support.fake_source import NOTHING, Museum
 from support.language_requests import speak
 from support.naming import (
+    DUTCH,
     ELSEWHERE,
+    ENGLISH,
     FARM,
+    IN_ENGLISH,
     NIGHT_WATCH,
+    SIGNAC,
+    SOURCE,
     UNNAMED,
     Opened,
     a_work,
     add_source,
     allow_wikidata,
+    has,
+    is_refused,
     matching,
     no_match,
     run,
@@ -32,45 +38,10 @@ from support.naming import (
     show_work,
     switch_source,
     titles,
+    translate,
+    try_to_match,
 )
-from support.paintings import as_file, brushwork
-from support.pictures_to_add import saved, sent
 from support.scripted_model import Script
-
-DUTCH, ENGLISH = "Boerderij in de sneeuw", "Farm in the Snow"
-SIGNAC = "Paul Signac"
-IN_ENGLISH = {"title": ENGLISH, "title_language": "nl", "artist_name": SIGNAC}
-SOURCE = "My museum"
-
-
-@pytest.fixture
-def source(client: TestClient, museum: Museum) -> None:
-    """A museum with another farm in the snow by the same artist, which it calls so in
-    either language."""
-    add_source(client, museum, SOURCE, ELSEWHERE, path="mine")
-    museum.answers["/mine"] = NOTHING
-
-
-def has(museum: Museum, title: str) -> None:
-    museum.answers["/mine"] = {"data": [a_work(title, SIGNAC)]}
-
-
-def is_refused(script: Script) -> bool:
-    return any(
-        OTHER_TITLE in str(answer.get("problem", "")) for answer in script.answers
-    )
-
-
-def translate(client: TestClient, scripts: list[Script], path: str = FARM) -> None:
-    """Have the Curator translate the title of a work, which nothing else has."""
-    run(client, scripts, path, no_match(**IN_ENGLISH))
-    assert titles(client, path)["en"] == (ENGLISH, "translated from nl")
-
-
-def try_to_match(client: TestClient, scripts: list[Script], path: str = FARM) -> Script:
-    """Have the Curator say that the farm of the museum is this work."""
-    script, _ = run(client, scripts, path, matching(SOURCE), no_match())
-    return script
 
 
 @pytest.mark.usefixtures("source")
@@ -209,31 +180,3 @@ def test_a_translation_of_a_match_does_not_prove_another_one(
     museum.answers["/mine"] = {"data": [a_work("De schutters", "Rembrandt", 2)]}
 
     assert is_refused(try_to_match(client, scripts, NIGHT_WATCH))
-
-
-@pytest.mark.parametrize("who", ["the Curator", "a user", "a user, later"])
-@pytest.mark.usefixtures("source")
-def test_the_name_of_a_file_that_artwall_gave_after_such_a_title(
-    client: TestClient, scripts: list[Script], museum: Museum, who: str
-) -> None:
-    """A picture is added with the details of the farm, so its file is called after the
-    title that the Curator made. It goes on to prove nothing once that title is gone."""
-    translate(client, scripts)
-    farm = artwork_id(client, FARM.rpartition("/")[2])
-    details_of = {"title": ENGLISH, "artist": SIGNAC}
-    found = {} if who == "a user" else {"found": {"title": farm, "artist": farm}}
-    picture = as_file(brushwork(20))
-    waiting = sent(client, picture)["id"]
-    added = saved(client, waiting, "Seascapes", **details_of, **found)
-    path = added["artwork"]["relative_path"]
-    assert path == f"Seascapes/{SIGNAC} - {ENGLISH}.jpg"
-    if who != "a user":
-        save(client, {"title": "Winter"}, path)
-        assert ENGLISH not in [title for title, _ in titles(client, path).values()]
-    if who == "a user, later":
-        save(client, {"title": ENGLISH}, path)
-    has(museum, ENGLISH)
-
-    script = try_to_match(client, scripts, path)
-
-    assert is_refused(script) == (who == "the Curator")

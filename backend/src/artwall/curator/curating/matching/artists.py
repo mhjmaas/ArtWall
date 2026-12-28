@@ -16,7 +16,7 @@ from artwall.artworks.artists.names import (
 )
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.words import has_word, share_most, words_of
-from artwall.curator.tools.places import file_names_of
+from artwall.curator.tools.own_titles import own_titles
 from artwall.lookup.results.result import SourceResult
 
 
@@ -24,8 +24,9 @@ def names_another_artist(record: ArtworkRecord, result: SourceResult) -> bool:
     """Tell whether a result is by another artist than the user's work. When nothing
     tells who made the work, nothing is another artist, and neither is a result without
     one. A result that gave the work its artist before is by that artist, although the
-    art can spell the name in another way. What stands in the place of the artist in the name of a file can be a title, so
-    it tells nothing when that is the title of the result."""
+    art can spell the name in another way. What stands in the place of the artist in the
+    name of a file can be a title, so it tells nothing when that is the title of the
+    result."""
     if not result.artist or is_by(record, result) or _gave_the_artist(record, result):
         return False
     if told_artists(record):
@@ -65,9 +66,11 @@ def is_by(record: ArtworkRecord, result: SourceResult) -> bool:
     if told or says_somebody_else(result.artist):
         return False
     # Without the artist that the name tells, who can be a relative.
-    rest = [one.title for one in named] or file_names_of(record)
-    in_files = words_of(" ".join(rest))
-    return any(_is_in(in_files, name) for name in theirs)
+    own = [one for one in own_titles(record) if one.is_file_name]
+    rest = {word for one in own for word in one.words()}
+    if named:
+        rest &= {word for one in named for word in words_of(one.title)}
+    return any(_is_in(rest, name) for name in theirs)
 
 
 def _is_in(in_files: set[str], artist: str) -> bool:

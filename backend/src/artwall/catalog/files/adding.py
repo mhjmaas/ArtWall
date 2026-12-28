@@ -13,7 +13,7 @@ from pathlib import Path
 
 from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
-from artwall.artworks.file_titles import with_name_by_curator
+from artwall.artworks.file_titles import with_name_noted
 from artwall.artworks.origins import FILE
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
 from artwall.artworks.work_texts import showing_in
@@ -166,8 +166,7 @@ def _with_folder_marked(
             raise HoldsNotChosenError
         if holds is not None and holds != marks.get(file.folder):
             set_mark(connection, file.folder, holds)
-            # Files that are missing from it get the mark too.
-            apply_folder_marks(connection)
+            apply_folder_marks(connection)  # Also to files that are missing from it.
             tidy(connection)
     elif holds not in (None, mark) and not has_kind:
         return replace(edit, changes={**edit.changes, "kind": holds})
@@ -188,8 +187,7 @@ def _hang(
     edit: ArtworkEdit,
     returning: KnownWork | None,
 ) -> tuple[str, tuple[str, ...]]:
-    """Add the work with its file under this name. Return its Artwork ID, and the names of
-    the artists whom that made one."""
+    """Add the work under this name. Return its ID, and the artists who are one now."""
     if returning is None:
         work, said_one = _hang_new(connection, file, name, edit), ()
     else:
@@ -224,7 +222,7 @@ def _hang_new(
         shown_in=edit.language or shown_language(connection),
     )
     changed = with_changes(work, spelled_as_listed(connection, work, edit))
-    work = with_name_by_curator(finished(changed))
+    work = with_name_noted(finished(changed))
     for tag in work.tags:
         if tag not in work.origins.tags:
             add_entry(
@@ -253,7 +251,7 @@ def _hang_again(
         work = with_changes(before, spelled_as_listed(connection, before, edit))
         is_changed = work != before
         work, said_one = with_same_artist(connection, work, edit)
-        return with_name_by_curator(finished(work) if is_changed else before)
+        return with_name_noted(finished(work) if is_changed else before)
 
     work = bring_back(connection, file.described_as(name), change)
     marks = {place.mark for place in read_places(connection, [work.id])[work.id]}
