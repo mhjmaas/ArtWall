@@ -4,6 +4,7 @@ import { messages as folderMessages } from "@/features/folders/messages";
 import { useFolders } from "@/features/folders/useFolders";
 import CurateMore from "@/features/curator/CurateMore";
 import ModelPanel from "@/features/curator/ModelPanel";
+import { messages as curatorMessages } from "@/features/curator/language/messages";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
 import LogPanel from "@/features/curator/LogPanel";
 import { useCuratorLog } from "@/features/curator/useCuratorLog";
@@ -100,6 +101,7 @@ export default function SetupScreen({
 }: SetupScreenProps) {
   const shared = useMessages(sharedMessages);
   const frameWords = useMessages(frameMessages);
+  const curatorWords = useMessages(curatorMessages);
   const folderWords = useMessages(folderMessages);
   const startOverWords = useMessages(startOverMessages);
   const listWords = useMessages(listMessages);
@@ -169,18 +171,22 @@ export default function SetupScreen({
         },
         {
           id: MODEL_PART,
-          name: "Curator’s model",
-          note: model ? (model.connected ? model.model : "Not connected") : "",
-          title: "The Curator’s model",
-          hint: "On a computer of your own or an online service. It has to work with the OpenAI format.",
+          name: curatorWords.model.name,
+          note: model
+            ? model.connected
+              ? model.model
+              : curatorWords.model.notConnected
+            : "",
+          title: curatorWords.model.title,
+          hint: curatorWords.model.hint,
           content: <ModelPanel state={curatorModel} />,
         },
         {
           id: "log",
-          name: "Curator’s log",
-          note: log ? (log.on ? "On, the last 100 tasks" : "Off") : "",
-          title: "Curator’s log",
-          hint: "Everything the Curator and its model said and did, step by step. It stays on this computer.",
+          name: curatorWords.log.name,
+          note: log ? (log.on ? curatorWords.log.on : curatorWords.log.off) : "",
+          title: curatorWords.log.title,
+          hint: curatorWords.log.hint,
           content: <LogPanel state={curatorLog} />,
         },
         {

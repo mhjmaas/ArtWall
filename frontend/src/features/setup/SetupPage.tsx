@@ -4,14 +4,17 @@ import LeaveQuestion from "@/components/LeaveQuestion";
 import Logo from "@/components/Logo";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useMessages } from "@/hooks/useMessages";
 import { useRoomForCardFoot } from "@/hooks/useRoomForCardFoot";
 import { usePageKeys } from "@/lib/keyboard";
+import { sharedMessages } from "@/lib/language/messages";
 import { followInPage } from "@/lib/navigation/routing";
 import {
   SETUP_START,
   type SetupPlace,
   type SetupWays,
 } from "@/lib/navigation/setupPlace";
+import { messages } from "./messages";
 import type { SetupPart } from "./parts";
 import SetupCard from "./SetupCard";
 import SetupMenu from "./SetupMenu";
@@ -53,6 +56,8 @@ export default function SetupPage({
   back,
   onClose,
 }: SetupPageProps) {
+  const { forms } = useMessages(sharedMessages);
+  const words = useMessages(messages);
   const wide = useMediaQuery(BESIDE);
   const part =
     parts.find(({ id }) => id === place.part) ?? (wide ? parts[0] : null);
@@ -155,12 +160,10 @@ export default function SetupPage({
           ) : (
             <p role="status" className="edit-count">
               {guard.waiting
-                ? "Saving…"
+                ? forms.saving
                 : !work &&
                   (part?.told ?? (
-                    <span className="max-sm:sr-only">
-                      Changes are saved as you make them.
-                    </span>
+                    <span className="max-sm:sr-only">{words.savedAsMade}</span>
                   ))}
             </p>
           )}
@@ -186,7 +189,7 @@ export default function SetupPage({
             beside={wide}
             up={
               goUp && {
-                name: level?.up ?? "Settings",
+                name: level?.up ?? words.name,
                 busy: busy === UP,
                 go: goUp,
               }

@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Body, HTTPException
+from fastapi import APIRouter, Body
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.catalog.store import Catalog
+from artwall.core.codes import refused
 from artwall.core.form_input import validated
-from artwall.curator.exceptions import NO_MODEL, NoModelError
+from artwall.curator.exceptions import NoModelError
 from artwall.curator.queue.runner import CuratorQueue
 from artwall.first_setup.only_picture import added_to
 from artwall.first_setup.schemas import StepInput
@@ -41,7 +42,7 @@ def create_first_setup_router(
         try:
             tried = await queue.try_few(TRIED)
         except NoModelError as error:
-            raise HTTPException(409, NO_MODEL) from error
+            raise refused(409, "no-model") from error
         return _shown(await run_in_threadpool(store.tried, tried))
 
     @router.post("/finish")

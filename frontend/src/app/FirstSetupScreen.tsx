@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError, reasonOf } from "@/lib/requestErrors";
 import PassingFrames from "@/components/PassingFrames";
 import Logo from "@/components/Logo";
 import { askQueue } from "@/features/curator/queueApi";
@@ -8,19 +8,23 @@ import {
   useFilePicker,
   type StartAdding,
 } from "@/features/adding/useFilePicker";
+import { messages as curatorMessages } from "@/features/curator/language/messages";
 import { useCuratorModel } from "@/features/curator/useCuratorModel";
-import ListsPanel, { type ProposalWords } from "@/features/lists/ListsPanel";
+import ListsPanel from "@/features/lists/ListsPanel";
+import { messages as listMessages } from "@/features/lists/messages";
 import { useProposing } from "@/features/lists/useProposing";
 import FrameStep from "@/features/frames/FrameStep";
 import { messages as frameMessages } from "@/features/frames/messages";
 import type { Frames } from "@/hooks/useFrames";
 import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import FirstSetupPage from "@/features/first-setup/FirstSetupPage";
 import SourcesStep from "@/features/lookup/sources/SourcesStep";
 import ScanProgress from "@/features/first-setup/ScanProgress";
 import FirstPicture from "@/features/first-setup/FirstPicture";
 import StepPanel from "@/features/first-setup/StepPanel";
 import type { Step } from "@/features/first-setup/api";
+import { messages } from "@/features/first-setup/messages";
 import { stepWords } from "@/features/first-setup/stepWords";
 import { useArtFound } from "@/features/first-setup/useArtFound";
 import { useFirstScan } from "@/features/first-setup/useFirstScan";
@@ -58,12 +62,6 @@ const NUMBERS: Record<Exclude<Step, "tried">, number> = {
   ready: 6,
 };
 
-const FIRST_WORDS: ProposalWords = {
-  offer: "Let the Curator suggest lists",
-  stop: "Stop, and use the starter lists",
-  keep: "Use the starter lists",
-};
-
 /** The first-time setup, one step at a time, with the panels of Settings. */
 export default function FirstSetupScreen({
   setup,
@@ -73,14 +71,18 @@ export default function FirstSetupScreen({
   addInStep,
   addAtEnd,
 }: FirstSetupScreenProps) {
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages);
   const frameWords = useMessages(frameMessages);
+  const listWords = useMessages(listMessages);
+  const curatorWords = useMessages(curatorMessages);
   const scan = useFirstScan();
   const found = useArtFound(scan);
   const scanning = found?.is === "scanning";
   const snapshot = scan?.snapshot ?? null;
   const curatorModel = useCuratorModel();
   const proposing = useProposing();
-  const [startProblem, setStartProblem] = useState<string | null>(null);
+  const [startProblem, setStartProblem] = useState<Error | null>(null);
   const [starting, setStarting] = useState(false);
   // The Frame was opened while the first scan went on, so the model after it leads
   // back to that.
@@ -112,18 +114,20 @@ export default function FirstSetupScreen({
       () => finishing(onCurating),
       (reason: unknown) => {
         setStarting(false);
-        setStartProblem(reasonOf(reason));
+        setStartProblem(asError(reason));
       },
     );
   };
 
+  const failed = startProblem ?? setup.problem;
+  const problem = failed && reasonOf(failed, shared);
   const needsArt = step === "folders" || step === "ready";
   if (!progress || (needsArt && !found)) {
     // Until it is known which step the user was at, and what that says.
     return (
       <div className="wall-surface first-setup">
         <Logo place="corner" />
-        {setup.problem && <p role="alert">{setup.problem}</p>}
+        {problem && <p role="alert">{progress ? problem : words.notLoaded(problem)}</p>}
       </div>
     );
   }
@@ -133,7 +137,7 @@ export default function FirstSetupScreen({
         ids={progress.tried}
         from={from}
         busy={starting}
-        problem={startProblem ?? setup.problem}
+        problem={problem}
         onContinue={startCurating}
         onChange={() => goTo("folders")}
       />
@@ -182,8 +186,8 @@ export default function FirstSetupScreen({
       const on = scanning || meanwhile ? "folders" : "sources";
       panel = (
         <StepPanel
-          title="The Curator’s model"
-          hint="On a computer of your own or an online service. It has to work with the OpenAI format."
+          title={curatorWords.model.title}
+          hint={curatorWords.model.hint}
         >
           <ModelPanel state={curatorModel} />
         </StepPanel>
@@ -193,10 +197,7 @@ export default function FirstSetupScreen({
     }
     case "sources":
       panel = (
-        <StepPanel
-          title="Sources to search"
-          hint="Searched from top to bottom. You can add others later."
-        >
+        <StepPanel {...words.sources}>
           <SourcesStep hasCurator={model !== null} />
         </StepPanel>
       );
@@ -205,11 +206,11 @@ export default function FirstSetupScreen({
     case "lists":
       panel = (
         // The Curator's suggestion has a heading of its own.
-        <StepPanel title={deciding ? undefined : "What your art is sorted into"}>
+        <StepPanel title={deciding ? undefined : listWords.part.title}>
           <ListsPanel
             canAsk={model !== null}
             proposing={proposing}
-            proposalWords={FIRST_WORDS}
+            proposalWords={words.proposal}
             onUsed={() => goTo("ready")}
           />
         </StepPanel>
@@ -242,18 +243,22 @@ export default function FirstSetupScreen({
       from={from}
       behind={step === "folders" && scanning && <PassingFrames />}
       number={NUMBERS[step]}
-      words={stepWords(step, {
-        hasFrame: frames.favorite !== null,
-        model,
-        // The other steps do not wait until it is known.
-        found: found ?? { is: "art" },
-        pictures: scan?.count ?? null,
-      })}
+      words={stepWords(
+        step,
+        {
+          hasFrame: frames.favorite !== null,
+          hasModel: model !== null,
+          // The other steps do not wait until it is known.
+          found: found ?? { is: "art" },
+          pictures: scan?.count ?? null,
+        },
+        words,
+      )}
       onBack={back && (() => leave(back))}
       onSkip={skip && (() => leave(skip))}
       onNext={next && (() => leave(next))}
       onLater={onLater}
-      problem={startProblem ?? setup.problem}
+      problem={problem}
     >
       {panel}
       {picker.input}

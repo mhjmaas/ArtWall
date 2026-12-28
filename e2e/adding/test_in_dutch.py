@@ -117,7 +117,7 @@ def test_in_dutch_choosing_a_folder_and_adding_leave_no_english(
             "Nieuwe map",
             "Nieuwe map in je kunstmap",
             "Je kunstmap zelf",
-            "Deze werken hangen zonder kopje",
+            "Werken hierin hangen zonder kopje",
             "Geen markering",
             "Mappen in Albums tonen",
             "Annuleren",

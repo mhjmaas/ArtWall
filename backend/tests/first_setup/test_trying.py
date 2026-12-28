@@ -6,6 +6,7 @@ from collections import Counter
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.curating import choosing_each, details
 from support.curator_runs import only_sources
 from support.queue_requests import queue_status, queue_until
@@ -44,6 +45,6 @@ def test_without_a_model_nothing_is_tried(client: TestClient) -> None:
     refused = client.post("/api/first-setup/try")
 
     assert refused.status_code == 409
-    assert refused.json()["detail"] == "Connect the Curator’s model first."
+    assert refused.json()["detail"] == told("no-model")
     assert client.get("/api/first-setup").json()["tried"] == []
     assert queue_status(client)["counts"]["waiting"] == 0

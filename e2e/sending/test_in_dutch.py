@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from playwright.sync_api import Browser, Route, expect
+from playwright.sync_api import Browser, Locator, Route, expect
 
 from pages.frames import button, frames_on, swatch, wall_with_frames
 from pages.language import speak, words_in
@@ -117,6 +117,39 @@ def test_in_dutch_the_choice_between_frames_leaves_no_english(
         expect(page.get_by_role("heading", level=1)).to_have_text(
             "Naar Slaapkamer sturen"
         )
+
+
+def test_in_dutch_the_buttons_have_room_for_their_words(
+    browser: Browser, tmp_path: Path
+) -> None:
+    """On the ledge of a phone, and beside each other in the panel."""
+    with (
+        frames_on("Woonkamer", "Slaapkamer") as (living_room, bedroom),
+        wall_with_frames(browser, tmp_path, living_room, bedroom) as page,
+    ):
+        speak(page, "nl")
+        page.reload(wait_until="domcontentloaded")
+        artwork_link(page, "Beach").click()
+        wait_for_detail(page, "Beach")
+        page.set_viewport_size({"width": 390, "height": 844})
+        send = button(page, "Sturen naar Woonkamer")
+        expect(send).to_have_text("Sturen", use_inner_text=True)
+        assert is_whole(send)
+        page.set_viewport_size({"width": 1440, "height": 900})
+        living_room.refuses = {"send_image"}
+        button(page, "Sturen naar Woonkamer").click()
+        button(page, "Nu sturen").click()
+        again = button(page, "Opnieuw proberen")
+        expect(again).to_be_visible()
+        assert is_whole(again)
+
+
+def is_whole(send: Locator) -> bool:
+    """Tell whether all words on a send button show."""
+    whole: bool = send.locator(".send-words").evaluate(
+        "(words) => words.scrollWidth <= words.clientWidth"
+    )
+    return whole
 
 
 def test_a_mat_from_before_the_update_shows_in_dutch(

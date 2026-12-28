@@ -11,7 +11,7 @@ export const nl: typeof en = {
   isNew: "Een nieuwe map. Die wordt gemaakt als je de afbeelding toevoegt.",
   isEmpty: "Deze map is leeg.",
   artRoot: "Je kunstmap zelf",
-  artRootNote: "Deze werken hangen zonder kopje",
+  artRootNote: "Werken hierin hangen zonder kopje",
   noMark: "Geen markering",
   count: (works) => (works === 0 ? "Leeg" : number(works)),
   find: "Zoek een map",

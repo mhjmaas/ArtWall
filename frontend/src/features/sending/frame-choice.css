@@ -195,8 +195,26 @@
     }
   }
 
-  /* So that "Send" is whole beside all that a phone's ledge holds. */
+  /* So that "Send" is whole beside all that a phone's ledge holds. Where it is longer,
+     the word of the way back goes, on a line of its own that is not seen. */
   @media (width < 48rem) {
+    .detail-ledge:has(.send-split) {
+      grid-template-columns:
+        minmax(42px, max-content) auto
+        minmax(max-content, 1fr);
+    }
+
+    .detail-ledge:has(.send-split) > .button:has(.ledge-back-word) {
+      overflow: clip;
+      flex-wrap: wrap;
+      align-content: flex-start;
+    }
+
+    /* The arrow makes the first line as high as the button. */
+    .detail-ledge:has(.send-split) > .button:has(.ledge-back-word) > svg {
+      margin-block: 13px;
+    }
+
     .detail-ledge .send-split .send-button {
       gap: 8px;
       padding-inline: 9px;

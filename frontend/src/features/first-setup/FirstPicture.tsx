@@ -1,40 +1,39 @@
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages } from "./messages";
 import StepPanel from "./StepPanel";
 
 /** The first step without any art: the two ways to get the first picture. */
 export default function FirstPicture({ onAdd }: { onAdd: () => void }) {
+  const { addPicture } = useMessages(sharedMessages).wall;
+  const { firstPicture, noPictures } = useMessages(messages);
+  const { fromDevice, fromFolder } = firstPicture;
   return (
-    <StepPanel title="Start with your first picture">
+    <StepPanel title={firstPicture.title}>
       <ul className="first-ways">
         <li>
           <div>
-            <h3>From this device</h3>
-            <p>
-              A photo or a picture that you have. You can crop it for your
-              Frame, and say what it is.
-            </p>
+            <h3>{fromDevice.title}</h3>
+            <p>{fromDevice.text}</p>
           </div>
           <button
             type="button"
             className="button button-filled"
             onClick={onAdd}
           >
-            Add a picture
+            {addPicture}
           </button>
         </li>
         <li>
           <div>
-            <h3>From your art folder</h3>
-            <p>
-              Copy your art into it. Artwall notices that by itself, and then
-              you mark the folders here.
-            </p>
+            <h3>{fromFolder.title}</h3>
+            <p>{fromFolder.text}</p>
           </div>
-          <p role="status">No pictures yet</p>
+          <p role="status">{noPictures}</p>
         </li>
       </ul>
       <p className="first-warning">
-        <b>Did you expect art here?</b> Check that the drive with your art is
-        connected before you add anything.
+        <b>{firstPicture.expected}</b> {firstPicture.expectedText}
       </p>
     </StepPanel>
   );

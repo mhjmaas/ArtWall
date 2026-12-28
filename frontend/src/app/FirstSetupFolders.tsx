@@ -1,3 +1,4 @@
+import { messages as addingMessages } from "@/features/adding/language/messages";
 import FileNamesRow from "@/features/file-names/FileNamesRow";
 import FoldersPanel from "@/features/folders/FoldersPanel";
 import { messages } from "@/features/folders/messages";
@@ -17,6 +18,7 @@ export default function FirstSetupFolders({
   snapshot,
   onAddAnother,
 }: FirstSetupFoldersProps) {
+  const { addAnother } = useMessages(addingMessages);
   const { part } = useMessages(messages);
   const folders = useFolders(snapshot);
   return (
@@ -28,7 +30,7 @@ export default function FirstSetupFolders({
           className="text-link mt-2"
           onClick={onAddAnother}
         >
-          Add another picture
+          {addAnother}
         </button>
       )}
       <FileNamesRow />

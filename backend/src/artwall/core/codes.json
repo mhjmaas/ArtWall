@@ -169,6 +169,9 @@
   "folders": {
     "folder-not-there": { "folder": "Albums/Nested" }
   },
+  "curator": {
+    "no-model": {}
+  },
   "sending": {
     "practice-sent": {},
     "now-on-frame": { "frame": "Living Room" },

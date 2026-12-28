@@ -2,8 +2,11 @@ import { useQueue } from "@/features/curator/useQueue";
 import { useFolders } from "@/features/folders/useFolders";
 import ReadyStep from "@/features/first-setup/ReadyStep";
 import type { Step } from "@/features/first-setup/api";
+import { messages } from "@/features/first-setup/messages";
 import { useLists } from "@/features/lists/useLists";
 import { useSourcesInUse } from "@/features/lookup/sources/hooks/useSourcesInUse";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 
 interface FirstSetupReadyProps {
   /** What the user calls the Frame, or null without one. */
@@ -25,21 +28,6 @@ interface FirstSetupReadyProps {
 /** How many works it tries at most, as the server does. */
 const TRIED = 12;
 
-const count = (number: number, one: string, many: string) =>
-  `${number.toLocaleString("en-GB")} ${number === 1 ? one : many}`;
-
-/** What happens next. */
-function textOf(hasModel: boolean, hasArt: boolean): string {
-  if (!hasArt) {
-    return hasModel
-      ? "The Curator starts with the first work of art that you add."
-      : "Add your first picture now, or do it later from the wall.";
-  }
-  return hasModel
-    ? "It works in the background, and you can pause it. What you fill in yourself never changes."
-    : "Without a model, you can edit and look up details yourself.";
-}
-
 /** The last step of the first-time setup, with what the other steps set up. */
 export default function FirstSetupReady({
   frame,
@@ -52,6 +40,10 @@ export default function FirstSetupReady({
   onStart,
   onTry,
 }: FirstSetupReadyProps) {
+  const { addPicture } = useMessages(sharedMessages).wall;
+  const { noPictures, ready } = useMessages(messages);
+  const { parts, next } = ready;
+  const hasModel = model !== null;
   const { folders } = useFolders(snapshot);
   const { lists } = useLists();
   const sources = useSourcesInUse();
@@ -62,45 +54,49 @@ export default function FirstSetupReady({
     <ReadyStep
       rows={[
         {
-          name: "Art",
+          name: parts.art,
           value: onAdd
-            ? "No pictures yet"
-            : folders && count(folders.summary.art, "work", "works"),
+            ? noPictures
+            : folders && ready.works(folders.summary.art),
           onChange: () => onChange("folders"),
         },
         {
-          name: "Frame",
-          value: frame ?? "Not connected",
+          name: parts.frame,
+          value: frame ?? ready.notConnected,
           onChange: () => onChange("frame"),
         },
         {
-          name: "Model",
-          value: model ?? "Not connected",
+          name: parts.model,
+          value: model ?? ready.notConnected,
           onChange: () => onChange("model"),
         },
         {
-          name: "Lists",
+          name: parts.lists,
           value:
             lists &&
-            [
-              count(lists.styles.length, "style", "styles"),
-              count(lists.tags.length, "tag", "tags"),
-              count(lists.collections.length, "collection", "collections"),
-            ].join(", "),
+            ready.lists(
+              lists.styles.length,
+              lists.tags.length,
+              lists.collections.length,
+            ),
           onChange: () => onChange("lists"),
         },
         {
-          name: "Sources",
+          name: parts.sources,
           value:
-            sources &&
-            ([...sources.names, ...(sources.web ? ["web search"] : [])].join(
-              ", ",
-            ) ||
-              "None"),
+            sources && ready.sources(sources.names, sources.web),
           onChange: () => onChange("sources"),
         },
       ]}
-      text={textOf(model !== null, onAdd === null)}
+      text={
+        onAdd
+          ? hasModel
+            ? next.curatorWaits
+            : next.addPicture
+          : hasModel
+            ? next.curates
+            : next.byHand
+      }
     >
       {onAdd ? (
         <>
@@ -110,7 +106,7 @@ export default function FirstSetupReady({
             disabled={busy}
             onClick={onAdd}
           >
-            Add a picture
+            {addPicture}
           </button>
           <button
             type="button"
@@ -118,10 +114,10 @@ export default function FirstSetupReady({
             disabled={busy}
             onClick={onWall}
           >
-            Go to the wall
+            {ready.toWall}
           </button>
         </>
-      ) : model ? (
+      ) : hasModel ? (
         <>
           <button
             type="button"
@@ -129,7 +125,7 @@ export default function FirstSetupReady({
             disabled={busy}
             onClick={onStart}
           >
-            Start curating
+            {ready.start}
           </button>
           {few ? (
             <button
@@ -138,7 +134,7 @@ export default function FirstSetupReady({
               disabled={busy}
               onClick={onTry}
             >
-              Try {count(few, "work", "works")} first
+              {ready.tryFirst(few)}
             </button>
           ) : null}
         </>
@@ -149,7 +145,7 @@ export default function FirstSetupReady({
           disabled={busy}
           onClick={onWall}
         >
-          Go to the wall
+          {ready.toWall}
         </button>
       )}
     </ReadyStep>

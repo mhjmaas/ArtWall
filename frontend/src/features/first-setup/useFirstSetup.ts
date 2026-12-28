@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { reasonOf } from "@/lib/requestErrors";
+import { asError } from "@/lib/requestErrors";
 import {
   finishSetup,
   requestProgress,
@@ -12,8 +12,8 @@ import {
 export interface FirstSetup {
   /** Null until it has loaded. */
   progress: SetupProgress | null;
-  /** Why the last change was not saved. */
-  problem: string | null;
+  /** Why the last change was not saved, or why it could not be loaded. */
+  problem: Error | null;
   /** A change is on its way. */
   busy: boolean;
   /** Go to a step, which is kept for the next visit. */
@@ -27,7 +27,7 @@ export interface FirstSetup {
 /** Load how far the first-time setup is, and keep each change on the server. */
 export function useFirstSetup(): FirstSetup {
   const [progress, setProgress] = useState<SetupProgress | null>(null);
-  const [problem, setProblem] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Error | null>(null);
   const [waiting, setWaiting] = useState(0);
   // Settles once every change before the next one has its answer.
   const lastRef = useRef<Promise<unknown>>(Promise.resolve());
@@ -36,7 +36,7 @@ export function useFirstSetup(): FirstSetup {
     const controller = new AbortController();
     requestProgress(controller.signal).then(setProgress, (reason: unknown) => {
       if (!controller.signal.aborted) {
-        setProblem(`The setup could not be loaded. ${reasonOf(reason)}`);
+        setProblem(asError(reason));
       }
     });
     return () => controller.abort();
@@ -57,7 +57,7 @@ export function useFirstSetup(): FirstSetup {
       setProblem(null);
       return true;
     } catch (reason: unknown) {
-      setProblem(reasonOf(reason));
+      setProblem(asError(reason));
       return false;
     } finally {
       setWaiting((count) => count - 1);

@@ -30,6 +30,7 @@ export const codes: CodeWords = {
     "after-not-accepted": "The wall has changed since it was loaded.",
     "collections-not-accepted": "Artwall does not know this kind of collection.",
   },
+  curator: { "no-model": "Connect the Curator’s model first." },
   thumbnails: {
     "picture-file-missing": "The file of this picture is not there.",
     "thumbnail-not-made": "Artwall cannot make a small copy of this picture.",
