@@ -163,11 +163,13 @@ def _without_earlier(texts: Texts, languages: Collection[str]) -> dict[str, Text
     """Return the texts with those of another match in its languages.
 
     A text of an earlier one that goes before them in every language would hide them, so
-    that goes: an English one, and any when the language of the new one is not
-    known."""
+    that goes: an English one, and any when the language of the new one is not known.
+    That of a file stays, because it is about no match, and nothing else has the words of
+    a sidecar."""
     kept = {language: texts[language] for language in languages}
     for one, other in texts.items():
-        if one not in (*kept, ENGLISH) and set(languages) != {NOT_KNOWN}:
+        hides = one == ENGLISH or set(languages) == {NOT_KNOWN}
+        if one not in kept and (other.origin.type == "file" or not hides):
             kept[one] = _of_earlier(other)
     return kept
 

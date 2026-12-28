@@ -5,14 +5,21 @@ work: a title is never empty while there is one, and what shows is in the record
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
-from typing import Any, NamedTuple, get_args
+from typing import Any, Literal, NamedTuple, get_args
 
 from artwall.artworks.origins import CURATOR, FILE, USER, Origin, OriginField
 from artwall.artworks.record import ArtworkRecord, WorkPart
+from artwall.artworks.sidecar import Sidecar
 from artwall.artworks.text_languages import language_told
-from artwall.artworks.texts import Text, Texts, is_missing, language_shown
+from artwall.artworks.texts import (
+    Text,
+    Texts,
+    is_missing,
+    language_shown,
+    with_languages_told,
+)
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 WORK_PARTS: tuple[WorkPart, ...] = get_args(WorkPart)
@@ -21,7 +28,7 @@ _FIELDS: Mapping[WorkPart, str] = {
     "description": "description",
     "notes": "curators_notes",
 }
-_WITH_ORIGIN: tuple[OriginField, ...] = ("title", "description")
+_WITH_ORIGIN: tuple[Literal["title", "description"], ...] = ("title", "description")
 """The origin of these is with their texts. The notes are always the Curator's."""
 
 
@@ -90,6 +97,24 @@ def with_title_of_file(
     if title:
         titles[NOT_KNOWN] = Text(title, FILE, from_name=is_name)
     return with_texts(record, "title", titles)
+
+
+def in_languages_told(
+    record: ArtworkRecord, sidecars: Sequence[Sidecar]
+) -> ArtworkRecord:
+    """Return a work with its texts from a file in the languages that sidecars tell. Only
+    the same words count: a sidecar can say something else by now than when the work was
+    new, and what the picture tells has no language."""
+    for part in _WITH_ORIGIN:
+
+        def languages_of(text: str, field: str = part) -> list[str]:
+            return [one.language for one in sidecars if getattr(one, field) == text]
+
+        texts = texts_of(record, part)
+        told = with_languages_told(texts, languages_of)
+        if told != texts:
+            record = with_texts(record, part, told)
+    return record
 
 
 def told_by_file(record: ArtworkRecord, name: OriginField) -> bool:

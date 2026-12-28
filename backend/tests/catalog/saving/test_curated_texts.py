@@ -238,6 +238,28 @@ def test_a_new_match_shows_when_nobody_knows_the_language_of_its_title(
     assert titled(client) == {"und": "Nachtwacht"}
 
 
+@pytest.mark.parametrize("language_told", ["en", "nl"])
+@pytest.mark.parametrize("title", ["Slaapkamer", "Bedroom"])
+def test_a_match_never_drops_a_title_that_a_sidecar_tells_in_another_language(
+    client: TestClient, language_told: str, title: str
+) -> None:
+    """It goes on to show where it did, also before a title of the match whose language
+    nobody knows. Nothing else has the words of a sidecar."""
+    of_file = Text("Van Gogh's room", FILE)
+    give_texts(client, "title", **{language_told: of_file})
+    matches = {
+        "Slaapkamer": Origin("source", "Wikipedia", "https://de.wikipedia.org/wiki/S"),
+        "Bedroom": OWN_SOURCE,
+    }
+
+    work = curate(client, matched(title, matches[title]))
+
+    assert stored_texts(client, "title")[language_told] == of_file
+    assert title in titled(client).values()
+    if language_told == "en":
+        assert work["title"] == of_file.text
+
+
 def test_its_reasons_are_in_the_language_in_which_it_wrote_them(
     client: TestClient,
 ) -> None:

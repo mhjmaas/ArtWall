@@ -22,10 +22,12 @@ from artwall.core.codes import ToldCode
 ArtworkTable = Literal["artworks", "missing_artworks"]
 ARTWORK_TABLES: tuple[ArtworkTable, ...] = get_args(ArtworkTable)
 # What a record has and the row of the artwork does not: its files, its texts, and the
-# names of its entries, which are in tables of their own.
-_IN_OTHER_TABLES = frozenset(
+# names of its entries, which are in tables of their own, and its sidecars, which the
+# catalog does not keep.
+_NOT_IN_ROW = frozenset(
     {
         "places",
+        "sidecars",
         "title",
         "description",
         "curators_notes",
@@ -44,7 +46,7 @@ _IN_OTHER_TABLES = frozenset(
 # order, and their paths to search in.
 ARTWORK_COLUMNS = (
     "number",
-    *(one.name for one in fields(ArtworkRecord) if one.name not in _IN_OTHER_TABLES),
+    *(one.name for one in fields(ArtworkRecord) if one.name not in _NOT_IN_ROW),
     *EntriesInRow.__annotations__,
     *SearchColumns.__annotations__,
 )
@@ -111,7 +113,7 @@ def row_from_record(record: ArtworkRecord, entries: EntriesInRow) -> dict[str, A
         **{
             name: value
             for name, value in vars(record).items()
-            if name not in _IN_OTHER_TABLES
+            if name not in _NOT_IN_ROW
         },
         **entries,
         "artwalls_notes": json.dumps(record.artwalls_notes),

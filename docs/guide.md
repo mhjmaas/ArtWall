@@ -7,6 +7,7 @@ How to use each part of Artwall. [How Artwall works](how-it-works.md) tells what
 - [Editing an artwork](#editing-an-artwork)
 - [Marking what your folders hold](#marking-what-your-folders-hold)
 - [Reading file names](#reading-file-names)
+- [Sidecar files](#sidecar-files)
 - [Styles, tags, and collections](#styles-tags-and-collections)
 - [Sources for details](#sources-for-details)
 - [The Curator](#the-curator)
@@ -126,6 +127,28 @@ Switch it on or off with **Read the artist, title and year from file names**, un
 - **Switching it on** also fills in the art that is there already. It only fills in an empty artist or year, and only replaces a title that was the whole file name.
 - **Switching it off** keeps what was read. New art then gets its whole file name as the title.
 - **What you fill in yourself always wins**, and so do the details in a sidecar file or in the picture itself. Only a year in the file name of new art wins over the date in the picture, because that is often when it was scanned.
+
+## Sidecar files
+
+A picture can have its details in a file beside it, with the same name and the ending `.json`: `night-watch.json` for `night-watch.jpg`. Every line is optional:
+
+```json
+{
+  "language": "nl",
+  "title": "De Nachtwacht",
+  "artist": "Rembrandt van Rijn",
+  "year": 1642,
+  "description": "Een schutterij trekt uit.",
+  "tags": ["schutterij", "nacht"],
+  "collections": ["Hollandse meesters"]
+}
+```
+
+Artwall reads the details once, when the picture is new. After that you change them in Artwall.
+
+**`language`** tells which language the title, artist, description, tags, and collections of that file are in, with a code such as `en`, `nl`, or `de`. For `nl-BE`, that is Dutch. It can be a language that Artwall itself is not offered in. Without the line, or with a code that is no language, Artwall does not know the language, and reads the rest all the same.
+
+You can add or correct the line later. The next scan, such as with **Rescan art**, then gives that language to what still has the words of the file. What you, a source, or the Curator filled in stays as it is.
 
 ## Styles, tags, and collections
 

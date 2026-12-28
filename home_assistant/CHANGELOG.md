@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+Added:
+
+- A sidecar file can tell which language it is in, with a line such as `"language": "nl"`. Its
+  title, artist, description, tags, and collections then count as Dutch.
+
 Changed:
 
 - Pressing an artist, style, collection, or tag on an artwork's label now zooms out to the

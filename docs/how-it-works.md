@@ -47,14 +47,14 @@ Identical files are one artwork, by the hash of their content. The catalog keeps
 - **A folder counts every artwork that has a file in it or below it.** An artwork in two folders counts in both, and once in every total. Search finds it by the names and folders of all its files.
 - **A file that changes** while another copy stays the same becomes an artwork of its own. It starts with the same details, and waits for the Curator if the other one does. When all copies change into different files, the one in the first folder keeps the artwork. A path that still has a file was edited, and did not move, unless its whole folder has another place now or nothing else tells where the new file is from.
 - **A file that gets the content of another artwork** becomes a place of that one.
-- **Sidecars** are only read for new art, from the copies in the order of the wall. Each fills in what the ones before it lack.
+- **Sidecars** only give details to new art, from the copies in the order of the wall. Each fills in what the ones before it lack. Of art that is known, a scan only reads [the language](#the-language-of-a-sidecar) in them.
 - **When a file cannot be opened**, the thumbnail, the original, and what is sent to a Frame come from the next copy.
 
 ### Missing works and copies
 
 A work without any file left is missing. It leaves the wall and everything that counts, and the catalog keeps all that is stored about it in a table of its own (`catalog/missing.py`), for as long as it takes.
 
-- **It returns** when a file with the same content is found, at any path. Its sidecar and its file name are not read again, and links to it work.
+- **It returns** when a file with the same content is found, at any path. Its sidecar and its file name give it no details again, but its sidecar can tell their language. Links to it work.
 - **Other art at its path** is new art.
 - **What cannot be told:** a file that was changed while it was away is new art.
 - **A missing copy** is a gone file of a work that has another one. A copy was moved, and is not missing, when the same scan finds a new identical file. But when its old folder is marked AI images or Other, and that wins over the mark of the new one, the old place stays as a missing copy. A missing copy only counts for the mark of its folder, so that no picture becomes art because a drive is not connected. That mark goes with the content of the missing file: when the other copies were edited meanwhile, and a file with the old content is found again, it counts for that one.
@@ -68,7 +68,7 @@ A scan that finds no art at all still fails, as above. Otherwise a drive that is
 Each style, tag, and collection is an entry with a hidden ID (`catalog/lists/`), and everything else points to that: a work has the ID of its style, and a row for each tag and collection, with its origin or that a user took it off. Saved searches have the IDs too.
 
 - **It has a name for each language**, and so has the sentence about what belongs there. What shows is the one in the chosen language, in English, in any other in the order of their codes, or last one whose language is not known. A switch of the language works out again what each entry shows, and writes no work. It is a new snapshot, so everything that is kept for one follows.
-- **A name is understood in any language**, in a form, a file, an address, and from the Curator. With Dutch chosen, the keyword "harbour" gives the tag that shows as "haven". When a name means two entries, the one that has it in the chosen language goes first, then one that shows it for want of another, then one that a user called so before, and then the older one. A new name from a file is in a language that is not known.
+- **A name is understood in any language**, in a form, a file, an address, and from the Curator. With Dutch chosen, the keyword "harbour" gives the tag that shows as "haven". When a name means two entries, the one that has it in the chosen language goes first, then one that shows it for want of another, then one that a user called so before, and then the older one. A new name from a file is in the language that its sidecar tells, or in one that is not known.
 - **Two entries can show the same name**, when that of one is the translation of another. They stay two, and so do their groups on the wall. A work or a saved search never moves from one to the other when it is saved again.
 - **The starter entries** bring their names and sentences in every language. "Bring back the starter lists" adds one only when the list has none of its names.
 - **Renaming** changes only the entry, so it takes as long for one work as for all of them. It changes the name in the chosen language, and the others stay. What belongs there is changed or emptied in one language too.
@@ -99,9 +99,9 @@ The title, the description, and the Curator's notes of a work can have a text in
 - **What a user types** is in the language of the form. The older texts stay, also one whose language is not known, which then no longer shows.
 - **An emptied description** stays empty in that language, and the others stay. A text whose language is not known goes completely. An emptied title shows the next one.
 - **A match brings its title in every language that Artwall offers** (`lookup/in_languages.py`), with one origin. From Wikidata that is the title of the article in Wikipedia, or else the label, and in English always the label. The Rijksmuseum marks the language of its titles. One that is the same in English or another large language is left out, because it can be an original title that nobody translated. There is always at least the title that Artwall shows in the results.
-- **Any other text from a source** has the language of the source: English from WikiArt and the American museums that Artwall brings, and that of the article from Wikipedia. What a file, another source, or a web page tells is in a language that is not known.
+- **Any other text from a source** has the language of the source: English from WikiArt and the American museums that Artwall brings, and that of the article from Wikipedia. What another source or a web page tells is in a language that is not known, and so is what a file tells, unless its sidecar says it.
 - **What the Curator writes** is in English. Once a user typed or emptied a detail in any language, the Curator changes nothing of it (`catalog/saving/texts.py`).
-- **A translation is outdated** when the text that it was made from changes, or when the work gets another match, which its title or its artist tells. What a user typed never is, and neither is what a file told.
+- **A translation is outdated** when the text that it was made from changes, or when the work gets another match, which its title or its artist tells. What a user typed never is, and neither is what a file told. A title of a file in another language stays beside those of a match, and goes on to show where the match has none, also before one whose language is not known.
 - **A work lacks something** in a language when a detail has a text, but none there. An outdated one counts as none, there and in the others, because nothing good can be made from it. So whoever only uses one language never lacks what is outdated. Only art counts, and neither the name of a file nor what a user emptied does. `GET /api/language` tells how many works do, counted once for each snapshot.
 - **They go along** with a changed file, a copy that becomes a work of its own, and a missing work.
 
@@ -110,6 +110,20 @@ A search still looks for the title that shows in English.
 ### Details of new art
 
 The details of new art come from its sidecar file, then from the picture itself, and then from its file name, when names are read (`art_root/file_names.py`). The first scan that finds art, or the first one after an update from an Artwall that did not read names, decides that: it counts the names of the form `Artist - Title (Year)`, and switches it on when there are at least 20 and they are a tenth of all. After that, only a user switches it. Of copies with different names, each detail comes from the first one in the order of the wall that tells it.
+
+#### The language of a sidecar
+
+A sidecar can tell the language of all its texts and names, with a line such as `"language": "nl"`. Only the part before the hyphen counts, and only a code that is a language (`languages/codes.py`): one of two letters, or one of three for a language without a shorter one. Anything else is ignored, which the log tells for new art. What the picture itself or the name of its file tells has no language, also beside a sidecar.
+
+Every scan reads the sidecars, also of works that are known or returned, and gives what came from them the language that they tell now (`catalog/files/sidecars.py`):
+
+- **Only the same words count**, and only while the file is their origin. The catalog can have others, because a sidecar is imported once.
+- **Of a name** nobody knows which file had it first. So a tag, collection, or artist whose name came from any file gets the language of a sidecar that has that name. An entry that has the name from a user, a source, or the starter lists stays as it is.
+- **When sidecars disagree** about the same words, the language that they have stays, as long as one of them tells it.
+- **A text stays** when the work or the entry has another one in that language, or when a user emptied it there.
+- **Without the line**, or without the sidecar, nothing changes.
+
+A scan knows from the list of the files which pictures have a sidecar, and opens nothing for the others.
 
 The marks of folders follow a folder that was renamed or moved, when all its files are found in one other folder that has no mark of its own, also when copies of them are elsewhere. The marks of a folder also stay as long as files of it are missing, or when they still count for a file that moved. When a missing work turns up among other pictures while the rest of its folder is still missing, those pictures do not get its mark. A new copy of a work that is there never carries the mark of a missing one.
 

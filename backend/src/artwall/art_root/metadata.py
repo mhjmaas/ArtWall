@@ -10,6 +10,10 @@ from pathlib import Path
 
 from PIL import Image, IptcImagePlugin
 
+from artwall.artworks.sidecar import Sidecar
+from artwall.languages.codes import language_from
+from artwall.languages.offered import NOT_KNOWN
+
 logger = logging.getLogger(__name__)
 
 EXIF_ORIENTATION = 274
@@ -48,18 +52,6 @@ class ImageMetadata:
     artist: str | None = None
     year: int | None = None
     tags: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
-class SidecarMetadata:
-    """Validated sidecar values; empty values mean no override."""
-
-    title: str | None = None
-    artist: str | None = None
-    year: int | None = None
-    tags: tuple[str, ...] = ()
-    collections: tuple[str, ...] = ()
-    description: str | None = None
 
 
 def _decode_bytes(value: bytes) -> str:
@@ -182,29 +174,32 @@ def _sidecar_year(value: object) -> int | None:
 def _sidecar_list(value: object, field: str) -> tuple[str, ...]:
     if value is None:
         return ()
-    if not isinstance(value, list) or not all(
-        isinstance(item, str) for item in value
-    ):
+    if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ValueError(f"{field} must be an array of strings")
     return tuple(item.strip() for item in value if item.strip())
 
 
-def read_sidecar_metadata(path: Path) -> SidecarMetadata:
-    """Read one sidecar, reporting and ignoring invalid JSON or field types."""
+def read_sidecar(path: Path, problems: int = logging.WARNING) -> Sidecar:
+    """Read one sidecar, reporting and ignoring invalid JSON or field types. A language
+    that is none is ignored by itself. Problems is the level of what is logged."""
     try:
         value = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(value, dict):
             raise ValueError("expected one JSON object")
-        return SidecarMetadata(
+        language = language_from(value.get("language"))
+        if language == NOT_KNOWN and value.get("language") is not None:
+            logger.log(problems, "Ignoring the language of %s, which is none", path)
+        return Sidecar(
             title=_sidecar_text(value.get("title"), "title"),
             artist=_sidecar_text(value.get("artist"), "artist"),
             year=_sidecar_year(value.get("year")),
             tags=_sidecar_list(value.get("tags"), "tags"),
             collections=_sidecar_list(value.get("collections"), "collections"),
             description=_sidecar_text(value.get("description"), "description"),
+            language=language,
         )
     except FileNotFoundError:
-        return SidecarMetadata()
+        return Sidecar()
     except (OSError, ValueError) as error:
-        logger.warning("Ignoring sidecar %s: %s", path, error)
-        return SidecarMetadata()
+        logger.log(problems, "Ignoring sidecar %s: %s", path, error)
+        return Sidecar()

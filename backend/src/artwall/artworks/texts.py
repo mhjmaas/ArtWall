@@ -3,10 +3,10 @@ the others when one changes."""
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 
-from artwall.artworks.origins import USER, Origin
+from artwall.artworks.origins import FILE, USER, Origin
 from artwall.languages.offered import NOT_KNOWN
 from artwall.languages.showing import language_to_show
 
@@ -73,9 +73,36 @@ def with_language_told(texts: Texts, language: str) -> dict[str, Text]:
     there = texts.get(language)
     if NOT_KNOWN not in texts or (there is not None and there.text):
         return dict(texts)
+    return _in_another(texts, NOT_KNOWN, language)
+
+
+def with_languages_told(
+    texts: Texts, languages_of: Callable[[str], Sequence[str]]
+) -> dict[str, Text]:
+    """Return the texts with those from a file in the language that a sidecar tells of
+    these words. Languages_of returns all that sidecars tell of some words, first the one
+    that goes before the others.
+
+    A text that has one of them stays there, so that two sidecars that disagree do not
+    move it with every scan. So does one whose place somebody else's text has, or a user
+    cleared."""
+    told = dict(texts)
+    for language, text in texts.items():
+        languages = languages_of(text.text) if text.origin == FILE else ()
+        if not languages or language in languages or languages[0] in told:
+            continue
+        told = _in_another(told, language, languages[0])
+        # The sidecar says that it is a title, also when the file is called so.
+        told[languages[0]] = replace(text, from_name=False)
+    return told
+
+
+def _in_another(texts: Texts, before: str, language: str) -> dict[str, Text]:
+    """Return the texts with one in another language than before, with what was made
+    from it."""
     return {
-        language if one == NOT_KNOWN else one: replace(text, made_from=language)
-        if text.made_from == NOT_KNOWN
+        language if one == before else one: replace(text, made_from=language)
+        if text.made_from == before
         else text
         for one, text in texts.items()
         if one != language

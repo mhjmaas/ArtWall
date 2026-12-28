@@ -9,7 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple, Protocol
 
-from artwall.art_root.describing import described
+from artwall.art_root.describing import described, sidecars_in_a_language
 from artwall.art_root.file_names import SUPPORTED_EXTENSIONS, title_fallback
 from artwall.art_root.metadata import ImageMetadata, read_image_metadata
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
@@ -78,6 +78,29 @@ def _is_image(path: Path) -> bool:
     return has_image_name(path) and not path.is_symlink() and path.is_file()
 
 
+def _sidecars_beside(
+    folder: Path, names: Iterable[str], art_root: Path
+) -> dict[str, Path]:
+    """Return where the sidecars are of the images in a folder, by the paths of those. It
+    takes the names of all files there, so that nothing is asked of the disk for the
+    images without one."""
+    names = list(names)
+    # Many disks do not tell capitals or forms of accents apart. Reading tells.
+    there = {_alike(name) for name in names if name.casefold().endswith(".json")}
+    if not there:
+        return {}
+    images = (folder / name for name in names if has_image_name(Path(name)))
+    return {
+        normalized_relative_path(image, art_root): sidecar
+        for image in images
+        if _alike((sidecar := image.with_suffix(".json")).name) in there
+    }
+
+
+def _alike(name: str) -> str:
+    return unicodedata.normalize("NFC", name).casefold()
+
+
 def _report_unreadable(error: OSError) -> None:
     # A network share that fails for a moment has not lost the art in the folder, so
     # the scan fails instead of dropping it from the catalog with what the user saved.
@@ -101,7 +124,11 @@ def _walk(directory: Path) -> Iterator[tuple[Path, list[str]]]:
 
 def _iter_image_paths(directory: Path) -> Iterator[Path]:
     for folder, filenames in _walk(directory):
-        yield from filter(_is_image, (folder / name for name in sorted(filenames)))
+        yield from _images_among(folder, filenames)
+
+
+def _images_among(folder: Path, filenames: Iterable[str]) -> Iterator[Path]:
+    return filter(_is_image, (folder / name for name in sorted(filenames)))
 
 
 def find_folders(art_root: Path) -> Iterator[str]:
@@ -181,7 +208,8 @@ def scan_art_root(
     reads_names: Callable[[Sequence[ArtworkRecord]], bool] = lambda records: False,
     admission: Admission | None = None,
 ) -> list[ArtworkRecord]:
-    """Hash images and import sidecars only for newly discovered artwork.
+    """Hash images and import sidecars only for newly discovered artwork. Of the others,
+    a sidecar that tells its language comes along, for what the catalog has from it.
 
     It returns a record for every file, in the order of the wall. Those of identical
     files have the same Artwork ID and details. The match callback returns the ID of
@@ -207,12 +235,15 @@ def scan_art_root(
         )
 
     records: list[ArtworkRecord] = []
-    for path in _iter_image_paths(root):
-        relative_path = normalized_relative_path(path, root)
-        record = _read_record(path, relative_path, reuse, admission)
-        if record is not None:
-            records.append(record)
-        on_progress(len(records))
+    sidecar_paths: dict[str, Path] = {}
+    for folder, filenames in _walk(root):
+        sidecar_paths |= _sidecars_beside(folder, filenames, root)
+        for path in _images_among(folder, filenames):
+            relative_path = normalized_relative_path(path, root)
+            record = _read_record(path, relative_path, reuse, admission)
+            if record is not None:
+                records.append(record)
+            on_progress(len(records))
     if admission is not None:
         records.extend(admission.in_place(records))
 
@@ -220,12 +251,18 @@ def scan_art_root(
     previous_ids = match(records) if match is not None else [None] * len(records)
     names_too = reads_names(records)
     new: dict[str, list[ArtworkRecord]] = {}
+    known: dict[str, list[ArtworkRecord]] = {}
     for record, previous_id in zip(records, previous_ids, strict=True):
-        if previous_id is None:
-            new.setdefault(record.id, []).append(record)
+        copies_of = new if previous_id is None else known
+        copies_of.setdefault(record.id, []).append(record)
     new_art = {
-        artwork_id: described(copies, root, names_too)
+        artwork_id: described(copies, sidecar_paths, names_too)
         for artwork_id, copies in new.items()
+    }
+    in_a_language = {
+        artwork_id: sidecars
+        for artwork_id, copies in known.items()
+        if (sidecars := sidecars_in_a_language(copies, sidecar_paths))
     }
     return [
         replace(
@@ -235,6 +272,8 @@ def scan_art_root(
             modified_at=record.modified_at,
         )
         if record.id in new_art
+        else replace(record, sidecars=in_a_language[record.id])
+        if record.id in in_a_language
         else record
         for record in records
     ]

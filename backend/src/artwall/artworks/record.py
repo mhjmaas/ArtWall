@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from artwall.artworks.origins import OriginField, Origins
 from artwall.artworks.reasons import Reason
+from artwall.artworks.sidecar import Sidecar
 from artwall.artworks.texts import Texts
 from artwall.core.codes import ToldCode
 from artwall.languages.offered import ENGLISH
@@ -130,6 +131,8 @@ class ArtworkRecord:
     names_read: Mapping[OriginField, str] = field(default_factory=dict)
     # All its files, in the order of the wall, with the missing ones last.
     places: tuple[Place, ...] = ()
+    # Those of its files that tell their language, only when it was just scanned.
+    sidecars: tuple[Sidecar, ...] = ()
 
     def as_dict(self) -> dict[str, Any]:
         """Return the JSON-serializable fields that the wall and detail share."""

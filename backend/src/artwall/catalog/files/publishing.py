@@ -7,7 +7,9 @@ from collections.abc import Callable, Sequence
 
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.wall_order import wall_key
+from artwall.artworks.work_texts import in_languages_told
 from artwall.catalog.file_names import NamesToRead
+from artwall.catalog.files.sidecars import follow_sidecars
 from artwall.catalog.files.table import StoredFile, store_files
 from artwall.catalog.folder_marks import (
     apply_folder_marks,
@@ -62,12 +64,13 @@ def publish_scan(
     first: dict[str, ArtworkRecord] = {}
     for record in records:
         first.setdefault(record.id, record)
-    staged = stage_records(
-        connection,
-        first.values(),
-        matches,
-        lambda new: without_removed_names(names.fill_in(new)),
-    )
+
+    def completed(new: ArtworkRecord) -> ArtworkRecord:
+        # First, because a title that a sidecar tells is more than the name of a file.
+        new = in_languages_told(new, new.sidecars)
+        return without_removed_names(names.fill_in(new))
+
+    staged = stage_records(connection, first.values(), matches, completed)
     follow_missing(connection, matches)
     publish_staged_records(connection)
     copy_names(connection, staged.copied)
@@ -75,6 +78,7 @@ def publish_scan(
     ids = EntryIds(connection, find=NamesFromFiles(connection).find)
     store_names(connection, staged.new, ids)
     store_texts(connection, staged.new)
+    follow_sidecars(connection, first.values())
     store_files(connection, [*_present(records), *matches.missing])
     hang_in_order(connection)
     note_commit(connection)
