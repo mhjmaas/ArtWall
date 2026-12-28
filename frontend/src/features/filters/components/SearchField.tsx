@@ -7,6 +7,7 @@ import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { messages } from "@/features/filters/messages";
 import { useElementSize } from "@/hooks/useElementSize";
+import type { FilterCalls } from "@/lib/nameFilters";
 import type { ChangeFilters, FilterState } from "@/lib/wallState";
 
 // As in .search-field and .filter-token.
@@ -21,6 +22,8 @@ const WORDS_SPACE = 88;
 
 interface SearchFieldProps {
   filters: FilterState;
+  /** What those are called that can end in an ID. */
+  called: FilterCalls;
   placeholder: string;
   /** Whether text can be measured. */
   fontsReady: boolean;
@@ -58,6 +61,7 @@ function fittingTokens(active: ActiveFilter[], fieldWidth: number): number {
 /** Search the wall. The filters that are on stand in the field as tokens. */
 export default function SearchField({
   filters,
+  called,
   placeholder,
   fontsReady,
   onFiltersChange,
@@ -71,7 +75,7 @@ export default function SearchField({
   const { width } = useElementSize(field);
   const words = useMessages(messages);
   const { labels } = useMessages(sharedMessages);
-  const active = activeFilterList(filters, labels);
+  const active = activeFilterList(filters, labels, called);
   const fitting = fontsReady ? fittingTokens(active, width) : 0;
   const others = active.length - fitting;
 

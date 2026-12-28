@@ -27,6 +27,7 @@ from support.copies import missing
 from support.edit_requests import USER, detail
 from support.file_name_requests import file_names
 from support.files import file_snapshot
+from support.language_requests import speak
 from support.list_requests import entry, lists, names, saved_search
 from support.lookup_requests import NOWHERE
 from support.queue_requests import queue_status
@@ -139,6 +140,10 @@ def test_every_released_catalog_keeps_what_a_user_did(
             assert detail(client, LENT_OUT)["artist"] == "Anna Moon"
             some = saved_search(client, "By some")["artists"]
             assert some == ["Jan Étienne", "Nobody's artist", "~none"]
+        if structure >= 23:
+            speak(client, "nl")
+            tags = [one for one in lists(client)["tags"] if one["name"] == "haven"]
+            assert [one["combine_into"] for one in tags] == [None, None]
     assert structure_of(data_dir / "catalog.sqlite3") == STRUCTURE_VERSION
     assert (data_dir / COPY_NAME).exists() == (structure < STRUCTURE_VERSION)
     schema.initialize_database(data_dir, data_dir / "new.sqlite3")

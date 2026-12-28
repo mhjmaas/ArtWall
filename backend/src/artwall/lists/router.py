@@ -229,6 +229,19 @@ def create_list_router(store: ListStore, on_changed: Callable[[], None]) -> APIR
         on_changed()
         return lists_payload(lists)
 
+    @router.post("/{list_name}/keep-both")
+    def keep_both_entries(
+        list_name: str, payload: Annotated[dict[str, Any], Body()]
+    ) -> dict[str, Any]:
+        """Keep two entries of the same name apart, and never suggest again to combine
+        them."""
+        which = _list_name(list_name)
+        both = validated(CombineInput, payload)
+        try:
+            return lists_payload(store.keep_both(which, both.id, both.into))
+        except UnknownEntryError as error:
+            raise _unknown(error) from error
+
     @router.delete("/{list_name}/unused")
     def remove_unused_entries(list_name: str) -> dict[str, Any]:
         """Remove every entry of a list that no artwork has."""

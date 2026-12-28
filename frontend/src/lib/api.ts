@@ -5,6 +5,8 @@ import {
   isRecord,
   isStringArray,
 } from "./guards";
+import { isOtherName, type OtherName } from "./nameMatches";
+import type { FilterCalls } from "./nameFilters";
 import { requestAddress } from "./navigation/prefix";
 import { RequestError } from "./requestErrors";
 import { isGroup, type Grouping } from "./wallGroups";
@@ -60,6 +62,8 @@ export interface SectionSummary {
   name: string | null;
   /** That of the name, when it has none in the language of Artwall. */
   language: string | null;
+  /** What tells it apart from another section that has the same name. */
+  other_name: OtherName | null;
   count: number;
 }
 
@@ -73,6 +77,8 @@ export interface SectionList {
   /** The values of filters that are called something else now, by the parameters of an
    * address, such as { tag: { harbour: "haven" } } once Artwall is in Dutch. */
   renamed: Record<string, Record<string, string>>;
+  /** What the values of filters are called that can end in an ID. */
+  called: FilterCalls;
 }
 
 /** Where an artwork hangs on the wall of a catalog snapshot. */
@@ -149,6 +155,7 @@ function isSectionSummary(value: unknown): value is SectionSummary {
     typeof value.key === "string" &&
     isNullableString(value.name) &&
     isNullableString(value.language) &&
+    (value.other_name === null || isOtherName(value.other_name)) &&
     isFiniteNumber(value.count) &&
     value.count > 0
   );
@@ -158,6 +165,12 @@ export const isTextByName = (value: unknown): value is Record<string, string> =>
   isRecord(value) &&
   Object.values(value).every((one) => typeof one === "string");
 
+/** Texts by the parameters of an address, and by what those have. */
+export const isByParameter = (
+  value: unknown,
+): value is Record<string, Record<string, string>> =>
+  isRecord(value) && Object.values(value).every(isTextByName);
+
 function isSectionList(value: unknown): value is SectionList {
   return (
     isRecord(value) &&
@@ -165,8 +178,8 @@ function isSectionList(value: unknown): value is SectionList {
     isGroup(value.group) &&
     Array.isArray(value.sections) &&
     value.sections.every(isSectionSummary) &&
-    isRecord(value.renamed) &&
-    Object.values(value.renamed).every(isTextByName)
+    isByParameter(value.renamed) &&
+    isByParameter(value.called)
   );
 }
 

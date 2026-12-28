@@ -3,8 +3,13 @@
 import type { CollectionOption } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
 import type { StatusFilter } from "@/lib/curation";
-import { filterName, periodName, type Labels } from "@/lib/labels";
-import { filterKey, filterValue, type NameField } from "@/lib/nameFilters";
+import { collectionName, filterName, periodName, type Labels } from "@/lib/labels";
+import {
+  filterKey,
+  nameInFilter,
+  type FilterCalls,
+  type NameField,
+} from "@/lib/nameFilters";
 import { nameKey } from "@/lib/searchText";
 import { folderName, pathLabel } from "@/lib/folderPaths";
 import { sameCollection, type FilterState } from "@/lib/wallState";
@@ -42,12 +47,6 @@ export function selectedNames(filters: FilterState, kind: NamedKind): string[] {
   return filters[NAMED[kind]];
 }
 
-/** What filters by a name that the server lists, or by the works without one. */
-export function valueOf(kind: NamedKind, name: string | null): string {
-  const field = FIELDS[kind];
-  return field ? filterValue(field, name) : (name ?? "");
-}
-
 /** Tell the values of a kind apart. Works without a name have none in it. */
 export function nameId(kind: NamedKind, value: string): string {
   const field = FIELDS[kind];
@@ -56,16 +55,19 @@ export function nameId(kind: NamedKind, value: string): string {
 }
 
 /** What the screen calls a value of a kind. */
-export function shownName(
+function shownName(
   kind: NamedKind,
   value: string,
   labels: Labels,
+  called: FilterCalls,
 ): string {
   const field = FIELDS[kind];
   if (field) {
-    return filterName(field, value, labels);
+    return filterName(field, value, labels, called);
   }
-  return kind === "years" ? periodName(value, labels) : value;
+  return kind === "years"
+    ? periodName(value, labels)
+    : nameInFilter(called, "tag", value);
 }
 
 export function toggleName(
@@ -130,6 +132,10 @@ export function toggleFolder(
   };
 }
 
+/** Tell the collections apart, as addresses do. */
+export const collectionId = ({ source, name }: CollectionOption): string =>
+  `${source}:${name}`;
+
 export function toggleCollection(
   filters: FilterState,
   collection: CollectionOption,
@@ -143,7 +149,7 @@ export function toggleCollection(
     selectedCollections:
       others.length < selectedCollections.length
         ? others
-        : [...selectedCollections, { source: collection.source, name: collection.name }],
+        : [...selectedCollections, collection],
   };
 }
 
@@ -163,17 +169,19 @@ export interface ActiveFilter {
 export function activeFilterList(
   filters: FilterState,
   labels: Labels,
+  called: FilterCalls,
 ): ActiveFilter[] {
-  const collections = filters.selectedCollections.map((collection) => ({
-    kind: "collections" as const,
-    id: `${collection.source}:${collection.name}`,
-    name: collection.name,
-    fullName:
-      collection.source === "saved-search"
-        ? labels.savedSearch(collection.name)
-        : collection.name,
-    without: toggleCollection(filters, collection),
-  }));
+  const collections = filters.selectedCollections.map((collection) => {
+    const name = collectionName(collection, called);
+    return {
+      kind: "collections" as const,
+      id: collectionId(collection),
+      name,
+      fullName:
+        collection.source === "saved-search" ? labels.savedSearch(name) : name,
+      without: toggleCollection(filters, collection),
+    };
+  });
   const folders = filters.selectedFolders.map((folder) => ({
     kind: "folders" as const,
     id: `folder:${folder}`,
@@ -194,7 +202,7 @@ export function activeFilterList(
     : [];
   const named = NAMED_KINDS.flatMap((kind) =>
     selectedNames(filters, kind).map((value) => {
-      const name = shownName(kind, value, labels);
+      const name = shownName(kind, value, labels, called);
       return {
         kind,
         id: nameId(kind, value),

@@ -103,7 +103,7 @@ def test_another_spelling_is_not_another_name(wall: TestClient) -> None:
 
 
 def test_a_filter_keeps_a_name_that_now_means_another_entry(wall: TestClient) -> None:
-    """Both show the same name in Dutch, which can only find one of them."""
+    """Both show the same name in Dutch, which can only find the older one."""
     save(wall, {"artist": "Hieronymus Bosch"})
     save(wall, {"artist": "Jan Steen"}, BLUE_RAY)
     for artist in ("Hieronymus Bosch", "Jan Steen"):
@@ -115,11 +115,11 @@ def test_a_filter_keeps_a_name_that_now_means_another_entry(wall: TestClient) ->
         artist: sections(wall, group="artist", artist=artist)
         for artist in ("Hieronymus Bosch", "Jan Steen")
     }
-    named = [one["renamed"] for one in asked.values()]
-    assert sorted(named, key=len) == [
-        {},
-        {"artist": {"Hieronymus Bosch": "Jheronimus Bosch"}},
-    ]
+    now = {name: one["renamed"]["artist"][name] for name, one in asked.items()}
+    assert now["Hieronymus Bosch"] == "Jheronimus Bosch"
+    name, _, entry_id = now["Jan Steen"].partition("~")
+    assert name == "Jheronimus Bosch"
+    assert entry_id == asked["Jan Steen"]["sections"][0]["key"]
     found = [one["sections"][0]["key"] for one in asked.values()]
     assert len(set(found)) == 2
 

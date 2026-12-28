@@ -129,6 +129,9 @@ class ArtworkRecord:
     # Its style, tags, and collections without a name in the language that they show in,
     # with the language that they have one in.
     names_in_other_languages: Mapping[str, str] = field(default_factory=dict)
+    # What an address has to filter by its artist, style, tags, and collections, where that
+    # is more than the name: by the parameter of the address, and by the name.
+    filter_values: Mapping[str, Mapping[str, str]] = field(default_factory=dict)
     # The title that shows is only the name of a file, for want of a better one.
     title_from_name: bool = False
     # The files whose names told the title, the artist, or the year, wherever they are

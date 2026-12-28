@@ -20,7 +20,7 @@ from artwall.artworks.texts import text_to_show
 from artwall.catalog.lists.in_searches import all_in_searches, replace_in_searches
 from artwall.catalog.lists.texts import EntryTexts, add_texts
 from artwall.catalog.texts.language import shown_language
-from artwall.languages.offered import NOT_KNOWN
+from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 
 class Entry(NamedTuple):
@@ -43,6 +43,7 @@ def find_entries(
     *,
     with_earlier: bool = False,
     to_filter: bool = False,
+    language: str | None = None,
 ) -> dict[str, Entry]:
     """Return what names mean, in any language and by their keys: the one place that
     decides it. Names that nothing has are left out. An entry can be one that no list
@@ -60,7 +61,18 @@ def find_entries(
 
     Such a hidden name means nobody when the name that shows says that it is a son or a
     follower: "Jan Brueghel" is not Jan Brueghel II, whom a language calls so. Only what
-    is there to_filter still finds him, because an address can be from that language."""
+    is there to_filter still finds him, because an address can be from that language.
+
+    With a language, this is what the names mean once Artwall is in that one."""
+    chosen = shown_language(connection)
+    # As language_to_show has it. Working it out takes a while, so what shows now is kept.
+    shown = (
+        "entry.name_key"
+        if language in (None, chosen)
+        else "(SELECT name_key FROM entry_texts AS own WHERE own.entry_id = entry.id"
+        " AND own.part = 'name' ORDER BY own.language != :chosen,"
+        " own.language != :english, own.language = :not_known, own.language LIMIT 1)"
+    )
     keys = [name_key(name) for name in names]
     found: dict[str, Entry] = {}
     for key, entry_id, name, listed in connection.execute(
@@ -69,15 +81,16 @@ def find_entries(
         " WHERE one.name_key IN (SELECT value FROM json_each(:keys))"
         " AND part = 'name' AND list_name = :list_name"
         " AND (:with_earlier OR language != :not_known"
-        " OR one.name_key = entry.name_key)"
+        f" OR one.name_key = {shown})"
         " ORDER BY listed DESC, language = :chosen DESC,"
-        " one.name_key = entry.name_key DESC, language = :not_known DESC, id",
+        f" one.name_key = {shown} DESC, language = :not_known DESC, id",
         {
             "keys": json.dumps(keys),
             "list_name": list_name,
             "with_earlier": with_earlier or list_name == "artist",
             "not_known": NOT_KNOWN,
-            "chosen": shown_language(connection),
+            "chosen": language or chosen,
+            "english": ENGLISH,
         },
     ):
         if to_filter or list_name != "artist" or not tell_apart([key], [name]):
@@ -143,16 +156,6 @@ def find_unlisted(
         (name_key(name), list_name),
     ).fetchone()
     return None if row is None else Entry(row["id"], row["name"], False)
-
-
-def find_ids(
-    connection: sqlite3.Connection, list_name: EntryType, names: Iterable[str]
-) -> list[int]:
-    """Return the IDs of the entries that names in a filter mean."""
-    found = find_entries(
-        connection, list_name, names, with_earlier=True, to_filter=True
-    )
-    return list(dict.fromkeys(one.id for one in found.values()))
 
 
 def insert_entry(
@@ -239,6 +242,15 @@ def go_on_as(connection: sqlite3.Connection, old: int, new: int) -> None:
         "UPDATE earlier_names SET entry_id = :new WHERE entry_id = :old", both
     )
     replace_in_searches(connection, old, new)
+    connection.execute(
+        "INSERT OR IGNORE INTO kept_apart (older, younger)"
+        " SELECT min(:new, other), max(:new, other) FROM ("
+        "SELECT younger AS other FROM kept_apart WHERE older = :old"
+        " UNION SELECT older FROM kept_apart WHERE younger = :old)"
+        " WHERE other != :new",
+        both,
+    )
+    connection.execute("DELETE FROM kept_apart WHERE :old IN (older, younger)", both)
     connection.execute("DELETE FROM list_entries WHERE id = ?", (old,))
     connection.execute("DELETE FROM entry_texts WHERE entry_id = ?", (old,))
 
@@ -260,4 +272,8 @@ def forget_unlisted(connection: sqlite3.Connection) -> None:
     )
     connection.execute(
         "DELETE FROM entry_texts WHERE entry_id NOT IN (SELECT id FROM list_entries)"
+    )
+    connection.execute(
+        "DELETE FROM kept_apart WHERE older NOT IN (SELECT id FROM list_entries)"
+        " OR younger NOT IN (SELECT id FROM list_entries)"
     )

@@ -131,9 +131,9 @@ def test_two_artists_of_one_name_stay_apart(bosch: TestClient, art_root: Path) -
     assert groups(client) == [(JHERONIMUS, 2), (JHERONIMUS, 1)]
     options = client.get("/api/art/options").json()["artists"]
     # In one name of another language, each has its own.
-    assert options == [
-        {"name": JHERONIMUS, "count": 2, "also_called": {"en": BOSCH}},
-        {"name": JHERONIMUS, "count": 1, "also_called": {"en": "Jan Steen"}},
+    assert [(one["name"], one["count"], one["other_name"]) for one in options] == [
+        (JHERONIMUS, 2, {"name": BOSCH, "language": "en"}),
+        (JHERONIMUS, 1, {"name": "Jan Steen", "language": "en"}),
     ]
     keys = client.get("/api/art/sections", params={"group": "artist"}).json()
     assert len({one["key"] for one in keys["sections"]}) == 2

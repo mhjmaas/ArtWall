@@ -53,8 +53,8 @@ export function filtersFromParameters(
     query: parameters.get("q") ?? "",
     favoritesOnly: parameters.get("favorite") === "true",
     selectedFolders: distinctValues(parameters, "folder"),
-    selectedCollections: distinctValues(parameters, "collection").flatMap(
-      parseCollection,
+    selectedCollections: collectionsIn(
+      distinctValues(parameters, "collection"),
     ),
     selectedArtists: distinctFilters(parameters, "artist"),
     selectedYears: [
@@ -101,8 +101,12 @@ function distinctFilters(
   return distinct(parameters, field, (value) => filterKey(field, value));
 }
 
-function parseCollection(value: string): CollectionOption[] {
-  // Only the first colon separates: a name may have its own.
-  const [, source, name] = /^(sidecar|saved-search):(.+)$/s.exec(value) ?? [];
-  return source && name ? [{ source, name }] : [];
+/** Read collections as addresses have them, such as "sidecar:Boats". */
+export function collectionsIn(values: string[]): CollectionOption[] {
+  return values.flatMap((value) => {
+    // Only the first colon separates: a name may have its own.
+    const [, source, name] =
+      /^(sidecar|saved-search):(.+)$/s.exec(value) ?? [];
+    return source && name ? [{ source, name }] : [];
+  });
 }

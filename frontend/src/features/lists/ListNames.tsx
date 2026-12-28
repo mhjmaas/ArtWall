@@ -78,7 +78,15 @@ export default function ListNames({
               >
                 <span className="list-name">
                   <b lang={langOf(entry.language)}>{entry.name}</b>
+                  {entry.other_name && (
+                    <small lang={langOf(entry.other_name.language)}>
+                      {entry.other_name.name}
+                    </small>
+                  )}
                   {entry.from_files && <small>{words.fromFiles}</small>}
+                  {entry.language && (
+                    <small>{words.inLanguage(entry.language)}</small>
+                  )}
                 </span>
                 <span className="list-count">{words.count(entry.count)}</span>
               </button>

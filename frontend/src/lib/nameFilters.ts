@@ -43,6 +43,25 @@ export function filteredName(field: NameField, value: string): string | null {
   return value.startsWith(LITERALLY) ? value.slice(LITERALLY.length) : value;
 }
 
+/** What the values of filters are called where they can end in an ID, by the parameters of
+ * an address: `{ tag: { "haven~72": "haven" } }`. */
+export type FilterCalls = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+// Stands behind the name of an entry when that alone means another one.
+const ID = /~[1-9]\d*$/;
+
+/** What the screen calls the entry of a filter, by its value and the name in that. A name
+ * can really end as one with an ID does, which only the server can tell. Until it has, it
+ * is taken for an ID, because that is what it nearly always is. */
+export function nameInFilter(
+  called: FilterCalls,
+  parameter: string,
+  value: string,
+  name = value,
+): string {
+  return called[parameter]?.[value] ?? name.replace(ID, "");
+}
+
 /** What the spellings of one filter have in common. It is null for works without a
  * name, and empty for what is no name. */
 export function filterKey(field: NameField, value: string): string | null {

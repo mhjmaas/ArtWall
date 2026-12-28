@@ -220,6 +220,14 @@ CREATE TABLE IF NOT EXISTS earlier_names (
     entry_id INTEGER,
     PRIMARY KEY (list_name, name_key)
 );
+-- Two entries that show the same name, which a user keeps apart in place of combining
+-- them.
+CREATE TABLE IF NOT EXISTS kept_apart (
+    -- The one with the lower ID.
+    older INTEGER NOT NULL,
+    younger INTEGER NOT NULL,
+    PRIMARY KEY (older, younger)
+) WITHOUT ROWID;
 -- The lists that the Curator proposed, as JSON, until the user decides; NULL when
 -- none waits. Once a user confirmed a proposal, the Curator only suggests entries.
 CREATE TABLE IF NOT EXISTS list_proposal (

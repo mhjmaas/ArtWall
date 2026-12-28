@@ -1,6 +1,7 @@
 /** Finding names by the words of a search, also by what they are called in another
  * language. */
 
+import { isRecord } from "./guards";
 import { searchable, searchWords } from "./searchText";
 
 /** What something is called beside the name on the screen, by language: first English,
@@ -11,6 +12,11 @@ export interface OtherName {
   name: string;
   language: string;
 }
+
+export const isOtherName = (value: unknown): value is OtherName =>
+  isRecord(value) &&
+  typeof value.name === "string" &&
+  typeof value.language === "string";
 
 export interface NameMatch {
   /** The name that has the words, when the one on the screen lacks some. */

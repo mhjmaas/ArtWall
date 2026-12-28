@@ -221,6 +221,11 @@ def test_options_are_prepared_at_startup_from_the_existing_catalog(
             scan_may_go_on.set()
 
 
+def option(found: dict[str, Any]) -> tuple[str | None, int, dict[str, str]]:
+    """Return what a user sees of an option, and what else finds it."""
+    return found["name"], found["count"], found["also_called"]
+
+
 def test_options_follow_the_language(client: TestClient) -> None:
     """With the same counts, and sorted by the names that show."""
     save(client, {"tags": ["harbour", "autumn", "winter"], "style": "Ancient Art"})
@@ -231,20 +236,17 @@ def test_options_follow_the_language(client: TestClient) -> None:
 
     dutch = options_of(client)
     assert dutch["snapshot"] == english["snapshot"] + 1
-    assert dutch["tags"] == [
-        {"name": "haven", "count": 2, "also_called": {"en": "harbour"}},
-        {"name": "herfst", "count": 1, "also_called": {"en": "autumn"}},
-        {"name": "winter", "count": 1, "also_called": {}},
+    assert [option(one) for one in dutch["tags"]] == [
+        ("haven", 2, {"en": "harbour"}),
+        ("herfst", 1, {"en": "autumn"}),
+        ("winter", 1, {}),
     ]
-    assert dutch["styles"] == [
-        {"name": "Kubisme", "count": 1, "also_called": {"en": "Cubism"}},
-        {
-            "name": "Kunst uit de oudheid",
-            "count": 1,
-            "also_called": {"en": "Ancient Art"},
-        },
-        {"name": None, "count": 1, "also_called": {}},
+    assert [option(one) for one in dutch["styles"]] == [
+        ("Kubisme", 1, {"en": "Cubism"}),
+        ("Kunst uit de oudheid", 1, {"en": "Ancient Art"}),
+        (None, 1, {}),
     ]
+    assert dutch["styles"][-1]["value"] == "~none"
     choices = [one["name"] for one in dutch["style_choices"]]
     assert choices == alphabetical(choices)
     assert dutch["tag_choices"][0] == {
@@ -274,7 +276,9 @@ def test_options_come_with_all_of_their_names(client: TestClient) -> None:
     assert options["artists"][0] == {
         "name": "Jeroen Bosch",
         "count": 1,
+        "value": "Jeroen Bosch",
         "also_called": {"und": "Jheronimus Bosch"},
+        "other_name": None,
     }
     found = {one["name"]: one["also_called"] for one in options["collections"]}
     assert found == {"Logeerkamer": {"nl": "Guest Room"}, "Sea": {}}

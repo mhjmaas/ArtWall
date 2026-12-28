@@ -5,6 +5,7 @@ import type {
 } from "./api";
 import type { Kind } from "./completeArtwork";
 import type { StatusFilter } from "./curation";
+import type { FilterCalls } from "./nameFilters";
 import type { Missing, ScanStatus } from "./scanApi";
 import type { Told } from "./told";
 import type { Grouping } from "./wallGroups";
@@ -112,6 +113,8 @@ export interface WallState extends ScanState {
   /** The catalog snapshot that the loaded artworks are from. */
   snapshot: number | null;
   sections: LoadedSections | null;
+  /** What the filters are called, as far as the server has told it. */
+  called: FilterCalls;
   /** The size of the whole catalog, once known. */
   catalogTotal: number | null;
   loading: boolean;
@@ -143,6 +146,7 @@ export const initialWallState: WallState = {
   group: "folder",
   snapshot: null,
   sections: null,
+  called: {},
   catalogTotal: null,
   loading: true,
   rescanning: false,

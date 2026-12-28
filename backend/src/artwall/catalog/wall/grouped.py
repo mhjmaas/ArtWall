@@ -16,6 +16,7 @@ from artwall.catalog.filters.active import (
 )
 from artwall.catalog.filters.conditions import Condition
 from artwall.catalog.lists.other_languages import other_languages
+from artwall.catalog.lists.same_names import OtherName, told_apart
 from artwall.catalog.saved_searches import SavedSearchStore
 from artwall.catalog.snapshot import snapshot_version
 from artwall.catalog.wall.grouping import (
@@ -90,7 +91,7 @@ class GroupedWalls:
                 )
                 entry_ids = [one.entry_id for one in groups if one.entry_id is not None]
                 languages = other_languages(connection, entry_ids)
-                wall = _hang(grouping, groups, languages)
+                wall = _hang(grouping, groups, languages, _apart(connection, grouping))
                 self._walls[key] = wall
             self._walls.move_to_end(key)
             while len(self._walls) > _KEPT_WALLS:
@@ -114,8 +115,18 @@ class GroupedWalls:
         return version, grouping, repr(filters), favorites, searches
 
 
+def _apart(
+    connection: sqlite3.Connection, grouping: Grouping
+) -> Mapping[int, OtherName | None]:
+    """Return what tells sections of the same name apart, by the IDs of their entries."""
+    return {} if grouping in ("folder", "year") else told_apart(connection, grouping)
+
+
 def _hang(
-    grouping: Grouping, groups: list[Group], languages: Mapping[int, str]
+    grouping: Grouping,
+    groups: list[Group],
+    languages: Mapping[int, str],
+    apart: Mapping[int, OtherName | None],
 ) -> GroupedWall:
     return GroupedWall(
         grouping=grouping,
@@ -125,6 +136,7 @@ def _hang(
                 group.name,
                 len(group.orders),
                 languages.get(group.entry_id or 0),
+                apart.get(group.entry_id or 0),
             )
             for group in groups
         ],

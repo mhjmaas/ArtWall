@@ -8,6 +8,7 @@ import {
   bringBackStarterLists,
   combineEntries,
   describeEntry,
+  keepBoth,
   removeEntry,
   removeUnused,
   renameEntry,
@@ -20,6 +21,7 @@ import ListNames from "./ListNames";
 import type { Question } from "./en";
 import ListQuestion from "./ListQuestion";
 import ListTabs from "./ListTabs";
+import SameNames from "./SameNames";
 import { messages, type ListWords } from "./messages";
 import { addSuggestion } from "@/features/lists/proposing/api";
 import Suggestions from "@/features/lists/proposing/Suggestions";
@@ -71,6 +73,9 @@ export default function ListsEditor({
   const [formRound, setFormRound] = useState(0);
   const entries = lists[list];
   const entry = chosen.of(list, entries);
+  // One pair at a time. Combining or keeping them brings the next.
+  const newer = entries.find(({ combine_into }) => combine_into !== null);
+  const older = entries.find(({ id }) => id === newer?.combine_into);
   const ask = (question: Asked["question"], confirm: () => void) =>
     setAsked({ question, confirm });
   const change = async (
@@ -236,6 +241,21 @@ export default function ListsEditor({
           />
         )}
       </div>
+      {newer && older && (
+        <SameNames
+          key={`${older.id} ${newer.id}`}
+          list={list}
+          older={older}
+          newer={newer}
+          busy={state.changing}
+          onCombine={() =>
+            void change(() => combineEntries(list, newer, older), {
+              then: () => chosen.follow(list, newer, older),
+            })
+          }
+          onKeepBoth={() => void change(() => keepBoth(list, newer, older))}
+        />
+      )}
       <Suggestions
         list={list}
         suggestions={proposing.waiting?.suggestions[list] ?? []}

@@ -1,8 +1,13 @@
 /** What the screen calls the filters and groups that have no name of a user. */
 
-import type { SectionSummary } from "./api";
+import type { CollectionOption, SectionSummary } from "./api";
 import type { SharedMessages } from "./language/messages";
-import { filteredName, type NameField } from "./nameFilters";
+import {
+  filteredName,
+  nameInFilter,
+  type FilterCalls,
+  type NameField,
+} from "./nameFilters";
 import { periodOf } from "./periods";
 import type { Grouping } from "./wallGroups";
 
@@ -15,8 +20,22 @@ export function filterName(
   field: NameField,
   value: string,
   labels: Labels,
+  called: FilterCalls,
 ): string {
-  return filteredName(field, value) ?? labels.none[field];
+  const name = filteredName(field, value);
+  return name === null
+    ? labels.none[field]
+    : nameInFilter(called, field, value, name);
+}
+
+/** What a collection that filters is called. The name of a saved search is all its own. */
+export function collectionName(
+  { source, name }: CollectionOption,
+  called: FilterCalls,
+): string {
+  return source === "sidecar"
+    ? nameInFilter(called, "collection", `${source}:${name}`, name)
+    : name;
 }
 
 /** What a period is called. */

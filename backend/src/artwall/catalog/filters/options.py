@@ -26,11 +26,11 @@ from artwall.catalog.filters.name_options import (
     count_curation,
     entry_choices,
     entry_options,
+    read_entry_names,
 )
 from artwall.catalog.lists.counts import count_works
 from artwall.catalog.lists.entries import LIST_NAMES, entry_names
 from artwall.catalog.lists.ids import names_of_entries
-from artwall.catalog.lists.on_works import all_names
 from artwall.catalog.lists.other_languages import (
     by_name,
     names_beside,
@@ -156,6 +156,7 @@ class FilterOptionsReader:
         return CollectionOption(
             source="saved-search",
             name=stored.search["name"],
+            value=f"saved-search:{stored.search['name']}",
             count=summary.count,
             cover=summary.cover,
         )
@@ -189,7 +190,7 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
             for period in PERIODS
             if period in periods
         ],
-        tags=entry_options(all_names(connection, "tag"), works, beside),
+        tags=entry_options(read_entry_names(connection, "tag", beside), works),
         styles=artist_or_style_options(connection, "style", beside),
         style_choices=entry_choices(entry_names(connection, "style"), beside),
         tag_choices=_most_used_first(entry_names(connection, "tag"), works, beside),

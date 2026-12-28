@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 from typing import Any
 from urllib.request import Request, urlopen
@@ -63,20 +64,25 @@ KINDS = {"Coast": "art", "Unsorted": "art", "Squares": "other"}
 """What the user marked each folder as."""
 
 
+def _change(url: str, method: str, path: str, **values: object) -> None:
+    body = json.dumps(values).encode()
+    headers = {"Content-Type": "application/json"}
+    urlopen(Request(f"{url}{path}", body, headers, method=method)).close()
+
+
+def _works(url: str) -> list[dict[str, Any]]:
+    with urlopen(f"{url}/api/art") as answer:
+        found: list[dict[str, Any]] = json.load(answer)["items"]
+    return found
+
+
 def _describe(url: str) -> None:
     """Mark the folders, and give the works that hang their styles."""
-
-    def change(method: str, path: str, **values: str) -> None:
-        body = json.dumps(values).encode()
-        headers = {"Content-Type": "application/json"}
-        urlopen(Request(f"{url}{path}", body, headers, method=method)).close()
-
+    change = partial(_change, url)
     change("POST", "/api/rescan")
     for folder, kind in KINDS.items():
         change("PUT", "/api/folders/mark", folder=folder, kind=kind)
-    with urlopen(f"{url}/api/art") as answer:
-        works = json.load(answer)["items"]
-    for work in works:
+    for work in _works(url):
         if style := STYLES.get(work["title"]):
             change("PATCH", f"/api/art/{to_address(work['id'])}", style=style)
 
@@ -110,3 +116,28 @@ def stage(
             yield Stage(url, tmp_path / "art", museum, model, wikiart, tavily)
         finally:
             model.gate.set()
+
+
+@contextmanager
+def with_same_names(tmp_path: Path) -> Iterator[Stage]:
+    """The same with a tag and a collection that a user made in each language. The tags
+    are called as the starter tag harbour is in the other one, so that two have one name
+    whichever language Artwall is in."""
+    with stage(tmp_path) as made:
+        change = partial(_change, made.url)
+        for language, tag, collection in (
+            ("en", "haven", "Quiet Evenings"),
+            ("nl", "harbour", "Voor de logeerkamer"),
+        ):
+            change("PUT", "/api/language", language=language)
+            change("POST", "/api/lists/tags", name=tag)
+            change("POST", "/api/lists/collections", name=collection)
+        change("PUT", "/api/language", language="en")
+        for work, tags in zip(
+            _works(made.url),
+            (["harbour"], ["haven"], ["harbour", "sea"], ["haven"], ["sea"]),
+            strict=False,
+        ):
+            address = f"/api/art/{to_address(work['id'])}"
+            change("PATCH", address, tags=tags, collections=["Quiet Evenings"])
+        yield made

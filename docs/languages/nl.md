@@ -192,6 +192,17 @@ The first filter is the title, and the others stand below it. Only the first wor
 | The name in another language is typed | Artwall calls this artist Jheronimus Bosch in Dutch. **Use this name** | Artwall noemt deze kunstenaar in het Nederlands Jheronimus Bosch. **Deze naam gebruiken** |
 | A draft | You made 2 changes here before, in Dutch, and did not save them. | Je hebt hier eerder 2 wijzigingen gemaakt, in het Nederlands, en die niet opgeslagen. |
 
+## Two entries with one name
+
+| Moment | English | Dutch |
+| --- | --- | --- |
+| Below a name in the lists | In English | In het Engels |
+| Two of them got one name | Two tags have the same name now. | Twee tags heten nu hetzelfde. |
+| How many works each has | Your “haven” has 12 works, and the one from the starter list has 7,014 works. | Jouw “haven” heeft 12 werken, en die uit de beginlijst 7.014 werken. |
+| The same, when it is not known whose they are | The older “haven” has 12 works, and the newer one has 3 works. | De oudere “haven” heeft 12 werken, en de nieuwere 3 werken. |
+| After either | Combining them cannot be undone. | Samenvoegen kun je niet ongedaan maken. |
+| The two answers | **Combine them**, **Keep both** | **Samenvoegen**, **Allebei houden** |
+
 ## How the Curator writes
 
 The voices are the same in every language. Artwall tells the model about them in English, with a line on the form of address and the quotation marks of the language.

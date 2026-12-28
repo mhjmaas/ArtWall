@@ -1,7 +1,7 @@
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { all, allCounted, counted, number, plural } = dutch;
+const { all, allCounted, counted, languageName, number, plural } = dutch;
 
 const works = { one: "werk", other: "werken" };
 const searches = {
@@ -14,7 +14,11 @@ const nouns = {
   collections: { one: "collectie", other: "collecties" },
 };
 
+const worksOrNone = (count: number) =>
+  count > 0 ? counted(count, works) : "geen werken";
+
 const UNDONE = "Je kunt dit niet ongedaan maken.";
+const COMBINED = "Samenvoegen kun je niet ongedaan maken.";
 
 export const nl: typeof en = {
   part: {
@@ -30,6 +34,7 @@ export const nl: typeof en = {
   notSaved: (why) => `De wijziging kon niet worden opgeslagen. ${why}`,
   count: number,
   fromFiles: "Uit je bestanden",
+  inLanguage: (language) => `In het ${languageName(language)}`,
   empty: {
     styles:
       "Nog geen stijlen. Voeg er zelf toe, of haal de beginlijsten terug.",
@@ -48,6 +53,13 @@ export const nl: typeof en = {
     name: "Naam",
     description: "Wat hier hoort",
     descriptionExample: "Zeg het in een zin, zoals tegen een mens.",
+    emptied: (language, others) => {
+      const where =
+        others.length === 1
+          ? `In het ${languageName(others[0])}`
+          : "In andere talen";
+      return `Alleen leeg in het ${languageName(language)}. ${where} blijft de tekst staan.`;
+    },
     curatorMayUse: "De Curator mag dit gebruiken",
     switched: ({ curator_may_use, from_files }) => {
       if (curator_may_use) {
@@ -62,6 +74,19 @@ export const nl: typeof en = {
       tags: "Deze tag verwijderen",
       collections: "Deze collectie verwijderen",
     },
+  },
+  sameName: {
+    title: {
+      styles: "Twee stijlen heten nu hetzelfde.",
+      tags: "Twee tags heten nu hetzelfde.",
+      collections: "Twee collecties heten nu hetzelfde.",
+    },
+    yoursAndStarter: (name, yours, starter) =>
+      `Jouw “${name}” heeft ${worksOrNone(yours)}, en die uit de beginlijst ${worksOrNone(starter)}. ${COMBINED}`,
+    olderAndNewer: (name, older, newer) =>
+      `De oudere “${name}” heeft ${worksOrNone(older)}, en de nieuwere ${worksOrNone(newer)}. ${COMBINED}`,
+    combine: "Samenvoegen",
+    keepBoth: "Allebei houden",
   },
   questions: {
     remove: (list, entry) => {

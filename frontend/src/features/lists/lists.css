@@ -138,6 +138,10 @@
     resize: vertical;
   }
 
+  .same-names {
+    margin-top: 18px;
+  }
+
   .list-question {
     display: flex;
     flex-wrap: wrap;
@@ -151,6 +155,13 @@
   .list-question p {
     flex: 1 1 220px;
     margin: 6px 0;
+  }
+
+  .list-emptied {
+    margin: 6px 0 0;
+    color: var(--surface-soft);
+    font-size: 0.9375rem;
+    line-height: 1.35;
   }
 
   /* As the fields of the other forms. The padding makes room for the border. */

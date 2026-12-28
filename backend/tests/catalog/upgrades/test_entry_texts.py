@@ -127,7 +127,8 @@ def test_an_own_tag_with_the_dutch_name_stays_beside_the_starter_entry(
         assert "harbour" in detail(client, SEA)["tags"]
         for path in (SKY, "Moon.png"):
             assert "Haven" in detail(client, path)["tags"]
-        assert saved_search(client, "Own")["tags"] == ["Haven"]
+        # Its name is that of the other one in Dutch.
+        assert saved_search(client, "Own")["tags"] == [f"Haven~{own}"]
 
 
 def test_the_id_of_a_removed_entry_is_not_used_again(

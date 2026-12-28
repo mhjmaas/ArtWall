@@ -2,6 +2,7 @@
 
 import {
   isArtwork,
+  isByParameter,
   isTextByName,
   requestValidated,
   type Artwork,
@@ -91,6 +92,9 @@ export interface CompleteArtwork extends Artwork {
   removed_tags: string[];
   removed_collections: string[];
   names_in_other_languages: NameLanguages;
+  /** What filters by the artist, style, tags, and collections, by the parameter and the
+   * name, where that is more than the name. */
+  filter_values: Record<string, Record<string, string>>;
   texts: Record<TextPart, ShownText>;
   curation_status: CurationStatus;
   /** Its details come from a match that no picture confirmed. */
@@ -210,6 +214,7 @@ export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
     isStringArray(value.removed_tags) &&
     isStringArray(value.removed_collections) &&
     isTextByName(value.names_in_other_languages) &&
+    isByParameter(value.filter_values) &&
     isTexts(value.texts) &&
     isArtwork(value)
   );

@@ -311,6 +311,7 @@ export default function ArtworkWall({
             ref={drawer.drawerRef}
             id={DRAWER_ID}
             filters={filters}
+            called={state.called}
             loaded={loadedOptions}
             closing={drawer.closing}
             view={drawer.view}

@@ -16,6 +16,10 @@ Added:
 - A search finds a work by its title and the names of its artist in every language that Artwall
   has for them. When the name on the screen does not have the words, the filters and the
   suggestions in the edit form show the one that does below it.
+- When a tag of yours gets the same name as another one because Artwall is in another language,
+  the filters and the wall tell them apart by their name in the other language. The lists in
+  Settings offer to combine them, or to keep both. Styles and collections have the same.
+- The lists in Settings say "In English" below a name that has none in the language you chose.
 
 Changed:
 

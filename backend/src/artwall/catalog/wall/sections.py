@@ -10,7 +10,8 @@ from typing import TypedDict
 
 from artwall.catalog.files.folders import parent_of
 from artwall.catalog.filters.conditions import Condition, all_of
-from artwall.catalog.filters.renamed import Renamed
+from artwall.catalog.filters.renamed import ByParameter
+from artwall.catalog.lists.same_names import OtherName
 
 EVERY_WORK = all_of([])
 
@@ -33,6 +34,8 @@ class WallSection:
     count: int
     # That of the name, when it has none in the language of the catalog.
     language: str | None = None
+    # What tells it apart from another section that has the same name.
+    other_name: OtherName | None = None
 
 
 @dataclass(frozen=True)
@@ -44,7 +47,9 @@ class WallSections:
     group: str
     sections: list[WallSection]
     # What the names in the filters are called now, where that is something else.
-    renamed: Renamed
+    renamed: ByParameter
+    # The names in those that can have an ID behind them.
+    called: ByParameter
 
 
 def _sections(paths: Iterable[tuple[str]]) -> list[FolderSection]:

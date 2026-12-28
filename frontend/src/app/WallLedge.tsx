@@ -91,6 +91,7 @@ export default function WallLedge({
       </button>
       <SearchField
         filters={filters}
+        called={state.called}
         placeholder={placeholder}
         fontsReady={fontsReady}
         onFiltersChange={onFiltersChange}

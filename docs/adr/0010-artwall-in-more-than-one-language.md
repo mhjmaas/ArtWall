@@ -77,7 +77,8 @@ Each name of an entry, and each sentence about what belongs there, is a row by e
 - **A translation becomes outdated** when the text that it was made from changes, unless a user typed it. It still shows. That rule, and what one takes over from another, are in `artworks/texts.py`, which knows no tables.
 - **A name that nobody sees never stands in the way.** In Settings, only a name that another entry shows is refused, or combines the two. So a drink can be called "beer" while a bear is "beer" in Dutch.
 - **Combining keeps what the entry that stays shows.** When a name that it takes over would show in its place, the one that showed becomes the name in the chosen language, as a rename does.
-- **Two entries can show the same name**, when a translation of one is the name of another. Artwall never combines them by itself. A work or a saved search that is stored again keeps the entries that it has, also when the name alone would mean the other one.
+- **Two entries can show the same name**, when a translation of one is the name of another. Artwall never combines them by itself. A work that is stored again keeps the entries that it has, also when the name alone would mean the other one. A user can combine them, or keep both, which `kept_apart` remembers by their IDs.
+- **An address has the name, and only where it must the ID.** "haven~72" is the tag 72, read as a name first. The ID is added when the name leads to another entry in any language that Artwall is offered in, and not only in the chosen one: an address does not tell in which language it was made, so "haven" would find another tag after a switch. So somebody who uses English, with a tag "haven" of their own, has the ID in its address as well, because the tag "harbour" is called so in Dutch. Saved searches are sent and told in the same way.
 - **What the Curator suggested** is in the language that is chosen when the user adds it, because the user read it there.
 
 ## The texts of a work

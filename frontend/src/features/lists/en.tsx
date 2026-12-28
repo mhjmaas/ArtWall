@@ -3,10 +3,13 @@ import { english } from "@/lib/language/writing";
 import type { ListEntry, ListName } from "./api";
 import type { Replacement } from "@/features/lists/proposing/api";
 
-/** What a message can tell of an entry: all but its ID, which no user sees. */
-type ToldEntry = Omit<ListEntry, "id">;
+/** What a message can tell of an entry. */
+type ToldEntry = Pick<
+  ListEntry,
+  "name" | "count" | "searches" | "curator_may_use" | "from_files"
+>;
 
-const { all, allCounted, counted, number, plural } = english;
+const { all, allCounted, counted, languageName, number, plural } = english;
 
 const works = { one: "work", other: "works" };
 const searches = { one: "saved search", other: "saved searches" };
@@ -17,7 +20,11 @@ const nouns = {
   collections: { one: "collection", other: "collections" },
 };
 
+const worksOrNone = (count: number) =>
+  count > 0 ? counted(count, works) : "no works";
+
 const UNDONE = "This cannot be undone.";
+const COMBINED = "Combining them cannot be undone.";
 
 /** What a question says before a change that cannot be undone. */
 export interface Question {
@@ -50,6 +57,8 @@ export const en = {
   notSaved: (why: string) => `The change could not be saved. ${why}`,
   count: number,
   fromFiles: "From your files",
+  /** Below the name of an entry that has none in the language of Artwall. */
+  inLanguage: (language: string) => `In ${languageName(language)}`,
   empty: {
     styles: "No styles yet. Add your own, or bring back the starter lists.",
     tags: "No tags yet. Add your own, or bring back the starter lists.",
@@ -67,6 +76,14 @@ export const en = {
     name: "Name",
     description: "What belongs here",
     descriptionExample: "Say it in a sentence, as you would to a person.",
+    /** After emptying "What belongs here", which is a text for each language. */
+    emptied: (language: string, others: string[]) => {
+      const stays =
+        others.length === 1
+          ? `The text in ${languageName(others[0])} stays.`
+          : "The texts in other languages stay.";
+      return `Empty in ${languageName(language)} only. ${stays}`;
+    },
     curatorMayUse: "The Curator may use it",
     /** What the switch of an entry does. */
     switched: ({ curator_may_use, from_files }: ToldEntry): string => {
@@ -82,6 +99,22 @@ export const en = {
       tags: "Remove this tag",
       collections: "Remove this collection",
     },
+  },
+  /** Asks once whether two entries of a list that got the same name are one. */
+  sameName: {
+    title: {
+      styles: "Two styles have the same name now.",
+      tags: "Two tags have the same name now.",
+      collections: "Two collections have the same name now.",
+    },
+    /** How many works have the one of the user, and the one that came with Artwall. */
+    yoursAndStarter: (name: string, yours: number, starter: number) =>
+      `Your “${name}” has ${worksOrNone(yours)}, and the one from the starter list has ${worksOrNone(starter)}. ${COMBINED}`,
+    /** The same when nothing tells whose they are. */
+    olderAndNewer: (name: string, older: number, newer: number) =>
+      `The older “${name}” has ${worksOrNone(older)}, and the newer one has ${worksOrNone(newer)}. ${COMBINED}`,
+    combine: "Combine them",
+    keepBoth: "Keep both",
   },
   questions: {
     remove: (list: ListName, entry: ToldEntry): Question => {

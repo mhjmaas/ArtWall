@@ -8,14 +8,41 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import get_args
 
-from artwall.artworks.name_filters import NameField
+from artwall.artworks.name_filters import NONE, NameField
 from artwall.artworks.name_order import in_name_order
 from artwall.artworks.record import ArtworkKind, StatusFilter
+from artwall.artworks.starter_lists import EntryType
 from artwall.catalog.filters.conditions import has_status
+from artwall.catalog.lists.in_filters import filter_values
 from artwall.catalog.lists.on_works import all_names
+from artwall.catalog.lists.same_names import OtherName, told_apart
 
 NamesBeside = Mapping[int, Mapping[str, str]]
 """The other names of entries by language, as names_beside returns them."""
+
+
+@dataclass(frozen=True)
+class EntryNames:
+    """What the options of one kind are called, by the IDs of the entries."""
+
+    shown: Mapping[int, str]
+    """In the order of the names."""
+    values: Mapping[int, str]
+    beside: NamesBeside
+    apart: Mapping[int, OtherName | None]
+
+
+def read_entry_names(
+    connection: sqlite3.Connection, kind: EntryType, beside: NamesBeside
+) -> EntryNames:
+    """Return what every entry of a kind that works can have is called."""
+    names = in_name_order(all_names(connection, kind))
+    return EntryNames(
+        shown=names,
+        values=filter_values(connection, kind, names),
+        beside=beside,
+        apart=told_apart(connection, kind),
+    )
 
 
 @dataclass(frozen=True)
@@ -33,8 +60,12 @@ class EntryOption(NameOption):
     """An artist, a style, or a tag, which can have other names than the one that
     shows."""
 
+    # What an address has to filter by it.
+    value: str
     # By their languages, to find it by.
     also_called: Mapping[str, str] = field(default_factory=dict)
+    # What tells it apart from another option that has the same name.
+    other_name: OtherName | None = None
 
 
 @dataclass(frozen=True)
@@ -81,13 +112,17 @@ def count_curation(connection: sqlite3.Connection) -> CurationCounts:
     )
 
 
-def entry_options(
-    names: Mapping[int, str], works: Mapping[int, int], beside: NamesBeside
-) -> list[EntryOption]:
+def entry_options(names: EntryNames, works: Mapping[int, int]) -> list[EntryOption]:
     """Return the entries that artworks have, in the order of their names."""
     return [
-        EntryOption(name, works[entry_id], beside.get(entry_id, {}))
-        for entry_id, name in in_name_order(names).items()
+        EntryOption(
+            name,
+            works[entry_id],
+            names.values[entry_id],
+            names.beside.get(entry_id, {}),
+            names.apart.get(entry_id),
+        )
+        for entry_id, name in names.shown.items()
         if works.get(entry_id)
     ]
 
@@ -103,8 +138,8 @@ def artist_or_style_options(
         ).fetchall()
     )
     without = works.pop(None, 0)
-    options = entry_options(all_names(connection, kind), works, beside)
-    return [*options, EntryOption(None, without)] if without else options
+    options = entry_options(read_entry_names(connection, kind, beside), works)
+    return [*options, EntryOption(None, without, NONE)] if without else options
 
 
 def entry_choices(names: Mapping[int, str], beside: NamesBeside) -> list[EntryChoice]:

@@ -1,6 +1,6 @@
 /** The lists of options in the filter drawer, narrowed and in order. */
 
-import type { NameLanguages } from "@/lib/api";
+import type { CollectionOption, NameLanguages } from "@/lib/api";
 import type {
   CollectionChoice,
   Cover,
@@ -9,6 +9,7 @@ import type {
   ValueChoice,
 } from "@/lib/filterOptions";
 import {
+  collectionId,
   isInside,
   nameId,
   selectedNames,
@@ -20,7 +21,9 @@ import {
   onScreenFirst,
   type AlsoCalled,
   type NameMatch,
+  type OtherName,
 } from "@/lib/nameMatches";
+import { collectionsIn } from "@/lib/navigation/filterParameters";
 import { wordFinder } from "@/lib/searchText";
 import { folderName, parentOf, pathLabel } from "@/lib/folderPaths";
 import { sameCollection, type FilterState } from "@/lib/wallState";
@@ -38,6 +41,9 @@ export interface Option<T> extends NameMatch {
   language?: string;
   /** What tells it apart from others with its name, such as its path. */
   detail?: string;
+  /** The same for an entry: its name in another language. One that has the words of the
+   * search shows in its place. */
+  apart?: OtherName | null;
   count: number;
   mark: OptionMark;
   /** Left out by lists without pictures. */
@@ -67,16 +73,17 @@ export function collectionOptions(
   collections: CollectionChoice[],
   languages: NameLanguages,
   { query, selectedCollections }: FilterState,
-): Option<CollectionChoice>[] {
+): Option<CollectionOption>[] {
   const find = nameFinder(query);
   const options = collections.flatMap(
-    (collection): Option<CollectionChoice>[] => {
+    (collection): Option<CollectionOption>[] => {
+      const [filter] = collectionsIn([collection.value]);
       const match = find(collection.name, collection.also_called);
-      return match
+      return match && filter
         ? [
             {
               ...match,
-              id: `${collection.source}:${collection.name}`,
+              id: collectionId(filter),
               name: collection.name,
               // A saved search has the name that a user gave it, in any language.
               language:
@@ -85,7 +92,7 @@ export function collectionOptions(
                   : undefined,
               count: collection.count,
               mark: selectedCollections.some((selected) =>
-                sameCollection(selected, collection),
+                sameCollection(selected, filter),
               )
                 ? "on"
                 : "off",
@@ -94,7 +101,8 @@ export function collectionOptions(
                 collection.source === "saved-search"
                   ? "saved-search"
                   : undefined,
-              value: collection,
+              apart: collection.other_name,
+              value: filter,
             },
           ]
         : [];
@@ -110,6 +118,7 @@ export interface NamedChoice {
   name: string;
   language?: string;
   alsoCalled?: AlsoCalled;
+  apart?: OtherName | null;
   count: number;
 }
 
@@ -124,12 +133,12 @@ export function nameOptions(
     selectedNames(filters, kind).map((value) => nameId(kind, value)),
   );
   const options = choices.flatMap(
-    ({ value, name, language, alsoCalled, count }): Option<string>[] => {
+    ({ value, name, language, alsoCalled, apart, count }): Option<string>[] => {
       const match = find(name, alsoCalled);
       const id = nameId(kind, value);
       const mark = selected.has(id) ? "on" : "off";
       return match
-        ? [{ ...match, id, name, language, count, mark, value }]
+        ? [{ ...match, id, name, language, apart, count, mark, value }]
         : [];
     },
   );

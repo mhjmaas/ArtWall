@@ -16,11 +16,14 @@ import { messages } from "@/features/filters/messages";
 import { sharedMessages } from "@/lib/language/messages";
 import { reasonOf } from "@/lib/requestErrors";
 import { parentOf } from "@/lib/folderPaths";
+import type { FilterCalls } from "@/lib/nameFilters";
 import type { FilterState } from "@/lib/wallState";
 
 interface FilterDrawerProps {
   id: string;
   filters: FilterState;
+  /** What those are called that can end in an ID. */
+  called: FilterCalls;
   loaded: LoadedOptions;
   /** Closed for the user already, while it is still seen to go. */
   closing: boolean;
@@ -48,6 +51,7 @@ interface FilterDrawerProps {
 export default function FilterDrawer({
   id,
   filters,
+  called,
   loaded,
   closing,
   snapshot,
@@ -68,7 +72,7 @@ export default function FilterDrawer({
   const words = useMessages(messages);
   const sharedWords = useMessages(sharedMessages);
   const langOf = useLangOf();
-  const active = activeFilterList(filters, sharedWords.labels);
+  const active = activeFilterList(filters, sharedWords.labels, called);
   // Only where to start: what is chosen after that must not move the folders.
   const [startFolder] = useState(() =>
     parentOf(filters.selectedFolders[0] ?? ""),
@@ -83,6 +87,7 @@ export default function FilterDrawer({
           lists,
           titles,
           filters,
+          called,
           langOf,
           words,
           sharedWords,

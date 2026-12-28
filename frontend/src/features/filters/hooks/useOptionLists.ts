@@ -8,27 +8,20 @@ import {
   type NamedChoice,
   type Option,
 } from "@/features/filters/lib/drawerOptions";
-import {
-  shownName,
-  valueOf,
-  type NamedKind,
-} from "@/features/filters/lib/filterChoices";
 import { useMessages } from "@/hooks/useMessages";
-import type { NameLanguages } from "@/lib/api";
+import type { CollectionOption, NameLanguages } from "@/lib/api";
 import type { Kind } from "@/lib/completeArtwork";
 import {
   KIND_FILTERS,
   STATUS_FILTERS,
   type StatusFilter,
 } from "@/lib/curation";
-import type { Labels } from "@/lib/labels";
+import { periodName } from "@/lib/labels";
 import { sharedMessages } from "@/lib/language/messages";
 import { inOrder, type SortOrder } from "@/lib/sortOrder";
 import type {
-  CollectionChoice,
   FilterOptions,
   FolderChoice,
-  NameChoice,
   OptionalEntryOption,
 } from "@/lib/filterOptions";
 import { wordFinder } from "@/lib/searchText";
@@ -38,7 +31,7 @@ import type { FilterState } from "@/lib/wallState";
 export interface OptionLists {
   /** Null when the words do not find it. */
   favorites: Option<null> | null;
-  collections: Option<CollectionChoice>[];
+  collections: Option<CollectionOption>[];
   folders: FolderChoice[];
   artists: Option<string>[];
   styles: Option<string>[];
@@ -49,24 +42,20 @@ export interface OptionLists {
   statuses: Option<StatusFilter>[];
 }
 
-/** Give names the words that the screen has for them, to look through. */
+/** Name the works without an artist or a style as the screen does, to look through. */
 function named(
-  kind: NamedKind,
-  choices: (NameChoice | OptionalEntryOption)[],
-  labels: Labels,
+  choices: OptionalEntryOption[],
+  without = "",
   languages: NameLanguages = {},
 ): NamedChoice[] {
-  return choices.map((choice) => {
-    const { name, count } = choice;
-    const value = valueOf(kind, name);
-    return {
-      value,
-      name: shownName(kind, value, labels),
-      language: name === null ? undefined : languages[name],
-      alsoCalled: "also_called" in choice ? choice.also_called : undefined,
-      count,
-    };
-  });
+  return choices.map(({ value, name, count, also_called, other_name }) => ({
+    value,
+    name: name ?? without,
+    language: name === null ? undefined : languages[name],
+    alsoCalled: also_called,
+    apart: other_name,
+    count,
+  }));
 }
 
 /** Narrow and order the options. Null until they are loaded. */
@@ -87,13 +76,17 @@ export function useOptionLists(
       return {
         ...options,
         collections: inOrder(options.collections, order),
-        artists: inOrder(named("artists", options.artists, labels), order),
+        artists: inOrder(named(options.artists, labels.none.artist), order),
         styles: inOrder(
-          named("styles", options.styles, labels, languages),
+          named(options.styles, labels.none.style, languages),
           order,
         ),
-        years: named("years", options.years, labels),
-        tags: inOrder(named("tags", options.tags, labels, languages), order),
+        years: options.years.map(({ name, count }) => ({
+          value: name,
+          name: periodName(name, labels),
+          count,
+        })),
+        tags: inOrder(named(options.tags, undefined, languages), order),
       };
     },
     [options, order, labels],

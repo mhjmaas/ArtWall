@@ -18,6 +18,7 @@ _HOLDS_WORK = """
 SELECT EXISTS (SELECT 1 FROM saved_searches)
     OR EXISTS (SELECT 1 FROM folder_marks)
     OR EXISTS (SELECT 1 FROM earlier_names)
+    OR EXISTS (SELECT 1 FROM kept_apart)
     OR EXISTS (SELECT 1 FROM artwork_entries WHERE taken_off OR origin LIKE '%"user"%')
     OR EXISTS (SELECT 1 FROM artwork_texts WHERE origin LIKE '%"user"%')
     OR EXISTS (SELECT 1 FROM list_proposal)

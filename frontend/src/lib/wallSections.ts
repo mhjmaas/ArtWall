@@ -5,12 +5,16 @@ import { folderName, parentOf, pathLabel } from "./folderPaths";
 import { headingFilters, type HeadingFilter } from "./headingFilters";
 import { sectionName } from "./labels";
 import type { SharedMessages } from "./language/messages";
+import type { FilterCalls } from "./nameFilters";
+import type { OtherName } from "./nameMatches";
 import type { WallQuery } from "./wallState";
 
 export interface WallHeading {
   title: string;
   /** That of the title, when it is not the one of Artwall. */
   language?: string | null;
+  /** What tells it apart from another section with this title. */
+  otherName?: OtherName | null;
   /** What else there is to say under the title, or nothing. */
   detail: string;
   /** The number of works. */
@@ -56,16 +60,17 @@ function rootHeading(
 /** Everything that hangs, one stretch of wall after another. */
 export function wallSections(
   sections: SectionSummary[],
-  { filters, group }: WallQuery,
+  { filters, group, called }: WallQuery & { called: FilterCalls },
   words: SharedMessages,
 ): WallSection[] {
   const { headings, labels, works } = words;
-  const others = headingFilters(filters, group);
+  const others = headingFilters(filters, group, called);
   const inFolders = group === "folder";
   const atRoot = inFolders
-    ? rootHeading(headingFilters(filters, null), words)
+    ? rootHeading(headingFilters(filters, null, called), words)
     : null;
-  return sections.map(({ key, name: ownName, language, count }) => {
+  return sections.map((section) => {
+    const { key, name: ownName, language, other_name: otherName, count } = section;
     const name = sectionName({ key, name: ownName }, group, labels);
     const note = works(count);
     if (inFolders && !name) {
@@ -81,6 +86,7 @@ export function wallSections(
       heading: {
         title: inFolders ? folderName(name) : name,
         language,
+        otherName,
         detail: headings.under(
           inFolders ? pathLabel(parentOf(name)) : "",
           others,

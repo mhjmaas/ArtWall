@@ -65,6 +65,8 @@ export interface Writing {
   ago: (count: number, unit: "day" | "hour" | "minute") => string;
   /** A day such as 2027-01-01 as "1 January", in every time zone. */
   dayAndMonth: (day: string) => string;
+  /** What a language is called, by its code: "Dutch" for nl. */
+  languageName: (code: string) => string;
 }
 
 const SIZE_UNITS = ["B", "KB", "MB", "GB", "TB"];
@@ -104,6 +106,8 @@ function writingIn(locale: string): Writing {
   const inSeconds = inUnits("second");
   const inMinutes = inUnits("minute");
   const past = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+
+  const languages = new Intl.DisplayNames(locale, { type: "language" });
 
   const number = (value: number) => numbers.format(value);
   const plural = (count: number, forms: Forms) =>
@@ -173,6 +177,7 @@ function writingIn(locale: string): Writing {
         ? inSeconds.format(seconds)
         : inMinutes.format(seconds / 60),
     ago: (count, unit) => past.format(-count, unit),
+    languageName: (code) => languages.of(code) ?? code,
     dayAndMonth: (day) => days.format(new Date(`${day}T00:00:00Z`)),
   };
 }

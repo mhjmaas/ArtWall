@@ -10,6 +10,7 @@ from walk.screens.curator_settings import CURATOR_SETTINGS
 from walk.screens.first_setup import EMPTY_SETUP, SETUP, TRYING
 from walk.screens.frames import FRAMES, NO_FRAME
 from walk.screens.messages import EMPTY, MESSAGES
+from walk.screens.same_names import SAME_NAMES
 from walk.screens.settings import SETTINGS, SOURCES
 from walk.screens.wall import WALL
 
@@ -25,6 +26,7 @@ EVERY_PLACE = [
     FRAMES,
     SETTINGS,
     SOURCES,
+    SAME_NAMES,
     CURATOR,
     CURATOR_SETTINGS,
     SETUP,

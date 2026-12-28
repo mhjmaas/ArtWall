@@ -12,13 +12,13 @@ import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
 import { asError, reasonOf } from "@/lib/requestErrors";
 import type { CompleteArtwork } from "@/lib/completeArtwork";
+import { filterBy } from "./filterBy";
 import { messages } from "./messages";
 import FileDetails from "./FileDetails";
 import { requestDeleteArtwork } from "./api";
 import { PencilIcon } from "@/components/icons";
 import QuestionDialog from "@/components/QuestionDialog";
 import { nameKey } from "@/lib/searchText";
-import { filterValue } from "@/lib/nameFilters";
 import type { FilterState } from "@/lib/wallState";
 
 interface ArtworkLabelProps {
@@ -127,9 +127,7 @@ export default function ArtworkLabel({
             <button
               type="button"
               className="label-link label-link-quiet"
-              onClick={() =>
-                onOpenWall({ selectedArtists: [filterValue("artist", artist)] })
-              }
+              onClick={() => onOpenWall(filterBy(artwork, "artist", artist))}
             >
               {artist}
             </button>
@@ -147,9 +145,7 @@ export default function ArtworkLabel({
             type="button"
             className="label-link label-link-quiet"
             lang={langOf(nameLanguages[style])}
-            onClick={() =>
-              onOpenWall({ selectedStyles: [filterValue("style", style)] })
-            }
+            onClick={() => onOpenWall(filterBy(artwork, "style", style))}
           >
             {style}
           </button>
@@ -174,11 +170,8 @@ export default function ArtworkLabel({
                 type="button"
                 className="label-link"
                 lang={langOf(nameLanguages[name])}
-                // An artwork's own collections are always its sidecar's.
                 onClick={() =>
-                  onOpenWall({
-                    selectedCollections: [{ source: "sidecar", name }],
-                  })
+                  onOpenWall(filterBy(artwork, "collection", name))
                 }
               >
                 {name}
@@ -198,7 +191,7 @@ export default function ArtworkLabel({
                 type="button"
                 className="label-link label-link-quiet"
                 lang={langOf(nameLanguages[tag])}
-                onClick={() => onOpenWall({ selectedTags: [tag] })}
+                onClick={() => onOpenWall(filterBy(artwork, "tag", tag))}
               >
                 {tag}
               </button>

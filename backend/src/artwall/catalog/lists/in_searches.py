@@ -83,17 +83,3 @@ def replace_in_searches(
                 f"UPDATE saved_searches SET {column} = ? WHERE name = ?",
                 (encode_ids(kept), name),
             )
-
-
-def entries_in_search(connection: sqlite3.Connection, name: str) -> list[sqlite3.Row]:
-    """Return the list, the ID, and the name of each entry that one saved search filters
-    by."""
-    used = " UNION ".join(
-        f"SELECT value FROM saved_searches, json_each({column})"
-        " WHERE saved_searches.name = :name"
-        for column in _COLUMNS
-    )
-    return connection.execute(
-        f"SELECT list_name, id, name FROM list_entries WHERE id IN ({used})",
-        {"name": name},
-    ).fetchall()

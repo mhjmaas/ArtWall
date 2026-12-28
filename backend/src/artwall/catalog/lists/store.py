@@ -32,6 +32,7 @@ from artwall.catalog.lists.proposal import (
     replace_lists,
     waiting_proposal,
 )
+from artwall.catalog.lists.same_names import keep_apart
 from artwall.catalog.lists.shown import ListEntry, read_entries
 from artwall.catalog.lists.starters import add_starter_entries
 from artwall.catalog.lists.suggestions import (
@@ -173,6 +174,14 @@ class ListStore:
             target = _entry(connection, list_name, into)
             combine_entries(connection, list_name, entry, target)
             advance_snapshot(connection)
+            return self._read(connection)
+
+    def keep_both(self, list_name: ListName, one: int, other: int) -> Lists:
+        """Never suggest again to combine two entries that show the same name."""
+        with self._connect(write=True) as connection:
+            for entry_id in (one, other):
+                _entry(connection, list_name, entry_id)
+            keep_apart(connection, one, other)
             return self._read(connection)
 
     def remove(self, list_name: ListName, entry_id: int) -> Lists:

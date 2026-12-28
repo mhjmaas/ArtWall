@@ -135,9 +135,13 @@
     const middles = inside.flatMap(linesOf)
       .map(({ top, bottom }) => (top + bottom) / 2).sort((one, two) => one - two);
     const lines = middles.filter((middle, at) => !at || middle - middles[at - 1] > 6);
+    // A smaller line that stands below the name is no word that did not fit.
+    const below = new Set(inside.map(({ parentElement }) => parentElement)
+      .filter((part) => part.matches("small") && part.previousElementSibling &&
+        getComputedStyle(part).display === "block"));
     if (lines.length) {
       buttons.push([placeOf(button), tidy(inside.map(({ data }) => data).join(" ")),
-        lines.length]);
+        Math.max(1, lines.length - below.size)]);
     }
   }
   const told = (all) =>

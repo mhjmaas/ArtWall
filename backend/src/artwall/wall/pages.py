@@ -66,6 +66,9 @@ def public_artwork_detail(record: ArtworkRecord) -> dict[str, Any]:
         "removed_tags": list(record.removed_tags),
         "removed_collections": list(record.removed_collections),
         "names_in_other_languages": dict(record.names_in_other_languages),
+        "filter_values": {
+            kind: dict(values) for kind, values in record.filter_values.items()
+        },
     }
 
 

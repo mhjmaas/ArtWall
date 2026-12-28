@@ -11,8 +11,8 @@ from typing import TypedDict, TypeVar, get_args
 
 from artwall.artworks.name_filters import (
     NONE,
+    STORED,
     NameField,
-    filter_value,
     filtered_name,
     present_values,
 )
@@ -22,20 +22,17 @@ from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType
 from artwall.catalog.lists.artists import forget_unused_artists
-from artwall.catalog.lists.entry_ids import EntryIds, Own
-from artwall.catalog.lists.ids import Entry, find_one, names_of_entries
+from artwall.catalog.lists.entry_ids import EntryIds
+from artwall.catalog.lists.ids import Entry
+from artwall.catalog.lists.in_filters import find_in_filter, values_of_entries
 from artwall.catalog.lists.in_searches import (
     EntriesToFilter,
     all_in_searches,
     encode_ids,
-    entries_in_search,
     entries_of_search,
 )
 from artwall.catalog.schema import initialize_database
 from artwall.core.database import connect_database
-
-# How a filter names a collection of the lists, the only kind that a search can have.
-_COLLECTION = "sidecar:"
 
 
 class SavedSearch(TypedDict):
@@ -55,8 +52,8 @@ class SavedSearch(TypedDict):
 
 @dataclass(frozen=True)
 class StoredSearch:
-    """A saved search as users see it, with the very entries that it filters by. Two of
-    those can show the same name."""
+    """A saved search as an address has its filters, with the very entries that it filters
+    by."""
 
     search: SavedSearch
     entries: EntriesToFilter
@@ -94,55 +91,35 @@ def _values_of(value: str, allowed: tuple[T, ...]) -> list[T]:
         raise ValueError("Invalid value in saved search") from error
 
 
-def _stored_search(row: sqlite3.Row, names: Mapping[int, str]) -> StoredSearch:
+def _stored_search(row: sqlite3.Row, values: Mapping[int, str]) -> StoredSearch:
     entries = entries_of_search(row)
 
-    def values(field: NameField, ids: Iterable[int | None] | None) -> list[str]:
-        return _once(
-            NONE if one is None else filter_value(field, names[one])
-            for one in ids or ()
-        )
+    def filters_by(ids: Iterable[int | None] | None) -> list[str]:
+        return [NONE if one is None else values[one] for one in ids or ()]
 
     search = SavedSearch(
         name=row["name"],
         query=row["text_query"],
         folders=_string_list(row["folders"]),
-        collections=_once(
-            _COLLECTION + names[one] for one in entries.collections or ()
-        ),
-        artists=values("artist", entries.artists),
+        collections=filters_by(entries.collections),
+        artists=filters_by(entries.artists),
         years=_string_list(row["years"]),
-        tags=_once(names[one] for one in entries.tags or ()),
-        styles=values("style", entries.styles),
+        tags=filters_by(entries.tags),
+        styles=filters_by(entries.styles),
         kinds=_values_of(row["kinds"], get_args(ArtworkKind)),
         statuses=_values_of(row["statuses"], get_args(StatusFilter)),
     )
     return StoredSearch(search, entries)
 
 
-def _once(names: Iterable[str]) -> list[str]:
-    return list(dict.fromkeys(names))
-
-
-def _entry_ids(connection: sqlite3.Connection, name: str) -> EntryIds:
-    """Return what tells the entries that names in a saved search mean. One that is
-    there already keeps those that it has."""
-
-    def find(list_name: EntryType, given: str) -> Entry | None:
-        return find_one(connection, list_name, given, with_earlier=True)
-
-    own = entries_in_search(connection, name)
-    return EntryIds(
-        connection,
-        ((list_name, Own(entry_id, shown)) for list_name, entry_id, shown in own),
-        find,
-    )
-
-
 def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str, str]:
     """Return what is stored for the artists, styles, tags, and collections of a search:
     the IDs of their entries, each once. A name that nothing has gets one too."""
-    ids = _entry_ids(connection, search["name"])
+
+    def find(list_name: EntryType, given: str) -> Entry | None:
+        return find_in_filter(connection, list_name, [given]).get(name_key(given))
+
+    ids = EntryIds(connection, find=find)
 
     def entries(list_name: EntryType, names: Iterable[str]) -> list[int]:
         return [
@@ -158,7 +135,7 @@ def _entries_of(connection: sqlite3.Connection, search: SavedSearch) -> dict[str
             found += [None] if name is None else entries(field, [name])
         return found
 
-    collections = (value.removeprefix(_COLLECTION) for value in search["collections"])
+    collections = (value.removeprefix(STORED) for value in search["collections"])
     return {
         "artists": encode_ids(with_none("artist", search["artists"])),
         "styles": encode_ids(with_none("style", search["styles"])),
@@ -204,9 +181,9 @@ class SavedSearchStore:
     def stored(self, connection: sqlite3.Connection) -> list[StoredSearch]:
         """Return the saved searches within an existing catalog transaction."""
         rows = connection.execute("SELECT * FROM saved_searches").fetchall()
-        names = names_of_entries(connection, all_in_searches(connection))
+        values = values_of_entries(connection, all_in_searches(connection))
         return sorted(
-            (_stored_search(row, names) for row in rows),
+            (_stored_search(row, values) for row in rows),
             key=lambda one: name_order(one.search["name"]),
         )
 

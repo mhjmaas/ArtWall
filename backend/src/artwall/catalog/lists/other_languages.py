@@ -48,17 +48,23 @@ def other_languages(
     return found
 
 
-def names_beside(connection: sqlite3.Connection) -> dict[int, dict[str, str]]:
-    """Return the names of every entry, artists included, that differ from the one that
-    shows, by their languages: first English, and last one whose language nobody told.
-    Entries without any are left out."""
+def names_beside(
+    connection: sqlite3.Connection, entry_ids: Iterable[int] | None = None
+) -> dict[int, dict[str, str]]:
+    """Return the names of some entries, or of all, artists included, that differ from the
+    one that shows, by their languages: first English, and last one whose language nobody
+    told. Entries without any are left out."""
+    which, values = "", {"english": ENGLISH, "not_known": NOT_KNOWN}
+    if entry_ids is not None:
+        which = " AND id IN (SELECT value FROM json_each(:ids))"
+        values["ids"] = json.dumps(list(entry_ids))
     names: defaultdict[int, dict[str, str]] = defaultdict(dict)
     for entry_id, language, text in connection.execute(
         "SELECT entry_id, language, text FROM entry_texts AS one"
         " JOIN list_entries AS entry ON id = entry_id"
-        " WHERE part = 'name' AND one.name_key != entry.name_key"
+        f" WHERE part = 'name' AND one.name_key != entry.name_key{which}"
         " ORDER BY language != :english, language = :not_known, language",
-        {"english": ENGLISH, "not_known": NOT_KNOWN},
+        values,
     ):
         names[entry_id][language] = text
     return dict(names)

@@ -25,7 +25,7 @@ from artwall.catalog.filters.active import (
 )
 from artwall.catalog.filters.collections import parse_collection_filters
 from artwall.catalog.filters.conditions import Condition, all_of
-from artwall.catalog.lists.ids import find_ids
+from artwall.catalog.lists.in_filters import ids_in_filter
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.saved_searches import SavedSearchStore
 
@@ -117,7 +117,7 @@ def _by_details(
     if grouping == "tag":
         groups = _by_entries(connection, matching, "tag")
         tags = [tag for tag in filters.tags if name_key(tag)]
-        picked = {*find_ids(connection, "tag", tags)} if tags else None
+        picked = {*ids_in_filter(connection, "tag", tags)} if tags else None
     else:
         field: NameField = "artist" if grouping == "artist" else "style"
         values = filters.artists if field == "artist" else filters.styles
@@ -202,7 +202,7 @@ def _by_collection(
             searches.append(_group_of(f"saved-search:{name}", name, orders))
     if picked:
         # Collections can be picked in any spelling, and saved searches cannot.
-        ids = set(find_ids(connection, "collection", names))
+        ids = set(ids_in_filter(connection, "collection", names))
         stored = [group for group in stored if group.entry_id in ids]
         searches = [group for group in searches if group.name in searched]
     named = sorted(

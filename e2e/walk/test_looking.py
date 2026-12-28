@@ -138,6 +138,12 @@ def test_a_button_with_more_lines_than_in_english_is_told(page: Page) -> None:
     ) == ["“Nu maar proberen” needs 2 lines on its button, and English 1"]
 
 
+def test_a_smaller_line_below_a_name_is_none_that_does_not_fit(page: Page) -> None:
+    button = "<button><b>{}</b>{}</button>"
+    below = "<small style='display: block'>Engels</small>"
+    assert not found(page, button.format("Tag", ""), button.format("Haven", below))
+
+
 def test_what_can_be_scrolled_to_or_is_only_heard_is_not_cut_off(page: Page) -> None:
     body = """<div style='width: 100px; overflow-x: auto; white-space: nowrap'>{}</div>
         <p class=sr-only>{}</p>"""

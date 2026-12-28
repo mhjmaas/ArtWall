@@ -257,7 +257,8 @@ def test_torn_answers_are_asked_for_again(
             if answers > 1:
                 route.continue_()
                 return
-            old = {"key": "Old", "name": "Old", "language": None, "count": 3}
+            old = {"key": "Old", "name": "Old", "count": 3}
+            old |= {"language": None, "other_name": None}
             latest = route.fetch().json()
             route.fulfill(json={**latest, "snapshot": 0, "sections": [old]})
 

@@ -3,7 +3,8 @@
 
 import type { Kind } from "./completeArtwork";
 import type { StatusFilter } from "./curation";
-import { filteredName } from "./nameFilters";
+import { collectionName } from "./labels";
+import { filteredName, nameInFilter, type FilterCalls, type NameField } from "./nameFilters";
 import { byTime, periodOf, type Period } from "./periods";
 import type { Grouping } from "./wallGroups";
 import type { FilterState } from "./wallState";
@@ -31,27 +32,37 @@ export type HeadingFilter =
 export function headingFilters(
   filters: FilterState,
   group: Grouping | null,
+  called: FilterCalls,
 ): HeadingFilter[] {
+  const optionalName = (field: NameField, value: string) => {
+    const name = filteredName(field, value);
+    return name === null ? null : nameInFilter(called, field, value, name);
+  };
   const words = filters.query.trim();
   const names: HeadingFilter[] = [
     // What is left to curate, as the Curator's progress opens it, says that first.
     { by: "status", chosen: filters.selectedStatuses },
     {
       by: "collection",
-      chosen: filters.selectedCollections.map(({ name }) => name),
+      chosen: filters.selectedCollections.map((collection) =>
+        collectionName(collection, called),
+      ),
     },
     {
       by: "style",
-      chosen: filters.selectedStyles.map((style) => filteredName("style", style)),
+      chosen: filters.selectedStyles.map((style) => optionalName("style", style)),
     },
     { by: "folder", chosen: filters.selectedFolders },
-    { by: "tag", chosen: filters.selectedTags },
+    {
+      by: "tag",
+      chosen: filters.selectedTags.map((tag) =>
+        nameInFilter(called, "tag", tag),
+      ),
+    },
     { by: "kind", chosen: filters.selectedKinds },
     {
       by: "artist",
-      chosen: filters.selectedArtists.map((artist) =>
-        filteredName("artist", artist),
-      ),
+      chosen: filters.selectedArtists.map((artist) => optionalName("artist", artist)),
     },
     {
       by: "year",

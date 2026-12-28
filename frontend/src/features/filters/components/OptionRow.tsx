@@ -31,7 +31,8 @@ export default function OptionRow<T>({
   const {
     name,
     language,
-    otherName,
+    otherName: matched,
+    apart,
     detail,
     count,
     mark,
@@ -46,6 +47,8 @@ export default function OptionRow<T>({
   const countId = useId();
   const otherNameId = useId();
   const included = mark === "included";
+  // One line does both: what has the words of a search tells it apart too.
+  const otherName = matched ?? apart;
   let spokenName = name;
   if (icon === "favorite") {
     spokenName = options.favorites;

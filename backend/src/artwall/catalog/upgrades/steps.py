@@ -101,6 +101,15 @@ def _add_deletion_commits(connection: sqlite3.Connection) -> None:
     )
 
 
+def _add_kept_apart(connection: sqlite3.Connection) -> None:
+    """Nobody was asked before whether two entries of one name are one."""
+    connection.execute(
+        "CREATE TABLE kept_apart ("
+        " older INTEGER NOT NULL, younger INTEGER NOT NULL,"
+        " PRIMARY KEY (older, younger)) WITHOUT ROWID"
+    )
+
+
 STEPS: Mapping[int, Step] = {
     9: _add_file_names,
     10: _add_missing_artworks,
@@ -115,6 +124,7 @@ STEPS: Mapping[int, Step] = {
     19: make_artists_entries,
     20: give_works_texts,
     21: search_every_title,
+    22: _add_kept_apart,
 }
 """The step away from each structure since the oldest."""
 

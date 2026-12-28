@@ -43,6 +43,7 @@ _NOT_IN_ROW = frozenset(
         "removed_tags",
         "removed_collections",
         "names_in_other_languages",
+        "filter_values",
     }
 )
 # Every column of an artwork but those that follow its files: its place in the catalog
@@ -158,10 +159,11 @@ def detail_from_row(
     row: sqlite3.Row,
     names: WorkNames,
     texts: Mapping[WorkPart, Texts],
+    filter_values: Mapping[str, Mapping[str, str]],
     language: str,
 ) -> ArtworkRecord:
     """Build an artwork record with everything but its places, with its texts as they
-    show in a language."""
+    show in a language, and what an address has for the entries that it has."""
     record = replace(
         record_from_row(row, names, title=None),
         texts=texts,
@@ -181,6 +183,7 @@ def detail_from_row(
         removed_tags=tuple(names.removed_tags),
         removed_collections=tuple(names.removed_collections),
         names_in_other_languages=names.in_other_languages,
+        filter_values=filter_values,
         names_read=json.loads(row["names_read"]),
     )
     return showing_in(record, language)

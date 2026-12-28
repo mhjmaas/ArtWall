@@ -109,6 +109,9 @@ export const BY_MESSAGE = {
     names: few(["WikiArt", "The Met", "Wikidata"]),
   },
   "features/file-names: detail": { pictures: [30], named: [12, 1] },
+  // By their codes, of any language.
+  "features/lists: inLanguage": { language: ["en", "nl"] },
+  "features/lists: entry.emptied": { language: ["nl"], others: [["en"], ["en", "de"]] },
   "features/lists: review.leftOut": { names: few(["Rococo", "Cubism", "Fauvism"]) },
   "features/lists: review.arePutBack": { names: few(["Rococo", "Cubism", "Fauvism"]) },
   "lib/language: frames": { names: few(["Living Room", "Kitchen", "Studio"]) },

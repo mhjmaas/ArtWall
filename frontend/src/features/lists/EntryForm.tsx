@@ -67,6 +67,12 @@ export default function EntryForm({
   const nameProblem = problemOf("name", tidyName(name));
   const descriptionProblem = problemOf("description", description);
 
+  // The other texts are told for the language that Artwall is in now.
+  const emptiedHere =
+    !description.trim() &&
+    entry.other_descriptions.length > 0 &&
+    (typedDescription?.language ?? served) === served;
+
   const resetName = () => {
     setTypedName(null);
     onForget("name");
@@ -144,6 +150,13 @@ export default function EntryForm({
         />
       </label>
       <FieldProblem id={descriptionProblemId} problem={descriptionProblem} />
+      <div role="status">
+        {emptiedHere && (
+          <p className="list-emptied">
+            {words.emptied(served, entry.other_descriptions)}
+          </p>
+        )}
+      </div>
       <div className="switch-row">
         <span>
           <span>{words.curatorMayUse}</span>

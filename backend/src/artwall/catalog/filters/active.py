@@ -24,7 +24,7 @@ from artwall.catalog.filters.conditions import (
     is_one_of,
 )
 from artwall.catalog.lists.artists import artists_with_word, entries_with_word
-from artwall.catalog.lists.ids import find_ids
+from artwall.catalog.lists.in_filters import ids_in_filter
 from artwall.catalog.lists.in_searches import EntriesToFilter
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
 
@@ -78,7 +78,7 @@ def entries_by_name(
     keys = filtered_keys(field, values)
     if not keys:
         return None
-    found = find_ids(connection, field, filter(None, keys))
+    found = ids_in_filter(connection, field, filter(None, keys))
     return [None, *found] if "" in keys else [*found]
 
 
@@ -97,8 +97,8 @@ def _entries_by_name(
     return EntriesToFilter(
         artists=artists,
         styles=entries_by_name(connection, "style", filters.styles),
-        tags=find_ids(connection, "tag", tags) if tags else None,
-        collections=find_ids(connection, "collection", collections)
+        tags=ids_in_filter(connection, "tag", tags) if tags else None,
+        collections=ids_in_filter(connection, "collection", collections)
         if collections
         else None,
     )

@@ -16,7 +16,7 @@ export function useWallSections(
     if (!fontsReady || total === 0 || !loaded) {
       return [];
     }
-    const { sections, group } = loaded;
-    return wallSections(sections, { filters, group }, words);
+    const { sections, group, called } = loaded;
+    return wallSections(sections, { filters, group, called }, words);
   }, [fontsReady, filters, total, loaded, words]);
 }

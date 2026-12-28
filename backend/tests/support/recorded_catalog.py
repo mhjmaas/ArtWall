@@ -81,7 +81,16 @@ def _record(folder: Path) -> None:
     from artwall.core.config import Settings
     from support.client import wait_for_initial_scan
     from support.edit_requests import save
-    from support.list_requests import add, change, combine, remove, rename, search
+    from support.language_requests import speak
+    from support.list_requests import (
+        add,
+        change,
+        combine,
+        lists,
+        remove,
+        rename,
+        search,
+    )
 
     # A copy, because Artwall puts its thumbnails beside the art.
     art, data_dir = folder / "art", folder / "data"
@@ -126,6 +135,13 @@ def _record(folder: Path) -> None:
         add(client, "collections", "Old name")
         rename(client, "collections", "Old name", "New name")
         remove(client, "styles", "Cubism")
+        # From structure 23 on: two tags that are both "haven" in Dutch, and kept apart.
+        add(client, "tags", "haven")
+        speak(client, "nl")
+        [haven] = [one for one in lists(client)["tags"] if one["combine_into"]]
+        kept = {"id": haven["id"], "into": haven["combine_into"]}
+        client.post("/api/lists/tags/keep-both", json=kept).raise_for_status()
+        speak(client, "en")
         search(client, "By the sea", tags=["Boats"], folders=["Holland"])
         # From structure 20 on, with an artist whom no work has.
         search(client, "By some", artists=["Jan Étienne", "Nobody's artist", "~none"])

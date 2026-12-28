@@ -19,7 +19,7 @@ from artwall.core.text import tidy_name
 
 
 class Own(NamedTuple):
-    """An entry that a work or a saved search has already."""
+    """An entry that a work has already."""
 
     id: int
     name: str

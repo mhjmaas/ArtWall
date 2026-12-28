@@ -8,6 +8,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
+from artwall.core.addresses import to_address
+from pages.language import speak
 from pages.wall import wait_for_artwork
 from support.folder_walls import (
     DESKTOP,
@@ -130,9 +132,7 @@ def test_a_heading_describes_the_filters(
     sidecar.write_text('{"collections": ["Seascapes"]}', encoding="utf-8")
     with open_folders(browser, tmp_path, folders) as page:
         etching = page.request.get("/api/art?q=Etching").json()["items"][0]
-        page.request.put(
-            f"/api/art/{etching['id']}/favorite", data={"favorite": True}
-        )
+        page.request.put(f"/api/art/{etching['id']}/favorite", data={"favorite": True})
         page.goto(f"/?{query}")
         wait_for_artwork(page)
         assert heading_words(page) == [words]
@@ -140,3 +140,32 @@ def test_a_heading_describes_the_filters(
         expect(slider(page)).to_have_attribute(
             "aria-valuetext", re.compile(f"^1 of {count}, (.+ / )?{words[0]}$")
         )
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, TABLET, PHONE, LANDSCAPE])
+def test_two_groups_with_one_name_say_which_one_they_are(
+    browser: Browser, tmp_path: Path, screen: dict[str, int]
+) -> None:
+    """The starter tag harbour is called haven in Dutch, and so is a user's own."""
+    with open_folders(browser, tmp_path, {"Quay": 3}, screen) as page:
+        assert page.request.post("/api/lists/tags", data={"name": "haven"}).ok
+        works = page.request.get("/api/art").json()["items"]
+        for work, tag in zip(works, ("harbour", "harbour", "haven"), strict=True):
+            address = f"/api/art/{to_address(work['id'])}"
+            assert page.request.patch(address, data={"tags": [tag]}).ok
+        speak(page, "nl")
+        tags = page.request.get("/api/art/options").json()["tags"]
+        filters = "&".join(f"tag={one['value']}" for one in tags)
+        page.goto(f"/?{filters}", wait_until="domcontentloaded")
+        wait_for_artwork(page)
+
+        seen: list[list[str]] = []
+        for _ in range(4):
+            seen += [words for words in heading_words(page) if words not in seen]
+            assert page.evaluate(HEADING_PROBLEMS) == []
+            page.keyboard.press("PageDown")
+            next_frames(page)
+        assert seen == [["haven", "harbour", "2 werken"], ["haven", "1 werk"]]
+        page.keyboard.press("Home")
+        other = page.locator("#wall .hung-heading p", has_text="harbour")
+        expect(other).to_have_attribute("lang", "en")

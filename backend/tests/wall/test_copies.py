@@ -174,7 +174,7 @@ def test_every_total_counts_a_work_once(wall: TestClient) -> None:
     for one in options["folders"]:
         found = wall.get("/api/art", params={"folder": one["folder"]}).json()
         assert found["total"] == one["count"]
-    assert options["artists"] == [{"name": None, "count": 4, "also_called": {}}]
+    assert [(one["name"], one["count"]) for one in options["artists"]] == [(None, 4)]
     assert sum(kind["count"] for kind in options["kinds"]) == 4
     folders = wall.get("/api/folders").json()["folders"]
     counts = {one["path"]: one["count"] for one in folders}

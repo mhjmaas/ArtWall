@@ -15,7 +15,7 @@ const hangs = [{ key: "", name: "", count: 1240 }, { key: "Art/Sea", name: "Art/
 return Object.entries(sharedMessages).map(([, words]) =>
   %s.map((chosen) => {
     const filters = { ...initialFilters, ...chosen };
-    const [atRoot, inFolder] = wallSections(hangs, { filters, group: "folder" }, words);
+    const [atRoot, inFolder] = wallSections(hangs, { filters, group: "folder", called: {} }, words);
     return [
       atRoot.heading?.title, atRoot.heading?.detail,
       atRoot.name, atRoot.heading?.note, inFolder.heading.detail, inFolder.heading.note,
@@ -272,7 +272,7 @@ def test_works_without_what_the_wall_is_grouped_by() -> None:
         };
         return Object.values(sharedMessages).map((words) =>
           Object.entries(without).map(([group, key]) => wallSections(
-            [{ key, name: null, count: 1 }], { filters, group }, words,
+            [{ key, name: null, count: 1 }], { filters, group, called: {} }, words,
           )[0].name),
         );
         """

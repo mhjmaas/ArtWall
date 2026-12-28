@@ -11,7 +11,7 @@ interface SectionHeadingProps {
 
 /** The words painted on the wall where a section starts. */
 export default memo(function SectionHeading({
-  heading: { title, language, detail, note, x, width, fontSize, maxLines },
+  heading: { title, language, otherName, detail, note, x, width, fontSize, maxLines },
   position,
   origin,
 }: SectionHeadingProps) {
@@ -29,6 +29,11 @@ export default memo(function SectionHeading({
       >
         {title}
       </h2>
+      {otherName && (
+        <p className="-mt-2" lang={langOf(otherName.language)}>
+          {otherName.name}
+        </p>
+      )}
       {detail && <p className="line-clamp-3">{detail}</p>}
       <p>{note}</p>
     </header>

@@ -20,6 +20,8 @@ const TITLE_SPACING = -0.02;
 const SMALL_SIZE = 18;
 const SMALL_LINE = 1.35 * SMALL_SIZE;
 const LINE_GAP = 10;
+// The other name belongs to the title, so it is closer to it.
+const OTHER_NAME_GAP = 2;
 const MAX_DETAIL_LINES = 3;
 
 const MAX_WIDTH = 520;
@@ -91,7 +93,7 @@ function wrapTitle(title: string, fontSize: number, maxWidth: number) {
  * still break a word that is wider than that, so text never leaves the heading.
  */
 export function fitHeading(
-  { title, detail, note }: WallHeading,
+  { title, otherName, detail, note }: WallHeading,
   count: number,
   wall: WallSize,
 ): HeadingFit {
@@ -119,10 +121,12 @@ export function fitHeading(
   }
 
   const detailWidth = smallTextWidth(detail, SMALL_SIZE);
+  const otherWidth = otherName ? smallTextWidth(otherName.name, SMALL_SIZE) : 0;
   const width = Math.min(
     maxWidth,
     Math.max(
       wrapped.width,
+      otherWidth,
       smallTextWidth(note, SMALL_SIZE),
       // The path of a small section wraps rather than take up wall.
       small ? Math.min(detailWidth, SMALL_SECTION_DETAIL_WIDTH) : detailWidth,
@@ -137,6 +141,7 @@ export function fitHeading(
     width: Math.ceil(width * 1.01) + 2,
     height:
       titleLines * fontSize +
+      (otherName ? OTHER_NAME_GAP + SMALL_LINE : 0) +
       (detail ? LINE_GAP + detailLines * SMALL_LINE : 0) +
       LINE_GAP +
       SMALL_LINE,

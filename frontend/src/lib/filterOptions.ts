@@ -7,7 +7,7 @@ import {
   type NameLanguages,
 } from "./api";
 import { isFiniteNumber, isRecord } from "./guards";
-import type { AlsoCalled } from "./nameMatches";
+import { isOtherName, type AlsoCalled, type OtherName } from "./nameMatches";
 import { isKind, type Kind } from "./completeArtwork";
 import { isStatusFilter, type StatusFilter } from "./curation";
 
@@ -35,24 +35,29 @@ export interface NameChoice {
   count: number;
 }
 
-/** A tag, which can be found by its names in other languages too. */
-export interface EntryOption extends NameChoice {
+/** What an entry tells beside its name. */
+interface AboutEntry {
+  /** What filters by it, as addresses have it. */
+  value: string;
   also_called: AlsoCalled;
+  /** What tells it apart from another option that has the same name. */
+  other_name: OtherName | null;
 }
 
+/** A tag, which can be found by its names in other languages too. */
+export interface EntryOption extends NameChoice, AboutEntry {}
+
 /** An artist or a style, or the works without one, which have no name. */
-export interface OptionalEntryOption {
+export interface OptionalEntryOption extends AboutEntry {
   name: string | null;
   count: number;
-  also_called: AlsoCalled;
 }
 
 /** An entry of the lists to choose, also one without works. */
 export type EntryChoice = Pick<EntryOption, "name" | "also_called">;
 
-export interface CollectionChoice extends CollectionOption, OptionSummary {
-  also_called: AlsoCalled;
-}
+export interface CollectionChoice
+  extends CollectionOption, OptionSummary, AboutEntry {}
 
 export interface FilterOptions {
   favorites: OptionSummary;
@@ -113,12 +118,20 @@ function isFolderChoice(value: unknown): value is FolderChoice {
   );
 }
 
+function isAboutEntry(value: Record<string, unknown>): boolean {
+  return (
+    typeof value.value === "string" &&
+    isTextByName(value.also_called) &&
+    (value.other_name === null || isOtherName(value.other_name))
+  );
+}
+
 function isCollectionChoice(value: unknown): value is CollectionChoice {
   return (
     isRecord(value) &&
     typeof value.source === "string" &&
     typeof value.name === "string" &&
-    isTextByName(value.also_called) &&
+    isAboutEntry(value) &&
     isOptionSummary(value)
   );
 }
@@ -144,7 +157,10 @@ function isEntryChoices(value: unknown): value is EntryChoice[] {
 }
 
 function isEntryOptions(value: unknown): value is EntryOption[] {
-  return isEntryChoices(value) && isNameChoices(value);
+  return (
+    Array.isArray(value) &&
+    value.every((option) => isNameChoice(option) && isAboutEntry({ ...option }))
+  );
 }
 
 function isOptionalEntryOptions(
@@ -156,7 +172,7 @@ function isOptionalEntryOptions(
       (option) =>
         isRecord(option) &&
         (option.name === null || typeof option.name === "string") &&
-        isTextByName(option.also_called) &&
+        isAboutEntry(option) &&
         isFiniteNumber(option.count),
     )
   );

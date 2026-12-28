@@ -15,6 +15,7 @@ from artwall.catalog.codec import (
 )
 from artwall.catalog.lists.artists import forget_unused_artists
 from artwall.catalog.lists.entry_ids import EntryIds
+from artwall.catalog.lists.in_filters import values_on_works
 from artwall.catalog.lists.on_works import (
     find_or_add_in_row,
     names_of_works,
@@ -46,9 +47,16 @@ def detailed_records(
     in the chosen language, unless another one is asked for."""
     names = names_of_works(connection, rows)
     texts = read_texts(connection, names)
+    values = values_on_works(connection, rows)
     language = language or shown_language(connection)
     return [
-        detail_from_row(row, names[row["number"]], texts[row["number"]], language)
+        detail_from_row(
+            row,
+            names[row["number"]],
+            texts[row["number"]],
+            values[row["number"]],
+            language,
+        )
         for row in rows
     ]
 

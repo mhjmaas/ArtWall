@@ -161,6 +161,10 @@ Say in a sentence what belongs in each entry, because the Curator goes by that. 
 
 Artwall understands the name of an entry in every language, also when you edit an artwork: in English, "haven" gives a work the tag "harbour", because that is what it is called in Dutch. Do you want a tag "haven" of its own? Add it here first. From then on, "haven" means yours.
 
+Two tags can get the same name that way: once Artwall is in Dutch, "harbour" is called "haven" too. They stay two tags, in the filters and as groups on the wall, and the name in the other language stands small below the one that has it. The lists in Settings ask whether you want to combine them. **Combine them** gives all works and saved searches the older one, which also gets what it lacks from the other, and cannot be undone. **Keep both** leaves them as they are, and Artwall does not ask again for these two. It is the same for styles and collections.
+
+"In English" below a name says that it has none in the language that you use. Type one, and it gets it there only. An emptied **What belongs here** is empty in that language only too, and Artwall says so when a text in another one stays.
+
 **Ask the Curator for suggestions** has it study your art and suggest lists that suit it. Nothing changes until you have looked through them.
 
 ## Sources for details

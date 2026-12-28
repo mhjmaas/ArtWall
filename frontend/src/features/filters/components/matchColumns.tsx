@@ -10,7 +10,7 @@ import type {
   ListedKind,
   NamedKind,
 } from "@/features/filters/lib/filterChoices";
-import type { CollectionChoice } from "@/lib/filterOptions";
+import type { CollectionOption } from "@/lib/api";
 import { MATCH_LIMIT, type MatchColumn } from "./MatchList";
 import OptionRow from "./OptionRow";
 import OtherName from "@/components/OtherName";
@@ -33,7 +33,7 @@ interface Matches {
   sharedWords: SharedMessages;
   toggles: {
     favorites: () => void;
-    collection: (collection: CollectionChoice) => void;
+    collection: (collection: CollectionOption) => void;
     folder: (folder: string) => void;
     name: (kind: NamedKind) => (name: string) => void;
   };

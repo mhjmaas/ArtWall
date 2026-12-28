@@ -162,6 +162,7 @@ export function useWallData(
         works: first.works,
         snapshot: first.snapshot,
         sections,
+        called: sections.called,
         catalogTotal: isFiltered(current.filters) ? catalogTotal : first.works,
         loading: false,
         loadProblem: null,
