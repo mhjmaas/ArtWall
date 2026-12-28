@@ -25,7 +25,7 @@ import {
   moveForStep,
 } from "@/features/detail/editMove";
 import { chosenResult } from "@/features/edit/chosenResult";
-import { readForm, resumedFrom, writtenForm } from "@/features/edit/drafts";
+import { resumedFrom } from "@/features/edit/drafts";
 import FillBox from "@/features/edit/FillBox";
 import {
   draftOf,
@@ -34,6 +34,7 @@ import {
   type FormStart,
 } from "@/features/edit/formStart";
 import { useDetailsForm } from "@/features/edit/useDetailsForm";
+import { readForm, writtenForm } from "@/features/edit/writtenForm";
 import LookupPanel from "@/features/lookup/LookupPanel";
 import { useLookup } from "@/features/lookup/useLookup";
 import type { Sender } from "@/features/sending/api";
