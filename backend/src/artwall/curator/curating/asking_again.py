@@ -16,6 +16,7 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
 from artwall.curator.curating.texts import listed
+from artwall.curator.steps import Step
 from artwall.curator.tools.answers import MAX_ANSWER_CHARACTERS, Answer
 from artwall.curator.tools.artist_works import listed_works
 from artwall.curator.tools.compared import Users, passed_by, users_work
@@ -47,9 +48,7 @@ NO_ROOM = (
 class AskedAgain:
     """What came of asking again."""
 
-    steps: list[str] = field(default_factory=list)
-    failed: set[str] = field(default_factory=set)
-    """The steps of the sources that did not answer again."""
+    steps: list[Step] = field(default_factory=list)
     found: list[object] = field(default_factory=list)
     """What is new, for the model."""
     nothing_new: list[str] = field(default_factory=list)
@@ -110,14 +109,13 @@ async def _ask_all(
             workbench.without_wikiart = True
             continue
         asked.steps += answer.steps
-        asked.failed |= answer.failed
         if answer.value:
             with_new.add(source.name)
             asked.found.append(answer.value)
         elif unanswered.is_open(request):
             asked.still_silent.append(source.name)
             silent_for.add((source.id, request.what))
-        elif not answer.failed:
+        elif not any(step.failed for step in answer.steps):
             without_new.append(source.name)
         if recognized:
             asked.found = [answer.value]
@@ -162,7 +160,7 @@ async def _ask_one(
         what, has_new = "searched_for", bool(new.results)
     told = {what: words, **answer.value} if has_new else None
     recognized = len(workbench.recognized) > before
-    return Answer(told, answer.steps, failed=answer.failed), recognized
+    return Answer(told, answer.steps), recognized
 
 
 def _without_known(

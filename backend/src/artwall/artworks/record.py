@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from artwall.artworks.origins import OriginField, Origins
+from artwall.core.codes import ToldCode
 
 # Both in the order that the filter drawer lists them.
 ArtworkKind = Literal["art", "ai-image", "other"]
@@ -95,8 +96,9 @@ class ArtworkRecord:
     # there is no match, that the user checked it, or that nothing is known about it.
     match_not_confirmed: bool = False
     curators_notes: str | None = None
-    # What the Curator's latest task on it did, in plain words.
-    curator_steps: tuple[str, ...] = ()
+    # What the Curator's latest task on it did: codes, or the words of an earlier Artwall
+    # that no code stands for.
+    curator_steps: tuple[ToldCode | str, ...] = ()
     # The results that the Curator considered, when it found no clear match.
     curator_candidates: tuple[Candidate, ...] = ()
     origins: Origins = field(default_factory=Origins)

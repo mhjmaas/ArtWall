@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
 from artwall.curator.task import PLAIN, Task, Ways
@@ -128,8 +129,12 @@ def test_without_a_switched_on_source_the_model_is_told_so(
 
     assert script.answers == [{"problem": "No source is switched on."}]
     assert reported == [
-        Step("Could not search the sources: No source is switched on.", failed=True)
+        Step(
+            told("sources-not-searched", why=told("no-source-on")),
+            "Could not search the sources: No source is switched on.",
+        )
     ]
+    assert reported[0].failed
 
 
 @pytest.mark.parametrize("tool", ["search_sources", "list_artist_works"])

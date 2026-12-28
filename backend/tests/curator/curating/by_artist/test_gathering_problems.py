@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.curator.curating import gathering
 from artwall.curator.curating.advice import ADVICE
 from support.asking_again import DOWN, SILENT_AGAIN, SNOW, STILL_SILENT, told_again
@@ -132,7 +133,8 @@ def test_a_picture_of_the_work_that_cannot_be_read_is_told(
     assert [one["title"] for one in evidence["results"]] == [SEARCHED_TITLE]
     assert "works_by_artist" not in evidence
     assert shown_with(script) == []
-    assert problem in details(client, winter)["curator_steps"]
+    step = told("own-picture-not-looked-at", why=told("picture-not-readable"))
+    assert step in details(client, winter)["curator_steps"]
 
 
 def test_a_picture_of_the_result_that_cannot_be_had_is_told(

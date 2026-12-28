@@ -67,6 +67,7 @@ from artwall.catalog.snapshot import (
     snapshot_version,
 )
 from artwall.catalog.snapshot_cache import SnapshotCache
+from artwall.core.codes import ToldCode
 from artwall.core.database import connect_database
 
 
@@ -399,7 +400,7 @@ class Catalog:
                 return None
             return _read(connection, without_path(artwork_id))
 
-    def keep_curator_steps(self, artwork_id: str, steps: Sequence[str]) -> bool:
+    def keep_curator_steps(self, artwork_id: str, steps: Sequence[ToldCode]) -> bool:
         """Keep what the Curator's latest task on an artwork did, in place of what
         an earlier one did. Return False for an artwork that is gone."""
         self.initialize()

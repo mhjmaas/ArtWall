@@ -115,7 +115,7 @@ async def _tried(
         after=apply_curation(record, saved) if saved else None,
         curation=saved,
         result=_result(outcome, curation),
-        steps=outcome.steps,
+        steps=tuple(step.text for step in outcome.steps),
         seconds=seconds,
         picture=await run_in_threadpool(_small_picture, library, record),
         found_picture=await _found_picture(library, saved),

@@ -26,14 +26,14 @@ from artwall.curator.curating.staying import may_change
 from artwall.curator.exceptions import NoArtworkError, ToolProblemError
 from artwall.curator.situations import Situation
 from artwall.curator.source_order import SwitchedOn
+from artwall.curator.steps import TOO_SLOW, result_not_looked_at
 from artwall.curator.task import Evidence, Shown
 from artwall.curator.tools.answers import MAX_ANSWER_CHARACTERS, Answer, carried_out
 from artwall.curator.tools.art import picture_of, read_work
 from artwall.curator.tools.artist_works import listed_works
 from artwall.curator.tools.compared import Users
-from artwall.curator.tools.describing import TOO_SLOW, texts_about
+from artwall.curator.tools.describing import texts_about
 from artwall.curator.tools.looking import (
-    LOOKING_AT_FOUND,
     look_at_result,
     look_at_work,
 )
@@ -149,7 +149,7 @@ class _Gathering:
         in_use = await run_in_threadpool(workbench.in_use)
         if not in_use.by_where:
             if not workbench.without_wikiart:
-                self.problems.append(NONE_ON)
+                self.problems.append(NONE_ON.text)
             elif not workbench.web.offered:
                 workbench.is_over = True  # There is nowhere else to look.
             return
@@ -290,14 +290,14 @@ class _Gathering:
             async with asyncio.timeout(seconds):
                 return await look_at_result(self.workbench, found)
         except TimeoutError:
-            raise ToolProblemError(LOOKING_AT_FOUND, TOO_SLOW) from None
+            raise ToolProblemError(result_not_looked_at, TOO_SLOW) from None
 
     async def _done(self, doing: Awaitable[Answer]) -> Answer | None:
         """Do something with its steps, as when a tool does it. What cannot be done is a
         problem to tell, and gives nothing."""
         answer = await carried_out(self.workbench, doing)
         if answer.refused:
-            self.problems += answer.steps
+            self.problems += [step.text for step in answer.steps]
             return None
         return answer
 

@@ -9,8 +9,10 @@ from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from artwall.core.codes import told
 from artwall.curator.curator import Curator
 from artwall.curator.engine import PROGRAMS, run_task
+from artwall.curator.steps import Step
 from artwall.curator.task import PLAIN, Task, TaskLimits, TaskOutcome, Ways
 from artwall.curator.tools.answers import Answer, reported
 from artwall.curator.workbench import Workbench
@@ -146,7 +148,9 @@ def test_a_model_that_does_several_steps_at_once_writes_a_program(
 
 async def keep_a_note(ctx: RunContext[Workbench], note: str) -> Answer:
     """Keep a note, as a task of its own may."""
-    return Answer({"kept": note}, (f"Kept the note “{note}”",))
+    return Answer(
+        {"kept": note}, (Step(told("lists-read"), f"Kept the note “{note}”"),)
+    )
 
 
 def test_a_new_task_brings_its_goal_its_choice_of_tools_and_a_tool_of_its_own(
@@ -163,7 +167,7 @@ def test_a_new_task_brings_its_goal_its_choice_of_tools_and_a_tool_of_its_own(
 
     assert script.offered[0] == ["find_art", "keep_a_note"]
     assert script.answers == [{"kept": "Harbours"}]
-    assert outcome.steps == ("Kept the note “Harbours”",)
+    assert [step.text for step in outcome.steps] == ["Kept the note “Harbours”"]
 
 
 def test_a_tool_answer_that_is_too_long_comes_back_as_a_problem(
@@ -171,7 +175,9 @@ def test_a_tool_answer_that_is_too_long_comes_back_as_a_problem(
 ) -> None:
     async def tell_everything(ctx: RunContext[Workbench]) -> Answer:
         """Tell far too much."""
-        return Answer({"text": "word " * 20_000}, ("Told everything",))
+        return Answer(
+            {"text": "word " * 20_000}, (Step(told("lists-read"), "Told everything"),)
+        )
 
     script = Script(turns=[[("tell_everything", {})]])
     task = looking_around(tools=(), extra=(Tool(reported(tell_everything)),))

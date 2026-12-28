@@ -107,7 +107,7 @@ def showing_steps(
     """Have the page hear, from its next visit on, that the Curator is at the first
     work that it is busy with in told, after these steps, of which some failed."""
     busy, *others = told["busy"]
-    taken = [{"text": step, "failed": step in failed} for step in steps]
+    taken = [{"told": step, "failed": step in failed} for step in steps]
     telling(page, {**told, "busy": [{**busy, "steps": taken, "doing": doing}, *others]})
 
 

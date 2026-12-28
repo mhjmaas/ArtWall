@@ -12,6 +12,7 @@ from __future__ import annotations
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.artworks.search_text import name_key
+from artwall.core.codes import told
 from artwall.curator.tools.compared import users_work
 from artwall.curator.tools.searching import FoundAnswer, answer_of, ask_each
 from artwall.curator.unanswered import SECONDS_FOR_ANSWER
@@ -32,6 +33,6 @@ async def search_named_title(workbench: Workbench, title: str) -> FoundAnswer | 
     users = await users_work(workbench, None)
     if users is None:
         return None
-    workbench.doing(f"Searching the sources for “{title}”")
+    workbench.doing(told("searching-sources", words=title))
     asked = await ask_each(workbench, left, title, users, SECONDS_FOR_ANSWER)
     return answer_of(workbench, asked, title)

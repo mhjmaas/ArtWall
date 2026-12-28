@@ -8,7 +8,7 @@ import {
   isStringArray,
 } from "./guards";
 import { refusedFields } from "./requestErrors";
-import type { Told } from "./told";
+import { isTold, type Told } from "./told";
 import { isStatus, type CurationStatus } from "./curation";
 
 export const KINDS = ["art", "ai-image", "other"] as const;
@@ -79,7 +79,7 @@ export interface CompleteArtwork extends Artwork {
   match_not_confirmed: boolean;
   curators_notes: string | null;
   /** What the Curator's latest task on it did, in plain words. */
-  curator_steps: string[];
+  curator_steps: Told[];
   curator_candidates: Candidate[];
   /** Where its files are, in the order of the wall, and then the missing ones. */
   places: Place[];
@@ -166,7 +166,8 @@ export function isCompleteArtwork(value: unknown): value is CompleteArtwork {
     isStatus(value.curation_status) &&
     typeof value.match_not_confirmed === "boolean" &&
     isNullableString(value.curators_notes) &&
-    isStringArray(value.curator_steps) &&
+    Array.isArray(value.curator_steps) &&
+    value.curator_steps.every(isTold) &&
     Array.isArray(value.curator_candidates) &&
     value.curator_candidates.every(isCandidate) &&
     Array.isArray(value.places) &&

@@ -2,6 +2,11 @@ import { english } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
 import { adding } from "./adding/en";
 import { curator, curatorModel } from "./curator/en";
+import {
+  curatorFailures,
+  curatorReasons,
+} from "./curator-failures/en";
+import { curatorNow, curatorSteps } from "./curator-steps/en";
 import { lookup } from "./lookup/en";
 import { sending } from "./sending/en";
 import { webSearch } from "./web-search/en";
@@ -13,6 +18,10 @@ export const codes: CodeWords = {
   adding,
   curator,
   "curator-model": curatorModel,
+  "curator-now": curatorNow,
+  "curator-steps": curatorSteps,
+  "curator-failures": curatorFailures,
+  "curator-reasons": curatorReasons,
   lookup,
   sending,
   "web-search": webSearch,

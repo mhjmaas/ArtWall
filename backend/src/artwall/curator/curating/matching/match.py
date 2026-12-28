@@ -18,7 +18,8 @@ from artwall.curator.curating.matching.titles import check_title
 from artwall.curator.curating.matching.web_titles import why_title_not_proven
 from artwall.curator.curating.matching.years import YEAR_FROM, year_from_another
 from artwall.curator.curating.staying import told_more
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.details import with_details, with_details_if_quick
 from artwall.curator.tools.references import reference_in
 from artwall.curator.tools.searching import result_for_model

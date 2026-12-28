@@ -15,6 +15,7 @@ from pydantic_ai import RunContext
 
 from artwall.catalog.choices import EVERYTHING, Choices
 from artwall.catalog.curation import Curation
+from artwall.core.codes import told
 from artwall.curator.curating.asking_again import (
     AskedAgain,
     answered_since,
@@ -24,7 +25,8 @@ from artwall.curator.curating.checking import Work, checked, match_in
 from artwall.curator.curating.given import Given
 from artwall.curator.curating.notes import notes_of
 from artwall.curator.curating.questions import Questions, unsettled
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED, Step
 from artwall.curator.tools.answers import Answer, refusal
 from artwall.curator.tools.places import named
 from artwall.curator.workbench import Workbench
@@ -88,7 +90,7 @@ class _Saving:
         """Keep the details, or tell what has to come first. Raises RefusedError."""
         workbench = ctx.deps
         work = await self._work(workbench)
-        workbench.doing("Saving the details")
+        workbench.doing(told("saving-details"))
         match = await match_in(workbench, work, given)
         if match:
             self.late = match.late
@@ -111,23 +113,28 @@ class _Saving:
             return Answer(
                 {**question, **changed, **new},
                 (*again.steps, NOT_ACCEPTED),
-                failed=frozenset({*again.failed, NOT_ACCEPTED}),
             )
         notes = notes_of(work, given, details, about)
         self.saved.curation = replace(details.curation, notes=notes)
         if workbench.without_wikiart and self.saved.needs_wikiart(work.is_looked_up):
             workbench.is_over = True
-            step = WAITS.format(work=named(work.known))
-            return Answer(
-                {"waits": step}, (*again.steps, step), failed=frozenset(again.failed)
+            step = Step(
+                told("work-waits-for-wikiart", title=work.known.title),
+                WAITS.format(work=named(work.known)),
             )
+            return Answer({"waits": step.text}, (*again.steps, step))
         if changed:
             changed["check_your_notes"] = CHECK_YOUR_NOTES
         asked = self.questions.after_saving(about)
         return Answer(
             {"saved": KEPT, **changed, **asked, **new},
-            (*again.steps, f"Saved the details of {named(work.known)}"),
-            failed=frozenset(again.failed),
+            (
+                *again.steps,
+                Step(
+                    told("details-saved", title=work.known.title),
+                    f"Saved the details of {named(work.known)}",
+                ),
+            ),
         )
 
     async def _work(self, workbench: Workbench) -> Work:

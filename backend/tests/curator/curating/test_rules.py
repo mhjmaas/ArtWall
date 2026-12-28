@@ -8,6 +8,7 @@ from pydantic_ai.exceptions import ModelHTTPError
 from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
+from artwall.core.codes import told
 from support.curating import (
     MUSEUM_LINK,
     curated,
@@ -59,9 +60,7 @@ def test_a_match_that_no_source_returned_in_this_task_is_refused(
     }
     unchanged(client, signac)
     # Users hear it in their own words.
-    assert details(client, signac)["curator_steps"][-1] == (
-        "The details did not pass Artwall’s check, so the Curator corrects them"
-    )
+    assert details(client, signac)["curator_steps"][-1] == told("details-not-accepted")
 
 
 def test_a_link_from_the_model_is_never_taken(

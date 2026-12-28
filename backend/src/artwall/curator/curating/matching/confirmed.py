@@ -12,7 +12,8 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.curator.curating.advice import GIVE_UP, LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.artists import names_another_artist
 from artwall.curator.curating.texts import MAX_SOURCE_NAME
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult

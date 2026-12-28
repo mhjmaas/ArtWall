@@ -4,11 +4,11 @@ and what the label tells."""
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.curator.store import ModelStore
 from artwall.curator.trial import Line, TrialResult
 from support.curating import CHOSEN, curated, details, edit
@@ -40,10 +40,6 @@ SAME = as_file(brushwork(7).resize((640, 480)))
 def problem(answer: object) -> str:
     assert isinstance(answer, dict), answer
     return str(answer.get("problem", ""))
-
-
-def told(answer: dict[str, Any]) -> tuple[bool, str | None]:
-    return answer["confirmed"], answer["description"]
 
 
 @pytest.mark.usefixtures("artvee", "salon")
@@ -81,7 +77,13 @@ def test_a_confirmed_match_names_each_website_with_what_it_gave(
     assert origins["year"] == {"type": "source", "name": "art.salon", "link": SALON}
     assert origins["description"] == {**artvee, "type": "curator"}
     assert (
-        "Took the title and artist from artvee.com and the year from art.salon"
+        told(
+            "facts-taken",
+            taken=[
+                {"facts": ["title", "artist"], "site": "artvee.com"},
+                {"facts": ["year"], "site": "art.salon"},
+            ],
+        )
         in found["curator_steps"]
     )
 

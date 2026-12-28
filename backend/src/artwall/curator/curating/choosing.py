@@ -13,7 +13,8 @@ from artwall.catalog.choices import Choices, Part
 from artwall.catalog.curation import CURATOR, Suggested
 from artwall.catalog.lists.store import Lists
 from artwall.curator.curating.texts import MAX_ACCEPTED, fitted, listed, plain
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.lists import PLURALS
 from artwall.lookup.found_text import shortened
 from artwall.lookup.recent_results import FoundResult

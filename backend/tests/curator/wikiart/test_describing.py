@@ -8,6 +8,7 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from support.curating import (
     BARE_LA_ROCHELLE,
     curated,
@@ -66,7 +67,10 @@ def test_a_match_of_wikiart_is_described_by_its_own_text_also_a_short_one(
         "name": "WikiArt",
         "link": f"{wikiart.base}/en/paul-signac/la-rochelle-1921",
     }
-    assert "Read about “La Rochelle” in WikiArt" in work["curator_steps"]
+    assert (
+        told("read-about", title="La Rochelle", source="WikiArt")
+        in work["curator_steps"]
+    )
     # Only for the search that found it.
     assert len(wikiart.asked_for(SEARCH)) == len(wikiart.asked_for(DETAILS)) == 1
 

@@ -6,6 +6,8 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from artwall.core.codes import told
+from artwall.curator.steps import Step, source_not_searched, why_of
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.compared import (
     ComparedResult,
@@ -13,7 +15,7 @@ from artwall.curator.tools.compared import (
     compared_results,
     how_close,
 )
-from artwall.curator.unanswered import OutOfTimeError, Request
+from artwall.curator.unanswered import Request, no_time_for
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close
 from artwall.lookup.exceptions import SourceError, SourceSpentError
@@ -35,7 +37,7 @@ def result_for_model(
     """Return what a model gets of a result, with the most characters of its
     description, and without what the source does not tell. A model needs no link."""
     description = result.description or ""
-    told = {
+    known = {
         "reference": reference,
         "title": result.title,
         "artist": result.artist,
@@ -46,7 +48,7 @@ def result_for_model(
         "tags": list(result.tags),
         "has_picture": result.picture is not None,
     }
-    return {name: value for name, value in told.items() if value}
+    return {name: value for name, value in known.items() if value}
 
 
 @dataclass(frozen=True)
@@ -147,8 +149,8 @@ async def _ask(
     artwork_id = users[0].id if users else None
     if most_seconds is not None and most_seconds <= 0:
         workbench.unanswered.add(source, request, artwork_id)
-        raise OutOfTimeError(f"There was no time left to ask {source.name}.")
-    workbench.doing(f"Searching {source.name} for “{words}”")
+        raise no_time_for(source.name)
+    workbench.doing(told("searching-source", source=source.name, words=words))
     results = await workbench.unanswered.answer(
         source,
         request,
@@ -165,32 +167,39 @@ def answer_of(workbench: Workbench, asked: list[Asked], words: str) -> FoundAnsw
     """Return what the model gets of a search. It can name each result from now on."""
     answers: list[dict[str, object]] = []
     results: list[Told] = []
-    steps: list[str] = []
-    failed: list[str] = []
+    steps: list[Step] = []
     for one in asked:
         name = one.source.name
         if one.error is not None:
             answers.append({"source": name, "problem": str(one.error)})
-            failed.append(f"Could not search {name}: {one.error}")
-            steps.append(failed[-1])
+            steps.append(source_not_searched(name, why_of(one.error)))
             continue
         references = workbench.library.recent.remember(
             one.source, [result for result, _ in one.results]
         )
         workbench.references.update(references)
-        told = [
+        given = [
             Told(one.source, reference, result, close)
             for reference, (result, close) in zip(references, one.results, strict=True)
         ]
-        results += told
-        steps.append(f"Searched {name} for “{words}”")
-        if any(found.same for found in told):
-            steps.append(f"Recognized the work in a picture from {name}")
-        answers.append({"source": name, "results": [found.value for found in told]})
+        results += given
+        steps.append(
+            Step(
+                told("source-searched", source=name, words=words),
+                f"Searched {name} for “{words}”",
+            )
+        )
+        if any(found.same for found in given):
+            steps.append(
+                Step(
+                    told("work-recognized", source=name),
+                    f"Recognized the work in a picture from {name}",
+                )
+            )
+        answers.append({"source": name, "results": [found.value for found in given]})
     return FoundAnswer(
         {"sources": answers},
         tuple(steps),
-        failed=frozenset(failed),
         results=tuple(results),
     )
 

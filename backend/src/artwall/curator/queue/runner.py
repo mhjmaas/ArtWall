@@ -37,8 +37,9 @@ from artwall.curator.queue.pace import Pace
 from artwall.curator.queue.status import GAVE_UP, finished_work, queue_status
 from artwall.curator.queue.wikiart_wait import WikiArtWait
 from artwall.curator.queue.works import Busy, Works
+from artwall.curator.steps import Step
 from artwall.curator.wikiart_hour import WikiArtHour
-from artwall.curator.workbench import Doing, OnDoing, OnStep, Step
+from artwall.curator.workbench import Doing, OnDoing, OnStep
 
 logger = logging.getLogger(__name__)
 
@@ -330,7 +331,7 @@ class CuratorQueue:
 
         def stepped(step: Step) -> None:
             busy.steps.append(step)
-            label.steps.append(step.text)
+            label.steps.append(step.told)
             self._send()
 
         def does(doing: Doing | None) -> None:

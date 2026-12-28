@@ -11,6 +11,8 @@ const ADDRESSES: Partial<Record<string, string>> = {
   picture: "The picture address",
   list: "The list address",
   page: "The page address",
+  article: "The article address",
+  "sign-in": "The sign-in address",
 };
 
 /** What an address of a source does wrong. */

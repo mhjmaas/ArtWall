@@ -12,6 +12,7 @@ tests/core/test_codes.py compares them.
 from __future__ import annotations
 
 import json
+from collections.abc import Set as AbstractSet
 from functools import cache
 from importlib import resources
 from typing import Any, TypedDict, TypeVar
@@ -27,14 +28,24 @@ class ToldCode(TypedDict):
 
 
 @cache
-def known_codes() -> dict[str, dict[str, object]]:
-    """Return every code, with an example of each of its values."""
+def _groups() -> dict[str, dict[str, dict[str, object]]]:
     text = (
         resources.files(__package__).joinpath("codes.json").read_text(encoding="utf-8")
     )
     groups: dict[str, dict[str, dict[str, object]]] = json.loads(text)
+    return groups
+
+
+def codes_in(group: str) -> AbstractSet[str]:
+    """Return the codes of one group."""
+    return _groups()[group].keys()
+
+
+@cache
+def known_codes() -> dict[str, dict[str, object]]:
+    """Return every code, with an example of each of its values."""
     codes: dict[str, dict[str, object]] = {}
-    for group in groups.values():
+    for group in _groups().values():
         if twice := codes.keys() & group.keys():
             raise ValueError(f"codes.json has {sorted(twice)} more than once")
         codes |= group

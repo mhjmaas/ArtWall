@@ -205,6 +205,140 @@
     "steps-not-together": {},
     "not-tried": {}
   },
+  "curator-now": {
+    "testing-model": {},
+    "reading-details": {},
+    "looking-at-picture": {},
+    "looking-at-result": { "title": "Die Welle", "source": "Wikidata" },
+    "searching-source": { "source": "Wikidata", "words": "die welle" },
+    "searching-sources": { "words": "die welle" },
+    "comparing-with-source": { "source": "Wikidata" },
+    "comparing-with-web": {},
+    "comparing-with-artist": { "artist": "Paul Signac" },
+    "looking-up-artist": { "artist": "Paul Signac" },
+    "reading-about": { "title": "Die Welle" },
+    "searching-web": { "words": "die welle" },
+    "reading-page": { "site": "museum.example" },
+    "looking-through-folders": {},
+    "looking-through-art": {},
+    "looking-for-art": { "words": "harbour" },
+    "reading-lists": {},
+    "saving-details": {}
+  },
+  "curator-steps": {
+    "folders-looked-through": {},
+    "works-found": { "works": 12 },
+    "works-found-for": { "works": 12, "words": "harbour" },
+    "lists-read": {},
+    "details-read": { "title": "Die Welle" },
+    "picture-looked-at": { "title": "Die Welle" },
+    "result-looked-at": { "title": "Die Welle", "source": "Wikidata" },
+    "source-searched": { "source": "Wikidata", "words": "die welle" },
+    "work-recognized": { "source": "Wikidata" },
+    "artist-looked-through": {
+      "works": 20,
+      "artist": "Paul Signac",
+      "source": "Wikidata"
+    },
+    "artist-without-works": { "artist": "Paul Signac", "source": "Wikidata" },
+    "no-source-lists-artist": { "artist": "Paul Signac" },
+    "pictures-compared": { "others": 12 },
+    "pictures-compared-in-part": { "others": 12, "left": 30 },
+    "pictures-compared-and-recognized": { "others": 12 },
+    "pictures-compared-and-close": { "others": 12 },
+    "read-about": { "title": "Die Welle", "source": "Wikidata" },
+    "nothing-more-about": { "title": "Die Welle" },
+    "description-looked-for": { "title": "Die Welle" },
+    "no-description-found": { "title": "Die Welle" },
+    "no-other-source": { "source": "WikiArt" },
+    "web-searched": { "words": "die welle" },
+    "work-recognized-on-web": { "sites": ["museum.example"] },
+    "page-read": { "site": "museum.example" },
+    "facts-taken": {
+      "taken": [{ "facts": ["title"], "site": "museum.example" }]
+    },
+    "details-saved": { "title": "Die Welle" },
+    "work-waits-for-wikiart": { "title": "Die Welle" },
+    "goes-on-without-wikiart": {},
+    "pictures-switched-off": {},
+    "pictures-missed-in-test": {},
+    "pictures-not-tested": {},
+    "lists-suggested": { "styles": 52, "tags": 96, "collections": 12 }
+  },
+  "curator-failures": {
+    "source-not-searched": {
+      "source": "Wikidata",
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "sources-not-searched": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "works-not-listed": {
+      "source": "Wikidata",
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "artist-not-listed": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "own-picture-not-looked-at": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "result-not-looked-at": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "pictures-not-compared": {
+      "why": { "code": "picture-not-readable", "values": {} }
+    },
+    "article-not-read": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "description-not-looked-for": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "web-not-searched": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "page-not-read": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "asked-for-nothing-there": {},
+    "details-not-accepted": {},
+    "lists-not-accepted": {},
+    "wikiart-too-early": {},
+    "wikipedia-too-early": {},
+    "web-too-early": {}
+  },
+  "curator-reasons": {
+    "picture-not-readable": {},
+    "result-without-picture": {},
+    "took-too-long": {},
+    "no-source-on": {},
+    "no-words": {},
+    "wikiart-spent": {},
+    "no-time-for-source": { "source": "Wikidata" },
+    "no-time-for-web": {},
+    "work-searches-spent": { "searches": 3 },
+    "picture-without-page": {},
+    "enough-pages-read": { "pages": 6 },
+    "site-refuses": { "site": "museum.example" },
+    "site-busy": { "site": "museum.example" },
+    "source-off-then": { "source": "WikiArt" },
+    "result-of-wikiart": {},
+    "result-without-names": {},
+    "wikiart-spent-and-waits": {},
+    "wikiart-spent-so-save": {},
+    "picture-without-page-search-again": {},
+    "enough-pages-for-work": { "pages": 6 },
+    "go-on-without-web": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "read-another-page": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    },
+    "read-another-website": {
+      "why": { "code": "source-slow", "values": { "source": "Wikidata" } }
+    }
+  },
   "sending": {
     "practice-sent": {},
     "now-on-frame": { "frame": "Living Room" },

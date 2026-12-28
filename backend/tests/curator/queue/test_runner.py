@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from artwall.core.codes import told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.exceptions import NoModelError
 from support.queue_runs import FakeCurating, art_catalog, new_queue, settled
@@ -191,9 +192,13 @@ def test_it_tells_what_it_does_now_and_how_long_it_takes(tmp_path: Path) -> None
         [busy] = status["busy"]
         assert (busy["title"], busy["steps"]) == (
             "3",
-            [{"text": "Read “3”", "failed": False}],
+            [{"told": told("details-read", title="3"), "failed": False}],
         )
-        assert busy["doing"] == {"text": "Comparing pictures", "done": 3, "of": 20}
+        assert busy["doing"] == {
+            "told": told("comparing-with-artist", artist="Klee"),
+            "done": 3,
+            "of": 20,
+        }
         assert busy["minutes"] == 0
         assert status["state"] == "working"
         assert (status["done"], status["of"]) == (2, 5)

@@ -9,6 +9,8 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Browser, expect
 
+from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 from pages.curator_notes import (
     MATCH,
     NO_MATCH,
@@ -22,6 +24,7 @@ from pages.curator_notes import (
 from pages.detail import label_of, position_of
 from pages.edit_move import MOVING, watched_move
 from pages.filter_drawer import open_filters, open_tab, show
+from pages.language import speak
 from pages.lookup_panel import fill_box, result, result_rows, searches
 from pages.lookup_panel import status as lookup_status
 from pages.wall import wait_for_artwork, wait_for_titles
@@ -223,3 +226,49 @@ def test_a_match_without_a_picture_is_marked_and_found_until_the_user_checked_it
         page.goto(work)
         expect(status(page)).to_have_text("Checked by you")
         expect(mark).to_be_hidden()
+
+
+@pytest.mark.parametrize("screen", [DESKTOP, PHONE], ids=["desktop", "phone"])
+def test_what_it_did_is_told_in_the_language_of_the_page_but_for_words_of_old(
+    browser: Browser,
+    art_root: Path,
+    tmp_path: Path,
+    museum: Museum,
+    screen: dict[str, int],
+) -> None:
+    data_dir = tmp_path / "data"
+    with curator_at_work(
+        browser, art_root, data_dir, museum, NO_MATCH, screen=screen
+    ) as (page, _):
+        open_notes(page)
+        curate_again(page)
+        expect(status(page)).to_have_text("Unable to match")
+        found = page.request.get("/api/art", params={"title": "Sunset One"})
+        [work] = found.json()["items"]
+        steps = [
+            told("details-read", title="Sunset One"),
+            told(
+                "source-not-searched",
+                source="Rijksmuseum",
+                why=told("source-slow", source="Rijksmuseum"),
+            ),
+            "Told as no release did",
+        ]
+        assert Catalog(data_dir).keep_curator_steps(work["id"], steps)
+        speak(page, "nl")
+        page.reload()
+
+        page.get_by_role("button", name="Notities").click()
+        opened = page.get_by_role("region", name="Notities van de Curator")
+        opened.locator("summary").last.click()
+        expect(opened.locator("ol").get_by_role("listitem")).to_have_text(
+            [
+                "De gegevens van “Sunset One” gelezen",
+                (
+                    "Kon niet zoeken in het Rijksmuseum:"
+                    " Het Rijksmuseum deed te lang over een antwoord."
+                ),
+                "Told as no release did",
+            ]
+        )
+        assert page.evaluate("document.documentElement.scrollWidth") == screen["width"]

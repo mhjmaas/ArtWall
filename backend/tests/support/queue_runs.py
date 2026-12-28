@@ -14,9 +14,11 @@ from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.catalog.curation import Curation
 from artwall.catalog.queue.entries import Queued
 from artwall.catalog.store import Catalog
+from artwall.core.codes import told
 from artwall.curator.curating.work import WorkResult
 from artwall.curator.queue.runner import CuratorQueue
-from artwall.curator.workbench import Doing, OnDoing, OnStep, Step
+from artwall.curator.steps import Step
+from artwall.curator.workbench import Doing, OnDoing, OnStep
 
 
 def record(relative_path: str) -> ArtworkRecord:
@@ -70,8 +72,10 @@ class FakeCurating:
         self.running += 1
         self.most_running = max(self.most_running, self.running)
         try:
-            on_step(Step(f"Read “{found.title}”"))
-            on_doing(Doing("Comparing pictures", 3, 20))
+            on_step(
+                Step(told("details-read", title=found.title), f"Read “{found.title}”")
+            )
+            on_doing(Doing(told("comparing-with-artist", artist="Klee"), 3, 20))
             if self.gate is not None and (
                 not self.held or found.relative_path in self.held
             ):

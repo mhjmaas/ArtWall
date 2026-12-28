@@ -86,7 +86,10 @@ def test_a_match_is_described_from_its_article(
     }
     # The facts are still those of the match.
     assert work["origins"]["title"]["name"] == "Wikidata"
-    assert "Read about “La Rochelle” in Wikipedia" in work["curator_steps"]
+    assert (
+        told("read-about", title="La Rochelle", source="Wikipedia")
+        in work["curator_steps"]
+    )
 
 
 def test_it_reads_about_a_result_whose_reference_has_text_around_it(

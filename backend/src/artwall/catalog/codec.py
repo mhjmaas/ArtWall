@@ -11,6 +11,7 @@ from typing import Any, Literal, get_args
 from artwall.artworks.origins import Origin, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate
 from artwall.artworks.search_text import SearchColumns, search_columns
+from artwall.core.codes import ToldCode
 
 # Those in the art root, and those whose file is gone. What a user changes on many works
 # at once goes for both, so that a missing one has followed when it returns.
@@ -74,6 +75,18 @@ def _decode_candidates(value: str) -> tuple[Candidate, ...]:
         raise ValueError("Invalid candidates in catalog") from error
 
 
+def _decode_steps(value: str) -> tuple[ToldCode | str, ...]:
+    try:
+        return tuple(
+            one
+            if isinstance(one, str)
+            else ToldCode(code=one["code"], values=one["values"])
+            for one in json.loads(value)
+        )
+    except (TypeError, KeyError, json.JSONDecodeError) as error:
+        raise ValueError("Invalid steps in catalog") from error
+
+
 def row_from_record(record: ArtworkRecord) -> dict[str, Any]:
     """Return every column of an artwork but those that follow its files."""
     return {
@@ -124,7 +137,7 @@ def detail_from_row(row: sqlite3.Row) -> ArtworkRecord:
         curation_status=row["curation_status"],
         match_not_confirmed=bool(row["match_not_confirmed"]),
         curators_notes=row["curators_notes"],
-        curator_steps=string_list(row["curator_steps"]),
+        curator_steps=_decode_steps(row["curator_steps"]),
         curator_candidates=_decode_candidates(row["curator_candidates"]),
         origins=_decode_origins(row["origins"]),
         removed_tags=string_list(row["removed_tags"]),

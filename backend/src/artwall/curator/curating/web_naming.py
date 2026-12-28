@@ -18,12 +18,14 @@ from pydantic_ai import RunContext
 
 from artwall.artworks.origins import Origin, OriginField
 from artwall.catalog.edit import MAX_LENGTHS
+from artwall.core.codes import told
 from artwall.curator.curating.advice import LOOK_AT_BOTH, NOT_RECOGNIZED
 from artwall.curator.curating.matching.confirmed import has_seen_both
 from artwall.curator.curating.matching.web_titles import is_proven
 from artwall.curator.curating.sources_of_title import search_named_title
 from artwall.curator.curating.texts import listed
-from artwall.curator.exceptions import NOT_ACCEPTED, NOT_THERE, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED, NOT_THERE, Step
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.references import (
     UNKNOWN_REFERENCE,
@@ -185,7 +187,7 @@ async def name_web_work(
         "confirmed": proven,
         "next": what_next,
     }
-    steps: tuple[str, ...] = (_taken_from(facts),)
+    steps: tuple[Step, ...] = (_taken_from(facts),)
     # The sources hold the same work with a record of their own, which is searched for
     # by its title, and compared with the picture of the work of the task.
     found = await search_named_title(workbench, named.value)
@@ -290,10 +292,16 @@ def _result(
     )
 
 
-def _taken_from(facts: dict[OriginField, _Fact]) -> str:
+def _taken_from(facts: dict[OriginField, _Fact]) -> Step:
     """Tell which website gave what, as the step that it took."""
     by_site: dict[str, list[str]] = {}
     for name, fact in facts.items():
         by_site.setdefault(site_of(fact.page.address), []).append(name)
     taken = [f"the {listed(names)} from {site}" for site, names in by_site.items()]
-    return f"Took {listed(taken)}"
+    return Step(
+        told(
+            "facts-taken",
+            taken=[{"facts": names, "site": site} for site, names in by_site.items()],
+        ),
+        f"Took {listed(taken)}",
+    )

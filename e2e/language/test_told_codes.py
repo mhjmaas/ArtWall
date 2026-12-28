@@ -62,8 +62,8 @@ def test_only_a_code_with_its_values_has_words() -> None:
 
 def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> None:
     """With the values of codes.json: the last name of a folder, and small numbers as
-    they are. Seconds can be told as minutes, and a code that is a value has words of
-    its own."""
+    they are. Seconds can be told as minutes, and a value with values has
+    words of its own."""
     said = run_in_frontend(
         """
         const { default: list } = await load("/../backend/src/artwall/core/codes.json");
@@ -75,8 +75,9 @@ def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> N
           await load("/src/lib/language/messages.ts");
         const asWritten = (values) =>
           Object.entries(values)
-            .filter(([name, one]) => name !== "seconds" && one.code === undefined)
-            .map(([, one]) => String(one).split("/").at(-1));
+            .filter(([name]) => name !== "seconds")
+            .map(([, one]) => String(one).split("/").at(-1))
+            .filter((one) => !one.startsWith("[object"));
         const groups = Object.keys(list).filter((name) => name.startsWith("curator"));
         return ["adding", "sending", ...groups].flatMap((group) =>
           Object.entries(list[group]).map(([code, values]) => ({
@@ -95,3 +96,29 @@ def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> N
         for value in one["values"]:
             assert value in one["en"], one["code"]
             assert value in one["nl"], one["code"]
+
+
+def test_a_code_in_a_value_is_told_in_the_language_of_the_rest() -> None:
+    said = run_in_frontend(
+        """
+        const { codeWords, isToldCode } = await load("/src/lib/language/codes/list.ts");
+        const { sharedMessages: { en, nl } } =
+          await load("/src/lib/language/messages.ts");
+        const failed = (why) =>
+          ({ code: "source-not-searched", values: { source: "Rijksmuseum", why } });
+        const told = failed({ code: "source-slow", values: { source: "Rijksmuseum" } });
+        return {
+          known: [told, failed("It was slow."), failed({ code: "unknown", values: {} })]
+            .map(isToldCode),
+          en: codeWords(told, en.codes),
+          nl: codeWords(told, nl.codes),
+        };
+        """
+    )
+
+    assert said == {
+        "known": [True, False, False],
+        "en": "Could not search Rijksmuseum: Rijksmuseum took too long to answer.",
+        "nl": "Kon niet zoeken in het Rijksmuseum:"
+        " Het Rijksmuseum deed te lang over een antwoord.",
+    }

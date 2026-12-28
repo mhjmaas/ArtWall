@@ -11,8 +11,10 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import Field
 from pydantic_ai import RunContext, ToolDefinition
 
-from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
+from artwall.core.codes import told
+from artwall.curator.exceptions import RefusedError, ToolProblemError
 from artwall.curator.source_order import SwitchedOn, Where
+from artwall.curator.steps import NOT_THERE, CouldNot, Why
 from artwall.curator.tools.answers import going_on_without_wikiart
 from artwall.curator.tools.words import usable
 from artwall.curator.workbench import Workbench
@@ -25,7 +27,7 @@ WITH_ARTISTS: tuple[Where, ...] = ("sources", "wikiart")
 IN_ORDER = "Where to look, in this order: {order}."
 CHOOSE = "Give one of these as where: {choices}."
 NO_CHOICE = "Leave where out."
-NONE_ON = "No source is switched on."
+NONE_ON = Why(told("no-source-on"), "No source is switched on.")
 
 # Only text here, because an error about one of a list would name all of them.
 GivenWhere = Annotated[str | None, Field(description="Where to look.")]
@@ -45,7 +47,7 @@ async def looking(
     workbench: Workbench,
     words: str,
     where: str | None,
-    doing: str,
+    could_not: CouldNot,
     *,
     by_artist: bool = False,
 ) -> Looking:
@@ -56,8 +58,8 @@ async def looking(
         # A program can ask for it again before the model hears of it.
         raise going_on_without_wikiart(workbench)
     if not in_use.by_where:
-        raise ToolProblemError(doing, NONE_ON)
-    words = usable(words, doing)
+        raise ToolProblemError(could_not, NONE_ON)
+    words = usable(words, could_not)
     place = chosen(where, in_use, WITH_ARTISTS if by_artist else ANYWHERE)
     workbench.order.check(place, in_use, artist=words if by_artist else None)
     return Looking(words, in_use.by_where.get(place, []), in_use)

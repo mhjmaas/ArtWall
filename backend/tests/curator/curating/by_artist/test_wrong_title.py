@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import chosen
+from artwall.core.codes import told
 from artwall.curator.curating.matching.titles import COMPARED
 from artwall.curator.curator import PICTURES_OFF
 from artwall.curator.store import ModelStore
@@ -72,7 +73,8 @@ def test_it_is_found_by_its_picture(
         f"The file calls it “{details_before(WRONG_TITLE)}”, but the picture is"
         f" “{RIGHT_TITLE}”. The pictures are the same."
     )
-    assert f"Looked through 20 works by {ARTIST} in Wikidata" in after["curator_steps"]
+    looked = told("artist-looked-through", works=20, artist=ARTIST, source="Wikidata")
+    assert looked in after["curator_steps"]
 
 
 def details_before(file_name: str) -> str:
@@ -93,11 +95,8 @@ def test_when_the_closest_is_another_work_it_goes_on_with_the_rest(
     lists = [one for one in script.answers if isinstance(one, dict) and "works" in one]
     assert [one["pictures"]["compared"] for one in lists] == [RIGHT + 1, 20]
     assert "next" not in lists[1]
-    steps = "\n".join(details(client, winter)["curator_steps"])
-    assert (
-        f"Compared the picture with {RIGHT + 1} others, and recognized the work"
-        in steps
-    )
+    compared = told("pictures-compared-and-recognized", others=RIGHT + 1)
+    assert compared in details(client, winter)["curator_steps"]
 
 
 def test_a_match_with_another_title_needs_a_look_at_both_pictures(
@@ -219,7 +218,7 @@ def test_a_model_that_sees_no_pictures_can_save_a_recognized_one(
         f"The file calls it “{details_before(WRONG_TITLE)}”, but the picture is"
         f" “{RIGHT_TITLE}”. {COMPARED} Found it."
     )
-    assert PICTURES_OFF in after["curator_steps"]
+    assert PICTURES_OFF.told in after["curator_steps"]
 
 
 def test_the_same_picture_by_another_artist_is_no_match(
@@ -297,7 +296,7 @@ def test_a_search_can_recognize_the_work_in_what_it_finds(
     assert ["same_picture" in one for one in source["results"]] == [True, False]
     after = details(client, winter)
     assert after["title"] == RIGHT_TITLE
-    assert "Recognized the work in a picture from Wikidata" in after["curator_steps"]
+    assert told("work-recognized", source="Wikidata") in after["curator_steps"]
 
 
 def test_a_title_in_another_language_that_wikidata_knows_needs_no_look(

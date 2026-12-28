@@ -49,7 +49,7 @@ def test_the_page_follows_the_search(
         )
         told = page.request.get("/api/curator/queue").json()
         assert told["web_spent_until"] is None
-        doing = {"text": READING, "done": None, "of": None}
+        doing = {"told": READING, "done": None, "of": None}
         showing_steps(page, told, STEPS, doing)
         page.goto("/curator", wait_until="domcontentloaded")
         for step in (*STEPS[-2:], READING):

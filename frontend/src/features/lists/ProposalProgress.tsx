@@ -52,7 +52,10 @@ export default function ProposalProgress({
         <ul className="proposal-steps" aria-label={progress.steps}>
           {steps.map((step, index) => (
             // The same step can be taken twice in a row.
-            <TakenStep key={`${index} ${step.text}`} step={step} />
+            <TakenStep
+              key={`${index} ${JSON.stringify(step.told)}`}
+              step={step}
+            />
           ))}
         </ul>
       ) : (

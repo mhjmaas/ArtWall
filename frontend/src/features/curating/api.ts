@@ -2,7 +2,8 @@
 how it goes. */
 
 import { requestValidated } from "@/lib/api";
-import { isRecord, isStringArray } from "@/lib/guards";
+import { isRecord } from "@/lib/guards";
+import { isTold, type Told } from "@/lib/told";
 import { requestArtwork, type CompleteArtwork } from "@/lib/completeArtwork";
 import { toAddress } from "@/lib/navigation/addressText";
 
@@ -24,7 +25,7 @@ export interface WorkStatus {
   /** It waits in the queue, because a user asked to curate it again. */
   waiting: boolean;
   /** Its latest steps, the last one last. */
-  steps: string[];
+  steps: Told[];
   ended: Ended | null;
 }
 
@@ -41,7 +42,8 @@ function isWorkStatus(value: unknown): value is WorkStatus {
     isRecord(value) &&
     typeof value.running === "boolean" &&
     typeof value.waiting === "boolean" &&
-    isStringArray(value.steps) &&
+    Array.isArray(value.steps) &&
+    value.steps.every(isTold) &&
     (value.ended === null || isEnded(value.ended))
   );
 }

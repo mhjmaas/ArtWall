@@ -12,7 +12,9 @@ from dataclasses import dataclass, replace
 from fastapi.concurrency import run_in_threadpool
 from pydantic_ai import RunContext
 
+from artwall.core.codes import told
 from artwall.curator.situations import Situation
+from artwall.curator.steps import TOO_SLOW, Step, article_not_read, why_of
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.details import with_details_if_quick
 from artwall.curator.tools.references import Reference, result_in_task
@@ -28,8 +30,6 @@ from artwall.lookup.wikipedia.article import article_about, item_of
 
 SECONDS_FOR_WIKIPEDIA = 60.0
 """How long Wikipedia may take to tell what it has about a result, at most."""
-TOO_SLOW = "It took too long."
-NOT_READ = "Could not read about this work in Wikipedia: {why}"
 
 
 async def find_description(ctx: RunContext[Workbench], reference: Reference) -> Answer:
@@ -41,8 +41,7 @@ async def find_description(ctx: RunContext[Workbench], reference: Reference) -> 
     if answer.steps:
         return answer
     found = result_in_task(ctx.deps, reference)
-    step = f"Read about “{found.result.title or 'a result'}” in {found.source.name}"
-    return replace(answer, steps=(step,))
+    return replace(answer, steps=(_read(found.result.title, found.source.name),))
 
 
 async def texts_about(workbench: Workbench, reference: str) -> Answer:
@@ -60,10 +59,10 @@ async def texts_about(workbench: Workbench, reference: str) -> Answer:
     text = read.text
     if text is None and about.result.description:
         shown = result_for_model(about.reference, about.result)["description"]
-        text = _told(about.reference, about.source, about.result, shown)
+        text = _text(about.reference, about.source, about.result, shown)
     value: dict[str, object] = {"texts": [text] if text else []}
     if read.failed:
-        value["problems"] = list(read.steps)
+        value["problems"] = [step.text for step in read.steps]
     if about.result != before.result:
         value["result"] = result_for_model(about.reference, about.result)
     situation: Situation = (
@@ -72,8 +71,15 @@ async def texts_about(workbench: Workbench, reference: str) -> Answer:
     return Answer(
         value,
         read.steps,
-        failed=frozenset(read.steps if read.failed else ()),
         situations=("described" if text else situation,),
+    )
+
+
+def _read(title: str | None, source: str) -> Step:
+    """Tell that the task read about a result in a source."""
+    return Step(
+        told("read-about", title=title or "", source=source),
+        f"Read about “{title or 'a result'}” in {source}",
     )
 
 
@@ -81,7 +87,7 @@ async def texts_about(workbench: Workbench, reference: str) -> Answer:
 class _Read:
     """What came of reading about a result in Wikipedia, which can be off."""
 
-    steps: tuple[str, ...] = ()
+    steps: tuple[Step, ...] = ()
     text: dict[str, object] | None = None
     """What the model gets of the article, if there is one."""
     failed: bool = False
@@ -98,11 +104,10 @@ async def _read_in_time(
         async with asyncio.timeout(workbench.seconds_for(SECONDS_FOR_WIKIPEDIA)):
             return await _read_article(workbench, wikipedia, about)
     except SourceError as error:
-        why, can_ask_again = str(error), error.temporary
+        why, can_ask_again = why_of(error), error.temporary
     except TimeoutError:
         why, can_ask_again = TOO_SLOW, True
-    step = NOT_READ.format(why=why)
-    return _Read((step,), failed=True, can_ask_again=can_ask_again)
+    return _Read((article_not_read(why),), failed=True, can_ask_again=can_ask_again)
 
 
 async def _read_article(
@@ -110,34 +115,37 @@ async def _read_article(
 ) -> _Read:
     """Read the article about a result. Raises SourceError."""
     result = about.result
-    name = result.title or "a result"
-    workbench.doing(f"Reading about “{name}” in Wikipedia")
+    workbench.doing(told("reading-about", title=result.title or ""))
     courtesy = workbench.library.courtesy
     async with SourceClient(wikipedia, courtesy, priority=Priority.CURATOR) as client:
         item = await item_of(client.fetch, courtesy.wikidata, result)
         article = item and await article_about(client.fetch, courtesy.wikidata, item)
     if not article:
-        return _Read((f"Found nothing more about “{name}” in Wikipedia",))
-    told = replace(result, description=article.text, link=article.link, details_id=None)
-    [reference] = workbench.library.recent.remember(wikipedia, [told])
+        nothing = Step(
+            told("nothing-more-about", title=result.title or ""),
+            f"Found nothing more about “{result.title or 'a result'}” in Wikipedia",
+        )
+        return _Read((nothing,))
+    read = replace(result, description=article.text, link=article.link, details_id=None)
+    [reference] = workbench.library.recent.remember(wikipedia, [read])
     workbench.references.add(reference)
     workbench.articles[reference] = about.reference
-    text = _told(reference, wikipedia, replace(told, title=article.title), article.text)
+    text = _text(reference, wikipedia, replace(read, title=article.title), article.text)
     return _Read(
-        (f"Read about “{name}” in Wikipedia",),
+        (_read(result.title, wikipedia.name),),
         {**text, "language": article.language},
     )
 
 
-def _told(
+def _text(
     reference: str, source: Source, result: SourceResult, text: object
 ) -> dict[str, object]:
     """Return a text as the model gets it."""
-    told = {
+    text_of = {
         "reference": reference,
         "source": source.name,
         "title": result.title,
         "year": result.year,
         "text": text,
     }
-    return {name: value for name, value in told.items() if value}
+    return {name: value for name, value in text_of.items() if value}

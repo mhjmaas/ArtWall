@@ -276,6 +276,12 @@ Artwall checks what the model wants to save, whatever the model says (`curator/c
 - What Artwall asks before it keeps a save comes in one answer: about a recognized picture, a style, and tags, with what the sources had to add. About pictures it asks one thing at a time. It asks for each once in a task, so a Curator that does nothing of it is done with its third save. About a recognized picture it asks once when the Curator saves another result that no picture confirmed, and once when it gives the work up. A save that was kept stays until a later one is kept. When fewer than 6 requests or 150 seconds are left of the task, it asks for nothing more and keeps what it gets.
 - When a task fails or reaches a limit, nothing is saved.
 
+### What it did
+
+Each tool tells the steps that it took, and why something did not work, each as a code with values and in English (`curator/steps.py`). The code is for users: the page makes words of it in their language, on the Curator's page while it works and under **What it did** on an artwork's page, where the steps of its latest task stay. The English goes to the model and to the log. Titles and words that were searched for stay in a step as they were then.
+
+Before there were codes, the catalog had the English sentences. The upgrade made codes of them, but only of those that a release had word for word (`catalog/step_codes.py`). Any other stays in English until the work is curated again.
+
 ### Its queue
 
 The queue is in the catalog, so it survives a restart, and no work is done twice. Works that a user asked to curate again go first, then those that a user chose or added, then the rest in the order of the wall. **Works at the same time** says how many run at once.

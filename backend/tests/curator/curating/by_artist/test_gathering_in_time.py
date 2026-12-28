@@ -9,6 +9,7 @@ from collections.abc import Callable
 import pytest
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from artwall.curator import workbench
 from artwall.curator.curating import gathering
@@ -84,7 +85,8 @@ def test_near_the_end_of_the_task_nothing_is_searched(
     script = curate(client, scripts, winter)
 
     [searched] = evidence_of(script)["searched"]
-    assert "no time left" in searched["sources"][0]["problem"]
+    [museum] = searched["sources"]
+    assert museum["problem"] == "There was no time left to ask Museum."
     assert museum_only.requests == []
 
 
@@ -139,12 +141,15 @@ def test_the_queue_tells_what_it_does_while_it_gathers(
     status = queue_until(
         client,
         lambda one: any(
-            busy["doing"] and "Searching" in str(busy["doing"]) for busy in one["busy"]
+            busy["doing"] and busy["doing"]["told"]["code"] == "searching-source"
+            for busy in one["busy"]
         ),
     )
 
     [busy] = status["busy"]
-    assert f"Searching Museum for “{BOTH}”" in str(busy["doing"])
-    assert "Read the details of" in str(busy["steps"])
+    assert busy["doing"]["told"] == told(
+        "searching-source", source="Museum", words=BOTH
+    )
+    assert busy["steps"][0]["told"]["code"] == "details-read"
     assert script.requests == []
     assert statuses(client)[winter]["steps"]

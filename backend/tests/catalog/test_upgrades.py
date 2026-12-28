@@ -34,6 +34,7 @@ from support.recorded_catalog import (
     GONE,
     LENT_OUT,
     MOON,
+    READ_TREES,
     SEA,
     SKY,
     TREES,
@@ -113,6 +114,8 @@ def test_every_released_catalog_keeps_what_a_user_did(
         marked = client.get("/api/art", params={"status": "match-not-confirmed"})
         paths = [one["relative_path"] for one in marked.json()["items"]]
         assert paths == ([TREES] if structure >= 13 else [])
+        steps = detail(client, TREES)["curator_steps"]
+        assert steps == ([READ_TREES] if structure >= 16 else [])
         art_root = recorded_settings.art_root
         (art_root / GONE).parent.mkdir()
         shutil.copy(art_root / SKY, art_root / GONE)

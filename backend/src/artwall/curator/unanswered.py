@@ -8,7 +8,7 @@ from collections.abc import Awaitable
 from dataclasses import dataclass, field
 from typing import Literal, TypeVar
 
-from artwall.core.codes import told
+from artwall.core.codes import ToldCode, told
 from artwall.lookup.by_artist.listed import artist_key
 from artwall.lookup.exceptions import SourceError, SourceSpentError
 from artwall.lookup.source import Source
@@ -22,10 +22,23 @@ which is enough for the list of an artist. A busy one can ask to wait for an hou
 class OutOfTimeError(SourceError):
     """The source did not answer within the time that Artwall gave it."""
 
-    def __init__(self, source: str) -> None:
-        reason = told("source-slow", source=source)
-        message = f"{source} took too long to answer."
+    def __init__(self, reason: ToldCode, message: str) -> None:
         super().__init__("busy", reason, message, temporary=True)
+
+
+def too_slow(source: str) -> OutOfTimeError:
+    """Tell that a source was asked, and did not answer in time."""
+    return OutOfTimeError(
+        told("source-slow", source=source), f"{source} took too long to answer."
+    )
+
+
+def no_time_for(source: str) -> OutOfTimeError:
+    """Tell that a source was not asked at all."""
+    return OutOfTimeError(
+        told("no-time-for-source", source=source),
+        f"There was no time left to ask {source}.",
+    )
 
 
 @dataclass(frozen=True)
@@ -121,7 +134,7 @@ class Unanswered:
             raise  # It is no failure: the task starts over once the hour is over.
         except TimeoutError:
             self.add(source, request, artwork_id)
-            raise OutOfTimeError(source.name) from None
+            raise too_slow(source.name) from None
         except SourceError as error:
             if error.temporary:
                 self.add(source, request, artwork_id)

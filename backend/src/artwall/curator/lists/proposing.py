@@ -8,7 +8,6 @@ import logging
 from collections import deque
 from collections.abc import Callable
 from contextlib import suppress
-from dataclasses import asdict
 from typing import Any, Literal
 
 from fastapi.concurrency import run_in_threadpool
@@ -20,8 +19,8 @@ from artwall.curator.exceptions import NoModelError
 from artwall.curator.lists.coverage import coverage_of
 from artwall.curator.lists.task import LIMITS, proposing_task
 from artwall.curator.lists.tool import Accepted
+from artwall.curator.steps import Step, as_shown
 from artwall.curator.task import TaskLimits, TaskOutcome
-from artwall.curator.workbench import Step
 
 logger = logging.getLogger(__name__)
 
@@ -68,7 +67,7 @@ class ListProposing:
             "folders": coverage.folders,
             "works_seen": coverage.works_seen,
             "percent": coverage.percent,
-            "steps": [asdict(step) for step in self._steps],
+            "steps": [as_shown(step) for step in self._steps],
             "ended": self._ended,
         }
 

@@ -7,10 +7,10 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from urllib.parse import unquote, urlsplit
 
+from artwall.core.codes import told
 from artwall.curator.exceptions import ToolProblemError
-from artwall.curator.tools.art import UNREADABLE
+from artwall.curator.steps import UNREADABLE, Step, pictures_not_compared
 from artwall.curator.tools.compared import (
-    DOING,
     SEARCH_SECONDS,
     Users,
     remember_compared,
@@ -89,7 +89,7 @@ async def compare_pictures(
     ][:MOST_COMPARED]
     if not works:
         return
-    workbench.doing("Comparing your picture with what is on the web")
+    workbench.doing(told("comparing-with-web"))
     results = [(website(group.site), _result(one.address)) for group, one in works]
     seconds = max(0.0, min(SEARCH_SECONDS, workbench.seconds_left() / 4))
     try:
@@ -97,7 +97,7 @@ async def compare_pictures(
             picture, results, workbench.library.courtesy, seconds=seconds
         )
     except UnusablePictureError as error:
-        raise ToolProblemError(DOING, UNREADABLE) from error
+        raise ToolProblemError(pictures_not_compared, UNREADABLE) from error
     remember_compared(workbench, record, results, compared)
     for close in compared.closest:
         group, one = works[close.number]
@@ -117,9 +117,13 @@ def _result(picture: str) -> SourceResult:
     )
 
 
-def recognized_on(sites: Sequence[str]) -> str:
+def recognized_on(sites: Sequence[str]) -> Step:
     """Tell on which websites the work was recognized, as the step that it took."""
     if len(sites) == 1:
-        return f"Recognized the work in a picture on {sites[0]}"
-    first = ", ".join(sites[:-1])
-    return f"Recognized the work in pictures on {first} and {sites[-1]}"
+        where = f"a picture on {sites[0]}"
+    else:
+        where = f"pictures on {', '.join(sites[:-1])} and {sites[-1]}"
+    return Step(
+        told("work-recognized-on-web", sites=list(sites)),
+        f"Recognized the work in {where}",
+    )

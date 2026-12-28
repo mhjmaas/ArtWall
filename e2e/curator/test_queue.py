@@ -170,7 +170,7 @@ def test_long_titles_of_the_other_works_stay_on_the_label(
         told = page.request.get("/api/curator/queue").json()
         first, other = told["busy"]
         looking = f"Looking at the picture of “{LONG_TITLE}”"
-        doing = {"text": looking, "done": None, "of": None}
+        doing = {"told": looking, "done": None, "of": None}
         other = {**other, "title": LONG_TITLE, "doing": doing}
         telling(page, {**told, "busy": [first, other]})
         page.goto("/curator", wait_until="domcontentloaded")

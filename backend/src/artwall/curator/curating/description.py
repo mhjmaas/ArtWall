@@ -8,7 +8,8 @@ from artwall.curator.curating.given import MAX_DESCRIPTION, Given
 from artwall.curator.curating.matching.match import Match
 from artwall.curator.curating.matching.results import found_in_task
 from artwall.curator.curating.texts import MAX_ACCEPTED, plain, sentence_ends
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.references import reference_in
 from artwall.curator.workbench import Workbench
 

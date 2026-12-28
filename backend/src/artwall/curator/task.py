@@ -15,6 +15,7 @@ from pydantic_ai import Tool
 
 from artwall.curator.log import Entry
 from artwall.curator.situations import Advice
+from artwall.curator.steps import Step
 from artwall.curator.workbench import Workbench
 
 ToolName = Literal[
@@ -54,8 +55,8 @@ class Ways:
     code: bool
     # Pictures go to the model.
     pictures: bool
-    # Why they do not, as a step in plain words, for the user to see.
-    without_pictures: str = ""
+    # Why they do not, as a step for the user to see.
+    without_pictures: Step | None = None
 
 
 PLAIN = Ways(code=False, pictures=False)
@@ -132,8 +133,8 @@ class TaskOutcome:
 
     output: str | None
     limits: TaskLimits
-    # What was done, in plain words.
-    steps: tuple[str, ...] = ()
+    # What was done.
+    steps: tuple[Step, ...] = ()
     # The limit that stopped it, if one did.
     stopped: Limit | None = None
     # What else stopped it.

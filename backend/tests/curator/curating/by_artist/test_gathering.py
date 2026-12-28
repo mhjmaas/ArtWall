@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import chosen
+from artwall.core.codes import told
 from artwall.curator.curating.advice import ADVICE
 from artwall.curator.store import ModelStore
 from artwall.curator.trial import Line, TrialResult
@@ -76,17 +77,17 @@ def test_every_step_is_told_in_the_order_in_which_it_was_taken(
 
     title = WRONG_TITLE.replace(" - ", " ")
     steps = details(client, winter)["curator_steps"]
-    [compared] = [one for one in steps if one.startswith("Compared the picture with")]
-    assert compared.endswith("others, and recognized the work")
+    [compared] = [one for one in steps if one["code"].startswith("pictures-")]
+    assert compared["code"] == "pictures-compared-and-recognized"
     assert steps == [
-        f"Read the details of “{title}”",
-        f"Looked at the picture of “{title}”",
-        f"Searched Wikidata for “{BOTH}”",
-        f"Searched Wikidata for “{SEARCHED_TITLE}”",
-        f"Looked through 20 works by {ARTIST} in Wikidata",
+        told("details-read", title=title),
+        told("picture-looked-at", title=title),
+        told("source-searched", source="Wikidata", words=BOTH),
+        told("source-searched", source="Wikidata", words=SEARCHED_TITLE),
+        told("artist-looked-through", works=20, artist=ARTIST, source="Wikidata"),
         compared,
-        f"Looked at the picture of “{RIGHT_TITLE}” from Wikidata",
-        f"Saved the details of “{title}”",
+        told("result-looked-at", title=RIGHT_TITLE, source="Wikidata"),
+        told("details-saved", title=title),
     ]
 
 
@@ -123,7 +124,7 @@ def test_a_model_that_sees_no_pictures_gets_none(
 
     assert script.pictures == []
     assert evidence_of(script)["next"].startswith(ADVICE["recognized, not shown"])
-    assert "Looked at" not in str(details(client, winter)["curator_steps"])
+    assert "looked-at" not in str(details(client, winter)["curator_steps"])
     assert details(client, winter)["title"] == RIGHT_TITLE
 
 
@@ -136,7 +137,7 @@ def test_it_stops_searching_once_the_work_is_recognized(
     script = curate(client, scripts, winter)
 
     assert searches(wikidata) == [f"{ARTIST} {RIGHT_TITLE}"]
-    assert "Looked through" not in str(details(client, winter)["curator_steps"])
+    assert "looked-through" not in str(details(client, winter)["curator_steps"])
     assert [one["title"] for one in evidence_of(script)["recognized"]] == [RIGHT_TITLE]
 
 

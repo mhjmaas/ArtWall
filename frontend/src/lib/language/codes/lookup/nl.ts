@@ -10,6 +10,8 @@ const ADDRESSES: Partial<Record<string, string>> = {
   picture: "Het adres van de afbeelding",
   list: "Het adres van de lijst",
   page: "Het adres van de pagina",
+  article: "Het adres van het artikel",
+  "sign-in": "Het adres om in te loggen",
 };
 
 const wrong = (address: string, why: string) =>

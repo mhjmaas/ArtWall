@@ -139,7 +139,7 @@ def test_a_service_without_an_answer_is_named_in_the_notes(
     scripts.append(script)
     curated(client, welle)
     assert script.answers[1]["next"] == ADVICE["no web"]
-    assert "without the web" not in str(details(client, welle)["curator_steps"])
+    assert "go-on-without-web" not in str(details(client, welle)["curator_steps"])
     assert details(client, welle)["curators_notes"] == (
         "Nothing clear. Tavily did not answer, so this work is worth curating again."
     )

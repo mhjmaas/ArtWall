@@ -108,7 +108,10 @@ def test_the_article_is_there_to_describe_the_match_by_at_once(
     after = details(client, winter)
     assert after["description"] == REWRITTEN
     assert after["origins"]["description"]["name"] == "Wikipedia"
-    assert f"Read about “{RIGHT_TITLE}” in Wikipedia" in after["curator_steps"]
+    assert (
+        told("read-about", title=RIGHT_TITLE, source="Wikipedia")
+        in after["curator_steps"]
+    )
 
 
 @pytest.mark.usefixtures("no_article")

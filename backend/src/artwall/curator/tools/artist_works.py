@@ -9,10 +9,12 @@ from dataclasses import replace
 from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.core.codes import told
 from artwall.curator.exceptions import ToolProblemError
 from artwall.curator.situations import Situation
+from artwall.curator.steps import UNREADABLE, Step, artist_not_listed
 from artwall.curator.tools.answers import Answer
-from artwall.curator.tools.art import UNREADABLE, Page
+from artwall.curator.tools.art import Page
 from artwall.curator.tools.compared import (
     Like,
     Users,
@@ -31,7 +33,6 @@ from artwall.lookup.by_artist.likely import likely_first
 from artwall.lookup.picture import UnusablePictureError
 from artwall.lookup.source import Source
 
-DOING = "list an artist’s works"
 PAGE_SIZE = 50
 ON_A_PAGE = ("source", "reference", "title", "artist", "year", "has_picture")
 """What tells the works on a page apart, of which there is no room for the rest."""
@@ -57,8 +58,8 @@ async def list_artist_works(
     Without a work to compare with, it returns all works, 50 to a page.
     """
     workbench = ctx.deps
-    look = await looking(workbench, artist, where, DOING, by_artist=True)
-    users = await users_work(workbench, like, DOING)
+    look = await looking(workbench, artist, where, artist_not_listed, by_artist=True)
+    users = await users_work(workbench, like, artist_not_listed)
     return await listed_works(workbench, look.sources, look.words, users, page)
 
 
@@ -74,25 +75,23 @@ async def listed_works(
     closest to the user's work. With the most seconds that a source may take, each has
     to answer within those, and within its share of the time that is left."""
     # Before asking the sources, which can take long.
-    workbench.doing(f"Looking up the works by {artist}")
+    workbench.doing(told("looking-up-artist", artist=artist))
     artwork_id = users[0].id if users else None
     listed = await works_in(workbench, sources, artist, artwork_id, most_seconds)
     works, steps = listed.works, listed.steps
-    failed = frozenset(listed.failed)
     if users is None:
-        value = {"sources": listed.told, **_on_page(workbench, works, page)}
-        return FoundAnswer(value, tuple(steps), failed=failed)
+        value = {"sources": listed.about, **_on_page(workbench, works, page)}
+        return FoundAnswer(value, tuple(steps))
     compared, closest = await _closest(workbench, works, *users, artist)
-    steps += [f"Compared the picture with {_number(compared)}"] if works else []
+    steps += [_compared_with(compared)] if works else []
     goes_on = workbench.seconds_to_spare() > COMPARE_SECONDS / 3
     return FoundAnswer(
         {
-            "sources": listed.told,
+            "sources": listed.about,
             "works": [one.with_source for one in closest],
             "pictures": _counted(compared, goes_on),
         },
         tuple(steps),
-        failed=failed,
         situations=_situations(compared, goes_on),
         results=tuple(closest),
     )
@@ -104,7 +103,11 @@ def _on_page(workbench: Workbench, works: Works, page: int) -> dict[str, object]
     shown = _remembered(workbench, works[start : start + PAGE_SIZE])
     return {
         "works": [
-            {name: told for name, told in one.with_source.items() if name in ON_A_PAGE}
+            {
+                name: value
+                for name, value in one.with_source.items()
+                if name in ON_A_PAGE
+            }
             for one in shown
         ],
         "page": page,
@@ -131,7 +134,7 @@ async def _closest(
         nonlocal told_at
         if of and time.monotonic() - told_at >= TELL_SECONDS:
             told_at = time.monotonic()
-            workbench.doing(f"Comparing your picture with works by {artist}", done, of)
+            workbench.doing(told("comparing-with-artist", artist=artist), done, of)
 
     titles = (record.title, *file_names_of(record))
     works = likely_first(works, titles, artist, record.year)
@@ -145,7 +148,7 @@ async def _closest(
             on_compared=tell,
         )
     except UnusablePictureError as error:
-        raise ToolProblemError(DOING, UNREADABLE) from error
+        raise ToolProblemError(artist_not_listed, UNREADABLE) from error
     remember_compared(workbench, record, works, compared)
     closest = compared.closest[:CLOSEST]
     shown = _remembered(workbench, [works[close.number] for close in closest])
@@ -156,12 +159,12 @@ async def _closest(
 
 def _remembered(workbench: Workbench, works: Works) -> list[Told]:
     """Give each work a reference, by which the task knows it."""
-    told = [
+    given = [
         Told(source, workbench.library.recent.remember(source, [result])[0], result)
         for source, result in works
     ]
-    workbench.references.update(one.reference for one in told)
-    return told
+    workbench.references.update(one.reference for one in given)
+    return given
 
 
 def _situations(compared: Compared, goes_on: bool) -> tuple[Situation, ...]:
@@ -184,9 +187,17 @@ def _counted(compared: Compared, goes_on: bool) -> dict[str, object]:
     return counted
 
 
-def _number(compared: Compared) -> str:
-    count = len(compared.closest)
-    others = f"{count} other{'' if count == 1 else 's'}"
+def _compared_with(compared: Compared) -> Step:
+    count, left = len(compared.closest), compared.left
+    step = f"Compared the picture with {count} other{'' if count == 1 else 's'}"
     if compared.recognized:
-        return f"{others}, and recognized the work"
-    return f"{others}, with {compared.left} left" if compared.left else others
+        return Step(
+            told("pictures-compared-and-recognized", others=count),
+            f"{step}, and recognized the work",
+        )
+    if left:
+        return Step(
+            told("pictures-compared-in-part", others=count, left=left),
+            f"{step}, with {left} left",
+        )
+    return Step(told("pictures-compared", others=count), step)

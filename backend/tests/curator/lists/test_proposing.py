@@ -6,6 +6,7 @@ import json
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.curator.lists.proposing import ListProposing
 from artwall.curator.task import TaskLimits
 from support.proposing import (
@@ -58,9 +59,9 @@ def test_the_curator_proposes_the_lists_in_the_background(
         }
     ]
     assert waiting["tags"][0]["starter"] is True
-    assert [step["text"] for step in ended["steps"]] == [
-        "Found 2 works",
-        "Suggested 1 style, 1 tag and 0 collections",
+    assert [step["told"] for step in ended["steps"]] == [
+        told("works-found", works=2),
+        told("lists-suggested", styles=1, tags=1, collections=0),
     ]
     assert "Impressionism" in [one["name"] for one in waiting["left_out"]["styles"]]
     assert (waiting["folders_seen"], waiting["folders"]) == (1, 2)
@@ -106,7 +107,7 @@ def test_users_see_how_much_of_the_art_it_looked_at_and_its_latest_steps(
         "folders": 2,
         "works_seen": 2,
         "percent": 66,
-        "steps": [{"text": "Found 2 works", "failed": False}],
+        "steps": [{"told": told("works-found", works=2), "failed": False}],
         "ended": None,
     }
     finished(client)

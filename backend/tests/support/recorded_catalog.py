@@ -17,6 +17,8 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+from artwall.core.codes import ToldCode
+
 STRUCTURES = Path(__file__).parents[1] / "catalog" / "structures"
 ART = STRUCTURES / "art"
 SEA, TREES, SKY = "Holland/Sea.png", "Holland/Trees.png", "Sky.png"
@@ -26,6 +28,8 @@ GONE = "Lent out/Sky.png"
 # an artwork of its own, so the sky above was one.
 LENT_OUT = "Lent out/Moon.png"
 MOON = STRUCTURES / "Moon.png"
+# What the Curator did with the trees, from structure 16 on.
+READ_TREES: ToldCode = {"code": "details-read", "values": {"title": "Trees"}}
 
 
 def recorded() -> list[int]:
@@ -111,6 +115,8 @@ def _record(folder: Path) -> None:
         # From structure 13 on. It waits again, because the queue holds one work.
         found = Curation("curated", "Found it.", match_not_confirmed=True)
         catalog.save_curation(trees, found)
+        # From structure 16 on.
+        catalog.keep_curator_steps(trees, [READ_TREES])
         catalog.queue.start_run()
         catalog.queue.add([trees], "first")
     with closing(sqlite3.connect(data_dir / "catalog.sqlite3")) as connection:

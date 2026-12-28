@@ -3,6 +3,7 @@ import type { Artwork } from "@/lib/api";
 import type { Candidate, CompleteArtwork } from "@/lib/completeArtwork";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
+import { inPlainWords } from "@/lib/told";
 import { messages } from "./messages";
 import { originRows, sourceLinks } from "./origins";
 import type { Curating } from "./useCurating";
@@ -65,6 +66,7 @@ function NotesBody({
   onLookItUp,
 }: CuratorNotesProps & { id: string; artwork: CompleteArtwork }) {
   const { notes } = useMessages(messages);
+  const shared = useMessages(sharedMessages);
   const { status, problem } = curating;
   const unmatched = artwork.curation_status === "unable-to-match";
   const note = artwork.curators_notes ?? standingNote(artwork);
@@ -103,7 +105,7 @@ function NotesBody({
           <summary>What it did</summary>
           <ol className="curator-steps">
             {artwork.curator_steps.map((step, index) => (
-              <li key={index}>{step}</li>
+              <li key={index}>{inPlainWords(step, shared)}</li>
             ))}
           </ol>
         </details>
@@ -142,7 +144,7 @@ function NotesBody({
       {/* Always there, so that a new text in it is announced. */}
       <p role="status" className="curator-progress">
         {running
-          ? `The Curator is looking at this work…${latest ? ` ${latest}` : ""}`
+          ? `The Curator is looking at this work…${latest ? ` ${inPlainWords(latest, shared)}` : ""}`
           : (problem ?? status?.ended?.message)}
       </p>
     </section>

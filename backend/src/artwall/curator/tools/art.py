@@ -12,7 +12,15 @@ from pydantic_ai import RunContext
 
 from artwall.artworks.record import ArtworkRecord, CurationStatus
 from artwall.catalog.active_filters import ActiveFilters
-from artwall.curator.exceptions import NOT_THERE, RefusedError, ToolProblemError
+from artwall.core.codes import told
+from artwall.curator.exceptions import RefusedError, ToolProblemError
+from artwall.curator.steps import (
+    NOT_THERE,
+    UNREADABLE,
+    CouldNot,
+    Step,
+    own_picture_not_looked_at,
+)
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS
 from artwall.curator.tools.places import art_folders_of, named, places_of
@@ -22,10 +30,10 @@ from artwall.wall.pages import origins_payload
 PAGE_SIZE = 20
 FOLDER_PAGE_SIZE = 200
 Page = Annotated[int, Field(ge=1, le=10_000)]
+FOLDERS_LOOKED_THROUGH = Step(
+    told("folders-looked-through"), "Looked through the art folders"
+)
 NO_ART = "There is no work of art with this ID."
-FINDING = "Looking through your art"
-LOOKING = "look at a picture"
-UNREADABLE = "The picture could not be read."
 Words = Annotated[str, Field(max_length=200)]
 Names = Annotated[list[Words], Field(max_length=20)]
 ArtworkId = Annotated[str, Field(max_length=2_000)]
@@ -41,6 +49,15 @@ def _works(count: int) -> str:
     return "no work" if count == 0 else f"{count} work{'s' if count != 1 else ''}"
 
 
+def _found(count: int, words: str) -> Step:
+    if words:
+        return Step(
+            told("works-found-for", works=count, words=words),
+            f"Found {_works(count)} for “{words}”",
+        )
+    return Step(told("works-found", works=count), f"Found {_works(count)}")
+
+
 def _pages(total: int, size: int) -> int:
     return -(-total // size)
 
@@ -50,7 +67,7 @@ async def look_through_art_folders(
 ) -> Answer:
     """Return the folders that hold art, with their number of works, 200 to a
     page. A work can be in several folders."""
-    ctx.deps.doing("Looking through the art folders")
+    ctx.deps.doing(told("looking-through-folders"))
     folders = await run_in_threadpool(ctx.deps.library.catalog.curators_art.folders)
     start = (page - 1) * FOLDER_PAGE_SIZE
     value = {
@@ -62,7 +79,7 @@ async def look_through_art_folders(
         "page": page,
         "pages": _pages(len(folders), FOLDER_PAGE_SIZE),
     }
-    return Answer(value, ("Looked through the art folders",))
+    return Answer(value, (FOLDERS_LOOKED_THROUGH,))
 
 
 async def find_art(
@@ -82,7 +99,9 @@ async def find_art(
     Words are searched in every name. Filters of one kind are alternatives, and
     the kinds narrow each other. Years are periods such as "1880s" or "1600s".
     """
-    ctx.deps.doing(f"Looking for “{words}” in your art" if words else FINDING)
+    ctx.deps.doing(
+        told("looking-for-art", words=words) if words else told("looking-through-art")
+    )
     filters = ActiveFilters(
         query=words,
         folders=folders or (),
@@ -115,8 +134,7 @@ async def find_art(
         "page": page,
         "pages": _pages(found.total, PAGE_SIZE),
     }
-    step = f"Found {_works(found.total)}" + (f" for “{words}”" if words else "")
-    return Answer(value, (step,))
+    return Answer(value, (_found(found.total, words),))
 
 
 async def _art(workbench: Workbench, artwork_id: str) -> ArtworkRecord:
@@ -137,14 +155,16 @@ def _thumbnail(library: Library, artwork_id: str) -> bytes:
 
 
 async def picture_of(
-    workbench: Workbench, artwork_id: str, doing: str = LOOKING
+    workbench: Workbench,
+    artwork_id: str,
+    could_not: CouldNot = own_picture_not_looked_at,
 ) -> tuple[ArtworkRecord, bytes]:
     """Return a work of art with its picture, or refuse."""
     record = await _art(workbench, artwork_id)
     try:
         picture = await run_in_threadpool(_thumbnail, workbench.library, record.id)
     except UNREADABLE_ERRORS as error:
-        raise ToolProblemError(doing, UNREADABLE) from error
+        raise ToolProblemError(could_not, UNREADABLE) from error
     return record, picture
 
 
@@ -156,7 +176,7 @@ async def read_artwork(ctx: RunContext[Workbench], id: ArtworkId) -> Answer:
 
 async def read_work(workbench: Workbench, artwork_id: str) -> Answer:
     """Read a work of art, as the tool does."""
-    workbench.doing("Reading the file name and details")
+    workbench.doing(told("reading-details"))
     record = await _art(workbench, artwork_id)
     saw(workbench, [record])
     value = {
@@ -175,4 +195,8 @@ async def read_work(workbench: Workbench, artwork_id: str) -> Answer:
         "status": record.curation_status,
         "notes": record.curators_notes,
     }
-    return Answer(value, (f"Read the details of {named(record)}",))
+    step = Step(
+        told("details-read", title=record.title),
+        f"Read the details of {named(record)}",
+    )
+    return Answer(value, (step,))

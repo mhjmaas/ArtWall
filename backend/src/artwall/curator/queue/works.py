@@ -8,7 +8,9 @@ from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from typing import Any
 
-from artwall.curator.workbench import Doing, Step
+from artwall.core.codes import ToldCode
+from artwall.curator.steps import Step
+from artwall.curator.workbench import Doing
 
 # The latest steps that users see.
 STEPS_SHOWN = 4
@@ -39,7 +41,7 @@ class Work:
     def __init__(self, waiting: bool) -> None:
         self.waiting = waiting
         self.running = not waiting
-        self.steps: deque[str] = deque(maxlen=STEPS_SHOWN)
+        self.steps: deque[ToldCode] = deque(maxlen=STEPS_SHOWN)
         self.ended: dict[str, str] | None = None
 
     def status(self) -> dict[str, Any]:

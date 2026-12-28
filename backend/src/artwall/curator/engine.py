@@ -18,6 +18,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.usage import UsageLimits
 from pydantic_ai_harness import CodeMode
 
+from artwall.core.codes import told
 from artwall.curator.exceptions import NoArtworkError
 from artwall.curator.problems import FAILURES
 from artwall.curator.record import (
@@ -27,10 +28,10 @@ from artwall.curator.record import (
     why_stopped,
     written,
 )
+from artwall.curator.steps import WIKIART_SPENT, Step
 from artwall.curator.task import Limit, Problem, Task, TaskOutcome, Ways
-from artwall.curator.tools.answers import SPENT
 from artwall.curator.tools.registry import PICTURE_TOOLS, TOOLS
-from artwall.curator.workbench import Library, OnDoing, OnStep, Step, Workbench
+from artwall.curator.workbench import Library, OnDoing, OnStep, Workbench
 
 # What every task's model learns before its goal. The tools enforce it as well.
 RULES = (
@@ -119,9 +120,14 @@ async def run_task(
         return replace(found, entries=tuple(workbench.entries))
 
     if ways.without_pictures and PICTURE_TOOLS.intersection(task.tools):
-        workbench.report(Step(ways.without_pictures))
+        workbench.report(ways.without_pictures)
     if task.without_wikiart:
-        workbench.report(Step(f"Goes on without WikiArt: {SPENT}"))
+        workbench.report(
+            Step(
+                told("goes-on-without-wikiart"),
+                f"Goes on without WikiArt: {WIKIART_SPENT.text}",
+            )
+        )
     workbench.ends_at = time.monotonic() + task.limits.seconds
     workbench.most_requests = task.limits.requests
     limit = asyncio.timeout(task.limits.seconds)

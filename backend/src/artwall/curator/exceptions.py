@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from artwall.curator.situations import Situation
+from artwall.curator.steps import CouldNot, Step, Why
 
 
 class NoModelError(Exception):
@@ -18,10 +19,10 @@ class ToolProblemError(Exception):
     something else. A task can have advice for the situation, if one is given."""
 
     def __init__(
-        self, doing: str, message: str, situation: Situation | None = None
+        self, could_not: CouldNot, why: Why, situation: Situation | None = None
     ) -> None:
-        super().__init__(message)
-        self.step = f"Could not {doing}: {message}"
+        super().__init__(why.text)
+        self.step = could_not(why)
         self.situation = situation
 
 
@@ -30,14 +31,11 @@ class RefusedError(ToolProblemError):
     is for the model alone, so users get a step in their own words. The Curator's log
     has both."""
 
-    def __init__(self, step: str, message: str) -> None:
-        super().__init__("", message)
+    def __init__(self, step: Step, message: str) -> None:
+        # Not that of ToolProblemError, whose step tells the same as the message.
+        Exception.__init__(self, message)
         self.step = step
-
-
-# What users hear when the model asks for something that does not exist.
-NOT_THERE = "Asked for something that is not there, and tries another way"
-NOT_ACCEPTED = "The details did not pass Artwall’s check, so the Curator corrects them"
+        self.situation = None
 
 
 class NoArtworkError(LookupError):

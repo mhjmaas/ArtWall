@@ -11,6 +11,7 @@ from artwall.artworks.record import ArtworkRecord
 from artwall.catalog.queue.progress import QueueProgress
 from artwall.curator.curating.work import Failure
 from artwall.curator.queue.works import Busy
+from artwall.curator.steps import as_shown
 
 # Why the Curator gave up on a work, in its notes.
 GAVE_UP: dict[Failure, str] = {
@@ -90,7 +91,7 @@ def queue_status(
                 "id": work.artwork_id,
                 "title": work.title,
                 "artist": work.artist,
-                "steps": [asdict(step) for step in work.steps],
+                "steps": [as_shown(step) for step in work.steps],
                 "doing": None if work.doing is None else asdict(work.doing),
                 "minutes": work.minutes(),
             }

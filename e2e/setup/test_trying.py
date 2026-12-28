@@ -109,7 +109,7 @@ def test_a_long_comparison_tells_how_far_it_is_and_why_it_takes_long(
         told = page.request.get("/api/curator/queue").json()
         told["busy"][0]["minutes"] = 2
         text = "Comparing your picture with works by Gustave Caillebotte"
-        showing_steps(page, told, [], {"text": text, "done": 120, "of": 245})
+        showing_steps(page, told, [], {"told": text, "done": 120, "of": 245})
         # The Curator's own page tells it in the same way.
         for address in ("/first-setup", "/curator"):
             page.goto(address, wait_until="domcontentloaded")
@@ -130,7 +130,7 @@ def test_the_page_stays_still_as_steps_come_and_older_ones_leave_at_the_top(
 ) -> None:
     art_root = library(tmp_path / "art", 5)
     long_step = "Could not save the details: " + "a reason that takes some lines " * 4
-    comparing = {"text": "Comparing your picture", "done": 120, "of": 245}
+    comparing = {"told": "Comparing your picture", "done": 120, "of": 245}
     with first_visit_with_a_model(
         browser, art_root, tmp_path / "data", museum, screen
     ) as (page, fake):

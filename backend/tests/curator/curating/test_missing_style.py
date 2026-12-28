@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import Choices, chosen
+from artwall.core.codes import told
 from support.curating import curated, details, edit, saving, searching
 from support.fake_source import Museum
 from support.list_requests import change, lists
@@ -59,9 +60,7 @@ def test_the_first_save_without_a_style_is_refused_and_one_with_a_reason_accepte
     assert (
         work["curators_notes"] == "Nothing clear. No style: It is a page of a letter."
     )
-    assert work["curator_steps"][-2] == (
-        "The details did not pass Artwall’s check, so the Curator corrects them"
-    )
+    assert work["curator_steps"][-2] == told("details-not-accepted")
 
 
 def test_a_match_without_a_style_is_refused_as_well_and_keeps_the_match(

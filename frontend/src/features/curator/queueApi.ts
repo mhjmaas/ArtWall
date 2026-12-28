@@ -12,6 +12,7 @@ import { isSteps, type Step } from "@/lib/curatorStep";
 import { toAddress } from "@/lib/navigation/addressText";
 import { filterParameters } from "@/lib/navigation/filterParameters";
 import { withPrefix } from "@/lib/navigation/prefix";
+import { isTold, type Told } from "@/lib/told";
 import { sizedAddress, type ThumbnailSize } from "@/lib/thumbnailSize";
 import type { FilterState } from "@/lib/wallState";
 
@@ -49,8 +50,7 @@ export const thumbnailOf = (id: string, size: ThumbnailSize = "small") =>
 
 /** What the Curator does right now. */
 export interface Doing {
-  /** In plain words, such as "Reading the lists". */
-  text: string;
+  told: Told;
   /** How far it is, for what is counted: the pictures that it compares. */
   done: number | null;
   of: number | null;
@@ -107,7 +107,7 @@ export interface QueueStatus {
 function isDoing(value: unknown): value is Doing {
   return (
     isRecord(value) &&
-    typeof value.text === "string" &&
+    isTold(value.told) &&
     isNullableNumber(value.done) &&
     isNullableNumber(value.of)
   );

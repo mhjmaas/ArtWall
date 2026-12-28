@@ -1,3 +1,5 @@
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
 import CuratorSteps, { doingNow } from "./CuratorSteps";
 import { thumbnailOf, type QueueStatus } from "./queueApi";
 import { lookingAt } from "./queueWords";
@@ -9,6 +11,7 @@ import WorkPicture from "./WorkPicture";
  * Without any, the last one that it finished.
  */
 export default function NowCurating({ status }: { status: QueueStatus }) {
+  const shared = useMessages(sharedMessages);
   const [first, ...others] = status.busy;
   const last = status.finished[0];
   const shown = first ?? last;
@@ -45,7 +48,7 @@ export default function NowCurating({ status }: { status: QueueStatus }) {
                 <img src={thumbnailOf(work.id)} alt="" />
                 <div>
                   <b>{work.title}</b>
-                  <span>{doingNow(work)}</span>
+                  <span>{doingNow(work, shared)}</span>
                 </div>
               </li>
             ))}

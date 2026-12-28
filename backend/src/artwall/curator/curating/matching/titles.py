@@ -21,7 +21,8 @@ from artwall.curator.curating.matching.confirmed import (
     has_seen_both,
     is_recognized,
 )
-from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
+from artwall.curator.exceptions import RefusedError
+from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.places import file_names_of
 from artwall.curator.workbench import Workbench
 from artwall.lookup.found_text import shortened

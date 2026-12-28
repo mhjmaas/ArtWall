@@ -16,14 +16,19 @@ from artwall.artworks.starter_lists import ListName, starter_entries
 from artwall.catalog.lists.entries import LIST_NAMES
 from artwall.catalog.lists.proposal import Proposal
 from artwall.catalog.lists.suggestions import ProposedEntry, ProposedLists
+from artwall.core.codes import told
 from artwall.core.text import tidy_name
 from artwall.curator.exceptions import RefusedError
 from artwall.curator.lists.coverage import Coverage, coverage_of
+from artwall.curator.steps import Step
 from artwall.curator.tools.answers import Answer
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.workbench import Workbench
 
-NOT_ACCEPTED = "The suggestion did not pass Artwall’s check, so the Curator corrects it"
+NOT_ACCEPTED = Step(
+    told("lists-not-accepted"),
+    "The suggestion did not pass Artwall’s check, so the Curator corrects it",
+)
 
 
 class EntryInput(BaseModel):
@@ -82,11 +87,11 @@ def _looked_into(coverage: Coverage) -> str:
 def _sizes(lists: ProposedLists) -> str:
     """Tell how many entries each list has, as in "52 styles, 96 tags and 1
     collection"."""
-    told = [
+    sizes = [
         f"{len(lists[name])} {PLURALS[name] if len(lists[name]) != 1 else name}"
         for name in LIST_NAMES
     ]
-    return f"{told[0]}, {told[1]} and {told[2]}"
+    return f"{sizes[0]}, {sizes[1]} and {sizes[2]}"
 
 
 def _not_yet(coverage: Coverage) -> str:
@@ -234,6 +239,15 @@ def propose_lists_tool(
             lists, _left_out(lists), coverage.folders_seen, coverage.folders
         )
         value = {"accepted": ACCEPTED, "looked_into": _looked_into(coverage)}
-        return Answer(value, (f"Suggested {_sizes(lists)}",))
+        step = Step(
+            told(
+                "lists-suggested",
+                styles=len(lists["style"]),
+                tags=len(lists["tag"]),
+                collections=len(lists["collection"]),
+            ),
+            f"Suggested {_sizes(lists)}",
+        )
+        return Answer(value, (step,))
 
     return propose_lists

@@ -8,9 +8,11 @@ from collections.abc import Callable, Collection, Sequence
 from dataclasses import dataclass, field
 
 from artwall.catalog.store import Catalog
+from artwall.core.codes import ToldCode
 from artwall.curator.log import Entry
 from artwall.curator.situations import Advice, Situation
 from artwall.curator.source_order import SourceOrder, SwitchedOn
+from artwall.curator.steps import Step
 from artwall.curator.unanswered import Unanswered
 from artwall.curator.web_task import WebTask
 from artwall.lookup.courtesy import Courtesy
@@ -52,20 +54,11 @@ class Library:
 class Doing:
     """What a task does right now, before it is a step that was taken."""
 
-    # In plain words, such as "Searching Wikidata for “Die Welle”".
-    text: str
+    # A code, such as searching-source with the source and the words.
+    told: ToldCode
     # How far it is, for what is counted, such as pictures that are compared.
     done: int | None = None
     of: int | None = None
-
-
-@dataclass(frozen=True)
-class Step:
-    """What a task did, in plain words."""
-
-    text: str
-    # It did not work, so it is not shown as something that was done.
-    failed: bool = False
 
 
 OnStep = Callable[[Step], None]
@@ -81,8 +74,8 @@ class Workbench:
     on_step: OnStep | None = None
     # Told of what it does now, and of None while the model decides what is next.
     on_doing: OnDoing | None = None
-    # The steps so far, in plain words.
-    steps: list[str] = field(default_factory=list)
+    # The steps so far.
+    steps: list[Step] = field(default_factory=list)
     # The full record of the task, for the Curator's log.
     entries: list[Entry] = field(default_factory=list)
     # The work of art that the task is about, by ID, if it is about one.
@@ -173,16 +166,18 @@ class Workbench:
         if not self._tools_running and self.on_doing is not None:
             self.on_doing(None)
 
-    def doing(self, text: str, done: int | None = None, of: int | None = None) -> None:
+    def doing(
+        self, told: ToldCode, done: int | None = None, of: int | None = None
+    ) -> None:
         """Tell what a tool does now. Of several at once, the latest is shown."""
         if self.on_doing is not None:
-            self.on_doing(Doing(text, done, of))
+            self.on_doing(Doing(told, done, of))
 
     def report(
         self, step: Step, seconds: float | None = None, answer: str = ""
     ) -> None:
         """Keep a step with what it answered, and tell whoever follows the task."""
-        self.steps.append(step.text)
+        self.steps.append(step)
         self.entries.append(Entry(step.text, seconds, answer))
         if self.on_step is not None:
             self.on_step(step)

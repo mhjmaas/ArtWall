@@ -21,3 +21,7 @@ export function opening(source: string): string {
   }
   return WITH_HET.includes(source) ? `Het ${source}` : source;
 }
+
+/** Where the Curator searched or read, as in "in het Rijksmuseum" and "op Wikipedia". */
+export const inside = (source: string) =>
+  source === "Wikipedia" ? "op Wikipedia" : `in ${named(source)}`;

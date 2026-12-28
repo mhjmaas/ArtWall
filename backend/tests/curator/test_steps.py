@@ -1,4 +1,5 @@
-"""Every tool call reports a step in plain words, which is what users see."""
+"""Every tool call reports a step: a code for users, and the words for the model and the
+log."""
 
 from __future__ import annotations
 
@@ -7,10 +8,12 @@ from itertools import islice
 
 from fastapi.testclient import TestClient
 
+from artwall.core.codes import told
 from artwall.curator.curator import Curator
 from artwall.curator.engine import run_task
+from artwall.curator.steps import Step
 from artwall.curator.task import Task, ToolName, Ways
-from artwall.curator.workbench import Doing, Step
+from artwall.curator.workbench import Doing
 from support.fake_source import Museum
 from support.lookup_requests import PICTURE_PATH, add_museum, picture
 from support.scripted_model import Script, Turn
@@ -39,7 +42,7 @@ def steps_of(
         )
     )
     texts = [step.text for step in reported]
-    assert list(outcome.steps) == texts
+    assert list(outcome.steps) == reported
     # Only what did not work is told as such.
     failed = [step.text for step in reported if step.failed]
     assert failed == [text for text in texts if text.startswith(FAILED)]
@@ -143,13 +146,13 @@ def test_what_it_does_now_is_told_before_the_step_and_ends_with_the_tool(
     )
 
     assert doing == [
-        Doing("Reading the file name and details"),
+        Doing(told("reading-details")),
         None,
-        Doing("Looking at your picture"),
+        Doing(told("looking-at-picture")),
         None,
-        Doing("Reading the file name and details"),
+        Doing(told("reading-details")),
         None,
-        Doing("Looking for “rochelle” in your art"),
+        Doing(told("looking-for-art", words="rochelle")),
         None,
     ]
 
@@ -165,6 +168,7 @@ def test_users_do_not_get_the_reason_that_is_for_the_model_but_the_log_does(
     reason = "There is no work of art with this ID."
     assert script.answers[0] == {"problem": reason}
     [step] = outcome.steps
-    assert "ID" not in step
-    [entry] = [one for one in outcome.entries if one.who == step]
+    assert step.told == told("asked-for-nothing-there")
+    assert "ID" not in step.text
+    [entry] = [one for one in outcome.entries if one.who == step.text]
     assert reason in entry.text
