@@ -47,4 +47,5 @@ def proposing_task(accepted: Accepted, limits: TaskLimits = LIMITS) -> Task:
         ),
         extra=(Tool(reported(propose_lists_tool(accepted))),),
         limits=limits,
+        forget=accepted.forget,
     )

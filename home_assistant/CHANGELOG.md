@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+Fixed:
+
+- A picture that you mark as an AI image or Other while the Curator works no longer goes to its
+  model from then on, and neither does the name of a folder that you mark so.
+
 ## 0.5.2
 
 Changed:
