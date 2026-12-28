@@ -13,7 +13,7 @@ from artwall.artworks.origins import Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, Candidate, WorkPart
 from artwall.artworks.search_text import SearchColumns, search_columns
 from artwall.artworks.texts import Texts
-from artwall.artworks.work_texts import WORK_PARTS, shown_in
+from artwall.artworks.work_texts import WORK_PARTS, showing_in
 from artwall.catalog.lists.on_works import EntriesInRow, WorkNames
 from artwall.core.codes import ToldCode
 
@@ -174,4 +174,4 @@ def detail_from_row(
         removed_collections=tuple(names.removed_collections),
         names_read=json.loads(row["names_read"]),
     )
-    return shown_in(record, language)
+    return showing_in(record, language)

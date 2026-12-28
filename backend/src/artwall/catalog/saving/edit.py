@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from typing import TypedDict, get_args
 
@@ -20,7 +20,7 @@ from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
 from artwall.catalog.lists.entries import add_entry
 from artwall.catalog.lists.spelling import by_shown_name, shown_names
-from artwall.catalog.saving.texts import TEXT_FIELDS, edited
+from artwall.catalog.saving.texts import TEXT_FIELDS, TextField, edited
 from artwall.core.text import tidy_name
 from artwall.languages.offered import NOT_KNOWN
 
@@ -65,6 +65,9 @@ class ArtworkEdit:
     origins: Origins = field(default_factory=Origins)
     language: str | None = None
     """That of the form. Without one, it is the language of the catalog."""
+    found_in: Mapping[TextField, str] = field(default_factory=dict)
+    """The languages of the texts that they looked up, where those are known by more than
+    their origins."""
 
 
 @dataclass(frozen=True)
@@ -125,7 +128,8 @@ def with_changes(record: ArtworkRecord, edit: ArtworkEdit) -> ArtworkRecord:
     for part in TEXT_FIELDS:
         if part in changes:
             found = edit.origins.fields.get(part)
-            record = edited(record, part, changes[part], found)
+            told = edit.found_in.get(part)
+            record = edited(record, part, changes[part], found, told)
     values = {
         name: changes[name]
         for name in _SINGLE_FIELDS

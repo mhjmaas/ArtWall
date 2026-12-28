@@ -9,7 +9,7 @@ from dataclasses import replace
 from artwall.art_root.file_names import NamedWork, read_file_names, title_fallback
 from artwall.artworks.origins import OriginField
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.artworks.work_texts import titled_by_file, with_title_of_file
+from artwall.artworks.work_texts import told_by_file, with_title_of_file
 from artwall.catalog.files.folders import parent_of
 
 MarkIn = Callable[[str], ArtworkKind | None]
@@ -33,11 +33,7 @@ def known_to_curator(record: ArtworkRecord, mark_in: MarkIn) -> ArtworkRecord:
         return (
             path is None
             # Somebody filled it in since. The title of the file is there below another.
-            or (
-                not titled_by_file(record)
-                if field == "title"
-                else field in record.origins.fields
-            )
+            or not told_by_file(record, field)
             or path in paths
             or mark_in(parent_of(path)) == "art"
         )

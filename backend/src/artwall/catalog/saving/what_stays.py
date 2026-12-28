@@ -5,11 +5,10 @@ from __future__ import annotations
 
 from typing import Literal
 
-from artwall.artworks.origins import FILE, Origin, OriginField
+from artwall.artworks.origins import FILE, OriginField, is_a_source
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.work_texts import texts_of
+from artwall.artworks.work_texts import values_of
 from artwall.catalog.saving.choices import Choices, Part
-from artwall.catalog.saving.texts import is_users_text
 
 Curated = Literal["curated", "unable-to-match"]
 # Why a field stays as it is: the Curator does not look at this part, the user filled
@@ -20,26 +19,17 @@ WhyItStays = Literal["not-looked-at", "user", "file", "not-missing", "no-match"]
 
 def is_users(record: ArtworkRecord, name: OriginField) -> bool:
     """Tell whether the user filled in or cleared a field, in any language."""
-    if name == "title" or name == "description":
-        return is_users_text(record, name)
-    origin = record.origins.fields.get(name)
-    return origin is not None and origin.type == "user"
+    return any(origin.type == "user" for _, origin in values_of(record, name))
 
 
 def _from_a_source(record: ArtworkRecord, name: OriginField) -> bool:
-    """Tell whether a value came from a source, also through the Curator, which
-    only a new match replaces."""
-    return is_a_source(record.origins.fields.get(name, FILE))
-
-
-def is_a_source(origin: Origin) -> bool:
-    return origin.type == "source" or (origin.type == "curator" and bool(origin.name))
+    """Tell whether a value came from a source, in any language and also through the
+    Curator, which only a new match replaces."""
+    return any(is_a_source(origin) for _, origin in values_of(record, name))
 
 
 def _missing(record: ArtworkRecord, name: OriginField) -> bool:
-    if name == "title" or name == "description":
-        return not any(one.text for one in texts_of(record, name).values())
-    return getattr(record, name) in (None, "")
+    return all(value in (None, "") for value, _ in values_of(record, name))
 
 
 def _part_of(name: OriginField) -> Part:
@@ -58,7 +48,7 @@ def why_it_stays(
     if is_users(record, name):
         return "user"
     missing = _missing(record, name)
-    from_file = not missing and record.origins.fields.get(name, FILE) == FILE
+    from_file = any(value and one == FILE for value, one in values_of(record, name))
     if name == "description" and from_file:
         return "file"
     found_by_user = part in choices.keeps_found and _from_a_source(record, name)

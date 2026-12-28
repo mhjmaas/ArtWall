@@ -8,7 +8,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from artwall.artworks.origins import CURATOR, FILE, USER, Origin
-from artwall.artworks.record import Candidate
+from artwall.artworks.record import Candidate, WorkPart
 from artwall.artworks.texts import Text
 from artwall.catalog.saving.curation import Curation
 from artwall.core.codes import told
@@ -44,7 +44,7 @@ def matched(title: str, origin: Origin, notes: str = "Found it.") -> Curation:
     return Curation("curated", notes, fields={"title": (title, origin)})
 
 
-def outdated(client: TestClient, part: Any) -> dict[str, bool]:
+def outdated(client: TestClient, part: WorkPart) -> dict[str, bool]:
     """Tell which languages have an outdated text of a detail."""
     return {
         language: one.outdated for language, one in stored_texts(client, part).items()
@@ -106,6 +106,71 @@ def test_once_a_user_typed_or_cleared_a_detail_it_stays_in_every_language(
     assert (work["title"], work["description"]) == ("Evening", "Ships.")
     after = [stored_texts(client, part) for part in ("title", "description")]
     assert after == before
+
+
+def test_an_article_about_both_does_not_make_another_match_the_same_one(
+    client: TestClient,
+) -> None:
+    article = Origin("curator", "Wikipedia", "https://en.wikipedia.org/wiki/Watch")
+    for title, origin in (("The Night Watch", THIS), ("Nachtwacht", OWN_SOURCE)):
+        found = {"title": (title, origin), "description": ("A company.", article)}
+        work = curate(client, Curation("curated", "Found it.", fields=found))
+
+    assert (work["title"], work["origins"]["title"]) == (
+        "Nachtwacht",
+        OWN_SOURCE.as_dict(),
+    )
+
+
+def test_a_detail_that_another_match_lacks_is_outdated_but_never_missing_by_itself(
+    client: TestClient,
+) -> None:
+    """There is nothing about the new match to make it from. Who never switched sees and
+    lacks nothing."""
+    found = {"title": ("The Night Watch", THIS), "description": ("Men.", ABOUT_THIS)}
+    curate(client, Curation("curated", "Found it.", fields=found))
+
+    work = curate(client, matched("The Day Watch", OTHER))
+
+    assert (work["description"], work["texts"]["description"]["outdated"]) == (
+        "Men.",
+        True,
+    )
+    assert work["texts"]["description"]["missing"] is False
+    assert language(client)["works_lacking"] == 0
+    give_texts(client, "title", en=Text("The Day Watch", OTHER))
+    give_texts(
+        client,
+        "description",
+        en=Text("Men.", CURATOR, outdated=True),
+        nl=Text("Mannen.", CURATOR, made_from="en", outdated=True),
+    )
+    speak(client, "nl")
+    texts = detail(client)["texts"]
+    assert (texts["title"]["missing"], texts["description"]["missing"]) == (True, False)
+
+
+@pytest.mark.parametrize("text", [Text("Men.", USER), Text("Men.", FILE)])
+def test_another_match_leaves_what_a_user_typed_or_a_file_told(
+    client: TestClient, text: Text
+) -> None:
+    curate(client, matched("The Night Watch", THIS))
+    give_texts(client, "description", nl=text)
+    curate(client, matched("The Day Watch", OTHER))
+    assert stored_texts(client, "description") == {"nl": text}
+
+
+@pytest.mark.parametrize("chosen", ["en", "nl"])
+def test_without_a_match_a_title_of_a_source_stays_in_either_language(
+    client: TestClient, chosen: str
+) -> None:
+    translated = Text("De Nachtwacht", CURATOR, made_from="en", kept=False)
+    give_texts(client, "title", en=Text("The Night Watch", THIS), nl=translated)
+    before = stored_texts(client, "title")
+    speak(client, chosen)
+    fields = {"title": ("Nothing", CURATOR)}
+    curate(client, Curation("unable-to-match", "Nothing.", fields=fields))
+    assert stored_texts(client, "title") == before
 
 
 def test_after_another_match_the_texts_of_the_old_one_are_outdated(

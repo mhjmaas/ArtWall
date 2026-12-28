@@ -7,9 +7,9 @@ other works too, and its own title is often not that of the work.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import replace
 
 from artwall.artworks.record import ArtworkRecord
+from artwall.artworks.work_texts import texts_of, with_texts
 from artwall.core.codes import ToldCode, told
 from artwall.curator.curating.matching.titles import has_same_title
 from artwall.curator.curating.texts import MAX_SOURCE_NAME
@@ -59,12 +59,14 @@ def is_proven(
 
 
 def _as_the_file_has_it(record: ArtworkRecord) -> ArtworkRecord:
-    """Return a work without a title that came from somewhere else before, which would
-    only confirm itself."""
-    origin = record.origins.fields.get("title")
-    if origin is None or origin.type in ("file", "user"):
-        return record
-    return replace(record, title="")
+    """Return a work without the titles, in any language, that came from somewhere else
+    before, which would only confirm themselves."""
+    own = {
+        language: one
+        for language, one in texts_of(record, "title").items()
+        if one.origin.type in ("file", "user")
+    }
+    return with_texts(record, "title", own)
 
 
 def _said_by_websites(

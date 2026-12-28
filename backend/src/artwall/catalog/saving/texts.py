@@ -7,23 +7,37 @@ from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from typing import Literal, get_args
 
-from artwall.artworks.origins import CURATOR, USER, Origin, OriginField
+from artwall.artworks.origins import CURATOR, USER, Origin, OriginField, is_a_source
 from artwall.artworks.record import ArtworkRecord
 from artwall.artworks.text_languages import language_told
-from artwall.artworks.texts import Text, Texts, with_shown, with_text
-from artwall.artworks.work_texts import shown_of, texts_of, with_texts
+from artwall.artworks.texts import (
+    Text,
+    Texts,
+    with_language_told,
+    with_shown,
+    with_text,
+)
+from artwall.artworks.work_texts import shown_of, texts_of, values_of, with_texts
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 TextField = Literal["title", "description"]
 """What a user can fill in with a text for each language."""
 TEXT_FIELDS: tuple[TextField, ...] = get_args(TextField)
+_Work = tuple[str | None, str | None]
+"""A work in a source: the name of that, and the link."""
+_OF_THE_MATCH: tuple[OriginField, ...] = ("title", "artist")
 
 
 def edited(
-    record: ArtworkRecord, part: TextField, value: str | None, found: Origin | None
+    record: ArtworkRecord,
+    part: TextField,
+    value: str | None,
+    found: Origin | None = None,
+    found_in: str | None = None,
 ) -> ArtworkRecord:
     """Return a work with what a user filled in for a detail, in the language in which
-    the work shows here. Found has where the user took the value from, if anywhere.
+    the work shows here. Found has where the user took the value from, if anywhere, and
+    found_in its language, when more than the origin tells that.
 
     What stays as it shows is not saved, so that it can still be translated."""
     texts = texts_of(record, part)
@@ -32,15 +46,19 @@ def edited(
     if not value:
         cleared = _cleared(part, texts, record.shown_in)
         return with_texts(record, part, cleared) if before else record
+    origin = found or USER
+    language = found_in or language_told(origin, record.shown_in)
     if shown is None or value != before:
-        origin = found or USER
-        language = language_told(origin, record.shown_in)
         changed = with_shown(texts, record.shown_in, language, Text(value, origin))
         return with_texts(record, part, changed)
     if found is None:
         return record
-    # The same words, that were found somewhere else.
-    return with_texts(record, part, {**texts, shown.language: Text(value, found)})
+    # The same words, that were found somewhere else, which can tell their language.
+    if shown.language == NOT_KNOWN != language:
+        texts = with_language_told(texts, language)
+    else:
+        language = shown.language
+    return with_texts(record, part, {**texts, language: Text(value, found)})
 
 
 def _cleared(part: TextField, texts: Texts, language: str) -> dict[str, Text]:
@@ -60,11 +78,6 @@ def has_another_title(record: ArtworkRecord) -> bool:
     return any(one.text and not one.from_name for one in left.values())
 
 
-def is_users_text(record: ArtworkRecord, part: TextField) -> bool:
-    """Tell whether a user typed or cleared a detail in any language."""
-    return any(one.origin.type == "user" for one in texts_of(record, part).values())
-
-
 def curated(
     record: ArtworkRecord,
     found: Mapping[OriginField, tuple[str | int, Origin]],
@@ -73,52 +86,75 @@ def curated(
     """Return a work with the texts among what the Curator found, none of which a user
     typed before. The language is the one that the Curator writes in.
 
-    What the work has in other languages stays, but it is outdated when it is about
-    another match."""
-    is_same = _is_of_match(record, [origin for _, origin in found.values()])
+    After another match, everything else that the work has is outdated, but not what a
+    user typed or a file told: it stays, and is about another work."""
+    is_another = _is_another_match(record, found)
     for part in TEXT_FIELDS:
-        if part not in found:
-            continue
-        value, origin = found[part]
-        told = language_told(origin, record.shown_in, curators=language)
-        text = Text(str(value), origin)
-        before = texts_of(record, part)
-        texts = (
-            with_text(before, told, text) if is_same else _replaced(before, told, text)
-        )
+        texts = texts_of(record, part)
+        if part in found:
+            value, origin = found[part]
+            told = language_told(origin, record.shown_in, curators=language)
+            text = Text(str(value), origin)
+            changed = with_text(texts, told, text)
+            texts = _without_earlier(changed, told) if is_another else changed
+        elif is_another and not _has_a_users(record, part):
+            texts = {one: _of_earlier(text) for one, text in texts.items()}
         record = with_texts(record, part, texts)
     return record
 
 
-def _is_of_match(record: ArtworkRecord, found: Iterable[Origin]) -> bool:
-    """Tell whether a work has anything from the match that was found now. Its other
-    texts can be from elsewhere, such as an article about the same work."""
-    given = [
-        *record.origins.fields.values(),
-        *(
-            one.origin
-            for part in TEXT_FIELDS
-            for one in texts_of(record, part).values()
-        ),
-    ]
-    match = {(one.name, one.link) for one in found if one.name}
-    return any((one.name, one.link) in match for one in given)
+def _is_another_match(
+    record: ArtworkRecord, found: Mapping[OriginField, tuple[str | int, Origin]]
+) -> bool:
+    """Tell whether what was found is about another match than what the work has.
+
+    The title and the artist tell, because they come from the match itself. A year or a
+    description can be from elsewhere, such as an article about both. While one of the
+    two stays from an earlier match, the work still has that one."""
+    before: set[_Work] = set()
+    for name in _OF_THE_MATCH:
+        if _has_a_users(record, name):
+            continue
+        given = _works_of(_current_origins(record, name))
+        if given and name not in found:
+            return False
+        before |= given
+    now = _works_of(found[name][1] for name in _OF_THE_MATCH if name in found)
+    return bool(now) and now.isdisjoint(before)
 
 
-def _replaced(texts: Texts, language: str, text: Text) -> dict[str, Text]:
+def _current_origins(record: ArtworkRecord, name: OriginField) -> list[Origin]:
+    """Return who gave what a work has of a detail, without what is outdated."""
+    if name == "title":
+        titles = texts_of(record, name).values()
+        return [one.origin for one in titles if not one.outdated]
+    return [origin for _, origin in values_of(record, name)]
+
+
+def _works_of(origins: Iterable[Origin]) -> set[_Work]:
+    """Return the works in sources that these origins name."""
+    return {(one.name, one.link) for one in origins if is_a_source(one)}
+
+
+def _has_a_users(record: ArtworkRecord, name: OriginField) -> bool:
+    return any(origin.type == "user" for _, origin in values_of(record, name))
+
+
+def _of_earlier(text: Text) -> Text:
+    """Return a text that is not about the match which a work has now."""
+    return text if text.origin.type == "file" else replace(text, outdated=True)
+
+
+def _without_earlier(texts: Texts, language: str) -> dict[str, Text]:
     """Return the texts with that of another match in its language.
 
     A text of an earlier one that goes before it in every language would hide it, so
     that goes: an English one, and any when the language of the new one is not
     known."""
-    changed = with_text(texts, language, text)
-    kept: dict[str, Text] = {}
-    for one, other in changed.items():
-        if one == language:
-            kept[one] = other
-        elif language != NOT_KNOWN and one != ENGLISH:
-            is_from_file = other.origin.type == "file"
-            kept[one] = other if is_from_file else replace(other, outdated=True)
+    kept = {language: texts[language]}
+    for one, other in texts.items():
+        if language != NOT_KNOWN and one not in (language, ENGLISH):
+            kept[one] = _of_earlier(other)
     return kept
 
 

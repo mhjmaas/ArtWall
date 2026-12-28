@@ -18,15 +18,16 @@ from artwall.artworks.work_texts import WORK_PARTS, texts_of, title_to_show
 from artwall.catalog.language import shown_language
 
 WorkTexts = Mapping[WorkPart, Texts]
-_COLUMNS = "work, part, language, text, origin, made_from, outdated, from_name"
-_INSERT = f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+_COLUMNS = "work, part, language, text, origin, made_from, outdated, kept, from_name"
+_INSERT = f"INSERT INTO artwork_texts ({_COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
 
-# By the same rule as is_missing: a text that is no name of a file, while there is none
-# in the language that is not outdated. A text that was cleared there is one too.
+# By the same rule as is_missing: a text that is no name of a file and not outdated, while
+# there is none in the language that is not outdated. One that was cleared there counts.
 _LACKING = """
 SELECT count(*) FROM artworks WHERE kind = 'art' AND EXISTS (
     SELECT 1 FROM artwork_texts AS one
-    WHERE one.work = number AND one.text <> '' AND NOT one.from_name
+    WHERE one.work = number AND one.text <> ''
+        AND NOT one.from_name AND NOT one.outdated
         AND NOT EXISTS (
             SELECT 1 FROM artwork_texts AS own
             WHERE own.work = one.work AND own.part = one.part
@@ -50,15 +51,15 @@ def read_texts(
         text,
         origin,
         made_from,
-        outdated,
-        from_name,
+        *marks,
     ) in connection.execute(
         f"SELECT {_COLUMNS} FROM artwork_texts"
         " WHERE work IN (SELECT value FROM json_each(?))",
         (json.dumps(list(found)),),
     ):
+        outdated, kept, from_name = map(bool, marks)
         found[work][part][language] = Text(
-            text, origin_from(origin), made_from, bool(outdated), bool(from_name)
+            text, origin_from(origin), made_from, outdated, kept, from_name
         )
     return found
 
@@ -143,5 +144,6 @@ def _rows_of(number: int, texts: WorkTexts) -> Iterator[tuple[object, ...]]:
                 origin_text(one.origin),
                 one.made_from,
                 one.outdated,
+                one.kept,
                 one.from_name,
             )

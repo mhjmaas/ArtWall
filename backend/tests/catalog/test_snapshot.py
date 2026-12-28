@@ -11,7 +11,7 @@ import pytest
 
 from artwall.artworks.origins import Origin, Origins
 from artwall.artworks.record import ArtworkRecord, CurationStatus, make_artwork_id
-from artwall.artworks.work_texts import shown_in
+from artwall.artworks.work_texts import showing_in
 from artwall.catalog.saving.edit import ArtworkEdit
 from artwall.catalog.store import Catalog
 
@@ -104,7 +104,7 @@ def test_merge_keeps_what_the_curator_stores(
         removed_collections=("Harbors",),
     )
     # With its texts by language, as the catalog returns it.
-    stored = shown_in(described, "en")
+    stored = showing_in(described, "en")
     scanned = replace(_record("Albums/New.png", "New fallback"), file_size=2)
     catalog = Catalog(tmp_path)
     catalog.replace_all([described])
@@ -131,7 +131,7 @@ def test_staging_failure_restores_previous_catalog(tmp_path: Path) -> None:
     with pytest.raises(sqlite3.IntegrityError):
         catalog.replace_all([first, second])
 
-    assert _without_places(catalog, original.id) == shown_in(original, "en")
+    assert _without_places(catalog, original.id) == showing_in(original, "en")
     page = catalog.snapshot_page(10, 0)
     assert page.total == 1
     assert [record.relative_path for record in page.records] == ["Albums/Original.png"]

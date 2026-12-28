@@ -8,7 +8,7 @@ from typing import get_args
 from pydantic import BaseModel, ConfigDict, ValidationInfo, field_validator
 
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.artworks.work_texts import shown_in
+from artwall.artworks.work_texts import showing_in
 from artwall.catalog.saving.edit import FIRST_YEAR, LAST_YEAR, MAX_LENGTHS
 from artwall.catalog.saving.texts import has_another_title
 from artwall.core.codes import told
@@ -31,7 +31,7 @@ class Terms:
         one cannot, unless the work can be called after its file."""
         if self.title_may_be_empty or self.stored is None:
             return self.title_may_be_empty
-        stored = shown_in(self.stored, language or self.stored.shown_in)
+        stored = showing_in(self.stored, language or self.stored.shown_in)
         return has_another_title(stored)
 
     def kept_names(self, field: str) -> tuple[str, ...]:

@@ -70,7 +70,7 @@ def with_texts(record: ArtworkRecord, part: WorkPart, texts: Texts) -> ArtworkRe
     return _showing(record, {**every, part: texts}, record.shown_in)
 
 
-def shown_in(record: ArtworkRecord, language: str) -> ArtworkRecord:
+def showing_in(record: ArtworkRecord, language: str) -> ArtworkRecord:
     """Return a work with what shows of its texts in a language. The names of its
     entries stay in that of the catalog."""
     every = {one: texts_of(record, one) for one in WORK_PARTS}
@@ -92,10 +92,23 @@ def with_title_of_file(
     return with_texts(record, "title", titles)
 
 
-def titled_by_file(record: ArtworkRecord) -> bool:
-    """Tell whether a work has a title that only its file told, also below others."""
+def told_by_file(record: ArtworkRecord, name: OriginField) -> bool:
+    """Tell whether a work still has what its file told of a detail, for which nobody
+    filled in another one. The title of the file stays below others."""
+    if name != "title":
+        return name not in record.origins.fields
     title = texts_of(record, "title").get(NOT_KNOWN)
     return title is not None and title.origin == FILE
+
+
+def values_of(
+    record: ArtworkRecord, name: OriginField
+) -> list[tuple[str | int | None, Origin]]:
+    """Return everything that a work has of a detail, with who gave it: its texts in
+    every language, or its one value. An empty one was cleared, when a user gave it."""
+    if name == "title" or name == "description":
+        return [(one.text, one.origin) for one in texts_of(record, name).values()]
+    return [(getattr(record, name), record.origins.fields.get(name, FILE))]
 
 
 def lacks(record: ArtworkRecord, part: WorkPart) -> bool:

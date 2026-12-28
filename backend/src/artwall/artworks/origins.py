@@ -30,6 +30,11 @@ class Origin:
         return {key: value for key, value in values.items() if value is not None}
 
 
+def is_a_source(origin: Origin) -> bool:
+    """Tell whether a value came from a source, also through the Curator."""
+    return origin.type == "source" or (origin.type == "curator" and bool(origin.name))
+
+
 FILE = Origin("file")
 USER = Origin("user")
 CURATOR = Origin("curator")

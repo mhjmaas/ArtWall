@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from artwall.artworks.origins import Origin, OriginField
-from artwall.artworks.reasons import in_language
+from artwall.artworks.reasons import Reason, in_language
 from artwall.artworks.record import Candidate
 from artwall.catalog.saving.curation import Value
 from artwall.curator.curating.texts import MAX_ACCEPTED, MAX_REASON, fitted, plain
@@ -14,7 +14,6 @@ from artwall.curator.exceptions import RefusedError
 from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
-from artwall.languages.offered import ENGLISH
 from artwall.lookup.recent_results import FoundResult
 
 NOT_FOUND = (
@@ -51,11 +50,11 @@ def facts_of(found: FoundResult) -> dict[OriginField, tuple[Value, Origin]]:
 
 
 def considered_in(
-    workbench: Workbench, given: Iterable[str]
+    workbench: Workbench, given: Iterable[str], language: str
 ) -> tuple[tuple[Candidate, ...], str]:
     """Return the results that the Curator considered, each given as its reference with
-    why it is another work, without those that name none, and what to tell about
-    those."""
+    why it is another work, in the language in which it writes. Those that name none are
+    left out, and the other text tells that."""
     results, unread = [], 0
     for text in given:
         # The reason can name another result.
@@ -66,16 +65,16 @@ def considered_in(
             unread += 1
             continue
         why = plain(text[:MAX_ACCEPTED].partition(found.reference)[2])
-        results.append(candidate(found, fitted(why.lstrip(" :–—-])"), MAX_REASON)))
+        why = fitted(why.lstrip(" :–—-])"), MAX_REASON)
+        results.append(candidate(found, in_language(why, language)))
     if not unread:
         return tuple(results), ""
     names, them = ("names", "it") if unread == 1 else ("name", "them")
     return tuple(results), LEFT_OUT.format(number=unread, names=names, them=them)
 
 
-def candidate(found: FoundResult, why: str = "", language: str = ENGLISH) -> Candidate:
-    """Return a result as the catalog keeps it, with why it is not the same work, in the
-    language in which the Curator writes."""
+def candidate(found: FoundResult, why: Reason | None = None) -> Candidate:
+    """Return a result as the catalog keeps it, with why it is not the same work."""
     result = found.result
     return Candidate(
         source_id=found.source.id,
@@ -88,7 +87,7 @@ def candidate(found: FoundResult, why: str = "", language: str = ENGLISH) -> Can
         tags=result.tags,
         picture=result.picture,
         link=result.link,
-        why=in_language(why, language),
+        why=why or {},
         details_id=result.details_id,
         picture_not_shared=result.picture_not_shared,
     )

@@ -58,6 +58,7 @@ def give_works_texts(connection: sqlite3.Connection) -> None:
             origin TEXT NOT NULL,
             made_from TEXT,
             outdated INTEGER NOT NULL,
+            kept INTEGER NOT NULL,
             from_name INTEGER NOT NULL,
             PRIMARY KEY (work, part, language)
         ) WITHOUT ROWID
@@ -71,8 +72,8 @@ def give_works_texts(connection: sqlite3.Connection) -> None:
         )
         connection.executemany(
             "INSERT INTO artwork_texts"
-            " (work, part, language, text, origin, outdated, from_name)"
-            " VALUES (?, ?, ?, ?, ?, 0, ?)",
+            " (work, part, language, text, origin, outdated, kept, from_name)"
+            " VALUES (?, ?, ?, ?, ?, 0, 0, ?)",
             (row for work in works for row in _texts_of(work)),
         )
         _give_reasons_a_language(connection, table)

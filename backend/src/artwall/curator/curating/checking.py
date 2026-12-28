@@ -38,6 +38,7 @@ from artwall.curator.steps import NOT_ACCEPTED
 from artwall.curator.tools.lists import PLURALS
 from artwall.curator.tools.references import reference_in
 from artwall.curator.workbench import Workbench
+from artwall.languages.offered import ENGLISH
 from artwall.lookup.found_text import shortened
 
 TOO_LONG = (
@@ -50,6 +51,8 @@ NO_RESULT = (
     " “no clear match”."
 )
 NO_SUCH_INPUT = "save_details has no input {names}, so Artwall left that out."
+WRITES_IN = ENGLISH
+"""The language in which the Curator writes, as its goal says."""
 MOST_NAMES = 20
 MOST_NEW = 5
 
@@ -152,6 +155,7 @@ class _Checking:
             match=candidate(match.found) if match else None,
             match_not_confirmed=bool(match and match.not_confirmed),
             candidates=() if match else self._considered(),
+            language=WRITES_IN,
         )
         self._tell_what_stays({*fields}, tags, collections, changing)
         return Checked(curation, match, artist, self.changes)
@@ -205,7 +209,7 @@ class _Checking:
         first = self._first(
             self.given.considered, "considered results", MOST_CONSIDERED
         )
-        results, left_out = considered_in(self.workbench, first)
+        results, left_out = considered_in(self.workbench, first, WRITES_IN)
         self._tell(left_out)
         return results
 

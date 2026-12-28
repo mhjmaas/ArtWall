@@ -12,7 +12,9 @@ from pydantic_core import PydanticCustomError
 from artwall.artworks.origins import FILE, Origin, OriginField, Origins
 from artwall.artworks.record import ArtworkRecord, make_artwork_id
 from artwall.artworks.search_text import name_key
+from artwall.artworks.work_texts import shown_of, texts_of
 from artwall.catalog.saving.edit import EditedFields
+from artwall.catalog.saving.texts import TEXT_FIELDS, TextField
 from artwall.core.form_input import tidy_text
 from artwall.lookup.recent_results import FoundResult, RecentResults
 
@@ -41,6 +43,8 @@ class _Values:
     tags: Mapping[str, Origin]
     """By the key of the name."""
     collections: Mapping[str, Origin] = field(default_factory=dict)
+    languages: Mapping[TextField, str] = field(default_factory=dict)
+    """Of the texts, where it is known by more than the origin."""
 
     @classmethod
     def by_result(cls, found: FoundResult) -> _Values:
@@ -67,6 +71,10 @@ class _Values:
         ) -> dict[str, Origin]:
             return {name_key(name): origins.get(name, FILE) for name in names}
 
+        shown = {
+            part: shown_of(part, texts_of(work, part), work.shown_in)
+            for part in TEXT_FIELDS
+        }
         return cls(
             values={
                 "title": work.title,
@@ -78,6 +86,7 @@ class _Values:
             origin_of=lambda name: work.origins.fields.get(name, FILE),
             tags=with_origins(work.tags, work.origins.tags),
             collections=with_origins(work.collections, work.origins.collections),
+            languages={part: one.language for part, one in shown.items() if one},
         )
 
 
@@ -129,6 +138,16 @@ class FoundValues:
                 lambda told: told.collections,
             ),
         )
+
+    def languages(self, changes: EditedFields) -> dict[TextField, str]:
+        """Return the languages of the texts that are still as they were found, where
+        they are known."""
+        languages: dict[TextField, str] = {}
+        for part in TEXT_FIELDS:
+            told = self._values_for(part)
+            if told and part in told.languages and self.has(part, changes.get(part)):
+                languages[part] = told.languages[part]
+        return languages
 
     def _origins_of(
         self,

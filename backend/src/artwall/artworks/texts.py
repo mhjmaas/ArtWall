@@ -21,6 +21,9 @@ class Text:
     """The language of the text that this is a translation of."""
     outdated: bool = False
     """The text that it was made from changed since, or it is of an earlier match."""
+    kept: bool = False
+    """The Curator decided that the text it was made from is right in this language too,
+    and did not translate it."""
     from_name: bool = False
     """It is a title that is only the name of a file, for want of a better one."""
 
@@ -43,11 +46,15 @@ def text_to_show(texts: Texts, chosen: str) -> str:
 def is_missing(texts: Texts, language: str) -> bool:
     """Tell whether something has a text, but none in this language, or only an outdated
     one. Where a user cleared it, it is not missing, and the name of a file is no text.
-    The catalog counts works by the same rule, in count_lacking."""
+    Neither is an outdated one: nothing good can be made from it. So what is only there
+    in one language is never missing in it. The catalog counts works by the same rule,
+    in count_lacking."""
     own = texts.get(language)
     if own is not None and not own.outdated:
         return False
-    return any(one.text and not one.from_name for one in texts.values())
+    return any(
+        one.text and not one.from_name and not one.outdated for one in texts.values()
+    )
 
 
 def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:
@@ -56,6 +63,22 @@ def with_text(texts: Texts, language: str, text: Text) -> dict[str, Text]:
     return {
         one: text if one == language else _after(other, texts, changed)
         for one, other in changed.items()
+    }
+
+
+def with_language_told(texts: Texts, language: str) -> dict[str, Text]:
+    """Return the texts once somebody told the language of the one for which that was not
+    known, with what was made from it. When there is one in that language already, both
+    stay as they are."""
+    there = texts.get(language)
+    if NOT_KNOWN not in texts or (there is not None and there.text):
+        return dict(texts)
+    return {
+        language if one == NOT_KNOWN else one: replace(text, made_from=language)
+        if text.made_from == NOT_KNOWN
+        else text
+        for one, text in texts.items()
+        if one != language
     }
 
 

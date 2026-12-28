@@ -20,6 +20,7 @@ from support.work_texts import described, give_texts, titled
 WIKIDATA = Origin("source", "Wikidata", "https://www.wikidata.org/wiki/Q1")
 ENGLISH_TITLE = Text("The Night Watch", WIKIDATA)
 FROM_FILE = "Sunset One"
+USER_TYPED = Origin("user")
 
 
 @pytest.fixture(autouse=True)
@@ -123,6 +124,7 @@ class TestClearing:
             "language": "nl",
             "others": ["en"],
             "made_from": None,
+            "kept": False,
             "outdated": False,
             "missing": False,
         }
@@ -240,6 +242,39 @@ def test_a_text_that_was_found_shows_and_keeps_its_language(
     assert used["origins"]["title"] == WIKIDATA.as_dict()
     assert titled(client) == {"en": "The Night Watch", "und": FROM_FILE}
     assert used["texts"]["title"]["missing"] is True
+
+
+def test_a_text_of_another_work_keeps_the_language_that_it_has_there(
+    client: TestClient,
+) -> None:
+    """The Curator wrote it, which alone does not tell the language."""
+    other = "Albums/Nested/Blue-Ray.png"
+    give_texts(client, "description", path=other, nl=Text("Schepen.", CURATOR))
+
+    used = save(client, found_in(detail(client, other), "description"))
+
+    assert used["origins"]["description"] == CURATOR.as_dict()
+    assert described(client) == {"nl": "Schepen."}
+
+
+def test_the_same_words_from_elsewhere_can_tell_their_language(
+    client: TestClient,
+) -> None:
+    other = "Albums/Nested/Blue-Ray.png"
+    give_texts(client, "title", path=other, en=ENGLISH_TITLE)
+    give_texts(client, "title", und=Text(ENGLISH_TITLE.text, USER_TYPED))
+
+    save(client, found_in(detail(client, other), "title"))
+
+    assert titled(client) == {"en": "The Night Watch"}
+    assert detail(client)["origins"]["title"] == WIKIDATA.as_dict()
+
+
+def test_a_title_that_the_curator_kept_tells_so(client: TestClient) -> None:
+    kept = Text("Guernica", CURATOR, made_from="en", kept=True)
+    give_texts(client, "title", en=Text("Guernica", WIKIDATA), nl=kept)
+    speak(client, "nl")
+    assert detail(client)["texts"]["title"]["kept"] is True
 
 
 def test_a_text_that_was_found_never_replaces_one_of_a_user_in_another_language(

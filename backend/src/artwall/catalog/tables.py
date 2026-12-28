@@ -126,6 +126,8 @@ CREATE TABLE IF NOT EXISTS artwork_texts (
     -- That text changed since, or this one is of an earlier match. Never for what a user
     -- typed.
     outdated INTEGER NOT NULL,
+    -- The Curator found the text that it was made from right in this language too.
+    kept INTEGER NOT NULL,
     -- It is a title that is only the name of a file, for want of a better one.
     from_name INTEGER NOT NULL,
     PRIMARY KEY (work, part, language)

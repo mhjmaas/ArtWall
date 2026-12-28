@@ -79,6 +79,7 @@ def _text_payload(record: ArtworkRecord, part: WorkPart) -> dict[str, Any]:
             one for one, text in texts.items() if text.text and one != language
         ),
         "made_from": None if shown is None else shown.text.made_from,
+        "kept": shown is not None and shown.text.kept,
         "outdated": shown is not None and shown.text.outdated,
         "missing": lacks(record, part),
     }

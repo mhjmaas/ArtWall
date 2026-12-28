@@ -15,7 +15,7 @@ from artwall.art_root.new_picture import ToldDetails, read_told_details
 from artwall.art_root.scanner import ImageFile
 from artwall.artworks.origins import FILE, USER
 from artwall.artworks.record import ArtworkKind, ArtworkRecord
-from artwall.artworks.work_texts import shown_in
+from artwall.artworks.work_texts import showing_in
 from artwall.catalog.file_names import is_reading
 from artwall.catalog.files.exceptions import (
     AlreadyThereError,
@@ -237,7 +237,7 @@ def _hang_again(
 
     def change(before: ArtworkRecord) -> ArtworkRecord:
         nonlocal is_changed
-        before = shown_in(before, edit.language or before.shown_in)
+        before = showing_in(before, edit.language or before.shown_in)
         work = with_changes(before, spelled_as_listed(connection, before, edit))
         is_changed = work != before
         return finished(work) if is_changed else before

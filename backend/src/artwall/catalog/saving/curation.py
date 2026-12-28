@@ -6,16 +6,23 @@ from __future__ import annotations
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 
-from artwall.artworks.origins import CURATOR, FILE, Origin, OriginField, Origins
+from artwall.artworks.origins import (
+    CURATOR,
+    FILE,
+    Origin,
+    OriginField,
+    Origins,
+    is_a_source,
+)
 from artwall.artworks.reasons import with_language
 from artwall.artworks.record import ArtworkRecord, Candidate, CurationStatus
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
+from artwall.artworks.work_texts import values_of
 from artwall.catalog.saving.choices import EVERYTHING, Choices
 from artwall.catalog.saving.texts import TEXT_FIELDS, curated, with_notes
 from artwall.catalog.saving.what_stays import (
     Curated,
-    is_a_source,
     is_users,
     why_it_stays,
 )
@@ -73,6 +80,7 @@ class Curation:
     # What Artwall tells below the notes.
     artwalls_notes: tuple[ToldCode, ...] = ()
     # The language in which the Curator wrote the notes, its reasons, and a description.
+    # Why each result is another work has its language in the candidates.
     language: str = ENGLISH
 
 
@@ -93,12 +101,9 @@ def _with_new_values(
     fields: Mapping[OriginField, tuple[Value, Origin]],
     tags: Mapping[str, Origin],
     collections: Mapping[str, Origin],
-    language: str = ENGLISH,
 ) -> ArtworkRecord:
-    """Return the artwork with new values, and with the new names that a user did
-    not remove. The language is the one that the Curator writes in."""
-    record = curated(record, fields, language)
-    fields = {name: one for name, one in fields.items() if name not in TEXT_FIELDS}
+    """Return the artwork with new values of the details that have no texts, and with
+    the new names that a user did not remove."""
     values = {name: value for name, (value, _) in fields.items()}
     origins = record.origins
     new_tags, tag_origins = _added(record.tags, origins.tags, record.removed_tags, tags)
@@ -193,8 +198,9 @@ def _match_not_confirmed(
     if "details" not in choices.parts or curation.status != "curated":
         return record.match_not_confirmed
     kept = [
-        (name, origin)
-        for name, origin in record.origins.fields.items()
+        (name, value, origin)
+        for name in {*TEXT_FIELDS, *record.origins.fields}
+        for value, origin in values_of(record, name)
         if name not in saved and is_a_source(origin)
     ]
     if curation.match_not_confirmed:
@@ -206,8 +212,8 @@ def _match_not_confirmed(
     says = {name: name_key(str(value)) for name, (value, _) in curation.fields.items()}
     return record.match_not_confirmed and not all(
         (origin.link and (origin.name, origin.link) in links)
-        or says.get(name) == name_key(str(getattr(record, name)))
-        for name, origin in kept
+        or says.get(name) == name_key(str(value))
+        for name, value, origin in kept
     )
 
 
@@ -235,7 +241,12 @@ def apply_curation(
     collections = curation.collections if "collections" in choices.parts else {}
     status = _status(earlier or record.curation_status, curation, choices)
     kept = _without_the_curators(record, curation, choices, switched_off or {})
-    changed = _with_new_values(kept, fields, tags, collections, curation.language)
+    changed = _with_new_values(
+        curated(kept, fields, curation.language),
+        {name: one for name, one in fields.items() if name not in TEXT_FIELDS},
+        tags,
+        collections,
+    )
     return replace(
         with_notes(changed, curation.notes, curation.language),
         curation_status=status,

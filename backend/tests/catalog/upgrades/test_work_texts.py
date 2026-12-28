@@ -18,7 +18,16 @@ from artwall.core.config import Settings
 from support.client import rescan
 from support.edit_requests import USER, detail
 from support.language_requests import speak
-from support.recorded_catalog import ART, LENT_OUT, MOON, SEA, SKY, TREES, put_back
+from support.recorded_catalog import (
+    ART,
+    LENT_OUT,
+    MOON,
+    SEA,
+    SKY,
+    TREES,
+    put_back,
+    recorded,
+)
 from support.work_texts import described, stored_texts, titled
 
 # The last structure in which a work had one title, one description, and one text of
@@ -64,6 +73,19 @@ def described_as(
             (*values.values(), path),
         )
     old.commit()
+
+
+@pytest.mark.parametrize("structure", [one for one in recorded() if one >= ONE_TEXT])
+def test_a_recorded_catalog_has_its_texts_in_both_languages(
+    settings: Settings, structure: int
+) -> None:
+    put_back(structure, settings.data_dir)
+    with TestClient(create_app(settings)) as client:
+        speak(client, "nl")
+        sea = detail(client, SEA)
+        has_dutch = structure > ONE_TEXT
+        in_dutch = ("Zee", None) if has_dutch else ("Zeegezicht", "Ships that leave.")
+        assert (sea["title"], sea["description"]) == in_dutch
 
 
 WIKIPEDIA = "https://{}.wikipedia.org/wiki/Bosch"

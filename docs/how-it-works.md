@@ -98,8 +98,8 @@ The title, the description, and the Curator's notes of a work can have a text in
 - **An emptied description** stays empty in that language, and the others stay. A text whose language is not known goes completely. An emptied title shows the next one.
 - **A text from a source** has the language of the source: English from Wikidata, WikiArt, and the American museums that Artwall brings, and that of the article from Wikipedia. What a file, another source, or a web page tells is in a language that is not known.
 - **What the Curator writes** is in English. Once a user typed or emptied a detail in any language, the Curator changes nothing of it (`catalog/saving/texts.py`).
-- **A translation is outdated** when the text that it was made from changes, or when the work gets another match. What a user typed never is, and neither is what a file told.
-- **A work lacks something** in a language when a detail has a text, but none there, or only an outdated one. Only art counts, and neither the name of a file nor what a user emptied does. `GET /api/language` tells how many works do, counted once for each snapshot.
+- **A translation is outdated** when the text that it was made from changes, or when the work gets another match, which its title or its artist tells. What a user typed never is, and neither is what a file told.
+- **A work lacks something** in a language when a detail has a text, but none there. An outdated one counts as none, there and in the others, because nothing good can be made from it. So whoever only uses one language never lacks what is outdated. Only art counts, and neither the name of a file nor what a user emptied does. `GET /api/language` tells how many works do, counted once for each snapshot.
 - **They go along** with a changed file, a copy that becomes a work of its own, and a missing work.
 
 A search still looks for the title that shows in English.
