@@ -70,7 +70,7 @@ def sent(client: TestClient, content: bytes, name: str = "Harbor.jpg") -> Any:
 
 
 def refused(answer: httpx.Response) -> dict[str, Any]:
-    """Return why a file was refused, with the words for the user."""
+    """Return the code for why a file was refused."""
     assert answer.status_code >= 400
     detail: dict[str, Any] = answer.json()["detail"]
     return detail

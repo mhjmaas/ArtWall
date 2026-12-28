@@ -1,6 +1,8 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { PlusIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
 import { folderName } from "@/lib/folderPaths";
+import { messages } from "./messages";
 import type { NewFolder } from "./useNewFolder";
 
 interface NewFolderEntryProps {
@@ -23,6 +25,7 @@ export default function NewFolderEntry({
   indent,
   keyboardHeight,
 }: NewFolderEntryProps) {
+  const words = useMessages(messages).new;
   const id = useId();
   const partRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -55,11 +58,11 @@ export default function NewFolderEntry({
           ref={startRef}
           type="button"
           className="new-folder-start"
-          aria-label={`New folder in ${parent ? `“${folderName(parent)}”` : "your art folder"}`}
+          aria-label={words.startIn(folderName(parent))}
           onClick={naming.start}
         >
           <PlusIcon />
-          <span>New folder</span>
+          <span>{words.start}</span>
         </button>
       ) : (
         <>
@@ -80,10 +83,10 @@ export default function NewFolderEntry({
             <input
               ref={inputRef}
               className="edit-input"
-              aria-label="Name of the new folder"
+              aria-label={words.name}
               aria-describedby={`${id}-words`}
               aria-invalid={naming.wrong}
-              placeholder="Name of the new folder"
+              placeholder={words.name}
               autoComplete="off"
               autoCapitalize="words"
               enterKeyHint="done"
@@ -100,8 +103,8 @@ export default function NewFolderEntry({
             <button
               type="button"
               className="button button-icon"
-              aria-label="No new folder"
-              title="No new folder"
+              aria-label={words.stop}
+              title={words.stop}
               onClick={naming.stop}
             >
               <svg

@@ -8,6 +8,7 @@ import {
   type Kind,
 } from "@/lib/completeArtwork";
 import { folderName } from "@/lib/folderPaths";
+import type { KnownWords } from "./messages";
 
 /** Where a missing work was. */
 interface EarlierFolder {
@@ -102,27 +103,20 @@ export function earlierKind(
 
 /** What the page says of the picture. Null when there is nothing to say of a crop. */
 export function knownWords(
-  known: KnownPicture,
+  { was_in: wasIn }: KnownPicture,
   isCropped: boolean,
+  { hangs, returns }: KnownWords,
 ): { title: string; text: string } | null {
-  const { was_in: wasIn } = known;
   if (!wasIn) {
-    return {
-      title: "This picture is on your wall already",
-      text: isCropped
-        ? "The crop hangs beside it, as a work of its own."
-        : "Artwall does not add it twice. You can add a crop of it.",
-    };
+    return { title: hangs.title, text: isCropped ? hangs.crop : hangs.whole };
   }
   if (isCropped) {
     return null;
   }
-  const back =
-    "It was missing. Adding it brings the work back, with everything known about it.";
   return {
-    title: "Artwall knows this picture",
+    title: returns.title,
     text: wasIn.is_there
-      ? back
-      : `${back} Its folder, “${folderName(wasIn.folder)}”, is not there now.`,
+      ? returns.text
+      : returns.folderGone(folderName(wasIn.folder)),
   };
 }

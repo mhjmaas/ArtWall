@@ -198,6 +198,28 @@
     "work-unreadable": {},
     "no-works-to-show": {}
   },
+  "adding": {
+    "format-unknown": {},
+    "format-not-read": { "format": "HEIC" },
+    "picture-damaged": {},
+    "picture-too-large": { "megabytes": 240, "most": 200 },
+    "picture-over-limit": { "most": 200 },
+    "too-many-pixels": { "megapixels": 171, "most": 170 },
+    "disk-almost-full": { "least": 500 },
+    "art-folder-empty": {},
+    "picture-gone": {},
+    "folder-refused": {},
+    "folder-name-skipped": {},
+    "folder-name-unusable": {},
+    "folder-gone": { "folder": "Albums/Klee" },
+    "folder-shut": { "folder": "Albums/Klee" },
+    "folder-full": { "folder": "Albums/Klee" },
+    "kind-missing": {},
+    "holds-missing": {},
+    "known-otherwise": {},
+    "own-disk-full": {},
+    "crop-refused": {}
+  },
   "starting-over": {
     "catalog-not-copied": {},
     "not-everything-removed": {}

@@ -8,6 +8,7 @@ import {
 } from "@/features/edit/folderKind";
 import { searchWords } from "@/features/edit/foundValues";
 import type { DetailsForm } from "@/features/edit/useDetailsForm";
+import { messages } from "@/features/adding/language/messages";
 import type { NewWork } from "@/features/adding/useNewWork";
 import AlikeNote, {
   type WorksAlike,
@@ -16,6 +17,7 @@ import KnownNote from "@/features/adding/known/KnownNote";
 import { hangs, type KnownPicture } from "@/features/adding/known/known";
 import { useSteadyField } from "@/features/adding/known/useSteadyField";
 import type { FormSlots } from "@/features/adding/WorkPage";
+import { useMessages } from "@/hooks/useMessages";
 import type { KindTold } from "@/lib/completeArtwork";
 import type { Lookup } from "@/features/lookup/useLookup";
 
@@ -69,13 +71,14 @@ export default function AddingDetails({
   slots,
   onEscape,
 }: AddingDetailsProps): ReactNode {
+  const words = useMessages(messages);
   // The answer can come while the user types, and the form follows it.
   useSteadyField(known, form.start, alike.works, alike.wait);
   const same = hangs(known) ? known.artwork : null;
   return (
     <DetailsCard
       id={id}
-      heading="Details"
+      heading={words.details}
       note={null}
       first={
         <>

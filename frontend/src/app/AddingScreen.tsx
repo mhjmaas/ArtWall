@@ -6,6 +6,7 @@ import { useCrop } from "@/features/adding/crop/useCrop";
 import type { PictureToAdd } from "@/features/adding/pictureToAdd";
 import { returningWork } from "@/features/adding/known/known";
 import { kindWords } from "@/features/adding/kindWords";
+import { messages as addingMessages } from "@/features/adding/language/messages";
 import type { AddedPicture } from "@/features/adding/savingApi";
 import GoOnQuestion from "@/features/adding/leaving/GoOnQuestion";
 import LeaveAddingQuestion from "@/features/adding/leaving/LeaveAddingQuestion";
@@ -42,6 +43,7 @@ import type { Sender } from "@/features/sending/api";
 import { useSender } from "@/features/sending/useSender";
 import { UNKNOWN_WIDTH } from "@/features/sending/useSending";
 import type { Frames } from "@/hooks/useFrames";
+import { useMessages } from "@/hooks/useMessages";
 import { usePanelFocus } from "@/hooks/usePanelFocus";
 import type { FilterState } from "@/lib/wallState";
 import AddingDetails from "./AddingDetails";
@@ -116,6 +118,7 @@ export default function AddingScreen({
   onUncover,
   onClose,
 }: AddingScreenProps) {
+  const words = useMessages(addingMessages);
   const { sender } = useSender(
     frames.favorite?.id ?? null,
     undefined,
@@ -308,7 +311,12 @@ export default function AddingScreen({
                   form={checked}
                   stops={stops}
                   work={work}
-                  kindTold={kindWords(work, ownKind, model?.connected ?? false)}
+                  kindTold={kindWords(
+                    work,
+                    ownKind,
+                    model?.connected ?? false,
+                    words,
+                  )}
                   known={picture.known}
                   isCropped={isCropped}
                   alike={alike}

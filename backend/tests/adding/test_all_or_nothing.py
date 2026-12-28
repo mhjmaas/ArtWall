@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from artwall.adding import writing
 from artwall.adding.writing import FileBeingAdded
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import ClientFactory
 from support.failing_disks import STEPS, Break, marked, no_links, state
@@ -202,8 +203,7 @@ def test_a_problem_with_a_new_folder_is_about_the_one_around_it(
     """The new one is gone again by then."""
     STEPS["written"](monkeypatch, OSError(errno.EACCES, "Shut"))
     answer = put(client, sent(client, picture())["id"], **{**NEW, "folder": "Albums"})
-    message = answer.json()["detail"]["message"]
-    assert message.startswith("Artwall cannot write in “Albums”.")
+    assert answer.json()["detail"] == told("folder-shut", folder="Albums")
 
 
 def test_what_a_crash_left_waits_for_its_drive(

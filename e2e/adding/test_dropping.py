@@ -281,7 +281,9 @@ def test_a_dropped_file_waits_for_nothing_when_that_one_is_gone(
         page.route(
             "**/api/pictures-to-add/*",
             lambda one: (
-                one.fulfill(status=404, json={"detail": {"kind": "picture-gone"}})
+                one.fulfill(
+                    status=404, json={"detail": {"code": "picture-gone", "values": {}}}
+                )
                 if one.request.method == "GET"
                 else one.fallback()
             ),

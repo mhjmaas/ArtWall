@@ -7,9 +7,13 @@ import {
   type ReactNode,
 } from "react";
 import { ChevronIcon, SearchIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { reasonOf } from "@/lib/requestErrors";
 import NewFolderEntry from "./NewFolderEntry";
 import type { PickingFolder } from "./usePickingFolder";
-import { folderRows, foldersAround, markName } from "./folderTree";
+import { folderRows, foldersAround } from "./folderTree";
+import { messages } from "./messages";
 import type { FoldersToChoose } from "./useFoldersToChoose";
 
 const STEPS: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 };
@@ -33,6 +37,8 @@ export default function FolderPicker({
   keyboardHeight,
   foot,
 }: FolderPickerProps) {
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages);
   const { chosen } = picking;
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -42,7 +48,7 @@ export default function FolderPicker({
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const { folders, error } = list;
-  const rows = folders && folderRows(folders, open, query);
+  const rows = folders && folderRows(folders, open, query, words);
   const parent = chosen?.path ?? "";
   const newFolder = (indent: number) => (
     <NewFolderEntry
@@ -114,18 +120,18 @@ export default function FolderPicker({
     <section
       ref={cardRef}
       className="adding-card folder-picker label-card outline-none"
-      aria-label="Choose a folder"
+      aria-label={words.choose}
       tabIndex={-1}
       onKeyDown={followKeys}
     >
-      <h1>Choose a folder</h1>
+      <h1>{words.choose}</h1>
       <div className="search-field" role="search">
         <SearchIcon className="size-[18px]" />
         <input
           ref={searchRef}
           type="search"
-          aria-label="Find a folder"
-          placeholder="Find a folder"
+          aria-label={words.find}
+          placeholder={words.find}
           autoComplete="off"
           value={query}
           onChange={({ target }) => setQuery(target.value)}
@@ -133,23 +139,23 @@ export default function FolderPicker({
       </div>
       {error && (
         <div role="alert" className="folder-list-problem">
-          <p>The folders could not be loaded. {error}</p>
+          <p>{words.notLoaded(reasonOf(error, shared))}</p>
           <button type="button" className="button" onClick={list.reload}>
-            Try again
+            {shared.tryAgain}
           </button>
         </div>
       )}
       {!rows && !error && (
         <p role="status" className="adding-say appears-delayed">
-          Loading your folders…
+          {words.loading}
         </p>
       )}
       {rows && (
         <>
           <p role="status" className="adding-say folder-nothing">
-            {rows.length === 0 && `No folder is called “${query.trim()}”.`}
+            {rows.length === 0 && words.noneCalled(query.trim())}
           </p>
-          <ul ref={listRef} className="folder-choices" aria-label="Folders">
+          <ul ref={listRef} className="folder-choices" aria-label={words.list}>
             {/* A search, or a folder that was closed, can hide the one that it goes in. */}
             {!rows.some(({ folder }) => folder.path === parent) && (
               <li>{newFolder(NAME_INDENT)}</li>
@@ -168,7 +174,7 @@ export default function FolderPicker({
                       <button
                         type="button"
                         className="folder-twist"
-                        aria-label={`Show folders in ${name}`}
+                        aria-label={words.showIn(name)}
                         aria-expanded={isOpen}
                         onClick={() => setFolderOpen(path, !isOpen)}
                       >
@@ -194,10 +200,10 @@ export default function FolderPicker({
                         {note && <small>{note}</small>}
                       </b>
                       <span className="folder-works">
-                        {count === 0 ? "Empty" : count?.toLocaleString("en-GB")}
+                        {count !== null && words.count(count)}
                       </span>
                       {(mark || !path || isChosen) && (
-                        <span className="folder-kind">{markName(kind)}</span>
+                        <span className="folder-kind">{kind ? shared.labels.kinds[kind] : words.noMark}</span>
                       )}
                     </button>
                   </div>

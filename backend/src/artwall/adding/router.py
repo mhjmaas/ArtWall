@@ -14,12 +14,9 @@ from starlette.requests import ClientDisconnect
 
 from artwall.adding.alike.recognizing import Recognizer
 from artwall.adding.exceptions import (
-    PICTURE_GONE,
     PictureGoneError,
     PictureRefusedError,
-    RefusalKind,
     SavingProblemError,
-    SavingProblemKind,
 )
 from artwall.adding.folders import Destination
 from artwall.adding.saving import Saving, TypedName
@@ -36,25 +33,27 @@ from artwall.adding.schemas import (
 from artwall.adding.waiting import PicturesToAdd, PictureToAdd
 from artwall.artworks.record import ArtworkRecord
 from artwall.core.addresses import Addressed
+from artwall.core.codes import refused
 
 _STATUS = {
-    RefusalKind.FORMAT: 415,
-    RefusalKind.DAMAGED: 422,
-    RefusalKind.TOO_LARGE: 413,
-    RefusalKind.TOO_MANY_PIXELS: 413,
-    RefusalKind.DISK_FULL: 507,
-    RefusalKind.ART_FOLDER_EMPTY: 409,
+    "format-unknown": 415,
+    "format-not-read": 415,
+    "picture-damaged": 422,
+    "picture-too-large": 413,
+    "picture-over-limit": 413,
+    "too-many-pixels": 413,
+    "folder-refused": 422,
+    "folder-name-skipped": 422,
+    "folder-name-unusable": 422,
+    "kind-missing": 422,
+    "holds-missing": 422,
+    "crop-refused": 422,
+    "disk-almost-full": 507,
+    "folder-full": 507,
+    "own-disk-full": 507,
 }
-# Every other problem is one with what is there now.
-_PROBLEM_STATUS = {
-    SavingProblemKind.FOLDER_REFUSED: 422,
-    SavingProblemKind.FOLDER_NAME_REFUSED: 422,
-    SavingProblemKind.KIND_MISSING: 422,
-    SavingProblemKind.HOLDS_MISSING: 422,
-    SavingProblemKind.CROP_REFUSED: 422,
-    SavingProblemKind.FOLDER_FULL: 507,
-    SavingProblemKind.OWN_DISK_FULL: 507,
-}
+_CONFLICT = 409
+"""Every other problem is one with what is there now."""
 
 
 def _told_size(request: Request) -> int | None:
@@ -64,17 +63,13 @@ def _told_size(request: Request) -> int | None:
 
 
 def _gone() -> HTTPException:
-    return HTTPException(
-        404,
-        {"kind": PICTURE_GONE, "message": "This picture is not there any more"},
-    )
+    """Tell the page to send the picture again, unlike a 404 of something in between."""
+    return refused(404, "picture-gone")
 
 
-def _problem(problem: SavingProblemError) -> HTTPException:
-    return HTTPException(
-        status_code=_PROBLEM_STATUS.get(problem.kind, 409),
-        detail={"kind": problem.kind, "message": str(problem)},
-    )
+def _problem(problem: PictureRefusedError | SavingProblemError) -> HTTPException:
+    status = _STATUS.get(problem.reason["code"], _CONFLICT)
+    return HTTPException(status, problem.reason)
 
 
 def create_adding_router(
@@ -99,19 +94,10 @@ def create_adding_router(
                 request.stream(), name, _told_size(request)
             )
         except PictureRefusedError as refusal:
-            # The kind tells this from what a proxy answers with the same status.
-            raise HTTPException(
-                status_code=_STATUS[refusal.kind],
-                detail={
-                    "kind": refusal.kind,
-                    "title": refusal.title,
-                    "advice": refusal.advice,
-                    "note": refusal.note,
-                },
-            ) from refusal
+            raise _problem(refusal) from refusal
         except ClientDisconnect as error:
             # Nobody hears it. Artwall's own log need not have it as a failure.
-            raise HTTPException(400, "The file did not arrive whole") from error
+            raise refused(400, "request-left") from error
         if await request.is_disconnected():
             # The page was left before it heard the ID, so nobody could drop it.
             await run_in_threadpool(pictures.drop, picture.id)

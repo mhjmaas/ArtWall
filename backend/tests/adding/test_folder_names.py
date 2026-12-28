@@ -10,16 +10,14 @@ from fastapi.testclient import TestClient
 
 from artwall.adding import folders as folders_module
 from artwall.adding.names import cleaned_folder
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import rescan
 from support.files import make_image
 from support.pictures_to_add import folder_named, folders
 
-SKIPPED = (
-    "Artwall skips folders with this name, so the picture would never hang. Choose"
-    " another name."
-)
-UNUSABLE = "A folder cannot be called this. Use letters or numbers."
+SKIPPED = told("folder-name-skipped")
+UNUSABLE = told("folder-name-unusable")
 
 
 @pytest.mark.parametrize(
@@ -64,8 +62,8 @@ def test_a_name_for_a_new_folder(client: TestClient, settings: Settings) -> None
 
 @pytest.mark.parametrize("typed", ["thumbs", "Thumbnails", ".thumbs", "__THUMBNAILS__"])
 def test_a_name_that_scans_skip(client: TestClient, typed: str) -> None:
-    told = folder_named(client, "Albums", typed)
-    assert (told["problem"], told["folder"]) == (SKIPPED, None)
+    named = folder_named(client, "Albums", typed)
+    assert (named["problem"], named["folder"]) == (SKIPPED, None)
 
 
 @pytest.mark.parametrize("typed", ["???", "..", "", "Dawn.jpg", "dawn.JPG", "linked"])
@@ -75,8 +73,8 @@ def test_a_name_that_cannot_be_used(
     """Also that of a file, and of a link."""
     albums = settings.art_root / "Albums"
     (albums / "Linked").symlink_to(albums / "Nested")
-    told = folder_named(client, "Albums", typed)
-    assert (told["problem"], told["folder"]) == (UNUSABLE, None)
+    named = folder_named(client, "Albums", typed)
+    assert (named["problem"], named["folder"]) == (UNUSABLE, None)
 
 
 @pytest.mark.parametrize("form", ["NFC", "NFD"])
@@ -137,5 +135,4 @@ def test_a_disk_that_tells_capitals_apart(
 
 def test_the_folder_around_it_is_gone(client: TestClient) -> None:
     answer = folder_named(client, "Mauritshuis", "Vermeer", status=409)
-    assert answer["detail"]["kind"] == "folder-gone"
-    assert answer["detail"]["message"].startswith("“Mauritshuis” is not there now.")
+    assert answer["detail"] == told("folder-gone", folder="Mauritshuis")

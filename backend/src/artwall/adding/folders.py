@@ -9,8 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from artwall.adding.exceptions import (
-    SavingProblemError,
-    SavingProblemKind,
+    FolderNameRefusedError,
     folder_gone,
     folder_name_skipped,
     folder_name_unusable,
@@ -22,6 +21,7 @@ from artwall.artworks.record import ArtworkKind
 from artwall.artworks.wall_order import folder_key
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import mark_of
+from artwall.core.codes import ToldCode
 
 ART_ROOT = ""
 
@@ -46,8 +46,8 @@ class NamedFolder:
 
     name: str
     """As the folder will be called, or as one that is there already is."""
-    problem: str | None
-    """Why it cannot be used, in words for the user."""
+    problem: ToldCode | None
+    """Why it cannot be used."""
     folder: FolderToChoose | None
     """The one that the picture goes in, unless there is a problem."""
     is_new: bool
@@ -168,10 +168,8 @@ def folder_named(
     Raises like place_named, but for the name."""
     try:
         place = _place_typed(art_root, folder, typed)
-    except SavingProblemError as error:
-        if error.kind is not SavingProblemKind.FOLDER_NAME_REFUSED:
-            raise
-        return NamedFolder(cleaned_folder(typed), str(error), None, is_new=False)
+    except FolderNameRefusedError as error:
+        return NamedFolder(cleaned_folder(typed), error.reason, None, is_new=False)
     path = place.folder
     count, marks = store.count_and_marks(path)
     return NamedFolder(

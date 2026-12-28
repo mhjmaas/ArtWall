@@ -1,8 +1,8 @@
 /** The folders to choose from, the name that a picture gets there, and saving it. */
 
 import { requestValidated } from "@/lib/api";
-import { isCount, isNullableString, isRecord } from "@/lib/guards";
-import { RequestError } from "@/lib/requestErrors";
+import { isCount, isRecord } from "@/lib/guards";
+import { isToldCode, type ToldCode } from "@/lib/language/codes/list";
 import {
   isCompleteArtwork,
   isKind,
@@ -10,11 +10,11 @@ import {
   type DetailChanges,
   type Kind,
 } from "@/lib/completeArtwork";
-import { isUnanswered, refusedKind } from "@/features/adding/sending/refusals";
 import { toAddress } from "@/lib/navigation/addressText";
 import { folderName, parentOf } from "@/lib/folderPaths";
 import { ADDRESS } from "./api";
 import type { CropParts } from "@/features/adding/crop/geometry";
+import type { AddingWords } from "./language/messages";
 
 /** A folder on the disk or a new one, or the art root, whose path is empty. */
 export interface FolderToChoose {
@@ -73,7 +73,7 @@ export async function requestFoldersToChoose(
 export interface NamedFolder {
   name: string;
   /** Why it cannot be used. */
-  problem: string | null;
+  problem: ToldCode | null;
   /** The new one, or the one that is there already. Null with a problem. */
   folder: FolderToChoose | null;
 }
@@ -84,7 +84,7 @@ function isNamedFolder(
   return (
     isRecord(value) &&
     typeof value.name === "string" &&
-    isNullableString(value.problem) &&
+    (value.problem === null || isToldCode(value.problem)) &&
     (value.folder === null || isFolderToChoose(value.folder)) &&
     typeof value.is_new === "boolean"
   );
@@ -212,57 +212,6 @@ export function savePicture(
   );
 }
 
-/** What a problem with saving is about, where the page tells it. */
-export interface SavingProblem {
-  about: "folder" | "kind" | "holds" | "file";
-  message: string;
-  /** Whether it was added is not known. */
-  unanswered: boolean;
-}
-
-const ABOUT: Partial<Record<string, SavingProblem["about"]>> = {
-  "kind-missing": "kind",
-  "holds-missing": "holds",
-  "known-otherwise": "file",
-  "own-disk-full": "file",
-  "crop-refused": "file",
-};
-
-/** The browser showed the picture on its side while it was cropped, so what was chosen
- * is another part of it. */
-export class TurnedSinceError extends Error {}
-
-/** Tell why a picture was not saved, in the server's words if it told. */
-export function savingProblemOf(error: unknown): SavingProblem {
-  if (error instanceof TurnedSinceError) {
-    return {
-      about: "file",
-      message:
-        "This picture was on its side while you cropped it. Go back and crop it again.",
-      unanswered: false,
-    };
-  }
-  if (isUnanswered(error)) {
-    return {
-      about: "file",
-      message:
-        "The connection dropped before Artwall could answer, so the picture may be on your wall already. Try again: it is never added twice.",
-      unanswered: true,
-    };
-  }
-  const kind = refusedKind(error);
-  const detail = error instanceof RequestError ? error.detail : null;
-  if (kind && isRecord(detail) && typeof detail.message === "string") {
-    const about = ABOUT[kind] ?? "folder";
-    return { about, message: detail.message, unanswered: false };
-  }
-  return {
-    about: "file",
-    message: "Something went wrong in Artwall. Its log may tell more.",
-    unanswered: false,
-  };
-}
-
 /** The work that a picture became, with where the user put it. */
 export interface AddedPicture extends SavedPicture {
   folder: string;
@@ -276,22 +225,18 @@ export interface AddedWords {
   note: string | null;
 }
 
-export function addedWords({
-  already,
-  returned,
-  afterLostAnswer,
-  waits,
-  folder,
-}: AddedPicture): AddedWords {
+export function addedWords(
+  { already, returned, afterLostAnswer, waits, folder }: AddedPicture,
+  { added }: AddingWords,
+): AddedWords {
   if (already) {
     return {
-      title: "It was added already",
-      note: afterLostAnswer ? "Just before the connection dropped." : null,
+      title: added.already,
+      note: afterLostAnswer ? added.beforeLostAnswer : null,
     };
   }
-  const where = folder ? `“${folderName(folder)}”` : "your art folder";
   return {
-    title: returned ? `It is back, in ${where}` : `Added to ${where}`,
-    note: waits ? "The Curator looks at it soon." : null,
+    title: (returned ? added.returned : added.to)(folderName(folder)),
+    note: waits ? added.waits : null,
   };
 }

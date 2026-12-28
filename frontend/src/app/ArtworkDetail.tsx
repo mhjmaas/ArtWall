@@ -1,7 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Artwork, RandomChoice } from "@/lib/api";
 import AddedCard from "@/features/adding/AddedCard";
-import type { AddedWords } from "@/features/adding/savingApi";
+import type { AddedPicture } from "@/features/adding/savingApi";
 import type { StartAdding } from "@/features/adding/useFilePicker";
 import ArtworkLabel from "@/features/detail/ArtworkLabel";
 import DetailHanging from "@/features/detail/DetailHanging";
@@ -46,13 +46,6 @@ import { loadProblemText } from "@/lib/wallProblems";
 import { placeLabel } from "@/lib/wallPlaces";
 import type { FilterState, WallState } from "@/lib/wallState";
 
-/** A work that a picture just became. */
-export interface AddedWork {
-  artwork: CompleteArtwork;
-  /** Where it was added, for the page to say. */
-  words: AddedWords;
-}
-
 interface ArtworkDetailProps {
   artworkId: string;
   /** The section it was opened in, where it can hang in several. */
@@ -62,7 +55,7 @@ interface ArtworkDetailProps {
   /** What is known about it when it was chosen at random. */
   chosen: RandomChoice | null;
   /** The user just added it, and did not go on from here yet. */
-  added: AddedWork | null;
+  added: AddedPicture | null;
   addPicture: StartAdding;
   random: RandomWork;
   state: WallState;
@@ -419,7 +412,7 @@ export default function ArtworkDetail({
           </div>
         )}
         {added && !sending.open && !form && (
-          <AddedCard words={added.words} start={addPicture} />
+          <AddedCard added={added} start={addPicture} />
         )}
       </div>
     </DetailPage>

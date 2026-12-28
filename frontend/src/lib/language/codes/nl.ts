@@ -1,5 +1,6 @@
 import { dutch } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
+import { adding } from "./adding/nl";
 import { lookup } from "./lookup/nl";
 import { sending } from "./sending/nl";
 import { webSearch } from "./web-search/nl";
@@ -7,6 +8,7 @@ import { webSearch } from "./web-search/nl";
 const { allCounted, number, plural } = dutch;
 
 export const codes: CodeWords = {
+  adding,
   lookup,
   sending,
   "web-search": webSearch,

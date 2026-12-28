@@ -58,3 +58,34 @@ def test_only_a_code_with_its_values_has_words() -> None:
     )
 
     assert known == [True, True, False, False, False, False, False]
+
+
+def test_every_code_has_words_of_its_own_in_each_language_with_its_values() -> None:
+    """With the values of codes.json: the last name of a folder, and small numbers as
+    they are."""
+    said = run_in_frontend(
+        """
+        const { default: list } = await load("/../backend/src/artwall/core/codes.json");
+        const { codeWords, wordsWithTitle } =
+          await load("/src/lib/language/codes/list.ts");
+        const said = (told, { codes }) =>
+          codeWords(told, codes) + (wordsWithTitle(told, codes)?.note ?? "");
+        const { sharedMessages: { en, nl } } =
+          await load("/src/lib/language/messages.ts");
+        return ["adding", "sending"].flatMap((group) =>
+          Object.entries(list[group]).map(([code, values]) => ({
+            code,
+            values: Object.values(values).map((one) => String(one).split("/").at(-1)),
+            en: said({ code, values }, en),
+            nl: said({ code, values }, nl),
+          })),
+        );
+        """
+    )
+
+    assert len(said) > 40
+    for one in said:
+        assert one["en"] != one["nl"], one["code"]
+        for value in one["values"]:
+            assert value in one["en"], one["code"]
+            assert value in one["nl"], one["code"]

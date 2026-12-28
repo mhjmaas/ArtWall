@@ -1,24 +1,27 @@
 import { useId, type Ref } from "react";
 import MarkChoice from "@/components/MarkChoice";
+import { useMessages } from "@/hooks/useMessages";
 import { folderName, parentOf } from "@/lib/folderPaths";
 import type { NewWork } from "@/features/adding/useNewWork";
+import { messages, type FolderWords } from "./messages";
 
 /** Say where the answer comes from, or that there is none. */
-function wordsAbout({ folder, holds, missing }: NewWork): string {
+function wordsAbout(
+  { folder, holds, missing }: NewWork,
+  words: FolderWords["holds"],
+): string {
   if (missing === "holds") {
-    return "Choose what this folder holds.";
+    return words.missing;
   }
   if (holds) {
-    return "This marks the folder, as in Settings.";
+    return words.said;
   }
   if (folder?.mark) {
-    return "It was marked before, and still is.";
+    return words.marked;
   }
-  if (folder?.kind) {
-    const around = folderName(parentOf(folder.path));
-    return `As ${around ? `“${around}”` : "the art folder"}, the folder around it.`;
-  }
-  return "This counts for everything that you put in it later, too.";
+  return folder?.kind
+    ? words.asAround(folderName(parentOf(folder.path)))
+    : words.later;
 }
 
 interface FolderHoldsProps {
@@ -29,11 +32,12 @@ interface FolderHoldsProps {
 
 /** What a new or empty folder holds, which marks it. No other work changes with that. */
 export default function FolderHolds({ work, saving, ref }: FolderHoldsProps) {
+  const { holds } = useMessages(messages);
   const id = useId();
   const wrong = work.missing === "holds";
   return (
     <div className="folder-holds">
-      <h3 id={`${id}-question`}>What does this folder hold?</h3>
+      <h3 id={`${id}-question`}>{holds.question}</h3>
       <MarkChoice
         ref={ref}
         aria-labelledby={`${id}-question`}
@@ -50,7 +54,7 @@ export default function FolderHolds({ work, saving, ref }: FolderHoldsProps) {
         data-wrong={wrong || undefined}
         role={wrong ? "alert" : undefined}
       >
-        {wordsAbout(work)}
+        {wordsAbout(work, holds)}
       </p>
     </div>
   );

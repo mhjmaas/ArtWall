@@ -2,7 +2,9 @@ import { useEffect, useRef, type ReactNode } from "react";
 import CardFoot from "@/components/CardFoot";
 import { BARE_SCREEN, type ScreenView } from "@/components/FramedPicture";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useMessages } from "@/hooks/useMessages";
 import { usePageKeys } from "@/lib/keyboard";
+import { sharedMessages } from "@/lib/language/messages";
 import { followInPage } from "@/lib/navigation/routing";
 import AddingLedge, { type WayOut } from "./AddingLedge";
 import CropFrame from "@/features/adding/crop/CropFrame";
@@ -10,6 +12,7 @@ import DropOnStep from "@/features/adding/dropping/DropOnStep";
 import type { WorksAlike } from "@/features/adding/known/AlikeNote";
 import { hangs } from "@/features/adding/known/known";
 import type { Cropping } from "@/features/adding/crop/useCrop";
+import { messages } from "./language/messages";
 import PictureLabel from "./PictureLabel";
 import type { PictureToAdd } from "./pictureToAdd";
 import { BESIDE, wholeScreen } from "./steps";
@@ -53,6 +56,8 @@ export default function AddingPage({
   onClose,
   question,
 }: AddingPageProps) {
+  const { forms, tryAgain } = useMessages(sharedMessages);
+  const words = useMessages(messages);
   const mainRef = useRef<HTMLElement>(null);
   const beside = useMediaQuery(BESIDE);
   const picker = useFilePicker({ choose: onChoose });
@@ -67,7 +72,7 @@ export default function AddingPage({
 
   const cancel = (
     <button type="button" className="button" onClick={onClose}>
-      Cancel
+      {forms.cancel}
     </button>
   );
   const again = problem && (
@@ -84,7 +89,7 @@ export default function AddingPage({
         }
       }}
     >
-      {problem.about === "file" ? "Choose another" : "Try again"}
+      {problem.about === "file" ? words.chooseAnother : tryAgain}
     </button>
   );
   const way =
@@ -95,7 +100,7 @@ export default function AddingPage({
       href={way.href}
       onClick={followInPage(way.open)}
     >
-      Open the work
+      {words.openWork}
     </a>
   );
   const wayOn = again || toWork || (
@@ -109,7 +114,7 @@ export default function AddingPage({
         }
       }}
     >
-      Next
+      {words.next}
     </button>
   );
 
@@ -120,7 +125,7 @@ export default function AddingPage({
         back={cancel}
         wayOn={wayOn}
       >
-        <p className="adding-step">Step 1 of 2</p>
+        <p className="adding-step">{words.step(1)}</p>
         {!beside && question}
       </AddingLedge>
       <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>

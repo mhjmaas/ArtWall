@@ -4,7 +4,7 @@ import { useStoredChoice } from "@/hooks/useStoredChoice";
 import { parentOf } from "@/lib/folderPaths";
 import { thumbnailCache } from "@/lib/thumbnailCache";
 import type { CropParts } from "@/features/adding/crop/geometry";
-import { refusedKind } from "@/features/adding/sending/refusals";
+import { refusedCode } from "@/features/adding/sending/refusals";
 import {
   forgetKept,
   type KeptPicture,
@@ -20,13 +20,15 @@ import type { PictureProblem } from "./problems";
 import {
   isNewOrEmpty,
   savePicture,
-  savingProblemOf,
-  TurnedSinceError,
   type AddedPicture,
   type ChangedDetails,
   type FolderToChoose,
-  type SavingProblem,
 } from "./savingApi";
+import {
+  savingProblemOf,
+  TurnedSinceError,
+  type SavingProblem,
+} from "./savingProblems";
 import type { ChosenPicture } from "./usePictureToAdd";
 import {
   useWaitingSave,
@@ -142,11 +144,7 @@ export function useNewWork({
   const problem: SavingProblem | null =
     refused ??
     (picture.problem?.about === "folder"
-      ? {
-          about: "folder",
-          message: picture.problem.sentence,
-          unanswered: false,
-        }
+      ? picture.problem
       : null);
   const setProblem = (next: SavingProblem | null) =>
     setFound(next && { file: picture.file, problem: next });
@@ -242,7 +240,7 @@ export function useNewWork({
     try {
       saved = await saveIt();
     } catch (error: unknown) {
-      const isGone = refusedKind(error) === "picture-gone";
+      const isGone = refusedCode(error) === "picture-gone";
       // Once the page was left, another picture may be there.
       if (!isGone || !openRef.current) {
         throw error;
@@ -328,12 +326,12 @@ export function useNewWork({
       const reason = savingProblemOf(error);
       const notSent = chosen.problem();
       setInVain(notSent);
-      if (reason.unanswered && !notSent) {
+      if (reason.what === "no-answer" && !notSent) {
         lostRef.current = picture.file;
       }
       // What became of the file while it was sent, the picture tells itself.
       stop(notSent ? null : reason);
-      if (refusedKind(error) === "known-otherwise") {
+      if (refusedCode(error) === "known-otherwise") {
         // The form then follows, for the user to look at. Without an answer, trying
         // again tells the same.
         chosen.lookAgain().catch(() => undefined);

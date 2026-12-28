@@ -9,6 +9,8 @@ export type Forms = { other: string } & Partial<
 export interface Writing {
   /** As in "3,902". */
   number: (value: number) => string;
+  /** With one digit behind the point, as in "2.0". */
+  decimal: (value: number) => string;
   /** The form of a word that goes with a number. */
   plural: (count: number, forms: Forms) => string;
   /** A number with what is counted, as in "3,902 works". */
@@ -49,6 +51,10 @@ const MOST_NAMES = 3;
 
 function writingIn(locale: string): Writing {
   const numbers = new Intl.NumberFormat(locale);
+  const decimals = new Intl.NumberFormat(locale, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
   const rules = new Intl.PluralRules(locale);
   const either = new Intl.ListFormat(locale, { type: "disjunction" });
   const all = new Intl.ListFormat(locale, { type: "conjunction" });
@@ -79,6 +85,7 @@ function writingIn(locale: string): Writing {
     `${number(count)} ${plural(count, forms)}`;
   return {
     number,
+    decimal: (value) => decimals.format(value),
     plural,
     counted,
     allCounted: (...things) =>

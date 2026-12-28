@@ -102,7 +102,8 @@ class NamedFolderOut(BaseModel):
     """What comes of a name for a new folder: the folder, or why it cannot be used."""
 
     name: str
-    problem: str | None
+    problem: dict[str, Any] | None
+    """The code for why it cannot be used, with its values."""
     folder: FolderToChoose | None
     is_new: bool
 

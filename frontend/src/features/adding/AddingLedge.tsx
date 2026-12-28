@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { ChevronIcon } from "@/components/icons";
+import { useMessages } from "@/hooks/useMessages";
 import { followInPage } from "@/lib/navigation/routing";
+import { messages } from "./language/messages";
 
 /** Where adding a picture was opened from, and leads back to. */
 export interface WayOut {
@@ -25,6 +27,7 @@ export default function AddingLedge({
   back,
   wayOn,
 }: AddingLedgeProps) {
+  const { wayOut } = useMessages(messages);
   // As on the wall, the ledge comes first in the page and only looks last.
   return (
     <header className="adding-header">
@@ -33,11 +36,11 @@ export default function AddingLedge({
           <a
             href={out.href}
             className="button"
-            aria-label={out.to === "wall" ? "Back to wall" : undefined}
+            aria-label={out.to === "wall" ? wayOut.toWall : undefined}
             onClick={followInPage(out.onOpen)}
           >
             <ChevronIcon back />
-            {out.to === "wall" ? "Wall" : "Back to the setup"}
+            {out.to === "wall" ? wayOut.wall : wayOut.toFirstSetup}
           </a>
         ) : (
           back

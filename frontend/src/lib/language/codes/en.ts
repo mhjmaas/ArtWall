@@ -1,5 +1,6 @@
 import { english } from "@/lib/language/writing";
 import type { CodeWords } from "./list";
+import { adding } from "./adding/en";
 import { lookup } from "./lookup/en";
 import { sending } from "./sending/en";
 import { webSearch } from "./web-search/en";
@@ -8,6 +9,7 @@ const { allCounted, number, plural } = english;
 
 /** What each code of the server says. */
 export const codes: CodeWords = {
+  adding,
   lookup,
   sending,
   "web-search": webSearch,

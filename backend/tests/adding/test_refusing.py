@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from artwall.adding import waiting
+from artwall.core.codes import told
 from artwall.core.config import Settings
 from support.client import ClientFactory
 from support.files import file_snapshot, make_image
@@ -65,19 +66,15 @@ def test_formats_of_phones_say_what_to_do(
 ) -> None:
     answer = send(client, content, "IMG_4130.jpg")
     assert answer.status_code == 415
-    assert refused(answer) == {
-        "kind": "format",
-        "title": f"Artwall cannot read {name}",
-        "advice": "Save the picture as JPEG first, and choose it again.",
-        "note": "",
-    }
+    assert refused(answer) == told("format-not-read", format=name)
     assert waiting_files(settings) == []
 
 
 def test_an_avif_that_pillow_reads_is_refused(client: TestClient) -> None:
     content = BytesIO()
     Image.new("RGB", (60, 40)).save(content, "AVIF")
-    assert refused(send(client, content.getvalue()))["title"].endswith("AVIF")
+    answer = send(client, content.getvalue())
+    assert refused(answer) == told("format-not-read", format="AVIF")
 
 
 @pytest.mark.parametrize(
@@ -93,10 +90,8 @@ def test_an_avif_that_pillow_reads_is_refused(client: TestClient) -> None:
 def test_what_is_no_picture_is_refused(
     client: TestClient, settings: Settings, content: bytes
 ) -> None:
-    detail = refused(send(client, content, "Harbor.jpg"))
-    assert detail["kind"] == "format"
-    assert detail["title"] == "Artwall cannot read this file"
-    assert detail["advice"] == "Choose a JPEG, PNG, WebP, TIFF, GIF, or BMP."
+    answer = send(client, content, "Harbor.jpg")
+    assert refused(answer) == told("format-unknown")
     assert waiting_files(settings) == []
 
 
@@ -108,10 +103,7 @@ def test_a_picture_that_is_cut_off_is_refused(
     whole = picture(format)
     answer = send(client, whole[: int(len(whole) * share)])
     assert answer.status_code == 422
-    detail = refused(answer)
-    assert detail["kind"] == "damaged"
-    assert detail["title"] == "This picture cannot be read"
-    assert detail["advice"] == "The file may be damaged."
+    assert refused(answer) == told("picture-damaged")
     assert waiting_files(settings) == []
 
 
@@ -125,7 +117,9 @@ def test_later_images_that_are_cut_off_are_refused(
     whole = content.getvalue()
     sent(client, whole)
     before = len(waiting_files(settings))
-    assert refused(send(client, whole[: len(whole) * 6 // 10]))["kind"] == "damaged"
+    assert refused(send(client, whole[: len(whole) * 6 // 10])) == told(
+        "picture-damaged"
+    )
     assert len(waiting_files(settings)) == before
 
 
@@ -142,10 +136,7 @@ def test_a_file_that_says_that_it_is_too_large_is_not_received(
         headers={"Content-Length": str(240 * MB)},
     )
     assert answer.status_code == 413
-    detail = refused(answer)
-    assert detail["kind"] == "too-large"
-    assert detail["title"] == "This file has 240 MB"
-    assert detail["advice"] == "Artwall takes up to 200 MB."
+    assert refused(answer) == told("picture-too-large", megabytes=240, most=200)
     assert waiting_files(settings) == []
 
 
@@ -155,10 +146,7 @@ def test_a_file_is_counted_while_it_arrives(
     monkeypatch.setattr(waiting, "MAX_BYTES", 3 * MB)
     answer = send(client, (bytes(MB) for _ in range(4)))
     assert "content-length" not in answer.request.headers
-    detail = refused(answer)
-    assert detail["kind"] == "too-large"
-    assert detail["title"] == "This file has more than 200 MB"
-    assert detail["advice"] == "Artwall takes up to 200 MB."
+    assert refused(answer) == told("picture-over-limit", most=200)
     assert waiting_files(settings) == []
 
 
@@ -170,10 +158,7 @@ def test_too_many_pixels_are_told_before_reading_them(
 ) -> None:
     answer = send(client, png_of(*size))
     assert answer.status_code == 413
-    detail = refused(answer)
-    assert detail["kind"] == "too-many-pixels"
-    assert detail["title"] == f"This picture has {megapixels} megapixels"
-    assert detail["advice"] == "Artwall takes up to 170."
+    assert refused(answer) == told("too-many-pixels", megapixels=megapixels, most=170)
     assert waiting_files(settings) == []
 
 
@@ -202,23 +187,17 @@ def disk(monkeypatch: pytest.MonkeyPatch) -> Disk:
     return disk
 
 
-@pytest.mark.parametrize("told", [True, False])
+@pytest.mark.parametrize("tells_size", [True, False])
 def test_500_mb_stay_free(
-    client: TestClient, settings: Settings, disk: Disk, told: bool
+    client: TestClient, settings: Settings, disk: Disk, tells_size: bool
 ) -> None:
     content = BytesIO()
     Image.new("RGB", (1200, 1200)).save(content, "BMP")  # 4.3 MB
     file = content.getvalue()
     parts = (file[at : at + 65536] for at in range(0, len(file), 65536))
-    answer = send(client, file if told else parts)
+    answer = send(client, file if tells_size else parts)
     assert answer.status_code == 507
-    assert refused(answer) == {
-        "kind": "disk-full",
-        "title": "Artwall’s own disk is almost full",
-        "advice": "Make room on the disk where Artwall keeps its catalog, and try "
-        "again.",
-        "note": "Artwall takes no picture when less than 500 MB would stay free.",
-    }
+    assert refused(answer) == told("disk-almost-full", least=500)
     assert waiting_files(settings) == []
 
     disk.free = 510 * MB
@@ -232,14 +211,7 @@ def test_a_picture_is_refused_at_once_while_all_art_is_away(
     before = file_snapshot(settings.art_root)
     answer = send(client, picture())
     assert answer.status_code == 409
-    assert refused(answer) == {
-        "kind": "art-folder-empty",
-        "title": "Your art folder is empty now",
-        "advice": "Artwall knows the art that hung here, and finds none of it. Check"
-        " that the drive with your art is connected, and try again.",
-        "note": "Until then it adds nothing, so that your picture does not end up in"
-        " the wrong place.",
-    }
+    assert refused(answer) == told("art-folder-empty")
     assert waiting_files(settings) == []
     assert file_snapshot(settings.art_root) == before
     make_image(settings.art_root / "Albums" / "Dawn.jpg", (205, 120, 90))
@@ -264,7 +236,7 @@ def test_a_picture_that_is_gone_is_told_by_artwall_itself(client: TestClient) ->
         client.post(f"{gone}/save", json={"folder": "Albums"}),
     ):
         assert answer.status_code == 404
-        assert refused(answer)["kind"] == "picture-gone"
+        assert refused(answer) == told("picture-gone")
 
 
 def test_an_art_root_behind_a_link_has_its_art(

@@ -12,7 +12,7 @@ import {
 } from "@/features/adding/savingApi";
 import { WIDEST, type CropChoice } from "@/features/adding/crop/geometry";
 import { requestPicture } from "@/features/adding/api";
-import { refusedKind } from "@/features/adding/sending/refusals";
+import { refusedCode } from "@/features/adding/sending/refusals";
 
 const KEY = "artwall-picture-to-add";
 /** As the server makes them. It goes into an address. */
@@ -101,7 +101,7 @@ export function forgetKept(id?: string): void {
 }
 
 /** The server does not have the picture any more, or it became a work. */
-export const isGone = (error: unknown) => refusedKind(error) === "picture-gone";
+export const isGone = (error: unknown) => refusedCode(error) === "picture-gone";
 
 /** Forget what is kept when the server does not have the picture any more. A press
  * can then open the choice of a file at once, which it cannot after a wait. */

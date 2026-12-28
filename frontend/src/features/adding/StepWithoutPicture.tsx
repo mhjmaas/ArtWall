@@ -2,9 +2,12 @@ import { useEffect, useRef, type ReactNode } from "react";
 import CardFoot from "@/components/CardFoot";
 import FramedPicture from "@/components/FramedPicture";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useMessages } from "@/hooks/useMessages";
 import { usePageKeys } from "@/lib/keyboard";
+import { sharedMessages } from "@/lib/language/messages";
 import AddingLedge, { type WayOut } from "./AddingLedge";
 import DropOnStep from "./dropping/DropOnStep";
+import { messages } from "./language/messages";
 import { BESIDE, BLACK_FINISH } from "./steps";
 
 interface StepWithoutPictureProps {
@@ -26,13 +29,15 @@ export default function StepWithoutPicture({
   onClose,
   children,
 }: StepWithoutPictureProps) {
+  const { forms } = useMessages(sharedMessages);
+  const words = useMessages(messages);
   const mainRef = useRef<HTMLElement>(null);
   const beside = useMediaQuery(BESIDE);
   usePageKeys({ Escape: onClose });
   useEffect(() => mainRef.current?.focus({ preventScroll: true }), []);
   const cancel = (
     <button type="button" className="button" onClick={onClose}>
-      Cancel
+      {forms.cancel}
     </button>
   );
   return (
@@ -42,7 +47,7 @@ export default function StepWithoutPicture({
         back={cancel}
         wayOn={wayOn}
       >
-        <p className="adding-step">Step 1 of 2</p>
+        <p className="adding-step">{words.step(1)}</p>
       </AddingLedge>
       <main ref={mainRef} className="adding-main outline-none" tabIndex={-1}>
         <div className="adding-frame">
@@ -58,7 +63,7 @@ export default function StepWithoutPicture({
             image={{ alt: "" }}
           />
         </div>
-        <section className="adding-label label-card" aria-label="Your picture">
+        <section className="adding-label label-card" aria-label={words.picture}>
           <div className="adding-words">{children}</div>
           {beside && (
             <CardFoot>

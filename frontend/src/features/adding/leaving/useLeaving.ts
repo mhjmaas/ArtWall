@@ -13,14 +13,10 @@ export interface Leaving {
 
 export interface LeaveAdding {
   /** What is lost by leaving. */
-  words: string;
+  loses: "crop" | "details" | "onItsWay";
   stay: () => void;
   leave: () => void;
 }
-
-const CROP = "Your crop is not kept.";
-const DETAILS = "What you filled in is not kept.";
-const ON_ITS_WAY = "It has not arrived yet.";
 
 interface LeavingOptions {
   /** The user chose a crop. */
@@ -72,7 +68,7 @@ export function useLeaving({
     requestInstead: guard.requestInstead,
     question: asking
       ? {
-          words: saving ? ON_ITS_WAY : tellsOfCrop ? CROP : DETAILS,
+          loses: saving ? "onItsWay" : tellsOfCrop ? "crop" : "details",
           stay: guard.keepEditing,
           leave: () => {
             // Before the page is gone, which takes the browser a moment.

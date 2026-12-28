@@ -12,13 +12,17 @@ import FramedPicture, {
 } from "@/components/FramedPicture";
 import { useKeyboardSpace } from "@/hooks/useKeyboardSpace";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { useMessages } from "@/hooks/useMessages";
 import { usePageKeys } from "@/lib/keyboard";
+import { sharedMessages } from "@/lib/language/messages";
 import AddingLedge, { type WayOut } from "./AddingLedge";
 import { croppedStyle } from "@/features/adding/crop/pictureStyle";
 import type { Cropping } from "@/features/adding/crop/useCrop";
 import FolderField from "@/features/adding/folders/FolderField";
 import FolderPicker from "@/features/adding/folders/FolderPicker";
 import { usePickingFolder } from "@/features/adding/folders/usePickingFolder";
+import { messages as folderMessages } from "@/features/adding/folders/messages";
+import { messages } from "./language/messages";
 import type { PictureToAdd } from "./pictureToAdd";
 import SavedAs from "./SavedAs";
 import type { TypedName } from "./savingApi";
@@ -89,6 +93,9 @@ export default function WorkPage({
   onEscape,
   question,
 }: WorkPageProps) {
+  const { forms, tryAgain } = useMessages(sharedMessages);
+  const words = useMessages(messages);
+  const { use: useFolder } = useMessages(folderMessages);
   const beside = useMediaQuery(BESIDE);
   const isNarrow = useMediaQuery("(width < 22.5rem)");
   const windowRef = useRef<HTMLDivElement>(null);
@@ -161,10 +168,10 @@ export default function WorkPage({
       key="keep-editing"
       type="button"
       className="button"
-      aria-label="Keep editing"
+      aria-label={words.keepEditing}
       onClick={onKeepEditing}
     >
-      {isNarrow ? "Edit" : "Keep editing"}
+      {isNarrow ? words.edit : words.keepEditing}
     </button>
   ) : (
     <button
@@ -178,7 +185,7 @@ export default function WorkPage({
         }
       }}
     >
-      Back
+      {words.back}
     </button>
   );
   const add = (
@@ -191,19 +198,19 @@ export default function WorkPage({
       aria-disabled={saving}
       aria-busy={saving}
     >
-      {saving ? "Saving…" : failed ? "Try again" : "Add picture"}
+      {saving ? forms.saving : failed ? tryAgain : words.add}
     </button>
   );
   const notAdded = failed && !saving && (
     <p className="adding-not-added">
-      {problem?.unanswered ? "No answer yet." : "Not added yet."}
+      {problem?.what === "no-answer" ? words.noAnswerYet : words.notAdded}
     </p>
   );
   const progress = <SendingWords picture={picture} waits={waits} />;
   const bar = waits && <SendingBar sent={picture.sent} className="on-edge" />;
   const cancel = (
     <button key="cancel" type="button" className="button" onClick={picking.close}>
-      {beside ? "Cancel" : "Back"}
+      {beside ? forms.cancel : words.back}
     </button>
   );
   const use = (
@@ -214,7 +221,7 @@ export default function WorkPage({
       aria-disabled={!picking.canUse}
       onClick={picking.use}
     >
-      Use this folder
+      {useFolder}
     </button>
   );
   const toForm = lookup && (
@@ -224,10 +231,10 @@ export default function WorkPage({
       className="button"
       onClick={lookup.close}
     >
-      Back
+      {words.back}
     </button>
   );
-  const step = <p className="adding-step">Step 2 of 2</p>;
+  const step = <p className="adding-step">{words.step(2)}</p>;
   const footOf = (parts: ReactNode) =>
     beside && (
       <CardFoot>
@@ -284,7 +291,7 @@ export default function WorkPage({
               shown
                 ? {
                     src: shown.src,
-                    alt: "Your picture",
+                    alt: words.picture,
                     draggable: false,
                     style: isCropped ? croppedStyle(size, crop) : undefined,
                   }

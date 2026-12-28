@@ -1,20 +1,28 @@
 import { useId, type Ref } from "react";
 import type { Size } from "@/features/adding/crop/geometry";
-import { count } from "./count";
+import { useMessages } from "@/hooks/useMessages";
+import { sharedMessages } from "@/lib/language/messages";
+import { messages, type AddingWords } from "./language/messages";
 import type { PictureToAdd } from "./pictureToAdd";
+import { pictureProblemWords } from "./problems";
 import type { NewWork } from "./useNewWork";
 import type { TypedName } from "./savingApi";
+import { savingProblemWords } from "./savingProblems";
 import { useNameToGet } from "./useNameToGet";
 import Wrong from "./Wrong";
 
 /** Say what a crop is saved as, and what it leaves out of the photo. */
-function cropWords(crop: Size, { hasDate, hasPlace }: PictureToAdd): string {
-  const left = [hasDate && "date", hasPlace && "place"].filter(Boolean);
-  const without =
-    left.length > 0 &&
-    `The ${left.join(" and ")} of the photo ${left.length > 1 ? "are" : "is"} left out.`;
-  const made = `A new JPEG of ${count(crop.width)} × ${count(crop.height)} pixels.`;
-  return without ? `${made} ${without}` : made;
+function cropWords(
+  { width, height }: Size,
+  { hasDate, hasPlace }: PictureToAdd,
+  { crop, leavesOut }: AddingWords["savedAs"],
+): string {
+  const made = crop(width, height);
+  if (!hasDate && !hasPlace) {
+    return made;
+  }
+  const left = hasDate && hasPlace ? "both" : hasDate ? "date" : "place";
+  return `${made} ${leavesOut[left]}`;
 }
 
 interface SavedAsProps {
@@ -39,6 +47,8 @@ export default function SavedAs({
   afterPress,
   ref,
 }: SavedAsProps) {
+  const shared = useMessages(sharedMessages);
+  const words = useMessages(messages);
   const id = useId();
   const { folder, problem } = work;
   // In a new folder, every name is free.
@@ -48,9 +58,9 @@ export default function SavedAs({
   const fileProblem =
     // That it may hang already matters more than what became of the picture since.
     problem?.about === "file"
-      ? problem.message
+      ? savingProblemWords(problem, words, shared)
       : notSent && notSent.about !== "folder"
-        ? notSent.sentence
+        ? pictureProblemWords(notSent, words, shared).sentence
         : null;
   return (
     <div
@@ -61,7 +71,7 @@ export default function SavedAs({
       aria-labelledby={`${id}-file`}
       aria-describedby={fileProblem ? `${id}-file-wrong` : undefined}
     >
-      <h2 id={`${id}-file`}>Saved as</h2>
+      <h2 id={`${id}-file`}>{words.savedAs.title}</h2>
       <b className="file-to-be">{name?.name ?? picture.file.name}</b>
       {fileProblem ? (
         <Wrong
@@ -75,16 +85,13 @@ export default function SavedAs({
         shown && (
           <p className="adding-say">
             {crop
-              ? cropWords(crop, picture)
-              : `Your own file, unchanged, with ${count(shown.width)} × ${count(shown.height)} pixels.`}
+              ? cropWords(crop, picture, words.savedAs)
+              : words.savedAs.whole(shown.width, shown.height)}
           </p>
         )
       )}
       {name?.numbered && (
-        <p className="adding-say">
-          Another picture in this folder has this name, so this one gets a
-          number.
-        </p>
+        <p className="adding-say">{words.savedAs.numbered}</p>
       )}
     </div>
   );

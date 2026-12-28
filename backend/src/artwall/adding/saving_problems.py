@@ -1,4 +1,4 @@
-"""Telling why the disk or the catalog did not take a picture, in words for the user."""
+"""Telling why the disk or the catalog did not take a picture."""
 
 from __future__ import annotations
 

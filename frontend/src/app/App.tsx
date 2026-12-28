@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import AddingPages from "./AddingPages";
-import ArtworkDetail, { type AddedWork } from "./ArtworkDetail";
+import ArtworkDetail from "./ArtworkDetail";
 import ArtworkWall from "./ArtworkWall";
 import DetailPage from "./DetailPage";
 import { artworkBehindSetup } from "@/lib/navigation/historyEntry";
@@ -19,7 +19,7 @@ import { SOURCES_PART } from "@/lib/navigation/setupPlace";
 import SetupScreen, { FRAMES_PART, MODEL_PART } from "./SetupScreen";
 import FirstSetupScreen from "./FirstSetupScreen";
 import { forgetKept } from "@/features/adding/leaving/keptPicture";
-import { addedWords } from "@/features/adding/savingApi";
+import type { AddedPicture } from "@/features/adding/savingApi";
 import { useFirstSetup } from "@/features/first-setup/useFirstSetup";
 import CuratorPage from "@/features/curator/CuratorPage";
 import type { CurateScope } from "@/features/curator/CurateAgainPanel";
@@ -63,7 +63,7 @@ export default function App() {
   const lights = useLights();
   const frames = useFrames();
   // The work that the last picture became, until the user goes on from its page.
-  const [added, setAdded] = useState<AddedWork | null>(null);
+  const [added, setAdded] = useState<AddedPicture | null>(null);
   const shownId = detail?.artworkId;
   useEffect(() => {
     setAdded((latest) => (latest?.artwork.id === shownId ? latest : null));
@@ -215,10 +215,7 @@ export default function App() {
               navigation.returnToFirstSetup();
               return;
             }
-            setAdded({
-              artwork: picture.artwork,
-              words: addedWords(picture),
-            });
+            setAdded(picture);
             navigation.openAdded(picture.artwork.id);
           }}
           onOpenWork={navigation.openAdded}

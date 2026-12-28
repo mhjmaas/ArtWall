@@ -178,7 +178,7 @@ def test_nothing_is_told_of_a_picture_that_is_gone(wall: TestClient) -> None:
     for id in (dropped, added, "0" * 32):
         answer = wall.get(f"{ADDRESS}/{id}/alike")
         assert answer.status_code == 404
-        assert answer.json()["detail"]["kind"] == "picture-gone"
+        assert answer.json()["detail"]["code"] == "picture-gone"
 
 
 def test_a_picture_from_before_a_restart_is_compared_again(
