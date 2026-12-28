@@ -10,13 +10,20 @@ from __future__ import annotations
 import json
 import sqlite3
 from collections.abc import Iterable
+from dataclasses import replace
 
 from artwall.artworks.artist_names import is_shouted
-from artwall.artworks.origins import Origin
-from artwall.artworks.same_artist import keys_given
+from artwall.artworks.one_artist import keys_given
+from artwall.artworks.origins import USER, Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.text_languages import language_told
-from artwall.artworks.texts import Text, text_to_show, with_text
+from artwall.artworks.texts import (
+    Text,
+    Texts,
+    language_shown,
+    text_to_show,
+    with_text,
+)
 from artwall.catalog.lists.in_searches import all_in_searches
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
 from artwall.catalog.texts.language import shown_language
@@ -63,10 +70,12 @@ def _spell(
         " WHERE artworks.id = ?",
         (artwork_id,),
     ).fetchone()
-    if name == shown:
-        return
     key = name_key(name)
     names = read_texts(connection, [artist_id])[artist_id].names
+    if name == shown:
+        if origin == USER:
+            _keep_as_users(connection, artist_id, names, name, typed_in)
+        return
     same = {one: text for one, text in names.items() if name_key(text.text) == key}
     if typed_in is None and (
         # The work has an artist whom only the Curator calls so.
@@ -90,6 +99,37 @@ def _spell(
             where = next(one for one, text in names.items() if text.text == shown)
             changed = with_text(changed, where, given)
     replace_texts(connection, artist_id, EntryTexts(changed))
+
+
+def _keep_as_users(
+    connection: sqlite3.Connection,
+    artist_id: int,
+    names: Texts,
+    name: str,
+    typed_in: str | None,
+) -> None:
+    """Keep that a user typed a name that somebody else gave already, so that it is never
+    lost. It stays in its language: choosing the English name of an artist in Dutch does
+    not say what the Dutch one is."""
+    language = (
+        typed_in
+        if typed_in in names and names[typed_in].text == name
+        else language_shown(names, shown_language(connection))
+    )
+    if language is not None and names[language].origin != USER:
+        given = {**names, language: replace(names[language], origin=USER)}
+        replace_texts(connection, artist_id, EntryTexts(given))
+
+
+def is_typed(connection: sqlite3.Connection, artist_id: int) -> bool:
+    """Tell whether a user filled in this artist for any work, also a missing one."""
+    by_user = " UNION ALL ".join(
+        f"SELECT 1 FROM {table} WHERE artist_id = :artist"
+        " AND json_extract(origins, '$.fields.artist.type') = 'user'"
+        for table in ("artworks", "missing_artworks")
+    )
+    found = connection.execute(f"SELECT EXISTS ({by_user})", {"artist": artist_id})
+    return bool(found.fetchone()[0])
 
 
 def entries_with_word(connection: sqlite3.Connection, word: str) -> list[int]:

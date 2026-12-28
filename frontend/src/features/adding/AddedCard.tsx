@@ -16,7 +16,7 @@ export default function AddedCard({
   start: StartAdding;
 }) {
   const words = useMessages(messages);
-  const { title, note } = addedWords(added, words);
+  const { title, notes } = addedWords(added, words);
   const picker = useFilePicker(start);
   const cardRef = useRef<HTMLElement>(null);
   // The words come after the card, so that they are announced.
@@ -33,7 +33,9 @@ export default function AddedCard({
         {told && (
           <>
             <h2>{title}</h2>
-            {note && <p>{note}</p>}
+            {notes.map((note) => (
+              <p key={note}>{note}</p>
+            ))}
           </>
         )}
       </div>

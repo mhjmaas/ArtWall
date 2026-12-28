@@ -221,6 +221,7 @@ def create_adding_router(
             already=saved.already,
             returned=saved.returned,
             waits=saved.work.curation_status == "waiting",
+            one_artist_now=saved.one_artist_now,
         )
 
     return router

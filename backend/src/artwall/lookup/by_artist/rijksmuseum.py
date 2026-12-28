@@ -31,7 +31,7 @@ async def list_in_rijksmuseum(client: SourceClient, site: str, artist: str) -> L
     own = [
         work
         for work in read
-        if any(same_artist(name, artist) for name in work["artist_names"])
+        if any(same_artist(name, artist) for name in work["every_artist_name"])
     ]
     if not own:
         return NOTHING

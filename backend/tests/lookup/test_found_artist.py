@@ -106,13 +106,21 @@ def test_a_found_title_has_the_language_that_its_source_marks(
     assert titled(client) == {"nl": "Bloemen", "und": "Sunset One"}
 
 
-def test_a_picture_that_is_added_with_a_found_artist_has_the_names_too(
+def test_a_picture_that_is_added_with_a_found_artist_makes_two_one_too(
     client: TestClient,
 ) -> None:
     [found] = look_up(client, "wikidata", "night watch")
     waiting = sent(client, picture())
-    saved(client, waiting["id"], artist=FULL, found={"artist": found["reference"]})
+    save(client, {"artist": "Rembrandt Harmensz"})
+    given = {"artist": FULL, "found": {"artist": found["reference"]}}
+    answer = saved(client, waiting["id"], **given)
 
+    # The name that the user typed stays.
+    assert answer["one_artist_now"] == ["Rembrandt Harmensz", FULL]
+    assert saved(client, waiting["id"], **given)["one_artist_now"] == []
     assert stored_names(client) == [
-        {"en": (FULL, "source"), "nl": ("Rembrandt Harmensz", "source")}
+        {
+            "en": ("Rembrandt Harmensz", "user"),
+            "nl": ("Rembrandt Harmensz", "source"),
+        }
     ]

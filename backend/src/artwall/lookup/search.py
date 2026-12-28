@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from typing import Any
 
@@ -23,7 +23,7 @@ from artwall.lookup.found_text import (
 )
 from artwall.lookup.mapping import scalar_text, texts_for, values_at
 from artwall.lookup.pace import Priority
-from artwall.lookup.result import SourceResult
+from artwall.lookup.result import NamedArtist, SourceResult
 from artwall.lookup.rijksmuseum.search import search_rijksmuseum
 from artwall.lookup.source import (
     CLEVELAND_ID,
@@ -142,9 +142,8 @@ def _with_languages(source: Source, result: dict[str, Any]) -> SourceResult:
     """Read a work of a source that marks the language of its texts."""
     names = tuple(filter(None, map(clean_line, result["names"])))
     # The artist of the result is the first who has a name.
-    artists = (
-        (one["id"], _cleaned(one["names"], "artist")) for one in result["artists"]
-    )
+    creators: list[NamedArtist] = result["artists"]
+    artists = ((one["id"], _cleaned(one["names"], "artist")) for one in creators)
     artist_id, artist_names = next((one for one in artists if one[1]), (None, {}))
     return replace(
         read_result(source, result),
@@ -156,7 +155,7 @@ def _with_languages(source: Source, result: dict[str, Any]) -> SourceResult:
     )
 
 
-def _cleaned(texts: dict[str, str], field: str) -> dict[str, str]:
+def _cleaned(texts: Mapping[str, str], field: str) -> dict[str, str]:
     """Return texts by language as read_result makes them."""
     clean = clean_text if field == "description" else clean_line
     return {

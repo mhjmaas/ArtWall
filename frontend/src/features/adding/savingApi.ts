@@ -1,7 +1,7 @@
 /** The folders to choose from, the name that a picture gets there, and saving it. */
 
 import { requestValidated } from "@/lib/api";
-import { isCount, isRecord } from "@/lib/guards";
+import { isCount, isRecord, isStringArray } from "@/lib/guards";
 import { isToldCode, type ToldCode } from "@/lib/language/codes/list";
 import {
   isCompleteArtwork,
@@ -156,6 +156,8 @@ export interface SavedPicture {
   returned: boolean;
   /** It waits for the Curator. */
   waits: boolean;
+  /** The names of the artists whom saving it made one, or none. */
+  one_artist_now: string[];
 }
 
 function isSavedPicture(value: unknown): value is SavedPicture {
@@ -164,7 +166,8 @@ function isSavedPicture(value: unknown): value is SavedPicture {
     isCompleteArtwork(value.artwork) &&
     typeof value.already === "boolean" &&
     typeof value.returned === "boolean" &&
-    typeof value.waits === "boolean"
+    typeof value.waits === "boolean" &&
+    isStringArray(value.one_artist_now)
   );
 }
 
@@ -222,21 +225,31 @@ export interface AddedPicture extends SavedPicture {
 /** What the page of the work says about a picture that was just added. */
 export interface AddedWords {
   title: string;
-  note: string | null;
+  notes: string[];
 }
 
 export function addedWords(
-  { already, returned, afterLostAnswer, waits, folder }: AddedPicture,
+  {
+    already,
+    returned,
+    afterLostAnswer,
+    waits,
+    folder,
+    one_artist_now: artists,
+  }: AddedPicture,
   { added }: AddingWords,
 ): AddedWords {
   if (already) {
     return {
       title: added.already,
-      note: afterLostAnswer ? added.beforeLostAnswer : null,
+      notes: afterLostAnswer ? [added.beforeLostAnswer] : [],
     };
   }
   return {
     title: (returned ? added.returned : added.to)(folderName(folder)),
-    note: waits ? added.waits : null,
+    notes: [
+      ...(artists.length > 0 ? [added.oneArtist(artists)] : []),
+      ...(waits ? [added.waits] : []),
+    ],
   };
 }

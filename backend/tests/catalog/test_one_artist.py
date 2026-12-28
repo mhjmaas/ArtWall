@@ -177,7 +177,7 @@ def test_who_a_user_typed_stays_when_a_match_is_by_a_namesake(
     match_artist(client, DAWN, told_by_wikidata(2, en="John Smith", nl="Jan Smid"))
 
     assert artists(client) == {"John Smith": 2, None: 1}
-    assert stored_names(client) == [{"en": ("John Smith", "source")}]
+    assert stored_names(client) == [{"en": by_user("John Smith")}]
 
 
 @pytest.mark.parametrize("typed_before", [False, True])

@@ -12,7 +12,7 @@ from artwall.artworks.origins import USER
 from artwall.artworks.record import ArtworkRecord, without_path
 from artwall.catalog.lists.artists import spell_as_source, spell_as_user
 from artwall.catalog.lists.entries import switched_off
-from artwall.catalog.lists.same_artist import settle_artist
+from artwall.catalog.lists.one_artist import settle_artist
 from artwall.catalog.lists.spelling import in_shown_names
 from artwall.catalog.lists.suggestions import suggest_for_work
 from artwall.catalog.queries import find_row, read_artwork

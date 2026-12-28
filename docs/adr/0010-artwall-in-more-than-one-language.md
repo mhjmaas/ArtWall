@@ -107,13 +107,14 @@ Wikidata and the Rijksmuseum answer with the names of most well-known works and 
 - **A title for all languages** (`mul`) is in a language that is not known. Beside a title in another language it counts as English, or that other one would show in its place.
 - **A match always gives a title**, the one that Artwall showed before.
 
-**Two artists become one without asking** when a source shows that they are the same person (`catalog/lists/same_artist.py`). That cannot be undone, so in doubt they stay two:
+**Two artists become one without asking** when a source shows that they are the same person (`catalog/lists/one_artist.py`). That cannot be undone, so in doubt they stay two:
 
 - **The same ID in Wikidata** shows it. Different IDs show that they are two, also with the same name. Then a work that is matched with the one does not go to the other.
-- **Exactly the name of the one, which a source has for the other,** shows it too: when Wikidata calls Hieronymus Bosch "Jheronimus Bosch" in Dutch, and the art has both. That both have one name already shows nothing. Neither does a name that two people in Wikidata have, or one of an artist whose other name says that it is the son, the second of that name, or a follower.
+- **Exactly the name of the one, which a source has for the other,** shows it too: when Wikidata calls Hieronymus Bosch "Jheronimus Bosch" in Dutch, and the art has both. That both have one name already shows nothing. Neither does a name that two people in Wikidata have.
+- **Nothing shows it when another name says that they are a father and a son,** the second of that name, or a follower, not even the same ID. A source can call Jan Brueghel II "Jan Brueghel" in Dutch. So he does not get the works of somebody who shows that name, and whoever types it in English does not get him.
 - **Only a confirmed match shows it**, or a user who takes the artist over from a result. Another match gives names, but no ID, and it leaves out a name that somebody else has.
 - **What only the Curator said never does:** neither a name that it gave, nor that the artist of a match is one that the art has under another name.
-- **Two for whom a user typed different names in one language stay two.** A name whose language is not known can be in any language, so it counts for each.
+- **Two for whom a user typed different names in one language stay two.** A name whose language is not known can be in any language, so it counts for each. A name counts as typed also when a source or a file had given it before. Older catalogs only tell with the work that a user typed its artist, and that counts too.
 - **No name is lost.** In a language where both have one, that of a user stays, then that of the artist whom a user just chose, and otherwise that of the one who was there first. The other one still leads to the artist, from files, sources, addresses, and what a user types (`earlier_names`).
 - **A name that a user typed goes on to show**, also when nobody knew its language and the source has one in English.
 

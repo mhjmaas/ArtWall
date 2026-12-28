@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from artwall.lookup.result import NamedArtist
 from artwall.lookup.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     Fetch,
@@ -122,7 +123,7 @@ async def works_of(
             **own_details(item, sites),
             "artist": named(item, CREATOR),
             "artists": [
-                {"id": one, "names": names_of(names.get(one))}
+                NamedArtist(id=one, names=names_of(names.get(one)))
                 for one in referred_ids(item, CREATOR)
             ],
             "style": named(item, MOVEMENT),

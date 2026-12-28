@@ -13,21 +13,22 @@ from collections.abc import Iterable
 from dataclasses import dataclass, replace
 from typing import NamedTuple
 
-from artwall.artworks.artist_names import tell_apart
-from artwall.artworks.origins import Origin, origin_from
-from artwall.artworks.same_artist import (
+from artwall.artworks.one_artist import (
     Names,
+    are_family,
     is_told_artist,
     keys_given,
+    names_given,
     names_of_one,
     typed_apart,
+    with_name_typed,
     with_names_told,
 )
+from artwall.artworks.origins import Origin, origin_from
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import Text
 from artwall.artworks.told_artist import ToldArtist
-from artwall.artworks.words import names_in
-from artwall.catalog.lists.artists import forget_unused_artists
+from artwall.catalog.lists.artists import forget_unused_artists, is_typed
 from artwall.catalog.lists.changes import remember_lost
 from artwall.catalog.lists.ids import find_entries, go_on_as, insert_entry
 from artwall.catalog.lists.texts import EntryTexts, read_texts, replace_texts
@@ -50,8 +51,8 @@ class _Artist:
     shown: str
     wikidata_id: str | None
     names: Names
-    given: set[str]
-    """The keys of the names that count to tell who it is, also those from before."""
+    keys: set[str]
+    """Those of the names that count to tell who it is, also of the ones from before."""
 
 
 def settle_artist(
@@ -66,9 +67,9 @@ def settle_artist(
     this name, and make everybody who turns out to be the same artist one with them.
 
     The source tells about that artist only when it has one of their names, or when they
-    have the same ID. When it gave the work its artist, but the one who has the name is
-    somebody else in Wikidata, or has it only from the Curator, the work gets an artist
-    of its own.
+    have the same ID, and not when another name says that it is his father or son. When it
+    gave the work its artist, but the one who has the name is somebody else in Wikidata,
+    or has it only from the Curator, the work gets an artist of its own.
 
     Where two who become one both have a name in a language, that of the artist whom a
     user just chose stays, and otherwise that of the one who was there first."""
@@ -76,7 +77,7 @@ def settle_artist(
     is_another = _are_two(artist.wikidata_id, told.wikidata_id)
     if is_another and not told.is_certain:
         return Settled(artist.shown)
-    is_the_same = is_told_artist(artist.given, told) or (
+    is_the_same = is_told_artist(artist.keys, told) or (
         told.is_certain and _has_id(artist, told.wikidata_id)
     )
     if is_another or not is_the_same:
@@ -84,6 +85,8 @@ def settle_artist(
         if not gave_the_artist or not (is_another or is_its_name):
             return Settled(artist.shown)
         artist = _with_artist_of_its_own(connection, artwork_id, artist, told)
+    elif _is_in_doubt(artist, told):
+        return Settled(artist.shown)
     showed = [artist.shown]
     others = _others_who_are_the_same(connection, artist, told)
     artist = _learned(connection, artist, told, gave_the_artist=gave_the_artist)
@@ -97,7 +100,16 @@ def settle_artist(
         stays, goes = (artist, other) if is_first else (other, artist)
         artist = _made_one(connection, stays, goes)
         showed.append(other.shown)
-    return Settled(artist.shown, _in_words(showed, artist.shown))
+    return Settled(artist.shown, _each_once(showed, artist.shown))
+
+
+def _is_in_doubt(artist: _Artist, told: ToldArtist) -> bool:
+    """Tell whether an artist can be of the family of the one whom a source tells about,
+    unless they have the same ID or this source gave the artist."""
+    came_from_it = any(one.origin == told.origin for one in artist.names.values())
+    if came_from_it or _has_id(artist, told.wikidata_id):
+        return False
+    return are_family(names_given(artist.names), told.names.values())
 
 
 def _artist_of_work(
@@ -118,11 +130,13 @@ def _read(connection: sqlite3.Connection, artist_id: int) -> _Artist:
         "SELECT name, wikidata_id FROM list_entries WHERE id = ?", (artist_id,)
     ).fetchone()
     names = read_texts(connection, [artist_id])[artist_id].names
+    if is_typed(connection, artist_id):
+        names = with_name_typed(names, shown_language(connection))
     earlier = connection.execute(
         "SELECT name_key FROM earlier_names WHERE entry_id = ?", (artist_id,)
     )
-    given = keys_given(names) | {key for (key,) in earlier}
-    return _Artist(artist_id, shown, wikidata_id, names, given)
+    keys = keys_given(names) | {key for (key,) in earlier}
+    return _Artist(artist_id, shown, wikidata_id, names, keys)
 
 
 def _with_artist_of_its_own(
@@ -147,7 +161,8 @@ def _others_who_are_the_same(
 
     A name shows that only when the artist did not have it yet: then the source says that
     both names are of one person. It shows nothing when several people in Wikidata have
-    it, or when another name says that they are a father and a son, or a follower."""
+    it. Neither that nor the same ID shows anything when another name says that they are
+    a father and a son, or a follower."""
     if not told.is_certain:
         return []
     found = {
@@ -160,26 +175,18 @@ def _others_who_are_the_same(
     }
     known = {artist.wikidata_id, told.wikidata_id} - {None}
     by_name: dict[int, str | None] = {}
-    for key in _keys_of(told.names.values()) - artist.given:
+    for key in _keys_of(told.names.values()) - artist.keys:
         called = _called(connection, key)
         if len(known | set(called.values()) - {None}) <= 1:
             by_name |= called
-    names = [*_given(artist.names), *told.names.values()]
-    by_name = {
-        one: wikidata_id
-        for one, wikidata_id in by_name.items()
-        if not _are_family(names, _given(_read(connection, one).names))
-    }
     if len(known | set(by_name.values()) - {None}) <= 1:
         found |= by_name.keys()
-    return sorted(found - {artist.id})
-
-
-def _are_family(some: list[str], others: list[str]) -> bool:
-    """Tell whether any two names are of two artists, however alike they are."""
-    return any(
-        tell_apart(names_in(one), names_in(other)) for one in some for other in others
-    )
+    names = [*names_given(artist.names), *told.names.values()]
+    return [
+        one
+        for one in sorted(found - {artist.id})
+        if not are_family(names, names_given(_read(connection, one).names))
+    ]
 
 
 def _called(connection: sqlite3.Connection, key: str) -> dict[int, str | None]:
@@ -221,7 +228,7 @@ def _learned(
         gave_the_artist=gave_the_artist,
     )
     wikidata_id = artist.wikidata_id or told.wikidata_id
-    before = _given(artist.names)
+    before = names_given(artist.names)
     if told.is_certain:
         # In a language that has a name already, it leads to the artist all the same,
         # unless it leads to somebody else.
@@ -240,7 +247,7 @@ def _made_one(connection: sqlite3.Connection, stays: _Artist, goes: _Artist) -> 
     names = names_of_one(stays.names, goes.names, shown_language(connection))
     go_on_as(connection, goes.id, stays.id)
     wikidata_id = stays.wikidata_id or goes.wikidata_id
-    before = [*_given(stays.names), *_given(goes.names)]
+    before = [*names_given(stays.names), *names_given(goes.names)]
     return _stored(connection, stays.id, names, wikidata_id, before)
 
 
@@ -262,10 +269,6 @@ def _stored(
     return _read(connection, artist_id)
 
 
-def _given(names: Names) -> list[str]:
-    return [one.text for one in names.values() if one.origin.type != "curator"]
-
-
 def _keys_of(names: Iterable[str]) -> set[str]:
     return {name_key(name) for name in names}
 
@@ -279,7 +282,7 @@ def _has_id(artist: _Artist, wikidata_id: str | None) -> bool:
     return wikidata_id is not None and artist.wikidata_id == wikidata_id
 
 
-def _in_words(showed: list[str], shows: str) -> tuple[str, ...]:
+def _each_once(showed: list[str], shows: str) -> tuple[str, ...]:
     """Return the names that showed, each once and the one that shows now first, or none
     when they were all the same."""
     names = {name_key(name): name for name in reversed(showed)}

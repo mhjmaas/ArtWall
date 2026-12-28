@@ -14,6 +14,7 @@ from typing import Any
 
 from artwall.artworks.search_text import name_key
 from artwall.languages.offered import NOT_KNOWN, main_part
+from artwall.lookup.result import NamedArtist
 
 PICTURE_EDGE = 843
 """As large as the pictures of other sources. The whole ones can be many megabytes."""
@@ -51,9 +52,9 @@ def read_work(answer: dict[str, Any]) -> dict[str, Any]:
         "names": [text for texts in (titles, others) for _, text in texts],
         "artist": [names[0] for names in artists],
         "artists": [
-            {"id": None, "names": _by_language(_called(one))} for one in creators
+            NamedArtist(id=None, names=_by_language(_called(one))) for one in creators
         ],
-        "artist_names": [name for names in artists for name in names],
+        "every_artist_name": [name for names in artists for name in names],
         "year": _year(_best(_texts(work.get("created")))),
         "description": _best(descriptions),
         "descriptions": _by_language(descriptions),

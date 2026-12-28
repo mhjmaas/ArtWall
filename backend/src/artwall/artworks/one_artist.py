@@ -4,7 +4,11 @@ stay two."""
 
 from __future__ import annotations
 
-from artwall.artworks.artist_names import is_shouted, written_out
+from collections.abc import Iterable
+from dataclasses import replace
+
+from artwall.artworks.artist_names import is_shouted, tell_apart, written_out
+from artwall.artworks.origins import USER
 from artwall.artworks.search_text import name_key
 from artwall.artworks.texts import (
     Text,
@@ -15,16 +19,45 @@ from artwall.artworks.texts import (
     with_text,
 )
 from artwall.artworks.told_artist import ToldArtist
-from artwall.languages.offered import NOT_KNOWN
+from artwall.artworks.words import names_in
+from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
 Names = dict[str, Text]
 
 
+def names_given(names: Texts) -> list[str]:
+    """Return the names that somebody else than the Curator gave. What only the Curator
+    made of a name never tells who an artist is."""
+    return [one.text for one in names.values() if one.origin.type != "curator"]
+
+
 def keys_given(names: Texts) -> set[str]:
-    """Return the keys of the names that somebody else than the Curator gave. What only
-    the Curator made of a name never tells who an artist is."""
+    """Return the keys of those names."""
+    return {name_key(name) for name in names_given(names)}
+
+
+def are_family(some: Iterable[str], others: Iterable[str]) -> bool:
+    """Tell whether all names of one artist and all of another say that these are two,
+    however alike the names are: a father and a son, or a follower. One name can leave
+    out what another one says, so each artist counts with all of theirs."""
+    ours, theirs = (
+        list({word for name in names for word in names_in(name)})
+        for names in (some, others)
+    )
+    return tell_apart(ours, theirs)
+
+
+def with_name_typed(names: Texts, chosen: str) -> Names:
+    """Return the names of an artist whom a user typed for a work, with one that is the
+    user's. When none is, that is from before Artwall kept it, and before an artist had
+    names in other languages: the one whose language is not known, or the English one."""
+    if any(one.origin == USER for one in names.values()):
+        return dict(names)
+    before = (one for one in (NOT_KNOWN, ENGLISH) if one in names)
+    typed = next(before, None) or language_shown(names, chosen)
     return {
-        name_key(one.text) for one in names.values() if one.origin.type != "curator"
+        language: replace(one, origin=USER) if language == typed else one
+        for language, one in names.items()
     }
 
 

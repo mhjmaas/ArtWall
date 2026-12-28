@@ -22,6 +22,7 @@ from typing_extensions import TypedDict
 from artwall.languages.offered import ENGLISH
 from artwall.lookup.by_artist.listed import MAX_WORKS, NOTHING, Listed, same_artist
 from artwall.lookup.client import SourceClient
+from artwall.lookup.result import NamedArtist
 from artwall.lookup.source import WikidataSites
 from artwall.lookup.wikidata.asking import (
     answered,
@@ -93,7 +94,7 @@ async def list_on_wikidata(
             {
                 **work,
                 "artist": name,
-                "artists": [{"id": artist_id, "names": artist or {ENGLISH: name}}],
+                "artists": [NamedArtist(id=artist_id, names=artist or {ENGLISH: name})],
                 "style": [names.get(one, "") for one in work["style"]],
                 "tags": [names.get(one, "") for one in work["tags"]],
             }

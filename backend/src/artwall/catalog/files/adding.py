@@ -48,7 +48,7 @@ from artwall.catalog.saving.edit import (
     spelled_as_listed,
     with_changes,
 )
-from artwall.catalog.saving.works import settle_edited_artist
+from artwall.catalog.saving.works import SavedEdit, settle_edited_artist
 from artwall.catalog.schema import initialize_database
 from artwall.catalog.snapshot import advance_snapshot
 from artwall.catalog.texts.language import shown_language
@@ -100,7 +100,7 @@ class ArtAdder:
         holds: ArtworkKind | None = None,
         *,
         returns: bool = False,
-    ) -> ArtworkRecord:
+    ) -> SavedEdit:
         """Add a new work with everything that belongs to it, or bring a missing one
         back, with what the user changed in the form, and give its file its name last.
         Without a kind in the edit, that follows its folder. What a new or empty folder
@@ -122,7 +122,7 @@ class ArtAdder:
             known = known_names(connection, file.folder, _id_of(returning))
             for name in file.free_names(known):
                 connection.execute("SAVEPOINT under_this_name")
-                work = _hang(connection, file, name, edit, returning)
+                work, one_now = _hang(connection, file, name, edit, returning)
                 try:
                     named = file.give_name(name)
                 except FileExistsError:
@@ -130,7 +130,7 @@ class ArtAdder:
                     connection.execute("ROLLBACK TO under_this_name")
                     continue
                 _follow_file(connection, work, named)
-                return next(iter(read_artworks(connection, [work])))
+                return SavedEdit(next(iter(read_artworks(connection, [work]))), one_now)
         raise FileExistsError(f"No name is free in {file.folder}")
 
 
@@ -180,8 +180,9 @@ def _hang(
     name: str,
     edit: ArtworkEdit,
     returning: KnownWork | None,
-) -> str:
-    """Add the work with its file under this name, and return its Artwork ID."""
+) -> tuple[str, tuple[str, ...]]:
+    """Add the work with its file under this name. Return its Artwork ID, and the names of
+    the artists whom that made one."""
     if returning is None:
         work = _hang_new(connection, file, name, edit)
     else:
@@ -189,7 +190,7 @@ def _hang(
     if "artist" in edit.changes:
         origin = work.origins.fields.get("artist", USER)
         spell_as_user(connection, work.id, work.artist, origin, language=work.shown_in)
-    settle_edited_artist(connection, work, edit)
+    one_now = settle_edited_artist(connection, work, edit)
     # An earlier work had this content. Its address leads to this one from now on.
     connection.execute("DELETE FROM former_ids WHERE former_id = ?", (work.id,))
     if work.curation_status == "not-curated" and was_started(connection):
@@ -199,7 +200,7 @@ def _hang(
         "UPDATE catalog_commit SET count = (SELECT count(*) FROM artworks)"
     )
     advance_snapshot(connection)
-    return work.id
+    return work.id, one_now
 
 
 def _hang_new(

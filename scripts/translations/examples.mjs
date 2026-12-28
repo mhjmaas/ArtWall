@@ -98,6 +98,9 @@ export const BY_MESSAGE = {
   "lib/language/labels: called": { folder: ["Prints/Japan", ""] },
   "lib/language/sources: named": { source: ["Rijksmuseum", "Wikidata", ""] },
   "lib/language/sources: opening": { source: ["Rijksmuseum", "Wikidata", ""] },
+  "features/adding: added.oneArtist": {
+    names: [["Rembrandt van Rijn", "Rembrandt"]],
+  },
   "features/edit: savedAsOneArtist": {
     names: [["Rembrandt van Rijn", "Rembrandt"]],
   },

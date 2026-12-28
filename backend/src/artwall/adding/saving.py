@@ -68,6 +68,8 @@ class SavedPicture:
     """It was there before, so nothing was added."""
     returned: bool = False
     """It was missing, and is back."""
+    one_artist_now: tuple[str, ...] = ()
+    """The names of the artists whom saving it made one."""
 
 
 @dataclass(frozen=True)
@@ -316,16 +318,22 @@ class Saving:
             place, file = self._start_file(wanted)
             to_add = _FileToAdd(file, picture, place, name)
             returns = returning is not None
+            one_now: tuple[str, ...] = ()
+
+            def add() -> ArtworkRecord:
+                nonlocal one_now
+                saved = self._adder.add(to_add, edit, wanted.holds, returns=returns)
+                one_now = saved.one_artist_now
+                return saved.record
+
             try:
                 file.write(source)
-                work = self._scan_manager.add(
-                    lambda: self._adder.add(to_add, edit, wanted.holds, returns=returns)
-                )
+                work = self._scan_manager.add(add)
             except BaseException:
                 file.undo()
                 raise
             file.finish()
-            return SavedPicture(work, returned=returns)
+            return SavedPicture(work, returned=returns, one_artist_now=one_now)
 
     def _start_file(self, wanted: Destination) -> tuple[FolderPlace, FileBeingAdded]:
         """Note the file that is to be written, and make its folder if that is new."""

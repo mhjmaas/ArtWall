@@ -4,6 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from typing import TypedDict
+
+
+class NamedArtist(TypedDict):
+    """An artist of a work, as the readers of a source that marks languages tell one."""
+
+    id: str | None
+    """The item in Wikidata, when the source tells it."""
+    names: Mapping[str, str]
+    """By language, the one that shows first."""
 
 
 @dataclass(frozen=True)

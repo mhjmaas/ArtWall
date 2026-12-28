@@ -166,3 +166,5 @@ class SavedPictureOut(BaseModel):
     """It was missing, and is back."""
     waits: bool
     """It waits for the Curator."""
+    one_artist_now: tuple[str, ...]
+    """The names of the artists whom saving it made one, or none."""

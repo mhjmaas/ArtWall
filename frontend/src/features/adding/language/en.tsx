@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { called } from "@/lib/language/labels/en";
 import { english, type Writing } from "@/lib/language/writing";
 
-const { ago, number, titled } = english;
+const { ago, all, number, titled } = english;
 
 const picture = "Your picture";
 const notArrived = "The picture did not arrive";
@@ -173,5 +173,7 @@ export const en = {
     to: (folder: string) =>
       `Added to ${called(folder)}`,
     waits: "The Curator looks at it soon.",
+    /** After a source told that artists with these names are the same person. */
+    oneArtist: (names: string[]) => `${all(names)} are one artist now.`,
   },
 };

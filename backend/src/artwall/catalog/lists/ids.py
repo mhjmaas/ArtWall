@@ -13,6 +13,7 @@ import sqlite3
 from collections.abc import Callable, Iterable
 from typing import NamedTuple
 
+from artwall.artworks.one_artist import are_family
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import EntryType, find_starter
 from artwall.artworks.texts import text_to_show
@@ -41,6 +42,7 @@ def find_entries(
     names: Iterable[str],
     *,
     with_earlier: bool = False,
+    to_filter: bool = False,
 ) -> dict[str, Entry]:
     """Return what names mean, in any language and by their keys: the one place that
     decides it. Names that nothing has are left out. An entry can be one that no list
@@ -54,7 +56,11 @@ def find_entries(
     It only tells what the entry was called before, so a user can give it to a new
     entry. With_earlier finds the entry by such a name too, for what still asks for
     it. The names of artists nobody gives away, so they always count, also those that
-    an artist lost by becoming one with another."""
+    an artist lost by becoming one with another.
+
+    Such a hidden name means nobody when the name that shows says that it is a son or a
+    follower: "Jan Brueghel" is not Jan Brueghel II, whom a language calls so. Only what
+    is there to_filter still finds him, because an address can be from that language."""
     keys = [name_key(name) for name in names]
     found: dict[str, Entry] = {}
     for key, entry_id, name, listed in connection.execute(
@@ -74,7 +80,8 @@ def find_entries(
             "chosen": shown_language(connection),
         },
     ):
-        found.setdefault(key, Entry(entry_id, name, bool(listed)))
+        if to_filter or list_name != "artist" or not are_family([key], [name]):
+            found.setdefault(key, Entry(entry_id, name, bool(listed)))
     if list_name == "artist":
         for key, entry_id, name in connection.execute(
             "SELECT earlier.name_key, id, name FROM earlier_names AS earlier"
@@ -82,7 +89,8 @@ def find_entries(
             " AND earlier.name_key IN (SELECT value FROM json_each(?))",
             (json.dumps(keys),),
         ):
-            found.setdefault(key, Entry(entry_id, name, False))
+            if to_filter or not are_family([key], [name]):
+                found.setdefault(key, Entry(entry_id, name, False))
     return found
 
 
@@ -125,7 +133,9 @@ def find_ids(
     connection: sqlite3.Connection, list_name: EntryType, names: Iterable[str]
 ) -> list[int]:
     """Return the IDs of the entries that names in a filter mean."""
-    found = find_entries(connection, list_name, names, with_earlier=True)
+    found = find_entries(
+        connection, list_name, names, with_earlier=True, to_filter=True
+    )
     return list(dict.fromkeys(one.id for one in found.values()))
 
 

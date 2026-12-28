@@ -2,7 +2,7 @@ import { called } from "@/lib/language/labels/nl";
 import { dutch } from "@/lib/language/writing";
 import type { en } from "./en";
 
-const { ago, number, titled } = dutch;
+const { ago, all, number, titled } = dutch;
 
 const notArrived = "De afbeelding is niet aangekomen";
 const failed =
@@ -158,5 +158,6 @@ export const nl: typeof en = {
     to: (folder) =>
       `Toegevoegd aan ${called(folder)}`,
     waits: "De Curator bekijkt het binnenkort.",
+    oneArtist: (names) => `${all(names)} zijn nu één kunstenaar.`,
   },
 };

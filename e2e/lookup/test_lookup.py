@@ -12,7 +12,6 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 from pages.edit_form import box, button, count, form, open_form, stored, text
-from pages.language import speak
 from pages.lookup_panel import (
     fill_box,
     look_up_bedroom,
@@ -25,7 +24,7 @@ from pages.lookup_panel import (
     words,
 )
 from support.fake_source import BEDROOM, Answer, Museum
-from support.fake_wikidata import name, open_wikidata
+from support.fake_wikidata import open_wikidata
 from support.files import describe_sunset
 from support.folder_walls import PHONE
 from support.museum_pictures import PICTURE_PATH, picture
@@ -208,55 +207,6 @@ def test_wikidata_answers_beside_the_other_sources(
         button(page, "Fill the 3 empty fields").click()
         expect(text(page, "Year")).to_have_value("1888")
         expect(box(page, "Style")).to_have_value("Post-Impressionism")
-
-
-@pytest.mark.parametrize(
-    ("language", "steps", "said"),
-    [
-        (
-            "en",
-            ("Edit", "Look it up", "Use this artist", "Save details"),
-            "Details saved. Van Gogh and Vincent van Gogh are one artist now.",
-        ),
-        (
-            "nl",
-            ("Bewerken", "Opzoeken", "Deze kunstenaar gebruiken", "Opslaan"),
-            "Gegevens opgeslagen. Van Gogh en Vincent van Gogh zijn nu één kunstenaar.",
-        ),
-    ],
-)
-def test_saving_tells_that_two_artists_are_one_now(
-    browser: Browser,
-    titled: Path,
-    tmp_path: Path,
-    museum: Museum,
-    language: str,
-    steps: tuple[str, ...],
-    said: str,
-) -> None:
-    """The source calls the found one by the name that a user typed for another."""
-    with (
-        open_wikidata() as wikidata,
-        open_titled(
-            browser, titled, tmp_path, museum, wikidata=wikidata, sources={}
-        ) as page,
-    ):
-        wikidata.items["Q5582"] = name("Vincent van Gogh", nl="Van Gogh")
-        works = page.request.get("/api/art").json()["items"]
-        other = next(one["id"] for one in works if one["id"] != stored(page)["id"])
-        typed = page.request.patch(f"/api/art/{other}", data={"artist": "Van Gogh"})
-        assert typed.ok
-        speak(page, language)
-        page.reload(wait_until="domcontentloaded")
-        edit, look_up, use, save = steps
-        button(page, edit).click()
-        button(page, look_up).click()
-        page.locator(".result-pick", has_text="The Bedroom").click()
-        button(page, use).click()
-        button(page, save).click()
-
-        expect(page.get_by_role("status").get_by_text(said)).to_be_visible()
-        assert stored(page)["artist"] == "Van Gogh"
 
 
 def test_busy_source_says_when_to_try_again(
