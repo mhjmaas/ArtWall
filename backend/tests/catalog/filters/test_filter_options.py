@@ -16,10 +16,12 @@ from artwall.app import create_app
 from artwall.catalog.store import Catalog
 from artwall.core.addresses import from_address
 from artwall.core.config import Settings
+from support.artist_names import call_artist, forget_the_language
 from support.client import ClientFactory, rescan, wait_for_initial_scan
 from support.edit_requests import save
 from support.files import make_image, put_in
 from support.language_requests import speak
+from support.list_requests import alphabetical
 
 
 def options_of(client: TestClient) -> dict[str, Any]:
@@ -230,19 +232,53 @@ def test_options_follow_the_language(client: TestClient) -> None:
     dutch = options_of(client)
     assert dutch["snapshot"] == english["snapshot"] + 1
     assert dutch["tags"] == [
-        {"name": "haven", "count": 2},
-        {"name": "herfst", "count": 1},
-        {"name": "winter", "count": 1},
+        {"name": "haven", "count": 2, "also_called": {"en": "harbour"}},
+        {"name": "herfst", "count": 1, "also_called": {"en": "autumn"}},
+        {"name": "winter", "count": 1, "also_called": {}},
     ]
     assert dutch["styles"] == [
-        {"name": "Kubisme", "count": 1},
-        {"name": "Kunst uit de oudheid", "count": 1},
-        {"name": None, "count": 1},
+        {"name": "Kubisme", "count": 1, "also_called": {"en": "Cubism"}},
+        {
+            "name": "Kunst uit de oudheid",
+            "count": 1,
+            "also_called": {"en": "Ancient Art"},
+        },
+        {"name": None, "count": 1, "also_called": {}},
     ]
-    choices = dutch["style_choices"]
-    assert choices == sorted(choices, key=lambda name: name.lower())
-    assert dutch["tag_choices"][0] == "haven"
-    assert set(dutch["tag_choices"]).isdisjoint({"harbour", "autumn"})
+    choices = [one["name"] for one in dutch["style_choices"]]
+    assert choices == alphabetical(choices)
+    assert dutch["tag_choices"][0] == {
+        "name": "haven",
+        "also_called": {"en": "harbour"},
+    }
+    tags = {one["name"] for one in dutch["tag_choices"]}
+    assert tags.isdisjoint({"harbour", "autumn"})
 
     speak(client, "en")
     assert {**options_of(client), "snapshot": 0} == {**english, "snapshot": 0}
+
+
+def test_options_come_with_all_of_their_names(client: TestClient) -> None:
+    """The browser looks through them itself. A name is not told twice, one whose
+    language nobody told comes last, and a saved search has only its own."""
+    details = {"artist": "Jheronimus Bosch", "collections": ["Logeerkamer"]}
+    save(client, details)
+    forget_the_language(client, "Jheronimus Bosch")
+    call_artist(client, "Jheronimus Bosch", nl="Jeroen Bosch")
+    [entry] = client.get("/api/lists").json()["collections"]
+    to_dutch = {"id": entry["id"], "to": "Guest Room", "language": "nl"}
+    client.post("/api/lists/collections/rename", json=to_dutch).raise_for_status()
+    client.post("/api/saved-searches", json={"name": "Sea"}).raise_for_status()
+
+    options = options_of(client)
+    assert options["artists"][0] == {
+        "name": "Jeroen Bosch",
+        "count": 1,
+        "also_called": {"und": "Jheronimus Bosch"},
+    }
+    found = {one["name"]: one["also_called"] for one in options["collections"]}
+    assert found == {"Logeerkamer": {"nl": "Guest Room"}, "Sea": {}}
+    assert options["collection_choices"] == [
+        {"name": "Logeerkamer", "also_called": {"nl": "Guest Room"}}
+    ]
+    assert options["years"] == [{"name": "no-year", "count": 3}]

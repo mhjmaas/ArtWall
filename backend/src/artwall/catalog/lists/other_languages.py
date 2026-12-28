@@ -1,5 +1,5 @@
 """Which entries show a name in another language than Artwall's, because they have none in
-that one."""
+that one, and what entries are called beside the name that shows."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from artwall.artworks.starter_lists import ListName
 from artwall.catalog.lists.ids import find_entries
 from artwall.catalog.lists.texts import Part
 from artwall.catalog.texts.language import shown_language
-from artwall.languages.offered import NOT_KNOWN
+from artwall.languages.offered import ENGLISH, NOT_KNOWN
 from artwall.languages.showing import language_to_show
 
 
@@ -46,6 +46,22 @@ def other_languages(
         if language is not None and language != NOT_KNOWN:
             found[entry_id] = language
     return found
+
+
+def names_beside(connection: sqlite3.Connection) -> dict[int, dict[str, str]]:
+    """Return the names of every entry, artists included, that differ from the one that
+    shows, by their languages: first English, and last one whose language nobody told.
+    Entries without any are left out."""
+    names: defaultdict[int, dict[str, str]] = defaultdict(dict)
+    for entry_id, language, text in connection.execute(
+        "SELECT entry_id, language, text FROM entry_texts AS one"
+        " JOIN list_entries AS entry ON id = entry_id"
+        " WHERE part = 'name' AND one.name_key != entry.name_key"
+        " ORDER BY language != :english, language = :not_known, language",
+        {"english": ENGLISH, "not_known": NOT_KNOWN},
+    ):
+        names[entry_id][language] = text
+    return dict(names)
 
 
 def by_name(languages: Mapping[int, str], names: Mapping[int, str]) -> dict[str, str]:

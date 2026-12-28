@@ -16,6 +16,7 @@ from artwall.artworks.name_filters import (
     filtered_name,
     present_values,
 )
+from artwall.artworks.name_order import name_order
 from artwall.artworks.periods import present_periods
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.artworks.search_text import name_key
@@ -206,7 +207,7 @@ class SavedSearchStore:
         names = names_of_entries(connection, all_in_searches(connection))
         return sorted(
             (_stored_search(row, names) for row in rows),
-            key=lambda one: (one.search["name"].casefold(), one.search["name"]),
+            key=lambda one: name_order(one.search["name"]),
         )
 
     def list(self) -> list[SavedSearch]:

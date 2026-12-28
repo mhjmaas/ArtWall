@@ -82,7 +82,8 @@
       gap: 6px;
     }
 
-    .match-column {
+    .match-column,
+    .match-column[data-wide] {
       flex: none;
       overflow: visible;
     }

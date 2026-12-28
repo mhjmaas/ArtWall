@@ -15,6 +15,12 @@ import {
   type NamedKind,
 } from "./filterChoices";
 import type { Labels } from "@/lib/labels";
+import {
+  nameFinder,
+  onScreenFirst,
+  type AlsoCalled,
+  type NameMatch,
+} from "@/lib/nameMatches";
 import { wordFinder } from "@/lib/searchText";
 import { folderName, parentOf, pathLabel } from "@/lib/folderPaths";
 import { sameCollection, type FilterState } from "@/lib/wallState";
@@ -25,7 +31,7 @@ import { sameCollection, type FilterState } from "@/lib/wallState";
  */
 export type OptionMark = "on" | "off" | "partly" | "included";
 
-export interface Option<T> {
+export interface Option<T> extends NameMatch {
   id: string;
   name: string;
   /** That of the name, when it is not the one of Artwall. */
@@ -62,25 +68,39 @@ export function collectionOptions(
   languages: NameLanguages,
   { query, selectedCollections }: FilterState,
 ): Option<CollectionChoice>[] {
-  const hasWords = wordFinder(query);
-  return collections
-    .filter(({ name }) => hasWords(name))
-    .map((collection) => ({
-      id: `${collection.source}:${collection.name}`,
-      name: collection.name,
-      // A saved search has the name that a user gave it, in any language.
-      language:
-        collection.source === "sidecar" ? languages[collection.name] : undefined,
-      count: collection.count,
-      mark: selectedCollections.some((selected) =>
-        sameCollection(selected, collection),
-      )
-        ? "on"
-        : "off",
-      cover: collection.cover,
-      icon: collection.source === "saved-search" ? "saved-search" : undefined,
-      value: collection,
-    }));
+  const find = nameFinder(query);
+  const options = collections.flatMap(
+    (collection): Option<CollectionChoice>[] => {
+      const match = find(collection.name, collection.also_called);
+      return match
+        ? [
+            {
+              ...match,
+              id: `${collection.source}:${collection.name}`,
+              name: collection.name,
+              // A saved search has the name that a user gave it, in any language.
+              language:
+                collection.source === "sidecar"
+                  ? languages[collection.name]
+                  : undefined,
+              count: collection.count,
+              mark: selectedCollections.some((selected) =>
+                sameCollection(selected, collection),
+              )
+                ? "on"
+                : "off",
+              cover: collection.cover,
+              icon:
+                collection.source === "saved-search"
+                  ? "saved-search"
+                  : undefined,
+              value: collection,
+            },
+          ]
+        : [];
+    },
+  );
+  return onScreenFirst(options);
 }
 
 /** An option of a kind that only has names, with what it is called on the screen. */
@@ -89,6 +109,7 @@ export interface NamedChoice {
   value: string;
   name: string;
   language?: string;
+  alsoCalled?: AlsoCalled;
   count: number;
 }
 
@@ -98,23 +119,21 @@ export function nameOptions(
   choices: NamedChoice[],
   filters: FilterState,
 ): Option<string>[] {
-  const hasWords = wordFinder(filters.query);
+  const find = nameFinder(filters.query);
   const selected = new Set(
     selectedNames(filters, kind).map((value) => nameId(kind, value)),
   );
-  return choices
-    .filter(({ name }) => hasWords(name))
-    .map(({ value, name, language, count }) => {
+  const options = choices.flatMap(
+    ({ value, name, language, alsoCalled, count }): Option<string>[] => {
+      const match = find(name, alsoCalled);
       const id = nameId(kind, value);
-      return {
-        id,
-        name,
-        language,
-        count,
-        mark: selected.has(id) ? "on" : "off",
-        value,
-      };
-    });
+      const mark = selected.has(id) ? "on" : "off";
+      return match
+        ? [{ ...match, id, name, language, count, mark, value }]
+        : [];
+    },
+  );
+  return onScreenFirst(options);
 }
 
 /** The options of a kind that has a few fixed values, in their own order. */

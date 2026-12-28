@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import get_args
 
+from artwall.artworks.name_order import in_name_order, name_order
 from artwall.artworks.origins import USER, Origin
 from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
@@ -156,9 +157,8 @@ def read_entries(
     meant_by = _names_that_mean(connection)
     languages = other_languages(connection)
     of_sentences = other_languages(connection, part="sentence")
-    for row in connection.execute(
-        "SELECT * FROM list_entries WHERE listed ORDER BY name_key, id"
-    ):
+    rows = connection.execute("SELECT * FROM list_entries WHERE listed ORDER BY id")
+    for row in sorted(rows, key=lambda one: name_order(one["name"])):
         lists[row["list_name"]].append(
             ListEntry(
                 id=row["id"],
@@ -230,12 +230,14 @@ def entry_with_id(
 
 def entry_names(connection: sqlite3.Connection, list_name: ListName) -> dict[int, str]:
     """Return the names of a list in their order, by the IDs of the entries."""
-    return dict(
-        connection.execute(
-            "SELECT id, name FROM list_entries WHERE list_name = ? AND listed"
-            " ORDER BY name_key, id",
-            (list_name,),
-        ).fetchall()
+    return in_name_order(
+        dict(
+            connection.execute(
+                "SELECT id, name FROM list_entries WHERE list_name = ? AND listed"
+                " ORDER BY id",
+                (list_name,),
+            ).fetchall()
+        )
     )
 
 

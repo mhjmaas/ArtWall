@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import unicodedata
+from collections.abc import Iterable
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -95,6 +97,16 @@ def combine(client: TestClient, list_name: str, name: str, into: str) -> dict[st
 def remove(client: TestClient, list_name: str, name: str) -> dict[str, Any]:
     which = {"id": id_of(client, list_name, name)}
     return _changed(client, client.delete(f"/api/lists/{list_name}", params=which))
+
+
+def alphabetical(names: Iterable[str]) -> list[str]:
+    """Return names from A to Z, where accents and capitals make no difference."""
+
+    def plain(name: str) -> str:
+        letters = unicodedata.normalize("NFD", name)
+        return letters.encode("ascii", "ignore").decode().lower()
+
+    return sorted(names, key=plain)
 
 
 def total(client: TestClient, **filters: str) -> int:

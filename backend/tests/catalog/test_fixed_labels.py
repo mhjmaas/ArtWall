@@ -52,11 +52,11 @@ def test_a_name_like_a_label_or_a_code_is_an_entry_of_its_own(
     client: TestClient,
 ) -> None:
     options = client.get("/api/art/options").json()
-    assert options["artists"] == [
-        {"name": "Anna Ode", "count": 1},
-        {"name": "Artist unknown", "count": 1},
-        {"name": "~none", "count": 1},
-        {"name": None, "count": 1},
+    assert [one["name"] for one in options["artists"]] == [
+        "~none",
+        "Anna Ode",
+        "Artist unknown",
+        None,
     ]
     assert found(client, artist="~none") == {"Nobody"}
     assert found(client, artist="~~artist UNKNOWN") == {"Named"}
@@ -65,9 +65,10 @@ def test_a_name_like_a_label_or_a_code_is_an_entry_of_its_own(
 
     add(client, "styles", "No style yet")
     give_style(client, "Early", "No style yet")
-    assert client.get("/api/art/options").json()["styles"] == [
-        {"name": "No style yet", "count": 1},
-        {"name": None, "count": 3},
+    styles = client.get("/api/art/options").json()["styles"]
+    assert [(one["name"], one["count"]) for one in styles] == [
+        ("No style yet", 1),
+        (None, 3),
     ]
     assert found(client, style="~~No style yet") == {"Early"}
     assert found(client, style="~none") == {"Nobody", "Named", "Tilde"}
@@ -86,9 +87,9 @@ def test_groups_keep_such_names_apart(client: TestClient) -> None:
         ]
 
     assert sections(group="artist") == [
+        ("named", "~none", 1),
         ("named", "Anna Ode", 1),
         ("named", "Artist unknown", 1),
-        ("named", "~none", 1),
         ("", None, 1),
     ]
     assert sections(group="artist", artist="~none") == [("", None, 1)]

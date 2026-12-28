@@ -28,7 +28,8 @@ import type {
   CollectionChoice,
   FilterOptions,
   FolderChoice,
-  OptionalNameChoice,
+  NameChoice,
+  OptionalEntryOption,
 } from "@/lib/filterOptions";
 import { wordFinder } from "@/lib/searchText";
 import type { FilterState } from "@/lib/wallState";
@@ -48,19 +49,21 @@ export interface OptionLists {
   statuses: Option<StatusFilter>[];
 }
 
-/** Give names the words that the screen has for them, to look through and sort by. */
+/** Give names the words that the screen has for them, to look through. */
 function named(
   kind: NamedKind,
-  choices: OptionalNameChoice[],
+  choices: (NameChoice | OptionalEntryOption)[],
   labels: Labels,
   languages: NameLanguages = {},
 ): NamedChoice[] {
-  return choices.map(({ name, count }) => {
+  return choices.map((choice) => {
+    const { name, count } = choice;
     const value = valueOf(kind, name);
     return {
       value,
       name: shownName(kind, value, labels),
       language: name === null ? undefined : languages[name],
+      alsoCalled: "also_called" in choice ? choice.also_called : undefined,
       count,
     };
   });

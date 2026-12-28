@@ -50,9 +50,9 @@ def test_mid_scan_change_never_publishes_a_partial_snapshot(
             assert second_started.wait(2)
 
             old_snapshot = client.get("/api/art").json()
-            assert {
-                item["relative_path"] for item in old_snapshot["items"]
-            } == {"Original.png"}
+            assert {item["relative_path"] for item in old_snapshot["items"]} == {
+                "Original.png"
+            }
 
             make_image(art_root / "Added.png", (40, 50, 60))
             app.state.scan_manager.note_change(art_root / "Added.png")
@@ -166,9 +166,7 @@ def test_catalog_publication_is_atomic_during_concurrent_reads(
                 assert scan_started.wait(2)
                 release_scan.set()
                 while not request.done():
-                    payload = client.get(
-                        "/api/art", params={"limit": 1}
-                    ).json()
+                    payload = client.get("/api/art", params={"limit": 1}).json()
                     assert payload["total"] in {1, len(records)}, payload
                     if payload["total"] == 1:
                         assert payload["items"][0]["relative_path"] == "Original.png"
@@ -182,7 +180,7 @@ def test_catalog_publication_is_atomic_during_concurrent_reads(
 
 
 def test_art_page_reads_one_catalog_snapshot(tmp_path: Path) -> None:
-    """A commit between COUNT and rows cannot mix catalog snapshots."""
+    """A commit between the rows and COUNT cannot mix catalog snapshots."""
     art_root = tmp_path / "art"
     art_root.mkdir()
     make_image(art_root / "Original.png", (10, 20, 30))
@@ -196,26 +194,26 @@ def test_art_page_reads_one_catalog_snapshot(tmp_path: Path) -> None:
             connection.execute("PRAGMA journal_mode=WAL")
 
         original_connect = catalog.connect
-        pause_count = threading.Event()
-        count_read = threading.Event()
-        allow_rows = threading.Event()
+        pause_rows = threading.Event()
+        rows_read = threading.Event()
+        allow_count = threading.Event()
         replace_done = threading.Event()
 
         @contextmanager
         def controlled_connect():
             with original_connect() as connection:
-                if pause_count.is_set():
-                    count_seen = False
+                if pause_rows.is_set():
+                    rows_seen = False
 
                     def trace(sql: str) -> None:
-                        nonlocal count_seen
-                        if "SELECT COUNT(*)" in sql:
-                            count_seen = True
-                        elif count_seen and "SELECT" in sql:
-                            pause_count.clear()
-                            count_read.set()
-                            assert allow_rows.wait(5)
-                            count_seen = False
+                        nonlocal rows_seen
+                        if "FROM artworks" in sql and "LIMIT" in sql:
+                            rows_seen = True
+                        elif rows_seen and "SELECT" in sql:
+                            pause_rows.clear()
+                            rows_read.set()
+                            assert allow_count.wait(5)
+                            rows_seen = False
 
                     connection.set_trace_callback(trace)
                 yield connection
@@ -231,14 +229,12 @@ def test_art_page_reads_one_catalog_snapshot(tmp_path: Path) -> None:
             )
             for index in range(2)
         ]
-        pause_count.set()
+        pause_rows.set()
         writer: threading.Thread | None = None
         with ThreadPoolExecutor(max_workers=1) as executor:
             try:
-                request = executor.submit(
-                    client.get, "/api/art", params={"limit": 10}
-                )
-                assert count_read.wait(2)
+                request = executor.submit(client.get, "/api/art", params={"limit": 1})
+                assert rows_read.wait(2)
 
                 def replace_catalog() -> None:
                     catalog.replace_all(new_records)
@@ -247,16 +243,14 @@ def test_art_page_reads_one_catalog_snapshot(tmp_path: Path) -> None:
                 writer = threading.Thread(target=replace_catalog)
                 writer.start()
                 assert replace_done.wait(2)
-                allow_rows.set()
+                allow_count.set()
                 response = request.result(timeout=5)
             finally:
-                allow_rows.set()
+                allow_count.set()
                 if writer is not None:
                     writer.join(timeout=2)
 
         assert response.status_code == 200
         payload = response.json()
         assert payload["total"] == 1
-        assert {item["relative_path"] for item in payload["items"]} == {
-            "Original.png"
-        }
+        assert {item["relative_path"] for item in payload["items"]} == {"Original.png"}

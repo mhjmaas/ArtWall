@@ -1,17 +1,11 @@
 /** The orders that choices can be in, and putting them in one. */
 
-import { compareNames } from "./language/writing";
-
+/** By name is the order in which the server gives them, which the wall has too. */
 export type SortOrder = "count" | "name";
 
-/** Put choices in order, the same ones in the same order every time. */
-export function inOrder<T extends { name: string; count: number }>(
+/** Put choices in order. Those with as many works stay by name. */
+export const inOrder = <T extends { count: number }>(
   choices: T[],
   order: SortOrder,
-): T[] {
-  return [...choices].sort(
-    (a, b) =>
-      (order === "count" ? b.count - a.count : 0) ||
-      compareNames(a.name, b.name),
-  );
-}
+): T[] =>
+  order === "count" ? [...choices].sort((a, b) => b.count - a.count) : choices;

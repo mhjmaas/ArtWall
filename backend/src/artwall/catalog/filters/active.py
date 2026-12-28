@@ -23,7 +23,7 @@ from artwall.catalog.filters.conditions import (
     is_inside,
     is_one_of,
 )
-from artwall.catalog.lists.artists import entries_with_word
+from artwall.catalog.lists.artists import artists_with_word, entries_with_word
 from artwall.catalog.lists.ids import find_ids
 from artwall.catalog.lists.in_searches import EntriesToFilter
 from artwall.catalog.saved_searches import SavedSearchStore, StoredSearch
@@ -152,7 +152,16 @@ def filter_condition(
         conditions.append(has_entry(entries.tags))
     if folders:
         conditions.append(is_inside(folders))
-    conditions.append(has_title_words(search_terms(filters.title)))
+    in_title = search_terms(filters.title)
+    # A single word has to be in the title.
+    conditions.append(
+        has_title_words(
+            {
+                term: artists_with_word(connection, term) if len(in_title) > 1 else []
+                for term in in_title
+            }
+        )
+    )
     conditions += [
         has_word(term, entries_with_word(connection, term))
         for term in search_terms(filters.query)

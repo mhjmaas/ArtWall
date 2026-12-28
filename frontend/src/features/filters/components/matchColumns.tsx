@@ -6,10 +6,15 @@ import {
   type Option,
 } from "@/features/filters/lib/drawerOptions";
 import { inOrder } from "@/lib/sortOrder";
-import type { ListedKind, NamedKind } from "@/features/filters/lib/filterChoices";
+import type {
+  ListedKind,
+  NamedKind,
+} from "@/features/filters/lib/filterChoices";
 import type { CollectionChoice } from "@/lib/filterOptions";
 import { MATCH_LIMIT, type MatchColumn } from "./MatchList";
 import OptionRow from "./OptionRow";
+import OtherName from "@/components/OtherName";
+import { onScreenFirst } from "@/lib/nameMatches";
 import type { FilterWords } from "@/features/filters/messages";
 import { reasonOf } from "@/lib/requestErrors";
 import type { SharedMessages } from "@/lib/language/messages";
@@ -36,12 +41,13 @@ interface Matches {
   onOpenDetail: (artworkId: string) => void;
 }
 
-/** The options of one kind, the largest first. */
+/** The options of one kind: those with the words on the screen first, and of those the
+ * largest. */
 function rowsOf<T>(
   options: Option<T>[],
   onToggle: (value: T) => void,
 ): MatchColumn["rows"] {
-  return inOrder(options, "count")
+  return onScreenFirst(inOrder(options, "count"))
     .slice(0, MATCH_LIMIT)
     .map((option) => ({
       id: option.id,
@@ -77,7 +83,7 @@ export function matchColumns({
         </button>
       </p>
     ),
-    rows: titles.items.map((artwork) => ({
+    rows: titles.items.map(({ artwork, otherName }) => ({
       id: `title:${artwork.id}`,
       content: (focus) => (
         <a
@@ -85,7 +91,6 @@ export function matchColumns({
           className="option-choice option-link"
           href={detailPath(artwork.id, filters)}
           title={artwork.title}
-          lang={langOf(artwork.title_language)}
           onClick={(event) => {
             if (isPlainLeftClick(event)) {
               event.preventDefault();
@@ -95,7 +100,13 @@ export function matchColumns({
         >
           <CoverPicture cover={artwork} />
           <span className="option-name">
-            <span className="line-clamp-2">{artwork.title}</span>
+            <span
+              lang={langOf(artwork.title_language)}
+              className={otherName ? "line-clamp-1" : "line-clamp-2"}
+            >
+              {artwork.title}
+            </span>
+            {otherName && <OtherName {...otherName} />}
           </span>
         </a>
       ),

@@ -2,6 +2,7 @@ import { useId } from "react";
 import CoverPicture from "./CoverPicture";
 import type { Option } from "@/features/filters/lib/drawerOptions";
 import { ChevronIcon, HeartIcon, SearchIcon } from "@/components/icons";
+import OtherName from "@/components/OtherName";
 import { useLangOf } from "@/hooks/useLangOf";
 import { useMessages } from "@/hooks/useMessages";
 import { sharedMessages } from "@/lib/language/messages";
@@ -27,11 +28,23 @@ export default function OptionRow<T>({
   tabIndex,
   onFocus,
 }: OptionRowProps<T>) {
-  const { name, language, detail, count, mark, cover, icon, opens, value } = option;
+  const {
+    name,
+    language,
+    otherName,
+    detail,
+    count,
+    mark,
+    cover,
+    icon,
+    opens,
+    value,
+  } = option;
   const { options } = useMessages(messages);
   const { labels, number } = useMessages(sharedMessages);
   const lang = useLangOf()(language);
   const countId = useId();
+  const otherNameId = useId();
   const included = mark === "included";
   let spokenName = name;
   if (icon === "favorite") {
@@ -53,7 +66,7 @@ export default function OptionRow<T>({
           // A name with words of ours around it, as of a saved search, has no language.
           lang={lang}
           aria-label={spokenName}
-          aria-describedby={countId}
+          aria-describedby={otherName ? `${otherNameId} ${countId}` : countId}
           // Not really disabled, so that the keyboard can pass it.
           aria-disabled={included || undefined}
           tabIndex={tabIndex}
@@ -84,11 +97,12 @@ export default function OptionRow<T>({
         >
           <span
             lang={lang}
-            className={detail ? "line-clamp-1" : "line-clamp-2"}
+            className={detail || otherName ? "line-clamp-1" : "line-clamp-2"}
           >
             {name}
           </span>
-          {detail && <span className="option-detail">{detail}</span>}
+          {detail && <span className="line-below">{detail}</span>}
+          {otherName && <OtherName id={otherNameId} {...otherName} />}
         </span>
         {icon === "favorite" && <HeartIcon filled={mark === "on"} />}
         {icon === "saved-search" && (

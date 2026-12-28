@@ -144,6 +144,18 @@ def entries_with_word(connection: sqlite3.Connection, word: str) -> list[int]:
     ]
 
 
+def artists_with_word(connection: sqlite3.Connection, word: str) -> list[int]:
+    """Return the artists alone who have a word in a name, in any language."""
+    return [
+        artist_id
+        for (artist_id,) in connection.execute(
+            "SELECT id FROM list_entries WHERE list_name = 'artist'"
+            " AND id IN (SELECT value FROM json_each(?))",
+            (json.dumps(entries_with_word(connection, word)),),
+        )
+    ]
+
+
 def forget_unused_artists(
     connection: sqlite3.Connection, among: Iterable[int | None] | None = None
 ) -> None:

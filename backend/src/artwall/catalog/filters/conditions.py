@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from artwall.artworks.record import StatusFilter
@@ -55,19 +55,36 @@ def has_status(statuses: Sequence[StatusFilter]) -> Condition:
 def has_word(term: str, entry_ids: Sequence[int]) -> Condition:
     """Match artworks with a search term in the title or in the path of one of their
     files, and those of which the artist is among the entries that have it in a name."""
-    alternatives = "instr(search_text, ?) > 0 OR instr(search_paths, ?) > 0"
+    in_path = Condition("instr(search_paths, ?) > 0", (term,))
+    return any_of([_in_title(term), in_path, *_by_artists(entry_ids)])
+
+
+def has_title_words(artists: Mapping[str, Sequence[int]]) -> Condition:
+    """Match artworks with search terms in the title. Some can be in a name of their
+    artist instead, but not all: that finds the artist. Artists has those who have
+    each term in a name."""
+    in_title = [_in_title(term) for term in artists]
+    if not any(artists.values()):
+        return all_of(in_title)
+    each = [
+        any_of([_in_title(term), *_by_artists(entry_ids)])
+        for term, entry_ids in artists.items()
+    ]
+    return all_of([*each, any_of(in_title)])
+
+
+def _in_title(term: str) -> Condition:
+    """Match artworks with a term in a title, in any language."""
+    return Condition("instr(search_text, ?) > 0", (term,))
+
+
+def _by_artists(entry_ids: Sequence[int]) -> list[Condition]:
+    """Match artworks by one of these artists. There is no condition without any."""
     if not entry_ids:
-        return Condition(f"({alternatives})", (term, term))
+        return []
     # As one value, because a letter can be in the names of thousands.
-    return Condition(
-        f"({alternatives} OR artist_id IN (SELECT value FROM json_each(?)))",
-        (term, term, json.dumps(entry_ids)),
-    )
-
-
-def has_title_words(terms: Iterable[str]) -> Condition:
-    """Match artworks with every search term in the title."""
-    return all_of([Condition("instr(search_text, ?) > 0", (term,)) for term in terms])
+    values = (json.dumps(entry_ids),)
+    return [Condition("artist_id IN (SELECT value FROM json_each(?))", values)]
 
 
 def has_entry_in(column: str, entry_ids: Sequence[int | None]) -> Condition:

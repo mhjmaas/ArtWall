@@ -5,8 +5,11 @@ from __future__ import annotations
 
 import sqlite3
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
+from artwall.artworks.name_order import in_name_order
+from artwall.catalog.filters.name_options import NamesBeside
 from artwall.catalog.lists.on_works import all_names, entries_of_matches
 from artwall.catalog.queries import MatchSummary
 from artwall.catalog.wall.sections import EVERY_WORK
@@ -34,6 +37,8 @@ class CollectionOption(OptionSummary):
 
     source: str
     name: str
+    # The names in other languages of one that is stored, to find it by.
+    also_called: Mapping[str, str] = field(default_factory=dict)
 
 
 def with_cover(connection: sqlite3.Connection, matches: MatchSummary) -> OptionSummary:
@@ -49,15 +54,13 @@ def with_cover(connection: sqlite3.Connection, matches: MatchSummary) -> OptionS
 
 
 def stored_collections(
-    connection: sqlite3.Connection, works: Counter[int]
+    connection: sqlite3.Connection, works: Counter[int], beside: NamesBeside
 ) -> list[CollectionOption]:
     """Return the collections that artworks have, by name."""
     covers = _distinct_covers(_possible_covers(connection))
     options = []
     names = all_names(connection, "collection")
-    for entry_id, name in sorted(
-        names.items(), key=lambda one: (one[1].casefold(), one[1], one[0])
-    ):
+    for entry_id, name in in_name_order(names).items():
         if entry_id not in covers:
             continue
         summary = with_cover(
@@ -65,7 +68,11 @@ def stored_collections(
         )
         options.append(
             CollectionOption(
-                source="sidecar", name=name, count=summary.count, cover=summary.cover
+                source="sidecar",
+                name=name,
+                count=summary.count,
+                cover=summary.cover,
+                also_called=beside.get(entry_id, {}),
             )
         )
     return options

@@ -4,11 +4,18 @@ artists, styles, kinds, and curation statuses."""
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
-from typing import Literal, get_args
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from typing import get_args
 
+from artwall.artworks.name_filters import NameField
+from artwall.artworks.name_order import in_name_order
 from artwall.artworks.record import ArtworkKind, StatusFilter
 from artwall.catalog.filters.conditions import has_status
+from artwall.catalog.lists.on_works import all_names
+
+NamesBeside = Mapping[int, Mapping[str, str]]
+"""The other names of entries by language, as names_beside returns them."""
 
 
 @dataclass(frozen=True)
@@ -19,6 +26,23 @@ class NameOption:
 
     name: str | None
     count: int
+
+
+@dataclass(frozen=True)
+class EntryOption(NameOption):
+    """An artist, a style, or a tag, which can have other names than the one that
+    shows."""
+
+    # By their languages, to find it by.
+    also_called: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class EntryChoice:
+    """An entry of a list to choose, also one without artworks."""
+
+    name: str
+    also_called: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -58,19 +82,33 @@ def count_curation(connection: sqlite3.Connection) -> CurationCounts:
 
 
 def entry_options(
-    connection: sqlite3.Connection, column: Literal["artist_id", "style_id"]
-) -> list[NameOption]:
+    names: Mapping[int, str], works: Mapping[int, int], beside: NamesBeside
+) -> list[EntryOption]:
+    """Return the entries that artworks have, in the order of their names."""
+    return [
+        EntryOption(name, works[entry_id], beside.get(entry_id, {}))
+        for entry_id, name in in_name_order(names).items()
+        if works.get(entry_id)
+    ]
+
+
+def one_each_options(
+    connection: sqlite3.Connection, field: NameField, beside: NamesBeside
+) -> list[EntryOption]:
     """Return the artists or the styles that artworks have, with the works without one as
     the last."""
-    options = [
-        NameOption(name, count)
-        for name, count in connection.execute(
-            "SELECT name, COUNT(*) FROM artworks"
-            f" JOIN list_entries ON list_entries.id = {column}"
-            f" GROUP BY {column} ORDER BY name_key, {column}"
-        )
+    works: dict[int | None, int] = dict(
+        connection.execute(
+            f"SELECT {field}_id, COUNT(*) FROM artworks GROUP BY {field}_id"
+        ).fetchall()
+    )
+    without = works.pop(None, 0)
+    options = entry_options(all_names(connection, field), works, beside)
+    return [*options, EntryOption(None, without)] if without else options
+
+
+def entry_choices(names: Mapping[int, str], beside: NamesBeside) -> list[EntryChoice]:
+    """Return the entries of a list to choose from, in the order of the names."""
+    return [
+        EntryChoice(name, beside.get(entry_id, {})) for entry_id, name in names.items()
     ]
-    (without,) = connection.execute(
-        f"SELECT COUNT(*) FROM artworks WHERE {column} IS NULL"
-    ).fetchone()
-    return [*options, NameOption(None, without)] if without else options

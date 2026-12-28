@@ -12,6 +12,7 @@ from artwall.catalog.saving.curation import Curation
 from artwall.catalog.saving.edit import ArtworkEdit, EditedFields
 from artwall.catalog.snapshot import advance_snapshot
 from support.edit_requests import SUNSET, detail
+from support.list_requests import alphabetical
 
 BLUE_RAY = "Albums/Nested/Blue-Ray.png"
 DAWN = "Albums/Dawn.jpg"
@@ -61,6 +62,15 @@ def options(client: TestClient) -> dict[str, Any]:
     return result
 
 
+def styles(client: TestClient) -> dict[str | None, int]:
+    """Return the styles among the filters, with their number of works."""
+    return {one["name"]: one["count"] for one in options(client)["styles"]}
+
+
+def style_choices(client: TestClient) -> list[str]:
+    return [one["name"] for one in options(client)["style_choices"]]
+
+
 def test_a_style_filter_ignores_letter_case_and_spaces(client: TestClient) -> None:
     store(client, SUNSET, {"style": "Impressionism"})
     store(client, BLUE_RAY, {"style": " impressionism  "})
@@ -73,21 +83,16 @@ def test_a_style_filter_ignores_letter_case_and_spaces(client: TestClient) -> No
 
 def test_styles_are_listed_only_with_works(client: TestClient) -> None:
     """Spellings of one style are one option. The edit form has every style."""
-    every_style = options(client)["style_choices"]
+    every_style = style_choices(client)
     assert "Impressionism" in every_style
-    assert options(client)["styles"] == [{"name": None, "count": 3}]
+    assert styles(client) == {None: 3}
 
     store(client, SUNSET, {"style": "Impressionism"})
     store(client, DAWN, {"style": "impressionism "})
     store(client, BLUE_RAY, {"style": "Tonalism"})
 
-    assert options(client)["styles"] == [
-        {"name": "Impressionism", "count": 2},
-        {"name": "Tonalism", "count": 1},
-    ]
-    assert options(client)["style_choices"] == sorted(
-        [*every_style, "Tonalism"], key=str.lower
-    )
+    assert styles(client) == {"Impressionism": 2, "Tonalism": 1}
+    assert style_choices(client) == alphabetical([*every_style, "Tonalism"])
 
 
 def test_kinds_and_statuses_are_alternatives_that_narrow_each_other(

@@ -5,7 +5,7 @@ from __future__ import annotations
 from playwright.sync_api import Page
 
 from pages.detail import edit_button, label_of, wait_for_details
-from pages.edit_form import button, open_form, question, text
+from pages.edit_form import box, button, open_form, question, text
 from pages.lookup_panel import (
     fill_box,
     look_up_bedroom,
@@ -104,17 +104,36 @@ def edit_form(visit: Visit) -> None:
     open_form(to_artwork(visit))
 
 
+def _open_again(visit: Visit) -> None:
+    visit.page.reload(wait_until="domcontentloaded")
+    wait_for_details(visit.page)
+    edit_button(visit.page).click()
+
+
 @ARTWORK.screen
 def edit_form_opened_in_each_language(visit: Visit) -> None:
     """An open form keeps the names of the language that it was opened in."""
     edit_form(visit)
+    visit.again = lambda: _open_again(visit)
 
-    def open_again() -> None:
-        visit.page.reload(wait_until="domcontentloaded")
-        wait_for_details(visit.page)
-        edit_button(visit.page).click()
 
-    visit.again = open_again
+@ARTWORK.screen
+def suggestions_by_another_name(visit: Visit) -> None:
+    """In Dutch, the tag that is found is called otherwise on the screen."""
+
+    def suggest() -> None:
+        box(visit.page, "Tags").fill("portrait")
+        visit.page.get_by_role("option").first.wait_for()
+
+    def suggest_again() -> None:
+        # Or the form asks whether to go on with these edits.
+        box(visit.page, "Tags").fill("")
+        _open_again(visit)
+        suggest()
+
+    edit_form(visit)
+    suggest()
+    visit.again = suggest_again
 
 
 @ARTWORK.screen

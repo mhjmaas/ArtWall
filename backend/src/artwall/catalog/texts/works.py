@@ -64,6 +64,21 @@ def read_texts(
     return found
 
 
+def read_titles(
+    connection: sqlite3.Connection, numbers: Iterable[int]
+) -> dict[int, dict[str, str]]:
+    """Return only the titles of some works in every language, by their numbers, without
+    those that were cleared."""
+    titles: dict[int, dict[str, str]] = {number: {} for number in numbers}
+    for work, language, title in connection.execute(
+        "SELECT work, language, text FROM artwork_texts WHERE part = 'title'"
+        " AND text != '' AND work IN (SELECT value FROM json_each(?))",
+        (json.dumps(list(titles)),),
+    ):
+        titles[work][language] = title
+    return titles
+
+
 def titles_to_show(
     connection: sqlite3.Connection, numbers: Iterable[int]
 ) -> dict[int, Shown | None]:

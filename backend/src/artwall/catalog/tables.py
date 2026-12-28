@@ -22,8 +22,8 @@ _ARTWORK_COLUMNS = """\
     modified_at REAL NOT NULL,
     catalog_order INTEGER NOT NULL DEFAULT 0,
     period TEXT NOT NULL,
-    -- The title that it shows in English, to search in. The names of its artist are in
-    -- entry_texts.
+    -- Its titles in every language, to search in, each on a line. The names of its artist
+    -- are in entry_texts.
     search_text TEXT NOT NULL,
     -- The names and folders of all its files, to search in too.
     search_paths TEXT NOT NULL DEFAULT '',

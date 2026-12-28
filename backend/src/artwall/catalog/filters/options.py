@@ -7,6 +7,7 @@ import threading
 from collections import Counter
 from dataclasses import dataclass
 
+from artwall.artworks.name_order import name_order
 from artwall.artworks.periods import PERIODS
 from artwall.catalog.files.folders import count_folders
 from artwall.catalog.filters.active import filter_condition, saved_filters
@@ -17,9 +18,14 @@ from artwall.catalog.filters.collection_options import (
     with_cover,
 )
 from artwall.catalog.filters.name_options import (
+    EntryChoice,
+    EntryOption,
     NameOption,
+    NamesBeside,
     count_curation,
+    entry_choices,
     entry_options,
+    one_each_options,
 )
 from artwall.catalog.lists.counts import count_works
 from artwall.catalog.lists.entries import LIST_NAMES, entry_names
@@ -27,6 +33,7 @@ from artwall.catalog.lists.ids import names_of_entries
 from artwall.catalog.lists.on_works import all_names
 from artwall.catalog.lists.other_languages import (
     by_name,
+    names_beside,
     names_that_show_otherwise,
     other_languages,
 )
@@ -52,15 +59,15 @@ class FilterOptions:
     favorites: OptionSummary
     folders: list[FolderOption]
     collections: list[CollectionOption]
-    artists: list[NameOption]
+    artists: list[EntryOption]
     years: list[NameOption]
-    tags: list[NameOption]
-    styles: list[NameOption]
+    tags: list[EntryOption]
+    styles: list[EntryOption]
     # Every style, tag, and collection of the lists, to choose from in the edit
     # form, also those without works: the styles by name, the others most used first.
-    style_choices: list[str]
-    tag_choices: list[str]
-    collection_choices: list[str]
+    style_choices: list[EntryChoice]
+    tag_choices: list[EntryChoice]
+    collection_choices: list[EntryChoice]
     # Every kind and every filter for the status, also those without works. A work whose
     # match is not confirmed counts for its status as well.
     kinds: list[NameOption]
@@ -79,13 +86,13 @@ class _StoredOptions:
 
     folders: list[FolderOption]
     collections: list[CollectionOption]
-    artists: list[NameOption]
+    artists: list[EntryOption]
     years: list[NameOption]
-    tags: list[NameOption]
-    styles: list[NameOption]
-    style_choices: list[str]
-    tag_choices: list[str]
-    collection_choices: list[str]
+    tags: list[EntryOption]
+    styles: list[EntryOption]
+    style_choices: list[EntryChoice]
+    tag_choices: list[EntryChoice]
+    collection_choices: list[EntryChoice]
     kinds: list[NameOption]
     statuses: list[NameOption]
     other_names: dict[str, dict[str, str]]
@@ -118,7 +125,10 @@ class FilterOptionsReader:
                 snapshot=snapshot_version(connection),
                 favorites=_favorites(connection),
                 folders=stored.folders,
-                collections=[*searches, *stored.collections],
+                collections=sorted(
+                    [*searches, *stored.collections],
+                    key=lambda one: name_order(one.name),
+                ),
                 artists=stored.artists,
                 years=stored.years,
                 tags=stored.tags,
@@ -169,25 +179,22 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
     curation = count_curation(connection)
     works = count_works(connection)
     languages = other_languages(connection)
+    beside = names_beside(connection)
     return _StoredOptions(
         folders=[FolderOption(*one) for one in count_folders(connection)],
-        collections=stored_collections(connection, works),
-        artists=entry_options(connection, "artist_id"),
+        collections=stored_collections(connection, works, beside),
+        artists=one_each_options(connection, "artist", beside),
         years=[
             NameOption(period, periods[period])
             for period in PERIODS
             if period in periods
         ],
-        tags=[
-            NameOption(name, works[entry_id])
-            for entry_id, name in all_names(connection, "tag").items()
-            if works[entry_id]
-        ],
-        styles=entry_options(connection, "style_id"),
-        style_choices=list(entry_names(connection, "style").values()),
-        tag_choices=_most_used_first(entry_names(connection, "tag"), works),
+        tags=entry_options(all_names(connection, "tag"), works, beside),
+        styles=one_each_options(connection, "style", beside),
+        style_choices=entry_choices(entry_names(connection, "style"), beside),
+        tag_choices=_most_used_first(entry_names(connection, "tag"), works, beside),
         collection_choices=_most_used_first(
-            entry_names(connection, "collection"), works
+            entry_names(connection, "collection"), works, beside
         ),
         kinds=curation.kinds,
         statuses=curation.statuses,
@@ -200,6 +207,9 @@ def _stored_options(connection: sqlite3.Connection) -> _StoredOptions:
     )
 
 
-def _most_used_first(names: dict[int, str], works: Counter[int]) -> list[str]:
-    """Order the names of a list by how many artworks have them."""
-    return [names[one] for one in sorted(names, key=lambda one: -works[one])]
+def _most_used_first(
+    names: dict[int, str], works: Counter[int], beside: NamesBeside
+) -> list[EntryChoice]:
+    """Order the entries of a list by how many artworks have them."""
+    order = sorted(names, key=lambda one: -works[one])
+    return entry_choices({one: names[one] for one in order}, beside)

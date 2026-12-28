@@ -66,7 +66,9 @@ export default function DetailsFields({
     const shown = about(field);
     return {
       ...shown,
-      origin: fill ? { name: words.origin(fill.origin), hidden: true } : shown.origin,
+      origin: fill
+        ? { name: words.origin(fill.origin), hidden: true }
+        : shown.origin,
       found: (
         <>
           {shown.found}
@@ -124,7 +126,9 @@ export default function DetailsFields({
               {...control}
               className="edit-input"
               required={!start.titleMayBeEmpty}
-              placeholder={start.titleMayBeEmpty ? words.empty.title : undefined}
+              placeholder={
+                start.titleMayBeEmpty ? words.empty.title : undefined
+              }
               autoComplete="off"
               readOnly={saving}
               value={draft.title}
@@ -158,6 +162,7 @@ export default function DetailsFields({
               readOnly={saving}
               value={draft.artist}
               names={known.artists}
+              alsoCalled={known.alsoCalled.artists}
               onChange={(artist) => change({ artist })}
             />
           )}
@@ -174,6 +179,7 @@ export default function DetailsFields({
               readOnly={saving}
               value={draft.style}
               names={known.styles}
+              alsoCalled={known.alsoCalled.styles}
               onChange={(style) => change({ style })}
               onChoose={(style) => {
                 const listed = known.styles.find(
@@ -189,7 +195,10 @@ export default function DetailsFields({
           )}
         </EditField>
       </div>
-      <EditField label={words.fields.description} {...aboutFound("description")}>
+      <EditField
+        label={words.fields.description}
+        {...aboutFound("description")}
+      >
         {(control) => (
           <textarea
             {...control}
@@ -209,6 +218,8 @@ export default function DetailsFields({
         names={draft.tags}
         typed={draft.newTag}
         known={known.tags}
+        alsoCalled={known.alsoCalled.tags}
+        meant={known.otherNames.tags}
         placeholder={words.empty.tags}
         addLabel={words.addTag}
         removeLabel={words.removeTag}
@@ -238,6 +249,8 @@ export default function DetailsFields({
         names={draft.collections}
         typed={draft.newCollection}
         known={known.collections}
+        alsoCalled={known.alsoCalled.collections}
+        meant={known.otherNames.collections}
         placeholder={words.empty.collections}
         addLabel={words.addCollection}
         removeLabel={words.removeCollection}

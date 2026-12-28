@@ -9,6 +9,9 @@ export const LANGUAGE_NAMES: Record<Language, string> = {
   nl: "Nederlands",
 };
 
+/** Stands for a language that nobody told, as the server has it. */
+export const NOT_KNOWN = "und";
+
 /** The same messages in every language. */
 export type InEveryLanguage<Messages> = Record<Language, Messages>;
 

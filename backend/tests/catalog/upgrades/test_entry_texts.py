@@ -116,7 +116,7 @@ def test_an_own_tag_with_the_dutch_name_stays_beside_the_starter_entry(
         rescan(client)
         speak(client, "nl")
         found = names(lists(client), "tags")
-        assert [one for one in found if one.lower() == "haven"] == ["haven", "Haven"]
+        assert [one for one in found if one.lower() == "haven"] == ["Haven", "haven"]
         shutil.copy(MOON, settings.art_root / "Moon.png")
         rescan(client)
         searched = client.get("/api/art", params={"collection": "saved-search:Own"})

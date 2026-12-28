@@ -5,6 +5,7 @@ import type {
   DetailField,
   Problems,
 } from "@/lib/completeArtwork";
+import type { AlsoCalled } from "@/lib/nameMatches";
 import { nameKey, tidyName } from "@/lib/searchText";
 import type { DetailValues, FormStart } from "./formStart";
 import { isFromWork, type FormValues, type FoundField } from "./foundValues";
@@ -32,6 +33,11 @@ export interface KnownNames {
     "styles" | "tags" | "collections",
     ReadonlyMap<string, string>
   >;
+  /** What those that show are called in other languages, to suggest them by. */
+  alsoCalled: Record<
+    "artists" | "styles" | "tags" | "collections",
+    ReadonlyMap<string, AlsoCalled>
+  >;
 }
 
 /** Before the names have loaded. */
@@ -41,6 +47,12 @@ export const NO_NAMES: KnownNames = {
   tags: [],
   collections: [],
   otherNames: { styles: new Map(), tags: new Map(), collections: new Map() },
+  alsoCalled: {
+    artists: new Map(),
+    styles: new Map(),
+    tags: new Map(),
+    collections: new Map(),
+  },
 };
 
 export interface Review {

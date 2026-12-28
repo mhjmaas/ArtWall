@@ -13,9 +13,17 @@ Added:
   Artwall that you had before stays in English.
 - A sidecar file can tell which language it is in, with a line such as `"language": "nl"`. Its
   title, artist, description, tags, and collections then count as Dutch.
+- A search finds a work by its title and the names of its artist in every language that Artwall
+  has for them. When the name on the screen does not have the words, the filters and the
+  suggestions in the edit form show the one that does below it.
 
 Changed:
 
+- Names are in one order everywhere: names that start with a number come first on the wall too,
+  "Naïve Art" comes before "Natural History" in the lists, and "Artist unknown" and "No style
+  yet" are last in the filters when those are sorted from A to Z.
+- The titles in the filters are also found by a title and an artist together, such as "Rembrandt
+  night watch".
 - Pressing an artist, style, collection, or tag on an artwork's label now zooms out to the
   wall, and then the art rearranges as it does for filters.
 - When something on the wall, in the filters, or on an artwork's page could not be loaded or

@@ -16,7 +16,7 @@ Any language in Latin letters can be added this way. Another script also needs a
 | Words in titles | Articles and other small words that do not count, kinds of work such as "portrait" and "landscape", and what makes it another work, such as "study", "sketch", and "copy" |
 | Decades and centuries | How it writes them, such as "jaren 1880", because the check of the years leaves them out |
 | Headings on Wikipedia | Those of parts without a description, such as "References" and "See also" |
-| Sorting | Its own order of letters, if that differs from English. In Swedish, Åkerman comes after Zorn |
+| Sorting | Its own order of letters, if that differs from English. In Swedish, Åkerman comes after Zorn. `backend/src/artwall/artworks/name_order.py` is the one place for it |
 | How to talk to the model | One line in English on the form of address and the quotation marks |
 
 Artwall compares titles and artists with the words of all languages together, because it often does not know which language a title is in. So these words are there for German, French, Spanish, and Italian too, although Artwall is not offered in them: files and sources have names in those languages. `languages/words/parts.py` tells what each part of the file is for, and `languages/words/together.py` lists the languages.

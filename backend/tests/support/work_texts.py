@@ -7,9 +7,11 @@ import sqlite3
 from fastapi.testclient import TestClient
 
 from artwall.artworks.texts import Text, Texts
-from artwall.artworks.work_texts import WorkPart
+from artwall.artworks.work_texts import WorkPart, with_texts
+from artwall.catalog.codec import ARTWORK_TABLES
+from artwall.catalog.records import detailed_record, update_record
 from artwall.catalog.snapshot import advance_snapshot
-from artwall.catalog.texts.works import read_texts, replace_texts
+from artwall.catalog.texts.works import read_texts
 from support.artist_names import catalog_of
 from support.edit_requests import SUNSET
 
@@ -19,9 +21,12 @@ def give_texts(
 ) -> None:
     """Give a detail of a work these texts by language, in place of all that it has."""
     with catalog_of(client) as connection:
-        number = _number(connection, path)
-        kept = {**read_texts(connection, [number])[number], part: texts}
-        replace_texts(connection, number, kept)
+        for table in ARTWORK_TABLES:
+            for row in connection.execute(
+                f"SELECT * FROM {table} WHERE relative_path = ?", (path,)
+            ).fetchall():
+                record = detailed_record(connection, row)
+                update_record(connection, with_texts(record, part, texts), table)
         advance_snapshot(connection)
 
 

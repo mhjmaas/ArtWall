@@ -111,11 +111,11 @@ def names_on_wall(
 
 
 def all_names(connection: sqlite3.Connection, list_name: EntryType) -> dict[int, str]:
-    """Return every name that works can have, in their order and by the IDs of the
-    entries: those of the list, and those that no list shows yet."""
+    """Return every name that works can have, by the IDs of the entries: those of
+    the list, and those that no list shows yet."""
     return dict(
         connection.execute(
-            "SELECT id, name FROM list_entries WHERE list_name = ? ORDER BY name_key",
+            "SELECT id, name FROM list_entries WHERE list_name = ? ORDER BY id",
             (list_name,),
         ).fetchall()
     )

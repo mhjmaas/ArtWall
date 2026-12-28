@@ -118,7 +118,12 @@ The title, the description, and the Curator's notes of a work can have a text in
 - **A work lacks something** in a language when a detail has a text, but none there. An outdated one counts as none, there and in the others, because nothing good can be made from it. So whoever only uses one language never lacks what is outdated. Only art counts, and neither the name of a file nor what a user emptied does. `GET /api/language` tells how many works do, counted once for each snapshot.
 - **They go along** with a changed file, a copy that becomes a work of its own, and a missing work.
 
-A search still looks for the title that shows in English.
+### Searching in every language
+
+- **The text to search in** has the titles of a work in every language (`search_text`), also outdated ones and those of which nobody told the language. The names of its artist are looked up among the names of the entries. So neither a switch nor another name for an artist writes a work. Each word can be found in another title, name, or path.
+- **The filter drawer** gets all names of the options with them, and looks through them in the browser (`lib/nameMatches.ts`). The server finds the titles (`catalog/filters/title_matches.py`): one word at least has to be in a title, and the others can be in a name of the artist. Both put what has the words on the screen first, and tell which other name has them by the same rule.
+- **What has fixed words**, such as "Artist unknown" and the periods, is only found by the words on the screen.
+- **Names have one order** (`artworks/name_order.py`), for the groups on the wall, the filters, and the lists. The browser keeps the order in which it gets them. English and Dutch have the same, and a language with an order of its own changes it there.
 
 ### Details of new art
 

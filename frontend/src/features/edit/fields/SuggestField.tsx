@@ -9,19 +9,44 @@ import {
 } from "react";
 import { useMessages } from "@/hooks/useMessages";
 import { messages } from "@/features/edit/messages";
-import { nameKey, searchable, tidyName, wordFinder } from "@/lib/searchText";
+import OtherName from "@/components/OtherName";
+import { NOT_KNOWN } from "@/lib/language/language";
+import {
+  nameFinder,
+  onScreenFirst,
+  type AlsoCalled,
+  type NameMatch,
+} from "@/lib/nameMatches";
+import { nameKey, searchable, tidyName } from "@/lib/searchText";
 
 // More than fit, and few enough to draw for every letter that is typed.
 const MAX_FOUND = 50;
 const NONE: string[] = [];
 
-/** Find names by the rule of the search, those that start with the words first. */
-function findNames(names: string[], query: string): string[] {
+interface Suggestion extends NameMatch {
+  name: string;
+  label: string;
+}
+
+/** Find names by the rule of the search: those that start with the words first, and those
+ * that only have them in another language last. */
+function findNames(
+  names: string[],
+  alsoCalled: ReadonlyMap<string, AlsoCalled>,
+  query: string,
+): Suggestion[] {
   const start = searchable(tidyName(query));
-  const found = names.filter(wordFinder(query));
-  const starting = found.filter((name) => searchable(name).startsWith(start));
-  const first = new Set(starting);
-  return [...starting, ...found.filter((name) => !first.has(name))];
+  const find = nameFinder(query);
+  const starting: Suggestion[] = [];
+  const others: Suggestion[] = [];
+  for (const name of names) {
+    const match = find(name, alsoCalled.get(name));
+    if (match) {
+      const starts = searchable(name).startsWith(start);
+      (starts ? starting : others).push({ ...match, name, label: name });
+    }
+  }
+  return [...starting, ...onScreenFirst(others)];
 }
 
 interface SuggestFieldProps extends Pick<
@@ -40,6 +65,8 @@ interface SuggestFieldProps extends Pick<
   onChange: (value: string) => void;
   /** The names to suggest, in order. */
   names: string[];
+  /** What they are called in other languages, to find them by too. */
+  alsoCalled: ReadonlyMap<string, AlsoCalled>;
   /** Names that are only like what was typed, to suggest after those that have it. */
   alike?: string[];
   /** A name was chosen from the list. Otherwise it is the new value. */
@@ -58,6 +85,7 @@ export default function SuggestField({
   value,
   onChange,
   names,
+  alsoCalled,
   alike = NONE,
   onChoose = onChange,
   closed = false,
@@ -75,27 +103,43 @@ export default function SuggestField({
   // By its name, because more names can arrive while one is active.
   const [activeName, setActiveName] = useState<string | null>(null);
 
-  const options = useMemo(() => {
+  const options = useMemo((): Suggestion[] => {
     if (shown === "none") {
       return [];
     }
     const typed = shown === "all" ? "" : tidyName(value);
-    const found = findNames(names, typed);
+    const found = findNames(names, alsoCalled, typed);
     const first = closed ? found : found.slice(0, MAX_FOUND);
     // Those for the letters before stay until the next ones arrive.
     const others = shown === "all" ? NONE : alike;
-    const listed = [...new Set([...first, ...others])];
-    const exact = names.some((name) => nameKey(name) === nameKey(typed));
-    if (listed.length === 1 && listed[0] === typed && !addLabel) {
+    const there = new Set(first.map(({ name }) => name));
+    const listed: Suggestion[] = [
+      ...first,
+      ...others
+        .filter((name) => !there.has(name))
+        .map((name) => ({ name, label: name })),
+    ];
+    const key = nameKey(typed);
+    const exact = names.some(
+      (name) =>
+        nameKey(name) === key ||
+        // The server takes that name for this one. One in a language that nobody told
+        // only says what it was called before.
+        Object.entries(alsoCalled.get(name) ?? {}).some(
+          ([language, other]) =>
+            language !== NOT_KNOWN && nameKey(other) === key,
+        ),
+    );
+    if (listed.length === 1 && listed[0].name === typed && !addLabel) {
       return [];
     }
     return [
-      ...listed.map((name) => ({ name, label: name })),
+      ...listed,
       ...(addLabel && typed && !exact
         ? [{ name: typed, label: addLabel(typed) }]
         : []),
     ];
-  }, [shown, names, alike, value, closed, addLabel]);
+  }, [shown, names, alsoCalled, alike, value, closed, addLabel]);
   const open = options.length > 0;
   const active = options.findIndex(({ name }) => name === activeName);
 
@@ -199,7 +243,7 @@ export default function SuggestField({
           // The field keeps the focus, and an on-screen keyboard stays.
           onMouseDown={(event) => event.preventDefault()}
         >
-          {options.map(({ name, label }, index) => (
+          {options.map(({ name, label, otherName }, index) => (
             <li
               key={label}
               id={`${listId}-${index}`}
@@ -208,6 +252,7 @@ export default function SuggestField({
               onClick={() => choose(name)}
             >
               {label}
+              {otherName && <OtherName {...otherName} />}
             </li>
           ))}
         </ul>

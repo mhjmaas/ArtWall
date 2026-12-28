@@ -9,9 +9,8 @@ from typing import TypedDict
 
 from artwall.artworks.periods import period_of
 from artwall.artworks.record import ArtworkRecord
-from artwall.artworks.work_texts import texts_of, title_to_show
+from artwall.artworks.work_texts import texts_of
 from artwall.core.text import tidy_name
-from artwall.languages.offered import ENGLISH
 
 # Letters with a stroke, and joined ones, do not come apart into a letter and a mark.
 _PLAIN_LETTERS = str.maketrans(
@@ -53,6 +52,12 @@ def search_line(text: str) -> str:
     return " ".join(searchable(text).split())
 
 
+def search_lines(texts: Iterable[str]) -> str:
+    """Return texts to search in, each on a line of its own, so that no word is found
+    across two of them. Those that read the same are there once."""
+    return "\n".join(dict.fromkeys(filter(None, map(search_line, texts))))
+
+
 def search_paths(relative_paths: Iterable[str]) -> str:
     """Return the names and folders of all files of an artwork, to search in."""
     return "\n".join(map(search_line, relative_paths))
@@ -61,10 +66,10 @@ def search_paths(relative_paths: Iterable[str]) -> str:
 def search_columns(record: ArtworkRecord) -> SearchColumns:
     """Derive the columns that every write of an artwork's metadata has to include.
 
-    A switch of the language writes no work, so the title to search in is the one that
-    shows in English, whatever the chosen language is."""
-    title = title_to_show(texts_of(record, "title"), ENGLISH)
+    A search finds a work by its title in any language, also by an outdated one and by
+    one whose language is not known. So a switch of the language writes no work."""
+    titles = texts_of(record, "title").values()
     return SearchColumns(
         period=period_of(record.year),
-        search_text=search_line(title),
+        search_text=search_lines(one.text for one in titles),
     )

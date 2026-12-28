@@ -16,6 +16,7 @@ from artwall.catalog.upgrades.entry_ids import give_entries_ids
 from artwall.catalog.upgrades.entry_texts import give_entries_texts
 from artwall.catalog.upgrades.label_codes import make_labels_codes
 from artwall.catalog.upgrades.note_codes import split_notes
+from artwall.catalog.upgrades.search_languages import search_every_title
 from artwall.catalog.upgrades.step_codes import make_steps_codes
 from artwall.catalog.upgrades.work_texts import give_works_texts
 from artwall.core.database import save_copy
@@ -113,6 +114,7 @@ STEPS: Mapping[int, Step] = {
     18: give_entries_texts,
     19: make_artists_entries,
     20: give_works_texts,
+    21: search_every_title,
 }
 """The step away from each structure since the oldest."""
 

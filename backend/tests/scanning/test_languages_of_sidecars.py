@@ -129,9 +129,9 @@ def test_a_translation_follows_the_text_that_it_was_made_from(
         "nl": Text("De haven", FILE),
         "en": Text("The harbor", CURATOR, made_from="nl"),
     }
-    # The search looks for the title that shows in English.
-    found = client.get("/api/art", params={"q": "The harbor"}).json()["items"]
-    assert [one["relative_path"] for one in found] == [HARBOR]
+    for words in ("The harbor", "De haven"):
+        found = client.get("/api/art", params={"q": words}).json()["items"]
+        assert [one["relative_path"] for one in found] == [HARBOR]
 
 
 def test_sidecars_that_disagree_about_a_name_do_not_change_it_with_every_scan(

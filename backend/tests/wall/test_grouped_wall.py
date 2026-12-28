@@ -106,7 +106,7 @@ def test_years_go_by_time(wall: TestClient) -> None:
 def test_works_without_a_style_come_last(wall: TestClient) -> None:
     """A style that was given makes a section before the works without one."""
     assert sections_of(wall, group="style") == [(NONE, 5)]
-    style = wall.get("/api/art/options").json()["style_choices"][0]
+    style = wall.get("/api/art/options").json()["style_choices"][0]["name"]
     edited = wall.patch(f"/api/art/{id_of(wall, 'Fog')}", json={"style": style})
     assert edited.status_code == 200
     assert sections_of(wall, group="style") == [(style, 1), (NONE, 4)]

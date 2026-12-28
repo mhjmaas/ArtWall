@@ -6,6 +6,7 @@ import re
 
 from playwright.sync_api import Page
 
+from artwall.core.addresses import to_address
 from pages.filter_drawer import drawer, open_filters, open_tab
 from pages.wall import wait_for_artwork
 from pages.wall_menu import group_choice, open_menu
@@ -181,3 +182,20 @@ def _saved_search(visit: Visit) -> Page:
     )
     assert made.ok or made.status == 409, made.text()  # An earlier screen made it.
     return visit.page
+
+
+@WALL.screen
+def filter_matches_by_another_name(visit: Visit) -> None:
+    """Once Artwall is in Dutch, only the lines below the names have the word."""
+    for work in visit.page.request.get("/api/art").json()["items"]:
+        if "Simon" in work["title"]:
+            for language, title in (
+                ("en", "Portrait of Saint Simon"),
+                ("nl", "De heilige Simon, geschilderd naar het leven"),
+            ):
+                visit.page.request.patch(
+                    f"/api/art/{to_address(work['id'])}",
+                    data={"title": title, "language": language},
+                )
+    _typed(visit, "portrait")
+    visit.page.get_by_text("Portrait of Saint Simon").wait_for()

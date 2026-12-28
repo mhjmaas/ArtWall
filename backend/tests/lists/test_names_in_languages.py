@@ -18,6 +18,7 @@ from support.files import describe_sunset, make_image
 from support.language_requests import speak
 from support.list_requests import (
     add,
+    alphabetical,
     by_curator,
     change,
     curate,
@@ -50,9 +51,7 @@ def test_the_lists_follow_the_language_and_back(client: TestClient) -> None:
     assert (haven["count"], haven["curator_may_use"]) == (1, False)
     assert entry(found, "styles", "Barok")["count"] == 1
     for list_name in ("styles", "tags"):
-        assert names(found, list_name) == sorted(
-            names(found, list_name), key=lambda name: name.lower()
-        )
+        assert names(found, list_name) == alphabetical(names(found, list_name))
         assert len(found[list_name]) == len(english[list_name])
     work = detail(client)
     assert (work["tags"], work["style"]) == (["haven", "Picnics"], "Barok")

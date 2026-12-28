@@ -10,7 +10,16 @@ from artwall.core.codes import told
 from support.client import ClientFactory
 from support.edit_requests import detail, save
 from support.files import describe_sunset
-from support.list_requests import add, change, entry, id_of, lists, names, remove
+from support.list_requests import (
+    add,
+    alphabetical,
+    change,
+    entry,
+    id_of,
+    lists,
+    names,
+    remove,
+)
 from support.told_codes import refused_fields
 
 
@@ -39,7 +48,7 @@ def test_artwall_starts_with_styles_and_tags_but_no_collections(
     assert {"landscape", "harbour", "evening", "oil", "watercolour"} <= set(
         names(found, "tags")
     )
-    assert names(found, "styles") == sorted(names(found, "styles"), key=str.lower)
+    assert names(found, "styles") == alphabetical(names(found, "styles"))
 
 
 def test_names_saved_in_the_edit_form_join_the_lists(client: TestClient) -> None:
@@ -103,9 +112,9 @@ def test_an_entry_can_be_added_without_any_artwork(client: TestClient) -> None:
     add(client, "collections", "Guest Room")
 
     options = client.get("/api/art/options").json()
-    assert "Tonalism" in options["style_choices"]
-    assert "Quiet harbours" in options["tag_choices"]
-    assert options["collection_choices"] == ["Guest Room"]
+    assert "Tonalism" in [one["name"] for one in options["style_choices"]]
+    assert "Quiet harbours" in [one["name"] for one in options["tag_choices"]]
+    assert options["collection_choices"] == [{"name": "Guest Room", "also_called": {}}]
     assert "Quiet harbours" not in {tag["name"] for tag in options["tags"]}
 
 

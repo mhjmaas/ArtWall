@@ -22,6 +22,7 @@ from artwall.catalog.files.publishing import publish_scan
 from artwall.catalog.filters.active import NO_FILTERS, ActiveFilters, filter_condition
 from artwall.catalog.filters.options import FilterOptions, FilterOptionsReader
 from artwall.catalog.filters.renamed import renamed_filters
+from artwall.catalog.filters.title_matches import TitleSearch
 from artwall.catalog.folder_mark_store import FolderMarkStore
 from artwall.catalog.folder_marks import apply_folder_marks
 from artwall.catalog.lists.store import ListStore
@@ -30,6 +31,7 @@ from artwall.catalog.missing import Missing, remove_missing
 from artwall.catalog.queries import (
     find_row,
     read_artwork,
+    select_counted_page,
     select_orders,
     select_page,
     select_places,
@@ -116,6 +118,7 @@ class Catalog:
         self.folder_marks = FolderMarkStore(data_dir)
         self.file_names = FileNameStore(data_dir)
         self.lists = ListStore(data_dir)
+        self.titles = TitleSearch(data_dir, self.saved_searches)
         self.curators_art = CuratorsArt(data_dir, self.saved_searches)
         self.queue = CuratorQueueStore(data_dir, self.saved_searches)
         self._sections = SnapshotCache(folder_sections)
@@ -244,10 +247,14 @@ class Catalog:
             wall = self._grouped.read(connection, filters, grouping)
             if wall is None:
                 matching = filter_condition(connection, filters, self.saved_searches)
-                total = works = summarize_matches(connection, matching).count
-                rows = select_page(
-                    connection, matching, limit, offset or 0, after_order
-                )
+                if after_order is None:
+                    rows, total = select_counted_page(
+                        connection, matching, limit, offset or 0
+                    )
+                else:
+                    rows = select_page(connection, matching, limit, 0, after_order)
+                    total = summarize_matches(connection, matching).count
+                works = total
             else:
                 start = offset or 0
                 if after_order is not None:

@@ -11,6 +11,7 @@ from artwall.artworks.reasons import as_told, reason_to_show
 from artwall.artworks.record import ArtworkRecord, WorkPart
 from artwall.artworks.work_texts import WORK_PARTS, lacks, shown_of, texts_of
 from artwall.catalog.filters.options import FilterOptions
+from artwall.catalog.filters.title_matches import TitleMatches
 from artwall.catalog.store import CatalogPage, RandomChoice
 from artwall.core.addresses import to_address
 
@@ -121,6 +122,19 @@ def page_payload(page: CatalogPage) -> dict[str, Any]:
         "total": page.total,
         "works": page.works,
         "snapshot": page.snapshot,
+    }
+
+
+def titles_payload(matches: TitleMatches) -> dict[str, Any]:
+    """Serialize works that were found by a title, each with that title when it is not
+    the one that shows."""
+    return {
+        "items": [
+            {**public_artwork(record), "matched_title": matched and asdict(matched)}
+            for record, matched in matches.found
+        ],
+        "total": matches.total,
+        "snapshot": matches.snapshot,
     }
 
 

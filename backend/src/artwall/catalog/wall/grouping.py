@@ -11,10 +11,11 @@ from itertools import chain
 from typing import Any, Literal
 
 from artwall.artworks.name_filters import NameField
+from artwall.artworks.name_order import name_order
 from artwall.artworks.periods import PERIODS
-from artwall.artworks.search_text import name_key, searchable
+from artwall.artworks.search_text import name_key
 from artwall.artworks.starter_lists import ListName
-from artwall.artworks.wall_order import folder_key, natural_key
+from artwall.artworks.wall_order import folder_key
 from artwall.catalog.files.chosen import first_places
 from artwall.catalog.filters.active import (
     ActiveFilters,
@@ -168,16 +169,11 @@ def _in_order(groups: Iterable[Group]) -> list[Group]:
         groups,
         key=lambda group: (
             group.name is None,
-            _name_order(group.name or ""),
+            name_order(group.name or ""),
             # Of two entries that show the same name, the older one.
             group.entry_id or 0,
         ),
     )
-
-
-def _name_order(name: str) -> tuple[object, ...]:
-    """Order names without regard to accents, as a reader looks for them."""
-    return natural_key(searchable(name)), name
 
 
 def _by_collection(
@@ -211,7 +207,7 @@ def _by_collection(
         searches = [group for group in searches if group.name in searched]
     named = sorted(
         [*stored, *searches],
-        key=lambda group: (_name_order(group.name or ""), group.entry_id or 0),
+        key=lambda group: (name_order(group.name or ""), group.entry_id or 0),
     )
     if picked:
         return named

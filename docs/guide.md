@@ -97,6 +97,8 @@ What you filled in, the crop, and the folder always stay, so you can try again. 
 
 Type in the search field, or open **Filters**, to choose collections, folders, artists, styles, years, and tags. **Kind and status** tells art from AI images, and what the Curator did, with **Match not confirmed** for the works that are worth a look of your own. Capitals and accents do not matter: "etretat" finds "Étretat".
 
+A search looks in every language that a work has: "Night Watch", "Nachtwacht", and "Rembrandt nachtwacht" all find the same painting, whatever language Artwall is in. When the name on the screen does not have your words, **Filters** shows the one that does in small letters below it. Descriptions are not searched.
+
 Two artists show the works of either one. An artist and a style show only works with both.
 
 **Save as collection** keeps a search and its filters under a name. The collection follows your art: a new picture that matches is in it at once. Favorites and other saved searches cannot be a part of one.

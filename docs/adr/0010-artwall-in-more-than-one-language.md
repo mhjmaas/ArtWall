@@ -94,7 +94,7 @@ The title, the description, and the Curator's notes of a work are rows by work a
 - **An outdated text is no text to translate from.** A detail of which every text is outdated is not missing in any language, because only the Curator or a user can say something new about it. Otherwise somebody who never switched would be offered a translation into the language that they have.
 - **A text that the Curator kept says so**, because equal words tell it only until the original changes.
 - **The short reasons of the Curator** have their words by language inside the codes and the results that they belong to, and not in rows. They are replaced as a whole with each run, so they need no origin and are never outdated.
-- **The text to search in** has the title that shows in English, whatever the chosen language is, because a switch writes no work.
+- **The text to search in** has the titles in every language, one below the other (structure 22). So the same words find the same works after a switch, and it writes no work. The price is that somebody who only uses English finds a few more works, by the Dutch titles that a source gave.
 - **The upgrade guesses only where it is nearly sure:** what the Curator wrote and what English sources gave is English, and a text from Wikipedia has the language of its link. What was typed, or came from a file or any other source, is not known. A description that was emptied counts as empty in English, because that was the language of Artwall.
 
 ## Names from the sources

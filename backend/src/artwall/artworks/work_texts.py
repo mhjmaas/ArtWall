@@ -16,9 +16,9 @@ from artwall.artworks.text_languages import language_told
 from artwall.artworks.texts import (
     Text,
     Texts,
+    in_languages_of_sidecars,
     is_missing,
     language_shown,
-    in_languages_of_sidecars,
 )
 from artwall.languages.offered import ENGLISH, NOT_KNOWN
 
@@ -46,12 +46,6 @@ def shown_of(part: WorkPart, texts: Texts, chosen: str) -> Shown | None:
         texts = {language: one for language, one in texts.items() if one.text}
     language = language_shown(texts, chosen)
     return None if language is None else Shown(language, texts[language])
-
-
-def title_to_show(texts: Texts, chosen: str) -> str:
-    """Return the title that shows, which is only empty while there is none."""
-    shown = shown_of("title", texts, chosen)
-    return "" if shown is None else shown.text.text
 
 
 def texts_of(record: ArtworkRecord, part: WorkPart) -> Texts:

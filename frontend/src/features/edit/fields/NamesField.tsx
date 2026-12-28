@@ -1,7 +1,8 @@
 import { useMemo, useRef, type ReactNode } from "react";
 import EditField from "@/components/EditField";
 import type { ShownOrigin } from "@/components/EditField";
-import { withName, withoutName } from "@/features/edit/editRules";
+import { spellingOf, withName, withoutName } from "@/features/edit/editRules";
+import type { AlsoCalled } from "@/lib/nameMatches";
 import { nameKey } from "@/lib/searchText";
 import SuggestField from "./SuggestField";
 
@@ -14,6 +15,10 @@ interface NamesFieldProps {
   typed: string;
   /** Existing names. */
   known: string[];
+  /** What they are called in other languages. */
+  alsoCalled: ReadonlyMap<string, AlsoCalled>;
+  /** What names that do not show stand for, by their keys. */
+  meant: ReadonlyMap<string, string>;
   placeholder: string;
   addLabel: (name: string) => string;
   removeLabel: (name: string) => string;
@@ -31,6 +36,8 @@ export default function NamesField({
   names,
   typed,
   known,
+  alsoCalled,
+  meant,
   placeholder,
   addLabel,
   removeLabel,
@@ -47,7 +54,10 @@ export default function NamesField({
     const added = new Set(names.map(nameKey));
     return known.filter((name) => !added.has(nameKey(name)));
   }, [known, names]);
-  const add = (name: string) => onChange(withName(names, name, known), "");
+  const add = (name: string) => {
+    const shownName = spellingOf(name, known) ?? meant.get(nameKey(name));
+    onChange(withName(names, shownName ?? name, known), "");
+  };
 
   const remove = (name: string, index: number) => {
     // The button goes away, so the focus moves to the one after it, or before it.
@@ -108,6 +118,7 @@ export default function NamesField({
             enterKeyHint="enter"
             value={typed}
             names={suggested}
+            alsoCalled={alsoCalled}
             addLabel={addLabel}
             onChange={(text) => onChange(names, text)}
             onChoose={add}

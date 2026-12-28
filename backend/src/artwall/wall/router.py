@@ -23,6 +23,7 @@ from artwall.wall.pages import (
     page_payload,
     public_artwork_detail,
     random_payload,
+    titles_payload,
 )
 
 DEFAULT_PAGE_SIZE = 48
@@ -65,6 +66,18 @@ def create_wall_router(catalog: Catalog) -> APIRouter:
         except AfterNotOnWallError as error:
             raise refused(422, "after-not-accepted") from error
         return page_payload(page)
+
+    @router.get("/api/art/titles")
+    def titles(
+        limit: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+        filters: ActiveFilters = Depends(active_filters),
+    ) -> dict[str, Any]:
+        """List the works with the words of `title` in a title, first those that show
+        them."""
+        try:
+            return titles_payload(catalog.titles.find(limit, filters))
+        except InvalidCollectionFilter as error:
+            raise refused(422, "collections-not-accepted") from error
 
     @router.get("/api/art/options")
     def filter_options() -> JSONResponse:
