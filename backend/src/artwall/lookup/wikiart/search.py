@@ -18,7 +18,7 @@ from typing import Any, Protocol, TypeGuard
 from urllib.parse import quote, urlencode
 
 from artwall.artworks.search_text import name_key
-from artwall.lookup.client import SourceError
+from artwall.lookup.exceptions import SourceError
 
 MAX_WORKS = 10
 MAX_DETAILED = 2

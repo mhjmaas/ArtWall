@@ -19,8 +19,9 @@ from typing import Any
 from urllib.parse import urlencode
 
 from artwall.artworks.search_text import searchable
-from artwall.lookup.client import SourceClient, SourceError
+from artwall.lookup.client import SourceClient
 from artwall.lookup.each import fetch_each
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.rijksmuseum.works import read_work
 
 MAX_WORKS = 10

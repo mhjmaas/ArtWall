@@ -9,9 +9,8 @@ from dataclasses import dataclass, field
 from typing import Literal, TypeVar
 
 from artwall.lookup.by_artist.listed import artist_key
-from artwall.lookup.client import SourceError
+from artwall.lookup.exceptions import SourceError, SourceSpentError
 from artwall.lookup.source import Source
-from artwall.lookup.spent import SourceSpentError
 
 T = TypeVar("T")
 SECONDS_FOR_ANSWER = 120.0

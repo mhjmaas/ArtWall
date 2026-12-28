@@ -16,12 +16,11 @@ from artwall.curator.tools.compared import (
 from artwall.curator.unanswered import OutOfTimeError, Request
 from artwall.curator.workbench import Workbench
 from artwall.lookup.by_artist.comparing import Close
-from artwall.lookup.client import SourceError
+from artwall.lookup.exceptions import SourceError, SourceSpentError
 from artwall.lookup.found_text import shortened
 from artwall.lookup.pace import Priority
 from artwall.lookup.search import SourceResult, search
 from artwall.lookup.source import Source
-from artwall.lookup.spent import SourceSpentError
 
 MAX_DESCRIPTION = 1_500
 """How much of the description of a result a model gets. Some museums tell pages."""

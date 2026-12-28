@@ -10,15 +10,13 @@ from artwall.lookup.client import (
     MAX_ANSWER_BYTES,
     TEMPORARY_STATUSES,
     Answered,
-    SourceBusyError,
     SourceClient,
-    SourceError,
 )
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import etiquette_of, limits_of
+from artwall.lookup.exceptions import SourceBusyError, SourceError, SourceSpentError
 from artwall.lookup.pace import Priority
 from artwall.lookup.source import Codes, Source
-from artwall.lookup.spent import SourceSpentError
 from artwall.lookup.stored_key import StoredKey
 from artwall.lookup.wikiart.hours import HourSpentError
 from artwall.lookup.wikiart.sessions import KeysRefusedError

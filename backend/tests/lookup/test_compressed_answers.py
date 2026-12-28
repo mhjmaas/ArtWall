@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
-from artwall.lookup.client import MAX_ANSWER_BYTES, SourceClient, SourceError
+from artwall.lookup.client import MAX_ANSWER_BYTES, SourceClient
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceError
 from support.fake_source import Answer, Museum
 from support.lookup_requests import CHICAGO, NO_WIKIDATA, museum_source, picture
 

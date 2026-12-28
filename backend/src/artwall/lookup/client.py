@@ -6,12 +6,11 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
-import math
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
-from typing import Literal, Self
+from typing import Self
 from urllib.parse import quote
 
 import httpx
@@ -25,6 +24,11 @@ from artwall.lookup.answer_body import (
 from artwall.lookup.cache import Kind
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.etiquette import PLAIN_USER_AGENT, etiquette_of
+from artwall.lookup.exceptions import (
+    SourceBusyError,
+    SourceError,
+    SourceRefusesError,
+)
 from artwall.lookup.pace import BusyError, Priority
 from artwall.lookup.source import (
     KEY_HEADER,
@@ -50,43 +54,6 @@ _log = logging.getLogger(__name__)
 # These log whole addresses and headers, where the key and the contact may be.
 for _name in ("httpx", "httpcore"):
     logging.getLogger(_name).setLevel(logging.WARNING)
-
-SourcePart = Literal["address", "key", "results", "mapping", "busy"]
-
-
-class SourceError(Exception):
-    """A source could not be searched. The message is for the user."""
-
-    def __init__(
-        self, part: SourcePart, message: str, *, temporary: bool = False
-    ) -> None:
-        super().__init__(message)
-        self.part = part
-        """The part of the settings that is most likely wrong."""
-        self.temporary = temporary
-        """Whether it only did not answer for now, so that asking again can help."""
-
-
-class SourceRefusesError(SourceError):
-    """The server lets Artwall have nothing, whatever it is asked for."""
-
-
-class SourceBusyError(SourceError):
-    """The source asked Artwall to wait."""
-
-    def __init__(self, name: str, seconds: float) -> None:
-        message = f"{name} is busy. Try again in {_duration(seconds)}."
-        super().__init__("busy", message, temporary=True)
-        self.seconds = seconds
-
-
-def _duration(seconds: float) -> str:
-    """Return a wait in words, rounded up."""
-    whole = max(1, math.ceil(seconds))
-    if whole < 60:
-        return "1 second" if whole == 1 else f"{whole} seconds"
-    minutes = math.ceil(whole / 60)
-    return "1 minute" if minutes == 1 else f"{minutes} minutes"
 
 
 def _every_answer(_: object) -> bool:

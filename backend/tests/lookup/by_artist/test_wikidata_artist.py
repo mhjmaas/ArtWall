@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from artwall.lookup.by_artist import wikidata as wikidata_list
-from artwall.lookup.client import SourceError
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.source import WIKIDATA
 from support.artist_requests import Ask
 from support.fake_wikidata import (

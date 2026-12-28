@@ -6,7 +6,8 @@ import asyncio
 from collections.abc import Iterable
 from typing import Any
 
-from artwall.lookup.client import SourceBusyError, SourceClient, SourceError
+from artwall.lookup.client import SourceClient
+from artwall.lookup.exceptions import SourceBusyError, SourceError
 
 
 async def fetch_each(client: SourceClient, addresses: Iterable[str]) -> list[Any]:

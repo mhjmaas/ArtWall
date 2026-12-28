@@ -9,9 +9,10 @@ from typing import Any
 from artwall.artworks.search_text import name_key
 from artwall.catalog.edit import MAX_LENGTHS
 from artwall.lookup.cleveland import with_plain_artists
-from artwall.lookup.client import SourceClient, SourceError
+from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
 from artwall.lookup.each import fetch_each
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.found_text import (
     clean_line,
     clean_text,

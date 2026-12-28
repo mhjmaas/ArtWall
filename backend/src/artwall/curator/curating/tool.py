@@ -28,7 +28,7 @@ from artwall.curator.exceptions import NOT_ACCEPTED, RefusedError
 from artwall.curator.tools.answers import Answer, refusal
 from artwall.curator.tools.places import named
 from artwall.curator.workbench import Workbench
-from artwall.lookup.spent import SourceSpentError
+from artwall.lookup.exceptions import SourceSpentError
 
 NO_WORK = "This work is no longer among the user's art, so there is nothing to save."
 KEPT = "Kept. The details are saved once you are done."

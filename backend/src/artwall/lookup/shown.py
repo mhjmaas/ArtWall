@@ -12,13 +12,13 @@ from typing import Any
 from fastapi import HTTPException
 
 from artwall.core.form_input import refused_field
-from artwall.lookup.client import SourceBusyError
 from artwall.lookup.etiquette import (
     etiquette_of,
     is_known,
     limits_of,
     receives_contact,
 )
+from artwall.lookup.exceptions import SourceBusyError
 from artwall.lookup.search import SourceResult
 from artwall.lookup.source import FieldMapping, Source
 from artwall.lookup.spent import told

@@ -28,8 +28,9 @@ from artwall.lookup.by_artist.details import (
 )
 from artwall.lookup.by_artist.likeness import closeness, is_print, print_of
 from artwall.lookup.cache import Kind
-from artwall.lookup.client import SourceClient, SourceError
+from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.picture import UnusablePictureError
 from artwall.lookup.search import SourceResult

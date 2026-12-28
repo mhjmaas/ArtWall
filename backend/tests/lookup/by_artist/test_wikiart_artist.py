@@ -10,8 +10,8 @@ import pytest
 
 from artwall.lookup.by_artist.listing import ArtistWorks, works_by
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceSpentError
 from artwall.lookup.source import Source
-from artwall.lookup.spent import SourceSpentError
 from support.artist_requests import Ask
 from support.fake_wikiart import BY_ARTIST, LOGIN, SEARCH, WikiArt, painting
 from support.lookup_requests import NO_WIKIDATA

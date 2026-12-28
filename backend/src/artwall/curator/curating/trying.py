@@ -39,8 +39,8 @@ from artwall.curator.task import TaskOutcome, Ways
 from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
 from artwall.curator.trial import try_model
 from artwall.curator.workbench import Library
-from artwall.lookup.client import SourceError
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import RecentResults

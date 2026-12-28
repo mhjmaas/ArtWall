@@ -16,7 +16,7 @@ from artwall.curator.tools.pictures import UNREADABLE_ERRORS, small_copy
 from artwall.curator.tools.places import named, places_of
 from artwall.curator.tools.references import result_of
 from artwall.curator.workbench import Workbench
-from artwall.lookup.client import SourceError
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import FoundResult

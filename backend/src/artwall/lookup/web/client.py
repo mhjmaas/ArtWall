@@ -5,13 +5,9 @@ from __future__ import annotations
 from fastapi.concurrency import run_in_threadpool
 from pydantic import TypeAdapter, ValidationError
 
-from artwall.lookup.client import (
-    HTML_TYPE,
-    MAX_ANSWER_BYTES,
-    SourceClient,
-    SourceError,
-)
+from artwall.lookup.client import HTML_TYPE, MAX_ANSWER_BYTES, SourceClient
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.web.found import ReadPage
 from artwall.lookup.web.pages import decoded, read_html

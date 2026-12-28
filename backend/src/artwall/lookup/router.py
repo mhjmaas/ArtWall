@@ -14,10 +14,10 @@ from pydantic import BaseModel
 
 from artwall.catalog.store import Catalog
 from artwall.core.form_input import validated
-from artwall.lookup.client import SourceBusyError, SourceError
 from artwall.lookup.considered import considered_by_source, remembered
 from artwall.lookup.contact import UnreadableContactError
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceBusyError, SourceError
 from artwall.lookup.leaving import unless_left
 from artwall.lookup.picture import UnusablePictureError, fetch_small_picture
 from artwall.lookup.recent_results import RecentResults

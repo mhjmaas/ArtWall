@@ -9,8 +9,8 @@ from fastapi import APIRouter, Body
 from fastapi.concurrency import run_in_threadpool
 
 from artwall.core.form_input import validated
-from artwall.lookup.client import SourceError
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.shown import public_source, store_problems
 from artwall.lookup.source import WIKIART_ID, Codes
 from artwall.lookup.spent import told

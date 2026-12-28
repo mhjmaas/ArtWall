@@ -14,7 +14,7 @@ from artwall.catalog.choices import EVERYTHING, Choices, chosen
 from artwall.core.config import Settings
 from artwall.curator.curating.advice import ADVICE
 from artwall.curator.tools import describing
-from artwall.lookup.client import SourceRefusesError
+from artwall.lookup.exceptions import SourceRefusesError
 from support.by_artist import ARTIST, RIGHT, RIGHT_TITLE, give_sisleys
 from support.curating import CHOSEN, curated, details, edit, saving
 from support.evidence import evidence_of

@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 from artwall.catalog.choices import Choices
 from artwall.curator.tools import describing
-from artwall.lookup.client import SourceError
+from artwall.lookup.exceptions import SourceError
 from support.curating import (
     LA_ROCHELLE,
     curated,

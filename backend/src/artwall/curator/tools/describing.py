@@ -18,7 +18,8 @@ from artwall.curator.tools.details import with_details_if_quick
 from artwall.curator.tools.references import Reference, result_in_task
 from artwall.curator.tools.searching import result_for_model
 from artwall.curator.workbench import Workbench
-from artwall.lookup.client import SourceClient, SourceError
+from artwall.lookup.client import SourceClient
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.recent_results import FoundResult
 from artwall.lookup.search import SourceResult

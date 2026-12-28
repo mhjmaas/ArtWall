@@ -26,7 +26,7 @@ from artwall.curator.tools.web.pictures import (
 )
 from artwall.curator.web_task import MAX_PAGES_READ, Lead
 from artwall.curator.workbench import Workbench
-from artwall.lookup.client import SourceBusyError, SourceError, SourceRefusesError
+from artwall.lookup.exceptions import SourceBusyError, SourceError, SourceRefusesError
 from artwall.lookup.found_text import shortened
 from artwall.lookup.web.client import read_page
 from artwall.lookup.web.exceptions import SwitchedOffError

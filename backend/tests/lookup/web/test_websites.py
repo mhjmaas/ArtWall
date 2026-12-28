@@ -11,8 +11,9 @@ import httpx
 import pytest
 
 from artwall.lookup.by_artist.comparing import compare
-from artwall.lookup.client import SourceBusyError, SourceClient, SourceError
+from artwall.lookup.client import SourceClient
 from artwall.lookup.courtesy import Courtesy
+from artwall.lookup.exceptions import SourceBusyError, SourceError
 from artwall.lookup.pace import Priority
 from artwall.lookup.search import SourceResult
 from artwall.lookup.web.client import read_page

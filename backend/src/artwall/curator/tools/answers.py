@@ -18,7 +18,7 @@ from artwall.curator.exceptions import RefusedError, ToolProblemError
 from artwall.curator.record import answered
 from artwall.curator.situations import Situation
 from artwall.curator.workbench import Step, Workbench
-from artwall.lookup.spent import SourceSpentError
+from artwall.lookup.exceptions import SourceSpentError
 
 P = ParamSpec("P")
 

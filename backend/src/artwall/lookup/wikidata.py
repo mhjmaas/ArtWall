@@ -16,7 +16,7 @@ from collections.abc import Callable, Iterable
 from typing import Any, Protocol
 from urllib.parse import quote, urlencode
 
-from artwall.lookup.client import SourceError
+from artwall.lookup.exceptions import SourceError
 from artwall.lookup.source import WikidataSites
 
 MAX_WORKS = 5
